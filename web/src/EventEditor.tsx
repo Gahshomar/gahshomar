@@ -76,7 +76,10 @@ export function EventEditor({ ev, isNew, close, save, remove }: Props) {
     if (badYear) { yearRef.current?.focus(); return; }
     // A sample keeps its two-language title while the user leaves the title alone.
     const keep = !!ev.sample && !isNew && f.title(ev) === tt;
-    const rec: YearlyEvent = { ...draft, title: keep ? ev.title : tt, ...(keep ? { titleEn: ev.titleEn, sample: true } : {}) };
+    // A sample the user makes their own gets a fresh id, so it cannot clash with the
+    // example a first visit creates elsewhere (backups skip ids that are already there).
+    const id = ev.sample && !keep ? 'e' + Date.now().toString(36) : ev.id;
+    const rec: YearlyEvent = { ...draft, id, title: keep ? ev.title : tt, ...(keep ? { titleEn: ev.titleEn, sample: true } : {}) };
     let problem: string | undefined;
     try { problem = save(rec); } catch { problem = 'badEvent'; }
     if (problem === 'emptyTitle') setErr(t.needTitle);

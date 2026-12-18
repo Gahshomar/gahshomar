@@ -137,6 +137,7 @@ export function App() {
           save={(rec) => {
             const problem = book.upsert(rec, today);
             if (problem) return problem;
+            if (rec.id !== editing.ev.id) book.remove(editing.ev.id); // a sample made your own
             changed();
             setEditing(null);
             toast(f.t.saved);

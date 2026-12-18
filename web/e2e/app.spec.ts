@@ -268,6 +268,18 @@ for (const l of LANGS) {
     // no list to choose in the editor: there is one calendar of your own events
     await mine.click();
     await expect(page.locator('dialog[open] .seg')).toHaveCount(1); // only the event type
+    // making the example your own gives it a fresh id, so a backup restored on another
+    // device (which has its own example) keeps it
+    await page.locator('#eT').fill('Mine now');
+    await page.locator('dialog[open] .sugg').click();
+    await page.locator('#menuBtn').click();
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.pop .pill').first().click()]);
+    const backup = JSON.parse(readFileSync((await dl.path())!, 'utf8'));
+    expect(backup.events).toHaveLength(1);
+    expect(backup.events[0].id).not.toBe('welcome');
+    expect(backup.events[0].sample).toBeFalsy();
+    await page.locator('h1').click();
+    await page.locator('#evList button.ur', { hasText: 'Mine now' }).click();
     await page.locator('dialog[open] .danger').click();
     await expect(page.locator('#evList button.ur')).toHaveCount(0);
     await page.reload();
