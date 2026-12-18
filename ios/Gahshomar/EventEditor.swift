@@ -72,7 +72,7 @@ struct EventEditor: View {
                             }
                         }
                         .accessibilityIdentifier("eventMonth")
-                        .popover(isPresented: $monthsOpen) {
+                        .popover(isPresented: $monthsOpen, arrowEdge: .top) {
                             MonthPickerGrid(calendar: original.calendar, selected: month) { n in
                                 month = n
                                 monthsOpen = false

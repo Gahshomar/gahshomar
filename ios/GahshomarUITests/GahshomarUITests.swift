@@ -7,8 +7,12 @@ import XCTest
 final class GahshomarUITests: XCTestCase {
     var app: XCUIApplication!
 
-    override func setUp() {
+    override func setUpWithError() throws {
         continueAfterFailure = false
+        // The phone tests run on an iPhone simulator, testTablet on an iPad one.
+        let tablet = name.contains("testTablet")
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        try XCTSkipIf(tablet != isPad, "runs on the other device")
     }
 
     // MARK: helpers
@@ -100,7 +104,9 @@ final class GahshomarUITests: XCTestCase {
             settle()
             snap("editor-month-grid-\(tag)")
             tap("month-9")
+            XCTAssertTrue(el("month-9").waitForNonExistence(timeout: 3))
             tap("cancel")
+            XCTAssertTrue(el("eventTitle").waitForNonExistence(timeout: 3))
 
             tap("row-demo-sara")
             XCTAssertTrue(el("deleteEvent").waitForExistence(timeout: 3))
@@ -134,6 +140,23 @@ final class GahshomarUITests: XCTestCase {
             XCTAssertTrue(app.staticTexts[lang == .fa ? "۲۷" : "27"].firstMatch.exists)
             settle()
             snap("widgets-\(lang.rawValue)-\(dark ? "dark" : "light")")
+        }
+    }
+
+    /// iPad, landscape and portrait: grid, pinned table under it, side column (one control row).
+    func testTablet() {
+        for (lang, dark) in [(AppLang.fa, false), (.en, true)] {
+            XCUIDevice.shared.orientation = .landscapeLeft
+            launch(lang, dark: dark)
+            tap("day-2026-12-21")
+            tap("pinButton")
+            settle()
+            snap("ipad-landscape-\(lang.rawValue)-\(dark ? "dark" : "light")")
+            XCTAssertTrue(el("pin-2026-12-21").exists)
+            XCTAssertTrue(el("otherDate").label.contains(lang == .fa ? "۲۱" : "30 Azar 1405"))
+            XCUIDevice.shared.orientation = .portrait
+            settle()
+            snap("ipad-portrait-\(lang.rawValue)-\(dark ? "dark" : "light")")
         }
     }
 
@@ -197,7 +220,8 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertTrue(el("pinned").label.contains("(3)"))
         tap("pinned")
         XCTAssertTrue(el("pin-2026-12-21").waitForExistence(timeout: 3))
-        XCTAssertTrue(el("pin-2026-12-21").label.contains("3 days"))
+        // New pins go to the end, so this one counts from Nowruz, the row before it.
+        XCTAssertTrue(el("pin-2026-12-21").label.contains("90 days"), el("pin-2026-12-21").label)
         tap("clearAll")
         XCTAssertTrue(app.staticTexts[t.noPins].waitForExistence(timeout: 3))
         tap("done")
@@ -268,7 +292,10 @@ final class GahshomarUITests: XCTestCase {
                 // The tip sits next to its control, not somewhere else on the screen.
                 let target = el(targets[step]!)
                 XCTAssertTrue(target.exists, "no target for \(step)")
-                let tf = title.frame, gf = target.frame
+                // Measured from the tip's nearest text (title on top, body below), so tall tips above a
+                // bottom-bar control count as next to it.
+                let body = app.staticTexts.matching(NSPredicate(format: "label == %@", t.tour(step).body)).firstMatch
+                let tf = title.frame.union(body.frame), gf = target.frame
                 let gap = max(tf.minY - gf.maxY, gf.minY - tf.maxY, 0)
                 if step != .events && step != .grid {
                     XCTAssertLessThan(gap, 140, "\(lang) step \(step): tip is \(gap) pt from its control")

@@ -55,7 +55,7 @@ jobs:
       - name: Build
         run: |
           xcodebuild build-for-testing -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
-            -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath ios/DerivedData -quiet
+            -destination "generic/platform=iOS Simulator" -derivedDataPath ios/DerivedData -quiet
       - name: UI tests and screenshots
         env:
           TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots
@@ -63,6 +63,14 @@ jobs:
           xcodebuild test-without-building -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
             -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath ios/DerivedData \
             -resultBundlePath ios/TestResults.xcresult
+      - name: iPad screenshots
+        env:
+          TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots
+        run: |
+          PAD=$(ios/scripts/simulator.sh iPad)
+          xcodebuild test-without-building -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
+            -destination "platform=iOS Simulator,id=$PAD" -derivedDataPath ios/DerivedData \
+            -only-testing:GahshomarUITests/GahshomarUITests/testTablet -resultBundlePath ios/TabletResults.xcresult
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4

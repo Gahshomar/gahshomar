@@ -124,7 +124,7 @@ struct MonthPickerGrid: View {
                 GridRow {
                     ForEach(1...3, id: \.self) { col in
                         let n = row * 3 + col
-                        let label = Text(f.monthName(calendar, n)).frame(minWidth: 84).lineLimit(1)
+                        let label = Text(f.monthName(calendar, n)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
                         Group {
                             if n == selected {
                                 Button { pick(n) } label: { label }.buttonStyle(.borderedProminent)
@@ -137,6 +137,7 @@ struct MonthPickerGrid: View {
                 }
             }
         }
+        .frame(width: 300)
         .padding(12)
     }
 }
