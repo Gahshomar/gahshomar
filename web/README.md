@@ -20,6 +20,23 @@ npm run dev        # http://localhost:5173
 npm run typecheck && npm test && npm run build   # what CI runs; output in dist/
 ```
 
+## Look before you ship
+
+`e2e/visual.spec.ts` takes pictures of every page (Persian and English, light and dark, desktop and
+phone), the dialogs, each step of the first-run tour and the icons as iOS, Android and browser tabs
+show them. They are compared with the saved baselines in `e2e/visual.spec.ts-snapshots/`, so a change
+in look fails CI until the baselines are updated on purpose:
+
+```sh
+npm run build && npx playwright test visual --update-snapshots   # then look at visual-review/*.png
+```
+
+The same test fails on text that does not fit its button or field. CI keeps the pictures as the
+`visual-review` artifact of each run; look at them before merging.
+
+Icons: `node icons/build.mjs` makes every icon in `public/` from `data/icons`. The iOS and Android
+(maskable) icons are full-bleed and opaque, as those systems cut the shape themselves.
+
 ## Deploy
 
 `.github/workflows/web.yml` checks every change (type check, unit tests, build, Playwright end-to-end

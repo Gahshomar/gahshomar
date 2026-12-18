@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { core, type EventKind, type EventProblem, type YearlyEvent } from './core';
+import { core, type EventProblem, type YearlyEvent } from './core';
 import { useApp } from './ctx';
 
 interface Props {
@@ -12,7 +12,6 @@ interface Props {
   remove(id: string): void;
 }
 
-const KINDS: EventKind[] = ['birthday', 'anniversary', 'memorial', 'other'];
 const ALARMS = ['-1', '0', '1', '3', '7'] as const;
 
 // The yearly event editor. Events repeat every year on a Persian date.
@@ -23,7 +22,6 @@ export function EventEditor({ ev, isNew, close, save, remove }: Props) {
   const titleRef = useRef<HTMLInputElement>(null);
   const yearRef = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState(isNew ? '' : f.title(ev));
-  const [kind, setKind] = useState<EventKind>(ev.kind);
   const [m, setM] = useState(ev.m);
   const [d, setD] = useState(ev.d);
   const [yText, setYText] = useState(ev.y ? f.num(ev.y) : '');
@@ -44,7 +42,7 @@ export function EventEditor({ ev, isNew, close, save, remove }: Props) {
   const yv = core.normalizeDigits(yText).replace(/\D/g, '');
   // Leave optional fields out rather than set them to undefined: the core reads absent, not undefined.
   const { titleEn: _en, sample: _s, y: _y, ...base } = ev;
-  const draft: YearlyEvent = { ...base, title: title.trim() || '-', kind, m, d: day, alarm, note: note.trim(), ...(yv ? { y: +yv } : {}) };
+  const draft: YearlyEvent = { ...base, title: title.trim() || '-', m, d: day, alarm, note: note.trim(), ...(yv ? { y: +yv } : {}) };
   // The year field takes at most four digits, but the core gets the last word on what is valid.
   let problem: string | undefined;
   try { problem = core.validateEvent(draft, today); } catch { problem = 'badYear'; }
@@ -57,7 +55,7 @@ export function EventEditor({ ev, isNew, close, save, remove }: Props) {
     if (occ.length) {
       const [first, ...rest] = occ;
       const g = (o: { date: string }) => f.wshort(o.date) + ' ' + f.long(o.date, 'gregorian');
-      const age = f.ordinal(kind, first.ordinal);
+      const age = f.years(first.ordinal);
       const rel = new Intl.RelativeTimeFormat(f.lang, { numeric: 'auto' }).format(core.daysBetween(today, first.date), 'day');
       preview = (
         <>
@@ -94,10 +92,6 @@ export function EventEditor({ ev, isNew, close, save, remove }: Props) {
         <label className="h" htmlFor="eT">{t.title}</label>
         <input className="f" id="eT" ref={titleRef} maxLength={80} autoComplete="off" placeholder={t.titleP} value={title} onChange={(e) => { setTitle(e.target.value); setErr(''); }} />
         <div className="err">{err}</div>
-        <label className="h">{t.kind}</label>
-        <div className="seg">
-          {KINDS.map((k) => <button type="button" key={k} aria-pressed={kind === k} onClick={() => setKind(k)}>{f.kindName(k)}</button>)}
-        </div>
         <label className="h">{t.dateL}</label>
         <div className="drow">
           <select className="f" aria-label="Day" value={day} onChange={(e) => setD(+e.target.value)}>

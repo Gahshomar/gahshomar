@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { core, type Cal, type Month, type MonthGrid } from './core';
 import { useApp, listColor } from './ctx';
 import { IChevDown, INext, IPrev } from './icons';
@@ -19,6 +19,14 @@ export function MonthPicker({ view, sel, grid: mg, setCal, setView, select }: Pr
   const [pop, setPop] = useState(false);
   const [yearText, setYearText] = useState<string | null>(null);
   const grid = useRef<HTMLDivElement>(null);
+  // After an arrow key, focus follows the selected day as soon as it is drawn, so the
+  // next key press already lands on it.
+  const kbd = useRef(false);
+  useLayoutEffect(() => {
+    if (!kbd.current) return;
+    kbd.current = false;
+    grid.current?.querySelector<HTMLElement>('.sel')?.focus();
+  }, [sel]);
   const titleRef = useRef<HTMLButtonElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
   const swiped = useRef(false);
@@ -175,8 +183,8 @@ export function MonthPicker({ view, sel, grid: mg, setCal, setView, select }: Pr
           const m = ({ ArrowLeft: rtl ? 1 : -1, ArrowRight: rtl ? -1 : 1, ArrowUp: -7, ArrowDown: 7 } as Record<string, number>)[e.key];
           if (!m) return;
           e.preventDefault();
+          kbd.current = true;
           select(core.addDays(sel, m));
-          requestAnimationFrame(() => grid.current?.querySelector<HTMLElement>('.sel')?.focus());
         }}
       >
         {cells}

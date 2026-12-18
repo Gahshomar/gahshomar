@@ -13,6 +13,7 @@ interface Props {
   setOccasions(on: boolean): void;
   backup(): void;
   restore(file: File): void;
+  tour(): void;
   close(): void;
 }
 
@@ -68,6 +69,10 @@ export function Settings(p: Props) {
         />
       </div>
       <p className="note" style={{ marginTop: 6 }}>{t.bkNote}</p>
+      <label className="h">{t.help}</label>
+      <div className="row">
+        <button className="pill" id="tourBtn" onClick={p.tour}>{t.tourAgain}</button>
+      </div>
     </div>
   );
 }

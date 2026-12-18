@@ -40,16 +40,21 @@ assert.equal(g.occasionName('yalda', 'fa'), 'شب یلدا');
 
 assert.equal(book.upsert({ id: 'x', title: '', kind: 'other', m: 1, d: 1, list: 'ME', alarm: -1, note: '' }, today), 'emptyTitle');
 assert.equal(book.upsert({ id: 'x', title: 'Mine', kind: 'other', m: 12, d: 30, list: 'ME', alarm: 0 }, today), undefined);
+// events no longer need a type; old records with one still load
 assert.equal(book.get('x').title, 'Mine');
 const copy = g.EventBook.fromJson(book.toJson());
 assert.equal(copy.events().length, 6);
 const empty = new g.EventBook();
 assert.equal(empty.mergeBackup(book.toBackupJson()), 6);
+// events no longer need a type; old records with one still load
+assert.equal(empty.upsert({ id: 'nk', title: 'No type', m: 2, d: 2, list: 'ME', alarm: -1 }, today), undefined);
+assert.equal(empty.get('nk').title, 'No type');
+assert.equal(g.yearsText(34, 'fa'), '۳۴ سال');
 assert.throws(() => empty.mergeBackup('{}'), /notABackup/);
 
 const ics = book.exportIcs(['s1'], { from: today, years: 20, includeReminders: true, lang: 'en', monthNames: 'iranian', stamp: '20261218T120000Z' });
 assert.equal(ics.events, 1);
-assert.ok(ics.text.includes('SUMMARY:Sara\'s birthday (turns 34)\r\n'));
+assert.ok(ics.text.includes('SUMMARY:Sara\'s birthday (34 years)\r\n'));
 
 assert.deepEqual(g.pinRows(['2026-12-18', '2026-01-01']).map((r) => r.fromPrevious), [undefined, -351]);
 assert.equal(g.pinSpan(['2026-12-18']), undefined);

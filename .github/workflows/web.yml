@@ -49,6 +49,13 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           npm run e2e
+      # Pictures of every page, dialog, tour step and icon, to look at before merging.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: visual-review
+          path: web/visual-review
+          retention-days: 30
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

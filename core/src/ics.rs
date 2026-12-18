@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::day::{CalendarKind, Day};
 use crate::events::YearlyEvent;
-use crate::format::{every_text, format_date, ordinal_text, DateStyle, Lang, MonthNames};
+use crate::format::{every_text, format_date, years_text, DateStyle, Lang, MonthNames};
 
 /// The export choices offered in the app.
 pub const EXPORT_YEARS: [u32; 5] = [5, 10, 20, 30, 50];
@@ -120,7 +120,7 @@ pub fn export_ics(events: &[YearlyEvent], opts: &IcsOptions) -> IcsExport {
         let every = every_text(e, opts.lang, opts.month_names);
         for o in e.occurrences(opts.from, until) {
             dates += 1;
-            let ord = o.ordinal.map(|n| ordinal_text(e.kind, n, opts.lang)).unwrap_or_default();
+            let ord = o.ordinal.map(|n| years_text(n, opts.lang)).unwrap_or_default();
             let title = if ord.is_empty() {
                 e.display_title(opts.lang).to_string()
             } else {
@@ -146,7 +146,6 @@ pub fn export_ics(events: &[YearlyEvent], opts: &IcsOptions) -> IcsExport {
                 format!("DTEND;VALUE=DATE:{}", ymd(o.date.add_days(1))),
                 format!("SUMMARY:{}", escape_text(&title)),
                 format!("DESCRIPTION:{}", escape_text(&desc)),
-                format!("CATEGORIES:{}", format!("{:?}", e.kind).to_uppercase()),
                 "TRANSP:TRANSPARENT".into(),
             ]);
             if opts.include_reminders && e.alarm >= 0 {
@@ -212,10 +211,10 @@ mod tests {
         assert!(t.contains("DTSTART;VALUE=DATE:20261219\r\n"));
         assert!(t.contains("DTEND;VALUE=DATE:20261220\r\n"));
         assert!(t.contains("UID:s1-20261219@gahshomar.org\r\n"));
-        assert!(t.contains("SUMMARY:Sara's birthday (turns 34)\r\n"));
+        assert!(t.contains("SUMMARY:Sara's birthday (34 years)\r\n"));
         assert!(t.contains("DESCRIPTION:Every 28 Azar · 28 Azar 1405\\nGahshomar\r\n"));
         assert!(t.contains("TRIGGER:-PT15H\r\n"));
-        assert!(t.contains("CATEGORIES:BIRTHDAY\r\n"));
+        assert!(!t.contains("CATEGORIES"));
         assert_eq!(t.matches("BEGIN:VEVENT").count(), 5);
         assert_eq!(t.matches("BEGIN:VALARM").count(), 5);
         assert!(!t.contains("\n\r") && !t.replace("\r\n", "").contains('\n'));
@@ -228,7 +227,7 @@ mod tests {
         let mut o = opts(Lang::Fa);
         let x = export_ics(&ev[..1], &o);
         let unfolded = x.text.replace("\r\n ", "");
-        assert!(unfolded.contains("SUMMARY:تولد سارا (۳۴ ساله می‌شود)\r\n"));
+        assert!(unfolded.contains("SUMMARY:تولد سارا (۳۴ سال)\r\n"));
         assert!(unfolded.contains("TRIGGER:PT9H\r\n"));
         o.include_reminders = false;
         assert!(!export_ics(&ev, &o).text.contains("VALARM"));

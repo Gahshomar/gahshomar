@@ -23,7 +23,7 @@ describe('format', () => {
     const book = core.EventBook.withSamples();
     const [first, second] = book.upcoming('2026-12-18', 365, { lists: ['ME', 'FAM', 'OCC'] });
     expect(f.itemTitle(first, book.get(first.id))).toBe("Sara's birthday");
-    expect(f.ordinal('birthday', first.ordinal)).toBe('turns 34');
+    expect(f.years(first.ordinal)).toBe('34 years');
     expect(f.itemTitle(second, undefined)).toBe('Yalda night');
   });
 });

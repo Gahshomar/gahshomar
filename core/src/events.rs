@@ -27,7 +27,7 @@ pub const MIN_EVENT_YEAR_PERSIAN: i32 = 1200;
 /// See [`MIN_EVENT_YEAR_PERSIAN`].
 pub const MIN_EVENT_YEAR_GREGORIAN: i32 = 1821;
 
-/// What sort of event it is. Decides how its yearly count is written.
+/// Legacy event type, kept only so older records round-trip (see `YearlyEvent::kind`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 #[cfg_attr(feature = "wasm", derive(tsify::Tsify))]
@@ -83,6 +83,11 @@ pub struct YearlyEvent {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "wasm", tsify(optional))]
     pub title_en: Option<String>,
+    /// Legacy: events once had a type (birthday, anniversary...). Amir dropped it
+    /// (2026-12-18); it is still read and written back so older records round-trip,
+    /// but nothing shows it or depends on it. New events leave it out (Other).
+    #[serde(default)]
+    #[cfg_attr(feature = "wasm", tsify(optional))]
     pub kind: EventKind,
     /// The calendar the date repeats in. Persian unless said otherwise.
     #[serde(rename = "cal", default, deserialize_with = "null_as_default")]

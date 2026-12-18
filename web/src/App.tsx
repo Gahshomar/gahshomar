@@ -12,6 +12,7 @@ import { MonthPicker } from './MonthPicker';
 import { Pins } from './Pins';
 import { Settings } from './Settings';
 import { loadSaved, saveState, type Prefs } from './storage';
+import { startTour, tourSeen } from './tour';
 
 export function App() {
   const [boot] = useState(() => {
@@ -59,6 +60,13 @@ export function App() {
     return () => clearInterval(h);
   }, [today, sel, cal]);
 
+  // A first visit opens the guided tour once (after the first paint, so its targets exist).
+  useEffect(() => {
+    if (!boot.first || tourSeen()) return;
+    startTour(f.t, f.num);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const toast = useCallback((m: string) => {
     setToastMsg({ m, on: true });
     clearTimeout(toastTimer.current);
@@ -85,7 +93,7 @@ export function App() {
   const setCal = (c: Cal) => { setPrefs({ ...prefs, cal: c }); setView(core.monthOf(c, sel)); };
   const newEvent = () => {
     const p = core.ymdOf(sel, 'persian');
-    setEditing({ isNew: true, ev: { id: 'e' + Date.now().toString(36), title: '', kind: 'birthday', cal: 'persian', m: p.month, d: p.day, list: 'ME', alarm: 1, note: '' } });
+    setEditing({ isNew: true, ev: { id: 'e' + Date.now().toString(36), title: '', cal: 'persian', m: p.month, d: p.day, list: 'ME', alarm: 1, note: '' } });
   };
 
   const ctx: AppCtx = { f, cal, today, rtl: lg.dir === 'rtl', book, toast };
@@ -117,7 +125,7 @@ export function App() {
           setWeek={(w) => setPrefs({ ...prefs, week: w })}
           setNames={(n: MonthNames) => setPrefs({ ...prefs, names: n })}
           setOccasions={(o: boolean) => setPrefs({ ...prefs, occasions: o })}
-          backup={() => { if (saveFile('gahshomar-backup.json', book.toBackupJson())) toast(f.t.xSaved); }}
+          backup={async () => { if (await saveFile('gahshomar-backup.json', book.toBackupJson())) toast(f.t.xSaved); }}
           restore={async (file) => {
             try {
               const n = book.mergeBackup(await file.text());
@@ -127,6 +135,7 @@ export function App() {
               toast(f.t.bkBad);
             }
           }}
+          tour={() => { setMenu(null); startTour(f.t, f.num); }}
           close={() => setMenu(null)}
         />
       )}

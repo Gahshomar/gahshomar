@@ -9,7 +9,7 @@ export interface Prefs { lang: Lang; cal: Cal; occasions: boolean; week: number;
 const KEY = 'gahshomar.webapp.v1';
 const DEFAULTS: Prefs = { lang: 'fa', cal: 'persian', occasions: true, week: 6, names: 'iranian' };
 
-export function loadSaved(today: string): { prefs: Prefs; book: EventBook } {
+export function loadSaved(today: string): { prefs: Prefs; book: EventBook; first: boolean } {
   let raw: string | null = null;
   try { raw = localStorage.getItem(KEY); } catch { raw = null; }
   let book: EventBook;
@@ -42,7 +42,7 @@ export function loadSaved(today: string): { prefs: Prefs; book: EventBook } {
       if (l) prefs.occasions = l.includes('OCC');
     }
   } catch { /* keep defaults */ }
-  return { prefs, book };
+  return { prefs, book, first: !raw };
 }
 
 export function saveState(prefs: Prefs, book: EventBook) {

@@ -130,7 +130,7 @@ for (const l of LANGS) {
       await expect(dlg.locator('.err')).not.toBeEmpty(); // a title is needed
       await dlg.locator('#eT').fill('Test event');
       await dlg.getByLabel('Year').fill('1300'.replace(/\d/g, (d) => (l.lang === 'fa' ? '۰۱۲۳۴۵۶۷۸۹'[+d] : d)));
-      await expect(dlg.locator('.prev')).toContainText(l.lang === 'fa' ? '۱۰۵' : 'turns 105'); // 4 Dey: 1405 - 1300
+      await expect(dlg.locator('.prev')).toContainText(l.lang === 'fa' ? '۱۰۵ سال' : '105 years'); // 4 Dey: 1405 - 1300
       await dlg.getByLabel('Year').fill('1500');
       await expect(dlg.locator('.prev')).toContainText(l.lang === 'fa' ? 'درست' : 'does not look right');
       await dlg.getByLabel('Year').fill('');
@@ -165,7 +165,7 @@ for (const l of LANGS) {
       expect(ics.startsWith('BEGIN:VCALENDAR\r\n')).toBe(true);
       expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(100);
       expect(ics).toContain('DTSTART;VALUE=DATE:20261219');
-      expect(ics).toContain(l.lang === 'fa' ? 'SUMMARY:تولد سارا (۳۴ ساله می‌شود)' : "SUMMARY:Sara's birthday (turns 34)");
+      expect(ics).toContain(l.lang === 'fa' ? 'SUMMARY:تولد سارا (۳۴ سال)' : "SUMMARY:Sara's birthday (34 years)");
       expect(ics).toContain('BEGIN:VALARM');
       // without reminders, and fewer years
       await dlg.locator('input[type=checkbox]').last().uncheck();
@@ -255,6 +255,9 @@ for (const l of LANGS) {
   test(`${l.lang}: a first visit starts with one example event today`, async ({ page }) => {
     await page.clock.setFixedTime(TODAY);
     await page.goto('/');
+    // the guided tour opens on a first visit; skip it
+    await page.locator('.driver-popover-close-btn').click();
+    await expect(page.locator('.driver-popover')).toHaveCount(0);
     if (l.lang === 'en') {
       await page.locator('#menuBtn').click();
       await page.locator('.pop button[lang=en]').click();
@@ -267,7 +270,7 @@ for (const l of LANGS) {
     await expect(page.locator('#grid [data-d="2026-12-18"] .dots i')).toHaveCount(1);
     // no list to choose in the editor: there is one calendar of your own events
     await mine.click();
-    await expect(page.locator('dialog[open] .seg')).toHaveCount(1); // only the event type
+    await expect(page.locator('dialog[open] .seg')).toHaveCount(0); // no list and no event type to choose
     // making the example your own gives it a fresh id, so a backup restored on another
     // device (which has its own example) keeps it
     await page.locator('#eT').fill('Mine now');
@@ -350,4 +353,49 @@ test('has the Gahshomar icon for tabs, home screens and installs', async ({ page
   }
   const manifest = await (await request.get(new URL('manifest.webmanifest', page.url()).href)).json();
   for (const icon of manifest.icons) expect((await request.get(new URL(icon.src, page.url()).href)).status(), icon.src).toBe(200);
+});
+
+test('a first visit opens the guided tour once, and Settings shows it again', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // a fixed clock would freeze the tour's animation
+  await page.clock.setFixedTime(TODAY);
+  await page.goto('/');
+  const pop = page.locator('.driver-popover');
+  const steps = ['دو تقویم', 'هر روزی را برگزینید', 'سال شما در یک نگاه', 'رویدادهای سالانه به تاریخ شمسی', 'به تقویم خودتان', 'سنجاق کردن تاریخ', 'تاریخ‌های سنجاق‌شده', 'تنظیمات'];
+  const targets = ['#calSeg', '#grid', '#evList', '#newBtn', '#expBtn', '#pinBtn', '#pins', '#menuBtn'];
+  for (let i = 0; i < steps.length; i++) {
+    await expect(pop.locator('.driver-popover-title')).toHaveText(steps[i]);
+    await expect(pop.locator('.driver-popover-progress-text')).toHaveText(`${(i + 1).toLocaleString('fa')} / ۸`);
+    await expect(page.locator(targets[i])).toHaveClass(/driver-active-element/);
+    await expect(page.locator(targets[i])).toBeInViewport();
+    await expect(pop).toBeInViewport({ ratio: 1 });
+    // the popover sits beside what it explains, not on top of it
+    const a = (await page.locator(targets[i]).boundingBox())!, b = (await pop.boundingBox())!;
+    const overlap = Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
+    expect(overlap / (a.width * a.height), steps[i]).toBeLessThan(0.25);
+    await pop.locator('.driver-popover-next-btn').click();
+  }
+  await expect(pop).toHaveCount(0);
+  // the app works normally after it, and the tour does not come back
+  await page.locator('#grid [data-d="2026-12-19"]').click();
+  await expect(page.locator('#grid .day.sel')).toHaveAttribute('data-d', '2026-12-19');
+  await page.reload();
+  await expect(page.locator('#grid .day.today')).toHaveCount(1);
+  await expect(pop).toHaveCount(0);
+  // Settings, in English: show the tour again
+  await page.locator('#menuBtn').click();
+  await page.locator('.pop button[lang=en]').click();
+  await page.locator('#tourBtn').click();
+  await expect(pop.locator('.driver-popover-title')).toHaveText('Two calendars');
+  await expect(pop.locator('.driver-popover-progress-text')).toHaveText('1 / 8');
+  await page.keyboard.press('Escape');
+  await expect(pop).toHaveCount(0);
+});
+
+test('a returning visitor with saved events does not get the tour', async ({ page }) => {
+  await page.clock.setFixedTime(TODAY);
+  await page.addInitScript(([k, r]) => localStorage.setItem(k, r), [KEY, JSON.stringify({ v: 2, events: SAMPLES, prefs: {} })]);
+  await page.goto('/');
+  await expect(page.locator('#grid .day.today')).toHaveCount(1);
+  await page.waitForTimeout(300);
+  await expect(page.locator('.driver-popover')).toHaveCount(0);
 });

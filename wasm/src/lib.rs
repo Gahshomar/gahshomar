@@ -11,7 +11,7 @@
 
 use gahshomar_core as core;
 use gahshomar_core::{
-    CalendarKind, DateStyle, Day, EventKind, Filter, IcsOptions, Lang, ListId, Month, MonthGrid, MonthNames, Weekday,
+    CalendarKind, DateStyle, Day, Filter, IcsOptions, Lang, ListId, Month, MonthGrid, MonthNames, Weekday,
     YearlyEvent, Ymd,
 };
 use serde::de::DeserializeOwned;
@@ -225,19 +225,14 @@ pub fn days_text(n: i32, lang: Ts<Lang>) -> Result<String, JsError> {
     Ok(core::format::days_text(n as i64, r(lang)?))
 }
 
-#[wasm_bindgen(js_name = ordinalText)]
-pub fn ordinal_text(kind: Ts<EventKind>, n: u32, lang: Ts<Lang>) -> Result<String, JsError> {
-    Ok(core::format::ordinal_text(r(kind)?, n, r(lang)?))
+#[wasm_bindgen(js_name = yearsText)]
+pub fn years_text(n: u32, lang: Ts<Lang>) -> Result<String, JsError> {
+    Ok(core::format::years_text(n, r(lang)?))
 }
 
 #[wasm_bindgen(js_name = everyText)]
 pub fn every_text(event: Ts<YearlyEvent>, lang: Ts<Lang>, names: Ts<MonthNames>) -> Result<String, JsError> {
     Ok(core::format::every_text(&r(event)?, r(lang)?, r(names)?))
-}
-
-#[wasm_bindgen(js_name = kindName)]
-pub fn kind_name(kind: Ts<EventKind>, lang: Ts<Lang>) -> Result<String, JsError> {
-    Ok(core::format::kind_name(r(kind)?, r(lang)?).into())
 }
 
 #[wasm_bindgen(js_name = listName)]

@@ -73,7 +73,7 @@ export function ExportDialog({ close }: Props) {
           <span className="sp" />
           <button
             type="button" className="pill sugg" disabled={!r}
-            onClick={() => { if (r && saveFile('gahshomar.ics', r.text)) toast(t.xSaved); else if (r) toast(t.xFail); }}
+            onClick={async () => { if (!r) return; toast((await saveFile('gahshomar.ics', r.text)) ? t.xSaved : t.xFail); }}
           >
             {t.xSave}
           </button>
