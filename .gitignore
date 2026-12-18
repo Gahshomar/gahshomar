@@ -5,3 +5,4 @@ gahshomar.sublime-workspace
 gahshomar.sublime-project
 /target
 /wasm/pkg
+node_modules/
