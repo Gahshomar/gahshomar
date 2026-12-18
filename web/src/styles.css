@@ -82,6 +82,8 @@ ol.steps{margin:10px 0 0;padding-inline-start:20px;font-size:13px;color:var(--di
 /* Guided tour (driver.js), in the app's own look and reading direction. The element a step talks
    about gets an accent ring, so it stands out in dark mode too, where the dimming alone is faint. */
 .driver-active .driver-active-element{outline:3px solid var(--acc);outline-offset:3px;border-radius:10px}
+/* inside the clipping day card the ring goes inside the element, or it would be cut off */
+.driver-active .card .driver-active-element{outline-offset:-3px}
 .driver-popover.gs-tour{background:var(--bar);color:var(--fg);border-radius:12px;box-shadow:0 0 0 1px var(--sep),0 8px 28px rgba(0,0,0,.3);font:inherit;max-width:320px;padding:16px 16px 12px}
 .gs-tour .driver-popover-title{font:inherit;font-weight:700;font-size:16px;margin-inline-end:24px}
 .gs-tour .driver-popover-description{font:inherit;font-size:14px;line-height:1.55;color:var(--fg);margin-top:6px}

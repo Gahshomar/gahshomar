@@ -41,7 +41,7 @@ const en_fa = {
     help: 'Help', tourAgain: 'Show the tour again', tourNext: 'Next', tourPrev: 'Back', tourDone: 'Done', tourSkip: 'Skip the tour',
     tour: {
       calendar: ['Persian or Gregorian', 'Show the month in the Persian or the Gregorian calendar.'],
-      today: ['Today', 'Go back to today. Today has a blue ring in the month.'],
+      today: ['Today', 'Go back to today, wherever you are in the calendar.'],
       month: ['Other months', 'Use the arrows, or swipe the month sideways. Tap the month’s name to jump to any month and year.'],
       grid: ['Pick a day', 'Tap any day to select it.'],
       day: ['The selected day', 'The day you picked, with its weekday, in the calendar you are viewing.'],
@@ -69,7 +69,7 @@ const en_fa = {
     help: 'راهنما', tourAgain: 'دیدن دوبارهٔ راهنما', tourNext: 'بعدی', tourPrev: 'قبلی', tourDone: 'تمام', tourSkip: 'رد کردن راهنما',
     tour: {
       calendar: ['شمسی یا میلادی', 'ماه را به تقویم شمسی یا میلادی ببینید.'],
-      today: ['امروز', 'به امروز برگردید. امروز در ماه حلقهٔ آبی دارد.'],
+      today: ['امروز', 'از هر جای تقویم به امروز برگردید.'],
       month: ['ماه‌های دیگر', 'با پیکان‌ها، یا با کشیدن ماه به پهلو. برای رفتن به هر ماه و سالی، نام ماه را بزنید.'],
       grid: ['برگزیدن روز', 'هر روزی را بزنید تا برگزیده شود.'],
       day: ['روز برگزیده', 'روزی که برگزیده‌اید، با نام روز هفته، در تقویمی که می‌بینید.'],

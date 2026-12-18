@@ -9,7 +9,7 @@ desktop, that the named element is the one spotlighted and that it and the popov
 | Step | Target | What it says (English) |
 |------|--------|------------------------|
 | calendar | `#calSeg` (Persian / Gregorian buttons) | Show the month in the Persian or the Gregorian calendar. |
-| today | `#todayBtn` (Today button) | Go back to today. Today has a blue ring in the month. |
+| today | `#todayBtn` (Today button) | Go back to today, wherever you are in the calendar. |
 | month | `#monthNav` (month name and arrows) | Arrows or a sideways swipe change the month; tap the name to jump to any month and year. |
 | grid | `#grid` (the month) | Tap any day to select it. |
 | day | `#big` (selected day, large) | The day you picked, with its weekday, in the calendar you are viewing. |
