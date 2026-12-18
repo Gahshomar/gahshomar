@@ -1,5 +1,6 @@
-# Builds the web app (React + the Rust core compiled to WebAssembly) and publishes it
-# to GitHub Pages, served at gahshomar.org. Static files only: there is no server.
+# Checks the web app (React + the Rust core compiled to WebAssembly): type check, unit
+# tests, build and end-to-end browser tests. Publishing to gahshomar.org is done by the
+# Gahshomar/gahshomar.github.io repository, which pulls master of this one and builds it.
 name: Web app
 
 on:
@@ -14,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pages-${{ github.ref }}
+  group: web-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -54,20 +55,3 @@ jobs:
           name: playwright-report
           path: web/playwright-report
           retention-days: 7
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: web/dist
-
-  deploy:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4

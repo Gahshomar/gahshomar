@@ -22,6 +22,8 @@ npm run typecheck && npm test && npm run build   # what CI runs; output in dist/
 
 ## Deploy
 
-`.github/workflows/web.yml` builds on every push to `master` that touches `core/`, `wasm/` or `web/`
-and publishes `dist/` to GitHub Pages. One-time setup in the repository's Settings, Pages:
-source "GitHub Actions", custom domain `gahshomar.org`.
+`.github/workflows/web.yml` checks every change (type check, unit tests, build, Playwright end-to-end
+tests in Persian and English on a desktop and a phone). The site itself is published by
+[Gahshomar/gahshomar.github.io](https://github.com/Gahshomar/gahshomar.github.io), whose workflow pulls
+`master` of this repository hourly, builds `web/` and commits the result there; GitHub Pages serves it at
+gahshomar.org.
