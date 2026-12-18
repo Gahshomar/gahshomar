@@ -50,6 +50,7 @@ describe('first visit language', () => {
     expect(detectLang(['fa-IR', 'en'])).toEqual({ lang: 'fa', afghan: false });
     expect(detectLang(['fa'])).toEqual({ lang: 'fa', afghan: false });
     expect(detectLang(['fa-AF'])).toEqual({ lang: 'fa', afghan: true });
+    expect(detectLang(['fa-Arab-AF'])).toEqual({ lang: 'fa', afghan: true });
     expect(detectLang(['prs'])).toEqual({ lang: 'fa', afghan: true });
     expect(detectLang(['prs-AF', 'en'])).toEqual({ lang: 'fa', afghan: true });
     expect(detectLang(['en-US', 'fa'])).toEqual({ lang: 'en', afghan: false });

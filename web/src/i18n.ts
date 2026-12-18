@@ -13,7 +13,9 @@ export const LANGS: { code: Lang; name: string; dir: 'rtl' | 'ltr'; week: number
 // After that, the language the user picks in Settings is kept.
 export function detectLang(tags: readonly string[]): { lang: Lang; afghan: boolean } {
   for (const tag of tags) {
-    const [base, region] = tag.toLowerCase().split(/[-_]/);
+    // base language, then the region (skipping a script subtag such as fa-Arab-AF)
+    const [base, ...rest] = tag.toLowerCase().split(/[-_]/);
+    const region = rest.find((x) => /^([a-z]{2}|\d{3})$/.test(x));
     if (base === 'prs') return { lang: 'fa', afghan: true };
     if (base === 'fa' || base === 'per') return { lang: 'fa', afghan: region === 'af' };
     if (LANGS.some((l) => l.code === base)) return { lang: base as Lang, afghan: false };
