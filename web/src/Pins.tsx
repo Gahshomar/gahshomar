@@ -1,0 +1,180 @@
+import { useEffect, useRef } from 'react';
+import { core, type DayItem } from './core';
+import { useApp, srcColor } from './ctx';
+import { other } from './format';
+import { IGrip, IPin, IX } from './icons';
+
+interface Props {
+  pins: string[];
+  setPins(p: string[]): void;
+  itemsOn(iso: string): DayItem[];
+  select(iso: string): void;
+}
+
+interface Drag {
+  tr: HTMLTableRowElement; y0: number; y: number; x0: number; on: boolean; id: number; touch: boolean;
+  hold?: number; rows: HTMLTableRowElement[]; i: number; t: number; h: number;
+}
+
+// Pinned dates in the user's own order, with the days from the row before.
+// Reorder by dragging a row (mouse: anywhere on it; touch: the grip, or press and hold), or Alt+Up/Down.
+export function Pins({ pins, setPins, itemsOn, select }: Props) {
+  const { f, cal } = useApp();
+  const t = f.t, oc = other(cal);
+  const box = useRef<HTMLDivElement>(null);
+  const justEnded = useRef(false);
+  const pinsRef = useRef(pins);
+  pinsRef.current = pins;
+
+  useEffect(() => {
+    const el = box.current!;
+    let drag: Drag | null = null;
+    const lift = () => {
+      const d = drag!;
+      d.on = true;
+      d.rows = [...(d.tr.parentNode!.children as unknown as HTMLTableRowElement[])];
+      d.i = d.rows.indexOf(d.tr); d.t = d.i;
+      d.h = d.tr.getBoundingClientRect().height;
+      d.tr.classList.add('lift'); document.body.classList.add('dragging');
+      d.rows.forEach((r) => { if (r !== d.tr) r.classList.add('shift'); });
+      navigator.vibrate?.(8);
+      move(d.y);
+    };
+    const move = (y: number) => {
+      const d = drag!, n = d.rows.length;
+      const dy = Math.max(-d.i * d.h - 8, Math.min((n - 1 - d.i) * d.h + 8, y - d.y0));
+      d.tr.style.transform = `translateY(${dy}px) scale(1.01)`;
+      d.t = Math.max(0, Math.min(n - 1, d.i + Math.round(dy / d.h)));
+      d.rows.forEach((r, k) => {
+        if (r === d.tr) return;
+        const off = k > d.i && k <= d.t ? -d.h : k < d.i && k >= d.t ? d.h : 0;
+        r.style.transform = off ? `translateY(${off}px)` : '';
+      });
+    };
+    const down = (e: PointerEvent) => {
+      const tg = e.target as Element, tr = tg.closest<HTMLTableRowElement>('tr[data-go]');
+      if (!tr || e.button > 0 || tg.closest('[data-rm]') || drag) return;
+      drag = { tr, y0: e.clientY, y: e.clientY, x0: e.clientX, on: false, id: e.pointerId, touch: e.pointerType !== 'mouse', rows: [], i: 0, t: 0, h: 0 };
+      if (drag.touch) {
+        if (tg.closest('td.g')) { e.preventDefault(); lift(); }
+        else drag.hold = window.setTimeout(() => { if (drag && !drag.on) lift(); }, 350);
+      }
+    };
+    const pmove = (e: PointerEvent) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      drag.y = e.clientY;
+      if (!drag.on) {
+        if (drag.touch) { if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 8) { clearTimeout(drag.hold); drag = null; } return; }
+        if (Math.abs(e.clientY - drag.y0) < 5) return;
+        lift();
+      }
+      e.preventDefault(); move(e.clientY);
+    };
+    const tmove = (e: TouchEvent) => { if (drag?.on) e.preventDefault(); };
+    const end = (e: PointerEvent) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      clearTimeout(drag.hold);
+      if (!drag.on) { drag = null; return; }
+      const d = drag; drag = null;
+      justEnded.current = true; setTimeout(() => (justEnded.current = false), 0);
+      d.tr.classList.add('settle');
+      d.tr.style.transform = `translateY(${(d.t - d.i) * d.h}px)`;
+      setTimeout(() => {
+        document.body.classList.remove('dragging');
+        d.rows.forEach((r) => { r.style.transform = ''; r.classList.remove('shift', 'lift', 'settle'); });
+        const order = d.rows.map((r) => r.dataset.go!);
+        const [m] = order.splice(d.i, 1);
+        order.splice(d.t, 0, m);
+        setPins(order);
+        requestAnimationFrame(() => el.querySelector<HTMLElement>(`tr[data-go="${m}"]`)?.focus({ preventScroll: true }));
+      }, 170);
+    };
+    el.addEventListener('pointerdown', down);
+    addEventListener('pointermove', pmove, { passive: false });
+    addEventListener('touchmove', tmove, { passive: false });
+    addEventListener('pointerup', end);
+    addEventListener('pointercancel', end);
+    return () => {
+      el.removeEventListener('pointerdown', down);
+      removeEventListener('pointermove', pmove);
+      removeEventListener('touchmove', tmove);
+      removeEventListener('pointerup', end);
+      removeEventListener('pointercancel', end);
+    };
+  }, [setPins]);
+
+  const onKey = (e: React.KeyboardEvent) => {
+    const tr = (e.target as Element).closest<HTMLElement>('tr[data-go]');
+    if (!tr) return;
+    const p = tr.dataset.go!;
+    if (e.key === 'Enter') { select(p); return; }
+    if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    e.preventDefault();
+    const i = pins.indexOf(p), j = i + (e.key === 'ArrowUp' ? -1 : 1);
+    if (j < 0 || j >= pins.length) return;
+    const next = [...pins];
+    [next[i], next[j]] = [next[j], next[i]];
+    setPins(next);
+    requestAnimationFrame(() => box.current?.querySelector<HTMLElement>(`tr[data-go="${p}"]`)?.focus());
+  };
+
+  const span = pins.length > 2 ? Math.abs(core.daysBetween(pins[0], pins[pins.length - 1])) : null;
+
+  return (
+    <section id="pins">
+      <div className="ph">
+        <IPin /><b>{t.pins}</b><span className="count">{f.num(pins.length)}</span>
+        <span style={{ flex: 1 }} />
+        {pins.length > 0 && <button className="link" onClick={() => setPins([])}>{t.clear}</button>}
+      </div>
+      <div className="card scroll" ref={box} onKeyDown={onKey}>
+        {pins.length ? (
+          <table>
+            <thead>
+              <tr><th></th><th>{t.wdCol}</th><th>{f.calName(cal)}</th><th>{f.calName(oc)}</th><th>{t.evCol}</th><th>{t.gap}</th><th></th></tr>
+            </thead>
+            <tbody>
+              {pins.map((p, i) => {
+                const l = itemsOn(p);
+                const gap = i ? core.daysBetween(pins[i - 1], p) : null;
+                const first = l[0];
+                return (
+                  <tr
+                    key={p} data-go={p} tabIndex={0} aria-description={t.reorder}
+                    onClick={() => { if (!justEnded.current) select(p); }}
+                  >
+                    <td className="g"><IGrip /></td>
+                    <td>{f.wday(p)}</td>
+                    <td className="f">{f.long(p, cal)}</td>
+                    <td>{f.long(p, oc)}</td>
+                    <td className="d">
+                      {first && (
+                        <>
+                          <span className="sw" style={{ width: 8, height: 8, marginInlineEnd: 6, background: srcColor(first.source) }} />
+                          {first.event ? f.evTitle(first.event) : f.lang === 'fa' ? first.occasion!.fa : first.occasion!.en}
+                          {l.length > 1 && <> <span className="count">+{f.num(l.length - 1)}</span></>}
+                        </>
+                      )}
+                    </td>
+                    <td>{gap === null ? '' : gap < 0 ? t.earlier(t.ndays(-gap)) : t.ndays(gap)}</td>
+                    <td className="a">
+                      <button
+                        className="ib" data-rm={p} aria-label={t.remove}
+                        onClick={(e) => { e.stopPropagation(); setPins(pinsRef.current.filter((x) => x !== p)); }}
+                      >
+                        <IX />
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        ) : (
+          <div className="empty">{t.none}</div>
+        )}
+      </div>
+      {span !== null && <p className="note">{t.span(t.ndays(span))}</p>}
+    </section>
+  );
+}
