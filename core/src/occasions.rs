@@ -10,8 +10,8 @@ use crate::format::Lang;
 enum Rule {
     /// A fixed Persian month and day.
     Fixed(u8, u8),
-    /// The evening of the last Tuesday before Nowruz (Chaharshanbe Suri).
-    LastTuesdayBeforeNowruz,
+    /// Chaharshanbe Suri: the evening (Tuesday) before the last Wednesday of the year.
+    EveOfLastWednesday,
 }
 
 struct Def {
@@ -38,7 +38,7 @@ const DEFS: &[Def] = &[
         key: "chaharshanbe-suri",
         en: "Chaharshanbe Suri (evening)",
         fa: "چهارشنبه‌سوری (شب)",
-        rule: Rule::LastTuesdayBeforeNowruz,
+        rule: Rule::EveOfLastWednesday,
     },
 ];
 
@@ -75,10 +75,12 @@ pub fn occasions_in_year(year: i32) -> Vec<Occasion> {
         .filter_map(|d| {
             let date = match d.rule {
                 Rule::Fixed(m, dd) => Day::from_persian(year, m, dd).ok()?,
-                Rule::LastTuesdayBeforeNowruz => {
+                Rule::EveOfLastWednesday => {
+                    // The eve of the last Wednesday of the year: the Tuesday
+                    // before the last Wednesday strictly before Nowruz.
                     let nowruz = Day::from_persian(year, 1, 1).ok()?;
-                    let back = nowruz.weekday().days_since(Weekday::Tuesday);
-                    nowruz.add_days(-(if back == 0 { 7 } else { back as i32 }))
+                    let back = nowruz.weekday().days_since(Weekday::Wednesday);
+                    nowruz.add_days(-(if back == 0 { 7 } else { back as i32 }) - 1)
                 }
             };
             Some(Occasion { key: d.key.to_string(), date, persian_year: year })
@@ -112,10 +114,12 @@ mod tests {
         assert_eq!(on(1405, "nowruz"), "2026-03-21");
         assert_eq!(on(1405, "yalda"), "2026-12-21");
         assert_eq!(on(1403, "yalda"), "2024-12-20");
-        // Chaharshanbe Suri: the Tuesday evening before Nowruz.
+        // Chaharshanbe Suri: the Tuesday evening before the last Wednesday of the year.
         assert_eq!(on(1404, "chaharshanbe-suri"), "2025-03-18");
         assert_eq!(on(1405, "chaharshanbe-suri"), "2026-03-17");
-        assert_eq!(on(1403, "chaharshanbe-suri"), "2024-03-19");
+        assert_eq!(on(1403, "chaharshanbe-suri"), "2024-03-12");
+        // Nowruz 1403 and 1397 fell on a Wednesday, so the last Wednesday was a week earlier.
+        assert_eq!(on(1397, "chaharshanbe-suri"), "2018-03-13");
     }
 
     #[test]

@@ -38,7 +38,7 @@ the official astronomical calendar from 1178 to 3000 AP.
 - **The start year is optional.** With it, each occurrence carries an `ordinal`
   (age, anniversary number). There are no occurrences before the start year.
 - **On one day, events come before occasions**, events in book order.
-- **Chaharshanbe Suri** is the evening of the last Tuesday before Nowruz.
+- **Chaharshanbe Suri** is the eve (Tuesday evening) of the last Wednesday before Nowruz; when Nowruz is a Wednesday that is 8 days before it.
 - **Event JSON keeps the prototype's shape** (`{id, title, titleEn?, kind, cal?,
   m, d, y?, list: "ME"|"FAM", alarm: -1|0|1|3|7, note, sample?}`), and backup files
   are `{"app":"gahshomar","v":2,"events":[…]}`, so the prototype's localStorage

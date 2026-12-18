@@ -116,6 +116,8 @@ pub struct YearlyEvent {
 #[cfg_attr(feature = "wasm", derive(tsify::Tsify))]
 pub enum EventProblem {
     EmptyId,
+    /// Longer than 64 characters, or holds control characters.
+    BadId,
     EmptyTitle,
     BadMonth,
     BadDay,
@@ -153,6 +155,9 @@ impl YearlyEvent {
     pub fn validate(&self, today: Day) -> Result<(), EventProblem> {
         if self.id.is_empty() {
             return Err(EventProblem::EmptyId);
+        }
+        if !id_ok(&self.id) {
+            return Err(EventProblem::BadId);
         }
         if self.title.trim().is_empty() {
             return Err(EventProblem::EmptyTitle);
@@ -202,7 +207,7 @@ impl YearlyEvent {
         };
         let month = int("m").filter(|m| (1..=12).contains(m))? as u8;
         let day = int("d").filter(|d| (1..=31).contains(d))? as u8;
-        if id.is_empty() || day > max_month_length(calendar, month) {
+        if id.is_empty() || !id_ok(&id) || day > max_month_length(calendar, month) {
             return None;
         }
         let kind = o.get("kind").and_then(|k| serde_json::from_value(k.clone()).ok()).unwrap_or(EventKind::Other);
@@ -261,6 +266,11 @@ impl YearlyEvent {
         let y = from.ymd(self.calendar).year;
         (y..=y + 1).filter_map(|y| self.occurrence_in(y)).find(|o| o.date >= from)
     }
+}
+
+/// Ids end up in .ics UIDs: no control characters, at most 64 characters.
+pub(crate) fn id_ok(id: &str) -> bool {
+    id.chars().count() <= 64 && !id.chars().any(char::is_control)
 }
 
 /// Reads a field that may be present but `null` or `undefined` (common in
@@ -588,6 +598,7 @@ mod tests {
             YearlyEvent { title: "  ".into(), ..ev("x", 1, 1, None) }.validate(today),
             Err(EventProblem::EmptyTitle)
         );
+        assert_eq!(YearlyEvent { id: "a\nb".into(), ..ev("x", 1, 1, None) }.validate(today), Err(EventProblem::BadId));
         assert_eq!(YearlyEvent { alarm: 2, ..ev("x", 1, 1, None) }.validate(today), Err(EventProblem::BadAlarm));
     }
 
@@ -598,7 +609,8 @@ mod tests {
             {"id":"e1","title":"x","kind":"weird","m":"3","d":"5","y":"","list":"ZZ","alarm":5},
             {"id":"bad","title":"x","m":7,"d":31},
             {"id":"g","title":"x","cal":"lunar","m":1,"d":1},
-            {"title":"no id","m":1,"d":1}
+            {"title":"no id","m":1,"d":1},
+            {"id":"x\r\nATTACH:https://evil/","title":"x","m":1,"d":1}
         ]}"#;
         let mut b = EventBook::new();
         assert_eq!(b.merge_backup(json).unwrap(), 2);
