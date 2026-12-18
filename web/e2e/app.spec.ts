@@ -265,3 +265,36 @@ test('rolls over to the next day at midnight without a reload', async ({ page })
   await expect(page.locator('#grid .day.sel')).toHaveAttribute('data-d', '2026-12-19');
   await expect(page.locator('#grid .day.today')).toHaveAttribute('data-d', '2026-12-19');
 });
+
+test('keeps a copy of saved data it cannot read, instead of overwriting it', async ({ page }) => {
+  await page.clock.setFixedTime(TODAY);
+  await page.addInitScript(([k]) => {
+    if (!sessionStorage.getItem('seeded')) { localStorage.setItem(k, '{"v":2,"events":'); sessionStorage.setItem('seeded', '1'); }
+  }, [KEY]);
+  await page.goto('/');
+  await expect(page.locator('h1')).toBeVisible();
+  const kept = await page.evaluate((k) => Object.keys(localStorage).filter((x) => x.startsWith(k + '.unreadable.')).map((x) => localStorage.getItem(x)), KEY);
+  expect(kept).toEqual(['{"v":2,"events":']);
+});
+
+test('edits an event on a Gregorian date from a backup in its own calendar', async ({ page }) => {
+  await page.clock.setFixedTime(TODAY);
+  await page.addInitScript(([k]) => {
+    if (!sessionStorage.getItem('seeded')) {
+      localStorage.setItem(k, JSON.stringify({ v: 2, prefs: { lang: 'en', cal: 'gregorian', week: 1 }, events: [{ id: 'g1', title: 'Feb thing', kind: 'other', cal: 'gregorian', m: 2, d: 28, list: 'ME', alarm: -1, note: '' }] }));
+      sessionStorage.setItem('seeded', '1');
+    }
+  }, [KEY]);
+  await page.goto('/');
+  await page.locator('#evList .ur', { hasText: 'Feb thing' }).click();
+  const dlg = page.locator('dialog[open]');
+  await expect(dlg.getByLabel('Month')).toHaveValue('2');
+  await expect(dlg.getByLabel('Month').locator('option:checked')).toHaveText('February');
+  await expect(dlg.getByLabel('Day').locator('option')).toHaveCount(29);
+  await dlg.getByLabel('Year').fill('123456789');
+  await expect(dlg.getByLabel('Year')).toHaveValue('1234'); // at most four digits
+  await dlg.getByLabel('Year').fill('');
+  await dlg.locator('#eT').fill('Feb thing 2');
+  await dlg.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('#evList .ur', { hasText: 'Feb thing 2' }).first()).toContainText('February 28');
+});

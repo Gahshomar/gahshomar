@@ -13,7 +13,19 @@ export function loadSaved(): { prefs: Prefs; book: EventBook } {
   let raw: string | null = null;
   try { raw = localStorage.getItem(KEY); } catch { raw = null; }
   let book: EventBook;
-  try { book = raw ? core.EventBook.fromJson(raw) : core.EventBook.withSamples(); } catch { book = core.EventBook.withSamples(); }
+  let hasEvents = false;
+  try { hasEvents = !!raw && 'events' in JSON.parse(raw); } catch { hasEvents = true; /* unreadable: handled below */ }
+  // Samples only for a first visit (or settings saved without events); never in place of real events.
+  if (!raw || !hasEvents) book = core.EventBook.withSamples();
+  else {
+    try {
+      book = core.EventBook.fromJson(raw);
+    } catch {
+      // Never lose what we could not read: keep a copy before the app saves over it.
+      try { localStorage.setItem(KEY + '.unreadable.' + Date.now(), raw); } catch { /* full */ }
+      book = new core.EventBook();
+    }
+  }
   const prefs: Prefs = { ...DEFAULTS, lists: [...DEFAULTS.lists] };
   try {
     const sp = (raw && JSON.parse(raw).prefs) || {};

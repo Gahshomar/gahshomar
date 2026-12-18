@@ -38,18 +38,23 @@ export function EventEditor({ ev, isNew, close, save, remove }: Props) {
     if (isNew) titleRef.current?.focus();
   }, [isNew]);
 
-  // The day list offers 30 Esfand; the core moves it to 29 Esfand in common years.
-  const nDays = core.maxMonthLength('persian', m);
+  // New events are on Persian dates; one restored from a backup may be on a Gregorian date.
+  const evCal = ev.cal ?? 'persian';
+  // The day list offers 30 Esfand (and 29 February); the core moves it back a day in common years.
+  const nDays = core.maxMonthLength(evCal, m);
   const day = Math.min(d, nDays);
   const yv = core.normalizeDigits(yText).replace(/\D/g, '');
   // Leave optional fields out rather than set them to undefined: the core reads absent, not undefined.
   const { titleEn: _en, sample: _s, y: _y, ...base } = ev;
   const draft: YearlyEvent = { ...base, title: title.trim() || '-', kind, m, d: day, list, alarm, note: note.trim(), ...(yv ? { y: +yv } : {}) };
-  const badYear = core.validateEvent(draft, today) === 'badYear';
+  // The year field takes at most four digits, but the core gets the last word on what is valid.
+  let problem: string | undefined;
+  try { problem = core.validateEvent(draft, today); } catch { problem = 'badYear'; }
+  const badYear = problem === 'badYear';
 
   let preview: React.ReactNode = null;
   if (badYear) preview = <b>{t.badYear}</b>;
-  else {
+  else if (!problem || problem === 'emptyTitle') {
     const occ = core.occurrences(draft, today, core.addDays(today, 365 * 5)).slice(0, 4);
     if (occ.length) {
       const [first, ...rest] = occ;
@@ -60,7 +65,7 @@ export function EventEditor({ ev, isNew, close, save, remove }: Props) {
         <>
           <b>{t.next}: {g(first)}{age ? ' · ' + age : ''} ({rel})</b>
           {rest.length > 0 && <small>{t.then}: {rest.map(g).join(' · ')}</small>}
-          {m === 12 && day === 30 && <small>{t.clamp}</small>}
+          {evCal === 'persian' && m === 12 && day === 30 && <small>{t.clamp}</small>}
         </>
       );
     }
@@ -74,7 +79,8 @@ export function EventEditor({ ev, isNew, close, save, remove }: Props) {
     // A sample keeps its two-language title while the user leaves the title alone.
     const keep = !!ev.sample && !isNew && f.title(ev) === tt;
     const rec: YearlyEvent = { ...draft, title: keep ? ev.title : tt, ...(keep ? { titleEn: ev.titleEn, sample: true } : {}) };
-    const problem = save(rec);
+    let problem: string | undefined;
+    try { problem = save(rec); } catch { problem = 'badEvent'; }
     if (problem === 'emptyTitle') setErr(t.needTitle);
     else if (problem === 'badYear') yearRef.current?.focus();
     else if (problem) setErr(t.badEvent);
@@ -97,9 +103,9 @@ export function EventEditor({ ev, isNew, close, save, remove }: Props) {
             {Array.from({ length: nDays }, (_, i) => <option key={i} value={i + 1}>{f.num(i + 1)}</option>)}
           </select>
           <select className="f" aria-label="Month" value={m} onChange={(e) => setM(+e.target.value)}>
-            {Array.from({ length: 12 }, (_, i) => <option key={i} value={i + 1}>{f.monthName('persian', i + 1)}</option>)}
+            {Array.from({ length: 12 }, (_, i) => <option key={i} value={i + 1}>{f.monthName(evCal, i + 1)}</option>)}
           </select>
-          <input className="f" ref={yearRef} inputMode="numeric" autoComplete="off" aria-label="Year" placeholder={t.yearP} value={yText} onChange={(e) => setYText(e.target.value)} />
+          <input className="f" ref={yearRef} inputMode="numeric" maxLength={4} autoComplete="off" aria-label="Year" placeholder={t.yearP} value={yText} onChange={(e) => setYText(e.target.value)} />
         </div>
         <p className="note" style={{ marginTop: 4 }}>{t.yearH}</p>
         <label className="h">{t.list}</label>
