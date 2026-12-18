@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { core, type Item } from './core';
-import { useApp, listColor } from './ctx';
+import { useApp, itemColor } from './ctx';
 import { other } from './format';
 import { IGrip, IPin, IX } from './icons';
 
@@ -151,7 +151,7 @@ export function Pins({ pins, setPins, itemsOn, select }: Props) {
                     <td className="d">
                       {first && (
                         <>
-                          <span className="sw" style={{ width: 8, height: 8, marginInlineEnd: 6, background: listColor(first.list) }} />
+                          <span className="sw" style={{ width: 8, height: 8, marginInlineEnd: 6, background: itemColor(first.kind) }} />
                           {f.itemTitle(first, first.kind === 'event' ? book.get(first.id) : undefined)}
                           {l.length > 1 && <> <span className="count">+{f.num(l.length - 1)}</span></>}
                         </>

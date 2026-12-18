@@ -7,7 +7,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use gahshomar_core::{export_ics, CalendarKind, Day, EventKind, IcsOptions, Lang, ListId, MonthNames, YearlyEvent};
+use gahshomar_core::{export_ics, CalendarKind, Day, IcsOptions, Lang, MonthNames, YearlyEvent};
 use serde::Serialize;
 
 #[derive(Serialize)]
@@ -33,7 +33,6 @@ struct Manifest {
 fn ev(
     id: &str,
     title: &str,
-    kind: EventKind,
     calendar: CalendarKind,
     month: u8,
     day: u8,
@@ -45,12 +44,10 @@ fn ev(
         id: id.into(),
         title: title.into(),
         title_en: None,
-        kind,
         calendar,
         month,
         day,
         year,
-        list: ListId::Personal,
         alarm,
         note: note.into(),
         sample: false,
@@ -61,14 +58,12 @@ fn main() {
     let out = PathBuf::from(std::env::args().nth(1).expect("usage: ics_fixtures <out-dir>"));
     fs::create_dir_all(&out).unwrap();
     use CalendarKind::*;
-    use EventKind::*;
     let events = vec![
-        ev("sara", "تولد سارا", Birthday, Persian, 9, 28, Some(1371), 1, ""),
+        ev("sara", "تولد سارا", Persian, 9, 28, Some(1371), 1, ""),
         // 30 Esfand: only in leap years; on 29 Esfand otherwise.
         ev(
             "esfand30",
             "Last day of the year, with, commas; semicolons \\ backslash",
-            Other,
             Persian,
             12,
             30,
@@ -77,14 +72,13 @@ fn main() {
             "Line one\nLine two, with comma; and semicolon",
         ),
         // 29 February: on 28 February in common years.
-        ev("leapday", "Leap-day birthday", Birthday, Gregorian, 2, 29, Some(2000), 7, ""),
-        ev("nowruz", "سالگرد ازدواج", Anniversary, Persian, 1, 1, Some(1395), 3, "یادداشت فارسی"),
-        ev("shahrivar31", "یادبود پدربزرگ", Memorial, Persian, 6, 31, Some(1380), -1, ""),
+        ev("leapday", "Leap-day birthday", Gregorian, 2, 29, Some(2000), 7, ""),
+        ev("nowruz", "سالگرد ازدواج", Persian, 1, 1, Some(1395), 3, "یادداشت فارسی"),
+        ev("shahrivar31", "یادبود پدربزرگ", Persian, 6, 31, Some(1380), -1, ""),
         // A long Persian title, to force folding inside multi-byte characters.
         ev(
             "long",
             "رویدادی با عنوانی بسیار بلند برای آزمودن شکستن خط‌ها در فایل تقویم، با حروف فارسی چندبایتی",
-            Other,
             Persian,
             7,
             30,

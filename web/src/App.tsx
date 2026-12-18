@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { core, type Cal, type Filter, type Month, type MonthNames, type YearlyEvent } from './core';
-import { Ctx, filterFor, type AppCtx } from './ctx';
+import { Ctx, type AppCtx } from './ctx';
 import { DayPanel } from './DayPanel';
 import { saveFile } from './download';
 import { EventEditor } from './EventEditor';
@@ -39,7 +39,7 @@ export function App() {
   const { lang, cal, occasions, week, names } = prefs;
   const lg = LANGS.find((l) => l.code === lang) || LANGS[1];
   const f = useMemo(() => makeFmt(lang, names), [lang, names]);
-  const filter: Filter = useMemo(() => ({ lists: filterFor(occasions) }), [occasions]);
+  const filter: Filter = useMemo(() => ({ occasions }), [occasions]);
   const changed = () => setRev((r) => r + 1);
 
   useEffect(() => saveState(prefs, book), [prefs, book, rev]);
@@ -93,7 +93,7 @@ export function App() {
   const setCal = (c: Cal) => { setPrefs({ ...prefs, cal: c }); setView(core.monthOf(c, sel)); };
   const newEvent = () => {
     const p = core.ymdOf(sel, 'persian');
-    setEditing({ isNew: true, ev: { id: 'e' + Date.now().toString(36), title: '', cal: 'persian', m: p.month, d: p.day, list: 'ME', alarm: 1, note: '' } });
+    setEditing({ isNew: true, ev: { id: 'e' + Date.now().toString(36), title: '', cal: 'persian', m: p.month, d: p.day, alarm: 1, note: '' } });
   };
 
   const ctx: AppCtx = { f, cal, today, rtl: lg.dir === 'rtl', book, toast };

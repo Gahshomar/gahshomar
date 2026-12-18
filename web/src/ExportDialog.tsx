@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useApp, listColor } from './ctx';
+import { useApp, EVENT_COLOR } from './ctx';
 import { saveFile } from './download';
 
 interface Props {
@@ -44,7 +44,7 @@ export function ExportDialog({ close }: Props) {
                   setPicked(s);
                 }}
               />
-              <span className="sw" style={{ background: listColor(e.list) }} />
+              <span className="sw" style={{ background: EVENT_COLOR }} />
               <span>{f.title(e)} <small className="note">{f.every(e)}</small></span>
             </label>
           ))}

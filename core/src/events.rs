@@ -4,9 +4,8 @@
 //! In years where that date does not exist (30 Esfand in a common year, or
 //! 29 February), it falls on the last day of that month.
 //!
-//! The JSON shape of events is the one the web prototype stored and backed up
-//! (`{id, title, titleEn?, kind, cal?, m, d, y?, list, alarm, note, sample?}`),
-//! so its localStorage data and backup files load unchanged.
+//! An event in JSON: `{id, title, titleEn?, cal?, m, d, y?, alarm, note, sample?}`.
+//! Unknown fields are ignored when reading.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -27,68 +26,18 @@ pub const MIN_EVENT_YEAR_PERSIAN: i32 = 1200;
 /// See [`MIN_EVENT_YEAR_PERSIAN`].
 pub const MIN_EVENT_YEAR_GREGORIAN: i32 = 1821;
 
-/// Legacy event type, kept only so older records round-trip (see `YearlyEvent::kind`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-#[cfg_attr(feature = "wasm", derive(tsify::Tsify))]
-pub enum EventKind {
-    #[default]
-    Birthday,
-    Anniversary,
-    Memorial,
-    Other,
-}
-
-/// The lists ("calendars") things belong to, each with its own colour in the UI.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[cfg_attr(feature = "wasm", derive(tsify::Tsify))]
-pub enum ListId {
-    /// Personal events.
-    #[serde(rename = "ME")]
-    Personal,
-    /// Family events.
-    #[serde(rename = "FAM")]
-    Family,
-    /// The built-in cultural occasions. Events cannot be in this list.
-    #[serde(rename = "OCC")]
-    Occasions,
-}
-
-impl ListId {
-    /// Every list, in display order.
-    pub const ALL: [ListId; 3] = [ListId::Personal, ListId::Family, ListId::Occasions];
-
-    /// The list's name.
-    pub fn name(self, lang: Lang) -> &'static str {
-        match (self, lang) {
-            (ListId::Personal, Lang::En) => "Personal",
-            (ListId::Family, Lang::En) => "Family",
-            (ListId::Occasions, Lang::En) => "Cultural occasions",
-            (ListId::Personal, Lang::Fa) => "شخصی",
-            (ListId::Family, Lang::Fa) => "خانواده",
-            (ListId::Occasions, Lang::Fa) => "مناسبت‌های فرهنگی",
-        }
-    }
-}
-
 /// An event that repeats every year on the same date of its calendar.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "wasm", derive(tsify::Tsify))]
 pub struct YearlyEvent {
-    /// Unique within a book. The app makes it up (the prototype used `"e" + Date.now().toString(36)`).
+    /// Unique within a book. The app makes it up.
     pub id: String,
     pub title: String,
     /// English title, used for the built-in samples when the language is not Persian.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "wasm", tsify(optional))]
     pub title_en: Option<String>,
-    /// Legacy: events once had a type (birthday, anniversary...). Amir dropped it
-    /// (2026-12-18); it is still read and written back so older records round-trip,
-    /// but nothing shows it or depends on it. New events leave it out (Other).
-    #[serde(default)]
-    #[cfg_attr(feature = "wasm", tsify(optional))]
-    pub kind: EventKind,
     /// The calendar the date repeats in. Persian unless said otherwise.
     #[serde(rename = "cal", default, deserialize_with = "null_as_default")]
     pub calendar: CalendarKind,
@@ -103,7 +52,6 @@ pub struct YearlyEvent {
     #[serde(rename = "y", default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "wasm", tsify(optional))]
     pub year: Option<i32>,
-    pub list: ListId,
     /// Reminder in the exported calendar: -1 none, 0 on the day at 9:00, or
     /// 1, 3 or 7 days before at 9:00.
     pub alarm: i8,
@@ -128,7 +76,6 @@ pub enum EventProblem {
     BadDay,
     /// Before the earliest allowed year or after this year.
     BadYear,
-    BadList,
     BadAlarm,
 }
 
@@ -182,65 +129,10 @@ impl YearlyEvent {
                 return Err(EventProblem::BadYear);
             }
         }
-        if self.list == ListId::Occasions {
-            return Err(EventProblem::BadList);
-        }
         if !ALARMS.contains(&self.alarm) {
             return Err(EventProblem::BadAlarm);
         }
         Ok(())
-    }
-
-    /// Reads an event the way the prototype's backup restore did: lenient about
-    /// types (numbers as strings, `y: ""`, `sample: 1`), strict about the date,
-    /// and trimming over-long text. Returns `None` for something that is not an event.
-    pub fn from_json_lenient(v: &Value) -> Option<Self> {
-        let o = v.as_object()?;
-        let id = o.get("id")?.as_str()?.to_string();
-        let title = o.get("title")?.as_str()?;
-        let calendar = match o.get("cal").and_then(Value::as_str) {
-            None | Some("persian") => CalendarKind::Persian,
-            Some("gregorian") => CalendarKind::Gregorian,
-            Some(_) => return None,
-        };
-        let int = |k: &str| -> Option<i64> {
-            match o.get(k)? {
-                Value::Number(n) => n.as_i64().or_else(|| n.as_f64().filter(|f| f.fract() == 0.0).map(|f| f as i64)),
-                Value::String(s) => s.trim().parse().ok(),
-                _ => None,
-            }
-        };
-        let month = int("m").filter(|m| (1..=12).contains(m))? as u8;
-        let day = int("d").filter(|d| (1..=31).contains(d))? as u8;
-        if id.is_empty() || !id_ok(&id) || day > max_month_length(calendar, month) {
-            return None;
-        }
-        let kind = o.get("kind").and_then(|k| serde_json::from_value(k.clone()).ok()).unwrap_or(EventKind::Other);
-        let list = match o.get("list").and_then(Value::as_str) {
-            Some("FAM") => ListId::Family,
-            _ => ListId::Personal,
-        };
-        let alarm = int("alarm").map(|a| a as i8).filter(|a| ALARMS.contains(a)).unwrap_or(-1);
-        let truthy = |k: &str| match o.get(k) {
-            Some(Value::Bool(b)) => *b,
-            Some(Value::Number(n)) => n.as_f64() != Some(0.0),
-            Some(Value::String(s)) => !s.is_empty(),
-            _ => false,
-        };
-        Some(YearlyEvent {
-            id,
-            title: truncate(title, MAX_TITLE),
-            title_en: o.get("titleEn").and_then(Value::as_str).map(|t| truncate(t, MAX_TITLE)),
-            kind,
-            calendar,
-            month,
-            day,
-            year: int("y").filter(|y| *y > 0).map(|y| y as i32),
-            list,
-            alarm,
-            note: truncate(o.get("note").and_then(Value::as_str).unwrap_or(""), MAX_NOTE),
-            sample: truthy("sample"),
-        })
     }
 
     /// The event's day in `year` of its calendar, or `None` before its start
@@ -292,23 +184,35 @@ fn truncate(s: &str, n: usize) -> String {
     s.chars().take(n).collect()
 }
 
-/// Which lists to show. Lists not named are hidden.
+/// Reads one event from stored JSON: `None` when it is not a well-formed event
+/// (unknown fields are ignored; a date that cannot exist or a bad id is not kept).
+fn read_event(v: &Value) -> Option<YearlyEvent> {
+    let e: YearlyEvent = serde_json::from_value(v.clone()).ok()?;
+    let ok = !e.id.is_empty()
+        && id_ok(&e.id)
+        && (1..=12).contains(&e.month)
+        && e.day >= 1
+        && e.day <= max_month_length(e.calendar, e.month);
+    ok.then(|| YearlyEvent {
+        title: truncate(&e.title, MAX_TITLE),
+        title_en: e.title_en.as_deref().map(|t| truncate(t, MAX_TITLE)),
+        note: truncate(&e.note, MAX_NOTE),
+        alarm: if ALARMS.contains(&e.alarm) { e.alarm } else { -1 },
+        ..e
+    })
+}
+
+/// What to show besides the user's own events.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "wasm", derive(tsify::Tsify))]
 pub struct Filter {
-    pub lists: Vec<ListId>,
+    /// Show the built-in cultural occasions.
+    pub occasions: bool,
 }
 
 impl Default for Filter {
     fn default() -> Self {
-        Filter { lists: ListId::ALL.to_vec() }
-    }
-}
-
-impl Filter {
-    /// Whether things in `list` are shown.
-    pub fn shows(&self, list: ListId) -> bool {
-        self.lists.contains(&list)
+        Filter { occasions: true }
     }
 }
 
@@ -330,7 +234,6 @@ pub enum ItemKind {
 pub struct Item {
     pub date: Day,
     pub kind: ItemKind,
-    pub list: ListId,
     /// The event id, or the occasion key (see `occasionName`).
     pub id: String,
     /// The year of the event's calendar (Persian year for occasions).
@@ -354,18 +257,13 @@ struct Backup<'a> {
     events: &'a [YearlyEvent],
 }
 
-/// The backup format version written. Version 2 files from the prototype read unchanged.
+/// The backup format version written.
 pub const BACKUP_VERSION: u32 = 2;
 
 impl EventBook {
     /// An empty book.
     pub fn new() -> Self {
         Self::default()
-    }
-
-    /// A book holding the built-in sample events, shown until the user removes them.
-    pub fn with_samples() -> Self {
-        EventBook { events: sample_events() }
     }
 
     /// A book for a first visit: the single example event on today's Persian date.
@@ -384,9 +282,9 @@ impl EventBook {
         b
     }
 
-    /// Reads events from JSON: a bare array of events, a backup file, or the
-    /// prototype's localStorage record (`{v, events, prefs}`). Events that do
-    /// not pass the lenient check are skipped.
+    /// Reads events from JSON: a bare array of events, or an object with an
+    /// `events` array (a backup file, or the app's stored record). Events that
+    /// are not well-formed are skipped.
     pub fn from_json(json: &str) -> Result<Self, Error> {
         let v: Value = serde_json::from_str(json).map_err(|_| Error::BadJson)?;
         let arr = match &v {
@@ -394,7 +292,7 @@ impl EventBook {
             Value::Object(o) => o.get("events").and_then(Value::as_array).ok_or(Error::NotABackup)?,
             _ => return Err(Error::NotABackup),
         };
-        Ok(Self::from_events(arr.iter().filter_map(YearlyEvent::from_json_lenient).collect()))
+        Ok(Self::from_events(arr.iter().filter_map(read_event).collect()))
     }
 
     /// The events as a JSON array, for the app's own storage.
@@ -417,7 +315,7 @@ impl EventBook {
         }
         let arr = v.get("events").and_then(Value::as_array).ok_or(Error::NotABackup)?;
         let before = self.events.len();
-        for e in arr.iter().filter_map(YearlyEvent::from_json_lenient) {
+        for e in arr.iter().filter_map(read_event) {
             if self.get(&e.id).is_none() {
                 self.events.push(e);
             }
@@ -472,24 +370,22 @@ impl EventBook {
     /// events come first in book order, then occasions.
     pub fn items_between(&self, from: Day, to: Day, filter: &Filter) -> Vec<Item> {
         let mut out = Vec::new();
-        for e in self.events.iter().filter(|e| filter.shows(e.list)) {
+        for e in &self.events {
             for o in e.occurrences(from, to) {
                 out.push(Item {
                     date: o.date,
                     kind: ItemKind::Event,
-                    list: e.list,
                     id: e.id.clone(),
                     year: o.year,
                     ordinal: o.ordinal,
                 });
             }
         }
-        if filter.shows(ListId::Occasions) {
+        if filter.occasions {
             for o in occasions_between(from, to) {
                 out.push(Item {
                     date: o.date,
                     kind: ItemKind::Occasion,
-                    list: ListId::Occasions,
                     id: o.key,
                     year: o.persian_year,
                     ordinal: None,
@@ -512,33 +408,6 @@ impl EventBook {
     }
 }
 
-/// The built-in sample events (titles in Persian, with English titles).
-pub fn sample_events() -> Vec<YearlyEvent> {
-    let s = |id: &str, title: &str, en: &str, kind, m, d, y, list, alarm| YearlyEvent {
-        id: id.into(),
-        title: title.into(),
-        title_en: Some(en.into()),
-        kind,
-        calendar: CalendarKind::Persian,
-        month: m,
-        day: d,
-        year: Some(y),
-        list,
-        alarm,
-        note: String::new(),
-        sample: true,
-    };
-    use EventKind::*;
-    use ListId::*;
-    vec![
-        s("s1", "تولد سارا", "Sara's birthday", Birthday, 9, 28, 1371, Family, 1),
-        s("s2", "سالگرد ازدواج", "Wedding anniversary", Anniversary, 5, 12, 1395, Personal, 7),
-        s("s3", "سالگرد پدربزرگ", "Baba Bozorg's memorial", Memorial, 11, 3, 1380, Family, 3),
-        s("s4", "تولد مامان", "Maman's birthday", Birthday, 12, 5, 1338, Family, 3),
-        s("s5", "تولد رادوین", "Radvin's birthday", Birthday, 4, 2, 1400, Personal, 1),
-    ]
-}
-
 /// The one example event a first visit starts with: a yearly event on today's Persian date,
 /// so the user sees how events look and can open, edit or remove it. Marked as a sample.
 pub fn welcome_event(today: Day) -> YearlyEvent {
@@ -547,12 +416,10 @@ pub fn welcome_event(today: Day) -> YearlyEvent {
         id: "welcome".into(),
         title: "نمونه: رویداد سالانهٔ من".into(),
         title_en: Some("Example: my yearly event".into()),
-        kind: EventKind::Other,
         calendar: CalendarKind::Persian,
         month: p.month,
         day: p.day,
         year: None,
-        list: ListId::Personal,
         alarm: 1,
         note: String::new(),
         sample: true,
@@ -572,12 +439,10 @@ mod tests {
             id: id.into(),
             title: "t".into(),
             title_en: None,
-            kind: EventKind::Birthday,
             calendar: CalendarKind::Persian,
             month: m,
             day: dd,
             year: y,
-            list: ListId::Personal,
             alarm: 1,
             note: String::new(),
             sample: false,
@@ -593,8 +458,7 @@ mod tests {
         assert!(e.sample);
         assert_eq!((e.month, e.day), (9, 27));
         assert!(e.validate(today).is_ok());
-        let all = Filter { lists: vec![ListId::Personal] };
-        assert_eq!(b.items_on(today, &all).len(), 1);
+        assert_eq!(b.items_on(today, &Filter { occasions: false }).len(), 1);
     }
 
     #[test]
@@ -646,27 +510,24 @@ mod tests {
     }
 
     #[test]
-    fn prototype_backup_reads() {
+    fn backup_reads() {
         let json = r#"{"app":"gahshomar","v":2,"events":[
-            {"id":"s1","title":"تولد سارا","titleEn":"Sara's birthday","kind":"birthday","m":9,"d":28,"y":1371,"list":"FAM","alarm":1,"note":"","sample":1},
-            {"id":"e1","title":"x","kind":"weird","m":"3","d":"5","y":"","list":"ZZ","alarm":5},
-            {"id":"bad","title":"x","m":7,"d":31},
-            {"id":"g","title":"x","cal":"lunar","m":1,"d":1},
-            {"title":"no id","m":1,"d":1},
-            {"id":"x\r\nATTACH:https://evil/","title":"x","m":1,"d":1}
+            {"id":"s1","title":"تولد سارا","titleEn":"Sara's birthday","m":9,"d":28,"y":1371,"alarm":1,"note":"","sample":true},
+            {"id":"e1","title":"x","unknown":"ignored","m":3,"d":5,"alarm":5,"note":""},
+            {"id":"str","title":"x","m":"3","d":"5","alarm":1,"note":""},
+            {"id":"bad","title":"x","m":7,"d":31,"alarm":1,"note":""},
+            {"id":"g","title":"x","cal":"lunar","m":1,"d":1,"alarm":1,"note":""},
+            {"title":"no id","m":1,"d":1,"alarm":1,"note":""},
+            {"id":"x\r\nATTACH:https://evil/","title":"x","m":1,"d":1,"alarm":1,"note":""}
         ]}"#;
         let mut b = EventBook::new();
         assert_eq!(b.merge_backup(json).unwrap(), 2);
         let s1 = b.get("s1").unwrap();
         assert!(s1.sample);
-        assert_eq!(s1.list, ListId::Family);
         assert_eq!(s1.display_title(Lang::En), "Sara's birthday");
         assert_eq!(s1.display_title(Lang::Fa), "تولد سارا");
         let e1 = b.get("e1").unwrap();
-        assert_eq!(
-            (e1.kind, e1.month, e1.day, e1.year, e1.list, e1.alarm),
-            (EventKind::Other, 3, 5, None, ListId::Personal, -1)
-        );
+        assert_eq!((e1.month, e1.day, e1.year, e1.alarm), (3, 5, None, -1));
         // Merging again adds nothing.
         assert_eq!(b.merge_backup(json).unwrap(), 0);
         assert_eq!(b.merge_backup(r#"{"events":[]}"#), Err(Error::NotABackup));
@@ -676,7 +537,7 @@ mod tests {
     #[test]
     fn nulls_read_as_missing() {
         let e: YearlyEvent = serde_json::from_str(
-            r#"{"id":"a","title":"t","titleEn":null,"kind":"other","cal":null,"m":1,"d":1,"y":null,"list":"ME","alarm":-1,"note":null,"sample":null}"#,
+            r#"{"id":"a","title":"t","titleEn":null,"cal":null,"m":1,"d":1,"y":null,"alarm":-1,"note":null,"sample":null}"#,
         )
         .unwrap();
         assert_eq!(
@@ -687,13 +548,14 @@ mod tests {
 
     #[test]
     fn round_trip() {
-        let b = EventBook::with_samples();
+        let mut b = EventBook::with_welcome(d("2026-12-18"));
+        b.upsert(ev("x", 9, 28, Some(1371)), d("2026-12-18")).unwrap();
         let again = EventBook::from_json(&b.to_json()).unwrap();
         assert_eq!(b, again);
         let again = EventBook::from_json(&b.to_backup_json()).unwrap();
         assert_eq!(b, again);
-        // The prototype's localStorage record.
-        let ls = format!(r#"{{"v":2,"events":{},"prefs":{{"lang":"fa"}}}}"#, b.to_json());
+        // The app's stored record.
+        let ls = format!(r#"{{"v":3,"events":{},"prefs":{{"lang":"fa"}}}}"#, b.to_json());
         assert_eq!(EventBook::from_json(&ls).unwrap(), b);
     }
 
@@ -707,8 +569,9 @@ mod tests {
         assert_eq!(all.len(), 2);
         assert_eq!(all[0].kind, ItemKind::Event);
         assert_eq!(all[1].id, "yalda");
-        let only_occ = b.items_on(d("2026-12-21"), &Filter { lists: vec![ListId::Occasions] });
-        assert_eq!(only_occ.len(), 1);
+        let no_occ = b.items_on(d("2026-12-21"), &Filter { occasions: false });
+        assert_eq!(no_occ.len(), 1);
+        assert_eq!(no_occ[0].kind, ItemKind::Event);
         let up = b.upcoming(today, 365, &Filter::default());
         assert!(up.windows(2).all(|w| w[0].date <= w[1].date));
         assert_eq!(up.iter().filter(|i| i.id == "y").count(), 1);

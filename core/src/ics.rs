@@ -169,7 +169,22 @@ pub fn export_ics(events: &[YearlyEvent], opts: &IcsOptions) -> IcsExport {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::events::sample_events;
+    use crate::day::CalendarKind;
+
+    fn sara() -> Vec<YearlyEvent> {
+        vec![YearlyEvent {
+            id: "s1".into(),
+            title: "تولد سارا".into(),
+            title_en: Some("Sara's birthday".into()),
+            calendar: CalendarKind::Persian,
+            month: 9,
+            day: 28,
+            year: Some(1371),
+            alarm: 1,
+            note: String::new(),
+            sample: true,
+        }]
+    }
 
     fn opts(lang: Lang) -> IcsOptions {
         IcsOptions {
@@ -200,7 +215,7 @@ mod tests {
 
     #[test]
     fn sara_birthday() {
-        let ev = &sample_events()[..1];
+        let ev = &sara();
         let x = export_ics(ev, &opts(Lang::En));
         assert_eq!(x.events, 1);
         assert_eq!(x.dates, 5); // 1405 to 1409; 28 Azar 1410 is 2031-12-19, after the last day
@@ -222,7 +237,7 @@ mod tests {
 
     #[test]
     fn persian_and_no_alarms() {
-        let mut ev = sample_events();
+        let mut ev = sara();
         ev[0].alarm = 0;
         let mut o = opts(Lang::Fa);
         let x = export_ics(&ev[..1], &o);

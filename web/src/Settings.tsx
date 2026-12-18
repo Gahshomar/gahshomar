@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { core, type Lang, type MonthNames } from './core';
-import { useApp, listColor } from './ctx';
+import type { Lang, MonthNames } from './core';
+import { useApp, OCCASION_COLOR } from './ctx';
 import { LANGS } from './i18n';
 import type { Prefs } from './storage';
 
@@ -55,8 +55,8 @@ export function Settings(p: Props) {
       <div className="clist">
         <label>
           <input type="checkbox" checked={p.prefs.occasions} onChange={(e) => p.setOccasions(e.target.checked)} />
-          <span className="sw" style={{ background: listColor('OCC') }} />
-          {core.listName('OCC', f.lang)}
+          <span className="sw" style={{ background: OCCASION_COLOR }} />
+          {t.occasions}
         </label>
       </div>
       <label className="h">{t.bk}</label>

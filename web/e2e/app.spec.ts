@@ -5,9 +5,9 @@ import { readFileSync } from 'node:fs';
 
 const TODAY = new Date('2026-12-18T10:00:00');
 const KEY = 'gahshomar.webapp.v1';
-// Most tests start from a browser that already holds the core's five sample events
-// (two of them in the old Family list); a first visit is tested on its own.
-const SAMPLES = [{"id":"s1","title":"تولد سارا","titleEn":"Sara's birthday","kind":"birthday","cal":"persian","m":9,"d":28,"y":1371,"list":"FAM","alarm":1,"note":"","sample":true},{"id":"s2","title":"سالگرد ازدواج","titleEn":"Wedding anniversary","kind":"anniversary","cal":"persian","m":5,"d":12,"y":1395,"list":"ME","alarm":7,"note":"","sample":true},{"id":"s3","title":"سالگرد پدربزرگ","titleEn":"Baba Bozorg's memorial","kind":"memorial","cal":"persian","m":11,"d":3,"y":1380,"list":"FAM","alarm":3,"note":"","sample":true},{"id":"s4","title":"تولد مامان","titleEn":"Maman's birthday","kind":"birthday","cal":"persian","m":12,"d":5,"y":1338,"list":"FAM","alarm":3,"note":"","sample":true},{"id":"s5","title":"تولد رادوین","titleEn":"Radvin's birthday","kind":"birthday","cal":"persian","m":4,"d":2,"y":1400,"list":"ME","alarm":1,"note":"","sample":true}];
+// Most tests start from a browser that already holds five example events;
+// a first visit is tested on its own.
+const SAMPLES = [{"id":"s1","title":"تولد سارا","titleEn":"Sara's birthday","cal":"persian","m":9,"d":28,"y":1371,"alarm":1,"note":"","sample":true},{"id":"s2","title":"سالگرد ازدواج","titleEn":"Wedding anniversary","cal":"persian","m":5,"d":12,"y":1395,"alarm":7,"note":"","sample":true},{"id":"s3","title":"سالگرد پدربزرگ","titleEn":"Baba Bozorg's memorial","cal":"persian","m":11,"d":3,"y":1380,"alarm":3,"note":"","sample":true},{"id":"s4","title":"تولد مامان","titleEn":"Maman's birthday","cal":"persian","m":12,"d":5,"y":1338,"alarm":3,"note":"","sample":true},{"id":"s5","title":"تولد رادوین","titleEn":"Radvin's birthday","cal":"persian","m":4,"d":2,"y":1400,"alarm":1,"note":"","sample":true}];
 
 type L = {
   lang: 'fa' | 'en';
@@ -325,7 +325,7 @@ test('edits an event on a Gregorian date from a backup in its own calendar', asy
   await page.clock.setFixedTime(TODAY);
   await page.addInitScript(([k]) => {
     if (!sessionStorage.getItem('seeded')) {
-      localStorage.setItem(k, JSON.stringify({ v: 2, prefs: { lang: 'en', cal: 'gregorian', week: 1 }, events: [{ id: 'g1', title: 'Feb thing', kind: 'other', cal: 'gregorian', m: 2, d: 28, list: 'ME', alarm: -1, note: '' }] }));
+      localStorage.setItem(k, JSON.stringify({ v: 2, prefs: { lang: 'en', cal: 'gregorian', week: 1 }, events: [{ id: 'g1', title: 'Feb thing', cal: 'gregorian', m: 2, d: 28, alarm: -1, note: '' }] }));
       sessionStorage.setItem('seeded', '1');
     }
   }, [KEY]);

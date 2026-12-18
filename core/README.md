@@ -39,11 +39,12 @@ the official astronomical calendar from 1178 to 3000 AP.
   (age, anniversary number). There are no occurrences before the start year.
 - **On one day, events come before occasions**, events in book order.
 - **Chaharshanbe Suri** is the eve (Tuesday evening) of the last Wednesday before Nowruz; when Nowruz is a Wednesday that is 8 days before it.
-- **Event JSON keeps the prototype's shape** (`{id, title, titleEn?, kind, cal?,
-  m, d, y?, list: "ME"|"FAM", alarm: -1|0|1|3|7, note, sample?}`), and backup files
-  are `{"app":"gahshomar","v":2,"events":[…]}`, so the prototype's localStorage
-  and backups load unchanged. Restore is lenient like the prototype's (numbers as
-  strings, `y: ""`, over-long text trimmed) and skips events it cannot read.
+- **Event JSON** is `{id, title, titleEn?, cal?, m, d, y?, alarm: -1|0|1|3|7, note,
+  sample?}`; backup files are `{"app":"gahshomar","v":2,"events":[…]}`. Events have
+  no type and no list: there is one personal calendar, and occasions can be shown or
+  hidden. Reading ignores unknown fields, trims over-long text and skips events that
+  are not well-formed. No older shapes are read (no users had data before 2026-12-18).
+- **Counts read "N years"** (`years_text`), whatever the event.
 - **.ics**: one all-day event per year from `from` for `years` years
   (`from + round(years × 365.2422)` days); UID `<id>-<YYYYMMDD>@gahshomar.org`;
   reminders as VALARM at 9:00 on the day (`PT9H`) or N days before

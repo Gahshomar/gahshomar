@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { core, type Cal, type Item, type YearlyEvent } from './core';
-import { useApp, listColor } from './ctx';
+import { useApp, itemColor } from './ctx';
 import { other } from './format';
 import { IPin } from './icons';
 
@@ -53,7 +53,7 @@ export function DayPanel({ sel, pinned, list, hasSamples, togglePin, setCal, edi
               const body = (
                 <>
                   <Countdown n={n} relative={sel === today} />
-                  <span className="bar" style={{ background: listColor(it.list) }} />
+                  <span className="bar" style={{ background: itemColor(it.kind) }} />
                   <span className="ut"><b>{title}</b><small>{sub}</small></span>
                 </>
               );

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { core, type Cal, type Month, type MonthGrid } from './core';
-import { useApp, listColor } from './ctx';
+import { useApp, EVENT_COLOR, OCCASION_COLOR } from './ctx';
 import { IChevDown, INext, IPrev } from './icons';
 
 interface Props {
@@ -118,8 +118,11 @@ export function MonthPicker({ view, sel, grid: mg, setCal, setView, select }: Pr
     cells.push(
       <button key={day.date} className={cls} data-d={day.date} role="gridcell" tabIndex={isSel ? 0 : -1} aria-selected={isSel} aria-label={f.long(day.date, cal)}>
         {f.num(day.dayOfMonth)}
-        {day.lists.length > 0 && (
-          <span className="dots">{day.lists.map((s) => <i key={s} style={{ background: isSel ? '#fff' : listColor(s) }} />)}</span>
+        {(day.hasEvents || day.hasOccasions) && (
+          <span className="dots">
+            {day.hasEvents && <i style={{ background: isSel ? '#fff' : EVENT_COLOR }} />}
+            {day.hasOccasions && <i style={{ background: isSel ? '#fff' : OCCASION_COLOR }} />}
+          </span>
         )}
       </button>,
     );
