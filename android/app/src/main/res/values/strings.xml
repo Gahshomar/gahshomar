@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only what Android shows outside the app (launcher, shortcuts, widget picker, tile).
+     The app's own words are in core/src/main/kotlin/org/gahshomar/shared/Strings.kt. -->
+<resources>
+    <string name="app_name">Gahshomar</string>
+    <string name="shortcut_new">New yearly event</string>
+    <string name="shortcut_today">Today</string>
+    <string name="shortcut_pinned">Pinned dates</string>
+    <string name="widget_today">Today</string>
+    <string name="widget_today_desc">Today’s Persian date and what comes next</string>
+    <string name="widget_coming">Coming up</string>
+    <string name="widget_coming_desc">Today’s Persian date and your next events</string>
+    <string name="widget_month">Month</string>
+    <string name="widget_month_desc">The month in the Persian or Gregorian calendar, and what is coming</string>
+</resources>

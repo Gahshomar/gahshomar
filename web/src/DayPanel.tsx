@@ -16,6 +16,8 @@ interface Props {
   newEvent(): void;
   exportIcs(): void;
   removeSamples(): void;
+  /** Phone layout: the two actions come right under the date. */
+  narrow: boolean;
 }
 
 function Countdown({ n, relative }: { n: number; relative: boolean }) {
@@ -27,17 +29,24 @@ function Countdown({ n, relative }: { n: number; relative: boolean }) {
 }
 
 // The selected day in both calendars, with one list of its events and what follows it.
-export function DayPanel({ sel, pinned, list, hasSamples, togglePin, setCal, edit, newEvent, exportIcs, removeSamples }: Props) {
+export function DayPanel({ sel, pinned, list, hasSamples, togglePin, setCal, edit, newEvent, exportIcs, removeSamples, narrow }: Props) {
   const { f, cal, today, book } = useApp();
   const t = f.t, oc = other(cal);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { if (box.current) box.current.scrollTop = 0; }, [sel]);
+  const actions = (
+      <div className="row acts">
+        <button className="pill sugg" id="newBtn" onClick={newEvent}>{t.newEv}</button>
+        <button className="pill" id="expBtn" onClick={exportIcs}>{t.exp}</button>
+      </div>
+  );
   return (
     <section id="conv">
       <div className="lead">
-        <div id="big"><span className="w">{f.wday(sel)}</span> {f.long(sel, cal)}</div>
+        <div id="big"><span className="w">{f.wday(sel)}</span> <b>{f.long(sel, cal)}</b></div>
         <button className="pill" id="pinBtn" onClick={togglePin}><IPin />{pinned ? t.unpin : t.pin}</button>
       </div>
+      {narrow && actions}
       <div className="card">
         <button className="alt" id="altDate" onClick={() => setCal(oc)}><small>{f.calName(oc)}</small><b>{f.long(sel, oc)}</b></button>
         <div id="evList" ref={box}>
@@ -67,10 +76,7 @@ export function DayPanel({ sel, pinned, list, hasSamples, togglePin, setCal, edi
           )}
         </div>
       </div>
-      <div className="row">
-        <button className="pill sugg" id="newBtn" onClick={newEvent}>{t.newEv}</button>
-        <button className="pill" id="expBtn" onClick={exportIcs}>{t.exp}</button>
-      </div>
+      {!narrow && actions}
       {hasSamples && (
         <p className="note">
           {t.sample} <button className="link" style={{ padding: 4 }} onClick={removeSamples}>{t.rmSample}</button>

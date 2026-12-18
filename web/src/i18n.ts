@@ -26,7 +26,7 @@ export function detectLang(tags: readonly string[]): { lang: Lang; afghan: boole
 }
 const fa = (n: number | string) => Number(n).toLocaleString('fa', { useGrouping: false });
 const en_fa = {
-  en: { app: 'Gahshomar', today: 'Today', pin: 'Pin', unpin: 'Unpin', pins: 'Pinned dates', clear: 'Clear all', wdCol: 'Weekday', evCol: 'Events', gap: 'From previous', remove: 'Remove', none: 'No pinned dates yet. Select a day and press “Pin” to compare dates and count the days between them.',
+  en: { app: 'Gahshomar', today: 'Today', tabCal: 'Calendar', tabPin: 'Pinned', pinHint: 'To reorder, drag the grip or press and hold a row.', resize: 'Width of the side column', pin: 'Pin', unpin: 'Unpin', pins: 'Pinned dates', clear: 'Clear all', wdCol: 'Weekday', evCol: 'Events', gap: 'From previous', remove: 'Remove', none: 'No pinned dates yet. Select a day and press “Pin” to compare dates and count the days between them.',
     lang: 'Language', week: 'Week starts on', wk: ['Saturday', 'Monday', 'Sunday'], names: 'Persian month names', nIr: 'Farvardin…', nAf: 'Hamal… (Afghan)', show: 'Show', occasions: 'Cultural occasions',
     newEv: '+ New yearly event', exp: 'Add to my calendar…',
     sample: 'This is an example event: open it to see how events work, or press “New yearly event” to add your own.', rmSample: 'Remove the example', noUp: 'Nothing coming up.',
@@ -54,7 +54,7 @@ const en_fa = {
       settings: ['Settings', 'Language, first day of the week, Afghan month names, cultural occasions, backups, and this tour again.'],
     } as Record<TourStep, [string, string]>,
   },
-  fa: { app: 'گاه‌شمار', today: 'امروز', pin: 'سنجاق', unpin: 'برداشتن سنجاق', pins: 'تاریخ‌های سنجاق‌شده', clear: 'پاک کردن همه', wdCol: 'روز هفته', evCol: 'رویدادها', gap: 'از ردیف قبل', remove: 'برداشتن', none: 'هنوز تاریخی سنجاق نشده. روزی را برگزینید و «سنجاق» را بزنید تا تاریخ‌ها را کنار هم ببینید و روزهای میانشان را بشمارید.',
+  fa: { app: 'گاه‌شمار', today: 'امروز', tabCal: 'تقویم', tabPin: 'سنجاق‌شده', pinHint: 'برای جابه‌جایی، دستگیره را بکشید یا ردیفی را لمس کنید و نگه دارید.', resize: 'پهنای ستون کناری', pin: 'سنجاق', unpin: 'برداشتن سنجاق', pins: 'تاریخ‌های سنجاق‌شده', clear: 'پاک کردن همه', wdCol: 'روز هفته', evCol: 'رویدادها', gap: 'از ردیف قبل', remove: 'برداشتن', none: 'هنوز تاریخی سنجاق نشده. روزی را برگزینید و «سنجاق» را بزنید تا تاریخ‌ها را کنار هم ببینید و روزهای میانشان را بشمارید.',
     lang: 'زبان', week: 'آغاز هفته', wk: ['شنبه', 'دوشنبه', 'یکشنبه'], names: 'نام ماه‌های شمسی', nIr: 'فروردین…', nAf: 'حمل… (افغانستان)', show: 'نمایش', occasions: 'مناسبت‌های فرهنگی',
     newEv: '+ رویداد سالانهٔ تازه', exp: 'افزودن به تقویم خودم…',
     sample: 'این یک رویداد نمونه است: بازش کنید تا ببینید رویدادها چگونه کار می‌کنند، یا با «رویداد سالانهٔ تازه» رویداد خودتان را بیفزایید.', rmSample: 'برداشتن نمونه', noUp: 'چیزی در پیش نیست.',
