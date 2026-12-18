@@ -1,0 +1,8 @@
+{
+  "name": "gahshomar-ics-checks",
+  "private": true,
+  "type": "module",
+  "description": "Independent checks of Gahshomar's .ics exports: ical.js (Mozilla's parser, used by Thunderbird) and the ICU calendar built into Node.",
+  "scripts": { "check": "node check.mjs" },
+  "dependencies": { "ical.js": "^2.2.1" }
+}

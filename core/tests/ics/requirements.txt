@@ -1,0 +1,4 @@
+ical==14.4.0
+icalendar==7.3.3
+Radicale==3.9.3
+vobject==0.9.12
