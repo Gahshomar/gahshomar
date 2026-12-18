@@ -8,9 +8,12 @@ license = "MIT"
 repository = "https://github.com/Gahshomar/gahshomar"
 rust-version = "1.83"
 
-[profile.release.package.gahshomar-wasm]
-opt-level = "z"
-
 [profile.release]
 lto = true
 codegen-units = 1
+
+# The web build: smallest download (wasm-pack build wasm --profile wasm-release).
+[profile.wasm-release]
+inherits = "release"
+opt-level = "z"
+panic = "abort"

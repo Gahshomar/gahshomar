@@ -3,7 +3,7 @@
 WebAssembly bindings of [`gahshomar-core`](../core) for the gahshomar.org web app. Licence: MIT.
 
 ```sh
-wasm-pack build wasm --target web --release   # writes wasm/pkg (JS, .wasm, .d.ts)
+wasm-pack build wasm --target web --profile wasm-release  # writes wasm/pkg (JS, .wasm, .d.ts)
 node wasm/tests/smoke.mjs                     # smoke test of the built package
 ```
 
