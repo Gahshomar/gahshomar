@@ -1,0 +1,54 @@
+# Renders the visual-review baselines on GitHub's runner (fonts and anti-aliasing differ between
+# machines, so the baselines must come from the machine that compares them) and pushes them to
+# the branch visual-baselines/<branch>. Someone then looks at the pictures, copies them into the
+# pull request with a normal commit (which runs CI), and merges.
+name: Visual baselines
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Branch to render
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-pack
+      - run: wasm-pack build wasm --target web --profile wasm-release --out-dir pkg
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Render the pictures
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+          npx playwright install --with-deps chromium
+          rm -rf e2e/visual.spec.ts-snapshots
+          npx playwright test visual --update-snapshots
+      - name: Push them to visual-baselines/<branch>
+        env:
+          BRANCH: ${{ inputs.branch }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git checkout -B "visual-baselines/$BRANCH"
+          git add -A web/e2e/visual.spec.ts-snapshots
+          git commit -m "Visual baselines rendered on GitHub for $BRANCH ($(git rev-parse --short HEAD))" || true
+          git push -f origin "visual-baselines/$BRANCH"

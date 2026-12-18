@@ -11,8 +11,8 @@
 
 use gahshomar_core as core;
 use gahshomar_core::{
-    CalendarKind, DateStyle, Day, Filter, IcsOptions, Lang, ListId, Month, MonthGrid, MonthNames, Weekday,
-    YearlyEvent, Ymd,
+    CalendarKind, DateStyle, Day, Filter, IcsOptions, Lang, ListId, Month, MonthGrid, MonthNames, Weekday, YearlyEvent,
+    Ymd,
 };
 use serde::de::DeserializeOwned;
 use serde::Serialize;
