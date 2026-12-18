@@ -5,6 +5,7 @@
 // artifact) so it can be looked at without opening the report.
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
+import { TOUR } from '../src/tourSpec';
 
 const TODAY = new Date('2026-12-18T10:00:00');
 const KEY = 'gahshomar.webapp.v1';
@@ -98,7 +99,7 @@ for (const lang of ['fa', 'en'] as const) {
     await page.goto('/');
     const pop = page.locator('.driver-popover');
     await page.evaluate(() => document.fonts.ready);
-    for (let i = 1; i <= 8; i++) {
+    for (let i = 1; i <= TOUR.length; i++) {
       await expect(pop).toBeVisible();
       await page.waitForTimeout(200);
       const file = `${info.project.name}-tour-${lang}-${i}.png`;

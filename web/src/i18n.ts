@@ -2,6 +2,8 @@
 // Missing keys fall back to English. Dates, month, weekday, calendar and occasion names, event kinds,
 // ages and day counts come from the core (gahshomar-core), so every platform words them alike.
 // `main` is the calendar the language shows first; `week` the default first day of the week (0 = Sunday).
+import type { TourStep } from './tourSpec';
+
 export type Lang = 'fa' | 'en';
 export const LANGS: { code: Lang; name: string; dir: 'rtl' | 'ltr'; week: number; main: 'persian' | 'gregorian' }[] = [
   { code: 'fa', name: 'فارسی', dir: 'rtl', week: 6, main: 'persian' },
@@ -37,16 +39,20 @@ const en_fa = {
     xSteps: ['<b>Google Calendar:</b> Settings, Import & export, Import.', '<b>Apple Calendar:</b> File, Import.', '<b>Outlook:</b> Add calendar, Upload from file.', 'Tip: import into a new calendar called Gahshomar, so a later export can replace it cleanly.'],
     bk: 'Your events', bkSave: 'Download backup', bkLoad: 'Restore…', bkNote: 'Events stay in this browser only. Download a backup to move them to another device.', bkDone: (n: number) => n + ' events added', bkBad: 'That file is not a Gahshomar backup.',
     help: 'Help', tourAgain: 'Show the tour again', tourNext: 'Next', tourPrev: 'Back', tourDone: 'Done', tourSkip: 'Skip the tour',
-    tour: [
-      ['Two calendars', 'Show the month in Persian or Gregorian. “Today” brings you back to today.'],
-      ['Pick any day', 'Tap a day to see it in both calendars, with what happens on it and after it.'],
-      ['Your year at a glance', 'This day’s events, then what comes next: your yearly events and cultural occasions, counted in days. Tap one of your events to change it.'],
-      ['Yearly events on Persian dates', 'Add birthdays, anniversaries and memorials. They repeat every year on the same Persian date, even when the Gregorian date moves.'],
-      ['Into your own calendar', 'Download your events for Google, Apple or Outlook calendar, with reminders. There is no account: everything stays in this browser.'],
-      ['Pin a date', 'Pin the selected day to keep it in the table below.'],
-      ['Pinned dates', 'Keep several dates side by side in both calendars. The table counts the days from each date to the one before it. Drag rows to change the order.'],
-      ['Settings', 'Language, first day of the week, Afghan month names, cultural occasions, backups, and this tour again.'],
-    ] as [string, string][],
+    tour: {
+      calendar: ['Persian or Gregorian', 'Show the month in the Persian or the Gregorian calendar.'],
+      today: ['Today', 'Go back to today. Today has a blue ring in the month.'],
+      month: ['Other months', 'Use the arrows, or swipe the month sideways. Tap the month’s name to jump to any month and year.'],
+      grid: ['Pick a day', 'Tap any day to select it.'],
+      day: ['The selected day', 'The day you picked, with its weekday, in the calendar you are viewing.'],
+      other: ['The other calendar', 'The same day in the other calendar. Tap it to switch the month to that calendar.'],
+      events: ['What’s coming', 'This day’s events, then what comes next: your yearly events and cultural occasions, counted in days. Tap one of your events to change it.'],
+      new: ['New yearly event', 'Add a birthday, anniversary or memorial. It repeats every year on the same Persian date, even when the Gregorian date moves.'],
+      export: ['Into your own calendar', 'Download your events for Google, Apple or Outlook calendar, with reminders. There is no account: everything stays in this browser.'],
+      pin: ['Pin', 'Pin the selected day to keep it in the table of pinned dates.'],
+      pins: ['Pinned dates', 'Your pinned dates side by side in both calendars, with the days from each one to the one before it. Drag rows to change the order.'],
+      settings: ['Settings', 'Language, first day of the week, Afghan month names, cultural occasions, backups, and this tour again.'],
+    } as Record<TourStep, [string, string]>,
   },
   fa: { app: 'گاه‌شمار', today: 'امروز', pin: 'سنجاق', unpin: 'برداشتن سنجاق', pins: 'تاریخ‌های سنجاق‌شده', clear: 'پاک کردن همه', wdCol: 'روز هفته', evCol: 'رویدادها', gap: 'از ردیف قبل', remove: 'برداشتن', none: 'هنوز تاریخی سنجاق نشده. روزی را برگزینید و «سنجاق» را بزنید تا تاریخ‌ها را کنار هم ببینید و روزهای میانشان را بشمارید.',
     lang: 'زبان', week: 'آغاز هفته', wk: ['شنبه', 'دوشنبه', 'یکشنبه'], names: 'نام ماه‌های شمسی', nIr: 'فروردین…', nAf: 'حمل… (افغانستان)', show: 'نمایش', occasions: 'مناسبت‌های فرهنگی',
@@ -61,16 +67,20 @@ const en_fa = {
     xSteps: ['<b>تقویم گوگل:</b> تنظیمات، درون‌بُرد و برون‌بُرد، درون‌بُرد.', '<b>تقویم اپل:</b> File، Import.', '<b>اوتلوک:</b> Add calendar، Upload from file.', 'نکته: در تقویم تازه‌ای به نام گاه‌شمار درون‌بُرد کنید تا خروجی بعدی را بی‌دردسر جایگزینش کنید.'],
     bk: 'رویدادهای شما', bkSave: 'دریافت پشتیبان', bkLoad: 'بازگردانی…', bkNote: 'رویدادها فقط در همین مرورگر می‌مانند. برای بردن به دستگاه دیگر، پشتیبان بگیرید.', bkDone: (n: number) => fa(n) + ' رویداد افزوده شد', bkBad: 'این فایل پشتیبان گاه‌شمار نیست.',
     help: 'راهنما', tourAgain: 'دیدن دوبارهٔ راهنما', tourNext: 'بعدی', tourPrev: 'قبلی', tourDone: 'تمام', tourSkip: 'رد کردن راهنما',
-    tour: [
-      ['دو تقویم', 'ماه را به شمسی یا میلادی ببینید. «امروز» شما را به امروز برمی‌گرداند.'],
-      ['هر روزی را برگزینید', 'روزی را بزنید تا آن را در هر دو تقویم ببینید، با رویدادهای همان روز و روزهای پس از آن.'],
-      ['سال شما در یک نگاه', 'رویدادهای همین روز و سپس آنچه در پیش است: رویدادهای سالانهٔ شما و مناسبت‌ها، با شمار روزها تا هر کدام. برای ویرایش، رویداد خودتان را بزنید.'],
-      ['رویدادهای سالانه به تاریخ شمسی', 'تولد، سالگرد ازدواج یا سالگرد درگذشت را بیفزایید. هر سال در همان روز شمسی تکرار می‌شوند، حتی وقتی روز میلادی جابه‌جا می‌شود.'],
-      ['به تقویم خودتان', 'رویدادهایتان را با یادآوری برای تقویم گوگل، اپل یا اوتلوک بگیرید. حسابی در کار نیست: همه چیز در همین مرورگر می‌ماند.'],
-      ['سنجاق کردن تاریخ', 'روز برگزیده را سنجاق کنید تا در جدول پایین بماند.'],
-      ['تاریخ‌های سنجاق‌شده', 'چند تاریخ را در هر دو تقویم کنار هم نگه دارید. جدول روزهای میان هر تاریخ و تاریخ پیش از آن را می‌شمارد. برای جابه‌جایی، ردیف‌ها را بکشید.'],
-      ['تنظیمات', 'زبان، آغاز هفته، نام ماه‌های افغانستان، مناسبت‌ها، پشتیبان‌گیری و دیدن دوبارهٔ همین راهنما.'],
-    ] as [string, string][],
+    tour: {
+      calendar: ['شمسی یا میلادی', 'ماه را به تقویم شمسی یا میلادی ببینید.'],
+      today: ['امروز', 'به امروز برگردید. امروز در ماه حلقهٔ آبی دارد.'],
+      month: ['ماه‌های دیگر', 'با پیکان‌ها، یا با کشیدن ماه به پهلو. برای رفتن به هر ماه و سالی، نام ماه را بزنید.'],
+      grid: ['برگزیدن روز', 'هر روزی را بزنید تا برگزیده شود.'],
+      day: ['روز برگزیده', 'روزی که برگزیده‌اید، با نام روز هفته، در تقویمی که می‌بینید.'],
+      other: ['تقویم دیگر', 'همین روز در تقویم دیگر. آن را بزنید تا ماه به همان تقویم نشان داده شود.'],
+      events: ['آنچه در پیش است', 'رویدادهای همین روز و سپس آنچه در پیش است: رویدادهای سالانهٔ شما و مناسبت‌ها، با شمار روزها تا هر کدام. برای ویرایش، رویداد خودتان را بزنید.'],
+      new: ['رویداد سالانهٔ تازه', 'تولد، سالگرد ازدواج یا سالگرد درگذشت را بیفزایید. هر سال در همان روز شمسی تکرار می‌شود، حتی وقتی روز میلادی جابه‌جا می‌شود.'],
+      export: ['به تقویم خودتان', 'رویدادهایتان را با یادآوری برای تقویم گوگل، اپل یا اوتلوک بگیرید. حسابی در کار نیست: همه چیز در همین مرورگر می‌ماند.'],
+      pin: ['سنجاق', 'روز برگزیده را سنجاق کنید تا در جدول تاریخ‌های سنجاق‌شده بماند.'],
+      pins: ['تاریخ‌های سنجاق‌شده', 'تاریخ‌های سنجاق‌شده کنار هم در هر دو تقویم، با شمار روزها از هر کدام تا تاریخ پیش از آن. برای جابه‌جایی، ردیف‌ها را بکشید.'],
+      settings: ['تنظیمات', 'زبان، آغاز هفته، نام ماه‌های افغانستان، مناسبت‌ها، پشتیبان‌گیری و دیدن دوبارهٔ همین راهنما.'],
+    } as Record<TourStep, [string, string]>,
   }
 };
 

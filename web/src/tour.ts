@@ -3,10 +3,9 @@
 import { driver, type DriveStep } from 'driver.js';
 import 'driver.js/dist/driver.css';
 import type { Strings } from './i18n';
+import { TOUR } from './tourSpec';
 
 const KEY = 'gahshomar.webapp.tour';
-// Each step points at an element; the order follows the page from top to bottom.
-const TARGETS = ['#calSeg', '#grid', '#evList', '#newBtn', '#expBtn', '#pinBtn', '#pins', '#menuBtn'];
 
 export function tourSeen(): boolean {
   try { return localStorage.getItem(KEY) === 'done'; } catch { return true; }
@@ -17,9 +16,9 @@ let running = false;
 export function startTour(t: Strings, num: (n: number) => string) {
   if (running) return;
   running = true;
-  const steps: DriveStep[] = TARGETS.map((element, i) => ({
-    element,
-    popover: { title: t.tour[i][0], description: t.tour[i][1] },
+  const steps: DriveStep[] = TOUR.map(({ id, target }) => ({
+    element: target,
+    popover: { title: t.tour[id][0], description: t.tour[id][1] },
   }));
   const d = driver({
     steps,

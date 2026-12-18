@@ -136,9 +136,10 @@ export function MonthPicker({ view, sel, grid: mg, setCal, setView, select }: Pr
             <button key={k} aria-pressed={cal === k} onClick={() => setCal(k)}>{f.calName(k)}</button>
           ))}
         </div>
-        <button className="pill" onClick={() => select(today)}>{t.today}</button>
+        <span style={{ flex: 1 }} />
+        <button className="pill" id="todayBtn" onClick={() => select(today)}>{t.today}</button>
       </div>
-      <div className="nav">
+      <div className="nav" id="monthNav">
         <button id="mTitle" ref={titleRef} aria-haspopup="dialog" aria-expanded={pop} onClick={() => setPop(!pop)}>
           <span>{f.monthTitle(view)}</span>
           <IChevDown />

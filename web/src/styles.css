@@ -34,7 +34,7 @@ main{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);grid-templ
 .day .dots{position:absolute;bottom:6px;display:flex;gap:3px}.day i{width:5px;height:5px;border-radius:3px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .seg{display:flex;background:var(--btn);border-radius:8px;padding:2px;gap:2px}.seg button{flex:1;height:32px;font-weight:600;padding:0 12px;white-space:nowrap}.seg button[aria-pressed=true]{background:var(--card);box-shadow:var(--sh)}
-#calSeg{flex:1;display:flex;gap:8px;flex-wrap:wrap}#calSeg button{height:36px;padding:0 16px;border-radius:18px;background:var(--btn);font-weight:700;white-space:nowrap}#calSeg button:hover{background:var(--btnh)}#calSeg button[aria-pressed=true]{background:var(--acc);color:#fff}
+#calSeg{display:flex;gap:8px;flex-wrap:wrap}#calSeg button{height:36px;padding:0 16px;border-radius:18px;background:var(--btn);font-weight:700;white-space:nowrap}#calSeg button:hover{background:var(--btnh)}#calSeg button[aria-pressed=true]{background:var(--acc);color:#fff}
 .lead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}#big{flex:1 1 auto;font-size:28px;font-weight:800;line-height:1.25;margin:2px 0}#big .w{font-weight:400;color:var(--dim)}.lead .pill{height:32px;font-size:13px}
 .card{background:var(--card);border-radius:12px;box-shadow:var(--sh);overflow:hidden}
 .alt{display:flex;align-items:baseline;gap:12px;width:100%;padding:12px 14px;border-radius:0;text-align:start;border-bottom:1px solid var(--sep)}.alt:hover{background:var(--accs)}.alt small{font-size:12px;color:var(--dim);font-weight:700;width:80px;flex:none}.alt b{font-size:17px}
@@ -79,7 +79,9 @@ ol.steps{margin:10px 0 0;padding-inline-start:20px;font-size:13px;color:var(--di
 
 
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
-/* Guided tour (driver.js), in the app's own look and reading direction. */
+/* Guided tour (driver.js), in the app's own look and reading direction. The element a step talks
+   about gets an accent ring, so it stands out in dark mode too, where the dimming alone is faint. */
+.driver-active .driver-active-element{outline:3px solid var(--acc);outline-offset:3px;border-radius:10px}
 .driver-popover.gs-tour{background:var(--bar);color:var(--fg);border-radius:12px;box-shadow:0 0 0 1px var(--sep),0 8px 28px rgba(0,0,0,.3);font:inherit;max-width:320px;padding:16px 16px 12px}
 .gs-tour .driver-popover-title{font:inherit;font-weight:700;font-size:16px;margin-inline-end:24px}
 .gs-tour .driver-popover-description{font:inherit;font-size:14px;line-height:1.55;color:var(--fg);margin-top:6px}
