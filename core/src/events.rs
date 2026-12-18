@@ -121,11 +121,7 @@ impl YearlyEvent {
             return Err(EventProblem::BadDay);
         }
         if let Some(y) = self.year {
-            let min = match self.calendar {
-                CalendarKind::Persian => MIN_EVENT_YEAR_PERSIAN,
-                CalendarKind::Gregorian => MIN_EVENT_YEAR_GREGORIAN,
-            };
-            if y < min || y > today.ymd(self.calendar).year {
+            if y < min_event_year(self.calendar) || y > today.ymd(self.calendar).year {
                 return Err(EventProblem::BadYear);
             }
         }
@@ -165,6 +161,13 @@ impl YearlyEvent {
     }
 }
 
+fn min_event_year(cal: CalendarKind) -> i32 {
+    match cal {
+        CalendarKind::Persian => MIN_EVENT_YEAR_PERSIAN,
+        CalendarKind::Gregorian => MIN_EVENT_YEAR_GREGORIAN,
+    }
+}
+
 /// Ids end up in .ics UIDs: no control characters, at most 64 characters.
 pub(crate) fn id_ok(id: &str) -> bool {
     id.chars().count() <= 64 && !id.chars().any(char::is_control)
@@ -198,6 +201,8 @@ fn read_event(v: &Value) -> Option<YearlyEvent> {
         title_en: e.title_en.as_deref().map(|t| truncate(t, MAX_TITLE)),
         note: truncate(&e.note, MAX_NOTE),
         alarm: if ALARMS.contains(&e.alarm) { e.alarm } else { -1 },
+        // A start year before the earliest allowed one is dropped (no counts in the thousands).
+        year: e.year.filter(|y| *y >= min_event_year(e.calendar)),
         ..e
     })
 }
@@ -513,7 +518,7 @@ mod tests {
     fn backup_reads() {
         let json = r#"{"app":"gahshomar","v":2,"events":[
             {"id":"s1","title":"تولد سارا","titleEn":"Sara's birthday","m":9,"d":28,"y":1371,"alarm":1,"note":"","sample":true},
-            {"id":"e1","title":"x","unknown":"ignored","m":3,"d":5,"alarm":5,"note":""},
+            {"id":"e1","title":"x","unknown":"ignored","m":3,"d":5,"y":0,"alarm":5,"note":""},
             {"id":"str","title":"x","m":"3","d":"5","alarm":1,"note":""},
             {"id":"bad","title":"x","m":7,"d":31,"alarm":1,"note":""},
             {"id":"g","title":"x","cal":"lunar","m":1,"d":1,"alarm":1,"note":""},
