@@ -1,0 +1,44 @@
+# Installs everything `wasm-pack build` needs, up front and from caches, so the build itself
+# never downloads anything: run it as `wasm-pack build --mode no-install ...`.
+#
+# Why: wasm-pack otherwise fetches wasm-bindgen and binaryen from GitHub during the build, with
+# no timeout. On 2026-12-18 that download hung for 13 minutes in a web app run.
+name: WebAssembly build tools
+description: wasm-pack, the wasm-bindgen CLI that matches Cargo.lock, and binaryen's wasm-opt.
+inputs:
+  working-directory:
+    description: Folder holding the Cargo.lock to read the wasm-bindgen version from.
+    default: .
+runs:
+  using: composite
+  steps:
+    - id: versions
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        bindgen=$(grep -A1 '^name = "wasm-bindgen"$' Cargo.lock | sed -n 's/^version = "\(.*\)"$/\1/p')
+        [ -n "$bindgen" ] || { echo "::error::wasm-bindgen not found in Cargo.lock"; exit 1; }
+        echo "bindgen=$bindgen" >> "$GITHUB_OUTPUT"
+        # The binaryen release this wasm-pack version would download itself.
+        echo "binaryen=130" >> "$GITHUB_OUTPUT"
+    - uses: taiki-e/install-action@v2
+      with:
+        tool: wasm-pack@0.15.2,wasm-bindgen@${{ steps.versions.outputs.bindgen }}
+    - id: binaryen
+      uses: actions/cache@v4
+      with:
+        path: ~/.local/binaryen
+        key: binaryen-${{ steps.versions.outputs.binaryen }}-${{ runner.os }}-${{ runner.arch }}
+    - if: steps.binaryen.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        v=${{ steps.versions.outputs.binaryen }}
+        mkdir -p ~/.local/binaryen
+        # wasm-opt is statically linked: only that one file is kept (the full release is 300 MB unpacked).
+        curl -sSfL --retry 3 --retry-all-errors --connect-timeout 10 --max-time 120 \
+          "https://github.com/WebAssembly/binaryen/releases/download/version_$v/binaryen-version_$v-x86_64-linux.tar.gz" \
+          | tar xz -C ~/.local/binaryen --strip-components=2 "binaryen-version_$v/bin/wasm-opt"
+    - shell: bash
+      run: |
+        echo "$HOME/.local/binaryen" >> "$GITHUB_PATH"
+        "$HOME/.local/binaryen/wasm-opt" --version
