@@ -1,0 +1,300 @@
+// End-to-end tests of the built web app, in Persian and English, on a desktop and a phone.
+// The clock is fixed at Friday 18 December 2026 (27 Azar 1405) so dates are predictable.
+import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+
+const TODAY = new Date('2026-12-18T10:00:00');
+const KEY = 'gahshomar.webapp.v1';
+
+type L = {
+  lang: 'fa' | 'en';
+  dir: 'rtl' | 'ltr';
+  title: string;
+  month: string;
+  big: string;
+  alt: string;
+  tomorrow: string;
+  sara: string;
+  yalda: string;
+  newEv: string;
+  save: string;
+  exp: string;
+  download: string;
+  nowruz: string;
+};
+const LANGS: L[] = [
+  {
+    lang: 'fa', dir: 'rtl', title: 'گاه‌شمار', month: 'آذر ۱۴۰۵', big: '۲۷ آذر ۱۴۰۵', alt: '۱۸ دسامبر ۲۰۲۶', tomorrow: 'فردا',
+    sara: 'تولد سارا', yalda: 'شب یلدا', newEv: '+ رویداد سالانهٔ تازه', save: 'ذخیره', exp: 'افزودن به تقویم خودم', download: 'دریافت فایل', nowruz: 'نوروز',
+  },
+  {
+    lang: 'en', dir: 'ltr', title: 'Gahshomar', month: 'December 2026', big: 'December 18, 2026', alt: '27 Azar 1405', tomorrow: 'Tomorrow',
+    sara: "Sara's birthday", yalda: 'Yalda night', newEv: '+ New yearly event', save: 'Save', exp: 'Add to my calendar', download: 'Download .ics', nowruz: 'Nowruz',
+  },
+];
+
+// Open the app on a fresh browser profile in the given language (English opens on the Gregorian calendar).
+async function open(page: Page, l: L, errors: string[]) {
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('request', (r) => { if (!r.url().startsWith('http://localhost:4173/') && !r.url().startsWith('data:') && !r.url().startsWith('blob:')) errors.push('external request: ' + r.url()); });
+  await page.clock.setFixedTime(TODAY);
+  if (l.lang === 'en') {
+    await page.addInitScript(([k]) => {
+      if (!sessionStorage.getItem('seeded')) {
+        localStorage.setItem(k, JSON.stringify({ v: 2, prefs: { lang: 'en', cal: 'gregorian', week: 1 } }));
+        sessionStorage.setItem('seeded', '1');
+      }
+    }, [KEY]);
+  }
+  await page.goto('/');
+  await expect(page.locator('h1')).toHaveText(l.title);
+}
+
+const pickDay = (page: Page, iso: string) => page.locator(`#grid [data-d="${iso}"]`).click();
+
+for (const l of LANGS) {
+  test.describe(l.lang, () => {
+    let errors: string[];
+    test.beforeEach(async ({ page }) => { errors = []; await open(page, l, errors); });
+    test.afterEach(() => expect(errors).toEqual([]));
+
+    test('opens on today in both calendars', async ({ page }) => {
+      await expect(page.locator('html')).toHaveAttribute('dir', l.dir);
+      await expect(page.locator('#mTitle')).toHaveText(l.month);
+      await expect(page.locator('#big')).toContainText(l.big);
+      await expect(page.locator('.alt b')).toHaveText(l.alt);
+      await expect(page.locator('#grid .day.today')).toHaveCount(1);
+      await expect(page.locator('#grid .day.sel')).toHaveAttribute('data-d', '2026-12-18');
+    });
+
+    test('lists what comes next, with sample events and occasions', async ({ page }) => {
+      const rows = page.locator('#evList .ur');
+      await expect(rows.nth(0)).toContainText(l.sara);
+      await expect(rows.nth(0)).toContainText(l.tomorrow);
+      await expect(rows.nth(1)).toContainText(l.yalda);
+      // dots in the grid: Sara's birthday (family) on the 19th, Yalda (occasion) on the 21st
+      await expect(page.locator('#grid [data-d="2026-12-19"] .dots i')).toHaveCount(1);
+      await expect(page.locator('#grid [data-d="2026-12-21"] .dots i')).toHaveCount(1);
+    });
+
+    test('converts by picking a day, in either calendar', async ({ page }) => {
+      for (let i = 0; i < 4 && !(await page.locator('#grid [data-d="2027-03-21"]').count()); i++) await page.getByLabel('Next month').click();
+      await pickDay(page, '2027-03-21');
+      await expect(page.locator('#big')).toContainText(l.lang === 'fa' ? '۱ فروردین ۱۴۰۶' : 'March 21, 2027');
+      await expect(page.locator('.alt b')).toHaveText(l.lang === 'fa' ? '۲۱ مارس ۲۰۲۷' : '1 Farvardin 1406');
+      await expect(page.locator('#evList .ur').first()).toContainText(l.nowruz);
+      // the other calendar's row switches the grid to it, keeping the day
+      await page.locator('.alt').click();
+      await expect(page.locator('#grid .day.sel')).toHaveAttribute('data-d', '2027-03-21');
+      await expect(page.locator('#mTitle')).toHaveText(l.lang === 'fa' ? 'مارس ۲۰۲۷' : 'Farvardin 1406');
+      await page.getByRole('button', { name: l.lang === 'fa' ? 'امروز' : 'Today', exact: true }).click();
+      await expect(page.locator('#grid .day.sel')).toHaveAttribute('data-d', '2026-12-18');
+    });
+
+    test('moves between months and years', async ({ page }) => {
+      await page.getByLabel('Next month').click();
+      await expect(page.locator('#mTitle')).toHaveText(l.lang === 'fa' ? 'دی ۱۴۰۵' : 'January 2027');
+      await page.getByLabel('Previous month').click();
+      await page.getByLabel('Previous month').click();
+      await expect(page.locator('#mTitle')).toHaveText(l.lang === 'fa' ? 'آبان ۱۴۰۵' : 'November 2026');
+      await page.locator('#mTitle').click();
+      const year = page.getByLabel('Year', { exact: true }).first();
+      await year.fill(l.lang === 'fa' ? '۱۴۱۰' : '2030');
+      await year.press('Enter');
+      await expect(page.locator('#mTitle')).toHaveText(l.lang === 'fa' ? 'آبان ۱۴۱۰' : 'November 2030');
+      await page.locator('#month [role=option]').nth(0).click();
+      await expect(page.locator('#mTitle')).toHaveText(l.lang === 'fa' ? 'فروردین ۱۴۱۰' : 'January 2030');
+      await expect(page.locator('#mPop')).not.toHaveClass(/open/);
+    });
+
+    test('keyboard moves the selected day', async ({ page, isMobile }) => {
+      test.skip(isMobile, 'keyboard only');
+      await page.locator('#grid .day.sel').focus();
+      await page.keyboard.press('ArrowDown');
+      await expect(page.locator('#grid .day.sel')).toHaveAttribute('data-d', '2026-12-25');
+      // the next-day arrow follows the reading direction
+      await page.keyboard.press(l.dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight');
+      await expect(page.locator('#grid .day.sel')).toHaveAttribute('data-d', '2026-12-26');
+    });
+
+    test('adds, keeps, edits and deletes a yearly event', async ({ page }) => {
+      await pickDay(page, '2026-12-25');
+      await page.getByRole('button', { name: l.newEv }).click();
+      const dlg = page.locator('dialog[open]');
+      await dlg.getByRole('button', { name: l.save, exact: true }).click();
+      await expect(dlg.locator('.err')).not.toBeEmpty(); // a title is needed
+      await dlg.locator('#eT').fill('Test event');
+      await dlg.getByLabel('Year').fill('1300'.replace(/\d/g, (d) => (l.lang === 'fa' ? '۰۱۲۳۴۵۶۷۸۹'[+d] : d)));
+      await expect(dlg.locator('.prev')).toContainText(l.lang === 'fa' ? '۱۰۵' : 'turns 105'); // 4 Dey: 1405 - 1300
+      await dlg.getByLabel('Year').fill('1500');
+      await expect(dlg.locator('.prev')).toContainText(l.lang === 'fa' ? 'درست' : 'does not look right');
+      await dlg.getByLabel('Year').fill('');
+      await dlg.getByRole('button', { name: l.save, exact: true }).click();
+      await expect(page.locator('dialog[open]')).toHaveCount(0);
+      // this year's and next year's 4 Dey are both within the year after the selected day
+      const row = page.locator('#evList .ur', { hasText: 'Test event' });
+      await expect(row).toHaveCount(2);
+      await expect(row.first()).toContainText(l.lang === 'fa' ? 'همین روز' : 'This day');
+      await expect(page.locator('#grid [data-d="2026-12-25"] .dots i')).toHaveCount(1);
+
+      await page.reload();
+      await pickDay(page, '2026-12-25');
+      await expect(page.locator('#evList .ur', { hasText: 'Test event' })).toHaveCount(2);
+
+      await page.locator('#evList .ur', { hasText: 'Test event' }).first().click();
+      await page.locator('#eT').fill('Renamed');
+      await page.locator('dialog[open]').getByRole('button', { name: l.save, exact: true }).click();
+      await expect(page.locator('#evList .ur', { hasText: 'Renamed' })).toHaveCount(2);
+      await page.locator('#evList .ur', { hasText: 'Renamed' }).first().click();
+      await page.locator('dialog[open] .danger').click();
+      await expect(page.locator('#evList .ur', { hasText: 'Renamed' })).toHaveCount(0);
+    });
+
+    test('exports a calendar file', async ({ page }) => {
+      await page.getByRole('button', { name: l.exp }).click();
+      const dlg = page.locator('dialog[open]');
+      await expect(dlg.locator('.prev')).toContainText(l.lang === 'fa' ? '۵ رویداد، ۱۰۰ تاریخ' : '5 events, 100 dates');
+      const [dl] = await Promise.all([page.waitForEvent('download'), dlg.getByRole('button', { name: l.download }).click()]);
+      expect(dl.suggestedFilename()).toBe('gahshomar.ics');
+      const ics = readFileSync((await dl.path())!, 'utf8');
+      expect(ics.startsWith('BEGIN:VCALENDAR\r\n')).toBe(true);
+      expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(100);
+      expect(ics).toContain('DTSTART;VALUE=DATE:20261219');
+      expect(ics).toContain(l.lang === 'fa' ? 'SUMMARY:تولد سارا (۳۴ ساله می‌شود)' : "SUMMARY:Sara's birthday (turns 34)");
+      expect(ics).toContain('BEGIN:VALARM');
+      // without reminders, and fewer years
+      await dlg.locator('input[type=checkbox]').last().uncheck();
+      await dlg.locator('#xYears').selectOption('5');
+      await expect(dlg.locator('.prev')).toContainText(l.lang === 'fa' ? '۲۵ تاریخ' : '25 dates');
+      const [dl2] = await Promise.all([page.waitForEvent('download'), dlg.getByRole('button', { name: l.download }).click()]);
+      const ics2 = readFileSync((await dl2.path())!, 'utf8');
+      expect(ics2).not.toContain('VALARM');
+      // nothing picked: no file
+      for (const c of await dlg.locator('.elist input').all()) await c.uncheck();
+      await expect(dlg.getByRole('button', { name: l.download })).toBeDisabled();
+    });
+
+    test('backs up and restores events', async ({ page }) => {
+      await page.locator('#menuBtn').click();
+      const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.pop .pill').first().click()]);
+      const backup = readFileSync((await dl.path())!, 'utf8');
+      expect(JSON.parse(backup)).toMatchObject({ app: 'gahshomar', v: 2 });
+      await page.locator('#menuBtn').click(); // close
+      await page.locator('#conv .note .link').click(); // remove samples
+      await expect(page.locator('#evList .ur', { hasText: l.sara })).toHaveCount(0);
+      await page.locator('#menuBtn').click();
+      await page.locator('.pop input[type=file]').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(backup) });
+      await expect(page.locator('#toast')).toContainText(l.lang === 'fa' ? '۵' : '5 events added');
+      await expect(page.locator('#evList .ur', { hasText: l.sara })).toHaveCount(1);
+      // a file that is not a backup is refused
+      await page.locator('.pop input[type=file]').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"hello":1}') });
+      await expect(page.locator('#toast')).toContainText(l.lang === 'fa' ? 'پشتیبان گاه‌شمار نیست' : 'not a Gahshomar backup');
+    });
+
+    test('pins dates and counts the days between them', async ({ page, isMobile }) => {
+      const rows = page.locator('#pins tbody tr');
+      await expect(rows).toHaveCount(2); // today and next Nowruz
+      await expect(rows.nth(1)).toContainText(l.lang === 'fa' ? '۹۳ روز' : '93 days');
+      await pickDay(page, '2026-12-25');
+      await page.locator('.lead .pill').click();
+      await expect(rows).toHaveCount(3);
+      await expect(rows.nth(2)).toContainText(l.lang === 'fa' ? '۸۶ روز پیش‌تر' : '86 days earlier');
+      await expect(page.locator('#pins .note')).toContainText(l.lang === 'fa' ? '۷ روز' : '7 days');
+      if (!isMobile) {
+        await rows.nth(2).focus();
+        await page.keyboard.press('Alt+ArrowUp');
+        await expect(rows.nth(1)).toHaveAttribute('data-go', '2026-12-25');
+        await expect(rows.nth(1)).toContainText(l.lang === 'fa' ? '۷ روز' : '7 days');
+      }
+      await rows.first().locator('[data-rm]').click();
+      await expect(rows).toHaveCount(2);
+      await page.locator('#pins .ph .link').click();
+      await expect(rows).toHaveCount(0);
+      await expect(page.locator('#pins .empty')).toBeVisible();
+    });
+
+    test('reorders pins by dragging', async ({ page, isMobile }) => {
+      test.skip(isMobile, 'mouse drag');
+      const rows = page.locator('#pins tbody tr');
+      await page.locator('#pins').scrollIntoViewIfNeeded();
+      const box = (await rows.first().boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height * 1.8, { steps: 10 });
+      await page.mouse.up();
+      await expect(rows.first()).toHaveAttribute('data-go', '2027-03-21');
+      await expect(rows.nth(1)).toContainText(l.lang === 'fa' ? '۹۳ روز پیش‌تر' : '93 days earlier');
+    });
+
+    test('settings change names, week start and what is shown, and are kept', async ({ page }) => {
+      await page.locator('#menuBtn').click();
+      const pop = page.locator('.pop');
+      await pop.getByRole('button', { name: l.lang === 'fa' ? 'حمل… (افغانستان)' : 'Hamal… (Afghan)' }).click();
+      await pop.getByRole('button', { name: l.lang === 'fa' ? 'یکشنبه' : 'Sunday' }).click();
+      await pop.locator('.clist input').nth(2).uncheck(); // cultural occasions
+      await page.locator('h1').click(); // close
+      await expect(pop).toHaveCount(0);
+      if (l.lang === 'fa') await expect(page.locator('#big')).toContainText('۲۷ قوس ۱۴۰۵');
+      else await expect(page.locator('.alt b')).toHaveText('27 Qaws 1405');
+      await expect(page.locator('#grid .wd').first()).toHaveText(l.lang === 'fa' ? 'یکشنبه' : 'Sun');
+      await expect(page.locator('#evList .ur', { hasText: l.yalda })).toHaveCount(0);
+      await page.reload();
+      await expect(page.locator('#grid .wd').first()).toHaveText(l.lang === 'fa' ? 'یکشنبه' : 'Sun');
+      await expect(page.locator('#evList .ur', { hasText: l.yalda })).toHaveCount(0);
+    });
+  });
+}
+
+test('switches language and direction', async ({ page }) => {
+  const errors: string[] = [];
+  await open(page, LANGS[0], errors);
+  await page.locator('#menuBtn').click();
+  await page.locator('.pop button[lang=en]').click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+  await expect(page.locator('h1')).toHaveText('Gahshomar');
+  await expect(page.locator('#big')).toContainText('27 Azar 1405');
+  expect(errors).toEqual([]);
+});
+
+test('rolls over to the next day at midnight without a reload', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-18T23:59:40') });
+  await page.goto('/');
+  await expect(page.locator('#grid .day.sel')).toHaveAttribute('data-d', '2026-12-18');
+  await page.clock.runFor(60_000);
+  await expect(page.locator('#grid .day.sel')).toHaveAttribute('data-d', '2026-12-19');
+  await expect(page.locator('#grid .day.today')).toHaveAttribute('data-d', '2026-12-19');
+});
+
+test('keeps a copy of saved data it cannot read, instead of overwriting it', async ({ page }) => {
+  await page.clock.setFixedTime(TODAY);
+  await page.addInitScript(([k]) => {
+    if (!sessionStorage.getItem('seeded')) { localStorage.setItem(k, '{"v":2,"events":'); sessionStorage.setItem('seeded', '1'); }
+  }, [KEY]);
+  await page.goto('/');
+  await expect(page.locator('h1')).toBeVisible();
+  const kept = await page.evaluate((k) => Object.keys(localStorage).filter((x) => x.startsWith(k + '.unreadable.')).map((x) => localStorage.getItem(x)), KEY);
+  expect(kept).toEqual(['{"v":2,"events":']);
+});
+
+test('edits an event on a Gregorian date from a backup in its own calendar', async ({ page }) => {
+  await page.clock.setFixedTime(TODAY);
+  await page.addInitScript(([k]) => {
+    if (!sessionStorage.getItem('seeded')) {
+      localStorage.setItem(k, JSON.stringify({ v: 2, prefs: { lang: 'en', cal: 'gregorian', week: 1 }, events: [{ id: 'g1', title: 'Feb thing', kind: 'other', cal: 'gregorian', m: 2, d: 28, list: 'ME', alarm: -1, note: '' }] }));
+      sessionStorage.setItem('seeded', '1');
+    }
+  }, [KEY]);
+  await page.goto('/');
+  await page.locator('#evList .ur', { hasText: 'Feb thing' }).click();
+  const dlg = page.locator('dialog[open]');
+  await expect(dlg.getByLabel('Month')).toHaveValue('2');
+  await expect(dlg.getByLabel('Month').locator('option:checked')).toHaveText('February');
+  await expect(dlg.getByLabel('Day').locator('option')).toHaveCount(29);
+  await dlg.getByLabel('Year').fill('123456789');
+  await expect(dlg.getByLabel('Year')).toHaveValue('1234'); // at most four digits
+  await dlg.getByLabel('Year').fill('');
+  await dlg.locator('#eT').fill('Feb thing 2');
+  await dlg.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('#evList .ur', { hasText: 'Feb thing 2' }).first()).toContainText('February 28');
+});
