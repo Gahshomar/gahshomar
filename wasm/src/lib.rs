@@ -297,8 +297,8 @@ impl EventBook {
         Ok(EventBook(core::EventBook::with_welcome(day(today)?)))
     }
 
-    /// Reads a saved book: a bare event array, a backup file, or the prototype's
-    /// localStorage record. Invalid events are skipped.
+    /// Reads a saved book: a bare event array, or an object with an `events` array
+    /// (a backup file or the app's stored record). Malformed events are skipped.
     #[wasm_bindgen(js_name = fromJson)]
     pub fn from_json(json: &str) -> Result<EventBook, JsError> {
         core::EventBook::from_json(json).map(EventBook).map_err(err)
@@ -367,7 +367,7 @@ impl EventBook {
         to_js(&self.0.items_on(day(iso)?, &r(filter)?))
     }
 
-    /// From `from` up to `days` days later (the prototype shows 365).
+    /// From `from` up to `days` days later (the app shows 365).
     #[wasm_bindgen(unchecked_return_type = "Item[]")]
     pub fn upcoming(&self, from: &str, days: u32, filter: Ts<Filter>) -> Result<JsValue, JsError> {
         to_js(&self.0.upcoming(day(from)?, days, &r(filter)?))
