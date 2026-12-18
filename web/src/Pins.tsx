@@ -9,6 +9,8 @@ interface Props {
   setPins(p: string[]): void;
   itemsOn(iso: string): Item[];
   select(iso: string): void;
+  /** Phone layout: the table is drawn as a list on its own view. */
+  narrow: boolean;
 }
 
 interface Drag {
@@ -18,7 +20,7 @@ interface Drag {
 
 // Pinned dates in the user's own order, with the days from the row before.
 // Reorder by dragging a row (mouse: anywhere on it; touch: the grip, or press and hold), or Alt+Up/Down.
-export function Pins({ pins, setPins, itemsOn, select }: Props) {
+export function Pins({ pins, setPins, itemsOn, select, narrow }: Props) {
   const { f, cal, book } = useApp();
   const t = f.t, oc = other(cal);
   const box = useRef<HTMLDivElement>(null);
@@ -121,17 +123,17 @@ export function Pins({ pins, setPins, itemsOn, select }: Props) {
   const rows = core.pinRows(pins);
 
   return (
-    <section id="pins">
+    <section id="pins" className={narrow ? 'plist' : ''}>
       <div className="ph">
-        <IPin /><b>{t.pins}</b><span className="count">{f.num(pins.length)}</span>
+        {narrow ? <h2>{t.pins}</h2> : <><IPin /><b>{t.pins}</b><span className="count">{f.num(pins.length)}</span></>}
         <span style={{ flex: 1 }} />
-        {pins.length > 0 && <button className="link" onClick={() => setPins([])}>{t.clear}</button>}
+        {pins.length > 0 && <button className={narrow ? 'pill clr' : 'link'} onClick={() => setPins([])}>{t.clear}</button>}
       </div>
       <div className="card scroll" ref={box} onKeyDown={onKey}>
         {pins.length ? (
           <table>
             <thead>
-              <tr><th></th><th>{t.wdCol}</th><th>{f.calName(cal)}</th><th>{f.calName(oc)}</th><th>{t.evCol}</th><th>{t.gap}</th><th></th></tr>
+              <tr><th></th><th className="w">{t.wdCol}</th><th className="f">{f.calName(cal)}</th><th className="o">{f.calName(oc)}</th><th className="d">{t.evCol}</th><th className="p">{t.gap}</th><th></th></tr>
             </thead>
             <tbody>
               {pins.map((p, i) => {
@@ -144,9 +146,9 @@ export function Pins({ pins, setPins, itemsOn, select }: Props) {
                     onClick={() => { if (!justEnded.current) select(p); }}
                   >
                     <td className="g"><IGrip /></td>
-                    <td>{f.wday(p)}</td>
+                    <td className="w">{f.wday(p)}</td>
                     <td className="f">{f.long(p, cal)}</td>
-                    <td>{f.long(p, oc)}</td>
+                    <td className="o">{f.long(p, oc)}</td>
                     <td className="d">
                       {first && (
                         <>
@@ -156,7 +158,7 @@ export function Pins({ pins, setPins, itemsOn, select }: Props) {
                         </>
                       )}
                     </td>
-                    <td>{gap === null ? '' : gap < 0 ? t.earlier(f.days(-gap)) : f.days(gap)}</td>
+                    <td className="p">{gap === null ? '' : gap < 0 ? t.earlier(f.days(-gap)) : f.days(gap)}</td>
                     <td className="a">
                       <button
                         className="ib" data-rm={p} aria-label={t.remove}
@@ -174,6 +176,7 @@ export function Pins({ pins, setPins, itemsOn, select }: Props) {
           <div className="empty">{t.none}</div>
         )}
       </div>
+      {narrow && pins.length > 1 && <p className="note hint">{t.pinHint}</p>}
     </section>
   );
 }

@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { core, type Cal, type Month, type MonthGrid } from './core';
 import { useApp, EVENT_COLOR, OCCASION_COLOR } from './ctx';
-import { IChevDown, INext, IPrev } from './icons';
+import { INext, IPrev } from './icons';
+import { MonthDrop, YearDrop } from './Picks';
 
 interface Props {
   view: Month;
@@ -10,14 +11,14 @@ interface Props {
   setCal(c: Cal): void;
   setView(m: Month): void;
   select(iso: string): void;
+  /** Phone layout: Today sits in the header, the calendar switch spans the width. */
+  narrow: boolean;
 }
 
-// The calendar switch, the month title with its month and year popover, and the month grid.
-export function MonthPicker({ view, sel, grid: mg, setCal, setView, select }: Props) {
+// The quick controls (Persian | Gregorian, month, year, previous and next month, Today) and the month grid.
+export function MonthPicker({ view, sel, grid: mg, setCal, setView, select, narrow }: Props) {
   const { f, cal, today, rtl } = useApp();
   const t = f.t;
-  const [pop, setPop] = useState(false);
-  const [yearText, setYearText] = useState<string | null>(null);
   const grid = useRef<HTMLDivElement>(null);
   // After an arrow key, focus follows the selected day as soon as it is drawn, so the
   // next key press already lands on it.
@@ -27,28 +28,10 @@ export function MonthPicker({ view, sel, grid: mg, setCal, setView, select }: Pr
     kbd.current = false;
     grid.current?.querySelector<HTMLElement>('.sel')?.focus();
   }, [sel]);
-  const titleRef = useRef<HTMLButtonElement>(null);
-  const popRef = useRef<HTMLDivElement>(null);
   const swiped = useRef(false);
 
   const stepMonth = (n: number) => setView(n < 0 ? core.prevMonth(view) : core.nextMonth(view));
   const jumpYear = (y: number) => { try { setView(core.monthWithYear(view, y)); } catch { /* outside the supported range */ } };
-  const stepYear = (n: number) => jumpYear(view.year + n);
-
-  // Close the popover on an outside click or Escape.
-  useEffect(() => {
-    if (!pop) return;
-    popRef.current?.querySelector<HTMLElement>('[aria-selected=true]')?.focus();
-    const click = (e: MouseEvent) => {
-      if (!(e.target as Element).closest('#mPop,#mTitle')) setPop(false);
-    };
-    const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { setPop(false); titleRef.current?.focus(); }
-    };
-    document.addEventListener('click', click);
-    document.addEventListener('keydown', key);
-    return () => { document.removeEventListener('click', click); document.removeEventListener('keydown', key); };
-  }, [pop]);
 
   // Swipe the grid sideways to change month (towards the reading direction = next month),
   // and a horizontal two-finger swipe on a trackpad does the same.
@@ -98,17 +81,6 @@ export function MonthPicker({ view, sel, grid: mg, setCal, setView, select }: Pr
     };
   }, []);
 
-  // The year field takes wheel turns without scrolling the page.
-  const yearRef = useRef<HTMLInputElement>(null);
-  const stepY = useRef(stepYear);
-  stepY.current = stepYear;
-  useEffect(() => {
-    const y = yearRef.current!;
-    const wheel = (e: WheelEvent) => { e.preventDefault(); stepY.current(e.deltaY < 0 ? 1 : -1); };
-    y.addEventListener('wheel', wheel, { passive: false });
-    return () => y.removeEventListener('wheel', wheel);
-  }, []);
-
   const cells = mg.weekdays.map((w) => (
     <div key={w} className="wd" role="columnheader">{core.weekdayName(w, f.lang, true)}</div>
   ));
@@ -130,51 +102,20 @@ export function MonthPicker({ view, sel, grid: mg, setCal, setView, select }: Pr
 
   return (
     <section id="pick">
-      <div className="row">
+      <div className="ctrl">
         <div id="calSeg" role="group" aria-label="Calendar">
           {(['persian', 'gregorian'] as Cal[]).map((k) => (
             <button key={k} aria-pressed={cal === k} onClick={() => setCal(k)}>{f.calName(k)}</button>
           ))}
         </div>
-        <span style={{ flex: 1 }} />
-        <button className="pill" id="todayBtn" onClick={() => select(today)}>{t.today}</button>
-      </div>
-      <div className="nav" id="monthNav">
-        <button id="mTitle" ref={titleRef} aria-haspopup="dialog" aria-expanded={pop} onClick={() => setPop(!pop)}>
-          <span>{f.monthTitle(view)}</span>
-          <IChevDown />
-        </button>
-        <span style={{ flex: 1 }} />
-        <button className="ib" aria-label="Previous month" onClick={() => stepMonth(-1)}><IPrev /></button>
-        <button className="ib" aria-label="Next month" onClick={() => stepMonth(1)}><INext /></button>
-        <div id="mPop" ref={popRef} className={pop ? 'open' : ''} role="dialog" aria-label="Month and year">
-          <div className="ypick">
-            <button className="ib" aria-label="Previous year" onClick={() => stepYear(-1)}><IPrev /></button>
-            <input
-              ref={yearRef} type="text" inputMode="numeric" aria-label="Year"
-              value={yearText ?? f.num(view.year)}
-              onFocus={(e) => { setYearText(f.num(view.year)); e.target.select(); }}
-              onChange={(e) => setYearText(e.target.value)}
-              onBlur={() => {
-                const Y = parseInt(core.normalizeDigits(yearText || ''), 10);
-                if (Y > 0 && Y < 10000) jumpYear(Y);
-                setYearText(null);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-                if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); setYearText(null); stepYear(e.key === 'ArrowUp' ? 1 : -1); }
-              }}
-            />
-            <button className="ib" aria-label="Next year" onClick={() => stepYear(1)}><INext /></button>
-          </div>
-          <div id="month" role="listbox" aria-label="Month">
-            {core.monthsOfYear(cal, view.year).map((m) => (
-              <button key={m.firstDay} role="option" aria-selected={m.firstDay === view.firstDay} onClick={() => { setView(m); setPop(false); titleRef.current?.focus(); }}>
-                {f.monthName(cal, m.month)}
-              </button>
-            ))}
-          </div>
+        <div id="monthNav">
+          <MonthDrop id="mBtn" cal={cal} month={view.month} pick={(m) => setView(core.monthsOfYear(cal, view.year)[m - 1])} />
+          <YearDrop id="yBtn" year={view.year} pick={jumpYear} />
+          <span className="sp" />
+          <button className="ib rb" aria-label="Previous month" onClick={() => stepMonth(-1)}><IPrev /></button>
+          <button className="ib rb" aria-label="Next month" onClick={() => stepMonth(1)}><INext /></button>
         </div>
+        {!narrow && <button className="pill" id="todayBtn" onClick={() => select(today)}>{t.today}</button>}
       </div>
       <div
         id="grid" ref={grid} role="grid"

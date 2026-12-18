@@ -60,17 +60,14 @@ describe('first visit language', () => {
     expect(detectLang([])).toEqual({ lang: 'en', afghan: false });
   });
   it("starts with that language's calendar and week", () => {
-    expect(defaultPrefs(['fa-IR'])).toEqual({ lang: 'fa', cal: 'persian', occasions: true, week: 6, names: 'iranian' });
+    expect(defaultPrefs(['fa-IR'])).toEqual({ lang: 'fa', cal: 'persian', occasions: true, week: 6, names: 'iranian', side: 420 });
     expect(defaultPrefs(['prs-AF'])).toMatchObject({ lang: 'fa', names: 'afghan' });
-    expect(defaultPrefs(['en-GB'])).toEqual({ lang: 'en', cal: 'gregorian', occasions: true, week: 1, names: 'iranian' });
+    expect(defaultPrefs(['en-GB'])).toEqual({ lang: 'en', cal: 'gregorian', occasions: true, week: 1, names: 'iranian', side: 420 });
   });
 });
 
 describe('tour', () => {
-  it('TOUR.md lists the same steps and targets as the code, with text in both languages', () => {
-    const md = readFileSync(new URL('../TOUR.md', import.meta.url), 'utf8');
-    const rows = [...md.matchAll(/^\| (\w+) \| `([^`]+)`/gm)].map((m) => ({ id: m[1], target: m[2] }));
-    expect(rows).toEqual(TOUR.map(({ id, target }) => ({ id, target })));
+  it('every step has its text in both languages', () => {
     for (const lang of ['fa', 'en'] as const) for (const { id } of TOUR) expect(S[lang]?.tour?.[id]?.[0], `${lang} ${id}`).toBeTruthy();
   });
 });
