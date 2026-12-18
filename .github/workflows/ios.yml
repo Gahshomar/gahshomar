@@ -55,7 +55,7 @@ jobs:
       - name: Build
         run: |
           xcodebuild build-for-testing -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
-            -destination "generic/platform=iOS Simulator" -derivedDataPath ios/DerivedData -quiet
+            -destination "generic/platform=iOS Simulator" -derivedDataPath ios/DerivedData -quiet ARCHS=arm64
       - name: UI tests and screenshots
         env:
           TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots
