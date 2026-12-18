@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { core } from '../src/core';
 import { makeFmt } from '../src/format';
+import { detectLang } from '../src/i18n';
+import { defaultPrefs } from '../src/storage';
 
 // Sara's birthday, 28 Azar, born 1371 (an example event as the app stores it).
 const SARA = JSON.stringify([{ id: 's1', title: 'تولد سارا', titleEn: "Sara's birthday", m: 9, d: 28, y: 1371, alarm: 1, note: '', sample: true }]);
@@ -40,5 +42,25 @@ describe('event book', () => {
   it('accepts a new event without optional fields', () => {
     const book = new core.EventBook();
     expect(book.upsert({ id: 'x', title: 'Mine', m: 12, d: 30, alarm: 0, note: '' }, '2026-12-18')).toBeUndefined();
+  });
+});
+
+describe('first visit language', () => {
+  it('follows the first browser language the app has', () => {
+    expect(detectLang(['fa-IR', 'en'])).toEqual({ lang: 'fa', afghan: false });
+    expect(detectLang(['fa'])).toEqual({ lang: 'fa', afghan: false });
+    expect(detectLang(['fa-AF'])).toEqual({ lang: 'fa', afghan: true });
+    expect(detectLang(['fa-Arab-AF'])).toEqual({ lang: 'fa', afghan: true });
+    expect(detectLang(['prs'])).toEqual({ lang: 'fa', afghan: true });
+    expect(detectLang(['prs-AF', 'en'])).toEqual({ lang: 'fa', afghan: true });
+    expect(detectLang(['en-US', 'fa'])).toEqual({ lang: 'en', afghan: false });
+    expect(detectLang(['de-CH', 'fa-IR'])).toEqual({ lang: 'fa', afghan: false });
+    expect(detectLang(['de-CH', 'fr'])).toEqual({ lang: 'en', afghan: false });
+    expect(detectLang([])).toEqual({ lang: 'en', afghan: false });
+  });
+  it("starts with that language's calendar and week", () => {
+    expect(defaultPrefs(['fa-IR'])).toEqual({ lang: 'fa', cal: 'persian', occasions: true, week: 6, names: 'iranian' });
+    expect(defaultPrefs(['prs-AF'])).toMatchObject({ lang: 'fa', names: 'afghan' });
+    expect(defaultPrefs(['en-GB'])).toEqual({ lang: 'en', cal: 'gregorian', occasions: true, week: 1, names: 'iranian' });
   });
 });

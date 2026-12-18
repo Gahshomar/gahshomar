@@ -60,7 +60,6 @@ assert.equal(ics.events, 1);
 assert.ok(ics.text.includes('SUMMARY:Sara\'s birthday (34 years)\r\n'));
 
 assert.deepEqual(g.pinRows(['2026-12-18', '2026-01-01']).map((r) => r.fromPrevious), [undefined, -351]);
-assert.equal(g.pinSpan(['2026-12-18']), undefined);
 assert.equal(g.formatDate(today, 'persian', 'long', 'fa', 'afghan'), '۲۷ قوس ۱۴۰۵');
 assert.equal(g.monthName('gregorian', 12, 'fa', 'iranian'), 'دسامبر');
 assert.equal(g.normalizeDigits('۱۴۰۵'), '1405');

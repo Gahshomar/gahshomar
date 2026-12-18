@@ -26,14 +26,6 @@ pub fn pin_rows(pins: &[Day]) -> Vec<PinRow> {
         .collect()
 }
 
-/// Days from the first pinned date to the last, without sign. `None` with fewer than two pins.
-pub fn pin_span(pins: &[Day]) -> Option<u32> {
-    match pins {
-        [first, .., last] => Some(first.days_until(*last).unsigned_abs()),
-        _ => None,
-    }
-}
-
 /// Pins `day`, or unpins it when it is already pinned. New pins go to the end.
 pub fn toggle_pin(pins: &mut Vec<Day>, day: Day) {
     if let Some(i) = pins.iter().position(|&p| p == day) {
@@ -66,8 +58,6 @@ mod tests {
         assert_eq!(r[0].from_previous, None);
         assert_eq!(r[1].from_previous, Some(93));
         assert_eq!(r[2].from_previous, Some(-444));
-        assert_eq!(pin_span(&pins), Some(351));
-        assert_eq!(pin_span(&pins[..1]), None);
     }
 
     #[test]

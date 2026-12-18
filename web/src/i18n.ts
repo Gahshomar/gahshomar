@@ -7,9 +7,24 @@ export const LANGS: { code: Lang; name: string; dir: 'rtl' | 'ltr'; week: number
   { code: 'fa', name: 'فارسی', dir: 'rtl', week: 6, main: 'persian' },
   { code: 'en', name: 'English', dir: 'ltr', week: 1, main: 'gregorian' },
 ];
+
+// The language a first visit opens in: the first of the browser's preferred languages that the app
+// has (Persian for fa and prs/Dari, Afghan month names for Dari and fa-AF), else English.
+// After that, the language the user picks in Settings is kept.
+export function detectLang(tags: readonly string[]): { lang: Lang; afghan: boolean } {
+  for (const tag of tags) {
+    // base language, then the region (skipping a script subtag such as fa-Arab-AF)
+    const [base, ...rest] = tag.toLowerCase().split(/[-_]/);
+    const region = rest.find((x) => /^([a-z]{2}|\d{3})$/.test(x));
+    if (base === 'prs') return { lang: 'fa', afghan: true };
+    if (base === 'fa' || base === 'per') return { lang: 'fa', afghan: region === 'af' };
+    if (LANGS.some((l) => l.code === base)) return { lang: base as Lang, afghan: false };
+  }
+  return { lang: 'en', afghan: false };
+}
 const fa = (n: number | string) => Number(n).toLocaleString('fa', { useGrouping: false });
 const en_fa = {
-  en: { app: 'Gahshomar', today: 'Today', pin: 'Pin', unpin: 'Unpin', pins: 'Pinned dates', clear: 'Clear all', wdCol: 'Weekday', evCol: 'Events', gap: 'From previous', remove: 'Remove', none: 'No pinned dates yet. Select a day and press “Pin” to compare dates and count the days between them.', span: (n: string) => 'First to last pinned date: ' + n + '.',
+  en: { app: 'Gahshomar', today: 'Today', pin: 'Pin', unpin: 'Unpin', pins: 'Pinned dates', clear: 'Clear all', wdCol: 'Weekday', evCol: 'Events', gap: 'From previous', remove: 'Remove', none: 'No pinned dates yet. Select a day and press “Pin” to compare dates and count the days between them.',
     lang: 'Language', week: 'Week starts on', wk: ['Saturday', 'Monday', 'Sunday'], names: 'Persian month names', nIr: 'Farvardin…', nAf: 'Hamal… (Afghan)', show: 'Show', occasions: 'Cultural occasions',
     newEv: '+ New yearly event', exp: 'Add to my calendar…',
     sample: 'This is an example event: open it to see how events work, or press “New yearly event” to add your own.', rmSample: 'Remove the example', noUp: 'Nothing coming up.',
@@ -29,11 +44,11 @@ const en_fa = {
       ['Yearly events on Persian dates', 'Add birthdays, anniversaries and memorials. They repeat every year on the same Persian date, even when the Gregorian date moves.'],
       ['Into your own calendar', 'Download your events for Google, Apple or Outlook calendar, with reminders. There is no account: everything stays in this browser.'],
       ['Pin a date', 'Pin the selected day to keep it in the table below.'],
-      ['Pinned dates', 'Keep several dates side by side in both calendars. The table counts the days from each date to the one before it, and from the first to the last. Drag rows to change the order.'],
+      ['Pinned dates', 'Keep several dates side by side in both calendars. The table counts the days from each date to the one before it. Drag rows to change the order.'],
       ['Settings', 'Language, first day of the week, Afghan month names, cultural occasions, backups, and this tour again.'],
     ] as [string, string][],
   },
-  fa: { app: 'گاه‌شمار', today: 'امروز', pin: 'سنجاق', unpin: 'برداشتن سنجاق', pins: 'تاریخ‌های سنجاق‌شده', clear: 'پاک کردن همه', wdCol: 'روز هفته', evCol: 'رویدادها', gap: 'از ردیف قبل', remove: 'برداشتن', none: 'هنوز تاریخی سنجاق نشده. روزی را برگزینید و «سنجاق» را بزنید تا تاریخ‌ها را کنار هم ببینید و روزهای میانشان را بشمارید.', span: (n: string) => 'از نخستین تا آخرین تاریخ سنجاق‌شده: ' + n + '.',
+  fa: { app: 'گاه‌شمار', today: 'امروز', pin: 'سنجاق', unpin: 'برداشتن سنجاق', pins: 'تاریخ‌های سنجاق‌شده', clear: 'پاک کردن همه', wdCol: 'روز هفته', evCol: 'رویدادها', gap: 'از ردیف قبل', remove: 'برداشتن', none: 'هنوز تاریخی سنجاق نشده. روزی را برگزینید و «سنجاق» را بزنید تا تاریخ‌ها را کنار هم ببینید و روزهای میانشان را بشمارید.',
     lang: 'زبان', week: 'آغاز هفته', wk: ['شنبه', 'دوشنبه', 'یکشنبه'], names: 'نام ماه‌های شمسی', nIr: 'فروردین…', nAf: 'حمل… (افغانستان)', show: 'نمایش', occasions: 'مناسبت‌های فرهنگی',
     newEv: '+ رویداد سالانهٔ تازه', exp: 'افزودن به تقویم خودم…',
     sample: 'این یک رویداد نمونه است: بازش کنید تا ببینید رویدادها چگونه کار می‌کنند، یا با «رویداد سالانهٔ تازه» رویداد خودتان را بیفزایید.', rmSample: 'برداشتن نمونه', noUp: 'چیزی در پیش نیست.',
@@ -53,7 +68,7 @@ const en_fa = {
       ['رویدادهای سالانه به تاریخ شمسی', 'تولد، سالگرد ازدواج یا سالگرد درگذشت را بیفزایید. هر سال در همان روز شمسی تکرار می‌شوند، حتی وقتی روز میلادی جابه‌جا می‌شود.'],
       ['به تقویم خودتان', 'رویدادهایتان را با یادآوری برای تقویم گوگل، اپل یا اوتلوک بگیرید. حسابی در کار نیست: همه چیز در همین مرورگر می‌ماند.'],
       ['سنجاق کردن تاریخ', 'روز برگزیده را سنجاق کنید تا در جدول پایین بماند.'],
-      ['تاریخ‌های سنجاق‌شده', 'چند تاریخ را در هر دو تقویم کنار هم نگه دارید. جدول روزهای میان هر تاریخ و تاریخ پیش از آن، و از نخستین تا آخرین را می‌شمارد. برای جابه‌جایی، ردیف‌ها را بکشید.'],
+      ['تاریخ‌های سنجاق‌شده', 'چند تاریخ را در هر دو تقویم کنار هم نگه دارید. جدول روزهای میان هر تاریخ و تاریخ پیش از آن را می‌شمارد. برای جابه‌جایی، ردیف‌ها را بکشید.'],
       ['تنظیمات', 'زبان، آغاز هفته، نام ماه‌های افغانستان، مناسبت‌ها، پشتیبان‌گیری و دیدن دوبارهٔ همین راهنما.'],
     ] as [string, string][],
   }

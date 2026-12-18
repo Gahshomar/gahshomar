@@ -165,12 +165,6 @@ pub fn pin_rows(pins: Vec<String>) -> Result<JsValue, JsError> {
     to_js(&core::pins::pin_rows(&days(&pins)?))
 }
 
-/// Days from the first pinned date to the last; undefined with fewer than two.
-#[wasm_bindgen(js_name = pinSpan)]
-pub fn pin_span(pins: Vec<String>) -> Result<Option<u32>, JsError> {
-    Ok(core::pins::pin_span(&days(&pins)?))
-}
-
 // ---------- names, digits, phrases ----------
 
 #[wasm_bindgen(js_name = monthName)]
