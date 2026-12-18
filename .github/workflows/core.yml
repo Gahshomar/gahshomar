@@ -27,3 +27,31 @@ jobs:
       - run: wasm-pack build wasm --target web --profile wasm-release
       - run: node wasm/tests/smoke.mjs
       - run: ls -l wasm/pkg/*.wasm
+
+  ics:
+    # The .ics export checked by real parsers, a CalDAV server and an independent ICU.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: cargo run -p gahshomar-core --example ics_fixtures -- "$RUNNER_TEMP/ics"
+      - run: npm ci
+        working-directory: core/tests/ics
+      - run: node check.mjs "$RUNNER_TEMP/ics"
+        working-directory: core/tests/ics
+      - run: pip install -r requirements.txt
+        working-directory: core/tests/ics
+      - run: python check.py "$RUNNER_TEMP/ics"
+        working-directory: core/tests/ics
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ics-fixtures
+          path: ${{ runner.temp }}/ics
