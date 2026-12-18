@@ -25,11 +25,11 @@ npm run typecheck && npm test && npm run build   # what CI runs; output in dist/
 `e2e/visual.spec.ts` takes pictures of every page (Persian and English, light and dark, desktop and
 phone), the dialogs, each step of the first-run tour and the icons as iOS, Android and browser tabs
 show them. They are compared with the saved baselines in `e2e/visual.spec.ts-snapshots/`, so a change
-in look fails CI until the baselines are updated on purpose:
-
-```sh
-npm run build && npx playwright test visual --update-snapshots   # then look at visual-review/*.png
-```
+in look fails CI until the baselines are updated on purpose. Text renders slightly differently on
+each machine, so the baselines are rendered on GitHub's runner: when the pictures differ on a pull
+request, CI pushes freshly rendered ones to the branch `visual-baselines/<branch>`. Look at them, and if
+they are right, copy `web/e2e/visual.spec.ts-snapshots/` from there into the pull request. Locally,
+`npx playwright test visual` shows the pictures in `visual-review/` (expect small text differences).
 
 The same test fails on text that does not fit its button or field. CI keeps the pictures as the
 `visual-review` artifact of each run; look at them before merging.
