@@ -1,0 +1,58 @@
+import Foundation
+import GahshomarCore
+
+/// What the app and its widgets share: the app's store lives in an App Group so the widgets see
+/// the same events and settings.
+public enum Shared {
+    public static let appGroup = "group.org.gahshomar.Gahshomar"
+
+    /// The shared defaults (the app's own when the App Group is not available, as in unsigned builds).
+    public static var defaults: UserDefaults { UserDefaults(suiteName: appGroup) ?? .standard }
+}
+
+/// A read-only view of the app's data for the widgets.
+public struct GlanceData {
+    public let lang: AppLang
+    public let fmt: Fmt
+    public let weekStart: Weekday
+    public let occasions: Bool
+    public let book: EventBook
+
+    public init(store: AppStore = DefaultsStore(Shared.defaults), languages: [String] = Locale.preferredLanguages) {
+        var p = Prefs.defaults(for: languages)
+        if let s = store.string(forKey: AppModel.Keys.prefs), let d = s.data(using: .utf8),
+           let saved = try? JSONDecoder().decode(Prefs.self, from: d) {
+            p = saved
+        }
+        lang = p.lang
+        fmt = Fmt(lang: p.lang, names: p.names)
+        weekStart = .from(index: p.week)
+        occasions = p.occasions
+        book = store.string(forKey: AppModel.Keys.events).flatMap { try? EventBook.fromJson(json: $0) } ?? EventBook()
+    }
+
+    public struct Upcoming: Identifiable, Sendable {
+        public let id: String
+        public let kind: ItemKind
+        public let title: String
+        /// "28 Azar · Tomorrow", "30 Azar · in 3 days" (Persian date only).
+        public let when: String
+    }
+
+    /// The next `count` events and occasions from `today`, each once.
+    public func upcoming(from today: String, count: Int) -> [Upcoming] {
+        let t = lang.strings
+        let items = (try? book.upcoming(from: today, days: 365, occasions: occasions)) ?? []
+        var seen = Set<String>()
+        var out: [Upcoming] = []
+        for it in items where out.count < count {
+            let key = (it.kind == .event ? "e:" : "o:") + it.id
+            if !seen.insert(key).inserted { continue }
+            let n = Int((try? daysBetween(from: today, to: it.date)) ?? 0)
+            let rel = n == 0 ? t.todayW : n == 1 ? t.tomorrow : t.inDays(fmt.days(n))
+            let title = it.kind == .event ? (book.get(id: it.id).map(fmt.title) ?? "") : fmt.occasion(it.id)
+            out.append(Upcoming(id: key, kind: it.kind, title: title, when: fmt.dayMonth(it.date, .persian) + " · " + rel))
+        }
+        return out
+    }
+}

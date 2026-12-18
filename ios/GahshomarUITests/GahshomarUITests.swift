@@ -14,7 +14,7 @@ final class GahshomarUITests: XCTestCase {
     // MARK: helpers
 
     @discardableResult
-    func launch(_ lang: AppLang, dark: Bool = false, demo: Bool = true, tour: Bool = false) -> Strings {
+    func launch(_ lang: AppLang, dark: Bool = false, demo: Bool = true, tour: Bool = false, widgets: Bool = false) -> Strings {
         app = XCUIApplication()
         app.launchArguments = [
             "-GahshomarReset", "YES",
@@ -25,8 +25,9 @@ final class GahshomarUITests: XCTestCase {
         ]
         if demo { app.launchArguments += ["-GahshomarDemo", "YES"] }
         if !tour { app.launchArguments += ["-GahshomarNoTour", "YES"] }
+        if widgets { app.launchArguments += ["-GahshomarWidgets", "YES"] }
         app.launch()
-        XCTAssertTrue(app.buttons["today"].waitForExistence(timeout: 15))
+        XCTAssertTrue(el(widgets ? "widgetGallery" : "today").waitForExistence(timeout: 15))
         return lang.strings
     }
 
@@ -119,6 +120,16 @@ final class GahshomarUITests: XCTestCase {
             launch(lang, dark: dark)
             settle()
             snap("main-\(lang.rawValue + (dark ? "-dark" : "-light"))")
+        }
+    }
+
+    /// The widgets, at their sizes, in both languages and appearances (Persian date only).
+    func testWidgets() {
+        for (lang, dark) in [(AppLang.fa, false), (.en, true), (.fa, true), (.en, false)] {
+            launch(lang, dark: dark, widgets: true)
+            XCTAssertTrue(app.staticTexts[lang == .fa ? "۲۷" : "27"].firstMatch.exists)
+            settle()
+            snap("widgets-\(lang.rawValue)-\(dark ? "dark" : "light")")
         }
     }
 

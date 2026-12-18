@@ -1,5 +1,5 @@
 # The iOS app's Xcode project, generated with XcodeGen (`xcodegen generate` in ios/).
-# Build the Rust core first: scripts/build-core.sh. See ios/README.md.
+# Build the Rust core first: scripts/build-core.sh.
 name: Gahshomar
 options:
   bundleIdPrefix: org.gahshomar
@@ -25,8 +25,12 @@ targets:
     platform: iOS
     sources:
       - path: Gahshomar
+      - path: GahshomarWidgets/Views
     dependencies:
       - package: GahshomarKit
+      - target: GahshomarWidgets
+    entitlements:
+      path: Gahshomar/Gahshomar.entitlements
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.gahshomar.Gahshomar
@@ -51,6 +55,25 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
+  GahshomarWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: GahshomarWidgets
+    dependencies:
+      - package: GahshomarKit
+    entitlements:
+      path: GahshomarWidgets/GahshomarWidgets.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.gahshomar.Gahshomar.Widgets
+        TARGETED_DEVICE_FAMILY: "1,2"
+    info:
+      path: GahshomarWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Gahshomar
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
   GahshomarUITests:
     type: bundle.ui-testing
     platform: iOS
@@ -68,7 +91,26 @@ schemes:
     build:
       targets:
         Gahshomar: all
-        GahshomarUITests: [test]
+        GahshomarWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: GahshomarWidgets
+    dependencies:
+      - package: GahshomarKit
+    entitlements:
+      path: GahshomarWidgets/GahshomarWidgets.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.gahshomar.Gahshomar.Widgets
+        TARGETED_DEVICE_FAMILY: "1,2"
+    info:
+      path: GahshomarWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Gahshomar
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  GahshomarUITests: [test]
     test:
       targets:
         - GahshomarUITests
