@@ -1,14 +1,16 @@
-# Checks the web app (React + the Rust core compiled to WebAssembly): type check, unit
-# tests, build and end-to-end browser tests. Publishing to gahshomar.org is done by the
-# Gahshomar/gahshomar.github.io repository, which pulls master of this one and builds it.
+# Checks the web app (React + the Rust core compiled to WebAssembly): builds the WebAssembly
+# package once, then type check, unit tests, build and end-to-end browser tests (including the
+# visual comparisons), all in one job: splitting it would mean installing and building twice to
+# win a few seconds. Publishing to gahshomar.org is done by the Gahshomar/gahshomar.github.io
+# repository, which pulls master of this one and builds it. See TESTING.md.
 name: Web app
 
 on:
   push:
     branches: [master]
-    paths: ['core/**', 'wasm/**', 'web/**', 'Cargo.*', '.github/workflows/web.yml']
+    paths: &paths ['core/**', 'wasm/**', 'web/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/web.yml', '.github/actions/**']
   pull_request:
-    paths: ['core/**', 'wasm/**', 'web/**', 'Cargo.*', '.github/workflows/web.yml']
+    paths: *paths
   workflow_dispatch:
 
 permissions:
@@ -16,27 +18,33 @@ permissions:
 
 concurrency:
   group: web-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
-      - uses: taiki-e/install-action@v2
         with:
-          tool: wasm-pack
+          # Pull requests read master's cache; only master writes it, so branches do not evict it.
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+      - uses: ./.github/actions/wasm-tools
       - name: Build the core for the web
-        run: wasm-pack build wasm --target web --profile wasm-release --out-dir pkg
+        run: |
+          wasm-pack build wasm --mode no-install --target web --profile wasm-release --out-dir pkg
+          ls -l wasm/pkg/*.wasm
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
+      - name: Smoke test of the WebAssembly package in Node
+        run: node wasm/tests/smoke.mjs
       - name: Build the web app
         working-directory: web
         run: |
@@ -44,11 +52,10 @@ jobs:
           npm run typecheck
           npm test
           npm run build
+      - uses: ./.github/actions/playwright
       - name: End-to-end tests (Playwright, Persian and English, desktop and phone)
         working-directory: web
-        run: |
-          npx playwright install --with-deps chromium
-          npm run e2e
+        run: npm run e2e
       # Pictures of every page, dialog, tour step and icon, to look at before merging.
       - uses: actions/upload-artifact@v4
         if: always()
@@ -71,6 +78,7 @@ jobs:
     needs: build
     if: failure() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write
     steps:
@@ -80,19 +88,25 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
-      - uses: taiki-e/install-action@v2
+      - uses: Swatinem/rust-cache@v2
         with:
-          tool: wasm-pack
-      - run: wasm-pack build wasm --target web --profile wasm-release --out-dir pkg
+          save-if: false
+      - uses: ./.github/actions/wasm-tools
+      - run: wasm-pack build wasm --mode no-install --target web --profile wasm-release --out-dir pkg
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Render the pictures
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build
         working-directory: web
         run: |
           npm ci --ignore-scripts
           npm run build
-          npx playwright install --with-deps chromium
+      - uses: ./.github/actions/playwright
+      - name: Render the pictures
+        working-directory: web
+        run: |
           rm -rf e2e/visual.spec.ts-snapshots
           npx playwright test visual --update-snapshots || true
       - name: Push them to visual-baselines/<branch>

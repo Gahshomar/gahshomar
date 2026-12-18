@@ -1,7 +1,13 @@
 // End-to-end tests of the built web app, in Persian and English, on a desktop and a phone.
 // The clock is fixed at Friday 18 December 2026 (27 Azar 1405) so dates are predictable.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+
+// Tests that check data, timers or files rather than layout or touch run on the desktop only:
+// the phone run would repeat the same code path. See TESTING.md.
+function logicOnly(info: TestInfo) {
+  test.skip(info.project.name !== 'desktop', 'same code path as desktop');
+}
 
 const TODAY = new Date('2026-12-18T10:00:00');
 const KEY = 'gahshomar.webapp.v1';
@@ -301,7 +307,8 @@ test('switches language and direction', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('rolls over to the next day at midnight without a reload', async ({ page }) => {
+test('rolls over to the next day at midnight without a reload', async ({ page }, info) => {
+  logicOnly(info);
   await page.clock.install({ time: new Date('2026-12-18T23:59:40') });
   await page.goto('/');
   await expect(page.locator('#grid .day.sel')).toHaveAttribute('data-d', '2026-12-18');
@@ -310,7 +317,8 @@ test('rolls over to the next day at midnight without a reload', async ({ page })
   await expect(page.locator('#grid .day.today')).toHaveAttribute('data-d', '2026-12-19');
 });
 
-test('keeps a copy of saved data it cannot read, instead of overwriting it', async ({ page }) => {
+test('keeps a copy of saved data it cannot read, instead of overwriting it', async ({ page }, info) => {
+  logicOnly(info);
   await page.clock.setFixedTime(TODAY);
   await page.addInitScript(([k]) => {
     if (!sessionStorage.getItem('seeded')) { localStorage.setItem(k, '{"v":2,"events":'); sessionStorage.setItem('seeded', '1'); }
@@ -343,7 +351,8 @@ test('edits an event on a Gregorian date from a backup in its own calendar', asy
   await expect(page.locator('#evList .ur', { hasText: 'Feb thing 2' }).first()).toContainText('February 28');
 });
 
-test('has the Gahshomar icon for tabs, home screens and installs', async ({ page, request }) => {
+test('has the Gahshomar icon for tabs, home screens and installs', async ({ page, request }, info) => {
+  logicOnly(info);
   await page.goto('/');
   for (const sel of ['link[rel=icon][href$=".ico"]', 'link[rel=icon][type="image/svg+xml"]', 'link[rel=apple-touch-icon]', 'link[rel=manifest]']) {
     const href = await page.locator(sel).getAttribute('href');
@@ -391,7 +400,8 @@ test('a first visit opens the guided tour once, and Settings shows it again', as
   await expect(pop).toHaveCount(0);
 });
 
-test('a returning visitor with saved events does not get the tour', async ({ page }) => {
+test('a returning visitor with saved events does not get the tour', async ({ page }, info) => {
+  logicOnly(info);
   await page.clock.setFixedTime(TODAY);
   await page.addInitScript(([k, r]) => localStorage.setItem(k, r), [KEY, JSON.stringify({ v: 2, events: SAMPLES, prefs: {} })]);
   await page.goto('/');
