@@ -75,10 +75,10 @@ fn main() {
         ev("leapday", "Leap-day birthday", Gregorian, 2, 29, Some(2000), 7, ""),
         ev("nowruz", "سالگرد ازدواج", Persian, 1, 1, Some(1395), 3, "یادداشت فارسی"),
         ev("shahrivar31", "یادبود پدربزرگ", Persian, 6, 31, Some(1380), -1, ""),
-        // A long Persian title, to force folding inside multi-byte characters.
+        // A Persian title at nearly the 80-character limit, to force folding inside multi-byte characters.
         ev(
             "long",
-            "رویدادی با عنوانی بسیار بلند برای آزمودن شکستن خط‌ها در فایل تقویم، با حروف فارسی چندبایتی",
+            "رویدادی با عنوانی بلند برای آزمودن شکستن خط‌ها در فایل تقویم، با حروف چندبایتی",
             Persian,
             7,
             30,

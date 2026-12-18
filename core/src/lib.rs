@@ -46,6 +46,8 @@ pub enum Error {
     BadJson,
     /// The JSON is not a Gahshomar backup or event list.
     NotABackup,
+    /// An event in the JSON is malformed (nothing was read or added).
+    BadEvent,
 }
 
 impl Error {
@@ -57,6 +59,7 @@ impl Error {
             Error::BadIsoDate => "badIsoDate",
             Error::BadJson => "badJson",
             Error::NotABackup => "notABackup",
+            Error::BadEvent => "badEvent",
         }
     }
 }
