@@ -7,6 +7,7 @@ struct QuickControls: View {
     @Environment(AppModel.self) private var model
     @Environment(Tour.self) private var tour
     @State private var monthsOpen = false
+    @State private var yearOpen = false
     /// On wide screens the row also holds Today, between ‹ and ›.
     var withToday = false
 
@@ -33,12 +34,8 @@ struct QuickControls: View {
                 .presentationCompactAdaptation(.popover)
             }
 
-            Menu {
-                Picker(t.yearLabel, selection: Binding(get: { Int(m.year) }, set: { y in withAnimation { model.setYear(y) } })) {
-                    ForEach((Int(m.year) - 30)...(Int(m.year) + 30), id: \.self) { y in
-                        Text(f.digits(String(y))).tag(y)
-                    }
-                }
+            Button {
+                yearOpen = true
             } label: {
                 HStack(spacing: 4) {
                     Text(f.digits(String(m.year)))
@@ -49,6 +46,10 @@ struct QuickControls: View {
             .buttonStyle(.bordered)
             .buttonBorderShape(.capsule)
             .accessibilityIdentifier("yearButton")
+            .popover(isPresented: $yearOpen) {
+                YearWheel(year: Int(m.year)) { y in withAnimation { model.setYear(y) } }
+                    .presentationCompactAdaptation(.popover)
+            }
 
             Spacer(minLength: 0)
 
@@ -81,6 +82,31 @@ struct QuickControls: View {
         }
         .padding(.top, withToday ? 0 : 4)
         .tourTip(.month, tour, t)
+    }
+}
+
+/// The year as a wheel, centred on the year shown; turning it changes the year at once.
+struct YearWheel: View {
+    @Environment(AppModel.self) private var model
+    @State var year: Int
+    let pick: (Int) -> Void
+
+    init(year: Int, pick: @escaping (Int) -> Void) {
+        _year = State(initialValue: year)
+        self.pick = pick
+    }
+
+    var body: some View {
+        let f = model.fmt
+        Picker(model.t.yearLabel, selection: $year) {
+            ForEach((year - 150)...(year + 150), id: \.self) { y in
+                Text(f.digits(String(y))).tag(y)
+            }
+        }
+        .pickerStyle(.wheel)
+        .frame(width: 200, height: 180)
+        .onChange(of: year) { _, y in pick(y) }
+        .accessibilityIdentifier("yearWheel")
     }
 }
 

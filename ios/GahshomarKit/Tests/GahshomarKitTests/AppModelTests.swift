@@ -163,6 +163,7 @@ struct AppModelTests {
         let row = m.dayRows.first { $0.eventId == e.id }!
         #expect(row.countdown == "This day")
         #expect(row.subtitle.contains("34 years"))
+        #expect(m.validate(saved) == nil)
         let next = m.preview(saved)
         #expect(next.first?.date == "2026-12-19")
         e.year = 1500

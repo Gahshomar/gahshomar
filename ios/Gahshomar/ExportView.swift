@@ -39,6 +39,7 @@ struct ExportView: View {
                                 }
                             }
                         }
+                        .buttonStyle(.plain)
                         .accessibilityIdentifier("exportEvent-\(e.id)")
                     }
                 }

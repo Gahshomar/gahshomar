@@ -11,34 +11,33 @@ struct DayList: View {
     var body: some View {
         let t = model.t, f = model.fmt, sel = model.selected, cal = model.cal
         let rows = model.dayRows
-        ScrollViewReader { proxy in
-            List {
-                Section {
-                    if rows.isEmpty {
-                        Text(t.noUpcoming).foregroundStyle(.secondary)
-                    }
-                    ForEach(Array(rows.enumerated()), id: \.element.id) { i, r in
-                        DayRowView(row: r, edit: edit)
-                            .modifier(TipIf(on: i == 0, step: .events, tour: tour, t: t))
-                    }
-                } header: {
-                    header(t, f, sel, cal)
-                        .id("header")
-                } footer: {
-                    if model.hasSamples {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(t.sample)
-                            Button(t.removeSample) { withAnimation { model.removeSamples() } }
-                                .font(.footnote)
-                                .accessibilityIdentifier("removeSample")
+        VStack(spacing: 0) {
+            header(t, f, sel, cal)
+                .padding(.horizontal, 20)
+                .padding(.top, 10)
+                .padding(.bottom, 2)
+            ScrollViewReader { proxy in
+                List {
+                    Section {
+                        if rows.isEmpty {
+                            Text(t.noUpcoming).foregroundStyle(.secondary)
+                        }
+                        ForEach(Array(rows.enumerated()), id: \.element.id) { i, r in
+                            DayRowView(row: r, edit: edit)
+                                .id(i == 0 ? "first" : r.id)
+                                .modifier(TipIf(on: i == 0, step: .events, tour: tour, t: t))
+                            // The first-run example explains itself right under its row.
+                            if let id = r.eventId, model.event(id)?.sample == true {
+                                SampleNote()
+                            }
                         }
                     }
                 }
+                .listStyle(.insetGrouped)
+                .contentMargins(.top, 6, for: .scrollContent)
+                .onChange(of: sel) { _, _ in proxy.scrollTo("first", anchor: .top) }
+                .accessibilityIdentifier("dayList")
             }
-            .listStyle(.insetGrouped)
-            .contentMargins(.top, 4, for: .scrollContent)
-            .onChange(of: sel) { _, _ in proxy.scrollTo("header", anchor: .top) }
-            .accessibilityIdentifier("dayList")
         }
     }
 
@@ -47,6 +46,8 @@ struct DayList: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(f.weekday(sel) + " · " + f.long(sel, cal))
                     .font(.headline)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     .foregroundStyle(.primary)
                     .accessibilityIdentifier("selectedDay")
                     .tourTip(.day, tour, t)
@@ -73,8 +74,6 @@ struct DayList: View {
             .accessibilityIdentifier("pinButton")
             .tourTip(.pin, tour, t)
         }
-        .textCase(nil)
-        .padding(.bottom, 4)
     }
 }
 
@@ -103,10 +102,26 @@ struct DayRowView: View {
                 .multilineTextAlignment(.trailing)
         }
         if let id = r.eventId, let ev = model.event(id) {
-            Button { edit(ev) } label: { content }
+            Button { edit(ev) } label: { content.contentShape(Rectangle()) }
+                .buttonStyle(.plain)
                 .accessibilityIdentifier("row-\(id)")
         } else {
             content
+        }
+    }
+}
+
+/// Under the first-run example event: what it is for, and a way to remove it.
+struct SampleNote: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(model.t.sample).font(.footnote).foregroundStyle(.secondary)
+            Button(model.t.removeSample) { withAnimation { model.removeSamples() } }
+                .font(.footnote)
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier("removeSample")
         }
     }
 }

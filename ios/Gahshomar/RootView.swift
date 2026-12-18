@@ -95,8 +95,10 @@ struct RootView: View {
             Button {
                 sheet = .pinned
             } label: {
-                Label("\(t.pinned) (\(model.fmt.num(model.pins.count)))", systemImage: "pin")
-                    .labelStyle(.titleAndIcon)
+                HStack(spacing: 4) {
+                    Image(systemName: "pin")
+                    Text("\(t.pinned) (\(model.fmt.num(model.pins.count)))")
+                }
             }
             .accessibilityIdentifier("pinned")
             .tourTip(.pins, tour, t, arrow: .bottom)

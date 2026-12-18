@@ -308,7 +308,7 @@ public final class AppModel {
 
     /// Checks an event as typed, without saving it.
     public func validate(_ e: YearlyEvent) -> EventProblem? {
-        (try? validateEvent(event: e, today: today)) ?? .badYear
+        do { return try validateEvent(event: e, today: today) } catch { return .badYear }
     }
 
     public func deleteEvent(_ id: String) { _ = book.remove(id: id); changed() }

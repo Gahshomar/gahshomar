@@ -77,9 +77,13 @@ final class GahshomarUITests: XCTestCase {
             settle()
 
             tap("yearButton")
+            XCTAssertTrue(el("yearWheel").waitForExistence(timeout: 3))
             settle()
-            snap("year-menu-\(tag)")
-            app.tap() // close the menu
+            snap("year-wheel-\(tag)")
+            app.pickerWheels.firstMatch.adjust(toPickerWheelValue: lang == .fa ? "۱۴۰۷" : "2028")
+            settle()
+            XCTAssertTrue(el("yearButton").label.contains(lang == .fa ? "۱۴۰۷" : "2028"))
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).tap() // close the popover
             tap("today")
 
             tap("pinned")
@@ -260,7 +264,7 @@ final class GahshomarUITests: XCTestCase {
             for step in TourStep.allCases {
                 let title = app.staticTexts[t.tour(step).title].firstMatch
                 XCTAssertTrue(title.waitForExistence(timeout: 8), "\(lang) step \(step) did not show")
-                XCTAssertTrue(app.staticTexts[t.tour(step).body].exists, "\(lang) step \(step) body")
+                XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", t.tour(step).body)).firstMatch.exists, "\(lang) step \(step) body")
                 // The tip sits next to its control, not somewhere else on the screen.
                 let target = el(targets[step]!)
                 XCTAssertTrue(target.exists, "no target for \(step)")
