@@ -1,0 +1,210 @@
+import Foundation
+import GahshomarCore
+
+/// The app's own words, in each language it has. Dates, month, weekday, calendar and occasion
+/// names, day and year counts come from the core (`Fmt`), so every platform words them alike.
+/// To add a language: add a case to `AppLang` and a `Strings` value for it.
+public enum AppLang: String, CaseIterable, Codable, Sendable {
+    case fa, en
+
+    public var core: Lang { self == .fa ? .fa : .en }
+    public var isRTL: Bool { self == .fa }
+    /// The language's own name, for the language picker.
+    public var name: String { self == .fa ? "فارسی" : "English" }
+    /// The calendar the language shows first.
+    public var mainCalendar: CalendarKind { self == .fa ? .persian : .gregorian }
+    /// The first day of the week people of this language expect (0 Sunday, 1 Monday, 6 Saturday).
+    public var weekStart: Int { self == .fa ? 6 : 1 }
+    public var strings: Strings { self == .fa ? .fa : .en }
+    public var locale: Locale { Locale(identifier: self == .fa ? "fa_IR" : "en_US") }
+
+    /// The language a first launch opens in: the first of the device's preferred languages that
+    /// the app has (Persian for fa and prs/Dari; Afghan month names for Dari and fa-AF), else English.
+    public static func detect(_ tags: [String]) -> (lang: AppLang, afghan: Bool) {
+        for tag in tags {
+            let parts = tag.lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" }).map(String.init)
+            guard let base = parts.first else { continue }
+            // the region, skipping a script subtag such as fa-Arab-AF
+            let region = parts.dropFirst().first { $0.count == 2 || ($0.count == 3 && $0.allSatisfy(\.isNumber)) }
+            if base == "prs" { return (.fa, true) }
+            if base == "fa" || base == "per" { return (.fa, region == "af") }
+            if let l = AppLang(rawValue: base) { return (l, false) }
+        }
+        return (.en, false)
+    }
+}
+
+public struct TourText: Sendable {
+    public let title: String
+    public let body: String
+}
+
+/// One step of the first-run tour: one control or idea per step, and each step points at exactly
+/// the control its text names (same steps and words as the web app's tour, web/src/tourSpec.ts).
+public enum TourStep: Int, CaseIterable, Sendable {
+    case calendar, today, month, grid, day, other, events, new, export, pin, pins, settings
+}
+
+public struct Strings: Sendable {
+    public let app: String
+    public let persian: String, gregorian: String
+    public let today: String, pin: String, unpin: String
+    public let pinned: String, pinnedTitle: String, done: String, clearAll: String
+    public let fromPrevious: String, noPins: String, reorderHint: String
+    public let todayW: String, thisDay: String, tomorrow: String
+    public let inDays: @Sendable (String) -> String
+    public let occasion: String, noUpcoming: String
+    public let newEvent: String, editEvent: String, addToCalendar: String, settings: String
+    public let sample: String, removeSample: String
+    public let titleLabel: String, titlePlaceholder: String, needTitle: String
+    public let repeatsOn: String, dayLabel: String, monthLabel: String, yearLabel: String, yearHint: String
+    public let badYear: String, badEvent: String
+    public let reminder: String, reminderFooter: String
+    public let alarms: [Int8: String]
+    public let note: String, delete: String, cancel: String, save: String, close: String
+    public let next: String, then: String, clamp: String
+    public let exportTitle: String, exportIntro: String, events: String, yearsAhead: String
+    public let yearsN: @Sendable (String) -> String
+    public let includeReminders: String
+    public let exportSummary: @Sendable (_ events: String, _ dates: String, _ until: String) -> String
+    public let pickOne: String, shareIcs: String, steps: String
+    public let exportSteps: [(String, String)]
+    public let language: String, weekStartsOn: String, weekdays: [Int: String]
+    public let monthNames: String, namesIranian: String, namesAfghan: String
+    public let show: String, occasions: String
+    public let yourEvents: String, downloadBackup: String, restore: String, backupNote: String
+    public let restored: @Sendable (String) -> String
+    public let notBackup: String, help: String, tourAgain: String
+    public let tourNext: String, tourDone: String, tourSkip: String
+    public let tour: [TourStep: TourText]
+    public let saved: String, deleted: String
+    public let previousMonth: String, nextMonth: String
+
+    public func tour(_ s: TourStep) -> TourText { tour[s]! }
+}
+
+extension Strings {
+    public static let en = Strings(
+        app: "Gahshomar",
+        persian: "Persian", gregorian: "Gregorian",
+        today: "Today", pin: "Pin", unpin: "Unpin",
+        pinned: "Pinned", pinnedTitle: "Pinned Dates", done: "Done", clearAll: "Clear All",
+        fromPrevious: "From previous",
+        noPins: "No pinned dates yet. Select a day and press “Pin” to compare dates and count the days between them.",
+        reorderHint: "Drag ≡ to reorder, or touch and hold a row.",
+        todayW: "Today", thisDay: "This day", tomorrow: "Tomorrow",
+        inDays: { "in \($0)" },
+        occasion: "Occasion", noUpcoming: "Nothing coming up.",
+        newEvent: "New Yearly Event", editEvent: "Edit Yearly Event", addToCalendar: "Add to My Calendar", settings: "Settings",
+        sample: "This is an example event: open it to see how events work, or press “+” to add your own.",
+        removeSample: "Remove the example",
+        titleLabel: "Title", titlePlaceholder: "e.g. Sara’s birthday", needTitle: "Give the event a title.",
+        repeatsOn: "Repeats every year on", dayLabel: "Day", monthLabel: "Month", yearLabel: "Year",
+        yearHint: "Year is optional: add it to see ages and counts.",
+        badYear: "That year does not look right.", badEvent: "This event could not be saved.",
+        reminder: "Reminder", reminderFooter: "The reminder comes from your calendar app, after you add your events to it.",
+        alarms: [-1: "None", 0: "On the day, 9:00", 1: "1 day before", 3: "3 days before", 7: "1 week before"],
+        note: "Note", delete: "Delete Event", cancel: "Cancel", save: "Save", close: "Close",
+        next: "Next", then: "Then", clamp: "In years without 30 Esfand, it falls on 29 Esfand.",
+        exportTitle: "Add to My Calendar",
+        exportIntro: "Your calendar app cannot repeat an event on a Persian date, so Gahshomar writes each year’s date as its own all-day event. Reminders come from your calendar app.",
+        events: "Events", yearsAhead: "Years ahead",
+        yearsN: { "\($0) years" },
+        includeReminders: "Include reminders",
+        exportSummary: { "\($0) events, \($1) dates, until \($2)." },
+        pickOne: "Pick at least one event.", shareIcs: "Share .ics File…", steps: "Steps",
+        exportSteps: [
+            ("Apple Calendar:", "Share to Calendar, or open the file and tap Add All."),
+            ("Google Calendar:", "Settings, Import & export, Import (on a computer)."),
+            ("Outlook:", "Add calendar, Upload from file."),
+            ("Tip:", "Import into a new calendar called Gahshomar, so a later export can replace it cleanly."),
+        ],
+        language: "Language", weekStartsOn: "Week starts on",
+        weekdays: [6: "Saturday", 1: "Monday", 0: "Sunday"],
+        monthNames: "Persian month names", namesIranian: "Farvardin…", namesAfghan: "Hamal… (Afghan)",
+        show: "Show", occasions: "Cultural occasions",
+        yourEvents: "Your events", downloadBackup: "Download backup", restore: "Restore…",
+        backupNote: "Events stay on this device only. Download a backup to move them to another device.",
+        restored: { "\($0) events added" },
+        notBackup: "That file is not a Gahshomar backup.", help: "Help", tourAgain: "Show the tour again",
+        tourNext: "Next", tourDone: "Done", tourSkip: "Skip the tour",
+        tour: [
+            .calendar: TourText(title: "Persian or Gregorian", body: "Show the month in the Persian or the Gregorian calendar."),
+            .today: TourText(title: "Today", body: "Go back to today, wherever you are in the calendar."),
+            .month: TourText(title: "Other months", body: "Use the arrows, or swipe the month sideways. Tap the month or the year to jump straight to it."),
+            .grid: TourText(title: "Pick a day", body: "Tap any day to select it."),
+            .day: TourText(title: "The selected day", body: "The day you picked, with its weekday."),
+            .other: TourText(title: "The other calendar", body: "The same day in the other calendar. Tap it to switch the month to that calendar."),
+            .events: TourText(title: "What’s coming", body: "This day’s events, then what comes next: your yearly events and cultural occasions, counted in days. Tap one of your events to change it."),
+            .new: TourText(title: "New yearly event", body: "Add a birthday, anniversary or memorial. It repeats every year on the same Persian date, even when the Gregorian date moves."),
+            .export: TourText(title: "Into your own calendar", body: "Add your events to Apple, Google or Outlook calendar, with reminders. There is no account: everything stays on this device."),
+            .pin: TourText(title: "Pin", body: "Pin the selected day to keep it in your pinned dates."),
+            .pins: TourText(title: "Pinned dates", body: "Your pinned dates side by side in both calendars, with the days from each one to the one before it."),
+            .settings: TourText(title: "Settings", body: "Language, first day of the week, Afghan month names, cultural occasions, backups, and this tour again."),
+        ],
+        saved: "Saved", deleted: "Deleted",
+        previousMonth: "Previous month", nextMonth: "Next month"
+    )
+
+    public static let fa = Strings(
+        app: "گاه‌شمار",
+        persian: "شمسی", gregorian: "میلادی",
+        today: "امروز", pin: "سنجاق", unpin: "برداشتن سنجاق",
+        pinned: "سنجاق‌شده", pinnedTitle: "تاریخ‌های سنجاق‌شده", done: "تمام", clearAll: "پاک کردن همه",
+        fromPrevious: "از ردیف قبل",
+        noPins: "هنوز تاریخی سنجاق نشده. روزی را برگزینید و «سنجاق» را بزنید تا تاریخ‌ها را کنار هم ببینید و روزهای میانشان را بشمارید.",
+        reorderHint: "برای جابه‌جایی، ≡ را بکشید یا ردیفی را لمس کنید و نگه دارید.",
+        todayW: "امروز", thisDay: "همین روز", tomorrow: "فردا",
+        inDays: { "\($0) دیگر" },
+        occasion: "مناسبت", noUpcoming: "چیزی در پیش نیست.",
+        newEvent: "رویداد سالانهٔ تازه", editEvent: "ویرایش رویداد سالانه", addToCalendar: "افزودن به تقویم خودم", settings: "تنظیمات",
+        sample: "این یک رویداد نمونه است: بازش کنید تا ببینید رویدادها چگونه کار می‌کنند، یا با «+» رویداد خودتان را بیفزایید.",
+        removeSample: "برداشتن نمونه",
+        titleLabel: "عنوان", titlePlaceholder: "مثلاً تولد سارا", needTitle: "برای رویداد عنوانی بنویسید.",
+        repeatsOn: "تکرار هر سال در", dayLabel: "روز", monthLabel: "ماه", yearLabel: "سال",
+        yearHint: "سال اختیاری است: با آن سن و شمار سال‌ها را می‌بینید.",
+        badYear: "این سال درست به نظر نمی‌رسد.", badEvent: "این رویداد ذخیره نشد.",
+        reminder: "یادآوری", reminderFooter: "یادآوری را برنامهٔ تقویم شما نشان می‌دهد، پس از افزودن رویدادها به آن.",
+        alarms: [-1: "هیچ", 0: "همان روز، ساعت ۹", 1: "یک روز پیش", 3: "سه روز پیش", 7: "یک هفته پیش"],
+        note: "یادداشت", delete: "حذف رویداد", cancel: "انصراف", save: "ذخیره", close: "بستن",
+        next: "بعدی", then: "سپس", clamp: "در سال‌هایی که ۳۰ اسفند ندارند، در ۲۹ اسفند می‌افتد.",
+        exportTitle: "افزودن به تقویم خودم",
+        exportIntro: "برنامهٔ تقویم شما نمی‌تواند رویدادی را به تاریخ شمسی تکرار کند، پس گاه‌شمار تاریخ هر سال را جداگانه به‌صورت رویداد تمام‌روز می‌نویسد. یادآوری‌ها را برنامهٔ تقویم شما نشان می‌دهد.",
+        events: "رویدادها", yearsAhead: "چند سال آینده",
+        yearsN: { "\($0) سال" },
+        includeReminders: "با یادآوری‌ها",
+        exportSummary: { "\($0) رویداد، \($1) تاریخ، تا \($2)." },
+        pickOne: "دست‌کم یک رویداد برگزینید.", shareIcs: "اشتراک‌گذاری فایل ‎.ics", steps: "گام‌ها",
+        exportSteps: [
+            ("تقویم اپل:", "با اشتراک‌گذاری به Calendar، یا باز کردن فایل و زدن Add All."),
+            ("تقویم گوگل:", "تنظیمات، درون‌بُرد و برون‌بُرد، درون‌بُرد (در رایانه)."),
+            ("اوتلوک:", "Add calendar، Upload from file."),
+            ("نکته:", "در تقویم تازه‌ای به نام گاه‌شمار درون‌بُرد کنید تا خروجی بعدی را بی‌دردسر جایگزینش کنید."),
+        ],
+        language: "زبان", weekStartsOn: "آغاز هفته",
+        weekdays: [6: "شنبه", 1: "دوشنبه", 0: "یکشنبه"],
+        monthNames: "نام ماه‌های شمسی", namesIranian: "فروردین…", namesAfghan: "حمل… (افغانستان)",
+        show: "نمایش", occasions: "مناسبت‌های فرهنگی",
+        yourEvents: "رویدادهای شما", downloadBackup: "دریافت پشتیبان", restore: "بازگردانی…",
+        backupNote: "رویدادها فقط در همین دستگاه می‌مانند. برای بردن به دستگاه دیگر، پشتیبان بگیرید.",
+        restored: { "\($0) رویداد افزوده شد" },
+        notBackup: "این فایل پشتیبان گاه‌شمار نیست.", help: "راهنما", tourAgain: "دیدن دوبارهٔ راهنما",
+        tourNext: "بعدی", tourDone: "تمام", tourSkip: "رد کردن راهنما",
+        tour: [
+            .calendar: TourText(title: "شمسی یا میلادی", body: "ماه را به تقویم شمسی یا میلادی ببینید."),
+            .today: TourText(title: "امروز", body: "از هر جای تقویم به امروز برگردید."),
+            .month: TourText(title: "ماه‌های دیگر", body: "با پیکان‌ها، یا با کشیدن ماه به پهلو. برای رفتن یک‌راست به هر ماه یا سالی، نام ماه یا سال را بزنید."),
+            .grid: TourText(title: "برگزیدن روز", body: "هر روزی را بزنید تا برگزیده شود."),
+            .day: TourText(title: "روز برگزیده", body: "روزی که برگزیده‌اید، با نام روز هفته."),
+            .other: TourText(title: "تقویم دیگر", body: "همین روز در تقویم دیگر. آن را بزنید تا ماه به همان تقویم نشان داده شود."),
+            .events: TourText(title: "آنچه در پیش است", body: "رویدادهای همین روز و سپس آنچه در پیش است: رویدادهای سالانهٔ شما و مناسبت‌ها، با شمار روزها تا هر کدام. برای ویرایش، رویداد خودتان را بزنید."),
+            .new: TourText(title: "رویداد سالانهٔ تازه", body: "تولد، سالگرد ازدواج یا سالگرد درگذشت را بیفزایید. هر سال در همان روز شمسی تکرار می‌شود، حتی وقتی روز میلادی جابه‌جا می‌شود."),
+            .export: TourText(title: "به تقویم خودتان", body: "رویدادهایتان را با یادآوری به تقویم اپل، گوگل یا اوتلوک بیفزایید. حسابی در کار نیست: همه چیز در همین دستگاه می‌ماند."),
+            .pin: TourText(title: "سنجاق", body: "روز برگزیده را سنجاق کنید تا در تاریخ‌های سنجاق‌شده بماند."),
+            .pins: TourText(title: "تاریخ‌های سنجاق‌شده", body: "تاریخ‌های سنجاق‌شده کنار هم در هر دو تقویم، با شمار روزها از هر کدام تا تاریخ پیش از آن."),
+            .settings: TourText(title: "تنظیمات", body: "زبان، آغاز هفته، نام ماه‌های افغانستان، مناسبت‌ها، پشتیبان‌گیری و دیدن دوبارهٔ همین راهنما."),
+        ],
+        saved: "ذخیره شد", deleted: "حذف شد",
+        previousMonth: "ماه قبل", nextMonth: "ماه بعد"
+    )
+}

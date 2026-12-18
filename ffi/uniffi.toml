@@ -1,3 +1,9 @@
 [bindings.kotlin]
 package_name = "org.gahshomar.core"
 cdylib_name = "gahshomar_ffi"
+
+[bindings.swift]
+# The generated Swift goes into the GahshomarCore target of ios/GahshomarKit; the C side
+# (header + module map) into GahshomarFFI.xcframework (ios/scripts/build-core.sh).
+ffi_module_name = "gahshomar_ffiFFI"
+ffi_module_filename = "gahshomar_ffiFFI"

@@ -1,0 +1,270 @@
+import GahshomarKit
+import XCTest
+
+/// The app in the iOS Simulator: behaviour in Persian and English, and the screenshots for the
+/// visual review (written to $SCREENSHOT_DIR when set, and attached to the test results).
+/// The clock is fixed at 18 Dec 2026 (27 Azar 1405) so dates are predictable.
+final class GahshomarUITests: XCTestCase {
+    var app: XCUIApplication!
+
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    // MARK: helpers
+
+    @discardableResult
+    func launch(_ lang: AppLang, dark: Bool = false, demo: Bool = true, tour: Bool = false) -> Strings {
+        app = XCUIApplication()
+        app.launchArguments = [
+            "-GahshomarReset", "YES",
+            "-GahshomarToday", "2026-12-18",
+            "-AppleLanguages", "(\(lang.rawValue))",
+            "-AppleLocale", lang == .fa ? "fa_IR" : "en_US",
+            "-GahshomarAppearance", dark ? "dark" : "light",
+        ]
+        if demo { app.launchArguments += ["-GahshomarDemo", "YES"] }
+        if !tour { app.launchArguments += ["-GahshomarNoTour", "YES"] }
+        app.launch()
+        XCTAssertTrue(app.buttons["today"].waitForExistence(timeout: 15))
+        return lang.strings
+    }
+
+    func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+
+    func tap(_ id: String) {
+        let e = el(id)
+        XCTAssertTrue(e.waitForExistence(timeout: 5), "no \(id)")
+        e.tap()
+    }
+
+    func snap(_ name: String) {
+        let shot = XCUIScreen.main.screenshot()
+        let a = XCTAttachment(screenshot: shot)
+        a.name = name
+        a.lifetime = .keepAlways
+        add(a)
+        if let dir = ProcessInfo.processInfo.environment["SCREENSHOT_DIR"], !dir.isEmpty {
+            try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+            try? shot.pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent(name + ".png"))
+        }
+    }
+
+    func settle() { _ = app.wait(for: .runningForeground, timeout: 1); usleep(400_000) }
+
+    // MARK: screens for the visual review
+
+    /// Every screen, in Persian (light) and English (dark), like the mockups; the main screen in the
+    /// other two combinations too.
+    func testScreens() {
+        for (lang, dark) in [(AppLang.fa, false), (.en, true)] {
+            let t = launch(lang, dark: dark)
+            let tag = lang.rawValue + (dark ? "-dark" : "-light")
+            settle()
+            snap("main-\(tag)")
+
+            tap("day-2026-12-21")
+            settle()
+            snap("selected-yalda-\(tag)")
+            XCTAssertTrue(app.staticTexts[lang == .fa ? "شب یلدا" : "Yalda night"].exists)
+
+            tap("monthButton")
+            XCTAssertTrue(el("month-12").waitForExistence(timeout: 3))
+            settle()
+            snap("month-picker-\(tag)")
+            tap("month-1")
+            settle()
+
+            tap("yearButton")
+            settle()
+            snap("year-menu-\(tag)")
+            app.tap() // close the menu
+            tap("today")
+
+            tap("pinned")
+            XCTAssertTrue(app.navigationBars[t.pinnedTitle].waitForExistence(timeout: 3))
+            settle()
+            snap("pinned-\(tag)")
+            tap("done")
+
+            tap("newEvent")
+            XCTAssertTrue(el("eventTitle").waitForExistence(timeout: 3))
+            settle()
+            snap("editor-new-\(tag)")
+            tap("eventMonth")
+            settle()
+            snap("editor-month-grid-\(tag)")
+            tap("month-9")
+            tap("cancel")
+
+            tap("row-demo-sara")
+            XCTAssertTrue(el("deleteEvent").waitForExistence(timeout: 3))
+            settle()
+            snap("editor-edit-\(tag)")
+            tap("cancel")
+
+            tap("export")
+            XCTAssertTrue(el("exportSummary").waitForExistence(timeout: 3))
+            settle()
+            snap("export-\(tag)")
+            tap("close")
+
+            tap("settings")
+            XCTAssertTrue(el("occasions").waitForExistence(timeout: 3))
+            settle()
+            snap("settings-\(tag)")
+            tap("done")
+        }
+        for (lang, dark) in [(AppLang.fa, true), (.en, false)] {
+            launch(lang, dark: dark)
+            settle()
+            snap("main-\(lang.rawValue + (dark ? "-dark" : "-light"))")
+        }
+    }
+
+    // MARK: behaviour
+
+    func testFirstLaunchFollowsLanguage() {
+        let t = launch(.fa, demo: false)
+        // Persian opens on the Persian calendar, week from Saturday, with Persian digits.
+        let seg = app.segmentedControls["calendarSwitch"]
+        XCTAssertTrue(seg.buttons[t.persian].isSelected)
+        XCTAssertTrue(el("monthButton").label.contains("آذر"))
+        XCTAssertTrue(el("yearButton").label.contains("۱۴۰۵"))
+        // One example event, today.
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'row-'")).count == 1)
+        XCTAssertTrue(el("removeSample").exists)
+
+        let en = launch(.en, demo: false)
+        XCTAssertTrue(app.segmentedControls["calendarSwitch"].buttons[en.gregorian].isSelected)
+        XCTAssertTrue(el("monthButton").label.contains("December"))
+    }
+
+    func testCalendarSwitchAndMonths() {
+        let t = launch(.en)
+        app.segmentedControls["calendarSwitch"].buttons[t.persian].tap()
+        XCTAssertTrue(el("monthButton").label.contains("Azar"))
+        XCTAssertTrue(el("yearButton").label.contains("1405"))
+        tap("nextMonth")
+        XCTAssertTrue(el("monthButton").label.contains("Dey"))
+        tap("previousMonth")
+        tap("previousMonth")
+        XCTAssertTrue(el("monthButton").label.contains("Aban"))
+        // The month control opens all twelve months as a grid.
+        tap("monthButton")
+        for n in 1...12 { XCTAssertTrue(el("month-\(n)").waitForExistence(timeout: 2)) }
+        tap("month-1")
+        XCTAssertTrue(el("monthButton").label.contains("Farvardin"))
+        // Swipe in reading direction.
+        el("grid").swipeLeft()
+        XCTAssertTrue(el("monthButton").label.contains("Ordibehesht"))
+        // Tapping the other calendar's date switches the grid to it.
+        tap("today")
+        tap("otherDate")
+        XCTAssertTrue(app.segmentedControls["calendarSwitch"].buttons[t.gregorian].isSelected)
+        XCTAssertTrue(el("monthButton").label.contains("December"))
+    }
+
+    func testSelectingADayConverts() {
+        launch(.en)
+        tap("day-2026-12-21")
+        XCTAssertTrue(el("selectedDay").label.contains("Monday"))
+        XCTAssertTrue(el("selectedDay").label.contains("December 21, 2026"))
+        XCTAssertTrue(el("otherDate").label.contains("30 Azar 1405"))
+    }
+
+    func testPins() {
+        let t = launch(.en)
+        tap("day-2026-12-21")
+        XCTAssertEqual(el("pinButton").label, t.pin)
+        tap("pinButton")
+        XCTAssertEqual(el("pinButton").label, t.unpin)
+        XCTAssertTrue(el("pinned").label.contains("(3)"))
+        tap("pinned")
+        XCTAssertTrue(el("pin-2026-12-21").waitForExistence(timeout: 3))
+        XCTAssertTrue(el("pin-2026-12-21").label.contains("3 days"))
+        tap("clearAll")
+        XCTAssertTrue(app.staticTexts[t.noPins].waitForExistence(timeout: 3))
+        tap("done")
+        XCTAssertTrue(el("pinned").label.contains("(0)"))
+    }
+
+    func testAddEditDeleteEvent() {
+        launch(.en, demo: false)
+        tap("day-2026-12-19")
+        tap("newEvent")
+        let title = el("eventTitle")
+        XCTAssertTrue(title.waitForExistence(timeout: 3))
+        // Saving without a title asks for one.
+        tap("save")
+        XCTAssertTrue(app.staticTexts["Give the event a title."].waitForExistence(timeout: 2))
+        title.tap()
+        title.typeText("Sara’s birthday")
+        tap("eventYear")
+        el("eventYear").typeText("1371")
+        XCTAssertTrue(el("eventPreview").label.contains("34 years"))
+        tap("save")
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Sara’s birthday'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 3))
+        XCTAssertTrue(row.label.contains("This day"))
+        row.tap()
+        tap("deleteEvent")
+        XCTAssertFalse(row.waitForExistence(timeout: 1))
+    }
+
+    func testExportSummary() {
+        launch(.en)
+        tap("export")
+        let summary = el("exportSummary")
+        XCTAssertTrue(summary.waitForExistence(timeout: 3))
+        XCTAssertTrue(summary.label.hasPrefix("3 events, 60 dates"))
+        tap("exportEvent-demo-sara")
+        XCTAssertTrue(summary.label.hasPrefix("2 events, 40 dates"))
+        XCTAssertTrue(el("shareIcs").isEnabled)
+    }
+
+    func testOccasionsToggle() {
+        launch(.en, demo: false)
+        tap("day-2026-12-21")
+        XCTAssertTrue(app.staticTexts["Yalda night"].exists)
+        tap("settings")
+        let toggle = app.switches["occasions"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 3))
+        toggle.switches.firstMatch.tap()
+        tap("done")
+        XCTAssertFalse(app.staticTexts["Yalda night"].exists)
+    }
+
+    // MARK: the tour
+
+    /// The first launch opens the tour. Each step's tip names one control and sits right at it.
+    func testTour() {
+        for lang in AppLang.allCases {
+            let t = launch(lang, demo: false, tour: true)
+            let targets: [TourStep: String] = [
+                .calendar: "calendarSwitch", .today: "today", .month: "monthButton", .grid: "grid",
+                .day: "selectedDay", .other: "otherDate", .events: "dayList", .new: "newEvent",
+                .export: "export", .pin: "pinButton", .pins: "pinned", .settings: "settings",
+            ]
+            for step in TourStep.allCases {
+                let title = app.staticTexts[t.tour(step).title].firstMatch
+                XCTAssertTrue(title.waitForExistence(timeout: 8), "\(lang) step \(step) did not show")
+                XCTAssertTrue(app.staticTexts[t.tour(step).body].exists, "\(lang) step \(step) body")
+                // The tip sits next to its control, not somewhere else on the screen.
+                let target = el(targets[step]!)
+                XCTAssertTrue(target.exists, "no target for \(step)")
+                let tf = title.frame, gf = target.frame
+                let gap = max(tf.minY - gf.maxY, gf.minY - tf.maxY, 0)
+                if step != .events && step != .grid {
+                    XCTAssertLessThan(gap, 140, "\(lang) step \(step): tip is \(gap) pt from its control")
+                }
+                settle()
+                snap("tour-\(lang.rawValue)-\(step.rawValue + 1)-\(step)")
+                let next = app.buttons[step == TourStep.allCases.last ? t.tourDone : t.tourNext].firstMatch
+                XCTAssertTrue(next.exists)
+                next.tap()
+            }
+            XCTAssertFalse(app.staticTexts[t.tour(.settings).title].waitForExistence(timeout: 1))
+        }
+    }
+}

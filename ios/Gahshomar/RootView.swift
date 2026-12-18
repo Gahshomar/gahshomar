@@ -1,0 +1,126 @@
+import GahshomarKit
+import SwiftUI
+
+/// The iPhone main screen: Persian | Gregorian, the quick month controls, the month grid, then the
+/// selected day with its events and what comes next. Today, the pinned dates and "Add to My
+/// Calendar" sit in the bottom toolbar; a new event and Settings at the top.
+struct RootView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(Tour.self) private var tour
+    @State private var sheet: Sheet?
+
+    enum Sheet: Identifiable {
+        case pinned, export, settings
+        case editor(YearlyEvent, isNew: Bool)
+        var id: String {
+            switch self {
+            case .pinned: "pinned"
+            case .export: "export"
+            case .settings: "settings"
+            case let .editor(e, _): "editor." + e.id
+            }
+        }
+    }
+
+    var body: some View {
+        let t = model.t
+        NavigationStack {
+            VStack(spacing: 0) {
+                VStack(spacing: 6) {
+                    QuickControls()
+                    MonthGridView()
+                }
+                .padding(.horizontal, 12)
+                .padding(.bottom, 8)
+                .background(Color(.systemBackground))
+                DayList(edit: { sheet = .editor($0, isNew: false) })
+            }
+            .background(Color(.systemGroupedBackground))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { toolbar(t) }
+        }
+        .sheet(item: $sheet) { s in
+            switch s {
+            case .pinned: PinnedView()
+            case .export: ExportView()
+            case .settings: SettingsView()
+            case let .editor(e, isNew): EventEditor(event: e, isNew: isNew)
+            }
+        }
+        .task {
+            // The first launch shows the tour once, after the screen has settled.
+            guard model.firstLaunch, !model.tourSeen else { return }
+            try? await Task.sleep(for: .milliseconds(700))
+            model.tourSeen = true
+            tour.start()
+        }
+    }
+
+    @ToolbarContentBuilder
+    private func toolbar(_ t: Strings) -> some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            CalendarSwitch()
+                .tourTip(.calendar, tour, t)
+        }
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            Button {
+                sheet = .editor(model.draftEvent(), isNew: true)
+            } label: {
+                Image(systemName: "plus")
+            }
+            .accessibilityLabel(t.newEvent)
+            .accessibilityIdentifier("newEvent")
+            .tourTip(.new, tour, t)
+            Button {
+                sheet = .settings
+            } label: {
+                Image(systemName: "ellipsis.circle")
+            }
+            .accessibilityLabel(t.settings)
+            .accessibilityIdentifier("settings")
+            .tourTip(.settings, tour, t)
+        }
+        ToolbarItemGroup(placement: .bottomBar) {
+            Button(t.today) { withAnimation { model.goToday() } }
+                .accessibilityIdentifier("today")
+                .tourTip(.today, tour, t, arrow: .bottom)
+            Spacer()
+            Button {
+                sheet = .pinned
+            } label: {
+                Label("\(t.pinned) (\(model.fmt.num(model.pins.count)))", systemImage: "pin")
+                    .labelStyle(.titleAndIcon)
+            }
+            .accessibilityIdentifier("pinned")
+            .tourTip(.pins, tour, t, arrow: .bottom)
+            Spacer()
+            Button {
+                sheet = .export
+            } label: {
+                Image(systemName: "calendar.badge.plus")
+            }
+            .accessibilityLabel(t.addToCalendar)
+            .accessibilityIdentifier("export")
+            .tourTip(.export, tour, t, arrow: .bottom)
+        }
+    }
+}
+
+/// Persian | Gregorian: one tap switches the month grid's calendar.
+struct CalendarSwitch: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let t = model.t
+        Picker(t.persian + " / " + t.gregorian, selection: Binding(
+            get: { model.cal },
+            set: { c in withAnimation { model.setCalendar(c) } }
+        )) {
+            Text(t.persian).tag(CalendarKind.persian)
+            Text(t.gregorian).tag(CalendarKind.gregorian)
+        }
+        .pickerStyle(.segmented)
+        .frame(width: 210)
+        .accessibilityIdentifier("calendarSwitch")
+    }
+}

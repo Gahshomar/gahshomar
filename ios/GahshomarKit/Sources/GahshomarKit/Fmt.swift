@@ -1,0 +1,57 @@
+import Foundation
+import GahshomarCore
+
+/// Text for the screen. Every date, name and count is worded by the core; this only binds the
+/// current language and month-name set, like the web app's `format.ts`.
+public struct Fmt: Sendable {
+    public let lang: AppLang
+    public let names: MonthNames
+    public var t: Strings { lang.strings }
+    var l: Lang { lang.core }
+
+    public init(lang: AppLang, names: MonthNames) {
+        self.lang = lang
+        self.names = names
+    }
+
+    public func num(_ n: Int) -> String { formatNumber(n: Int64(n), lang: l) }
+    public func long(_ iso: String, _ cal: CalendarKind) -> String { date(iso, cal, .long) }
+    public func dayMonth(_ iso: String, _ cal: CalendarKind) -> String { date(iso, cal, .dayMonth) }
+    public func monthTitle(_ m: Month) -> String { date(m.firstDay, m.calendar, .monthYear) }
+    public func monthName(_ cal: CalendarKind, _ m: Int) -> String {
+        GahshomarCore.monthName(calendar: cal, month: UInt8(m), lang: l, names: names)
+    }
+    public func weekday(_ iso: String, short: Bool = false) -> String {
+        guard let w = try? weekdayOf(iso: iso) else { return "" }
+        return weekdayName(w, short: short)
+    }
+    public func weekdayName(_ w: Weekday, short: Bool) -> String {
+        GahshomarCore.weekdayName(weekday: w, lang: l, abbreviated: short)
+    }
+    public func calName(_ c: CalendarKind) -> String { calendarName(calendar: c, lang: l) }
+    public func days(_ n: Int) -> String { daysText(n: Int32(n), lang: l) }
+    /// "34 years" on an event's 34th return; empty without a start year.
+    public func years(_ n: UInt32?) -> String {
+        guard let n, n > 0 else { return "" }
+        return yearsText(n: n, lang: l)
+    }
+    public func title(_ e: YearlyEvent) -> String { displayTitle(event: e, lang: l) }
+    public func occasion(_ key: String) -> String { occasionName(key: key, lang: l) ?? key }
+    /// Digits in the language's script (Persian digits in the Persian interface).
+    public func digits(_ s: String) -> String { localizeDigits(s: s, lang: l) }
+
+    private func date(_ iso: String, _ cal: CalendarKind, _ style: DateStyle) -> String {
+        (try? formatDate(iso: iso, calendar: cal, style: style, lang: l, names: names)) ?? iso
+    }
+}
+
+extension CalendarKind {
+    public var other: CalendarKind { self == .persian ? .gregorian : .persian }
+}
+
+extension Weekday {
+    /// 0 for Sunday up to 6 for Saturday (the settings' "week starts on" values).
+    public static func from(index: Int) -> Weekday {
+        [.sunday, .monday, .tuesday, .wednesday, .thursday, .friday, .saturday][((index % 7) + 7) % 7]
+    }
+}
