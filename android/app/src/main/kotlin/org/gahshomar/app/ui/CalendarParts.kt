@@ -1,0 +1,416 @@
+package org.gahshomar.app.ui
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.ArrowDropUp
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalIconToggleButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import org.gahshomar.core.CalendarKind
+import org.gahshomar.core.GridDay
+import org.gahshomar.core.Item
+import org.gahshomar.core.ItemKind
+import org.gahshomar.core.Month
+import org.gahshomar.core.daysBetween
+import org.gahshomar.core.makeMonth
+import org.gahshomar.core.monthWithYear
+import org.gahshomar.core.weekdayName
+import org.gahshomar.core.ymdOf
+import org.gahshomar.shared.Fmt
+import org.gahshomar.shared.TourStep
+import org.gahshomar.shared.itemColor
+import org.gahshomar.shared.other
+
+val EventDotColor get() = Color(org.gahshomar.shared.EVENT_COLOR)
+val OccasionDotColor get() = Color(org.gahshomar.shared.OCCASION_COLOR)
+fun dotColor(k: ItemKind) = Color(itemColor(k))
+
+/** Persian / Gregorian: one tap switches the calendar of the month. */
+@Composable
+fun CalendarSwitch(s: AppState, modifier: Modifier = Modifier) {
+    val f = s.fmt
+    SingleChoiceSegmentedButtonRow(modifier.tourTarget(s, TourStep.Calendar)) {
+        listOf(CalendarKind.PERSIAN, CalendarKind.GREGORIAN).forEachIndexed { i, c ->
+            SegmentedButton(
+                selected = s.cal == c,
+                onClick = { s.setCalendar(c) },
+                shape = SegmentedButtonDefaults.itemShape(i, 2),
+            ) { Text(f.calName(c), maxLines = 1) }
+        }
+    }
+}
+
+/** The "today" icon: a small calendar page with today's day number. */
+@Composable
+fun TodayGlyph(s: AppState, size: Dp = 22.dp) {
+    val n = ymdOf(s.today, s.cal).day.toInt()
+    Box(
+        Modifier.size(size).border(2.dp, MaterialTheme.colorScheme.onSurfaceVariant, RoundedCornerShape(4.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(s.fmt.num(n), fontSize = (size.value * 0.48f).sp, fontWeight = FontWeight.Bold, lineHeight = (size.value * 0.5f).sp)
+    }
+}
+
+@Composable
+fun TodayIconButton(s: AppState) {
+    IconButton(onClick = { s.goToday() }, modifier = Modifier.tourTarget(s, TourStep.Today)) {
+        Box(Modifier.semantics { contentDescription = s.fmt.t.today }) { TodayGlyph(s) }
+    }
+}
+
+@Composable
+fun TodayButton(s: AppState) {
+    OutlinedButton(onClick = { s.goToday() }, modifier = Modifier.tourTarget(s, TourStep.Today)) {
+        TodayGlyph(s, 20.dp)
+        Spacer(Modifier.width(8.dp))
+        Text(s.fmt.t.today)
+    }
+}
+
+/** Month ⌄ and Year ⌄ (separate one-tap menus), then previous and next month. */
+@Composable
+fun QuickNav(s: AppState, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = {}) {
+    val f = s.fmt
+    var monthOpen by remember { mutableStateOf(false) }
+    var yearOpen by remember { mutableStateOf(false) }
+    Row(modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).tourTarget(s, TourStep.Month), verticalAlignment = Alignment.CenterVertically) {
+            Box {
+                FilterChip(
+                    selected = monthOpen, onClick = { monthOpen = true },
+                    label = { Text(f.monthName(s.view.calendar, s.view.month.toInt()), style = MaterialTheme.typography.titleSmall) },
+                    trailingIcon = { Icon(if (monthOpen) Icons.Filled.ArrowDropUp else Icons.Filled.ArrowDropDown, null) },
+                    modifier = Modifier.heightIn(min = 40.dp).semantics { contentDescription = f.t.month + ": " + f.monthTitle(s.view) },
+                )
+                MonthGridMenu(
+                    open = monthOpen, dismiss = { monthOpen = false }, f = f, calendar = s.view.calendar, year = s.view.year,
+                    selected = s.view.month.toInt(),
+                ) { m -> s.showMonth(makeMonth(s.view.calendar, s.view.year, m.toUByte())); monthOpen = false }
+            }
+            Spacer(Modifier.width(8.dp))
+            Box {
+                FilterChip(
+                    selected = yearOpen, onClick = { yearOpen = true },
+                    label = { Text(f.num(s.view.year), style = MaterialTheme.typography.titleSmall) },
+                    trailingIcon = { Icon(if (yearOpen) Icons.Filled.ArrowDropUp else Icons.Filled.ArrowDropDown, null) },
+                    modifier = Modifier.heightIn(min = 40.dp).semantics { contentDescription = f.t.year + ": " + f.num(s.view.year) },
+                )
+                YearMenu(yearOpen, { yearOpen = false }, f, s.view.year) { y -> s.showMonth(monthWithYear(s.view, y)); yearOpen = false }
+            }
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = { s.prev() }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, f.t.previousMonth) }
+            IconButton(onClick = { s.next() }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, f.t.nextMonth) }
+        }
+        trailing()
+    }
+}
+
+/** The twelve months as a 3×4 grid (never a long list), the current one filled. */
+@Composable
+fun MonthGridMenu(open: Boolean, dismiss: () -> Unit, f: Fmt, calendar: CalendarKind, year: Int, selected: Int, pick: (Int) -> Unit) {
+    DropdownMenu(expanded = open, onDismissRequest = dismiss) {
+        MonthGrid12(f, calendar, selected, Modifier.width(312.dp).padding(horizontal = 8.dp), pick)
+    }
+}
+
+@Composable
+fun MonthGrid12(f: Fmt, calendar: CalendarKind, selected: Int, modifier: Modifier = Modifier, pick: (Int) -> Unit) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        for (r in 0 until 4) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (c in 0 until 3) {
+                    val m = r * 3 + c + 1
+                    val on = m == selected
+                    Box(
+                        Modifier.weight(1f).height(44.dp).clip(CircleShape)
+                            .background(if (on) MaterialTheme.colorScheme.primary else Color.Transparent)
+                            .clickable(role = Role.Button) { pick(m) }
+                            .semantics { this.selected = on },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            f.monthName(calendar, m), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun YearMenu(open: Boolean, dismiss: () -> Unit, f: Fmt, year: Int, pick: (Int) -> Unit) {
+    DropdownMenu(expanded = open, onDismissRequest = dismiss, modifier = Modifier.heightIn(max = 480.dp)) {
+        val years = (year - 60)..(year + 60)
+        val st = rememberLazyListState(initialFirstVisibleItemIndex = 60 - 4)
+        LazyColumn(Modifier.width(150.dp).height(472.dp), state = st) {
+            itemsIndexed(years.toList()) { _, y ->
+                DropdownMenuItem(
+                    text = { Text(f.num(y)) },
+                    onClick = { pick(y) },
+                    leadingIcon = { if (y == year) Icon(Icons.Filled.Check, null) else Spacer(Modifier.size(24.dp)) },
+                    modifier = if (y == year) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier,
+                )
+            }
+        }
+    }
+}
+
+/** The month grid: weekday letters, then the days; today ringed, the selected day filled,
+ *  dots for events and occasions. Swipe sideways (in reading direction) for other months. */
+@Composable
+fun MonthGridView(s: AppState, cellHeight: Dp = 46.dp, modifier: Modifier = Modifier) {
+    @Suppress("UNUSED_VARIABLE") val r = s.rev
+    val f = s.fmt
+    val grid = s.grid()
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val threshold = with(LocalDensity.current) { 64.dp.toPx() }
+    Column(
+        modifier.tourTarget(s, TourStep.Grid).pointerInput(rtl) {
+            var dx = 0f
+            detectHorizontalDragGestures(
+                onDragStart = { dx = 0f },
+                onDragEnd = {
+                    // Content follows the finger: in left-to-right text the next month comes from the right.
+                    if (dx < -threshold) { if (rtl) s.prev() else s.next() }
+                    if (dx > threshold) { if (rtl) s.next() else s.prev() }
+                },
+            ) { _, d -> dx += d }
+        },
+    ) {
+        Row(Modifier.fillMaxWidth()) {
+            grid.weekdays.forEach { w ->
+                Text(
+                    weekdayName(w, f.lang, true).take(1), Modifier.weight(1f).padding(vertical = 6.dp), textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+        AnimatedContent(
+            targetState = grid,
+            transitionSpec = {
+                val fwd = initialState.month.firstDay < targetState.month.firstDay
+                val dir = if (fwd != rtl) 1 else -1
+                slideInHorizontally { it * dir / 3 } togetherWith slideOutHorizontally { -it * dir / 3 }
+            },
+            contentKey = { it.month },
+            label = "month",
+        ) { g ->
+            Column {
+                g.days.chunked(7).forEach { week ->
+                    Row(Modifier.fillMaxWidth()) {
+                        week.forEach { d -> DayCell(s, d, Modifier.weight(1f).height(cellHeight)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DayCell(s: AppState, d: GridDay, modifier: Modifier) {
+    val f = s.fmt
+    val cs = MaterialTheme.colorScheme
+    val sel = d.date == s.sel
+    val label = f.long(d.date, s.cal)
+    Box(
+        modifier.clickable(role = Role.Button, onClickLabel = null) { s.select(d.date) }
+            .semantics {
+                contentDescription = f.wday(d.date) + " " + label
+                selected = sel
+                if (d.isToday) stateDescription = f.t.today
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        val circle = (if (sel) Modifier.background(cs.primary, CircleShape) else Modifier)
+            .then(if (d.isToday && !sel) Modifier.border(1.dp, cs.primary, CircleShape) else Modifier)
+        Box(Modifier.size(40.dp).then(circle), contentAlignment = Alignment.Center) {
+            Text(
+                f.num(d.dayOfMonth.toInt()),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (sel || d.isToday) FontWeight.SemiBold else FontWeight.Normal,
+                color = when {
+                    sel -> cs.onPrimary
+                    d.isToday -> cs.primary
+                    !d.inMonth -> cs.onSurface.copy(alpha = 0.38f)
+                    else -> cs.onSurface
+                },
+            )
+        }
+        if (d.hasEvents || d.hasOccasions) {
+            Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 1.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                val a = if (d.inMonth) 1f else 0.38f
+                if (d.hasEvents) Box(Modifier.size(5.dp).background(EventDotColor.copy(alpha = a), CircleShape))
+                if (d.hasOccasions) Box(Modifier.size(5.dp).background(OccasionDotColor.copy(alpha = a), CircleShape))
+            }
+        }
+    }
+}
+
+/** The selected day in the month's calendar, the same day in the other one (tap to switch), and Pin. */
+@Composable
+fun DayLine(s: AppState, modifier: Modifier = Modifier) {
+    val f = s.fmt
+    val oc = s.cal.other()
+    val pinned = s.sel in s.pins
+    Row(modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            f.wday(s.sel) + " " + f.long(s.sel, s.cal), Modifier.tourTarget(s, TourStep.Day).semantics { heading() },
+            style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1,
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            f.long(s.sel, oc),
+            Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { s.setCalendar(oc) }
+                .padding(vertical = 6.dp, horizontal = 2.dp).tourTarget(s, TourStep.Other)
+                .semantics { contentDescription = f.calName(oc) + ": " + f.long(s.sel, oc) },
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        FilledTonalIconToggleButton(checked = pinned, onCheckedChange = { s.togglePin() }, modifier = Modifier.tourTarget(s, TourStep.Pin)) {
+            Icon(if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin, if (pinned) f.t.unpin else f.t.pin)
+        }
+    }
+}
+
+/** One row of the events list: dot, title and dates, and the count of days from the selected day. */
+@Composable
+fun ItemRow(s: AppState, it: Item, compact: Boolean = false) {
+    val f = s.fmt
+    val book = s.store.book
+    val ev = if (it.kind == ItemKind.EVENT) book.get(it.id) else null
+    val n = daysBetween(s.sel, it.date)
+    val oc = s.cal.other()
+    val sub = listOf(
+        if (n != 0) f.dm(it.date, s.cal) + " · " + f.wshort(it.date) + " " + f.dm(it.date, oc) else "",
+        if (ev != null) f.years(it.ordinal) else f.t.occasion,
+    ).filter { x -> x.isNotEmpty() }.joinToString(" · ")
+    val cd = f.countdown(s.sel, it.date, s.sel == s.today)
+    Row(
+        Modifier.fillMaxWidth().then(if (ev != null) Modifier.clickable(role = Role.Button) { s.edit(ev) } else Modifier)
+            .heightIn(min = if (compact) 52.dp else 64.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(10.dp).background(dotColor(it.kind), CircleShape))
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(f.itemTitle(it, book), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (sub.isNotEmpty()) {
+                Text(sub, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Text(
+            cd, style = MaterialTheme.typography.labelMedium,
+            color = if (n <= 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** Shown while the example event is there: what it is, and how to remove it. */
+@Composable
+fun SampleNote(s: AppState, modifier: Modifier = Modifier) {
+    @Suppress("UNUSED_VARIABLE") val r = s.rev
+    if (!s.store.book.hasSamples()) return
+    val f = s.fmt
+    Card(modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+        Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
+            Icon(Icons.Outlined.Info, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(12.dp))
+            Text(f.t.sample, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Row(Modifier.fillMaxWidth().padding(end = 8.dp), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = { s.store.book.removeSamples(); s.eventsChanged() }) { Text(f.t.removeSample) }
+        }
+    }
+}
+
+@Composable
+fun NothingComingUp(s: AppState) {
+    Text(
+        s.fmt.t.nothingComingUp, Modifier.fillMaxWidth().padding(24.dp), textAlign = TextAlign.Center,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+fun SectionHeader(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text, modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { heading() },
+        style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+    )
+}
+
