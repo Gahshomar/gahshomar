@@ -85,6 +85,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.gahshomar.GahshomarUITests
+        GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: Gahshomar
 schemes:
   Gahshomar:
