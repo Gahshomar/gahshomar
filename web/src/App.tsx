@@ -8,7 +8,7 @@ import { ExportDialog } from './ExportDialog';
 import { makeFmt } from './format';
 import { LANGS } from './i18n';
 import { ICal, IMenu, IPin } from './icons';
-import { SideHandle, sideMax, useNarrow } from './layout';
+import { SideHandle, useNarrow } from './layout';
 import { MonthPicker } from './MonthPicker';
 import { Pins } from './Pins';
 import { Settings } from './Settings';
@@ -116,7 +116,7 @@ export function App() {
             {!narrow && pinsView}
           </div>
         )}
-        {!narrow && <SideHandle width={Math.min(prefs.side, sideMax())} setWidth={(w) => setPrefs((p) => ({ ...p, side: w }))} label={f.t.resize} />}
+        {!narrow && <SideHandle width={prefs.side} setWidth={(w) => setPrefs((p) => ({ ...p, side: w }))} label={f.t.resize} />}
         {(!narrow || tab === 'cal') && (
           <DayPanel
             sel={sel} pinned={pins.includes(sel)} list={upcoming} hasSamples={book.hasSamples()} narrow={narrow}
@@ -156,7 +156,7 @@ export function App() {
               toast(f.t.bkBad);
             }
           }}
-          tour={() => { setMenu(null); startTour(f.t, f.num); }}
+          tour={() => { setMenu(null); setTab('cal'); requestAnimationFrame(() => startTour(f.t, f.num)); }}
           close={() => setMenu(null)}
         />
       )}

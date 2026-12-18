@@ -69,6 +69,7 @@ export function YearDrop({ id, year, pick }: { id: string; year: number; pick(y:
   const [text, setText] = useState<string | null>(null);
   useEffect(() => { if (open) { setStart(year - 4); setText(null); } }, [open, year]);
   const done = (y: number) => { pick(y); setOpen(false); document.getElementById(id)?.focus(); };
+  const years = Array.from({ length: 12 }, (_, i) => start + i).filter((y) => y > 0 && y < 10000);
   return (
     <Drop id={id} label={f.num(year)} aria="Year" open={open} setOpen={setOpen}>
       <div className="ypick">
@@ -86,8 +87,9 @@ export function YearDrop({ id, year, pick }: { id: string; year: number; pick(y:
         <button type="button" className="ib" aria-label="Later years" onClick={() => setStart(start + 12)}><INext /></button>
       </div>
       <div className="g34" role="listbox" aria-label="Year" onKeyDown={(e) => gridKeys(e, rtl)}>
-        {Array.from({ length: 12 }, (_, i) => start + i).filter((y) => y > 0 && y < 10000).map((y) => (
-          <button type="button" key={y} role="option" aria-selected={y === year} tabIndex={y === year ? 0 : -1} onClick={() => done(y)}>
+        {years.map((y, i) => (
+          // The year shown is the one to tab to; on a page without it, the first year is.
+          <button type="button" key={y} role="option" aria-selected={y === year} tabIndex={y === year || (!years.includes(year) && i === 0) ? 0 : -1} onClick={() => done(y)}>
             {f.num(y)}
           </button>
         ))}
