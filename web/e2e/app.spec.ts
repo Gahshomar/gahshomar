@@ -37,7 +37,9 @@ const LANGS: L[] = [
 async function open(page: Page, l: L, errors: string[]) {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  page.on('request', (r) => { if (!r.url().startsWith('http://localhost:4173/') && !r.url().startsWith('data:') && !r.url().startsWith('blob:')) errors.push('external request: ' + r.url()); });
+  // Everything comes from the site itself: no fonts, scripts or calls to other hosts.
+  const origin = new URL(process.env.E2E_BASE_URL || 'http://localhost:4173').origin;
+  page.on('request', (r) => { const u = r.url(); if (!u.startsWith(origin + '/') && !u.startsWith('data:') && !u.startsWith('blob:')) errors.push('external request: ' + u); });
   await page.clock.setFixedTime(TODAY);
   if (l.lang === 'en') {
     await page.addInitScript(([k]) => {
