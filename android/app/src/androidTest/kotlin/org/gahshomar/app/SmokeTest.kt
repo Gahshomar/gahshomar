@@ -1,6 +1,6 @@
 package org.gahshomar.app
 
-import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -23,11 +23,10 @@ import org.junit.runner.RunWith
 class SmokeTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
 
-    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
     @Test fun firstRunTourThenNewEvent() {
         val store = Store.get(rule.activity)
         val t = strings(store.prefs.lang)
-        rule.waitUntilExactlyOneExists(hasTestTag("tour-card"), 10_000)
+        rule.waitUntil(10_000) { rule.onAllNodesWithTag("tour-card", useUnmergedTree = true).fetchSemanticsNodes().size == 1 }
         rule.onNodeWithText(t.tourSkip).performClick()
         rule.waitForIdle()
         assertTrue(store.tourSeen)
