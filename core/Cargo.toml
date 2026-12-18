@@ -1,0 +1,20 @@
+[package]
+name = "gahshomar-core"
+version = "0.1.0"
+description = "Persian (Solar Hijri) and Gregorian calendar core for Gahshomar: conversion, month grids, cultural occasions, yearly events and .ics export"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[features]
+default = []
+# TypeScript definitions for the WebAssembly bindings.
+wasm = ["dep:tsify", "dep:wasm-bindgen"]
+
+[dependencies]
+icu_calendar = { version = "2.4", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tsify = { version = "0.5", optional = true, default-features = false, features = ["js"] }
+wasm-bindgen = { version = "0.2", optional = true }

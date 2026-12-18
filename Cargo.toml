@@ -1,0 +1,16 @@
+[workspace]
+resolver = "2"
+members = ["core", "wasm"]
+
+[workspace.package]
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/Gahshomar/gahshomar"
+rust-version = "1.83"
+
+[profile.release.package.gahshomar-wasm]
+opt-level = "z"
+
+[profile.release]
+lto = true
+codegen-units = 1
