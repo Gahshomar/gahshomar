@@ -115,7 +115,7 @@ jobs:
             adb shell am start -W -n org.gahshomar.gahshomar/org.gahshomar.app.MainActivity
             sleep 8
             adb shell screencap -p /sdcard/release.png && adb pull /sdcard/release.png ../emulator-release.png
-            adb logcat -d > ../logcat.txt
+            adb logcat -d > ../logcat.txt || true
             if grep -q "FATAL EXCEPTION" ../logcat.txt; then grep -A30 "FATAL EXCEPTION" ../logcat.txt; exit 1; fi
             adb shell pidof org.gahshomar.gahshomar
             # The minified watch app on the same emulator: it must start without crashing too.
@@ -125,7 +125,7 @@ jobs:
             adb shell am start -W -n org.gahshomar.gahshomar/org.gahshomar.wear.WearActivity
             sleep 8
             adb shell screencap -p /sdcard/wear.png && adb pull /sdcard/wear.png ../emulator-wear.png
-            adb logcat -d > ../logcat-wear.txt
+            adb logcat -d > ../logcat-wear.txt || true
             if grep -q "FATAL EXCEPTION" ../logcat-wear.txt; then grep -A30 "FATAL EXCEPTION" ../logcat-wear.txt; exit 1; fi
             adb shell pidof org.gahshomar.gahshomar
       - uses: actions/upload-artifact@v4
