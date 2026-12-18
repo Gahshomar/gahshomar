@@ -1,0 +1,29 @@
+name: Rust core
+
+on:
+  push:
+    paths: ["core/**", "wasm/**", "Cargo.toml", "Cargo.lock", ".github/workflows/core.yml"]
+  pull_request:
+    paths: ["core/**", "wasm/**", "Cargo.toml", "Cargo.lock", ".github/workflows/core.yml"]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo clippy -p gahshomar-wasm --target wasm32-unknown-unknown -- -D warnings
+      - run: cargo test --workspace
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: cargo install wasm-pack --locked
+      - run: wasm-pack build wasm --target web --release
+      - run: node wasm/tests/smoke.mjs
+      - run: ls -l wasm/pkg/*.wasm

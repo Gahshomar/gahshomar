@@ -1,0 +1,23 @@
+[package]
+name = "gahshomar-wasm"
+version = "0.1.0"
+description = "WebAssembly bindings of gahshomar-core for the gahshomar.org web app"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gahshomar-core = { path = "../core", features = ["wasm"] }
+js-sys = "0.3"
+serde = "1"
+serde-wasm-bindgen = "0.6"
+tsify = { version = "0.5", default-features = false, features = ["js"] }
+wasm-bindgen = "0.2"
+
+[dev-dependencies]
+wasm-bindgen-test = "0.3"
