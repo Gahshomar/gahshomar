@@ -3,3 +3,5 @@
 __pycache__
 gahshomar.sublime-workspace
 gahshomar.sublime-project
+/target
+/wasm/pkg

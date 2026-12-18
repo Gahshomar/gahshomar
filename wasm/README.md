@@ -1,0 +1,22 @@
+# gahshomar-wasm
+
+WebAssembly bindings of [`gahshomar-core`](../core) for the gahshomar.org web app. Licence: MIT.
+
+```sh
+wasm-pack build wasm --target web --profile wasm-release  # writes wasm/pkg (JS, .wasm, .d.ts)
+node wasm/tests/smoke.mjs                     # smoke test of the built package
+```
+
+- Dates cross the boundary as ISO strings (`"2026-12-18"`), never JS `Date`.
+- Errors are thrown as `Error` with a stable code as the message: `invalidDate`,
+  `outOfRange`, `badIsoDate`, `badJson`, `notABackup`. Event validation returns an
+  `EventProblem` code (or `undefined`) instead of throwing.
+- TypeScript types for every data object are generated into `pkg/gahshomar_wasm.d.ts`.
+
+```ts
+import init, { EventBook, todayLocal, monthOf } from 'gahshomar-wasm';
+await init();
+const today = todayLocal();
+const book = EventBook.fromJson(localStorage.getItem('gahshomar.events') ?? '[]');
+const grid = book.monthGrid(monthOf('persian', today), 'saturday', today, { lists: ['ME', 'FAM', 'OCC'] });
+```
