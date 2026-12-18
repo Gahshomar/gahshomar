@@ -26,7 +26,7 @@ the official astronomical calendar from 1178 to 3000 AP.
 | The user's events | `EventBook` (`upsert`, `remove`, `get`, `events`, `has_samples`, `remove_samples`) | `EventBook` class, same methods |
 | What is on a day / coming up | `book.items_on`, `items_between`, `upcoming(from, days, filter)` | `itemsOn`, `itemsBetween`, `upcoming` |
 | Storage, backup, restore | `EventBook::from_json`, `to_json`, `to_backup_json`, `merge_backup` | `EventBook.fromJson`, `toJson`, `toBackupJson`, `mergeBackup` |
-| Pinned-dates table | `pins::pin_rows`, `pin_span`, `toggle_pin`, `move_pin` | `pinRows`, `pinSpan` |
+| Pinned-dates table | `pins::pin_rows`, `toggle_pin`, `move_pin` | `pinRows` |
 | .ics export | `ics::export_ics(events, &IcsOptions)` | `exportIcs(events, options)`, `book.exportIcs(ids, options)` |
 | Names, digits | `format::month_name`, `weekday_name`, `calendar_name`, `format_date`, `localize_digits`, `normalize_digits`, `days_text`, `ordinal_text`, `every_text`, `kind_name` | same names in camelCase |
 

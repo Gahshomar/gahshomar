@@ -38,7 +38,7 @@ test.describe('app pages', () => {
       test(`${lang} ${scheme}`, async ({ page }, info) => {
         await page.emulateMedia({ colorScheme: scheme });
         await page.clock.setFixedTime(TODAY);
-        const prefs = lang === 'en' ? { lang: 'en', cal: 'gregorian', week: 1 } : {};
+        const prefs = lang === 'en' ? { lang: 'en', cal: 'gregorian', week: 1 } : { lang: 'fa' };
         // A first visit: the one example event on today (what a new user sees).
         await page.addInitScript(([k, p]) => {
           localStorage.setItem(k, JSON.stringify({ v: 2, prefs: JSON.parse(p) }));
@@ -57,7 +57,7 @@ test.describe('app pages', () => {
 for (const lang of ['fa', 'en'] as const) {
   test(`dialogs ${lang}`, async ({ page }, info) => {
     await page.clock.setFixedTime(TODAY);
-    const prefs = lang === 'en' ? { lang: 'en', cal: 'gregorian', week: 1 } : {};
+    const prefs = lang === 'en' ? { lang: 'en', cal: 'gregorian', week: 1 } : { lang: 'fa' };
     await page.addInitScript(([k, p]) => {
       localStorage.setItem(k, JSON.stringify({ v: 2, prefs: JSON.parse(p) }));
       localStorage.setItem('gahshomar.webapp.tour', 'done');
@@ -80,18 +80,15 @@ for (const lang of ['fa', 'en'] as const) {
 
 // Every step of the first-run tour, in both languages (light; dark uses the same colours as the pages).
 for (const lang of ['fa', 'en'] as const) {
+  test.describe(`tour in ${lang}`, () => {
+  // A first visit in a browser set to this language.
+  test.use({ locale: lang === 'fa' ? 'fa-IR' : 'en-US' });
   test(`tour ${lang}`, async ({ page }, info) => {
     // A fixed clock stops driver.js's timed animation, so ask for reduced motion (no animation).
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.clock.setFixedTime(TODAY);
     await page.goto('/');
     const pop = page.locator('.driver-popover');
-    if (lang === 'en') {
-      await pop.locator('.driver-popover-close-btn').click();
-      await page.locator('#menuBtn').click();
-      await page.locator('.pop button[lang=en]').click();
-      await page.locator('#tourBtn').click();
-    }
     await page.evaluate(() => document.fonts.ready);
     for (let i = 1; i <= 8; i++) {
       await expect(pop).toBeVisible();
@@ -102,6 +99,7 @@ for (const lang of ['fa', 'en'] as const) {
       await expect(page).toHaveScreenshot(file, { animations: 'disabled', maxDiffPixelRatio: 0.01 });
       await pop.locator('.driver-popover-next-btn').click();
     }
+  });
   });
 }
 

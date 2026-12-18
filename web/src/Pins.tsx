@@ -119,7 +119,6 @@ export function Pins({ pins, setPins, itemsOn, select }: Props) {
   };
 
   const rows = core.pinRows(pins);
-  const span = pins.length > 2 ? core.pinSpan(pins) ?? null : null;
 
   return (
     <section id="pins">
@@ -175,7 +174,6 @@ export function Pins({ pins, setPins, itemsOn, select }: Props) {
           <div className="empty">{t.none}</div>
         )}
       </div>
-      {span !== null && <p className="note">{t.span(f.days(Math.abs(span)))}</p>}
     </section>
   );
 }

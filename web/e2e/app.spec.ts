@@ -44,7 +44,7 @@ async function open(page: Page, l: L, errors: string[]) {
   const origin = new URL(process.env.E2E_BASE_URL || 'http://localhost:4173').origin;
   page.on('request', (r) => { const u = r.url(); if (!u.startsWith(origin + '/') && !u.startsWith('data:') && !u.startsWith('blob:')) errors.push('external request: ' + u); });
   await page.clock.setFixedTime(TODAY);
-  const record = { v: 2, events: SAMPLES, prefs: l.lang === 'en' ? { lang: 'en', cal: 'gregorian', week: 1 } : {} };
+  const record = { v: 2, events: SAMPLES, prefs: l.lang === 'en' ? { lang: 'en', cal: 'gregorian', week: 1 } : { lang: 'fa' } };
   await page.addInitScript(([k, r]) => {
     if (!sessionStorage.getItem('seeded')) {
       localStorage.setItem(k, r);
@@ -204,7 +204,7 @@ for (const l of LANGS) {
       await page.locator('.lead .pill').click();
       await expect(rows).toHaveCount(3);
       await expect(rows.nth(2)).toContainText(l.lang === 'fa' ? '۸۶ روز پیش‌تر' : '86 days earlier');
-      await expect(page.locator('#pins .note')).toContainText(l.lang === 'fa' ? '۷ روز' : '7 days');
+      await expect(page.locator('#pins .note')).toHaveCount(0); // no first-to-last line
       if (!isMobile) {
         await rows.nth(2).focus();
         await page.keyboard.press('Alt+ArrowUp');
@@ -252,17 +252,15 @@ for (const l of LANGS) {
 }
 
 for (const l of LANGS) {
+  test.describe(`${l.lang} browser`, () => {
+  test.use({ locale: l.lang === 'fa' ? 'fa-IR' : 'en-US' });
   test(`${l.lang}: a first visit starts with one example event today`, async ({ page }) => {
     await page.clock.setFixedTime(TODAY);
     await page.goto('/');
     // the guided tour opens on a first visit; skip it
     await page.locator('.driver-popover-close-btn').click();
     await expect(page.locator('.driver-popover')).toHaveCount(0);
-    if (l.lang === 'en') {
-      await page.locator('#menuBtn').click();
-      await page.locator('.pop button[lang=en]').click();
-      await page.locator('h1').click();
-    }
+    await expect(page.locator('h1')).toHaveText(l.title); // in the browser's language
     const mine = page.locator('#evList button.ur');
     await expect(mine).toHaveCount(1);
     await expect(mine).toContainText(l.lang === 'fa' ? 'نمونه' : 'Example');
@@ -287,6 +285,39 @@ for (const l of LANGS) {
     await expect(page.locator('#evList button.ur')).toHaveCount(0);
     await page.reload();
     await expect(page.locator('#evList button.ur')).toHaveCount(0); // removing it sticks
+  });
+  });
+}
+
+// A first visit opens in the browser's language (the first one the app has), with that language's
+// calendar and first day of the week; a language picked in Settings is kept from then on.
+for (const [locale, want] of [
+  ['fa-IR', { h1: 'گاه‌شمار', dir: 'rtl', month: 'آذر ۱۴۰۵', big: '۲۷ آذر ۱۴۰۵', wd: 'شنبه' }],
+  ['fa-AF', { h1: 'گاه‌شمار', dir: 'rtl', month: 'قوس ۱۴۰۵', big: '۲۷ قوس ۱۴۰۵', wd: 'شنبه' }],
+  ['en-US', { h1: 'Gahshomar', dir: 'ltr', month: 'December 2026', big: 'December 18, 2026', wd: 'Mon' }],
+  ['de-CH', { h1: 'Gahshomar', dir: 'ltr', month: 'December 2026', big: 'December 18, 2026', wd: 'Mon' }],
+] as const) {
+  test.describe(`browser in ${locale}`, () => {
+    test.use({ locale });
+    test(`a first visit in ${locale} follows it, and a picked language is kept`, async ({ page }) => {
+      await page.clock.setFixedTime(TODAY);
+      await page.addInitScript(() => localStorage.setItem('gahshomar.webapp.tour', 'done'));
+      await page.goto('/');
+      await expect(page.locator('h1')).toHaveText(want.h1);
+      await expect(page.locator('html')).toHaveAttribute('dir', want.dir);
+      await expect(page.locator('#mTitle')).toHaveText(want.month);
+      await expect(page.locator('#big')).toContainText(want.big);
+      await expect(page.locator('#grid .wd').first()).toHaveText(want.wd);
+      // still the same after a reload
+      await page.reload();
+      await expect(page.locator('h1')).toHaveText(want.h1);
+      // pick the other language: it stays, whatever the browser says
+      const other = want.dir === 'rtl' ? 'en' : 'fa';
+      await page.locator('#menuBtn').click();
+      await page.locator(`.pop button[lang=${other}]`).click();
+      await page.reload();
+      await expect(page.locator('html')).toHaveAttribute('dir', other === 'fa' ? 'rtl' : 'ltr');
+    });
   });
 }
 
@@ -355,6 +386,8 @@ test('has the Gahshomar icon for tabs, home screens and installs', async ({ page
   for (const icon of manifest.icons) expect((await request.get(new URL(icon.src, page.url()).href)).status(), icon.src).toBe(200);
 });
 
+test.describe('tour', () => {
+test.use({ locale: 'fa-IR' });
 test('a first visit opens the guided tour once, and Settings shows it again', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' }); // a fixed clock would freeze the tour's animation
   await page.clock.setFixedTime(TODAY);
@@ -389,6 +422,7 @@ test('a first visit opens the guided tour once, and Settings shows it again', as
   await expect(pop.locator('.driver-popover-progress-text')).toHaveText('1 / 8');
   await page.keyboard.press('Escape');
   await expect(pop).toHaveCount(0);
+});
 });
 
 test('a returning visitor with saved events does not get the tour', async ({ page }) => {

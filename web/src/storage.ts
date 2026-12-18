@@ -1,13 +1,24 @@
 // Prefs and events live in this browser's localStorage only; pins are per visit.
 // The record is { v: 2, events, prefs }; the core reads the events back.
 import { core, type Cal, type EventBook, type MonthNames } from './core';
-import { LANGS } from './i18n';
+import { detectLang, LANGS } from './i18n';
 import type { Lang } from './core';
 
 export interface Prefs { lang: Lang; cal: Cal; occasions: boolean; week: number; names: MonthNames }
 
 const KEY = 'gahshomar.webapp.v1';
-const DEFAULTS: Prefs = { lang: 'fa', cal: 'persian', occasions: true, week: 6, names: 'iranian' };
+
+// What a first visit starts with: the browser's language, that language's main calendar and first
+// day of the week.
+export function defaultPrefs(tags: readonly string[]): Prefs {
+  const { lang, afghan } = detectLang(tags);
+  const l = LANGS.find((x) => x.code === lang)!;
+  return { lang, cal: l.main, occasions: true, week: l.week, names: afghan ? 'afghan' : 'iranian' };
+}
+
+function browserLangs(): readonly string[] {
+  try { return navigator.languages?.length ? navigator.languages : [navigator.language]; } catch { return []; }
+}
 
 export function loadSaved(today: string): { prefs: Prefs; book: EventBook; first: boolean } {
   let raw: string | null = null;
@@ -27,13 +38,14 @@ export function loadSaved(today: string): { prefs: Prefs; book: EventBook; first
       book = new core.EventBook();
     }
   }
-  const prefs: Prefs = { ...DEFAULTS };
+  let prefs: Prefs = defaultPrefs(browserLangs());
   try {
     const sp = (raw && JSON.parse(raw).prefs) || {};
-    if (LANGS.some((l) => l.code === sp.lang)) prefs.lang = sp.lang;
+    // A language picked before wins; the other settings default to that language's.
+    if (LANGS.some((l) => l.code === sp.lang)) prefs = defaultPrefs([sp.lang]);
     if (sp.cal === 'persian' || sp.cal === 'gregorian') prefs.cal = sp.cal;
     if ([0, 1, 6].includes(sp.week)) prefs.week = sp.week;
-    if (sp.names === 'afghan') prefs.names = 'afghan';
+    if (sp.names === 'afghan' || sp.names === 'iranian') prefs.names = sp.names;
     if (typeof sp.occasions === 'boolean') prefs.occasions = sp.occasions;
   } catch { /* keep defaults */ }
   return { prefs, book, first: !raw };
