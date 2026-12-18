@@ -77,6 +77,7 @@ export function EventEditor({ ev, isNew, close, save, remove }: Props) {
     const problem = save(rec);
     if (problem === 'emptyTitle') setErr(t.needTitle);
     else if (problem === 'badYear') yearRef.current?.focus();
+    else if (problem) setErr(t.badEvent);
   };
 
   return (
