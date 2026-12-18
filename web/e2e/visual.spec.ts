@@ -64,12 +64,20 @@ for (const lang of ['fa', 'en'] as const) {
     }, [KEY, JSON.stringify(prefs)]);
     await page.goto('/');
     await page.evaluate(() => document.fonts.ready);
+    // Clicking a button lower down scrolls the page behind the dialog, at its own pace;
+    // put the page back at the top so the backdrop is always the same.
+    const settle = async () => {
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    };
     await page.locator('#newBtn').click();
     await expect(page.locator('dialog[open]')).toBeVisible();
+    await settle();
     await shot(page, info, `editor-${lang}`, false);
     await page.keyboard.press('Escape');
     await page.locator('#expBtn').click();
     await expect(page.locator('dialog[open]')).toBeVisible();
+    await settle();
     await shot(page, info, `export-${lang}`, false);
     await page.keyboard.press('Escape');
     await page.locator('#menuBtn').click();
