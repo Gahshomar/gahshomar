@@ -1,19 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
-import { core, type Kind, type ListKey, type YearlyEvent } from './core';
-import { useApp, srcColor, SOURCES } from './ctx';
-import { digits } from './format';
+import { core, type EventKind, type EventProblem, type ListId, type YearlyEvent } from './core';
+import { useApp, listColor } from './ctx';
 
 interface Props {
   /** The event to edit, or a fresh one for a new event. */
   ev: YearlyEvent;
   isNew: boolean;
   close(): void;
-  save(e: YearlyEvent): void;
+  /** Store the event; returns the core's objection if it refused it. */
+  save(e: YearlyEvent): EventProblem | undefined;
   remove(id: string): void;
 }
 
-const KINDS: Kind[] = ['birthday', 'anniversary', 'memorial', 'other'];
+const KINDS: EventKind[] = ['birthday', 'anniversary', 'memorial', 'other'];
 const ALARMS = ['-1', '0', '1', '3', '7'] as const;
+const OWN_LISTS: ListId[] = ['ME', 'FAM'];
 
 // The yearly event editor. Events repeat every year on a Persian date.
 export function EventEditor({ ev, isNew, close, save, remove }: Props) {
@@ -22,12 +23,12 @@ export function EventEditor({ ev, isNew, close, save, remove }: Props) {
   const dlg = useRef<HTMLDialogElement>(null);
   const titleRef = useRef<HTMLInputElement>(null);
   const yearRef = useRef<HTMLInputElement>(null);
-  const [title, setTitle] = useState(f.evTitle(ev));
-  const [kind, setKind] = useState<Kind>(ev.kind);
+  const [title, setTitle] = useState(isNew ? '' : f.title(ev));
+  const [kind, setKind] = useState<EventKind>(ev.kind);
   const [m, setM] = useState(ev.m);
   const [d, setD] = useState(ev.d);
   const [yText, setYText] = useState(ev.y ? f.num(ev.y) : '');
-  const [list, setList] = useState<ListKey>(ev.list);
+  const [list, setList] = useState<ListId>(ev.list);
   const [alarm, setAlarm] = useState(ev.alarm);
   const [note, setNote] = useState(ev.note || '');
   const [err, setErr] = useState('');
@@ -37,13 +38,14 @@ export function EventEditor({ ev, isNew, close, save, remove }: Props) {
     if (isNew) titleRef.current?.focus();
   }, [isNew]);
 
-  const nDays = core.persianMonthDays(m);
+  // The day list offers 30 Esfand; the core moves it to 29 Esfand in common years.
+  const nDays = core.maxMonthLength('persian', m);
   const day = Math.min(d, nDays);
-  const yv = digits(yText).replace(/\D/g, '');
-  const y = yv ? +yv : '';
-  const thisYear = core.parts(today, 'persian').y;
-  const badYear = !!y && (y < 1200 || y > thisYear);
-  const draft: YearlyEvent = { ...ev, title, kind, m, d: day, y, list, alarm, note };
+  const yv = core.normalizeDigits(yText).replace(/\D/g, '');
+  // Leave optional fields out rather than set them to undefined: the core reads absent, not undefined.
+  const { titleEn: _en, sample: _s, y: _y, ...base } = ev;
+  const draft: YearlyEvent = { ...base, title: title.trim() || '-', kind, m, d: day, list, alarm, note: note.trim(), ...(yv ? { y: +yv } : {}) };
+  const badYear = core.validateEvent(draft, today) === 'badYear';
 
   let preview: React.ReactNode = null;
   if (badYear) preview = <b>{t.badYear}</b>;
@@ -52,9 +54,8 @@ export function EventEditor({ ev, isNew, close, save, remove }: Props) {
     if (occ.length) {
       const [first, ...rest] = occ;
       const g = (o: { date: string }) => f.wshort(o.date) + ' ' + f.long(o.date, 'gregorian');
-      const age = f.ageText(draft, first.year);
-      const n = core.daysBetween(today, first.date);
-      const rel = new Intl.RelativeTimeFormat(f.lang, { numeric: 'auto' }).format(n, 'day');
+      const age = f.ordinal(kind, first.ordinal);
+      const rel = new Intl.RelativeTimeFormat(f.lang, { numeric: 'auto' }).format(core.daysBetween(today, first.date), 'day');
       preview = (
         <>
           <b>{t.next}: {g(first)}{age ? ' · ' + age : ''} ({rel})</b>
@@ -71,10 +72,11 @@ export function EventEditor({ ev, isNew, close, save, remove }: Props) {
     if (!tt) { setErr(t.needTitle); titleRef.current?.focus(); return; }
     if (badYear) { yearRef.current?.focus(); return; }
     // A sample keeps its two-language title while the user leaves the title alone.
-    const keep = !!ev.sample && !isNew && f.evTitle(ev) === tt;
-    const rec: YearlyEvent = { id: ev.id, title: keep ? ev.title : tt, kind, m, d: day, y: y || '', list, alarm, note: note.trim() };
-    if (keep) Object.assign(rec, { titleEn: ev.titleEn, sample: 1 });
-    save(rec);
+    const keep = !!ev.sample && !isNew && f.title(ev) === tt;
+    const rec: YearlyEvent = { ...draft, title: keep ? ev.title : tt, ...(keep ? { titleEn: ev.titleEn, sample: true } : {}) };
+    const problem = save(rec);
+    if (problem === 'emptyTitle') setErr(t.needTitle);
+    else if (problem === 'badYear') yearRef.current?.focus();
   };
 
   return (
@@ -86,7 +88,7 @@ export function EventEditor({ ev, isNew, close, save, remove }: Props) {
         <div className="err">{err}</div>
         <label className="h">{t.kind}</label>
         <div className="seg">
-          {KINDS.map((k) => <button type="button" key={k} aria-pressed={kind === k} onClick={() => setKind(k)}>{t.kinds[k]}</button>)}
+          {KINDS.map((k) => <button type="button" key={k} aria-pressed={kind === k} onClick={() => setKind(k)}>{f.kindName(k)}</button>)}
         </div>
         <label className="h">{t.dateL}</label>
         <div className="drow">
@@ -94,17 +96,17 @@ export function EventEditor({ ev, isNew, close, save, remove }: Props) {
             {Array.from({ length: nDays }, (_, i) => <option key={i} value={i + 1}>{f.num(i + 1)}</option>)}
           </select>
           <select className="f" aria-label="Month" value={m} onChange={(e) => setM(+e.target.value)}>
-            {Array.from({ length: 12 }, (_, i) => <option key={i} value={i + 1}>{f.pMonth(i + 1)}</option>)}
+            {Array.from({ length: 12 }, (_, i) => <option key={i} value={i + 1}>{f.monthName('persian', i + 1)}</option>)}
           </select>
           <input className="f" ref={yearRef} inputMode="numeric" autoComplete="off" aria-label="Year" placeholder={t.yearP} value={yText} onChange={(e) => setYText(e.target.value)} />
         </div>
         <p className="note" style={{ marginTop: 4 }}>{t.yearH}</p>
         <label className="h">{t.list}</label>
         <div className="seg">
-          {SOURCES.filter((s) => s.key !== 'OCC').map((s) => (
-            <button type="button" key={s.key} aria-pressed={list === s.key} onClick={() => setList(s.key as ListKey)}>
-              <span className="sw" style={{ background: srcColor(s.key), marginInlineEnd: 6 }} />
-              {f.lang === 'fa' ? s.fa : s.en}
+          {OWN_LISTS.map((k) => (
+            <button type="button" key={k} aria-pressed={list === k} onClick={() => setList(k)}>
+              <span className="sw" style={{ background: listColor(k), marginInlineEnd: 6 }} />
+              {core.listName(k, f.lang)}
             </button>
           ))}
         </div>

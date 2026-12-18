@@ -1,18 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { core, type YearlyEvent } from './core';
-import { useApp, srcColor } from './ctx';
+import { useApp, listColor } from './ctx';
 import { saveFile } from './download';
 
 interface Props {
-  events: YearlyEvent[];
   close(): void;
 }
 
 const YEARS = [5, 10, 20, 30, 50];
 
 // "Add to my calendar": one .ics file with each year's date as its own all-day event.
-export function ExportDialog({ events, close }: Props) {
-  const { f, today, toast } = useApp();
+export function ExportDialog({ close }: Props) {
+  const { f, today, toast, book } = useApp();
+  const [events] = useState(() => book.events());
   const t = f.t;
   const dlg = useRef<HTMLDialogElement>(null);
   const [picked, setPicked] = useState(() => new Set(events.map((e) => e.id)));
@@ -20,11 +19,13 @@ export function ExportDialog({ events, close }: Props) {
   const [alarms, setAlarms] = useState(true);
   useEffect(() => dlg.current!.showModal(), []);
 
-  const list = events.filter((e) => picked.has(e.id));
-  const r = useMemo(
-    () => (list.length ? core.ics(list, today, years, alarms, f.lang, f.names) : null),
-    [picked, years, alarms, today, f.lang, f.names, events],
-  );
+  // The core writes the whole file: one all-day event per year, worded in the UI language.
+  const r = useMemo(() => {
+    const ids = events.filter((e) => picked.has(e.id)).map((e) => e.id);
+    if (!ids.length) return null;
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+    return book.exportIcs(ids, { from: today, years, includeReminders: alarms, lang: f.lang, monthNames: f.names, stamp });
+  }, [book, events, picked, years, alarms, today, f.lang, f.names]);
 
   return (
     <dialog ref={dlg} aria-labelledby="xH" onClose={close} onCancel={close}>
@@ -43,8 +44,8 @@ export function ExportDialog({ events, close }: Props) {
                   setPicked(s);
                 }}
               />
-              <span className="sw" style={{ background: srcColor(e.list) }} />
-              <span>{f.evTitle(e)} <small className="note">{f.everyText(e)}</small></span>
+              <span className="sw" style={{ background: listColor(e.list) }} />
+              <span>{f.title(e)} <small className="note">{f.every(e)}</small></span>
             </label>
           ))}
         </div>
@@ -60,7 +61,7 @@ export function ExportDialog({ events, close }: Props) {
         <div className="prev">
           <b>
             {r
-              ? t.xSum(f.num(list.length), f.num(r.count), f.long(r.end, 'persian') + ' (' + f.long(r.end, 'gregorian') + ')')
+              ? t.xSum(f.num(r.events), f.num(r.dates), f.long(r.until, 'persian') + ' (' + f.long(r.until, 'gregorian') + ')')
               : t.xNone}
           </b>
         </div>

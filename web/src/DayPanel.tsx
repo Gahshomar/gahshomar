@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { core, type Cal, type DayItem, type YearlyEvent } from './core';
-import { useApp, srcColor } from './ctx';
+import { core, type Cal, type Item, type YearlyEvent } from './core';
+import { useApp, listColor } from './ctx';
 import { other } from './format';
 import { IPin } from './icons';
 
@@ -8,7 +8,7 @@ interface Props {
   sel: string;
   pinned: boolean;
   /** The selected day's items, then everything in the year after it, in date order. */
-  list: DayItem[];
+  list: Item[];
   hasSamples: boolean;
   togglePin(): void;
   setCal(c: Cal): void;
@@ -28,7 +28,7 @@ function Countdown({ n, relative }: { n: number; relative: boolean }) {
 
 // The selected day in both calendars, with one list of its events and what follows it.
 export function DayPanel({ sel, pinned, list, hasSamples, togglePin, setCal, edit, newEvent, exportIcs, removeSamples }: Props) {
-  const { f, cal, today } = useApp();
+  const { f, cal, today, book } = useApp();
   const t = f.t, oc = other(cal);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { if (box.current) box.current.scrollTop = 0; }, [sel]);
@@ -46,19 +46,20 @@ export function DayPanel({ sel, pinned, list, hasSamples, togglePin, setCal, edi
           ) : (
             list.map((it, i) => {
               const n = core.daysBetween(sel, it.date);
-              const title = it.event ? f.evTitle(it.event) : f.lang === 'fa' ? it.occasion!.fa : it.occasion!.en;
-              const sub = [n ? f.dm(it.date, cal) + ' · ' + f.wshort(it.date) + ' ' + f.dm(it.date, oc) : '', it.event ? f.ageText(it.event, it.year) : t.occn]
+              const ev = it.kind === 'event' ? book.get(it.id) : undefined;
+              const title = f.itemTitle(it, ev);
+              const sub = [n ? f.dm(it.date, cal) + ' · ' + f.wshort(it.date) + ' ' + f.dm(it.date, oc) : '', ev ? f.ordinal(ev.kind, it.ordinal) : t.occn]
                 .filter(Boolean).join(' · ');
               const body = (
                 <>
                   <Countdown n={n} relative={sel === today} />
-                  <span className="bar" style={{ background: srcColor(it.source) }} />
+                  <span className="bar" style={{ background: listColor(it.list) }} />
                   <span className="ut"><b>{title}</b><small>{sub}</small></span>
                 </>
               );
-              const key = it.date + (it.event?.id ?? it.occasion?.key) + i;
-              return it.event ? (
-                <button key={key} className="ur" onClick={() => edit(it.event!)}>{body}</button>
+              const key = it.date + it.id + i;
+              return ev ? (
+                <button key={key} className="ur" onClick={() => edit(ev)}>{body}</button>
               ) : (
                 <div key={key} className="ur">{body}</div>
               );

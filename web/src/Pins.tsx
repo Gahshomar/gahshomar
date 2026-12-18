@@ -1,13 +1,13 @@
 import { useEffect, useRef } from 'react';
-import { core, type DayItem } from './core';
-import { useApp, srcColor } from './ctx';
+import { core, type Item } from './core';
+import { useApp, listColor } from './ctx';
 import { other } from './format';
 import { IGrip, IPin, IX } from './icons';
 
 interface Props {
   pins: string[];
   setPins(p: string[]): void;
-  itemsOn(iso: string): DayItem[];
+  itemsOn(iso: string): Item[];
   select(iso: string): void;
 }
 
@@ -19,7 +19,7 @@ interface Drag {
 // Pinned dates in the user's own order, with the days from the row before.
 // Reorder by dragging a row (mouse: anywhere on it; touch: the grip, or press and hold), or Alt+Up/Down.
 export function Pins({ pins, setPins, itemsOn, select }: Props) {
-  const { f, cal } = useApp();
+  const { f, cal, book } = useApp();
   const t = f.t, oc = other(cal);
   const box = useRef<HTMLDivElement>(null);
   const justEnded = useRef(false);
@@ -118,7 +118,8 @@ export function Pins({ pins, setPins, itemsOn, select }: Props) {
     requestAnimationFrame(() => box.current?.querySelector<HTMLElement>(`tr[data-go="${p}"]`)?.focus());
   };
 
-  const span = pins.length > 2 ? Math.abs(core.daysBetween(pins[0], pins[pins.length - 1])) : null;
+  const rows = core.pinRows(pins);
+  const span = pins.length > 2 ? core.pinSpan(pins) ?? null : null;
 
   return (
     <section id="pins">
@@ -136,7 +137,7 @@ export function Pins({ pins, setPins, itemsOn, select }: Props) {
             <tbody>
               {pins.map((p, i) => {
                 const l = itemsOn(p);
-                const gap = i ? core.daysBetween(pins[i - 1], p) : null;
+                const gap = rows[i]?.fromPrevious ?? null;
                 const first = l[0];
                 return (
                   <tr
@@ -150,13 +151,13 @@ export function Pins({ pins, setPins, itemsOn, select }: Props) {
                     <td className="d">
                       {first && (
                         <>
-                          <span className="sw" style={{ width: 8, height: 8, marginInlineEnd: 6, background: srcColor(first.source) }} />
-                          {first.event ? f.evTitle(first.event) : f.lang === 'fa' ? first.occasion!.fa : first.occasion!.en}
+                          <span className="sw" style={{ width: 8, height: 8, marginInlineEnd: 6, background: listColor(first.list) }} />
+                          {f.itemTitle(first, first.kind === 'event' ? book.get(first.id) : undefined)}
                           {l.length > 1 && <> <span className="count">+{f.num(l.length - 1)}</span></>}
                         </>
                       )}
                     </td>
-                    <td>{gap === null ? '' : gap < 0 ? t.earlier(t.ndays(-gap)) : t.ndays(gap)}</td>
+                    <td>{gap === null ? '' : gap < 0 ? t.earlier(f.days(-gap)) : f.days(gap)}</td>
                     <td className="a">
                       <button
                         className="ib" data-rm={p} aria-label={t.remove}
@@ -174,7 +175,7 @@ export function Pins({ pins, setPins, itemsOn, select }: Props) {
           <div className="empty">{t.none}</div>
         )}
       </div>
-      {span !== null && <p className="note">{t.span(t.ndays(span))}</p>}
+      {span !== null && <p className="note">{t.span(f.days(Math.abs(span)))}</p>}
     </section>
   );
 }

@@ -1,19 +1,21 @@
 import { createContext, useContext } from 'react';
 import type { Fmt } from './format';
-import type { Cal, Source } from './core';
+import type { Cal, EventBook, ListId } from './core';
 
-export const SOURCES: { key: Source; en: string; fa: string; color: string }[] = [
-  { key: 'ME', en: 'Personal', fa: 'شخصی', color: '#3584e4' },
-  { key: 'FAM', en: 'Family', fa: 'خانواده', color: '#e66100' },
-  { key: 'OCC', en: 'Cultural occasions', fa: 'مناسبت‌های فرهنگی', color: '#9141ac' },
+// Event lists, each with its own colour. Their names come from the core (listName).
+export const LISTS: { key: ListId; color: string }[] = [
+  { key: 'ME', color: '#3584e4' },
+  { key: 'FAM', color: '#e66100' },
+  { key: 'OCC', color: '#9141ac' },
 ];
-export const srcColor = (k: Source) => SOURCES.find((s) => s.key === k)!.color;
+export const listColor = (k: ListId) => LISTS.find((s) => s.key === k)!.color;
 
 export interface AppCtx {
   f: Fmt;
   cal: Cal;
   today: string;
   rtl: boolean;
+  book: EventBook;
   toast(msg: string): void;
 }
 export const Ctx = createContext<AppCtx>(null as unknown as AppCtx);

@@ -1,18 +1,16 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { NameSet, Source } from './core';
-import { useApp, srcColor, SOURCES } from './ctx';
-import { LANGS, type Lang } from './i18n';
+import { core, type Lang, type ListId, type MonthNames } from './core';
+import { useApp, listColor, LISTS } from './ctx';
+import { LANGS } from './i18n';
+import type { Prefs } from './storage';
 
 interface Props {
   anchor: HTMLElement;
-  lang: Lang;
-  week: number;
-  names: NameSet;
-  src: Source[];
+  prefs: Prefs;
   setLang(l: Lang): void;
   setWeek(w: number): void;
-  setNames(n: NameSet): void;
-  setSrc(s: Source[]): void;
+  setNames(n: MonthNames): void;
+  setLists(s: ListId[]): void;
   backup(): void;
   restore(file: File): void;
   close(): void;
@@ -41,27 +39,27 @@ export function Settings(p: Props) {
     <div className="pop open" ref={pop} role="dialog" aria-label="Settings" style={pos}>
       <label className="h">{t.lang}</label>
       <div className="seg">
-        {LANGS.map((l) => <button key={l.code} lang={l.code} aria-pressed={p.lang === l.code} onClick={() => p.setLang(l.code)}>{l.name}</button>)}
+        {LANGS.map((l) => <button key={l.code} lang={l.code} aria-pressed={p.prefs.lang === l.code} onClick={() => p.setLang(l.code)}>{l.name}</button>)}
       </div>
       <label className="h">{t.week}</label>
       <div className="seg">
-        {[6, 1, 0].map((w, i) => <button key={w} aria-pressed={p.week === w} onClick={() => p.setWeek(w)}>{t.wk[i]}</button>)}
+        {[6, 1, 0].map((w, i) => <button key={w} aria-pressed={p.prefs.week === w} onClick={() => p.setWeek(w)}>{t.wk[i]}</button>)}
       </div>
       <label className="h">{t.names}</label>
       <div className="seg">
-        <button aria-pressed={p.names === 'ir'} onClick={() => p.setNames('ir')}>{t.nIr}</button>
-        <button aria-pressed={p.names === 'af'} onClick={() => p.setNames('af')}>{t.nAf}</button>
+        <button aria-pressed={p.prefs.names === 'iranian'} onClick={() => p.setNames('iranian')}>{t.nIr}</button>
+        <button aria-pressed={p.prefs.names === 'afghan'} onClick={() => p.setNames('afghan')}>{t.nAf}</button>
       </div>
       <label className="h">{t.show}</label>
       <div className="clist">
-        {SOURCES.map((s) => (
-          <label key={s.key}>
+        {LISTS.map(({ key }) => (
+          <label key={key}>
             <input
-              type="checkbox" checked={p.src.includes(s.key)}
-              onChange={(e) => p.setSrc(e.target.checked ? [...new Set([...p.src, s.key])] : p.src.filter((x) => x !== s.key))}
+              type="checkbox" checked={p.prefs.lists.includes(key)}
+              onChange={(e) => p.setLists(e.target.checked ? [...new Set([...p.prefs.lists, key])] : p.prefs.lists.filter((x) => x !== key))}
             />
-            <span className="sw" style={{ background: srcColor(s.key) }} />
-            {f.lang === 'fa' ? s.fa : s.en}
+            <span className="sw" style={{ background: listColor(key) }} />
+            {core.listName(key, f.lang)}
           </label>
         ))}
       </div>

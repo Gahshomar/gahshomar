@@ -1,21 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import { core, type Cal, type DayItem } from './core';
-import { useApp, srcColor } from './ctx';
-import { digits } from './format';
+import { core, type Cal, type Month, type MonthGrid } from './core';
+import { useApp, listColor } from './ctx';
 import { IChevDown, INext, IPrev } from './icons';
 
 interface Props {
-  view: string;
+  view: Month;
   sel: string;
-  week: number;
-  items: Map<string, DayItem[]>;
+  grid: MonthGrid;
   setCal(c: Cal): void;
-  setView(iso: string): void;
+  setView(m: Month): void;
   select(iso: string): void;
 }
 
 // The calendar switch, the month title with its month and year popover, and the month grid.
-export function MonthPicker({ view, sel, week, items, setCal, setView, select }: Props) {
+export function MonthPicker({ view, sel, grid: mg, setCal, setView, select }: Props) {
   const { f, cal, today, rtl } = useApp();
   const t = f.t;
   const [pop, setPop] = useState(false);
@@ -25,9 +23,9 @@ export function MonthPicker({ view, sel, week, items, setCal, setView, select }:
   const popRef = useRef<HTMLDivElement>(null);
   const swiped = useRef(false);
 
-  const vp = core.parts(view, cal);
-  const stepMonth = (n: number) => setView(core.stepMonth(view, cal, n));
-  const stepYear = (n: number) => setView(core.jumpYear(view, cal, vp.y + n));
+  const stepMonth = (n: number) => setView(n < 0 ? core.prevMonth(view) : core.nextMonth(view));
+  const jumpYear = (y: number) => { try { setView(core.monthWithYear(view, y)); } catch { /* outside the supported range */ } };
+  const stepYear = (n: number) => jumpYear(view.year + n);
 
   // Close the popover on an outside click or Escape.
   useEffect(() => {
@@ -103,21 +101,17 @@ export function MonthPicker({ view, sel, week, items, setCal, setView, select }:
     return () => y.removeEventListener('wheel', wheel);
   }, []);
 
-  const lead = (core.weekday(view) - week + 7) % 7;
-  const len = core.monthLength(view, cal);
-  const total = Math.ceil((lead + len) / 7) * 7;
-  const cells = [];
-  for (let i = 0; i < 7; i++) cells.push(<div key={'w' + i} className="wd" role="columnheader">{f.wshort(core.addDays(view, i - lead))}</div>);
-  for (let i = 0; i < total; i++) {
-    const d = core.addDays(view, i - lead);
-    const out = i < lead || i >= lead + len, isSel = d === sel;
-    const cls = ['day', out && 'out', d === today && 'today', isSel && 'sel'].filter(Boolean).join(' ');
-    const srcs = [...new Set((items.get(d) || []).map((x) => x.source))];
+  const cells = mg.weekdays.map((w) => (
+    <div key={w} className="wd" role="columnheader">{core.weekdayName(w, f.lang, true)}</div>
+  ));
+  for (const day of mg.days) {
+    const isSel = day.date === sel;
+    const cls = ['day', !day.inMonth && 'out', day.isToday && 'today', isSel && 'sel'].filter(Boolean).join(' ');
     cells.push(
-      <button key={d} className={cls} data-d={d} role="gridcell" tabIndex={isSel ? 0 : -1} aria-selected={isSel} aria-label={f.long(d, cal)}>
-        {f.num(core.parts(d, cal).d)}
-        {srcs.length > 0 && (
-          <span className="dots">{srcs.map((s) => <i key={s} style={{ background: isSel ? '#fff' : srcColor(s) }} />)}</span>
+      <button key={day.date} className={cls} data-d={day.date} role="gridcell" tabIndex={isSel ? 0 : -1} aria-selected={isSel} aria-label={f.long(day.date, cal)}>
+        {f.num(day.dayOfMonth)}
+        {day.lists.length > 0 && (
+          <span className="dots">{day.lists.map((s) => <i key={s} style={{ background: isSel ? '#fff' : listColor(s) }} />)}</span>
         )}
       </button>,
     );
@@ -135,7 +129,7 @@ export function MonthPicker({ view, sel, week, items, setCal, setView, select }:
       </div>
       <div className="nav">
         <button id="mTitle" ref={titleRef} aria-haspopup="dialog" aria-expanded={pop} onClick={() => setPop(!pop)}>
-          <span>{f.mname(view, cal) + ' ' + f.num(vp.y)}</span>
+          <span>{f.monthTitle(view)}</span>
           <IChevDown />
         </button>
         <span style={{ flex: 1 }} />
@@ -146,12 +140,12 @@ export function MonthPicker({ view, sel, week, items, setCal, setView, select }:
             <button className="ib" aria-label="Previous year" onClick={() => stepYear(-1)}><IPrev /></button>
             <input
               ref={yearRef} type="text" inputMode="numeric" aria-label="Year"
-              value={yearText ?? f.num(vp.y)}
-              onFocus={(e) => { setYearText(f.num(vp.y)); e.target.select(); }}
+              value={yearText ?? f.num(view.year)}
+              onFocus={(e) => { setYearText(f.num(view.year)); e.target.select(); }}
               onChange={(e) => setYearText(e.target.value)}
               onBlur={() => {
-                const Y = parseInt(digits(yearText || ''), 10);
-                if (Y > 0 && Y < 10000) setView(core.jumpYear(view, cal, Y));
+                const Y = parseInt(core.normalizeDigits(yearText || ''), 10);
+                if (Y > 0 && Y < 10000) jumpYear(Y);
                 setYearText(null);
               }}
               onKeyDown={(e) => {
@@ -162,9 +156,9 @@ export function MonthPicker({ view, sel, week, items, setCal, setView, select }:
             <button className="ib" aria-label="Next year" onClick={() => stepYear(1)}><INext /></button>
           </div>
           <div id="month" role="listbox" aria-label="Month">
-            {core.monthStarts(vp.y, cal).map((m) => (
-              <button key={m} role="option" aria-selected={m === view} onClick={() => { setView(m); setPop(false); titleRef.current?.focus(); }}>
-                {f.mname(m, cal)}
+            {core.monthsOfYear(cal, view.year).map((m) => (
+              <button key={m.firstDay} role="option" aria-selected={m.firstDay === view.firstDay} onClick={() => { setView(m); setPop(false); titleRef.current?.focus(); }}>
+                {f.monthName(cal, m.month)}
               </button>
             ))}
           </div>
