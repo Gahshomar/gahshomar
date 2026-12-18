@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="new_event" android:enabled="true" android:icon="@drawable/ic_shortcut_add" android:shortcutShortLabel="@string/shortcut_new">
+        <intent android:action="org.gahshomar.action.NEW_EVENT" android:targetPackage="org.gahshomar.gahshomar" android:targetClass="org.gahshomar.app.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="today" android:enabled="true" android:icon="@drawable/ic_shortcut_today" android:shortcutShortLabel="@string/shortcut_today">
+        <intent android:action="org.gahshomar.action.TODAY" android:targetPackage="org.gahshomar.gahshomar" android:targetClass="org.gahshomar.app.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="pinned" android:enabled="true" android:icon="@drawable/ic_shortcut_pin" android:shortcutShortLabel="@string/shortcut_pinned">
+        <intent android:action="org.gahshomar.action.PINNED" android:targetPackage="org.gahshomar.gahshomar" android:targetClass="org.gahshomar.app.MainActivity" />
+    </shortcut>
+</shortcuts>
