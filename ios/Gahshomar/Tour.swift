@@ -26,7 +26,7 @@ final class Tour {
 
     /// The tip to show on the control for `s`, or nil while another step is showing.
     func tip(_ s: TourStep, _ t: Strings) -> TourTip? {
-        step == s ? TourTip(step: s, run: run, t: t) : nil
+        step == s ? TourTip(step: s, run: run, t: t, tour: self) : nil
     }
 }
 
@@ -34,23 +34,23 @@ struct TourTip: Tip {
     let step: TourStep
     let run: Int
     let t: Strings
+    let tour: Tour
 
     var id: String { "tour.\(run).\(step.rawValue)" }
     var title: Text { Text(t.tour(step).title) }
     var message: Text? { Text(t.tour(step).body) }
     var actions: [Action] {
         let last = step == TourStep.allCases.last
-        return last
-            ? [Action(id: "next", title: t.tourDone)]
-            : [Action(id: "skip", title: t.tourSkip), Action(id: "next", title: t.tourNext)]
+        let tour = tour
+        let next = Action(id: "next", title: last ? t.tourDone : t.tourNext) { Task { @MainActor in tour.next() } }
+        let skip = Action(id: "skip", title: t.tourSkip) { Task { @MainActor in tour.end() } }
+        return last ? [next] : [skip, next]
     }
 }
 
 extension View {
     /// Shows the tour's tip for `step` on this view while that step is current.
     func tourTip(_ step: TourStep, _ tour: Tour, _ t: Strings, arrow: Edge = .top) -> some View {
-        popoverTip(tour.tip(step, t), arrowEdge: arrow) { action in
-            if action.id == "next" { tour.next() } else { tour.end() }
-        }
+        popoverTip(tour.tip(step, t), arrowEdge: arrow)
     }
 }
