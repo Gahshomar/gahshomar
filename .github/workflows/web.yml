@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write # only to push re-rendered visual baselines to a visual-baselines/* branch
 
 concurrency:
   group: web-${{ github.ref }}
@@ -49,6 +49,23 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           npm run e2e
+      # The baselines must come from this runner (fonts and anti-aliasing differ between
+      # machines). When the pictures differ on a pull request, render new ones here and push
+      # them to visual-baselines/<branch>, to look at and, if right, copy into the pull request.
+      - name: Render new visual baselines
+        if: failure() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        working-directory: web
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          rm -rf e2e/visual.spec.ts-snapshots
+          npx playwright test visual --update-snapshots || true
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git checkout -B "visual-baselines/$BRANCH"
+          git add -A e2e/visual.spec.ts-snapshots
+          git commit -m "Visual baselines rendered on GitHub for $BRANCH" || true
+          git push -f origin "visual-baselines/$BRANCH"
       # Pictures of every page, dialog, tour step and icon, to look at before merging.
       - uses: actions/upload-artifact@v4
         if: always()
