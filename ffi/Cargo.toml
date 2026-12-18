@@ -1,0 +1,26 @@
+[package]
+name = "gahshomar-ffi"
+version = "0.1.0"
+description = "UniFFI bindings of gahshomar-core for the native apps (Kotlin on Android, Swift later)"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+name = "gahshomar_ffi"
+crate-type = ["lib", "cdylib", "staticlib"]
+
+[[bin]]
+# Writes the Kotlin bindings: cargo run -p gahshomar-ffi --features cli --bin uniffi-bindgen -- generate --library <lib> --language kotlin --out-dir <dir>
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["cli"]
+
+[features]
+cli = ["uniffi/cli"]
+
+[dependencies]
+gahshomar-core = { path = "../core" }
+uniffi = "0.33"
