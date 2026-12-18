@@ -5,6 +5,9 @@ import { readFileSync } from 'node:fs';
 
 const TODAY = new Date('2026-12-18T10:00:00');
 const KEY = 'gahshomar.webapp.v1';
+// Most tests start from a browser that already holds the core's five sample events
+// (two of them in the old Family list); a first visit is tested on its own.
+const SAMPLES = [{"id":"s1","title":"تولد سارا","titleEn":"Sara's birthday","kind":"birthday","cal":"persian","m":9,"d":28,"y":1371,"list":"FAM","alarm":1,"note":"","sample":true},{"id":"s2","title":"سالگرد ازدواج","titleEn":"Wedding anniversary","kind":"anniversary","cal":"persian","m":5,"d":12,"y":1395,"list":"ME","alarm":7,"note":"","sample":true},{"id":"s3","title":"سالگرد پدربزرگ","titleEn":"Baba Bozorg's memorial","kind":"memorial","cal":"persian","m":11,"d":3,"y":1380,"list":"FAM","alarm":3,"note":"","sample":true},{"id":"s4","title":"تولد مامان","titleEn":"Maman's birthday","kind":"birthday","cal":"persian","m":12,"d":5,"y":1338,"list":"FAM","alarm":3,"note":"","sample":true},{"id":"s5","title":"تولد رادوین","titleEn":"Radvin's birthday","kind":"birthday","cal":"persian","m":4,"d":2,"y":1400,"list":"ME","alarm":1,"note":"","sample":true}];
 
 type L = {
   lang: 'fa' | 'en';
@@ -41,14 +44,13 @@ async function open(page: Page, l: L, errors: string[]) {
   const origin = new URL(process.env.E2E_BASE_URL || 'http://localhost:4173').origin;
   page.on('request', (r) => { const u = r.url(); if (!u.startsWith(origin + '/') && !u.startsWith('data:') && !u.startsWith('blob:')) errors.push('external request: ' + u); });
   await page.clock.setFixedTime(TODAY);
-  if (l.lang === 'en') {
-    await page.addInitScript(([k]) => {
-      if (!sessionStorage.getItem('seeded')) {
-        localStorage.setItem(k, JSON.stringify({ v: 2, prefs: { lang: 'en', cal: 'gregorian', week: 1 } }));
-        sessionStorage.setItem('seeded', '1');
-      }
-    }, [KEY]);
-  }
+  const record = { v: 2, events: SAMPLES, prefs: l.lang === 'en' ? { lang: 'en', cal: 'gregorian', week: 1 } : {} };
+  await page.addInitScript(([k, r]) => {
+    if (!sessionStorage.getItem('seeded')) {
+      localStorage.setItem(k, r);
+      sessionStorage.setItem('seeded', '1');
+    }
+  }, [KEY, JSON.stringify(record)]);
   await page.goto('/');
   await expect(page.locator('h1')).toHaveText(l.title);
 }
@@ -75,7 +77,7 @@ for (const l of LANGS) {
       await expect(rows.nth(0)).toContainText(l.sara);
       await expect(rows.nth(0)).toContainText(l.tomorrow);
       await expect(rows.nth(1)).toContainText(l.yalda);
-      // dots in the grid: Sara's birthday (family) on the 19th, Yalda (occasion) on the 21st
+      // dots in the grid: Sara's birthday on the 19th, Yalda (occasion) on the 21st
       await expect(page.locator('#grid [data-d="2026-12-19"] .dots i')).toHaveCount(1);
       await expect(page.locator('#grid [data-d="2026-12-21"] .dots i')).toHaveCount(1);
     });
@@ -134,20 +136,20 @@ for (const l of LANGS) {
       await dlg.getByLabel('Year').fill('');
       await dlg.getByRole('button', { name: l.save, exact: true }).click();
       await expect(page.locator('dialog[open]')).toHaveCount(0);
-      // this year's and next year's 4 Dey are both within the year after the selected day
+      // listed once, although next year's 4 Dey is also within 365 days
       const row = page.locator('#evList .ur', { hasText: 'Test event' });
-      await expect(row).toHaveCount(2);
+      await expect(row).toHaveCount(1);
       await expect(row.first()).toContainText(l.lang === 'fa' ? 'همین روز' : 'This day');
       await expect(page.locator('#grid [data-d="2026-12-25"] .dots i')).toHaveCount(1);
 
       await page.reload();
       await pickDay(page, '2026-12-25');
-      await expect(page.locator('#evList .ur', { hasText: 'Test event' })).toHaveCount(2);
+      await expect(page.locator('#evList .ur', { hasText: 'Test event' })).toHaveCount(1);
 
       await page.locator('#evList .ur', { hasText: 'Test event' }).first().click();
       await page.locator('#eT').fill('Renamed');
       await page.locator('dialog[open]').getByRole('button', { name: l.save, exact: true }).click();
-      await expect(page.locator('#evList .ur', { hasText: 'Renamed' })).toHaveCount(2);
+      await expect(page.locator('#evList .ur', { hasText: 'Renamed' })).toHaveCount(1);
       await page.locator('#evList .ur', { hasText: 'Renamed' }).first().click();
       await page.locator('dialog[open] .danger').click();
       await expect(page.locator('#evList .ur', { hasText: 'Renamed' })).toHaveCount(0);
@@ -234,7 +236,8 @@ for (const l of LANGS) {
       const pop = page.locator('.pop');
       await pop.getByRole('button', { name: l.lang === 'fa' ? 'حمل… (افغانستان)' : 'Hamal… (Afghan)' }).click();
       await pop.getByRole('button', { name: l.lang === 'fa' ? 'یکشنبه' : 'Sunday' }).click();
-      await pop.locator('.clist input').nth(2).uncheck(); // cultural occasions
+      await expect(pop.locator('.clist input')).toHaveCount(1); // only cultural occasions can be hidden
+      await pop.locator('.clist input').uncheck();
       await page.locator('h1').click(); // close
       await expect(pop).toHaveCount(0);
       if (l.lang === 'fa') await expect(page.locator('#big')).toContainText('۲۷ قوس ۱۴۰۵');
@@ -245,6 +248,42 @@ for (const l of LANGS) {
       await expect(page.locator('#grid .wd').first()).toHaveText(l.lang === 'fa' ? 'یکشنبه' : 'Sun');
       await expect(page.locator('#evList .ur', { hasText: l.yalda })).toHaveCount(0);
     });
+  });
+}
+
+for (const l of LANGS) {
+  test(`${l.lang}: a first visit starts with one example event today`, async ({ page }) => {
+    await page.clock.setFixedTime(TODAY);
+    await page.goto('/');
+    if (l.lang === 'en') {
+      await page.locator('#menuBtn').click();
+      await page.locator('.pop button[lang=en]').click();
+      await page.locator('h1').click();
+    }
+    const mine = page.locator('#evList button.ur');
+    await expect(mine).toHaveCount(1);
+    await expect(mine).toContainText(l.lang === 'fa' ? 'نمونه' : 'Example');
+    await expect(mine).toContainText(l.lang === 'fa' ? 'امروز' : 'Today');
+    await expect(page.locator('#grid [data-d="2026-12-18"] .dots i')).toHaveCount(1);
+    // no list to choose in the editor: there is one calendar of your own events
+    await mine.click();
+    await expect(page.locator('dialog[open] .seg')).toHaveCount(1); // only the event type
+    // making the example your own gives it a fresh id, so a backup restored on another
+    // device (which has its own example) keeps it
+    await page.locator('#eT').fill('Mine now');
+    await page.locator('dialog[open] .sugg').click();
+    await page.locator('#menuBtn').click();
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.pop .pill').first().click()]);
+    const backup = JSON.parse(readFileSync((await dl.path())!, 'utf8'));
+    expect(backup.events).toHaveLength(1);
+    expect(backup.events[0].id).not.toBe('welcome');
+    expect(backup.events[0].sample).toBeFalsy();
+    await page.locator('h1').click();
+    await page.locator('#evList button.ur', { hasText: 'Mine now' }).click();
+    await page.locator('dialog[open] .danger').click();
+    await expect(page.locator('#evList button.ur')).toHaveCount(0);
+    await page.reload();
+    await expect(page.locator('#evList button.ur')).toHaveCount(0); // removing it sticks
   });
 }
 
@@ -299,4 +338,16 @@ test('edits an event on a Gregorian date from a backup in its own calendar', asy
   await dlg.locator('#eT').fill('Feb thing 2');
   await dlg.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('#evList .ur', { hasText: 'Feb thing 2' }).first()).toContainText('February 28');
+});
+
+test('has the Gahshomar icon for tabs, home screens and installs', async ({ page, request }) => {
+  await page.goto('/');
+  for (const sel of ['link[rel=icon][href$=".ico"]', 'link[rel=icon][type="image/svg+xml"]', 'link[rel=apple-touch-icon]', 'link[rel=manifest]']) {
+    const href = await page.locator(sel).getAttribute('href');
+    expect(href, sel).toBeTruthy();
+    const res = await request.get(new URL(href!, page.url()).href);
+    expect(res.status(), href!).toBe(200);
+  }
+  const manifest = await (await request.get(new URL('manifest.webmanifest', page.url()).href)).json();
+  for (const icon of manifest.icons) expect((await request.get(new URL(icon.src, page.url()).href)).status(), icon.src).toBe(200);
 });

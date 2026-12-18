@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { core, type EventKind, type EventProblem, type ListId, type YearlyEvent } from './core';
-import { useApp, listColor } from './ctx';
+import { core, type EventKind, type EventProblem, type YearlyEvent } from './core';
+import { useApp } from './ctx';
 
 interface Props {
   /** The event to edit, or a fresh one for a new event. */
@@ -14,7 +14,6 @@ interface Props {
 
 const KINDS: EventKind[] = ['birthday', 'anniversary', 'memorial', 'other'];
 const ALARMS = ['-1', '0', '1', '3', '7'] as const;
-const OWN_LISTS: ListId[] = ['ME', 'FAM'];
 
 // The yearly event editor. Events repeat every year on a Persian date.
 export function EventEditor({ ev, isNew, close, save, remove }: Props) {
@@ -28,7 +27,6 @@ export function EventEditor({ ev, isNew, close, save, remove }: Props) {
   const [m, setM] = useState(ev.m);
   const [d, setD] = useState(ev.d);
   const [yText, setYText] = useState(ev.y ? f.num(ev.y) : '');
-  const [list, setList] = useState<ListId>(ev.list);
   const [alarm, setAlarm] = useState(ev.alarm);
   const [note, setNote] = useState(ev.note || '');
   const [err, setErr] = useState('');
@@ -46,7 +44,7 @@ export function EventEditor({ ev, isNew, close, save, remove }: Props) {
   const yv = core.normalizeDigits(yText).replace(/\D/g, '');
   // Leave optional fields out rather than set them to undefined: the core reads absent, not undefined.
   const { titleEn: _en, sample: _s, y: _y, ...base } = ev;
-  const draft: YearlyEvent = { ...base, title: title.trim() || '-', kind, m, d: day, list, alarm, note: note.trim(), ...(yv ? { y: +yv } : {}) };
+  const draft: YearlyEvent = { ...base, title: title.trim() || '-', kind, m, d: day, alarm, note: note.trim(), ...(yv ? { y: +yv } : {}) };
   // The year field takes at most four digits, but the core gets the last word on what is valid.
   let problem: string | undefined;
   try { problem = core.validateEvent(draft, today); } catch { problem = 'badYear'; }
@@ -78,7 +76,10 @@ export function EventEditor({ ev, isNew, close, save, remove }: Props) {
     if (badYear) { yearRef.current?.focus(); return; }
     // A sample keeps its two-language title while the user leaves the title alone.
     const keep = !!ev.sample && !isNew && f.title(ev) === tt;
-    const rec: YearlyEvent = { ...draft, title: keep ? ev.title : tt, ...(keep ? { titleEn: ev.titleEn, sample: true } : {}) };
+    // A sample the user makes their own gets a fresh id, so it cannot clash with the
+    // example a first visit creates elsewhere (backups skip ids that are already there).
+    const id = ev.sample && !keep ? 'e' + Date.now().toString(36) : ev.id;
+    const rec: YearlyEvent = { ...draft, id, title: keep ? ev.title : tt, ...(keep ? { titleEn: ev.titleEn, sample: true } : {}) };
     let problem: string | undefined;
     try { problem = save(rec); } catch { problem = 'badEvent'; }
     if (problem === 'emptyTitle') setErr(t.needTitle);
@@ -108,15 +109,6 @@ export function EventEditor({ ev, isNew, close, save, remove }: Props) {
           <input className="f" ref={yearRef} inputMode="numeric" maxLength={4} autoComplete="off" aria-label="Year" placeholder={t.yearP} value={yText} onChange={(e) => setYText(e.target.value)} />
         </div>
         <p className="note" style={{ marginTop: 4 }}>{t.yearH}</p>
-        <label className="h">{t.list}</label>
-        <div className="seg">
-          {OWN_LISTS.map((k) => (
-            <button type="button" key={k} aria-pressed={list === k} onClick={() => setList(k)}>
-              <span className="sw" style={{ background: listColor(k), marginInlineEnd: 6 }} />
-              {core.listName(k, f.lang)}
-            </button>
-          ))}
-        </div>
         <label className="h" htmlFor="eA">{t.remind}</label>
         <select className="f" id="eA" value={String(alarm)} onChange={(e) => setAlarm(+e.target.value)}>
           {ALARMS.map((v) => <option key={v} value={v}>{t.rem[v]}</option>)}

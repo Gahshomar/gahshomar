@@ -1,0 +1,18 @@
+{
+  "name": "گاه‌شمار Gahshomar",
+  "short_name": "گاه‌شمار",
+  "description": "Persian (شمسی) and Gregorian calendar with yearly events on Persian dates.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "dir": "rtl",
+  "lang": "fa",
+  "background_color": "#fafafb",
+  "theme_color": "#fafafb",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

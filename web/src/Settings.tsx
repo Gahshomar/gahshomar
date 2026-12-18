@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { core, type Lang, type ListId, type MonthNames } from './core';
-import { useApp, listColor, LISTS } from './ctx';
+import { core, type Lang, type MonthNames } from './core';
+import { useApp, listColor } from './ctx';
 import { LANGS } from './i18n';
 import type { Prefs } from './storage';
 
@@ -10,7 +10,7 @@ interface Props {
   setLang(l: Lang): void;
   setWeek(w: number): void;
   setNames(n: MonthNames): void;
-  setLists(s: ListId[]): void;
+  setOccasions(on: boolean): void;
   backup(): void;
   restore(file: File): void;
   close(): void;
@@ -52,16 +52,11 @@ export function Settings(p: Props) {
       </div>
       <label className="h">{t.show}</label>
       <div className="clist">
-        {LISTS.map(({ key }) => (
-          <label key={key}>
-            <input
-              type="checkbox" checked={p.prefs.lists.includes(key)}
-              onChange={(e) => p.setLists(e.target.checked ? [...new Set([...p.prefs.lists, key])] : p.prefs.lists.filter((x) => x !== key))}
-            />
-            <span className="sw" style={{ background: listColor(key) }} />
-            {core.listName(key, f.lang)}
-          </label>
-        ))}
+        <label>
+          <input type="checkbox" checked={p.prefs.occasions} onChange={(e) => p.setOccasions(e.target.checked)} />
+          <span className="sw" style={{ background: listColor('OCC') }} />
+          {core.listName('OCC', f.lang)}
+        </label>
       </div>
       <label className="h">{t.bk}</label>
       <div className="row">
