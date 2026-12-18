@@ -24,6 +24,6 @@ jobs:
         with:
           node-version: 22
       - run: cargo install wasm-pack --locked
-      - run: wasm-pack build wasm --target web --release
+      - run: wasm-pack build wasm --target web --profile wasm-release
       - run: node wasm/tests/smoke.mjs
       - run: ls -l wasm/pkg/*.wasm

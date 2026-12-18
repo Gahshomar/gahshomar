@@ -54,4 +54,7 @@ assert.equal(g.monthName('gregorian', 12, 'fa', 'iranian'), 'دسامبر');
 assert.equal(g.normalizeDigits('۱۴۰۵'), '1405');
 assert.equal(g.validateEvent({ id: 'a', title: 'a', kind: 'birthday', m: 7, d: 31, list: 'ME', alarm: 1 }, today), 'badDay');
 assert.match(g.todayLocal(), /^\d{4}-\d{2}-\d{2}$/);
+// Optional fields present but undefined, as TypeScript spreads leave them.
+assert.equal(g.validateEvent({ id: 'u', title: 'u', kind: 'other', cal: undefined, m: 1, d: 1, y: undefined, titleEn: undefined, sample: undefined, note: undefined, list: 'ME', alarm: -1 }, today), undefined);
+assert.equal(book.upsert({ id: 'u', title: 'u', kind: 'other', m: 1, d: 1, y: undefined, sample: undefined, list: 'ME', alarm: -1 }, today), undefined);
 console.log('wasm smoke test: ok');

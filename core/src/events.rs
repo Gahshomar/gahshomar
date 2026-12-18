@@ -85,7 +85,7 @@ pub struct YearlyEvent {
     pub title_en: Option<String>,
     pub kind: EventKind,
     /// The calendar the date repeats in. Persian unless said otherwise.
-    #[serde(rename = "cal", default)]
+    #[serde(rename = "cal", default, deserialize_with = "null_as_default")]
     pub calendar: CalendarKind,
     /// Month, 1 to 12.
     #[serde(rename = "m")]
@@ -102,10 +102,10 @@ pub struct YearlyEvent {
     /// Reminder in the exported calendar: -1 none, 0 on the day at 9:00, or
     /// 1, 3 or 7 days before at 9:00.
     pub alarm: i8,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub note: String,
     /// One of the built-in sample events.
-    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    #[serde(default, skip_serializing_if = "core::ops::Not::not", deserialize_with = "null_as_default")]
     #[cfg_attr(feature = "wasm", tsify(optional))]
     pub sample: bool,
 }
@@ -261,6 +261,16 @@ impl YearlyEvent {
         let y = from.ymd(self.calendar).year;
         (y..=y + 1).filter_map(|y| self.occurrence_in(y)).find(|o| o.date >= from)
     }
+}
+
+/// Reads a field that may be present but `null` or `undefined` (common in
+/// TypeScript object spreads) as its default.
+fn null_as_default<'de, D, T>(d: D) -> Result<T, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de> + Default,
+{
+    Ok(Option::<T>::deserialize(d)?.unwrap_or_default())
 }
 
 fn truncate(s: &str, n: usize) -> String {
@@ -606,6 +616,18 @@ mod tests {
         assert_eq!(b.merge_backup(json).unwrap(), 0);
         assert_eq!(b.merge_backup(r#"{"events":[]}"#), Err(Error::NotABackup));
         assert_eq!(b.merge_backup("nope"), Err(Error::BadJson));
+    }
+
+    #[test]
+    fn nulls_read_as_missing() {
+        let e: YearlyEvent = serde_json::from_str(
+            r#"{"id":"a","title":"t","titleEn":null,"kind":"other","cal":null,"m":1,"d":1,"y":null,"list":"ME","alarm":-1,"note":null,"sample":null}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            (e.title_en, e.year, e.sample, e.calendar, e.note.as_str()),
+            (None, None, false, CalendarKind::Persian, "")
+        );
     }
 
     #[test]
