@@ -1,4 +1,4 @@
-// The tour spec (also in TOUR.md): one control or idea per step, and each step spotlights exactly
+// The tour spec: one control or idea per step, and each step spotlights exactly
 // the element its text is about. The text for each id is in i18n.ts (`tour`).
 export const TOUR = [
   { id: 'calendar', target: '#calSeg' },

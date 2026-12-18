@@ -432,7 +432,7 @@ test('has the Gahshomar icon for tabs, home screens and installs', async ({ page
   for (const icon of manifest.icons) expect((await request.get(new URL(icon.src, page.url()).href)).status(), icon.src).toBe(200);
 });
 
-// Every step of the tour (TOUR.md) spotlights exactly the element its text is about, with
+// Every step of the tour (src/tourSpec.ts) spotlights exactly the element its text is about, with
 // both the element and the popover on screen, in each language, on phone and desktop.
 for (const [lang, locale] of [['fa', 'fa-IR'], ['en', 'en-US']] as const) {
   test.describe(`tour in ${lang}`, () => {

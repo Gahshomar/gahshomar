@@ -67,10 +67,7 @@ describe('first visit language', () => {
 });
 
 describe('tour', () => {
-  it('TOUR.md lists the same steps and targets as the code, with text in both languages', () => {
-    const md = readFileSync(new URL('../TOUR.md', import.meta.url), 'utf8');
-    const rows = [...md.matchAll(/^\| (\w+) \| `([^`]+)`/gm)].map((m) => ({ id: m[1], target: m[2] }));
-    expect(rows).toEqual(TOUR.map(({ id, target }) => ({ id, target })));
+  it('every step has its text in both languages', () => {
     for (const lang of ['fa', 'en'] as const) for (const { id } of TOUR) expect(S[lang]?.tour?.[id]?.[0], `${lang} ${id}`).toBeTruthy();
   });
 });
