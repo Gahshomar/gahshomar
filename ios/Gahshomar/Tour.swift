@@ -50,7 +50,12 @@ struct TourTip: Tip {
 
 extension View {
     /// Shows the tour's tip for `step` on this view while that step is current.
+    @ViewBuilder
     func tourTip(_ step: TourStep, _ tour: Tour, _ t: Strings, arrow: Edge = .top) -> some View {
-        popoverTip(tour.tip(step, t), arrowEdge: arrow)
+        if #available(iOS 18.4, *) {
+            popoverTip(tour.tip(step, t), arrowEdge: Optional(arrow))
+        } else {
+            popoverTip(tour.tip(step, t), arrowEdge: arrow, action: { _ in })
+        }
     }
 }
