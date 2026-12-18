@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { core, type EventProblem, type YearlyEvent } from './core';
 import { useApp } from './ctx';
+import { MonthDrop } from './Picks';
 
 interface Props {
   /** The event to edit, or a fresh one for a new event. */
@@ -97,9 +98,7 @@ export function EventEditor({ ev, isNew, close, save, remove }: Props) {
           <select className="f" aria-label="Day" value={day} onChange={(e) => setD(+e.target.value)}>
             {Array.from({ length: nDays }, (_, i) => <option key={i} value={i + 1}>{f.num(i + 1)}</option>)}
           </select>
-          <select className="f" aria-label="Month" value={m} onChange={(e) => setM(+e.target.value)}>
-            {Array.from({ length: 12 }, (_, i) => <option key={i} value={i + 1}>{f.monthName(evCal, i + 1)}</option>)}
-          </select>
+          <MonthDrop id="eM" cal={evCal} month={m} pick={setM} className="f" />
           <input className="f" ref={yearRef} inputMode="numeric" maxLength={4} autoComplete="off" aria-label="Year" placeholder={t.yearP} value={yText} onChange={(e) => setYText(e.target.value)} />
         </div>
         <p className="note" style={{ marginTop: 4 }}>{t.yearH}</p>

@@ -7,7 +7,8 @@ import { EventEditor } from './EventEditor';
 import { ExportDialog } from './ExportDialog';
 import { makeFmt } from './format';
 import { LANGS } from './i18n';
-import { IMenu } from './icons';
+import { ICal, IMenu, IPin } from './icons';
+import { SideHandle, sideMax, useNarrow } from './layout';
 import { MonthPicker } from './MonthPicker';
 import { Pins } from './Pins';
 import { Settings } from './Settings';
@@ -33,6 +34,8 @@ export function App() {
   const [editing, setEditing] = useState<{ ev: YearlyEvent; isNew: boolean } | null>(null);
   const [exporting, setExporting] = useState(false);
   const [menu, setMenu] = useState<HTMLElement | null>(null);
+  const narrow = useNarrow();
+  const [tab, setTab] = useState<'cal' | 'pins'>('cal');
   const [toastMsg, setToastMsg] = useState({ m: '', on: false });
   const toastTimer = useRef(0);
 
@@ -97,26 +100,44 @@ export function App() {
   };
 
   const ctx: AppCtx = { f, cal, today, rtl: lg.dir === 'rtl', book, toast };
+  // Choosing a pinned date on a phone shows it on the calendar.
+  const pinsView = <Pins pins={pins} setPins={setPins} itemsOn={itemsOn} select={(iso) => { select(iso); setTab('cal'); }} narrow={narrow} />;
   return (
     <Ctx.Provider value={ctx}>
       <header>
-        <span style={{ width: 36 }} />
+        {narrow ? <button className="pill hp" id="todayBtn" onClick={() => { select(today); setTab('cal'); }}>{f.t.today}</button> : <span className="hp" />}
         <h1>{f.t.app}</h1>
-        <button className="ib" id="menuBtn" aria-label="Settings" aria-expanded={!!menu} onClick={(e) => setMenu(menu ? null : e.currentTarget)}><IMenu /></button>
+        <span className="hp end"><button className="ib" id="menuBtn" aria-label="Settings" aria-expanded={!!menu} onClick={(e) => setMenu(menu ? null : e.currentTarget)}><IMenu /></button></span>
       </header>
-      <main>
-        <MonthPicker view={view} sel={sel} grid={grid} setCal={setCal} setView={setView} select={select} />
-        <DayPanel
-          sel={sel} pinned={pins.includes(sel)} list={upcoming} hasSamples={book.hasSamples()}
-          togglePin={() => setPins(pins.includes(sel) ? pins.filter((p) => p !== sel) : [...pins, sel])}
-          setCal={setCal}
-          edit={(ev) => setEditing({ ev, isNew: false })}
-          newEvent={newEvent}
-          exportIcs={() => setExporting(true)}
-          removeSamples={() => { book.removeSamples(); changed(); }}
-        />
+      <main className={narrow ? 'narrow' : 'wide'} style={{ ['--side-w' as string]: prefs.side + 'px' }}>
+        {(!narrow || tab === 'cal') && (
+          <div id="left">
+            <MonthPicker view={view} sel={sel} grid={grid} setCal={setCal} setView={setView} select={select} narrow={narrow} />
+            {!narrow && pinsView}
+          </div>
+        )}
+        {!narrow && <SideHandle width={Math.min(prefs.side, sideMax())} setWidth={(w) => setPrefs((p) => ({ ...p, side: w }))} label={f.t.resize} />}
+        {(!narrow || tab === 'cal') && (
+          <DayPanel
+            sel={sel} pinned={pins.includes(sel)} list={upcoming} hasSamples={book.hasSamples()} narrow={narrow}
+            togglePin={() => setPins(pins.includes(sel) ? pins.filter((p) => p !== sel) : [...pins, sel])}
+            setCal={setCal}
+            edit={(ev) => setEditing({ ev, isNew: false })}
+            newEvent={newEvent}
+            exportIcs={() => setExporting(true)}
+            removeSamples={() => { book.removeSamples(); changed(); }}
+          />
+        )}
+        {narrow && tab === 'pins' && pinsView}
       </main>
-      <Pins pins={pins} setPins={setPins} itemsOn={itemsOn} select={select} />
+      {narrow && (
+        <nav id="tabs" aria-label={f.t.app}>
+          <button id="calTab" aria-current={tab === 'cal' ? 'page' : undefined} onClick={() => setTab('cal')}><ICal /><span>{f.t.tabCal}</span></button>
+          <button id="pinsTab" aria-current={tab === 'pins' ? 'page' : undefined} onClick={() => setTab('pins')}>
+            <span className="ic"><IPin />{pins.length > 0 && <span className="badge">{f.num(pins.length)}</span>}</span><span>{f.t.tabPin}</span>
+          </button>
+        </nav>
+      )}
 
       {menu && (
         <Settings

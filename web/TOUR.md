@@ -18,7 +18,7 @@ desktop, that the named element is the one spotlighted and that it and the popov
 | new | `#newBtn` (New yearly event) | Add a birthday, anniversary or memorial; it repeats on the same Persian date. |
 | export | `#expBtn` (Add to my calendar) | Download your events for Google, Apple or Outlook calendar, with reminders. |
 | pin | `#pinBtn` (Pin) | Pin the selected day to keep it in the table of pinned dates. |
-| pins | `#pins` (pinned-dates table) | Pinned dates side by side, with the days between them; drag rows to reorder. |
+| pins | `#pins` (pinned-dates table; on phones the Pinned tab, `#pinsTab`) | Pinned dates side by side, with the days between them; drag rows to reorder. |
 | settings | `#menuBtn` (menu) | Language, week start, Afghan month names, occasions, backups, this tour again. |
 
 When you add a control, give it its own step here and in `tourSpec.ts`. In the visual review,

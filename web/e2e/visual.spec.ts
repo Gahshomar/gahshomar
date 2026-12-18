@@ -84,7 +84,44 @@ for (const lang of ['fa', 'en'] as const) {
     await page.locator('#menuBtn').click();
     await expect(page.locator('.pop.open')).toBeVisible();
     await shot(page, info, `settings-${lang}`, false);
+    await page.keyboard.press('Escape');
+    await page.locator('h1').click();
+    // the month and year pickers (3 × 4 grids), and the event editor's month picker
+    await page.locator('#mBtn').click();
+    await expect(page.locator('.dpop')).toBeVisible();
+    await shot(page, info, `months-${lang}`, false);
+    await page.keyboard.press('Escape');
+    await page.locator('#yBtn').click();
+    await expect(page.locator('.dpop')).toBeVisible();
+    await shot(page, info, `years-${lang}`, false);
+    await page.keyboard.press('Escape');
+    await page.locator('#newBtn').click();
+    await settle();
+    await page.locator('#eM').click();
+    await expect(page.locator('dialog .dpop')).toBeVisible();
+    await shot(page, info, `editor-month-${lang}`, false);
   });
+}
+
+// Phones: the Pinned tab, light and dark.
+for (const lang of ['fa', 'en'] as const) {
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`pinned tab ${lang} ${scheme}`, async ({ page, isMobile }, info) => {
+      test.skip(!isMobile, 'phones only');
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.clock.setFixedTime(TODAY);
+      const prefs = lang === 'en' ? { lang: 'en', cal: 'gregorian', week: 1 } : { lang: 'fa' };
+      await page.addInitScript(([k, p]) => {
+        localStorage.setItem(k, JSON.stringify({ v: 2, prefs: JSON.parse(p) }));
+        localStorage.setItem('gahshomar.webapp.tour', 'done');
+      }, [KEY, JSON.stringify(prefs)]);
+      await page.goto('/');
+      await page.evaluate(() => document.fonts.ready);
+      await page.locator('#pinsTab').click();
+      await expect(page.locator('#pins tbody tr')).toHaveCount(2);
+      await shot(page, info, `pinned-${lang}-${scheme}`, false);
+    });
+  }
 }
 
 // Every step of the first-run tour, in both languages (light; dark uses the same colours as the pages).

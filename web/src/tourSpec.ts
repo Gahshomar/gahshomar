@@ -11,7 +11,11 @@ export const TOUR = [
   { id: 'new', target: '#newBtn' },
   { id: 'export', target: '#expBtn' },
   { id: 'pin', target: '#pinBtn' },
-  { id: 'pins', target: '#pins' },
+  // On phones the pinned dates are their own view: the step points at its tab.
+  { id: 'pins', target: '#pins', phone: '#pinsTab' },
   { id: 'settings', target: '#menuBtn' },
 ] as const;
+
+/** The element a step spotlights, in the wide or the phone layout. */
+export const targetOf = (s: (typeof TOUR)[number], narrow: boolean): string => (narrow && 'phone' in s ? s.phone : s.target);
 export type TourStep = (typeof TOUR)[number]['id'];

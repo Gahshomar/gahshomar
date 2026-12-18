@@ -3,7 +3,7 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { S } from '../src/i18n';
-import { TOUR } from '../src/tourSpec';
+import { TOUR, targetOf } from '../src/tourSpec';
 
 // Tests that check data, timers or files rather than layout or touch run on the desktop only:
 // the phone run would repeat the same code path. See TESTING.md.
@@ -64,6 +64,15 @@ async function open(page: Page, l: L, errors: string[]) {
 }
 
 const pickDay = (page: Page, iso: string) => page.locator(`#grid [data-d="${iso}"]`).click();
+// The month and year shown, as "month year" (two buttons: one opens the months, one the years).
+async function expectTitle(page: Page, s: string) {
+  const i = s.lastIndexOf(' ');
+  await expect(page.locator('#mBtn')).toHaveText(s.slice(0, i));
+  await expect(page.locator('#yBtn')).toHaveText(s.slice(i + 1));
+}
+// On phones the pinned dates are a view of their own.
+const showPins = async (page: Page, isMobile: boolean) => { if (isMobile) await page.locator('#pinsTab').click(); };
+const showCal = async (page: Page, isMobile: boolean) => { if (isMobile) await page.locator('#calTab').click(); };
 
 for (const l of LANGS) {
   test.describe(l.lang, () => {
@@ -73,7 +82,7 @@ for (const l of LANGS) {
 
     test('opens on today in both calendars', async ({ page }) => {
       await expect(page.locator('html')).toHaveAttribute('dir', l.dir);
-      await expect(page.locator('#mTitle')).toHaveText(l.month);
+      await expectTitle(page, l.month);
       await expect(page.locator('#big')).toContainText(l.big);
       await expect(page.locator('.alt b')).toHaveText(l.alt);
       await expect(page.locator('#grid .day.today')).toHaveCount(1);
@@ -99,25 +108,38 @@ for (const l of LANGS) {
       // the other calendar's row switches the grid to it, keeping the day
       await page.locator('.alt').click();
       await expect(page.locator('#grid .day.sel')).toHaveAttribute('data-d', '2027-03-21');
-      await expect(page.locator('#mTitle')).toHaveText(l.lang === 'fa' ? 'مارس ۲۰۲۷' : 'Farvardin 1406');
+      await expectTitle(page, l.lang === 'fa' ? 'مارس ۲۰۲۷' : 'Farvardin 1406');
       await page.getByRole('button', { name: l.lang === 'fa' ? 'امروز' : 'Today', exact: true }).click();
       await expect(page.locator('#grid .day.sel')).toHaveAttribute('data-d', '2026-12-18');
     });
 
     test('moves between months and years', async ({ page }) => {
       await page.getByLabel('Next month').click();
-      await expect(page.locator('#mTitle')).toHaveText(l.lang === 'fa' ? 'دی ۱۴۰۵' : 'January 2027');
+      await expectTitle(page, l.lang === 'fa' ? 'دی ۱۴۰۵' : 'January 2027');
       await page.getByLabel('Previous month').click();
       await page.getByLabel('Previous month').click();
-      await expect(page.locator('#mTitle')).toHaveText(l.lang === 'fa' ? 'آبان ۱۴۰۵' : 'November 2026');
-      await page.locator('#mTitle').click();
-      const year = page.getByLabel('Year', { exact: true }).first();
-      await year.fill(l.lang === 'fa' ? '۱۴۱۰' : '2030');
-      await year.press('Enter');
-      await expect(page.locator('#mTitle')).toHaveText(l.lang === 'fa' ? 'آبان ۱۴۱۰' : 'November 2030');
-      await page.locator('#month [role=option]').nth(0).click();
-      await expect(page.locator('#mTitle')).toHaveText(l.lang === 'fa' ? 'فروردین ۱۴۱۰' : 'January 2030');
-      await expect(page.locator('#mPop')).not.toHaveClass(/open/);
+      await expectTitle(page, l.lang === 'fa' ? 'آبان ۱۴۰۵' : 'November 2026');
+      // the year button: type any year, or pick one of twelve (arrows for earlier and later ones)
+      await page.locator('#yBtn').click();
+      const typed = page.getByLabel('Type a year');
+      await typed.fill(l.lang === 'fa' ? '۱۴۱۰' : '2030');
+      await typed.press('Enter');
+      await expectTitle(page, l.lang === 'fa' ? 'آبان ۱۴۱۰' : 'November 2030');
+      await expect(page.locator('.dpop')).toHaveCount(0);
+      await page.locator('#yBtn').click();
+      await expect(page.locator('.dpop [role=option]')).toHaveCount(12);
+      await page.getByLabel('Later years').click();
+      await page.locator('.dpop [role=option]').nth(0).click();
+      await expectTitle(page, l.lang === 'fa' ? 'آبان ۱۴۱۸' : 'November 2038');
+      // the month button: the twelve months in a 3 × 4 grid
+      await page.locator('#mBtn').click();
+      const months = page.locator('.dpop [role=option]');
+      await expect(months).toHaveCount(12);
+      const box0 = (await months.nth(0).boundingBox())!, box3 = (await months.nth(3).boundingBox())!;
+      expect(Math.abs(box3.x - box0.x)).toBeLessThan(2); // three to a row
+      await months.nth(0).click();
+      await expectTitle(page, l.lang === 'fa' ? 'فروردین ۱۴۱۸' : 'January 2038');
+      await expect(page.locator('.dpop')).toHaveCount(0);
     });
 
     test('keyboard moves the selected day', async ({ page, isMobile }) => {
@@ -206,13 +228,17 @@ for (const l of LANGS) {
 
     test('pins dates and counts the days between them', async ({ page, isMobile }) => {
       const rows = page.locator('#pins tbody tr');
+      await showPins(page, isMobile);
       await expect(rows).toHaveCount(2); // today and next Nowruz
       await expect(rows.nth(1)).toContainText(l.lang === 'fa' ? '۹۳ روز' : '93 days');
+      await showCal(page, isMobile);
       await pickDay(page, '2026-12-25');
       await page.locator('.lead .pill').click();
+      if (isMobile) await expect(page.locator('#pinsTab .badge')).toHaveText(l.lang === 'fa' ? '۳' : '3');
+      await showPins(page, isMobile);
       await expect(rows).toHaveCount(3);
       await expect(rows.nth(2)).toContainText(l.lang === 'fa' ? '۸۶ روز پیش‌تر' : '86 days earlier');
-      await expect(page.locator('#pins .note')).toHaveCount(0); // no first-to-last line
+      await expect(page.locator('#pins .note:not(.hint)')).toHaveCount(0); // no first-to-last line
       if (!isMobile) {
         await rows.nth(2).focus();
         await page.keyboard.press('Alt+ArrowUp');
@@ -221,7 +247,7 @@ for (const l of LANGS) {
       }
       await rows.first().locator('[data-rm]').click();
       await expect(rows).toHaveCount(2);
-      await page.locator('#pins .ph .link').click();
+      await page.locator('#pins .ph button').click();
       await expect(rows).toHaveCount(0);
       await expect(page.locator('#pins .empty')).toBeVisible();
     });
@@ -313,7 +339,7 @@ for (const [locale, want] of [
       await page.goto('/');
       await expect(page.locator('h1')).toHaveText(want.h1);
       await expect(page.locator('html')).toHaveAttribute('dir', want.dir);
-      await expect(page.locator('#mTitle')).toHaveText(want.month);
+      await expectTitle(page, want.month);
       await expect(page.locator('#big')).toContainText(want.big);
       await expect(page.locator('#grid .wd').first()).toHaveText(want.wd);
       // still the same after a reload
@@ -373,8 +399,17 @@ test('edits an event on a Gregorian date from a backup in its own calendar', asy
   await page.goto('/');
   await page.locator('#evList .ur', { hasText: 'Feb thing' }).click();
   const dlg = page.locator('dialog[open]');
-  await expect(dlg.getByLabel('Month')).toHaveValue('2');
-  await expect(dlg.getByLabel('Month').locator('option:checked')).toHaveText('February');
+  // the month is a button that opens the twelve months (3 × 4), never a long list
+  await expect(dlg.locator('select[aria-label=Month]')).toHaveCount(0);
+  await expect(dlg.locator('#eM')).toHaveText('February');
+  await dlg.locator('#eM').click();
+  await expect(dlg.locator('.dpop [role=option]')).toHaveCount(12);
+  await expect(dlg.locator('.dpop [aria-selected=true]')).toHaveText('February');
+  await dlg.locator('.dpop [role=option]').nth(2).click();
+  await expect(dlg.locator('#eM')).toHaveText('March');
+  await dlg.locator('#eM').click();
+  await dlg.locator('.dpop [role=option]').nth(1).click();
+  await expect(dlg.locator('#eM')).toHaveText('February');
   await expect(dlg.getByLabel('Day').locator('option')).toHaveCount(29);
   await dlg.getByLabel('Year').fill('123456789');
   await expect(dlg.getByLabel('Year')).toHaveValue('1234'); // at most four digits
@@ -402,14 +437,14 @@ test('has the Gahshomar icon for tabs, home screens and installs', async ({ page
 for (const [lang, locale] of [['fa', 'fa-IR'], ['en', 'en-US']] as const) {
   test.describe(`tour in ${lang}`, () => {
     test.use({ locale });
-    test(`${lang}: a first visit opens the guided tour once; each step rings what it names`, async ({ page }) => {
+    test(`${lang}: a first visit opens the guided tour once; each step rings what it names`, async ({ page, isMobile }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' }); // a fixed clock would freeze the tour's animation
       await page.clock.setFixedTime(TODAY);
       await page.goto('/');
       const pop = page.locator('.driver-popover');
       const total = TOUR.length.toLocaleString(lang);
       for (let i = 0; i < TOUR.length; i++) {
-        const { id, target } = TOUR[i];
+        const { id } = TOUR[i], target = targetOf(TOUR[i], isMobile);
         const what = `${id} (${target})`;
         await expect(pop.locator('.driver-popover-title'), what).toHaveText(S[lang]!.tour![id][0]);
         await expect(pop.locator('.driver-popover-progress-text')).toHaveText(`${(i + 1).toLocaleString(lang)} / ${total}`);
@@ -453,3 +488,70 @@ test('a returning visitor with saved events does not get the tour', async ({ pag
   await page.waitForTimeout(300);
   await expect(page.locator('.driver-popover')).toHaveCount(0);
 });
+
+// Wide windows: the side column (the selected day and its events) can be made wider or narrower by
+// dragging the line before it, or with the arrow keys on that line; the width is kept.
+for (const l of LANGS) {
+  test(`${l.lang}: the side column can be resized, and keeps its width`, async ({ page, isMobile }) => {
+    test.skip(isMobile, 'wide windows only');
+    const errors: string[] = [];
+    await open(page, l, errors);
+    const side = page.locator('#conv'), handle = page.locator('#sideHandle');
+    await expect(handle).toHaveAttribute('role', 'separator');
+    const w0 = (await side.boundingBox())!.width;
+    expect(Math.round(w0)).toBe(420);
+    // drag the line 100px towards the month: the side column grows by 100px
+    const h = (await handle.boundingBox())!;
+    const towardsMonth = l.dir === 'rtl' ? 100 : -100;
+    await page.mouse.move(h.x + h.width / 2, h.y + 200);
+    await page.mouse.down();
+    await page.mouse.move(h.x + h.width / 2 + towardsMonth, h.y + 200, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(async () => Math.round((await side.boundingBox())!.width)).toBe(520);
+    await expect(handle).toHaveAttribute('aria-valuenow', '520');
+    // keyboard: the arrow that points towards the month widens it by 16px
+    await handle.focus();
+    await page.keyboard.press(l.dir === 'rtl' ? 'ArrowRight' : 'ArrowLeft');
+    await expect(handle).toHaveAttribute('aria-valuenow', '536');
+    await page.keyboard.press('Home');
+    await expect(handle).toHaveAttribute('aria-valuenow', '300');
+    await page.keyboard.press(l.dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight'); // no narrower than 300
+    await expect(handle).toHaveAttribute('aria-valuenow', '300');
+    await page.keyboard.press(l.dir === 'rtl' ? 'ArrowRight' : 'ArrowLeft');
+    await page.reload();
+    await expect(handle).toHaveAttribute('aria-valuenow', '316');
+    expect(Math.round((await side.boundingBox())!.width)).toBe(316);
+    // the month and the pinned dates still fit beside it
+    await expect(page.locator('#grid')).toBeInViewport();
+    await expect(page.locator('#pins')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+}
+
+// Phones: the pinned dates are their own view, reached from the tab bar at the bottom.
+for (const l of LANGS) {
+  test(`${l.lang}: on a phone the pinned dates have their own tab`, async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'phones only');
+    const errors: string[] = [];
+    await open(page, l, errors);
+    await expect(page.locator('#tabs')).toBeInViewport();
+    await expect(page.locator('#pins')).toHaveCount(0); // not on the calendar view
+    await expect(page.locator('#sideHandle')).toHaveCount(0);
+    await expect(page.locator('#pinsTab .badge')).toHaveText(l.lang === 'fa' ? '۲' : '2');
+    await page.locator('#pinsTab').click();
+    await expect(page.locator('#pinsTab')).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('#grid')).toHaveCount(0);
+    const rows = page.locator('#pins tbody tr');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(1)).toContainText(l.lang === 'fa' ? '۱ فروردین ۱۴۰۶' : 'March 21, 2027');
+    await expect(page.locator('#pins .hint')).toBeVisible();
+    // choosing a pinned date shows it on the calendar
+    await rows.nth(1).locator('td.f').click();
+    await expect(page.locator('#calTab')).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('#grid .day.sel')).toHaveAttribute('data-d', '2027-03-21');
+    // Today in the header goes back to today
+    await page.locator('#todayBtn').click();
+    await expect(page.locator('#grid .day.sel')).toHaveAttribute('data-d', '2026-12-18');
+    expect(errors).toEqual([]);
+  });
+}

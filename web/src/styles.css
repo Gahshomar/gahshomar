@@ -10,20 +10,62 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 "Inter Variabl
 button,select,input,textarea{font:inherit;color:inherit}
 button{border:0;background:none;cursor:pointer;border-radius:6px}
 button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,label:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.ib{width:36px;height:34px;display:grid;place-items:center}
 header{position:sticky;top:0;z-index:5;height:47px;background:var(--bar);box-shadow:0 1px 0 var(--sep);display:flex;align-items:center;gap:6px;padding:0 6px}
-header h1{flex:1;margin:0;text-align:center;font-size:15px;font-weight:700}
-.ib{width:36px;height:34px;display:grid;place-items:center}.ib:hover{background:var(--btnh)}
+header h1{flex:1;margin:0;text-align:center;font-size:15px;font-weight:700}header .hp{width:90px;display:flex}header .hp.end{justify-content:flex-end}header .pill{height:34px;font-size:14px;width:auto}
+/* Wide windows: the month with the pinned dates under it, a line you can drag, and the side column. */
+main.wide{display:grid;grid-template-columns:minmax(0,1fr) 0 min(var(--side-w,420px),calc(100vw - 420px));min-height:calc(100vh - 47px)}
+#left{padding:16px 20px 20px;display:flex;flex-direction:column;gap:12px}
+#pick{display:flex;flex-direction:column;gap:12px}
+#conv{padding:16px 22px 20px;display:flex;flex-direction:column;gap:10px}
+#sideHandle{position:relative;z-index:2;width:0;border-inline-start:1px solid var(--sep);cursor:col-resize;touch-action:none}
+#sideHandle::before{content:"";position:absolute;inset-block:0;inset-inline-start:-6px;width:11px}
+#sideHandle:hover,#sideHandle:focus-visible,body.resizing #sideHandle{border-inline-start:3px solid var(--acc);outline:0}
+body.resizing,body.resizing *{cursor:col-resize!important;user-select:none}
+/* The quick controls: Persian | Gregorian, month, year, previous and next month, Today. */
+.ctrl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#calSeg{display:flex;background:var(--btn);border-radius:18px;padding:2px;gap:2px;flex:none}#calSeg button{height:32px;padding:0 16px;border-radius:16px;font-weight:700;white-space:nowrap}#calSeg button:hover{background:var(--btnh)}#calSeg button[aria-pressed=true]{background:var(--acc);color:#fff}
+#monthNav{display:flex;align-items:center;gap:8px;flex:1}#monthNav .sp{flex:1}.ctrl .rb{width:40px;height:40px;border-radius:20px}
+.drop{position:relative;display:inline-flex}
+.dbtn{height:40px;padding-inline:14px 10px;border-radius:10px;background:var(--btn);display:inline-flex;align-items:center;gap:6px;font-size:17px;font-weight:800;white-space:nowrap}.dbtn:hover,.dbtn[aria-expanded=true]{background:var(--btnh)}.dbtn svg{color:var(--dim)}
+.dpop{position:absolute;top:calc(100% + 6px);inset-inline-start:-6px;z-index:15;width:300px;max-width:calc(100vw - 24px);background:var(--bar);border-radius:12px;box-shadow:0 0 0 1px var(--sep),0 8px 28px rgba(0,0,0,.22);padding:10px}
+.g34{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}.g34 button{height:40px;border-radius:8px;font-weight:600;font-size:14px}.g34 button:hover{background:var(--btn)}.g34 button[aria-selected=true]{background:var(--acc);color:#fff}
+.ypick{display:flex;align-items:center;gap:4px;margin-bottom:8px}.ypick input{flex:1;min-width:0;height:36px;border:0;border-radius:8px;background:var(--field);text-align:center;font-size:16px;font-weight:700}
+.drow .drop{display:flex}.drow .dbtn.f,.drow .f .dbtn{width:100%;height:40px;border-radius:6px;background:var(--field);font-size:16px;font-weight:400;justify-content:space-between;padding:0 10px}
+.lead{display:flex;align-items:flex-end;gap:8px}#big{flex:1;display:flex;flex-direction:column;margin:2px 0;line-height:1.25}#big .w{font-size:15px;color:var(--dim)}#big b{font-size:28px;font-weight:800}.lead .pill{height:32px;font-size:13px;margin-bottom:4px}
+#pins{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--sep);padding-top:10px;margin-top:4px}
+/* Phones: one column; Calendar and Pinned are two views, switched by the tab bar at the bottom. */
+main.narrow{padding-bottom:72px}
+main.narrow #left{padding:12px 12px 0;gap:10px}main.narrow #pick{gap:10px}
+main.narrow .ctrl{flex-direction:column;align-items:stretch;gap:10px}main.narrow #calSeg{display:flex}main.narrow #calSeg button{flex:1;height:40px;border-radius:20px}main.narrow #calSeg{border-radius:22px}
+main.narrow .dbtn{height:44px}main.narrow .ctrl .rb{width:44px;height:44px;border-radius:22px}
+main.narrow #grid{gap:3px}main.narrow .day{height:42px}
+main.narrow #conv{margin-top:10px;padding:10px 12px 12px;border-top:1px solid var(--sep)}
+main.narrow .lead{align-items:center}main.narrow #big{flex-direction:row-reverse;justify-content:flex-end;align-items:baseline;gap:8px;white-space:nowrap;overflow:hidden}main.narrow #big b{font-size:22px}main.narrow #big .w{font-size:14px}main.narrow .lead .pill{height:36px;margin:0}
+main.narrow .acts{flex-wrap:nowrap}main.narrow .acts .pill{flex:1;height:44px;font-size:14px}
+main.narrow .alt{padding:10px 14px}main.narrow .alt small{width:70px}main.narrow .alt b{font-size:16px}
+main.narrow #pins{border-top:0;margin:0;padding:14px 12px 12px;gap:8px}
+#pins h2{margin:0;font-size:22px;font-weight:800;padding-inline-start:4px}#pins .clr{color:var(--acct);font-size:14px}
+#tabs{position:fixed;bottom:0;inset-inline:0;z-index:6;height:64px;padding:0 12px calc(env(safe-area-inset-bottom));background:var(--bar);box-shadow:0 -1px 0 var(--sep);display:flex;align-items:center;gap:8px}
+#tabs button{flex:1;height:52px;border-radius:12px;color:var(--dim);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:700}#tabs button[aria-current=page]{background:var(--accs);color:var(--acct)}
+#tabs .ic{position:relative;display:flex}#tabs .ic svg{width:20px;height:20px}#tabs .badge{position:absolute;top:-8px;inset-inline-start:15px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--acc);color:#fff;font-size:11px;font-weight:800;line-height:18px;text-align:center;box-shadow:0 0 0 2px var(--bar)}
+/* The pinned dates as a list on phones: grip, the date and its weekday, the other calendar, the event, days from the previous row. */
+.plist .card{overflow:hidden}.plist table,.plist tbody,.plist thead{display:block;white-space:normal}
+.plist thead tr{display:grid;grid-template-columns:44px minmax(0,1fr) auto 44px}.plist th{border:0;padding:8px 0}.plist th.w,.plist th.o,.plist th.d,.plist thead th:first-child,.plist thead th:last-child{display:none}.plist th.f{grid-column:2}.plist th.p{grid-column:3}
+.plist tbody tr{display:grid;grid-template-columns:44px auto minmax(0,1fr) auto 44px;grid-template-rows:auto auto auto;align-items:center;min-height:80px;padding-block:8px;border-bottom:1px solid var(--sep)}.plist tbody tr:last-child{border-bottom:0}
+.plist td{border:0;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plist td.g{grid-area:1/1/4/2;width:auto;display:flex;justify-content:center;align-self:stretch;align-items:center}
+.plist td.f{grid-area:1/2;font-size:16px}.plist td.w{grid-area:1/3;color:var(--dim);font-size:14px}
+.plist td.o{grid-area:2/2/3/4;color:var(--dim);font-size:14px}.plist td.d{grid-area:3/2/4/4;font-size:13px}.plist td.d:empty{display:none}
+.plist td.p{grid-area:1/4/4/5;font-size:14px;font-weight:700;text-align:end;width:auto}
+.plist td.a{grid-area:1/5/4/6;width:auto;display:flex;justify-content:center}.plist td.a .ib{width:44px;height:44px}
+.plist .hint{font-size:13px;padding:2px 6px}
+.drow{display:grid;grid-template-columns:76px minmax(0,1fr) 110px;gap:6px}.ib:hover{background:var(--btnh)}
 .pill{height:36px;padding:0 14px;border-radius:18px;background:var(--btn);font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}.pill:hover{background:var(--btnh)}
 .sugg{background:var(--acc);color:#fff}.sugg:hover{background:#3d8fef}.danger{color:var(--red)}.pill:disabled{opacity:.5;cursor:default}
 svg{flex:none}
 #gNext{margin-inline-start:auto;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600}#gNext i{width:8px;height:8px;border-radius:4px;flex:none}
-main{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);grid-template-areas:"pick conv";border-bottom:1px solid var(--sep)}
-#pick{grid-area:pick;padding:16px 20px;border-inline-end:1px solid var(--sep);display:flex;flex-direction:column;gap:10px}
-#evList{display:flex;flex-direction:column}#evList{max-height:min(368px,60vh);overflow-y:auto;overscroll-behavior:contain}#evList .ur:last-child{border-bottom:0}#conv{grid-area:conv;padding:16px 22px;display:flex;flex-direction:column;gap:10px}
-.nav{display:flex;align-items:center;gap:4px;position:relative}#mTitle{display:flex;align-items:center;gap:8px;height:40px;padding:0 12px;margin-inline-start:-12px;border-radius:8px;font-size:20px;font-weight:800}#mTitle:hover,#mTitle[aria-expanded=true]{background:var(--btn)}#mTitle svg{color:var(--dim)}.nav .ib{width:40px;height:40px;border-radius:20px}
-#mPop{display:none;position:absolute;top:46px;inset-inline-start:-6px;z-index:15;width:300px;max-width:calc(100vw - 24px);background:var(--bar);border-radius:12px;box-shadow:0 0 0 1px var(--sep),0 8px 28px rgba(0,0,0,.22);padding:10px}#mPop.open{display:block}
-.ypick{display:flex;align-items:center;gap:4px;margin-bottom:8px}.ypick input{flex:1;min-width:0;height:36px;border:0;border-radius:8px;background:none;text-align:center;font-size:18px;font-weight:800}.ypick input:hover,.ypick input:focus{background:var(--btn)}
-#month{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}#month button{height:40px;border-radius:8px;font-weight:600;font-size:14px}#month button:hover{background:var(--btn)}#month button[aria-selected=true]{background:var(--acc);color:#fff}
+#evList{display:flex;flex-direction:column}#evList{max-height:min(368px,60vh);overflow-y:auto;overscroll-behavior:contain}#evList .ur:last-child{border-bottom:0}
 [dir=rtl] .flipx{transform:scaleX(-1)}
 #grid{touch-action:pan-y;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center}
 .wd{font-size:12px;font-weight:700;color:var(--dim);line-height:24px}
@@ -34,8 +76,6 @@ main{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);grid-templ
 .day .dots{position:absolute;bottom:6px;display:flex;gap:3px}.day i{width:5px;height:5px;border-radius:3px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .seg{display:flex;background:var(--btn);border-radius:8px;padding:2px;gap:2px}.seg button{flex:1;height:32px;font-weight:600;padding:0 12px;white-space:nowrap}.seg button[aria-pressed=true]{background:var(--card);box-shadow:var(--sh)}
-#calSeg{display:flex;gap:8px;flex-wrap:wrap}#calSeg button{height:36px;padding:0 16px;border-radius:18px;background:var(--btn);font-weight:700;white-space:nowrap}#calSeg button:hover{background:var(--btnh)}#calSeg button[aria-pressed=true]{background:var(--acc);color:#fff}
-.lead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}#big{flex:1 1 auto;font-size:28px;font-weight:800;line-height:1.25;margin:2px 0}#big .w{font-weight:400;color:var(--dim)}.lead .pill{height:32px;font-size:13px}
 .card{background:var(--card);border-radius:12px;box-shadow:var(--sh);overflow:hidden}
 .alt{display:flex;align-items:baseline;gap:12px;width:100%;padding:12px 14px;border-radius:0;text-align:start;border-bottom:1px solid var(--sep)}.alt:hover{background:var(--accs)}.alt small{font-size:12px;color:var(--dim);font-weight:700;width:80px;flex:none}.alt b{font-size:17px}
 .scroll{overflow-x:auto}
@@ -54,7 +94,6 @@ button.ev:hover{background:var(--accs)}
 .ut{flex:1;display:flex;flex-direction:column}.ut b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ut small{font-size:12px;color:var(--dim)}
 .link{color:var(--acct);font-weight:700;font-size:13px;padding:8px 10px}
 .note{font-size:12px;color:var(--dim);margin:0}
-#pins{background:var(--side);padding:12px 20px 20px;display:flex;flex-direction:column;gap:10px}
 .ph{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.ph b{font-size:16px}.count{font-size:12px;font-weight:700;padding:1px 8px;border-radius:9px;background:var(--btn)}
 tbody tr[data-go]{cursor:grab}td.g{width:1%;color:var(--dim);padding-inline-end:0;touch-action:none}tbody tr{position:relative}tr.shift{transition:transform .18s cubic-bezier(.2,.7,.3,1)}tr.lift{z-index:3;box-shadow:0 10px 28px rgba(0,0,0,.22),0 0 0 1px var(--sep);border-radius:10px;transition:box-shadow .15s}tr.lift td{background:var(--card)!important;border-bottom-color:transparent}tr.lift.settle{transition:transform .17s cubic-bezier(.2,.7,.3,1),box-shadow .17s;box-shadow:none}td.g{cursor:grab}body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}tbody tr[data-go]:hover td{background:var(--accs)}td.f{font-weight:800}td.d{color:var(--dim)}td.a{text-align:end;width:1%}
 .empty{color:var(--dim);font-size:14px;padding:18px 14px}
@@ -68,14 +107,12 @@ dialog{border:0;border-radius:14px;padding:0;background:var(--bar);color:var(--f
 dialog::backdrop{background:rgba(0,0,0,.35)}
 dialog form,dialog>div{padding:16px 18px 18px;display:flex;flex-direction:column}
 dialog h3{margin:0 0 4px;font-size:18px}
-.drow{display:grid;grid-template-columns:76px minmax(0,1fr) 110px;gap:6px}
 .prev{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--accs);font-size:14px}.prev:empty{display:none}.prev b{display:block}.prev small{display:block;color:var(--dim);font-size:12px;margin-top:2px}
 .foot{display:flex;gap:8px;margin-top:16px;align-items:center}.foot .sp{flex:1}
 .err{color:var(--red);font-size:12px;margin-top:4px}.err:empty{display:none}
 .elist{max-height:190px;overflow:auto;border-radius:8px;background:var(--field);padding:2px 10px}
 ol.steps{margin:10px 0 0;padding-inline-start:20px;font-size:13px;color:var(--dim)}ol.steps b{color:var(--fg)}
 #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#303034;color:#fff;padding:10px 18px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30;max-width:calc(100vw - 32px)}#toast.on{opacity:1}
-@media(max-width:860px){main{grid-template-columns:minmax(0,1fr);grid-template-areas:"pick" "conv"}#pick{border-inline-end:0;border-bottom:1px solid var(--sep);padding:12px}#conv{padding:12px}#big{font-size:22px}.drow{grid-template-columns:70px minmax(0,1fr) 92px}}
 
 
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
@@ -98,3 +135,7 @@ ol.steps{margin:10px 0 0;padding-inline-start:20px;font-size:13px;color:var(--di
 .gs-tour .driver-popover-arrow-side-right.driver-popover-arrow{border-right-color:var(--bar)}
 .gs-tour .driver-popover-arrow-side-top.driver-popover-arrow{border-top-color:var(--bar)}
 .gs-tour .driver-popover-arrow-side-bottom.driver-popover-arrow{border-bottom-color:var(--bar)}
+/* On phones a picker opens across the full width under the controls, so it never runs off the screen. */
+main.narrow .ctrl{position:relative}main.narrow .ctrl .drop{position:static}main.narrow .ctrl .dpop{inset-inline:0;width:auto;max-width:none;top:calc(100% + 6px)}
+/* In the event editor the months open across the date row, inside the dialog. */
+.drow{position:relative}.drow .drop{position:static}.drow .dpop{inset-inline:0;width:auto;max-width:none}
