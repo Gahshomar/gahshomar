@@ -7,6 +7,8 @@ struct QuickControls: View {
     @Environment(AppModel.self) private var model
     @Environment(Tour.self) private var tour
     @State private var monthsOpen = false
+    /// On wide screens the row also holds Today, between ‹ and ›.
+    var withToday = false
 
     var body: some View {
         let t = model.t, f = model.fmt, m = model.month
@@ -59,6 +61,14 @@ struct QuickControls: View {
             .buttonBorderShape(.circle)
             .accessibilityLabel(t.previousMonth)
             .accessibilityIdentifier("previousMonth")
+            if withToday {
+                Button(t.today) { withAnimation { model.goToday() } }
+                    .font(.headline)
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .accessibilityIdentifier("today")
+                    .tourTip(.today, tour, t)
+            }
             Button {
                 withAnimation { model.nextMonth() }
             } label: {
@@ -69,7 +79,7 @@ struct QuickControls: View {
             .accessibilityLabel(t.nextMonth)
             .accessibilityIdentifier("nextMonth")
         }
-        .padding(.top, 4)
+        .padding(.top, withToday ? 0 : 4)
         .tourTip(.month, tour, t)
     }
 }

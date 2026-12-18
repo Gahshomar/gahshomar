@@ -91,26 +91,7 @@ schemes:
     build:
       targets:
         Gahshomar: all
-        GahshomarWidgets:
-    type: app-extension
-    platform: iOS
-    sources:
-      - path: GahshomarWidgets
-    dependencies:
-      - package: GahshomarKit
-    entitlements:
-      path: GahshomarWidgets/GahshomarWidgets.entitlements
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: org.gahshomar.Gahshomar.Widgets
-        TARGETED_DEVICE_FAMILY: "1,2"
-    info:
-      path: GahshomarWidgets/Info.plist
-      properties:
-        CFBundleDisplayName: Gahshomar
-        NSExtension:
-          NSExtensionPointIdentifier: com.apple.widgetkit-extension
-  GahshomarUITests: [test]
+        GahshomarUITests: [test]
     test:
       targets:
         - GahshomarUITests

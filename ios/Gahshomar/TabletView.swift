@@ -1,0 +1,313 @@
+import GahshomarKit
+import SwiftUI
+
+/// iPad (and any wide window): quick controls in one row, the month grid with event names in the
+/// cells, the pinned dates as a table under it, and a side column with the selected day, what is
+/// coming up, New Yearly Event and Add to My Calendar. Drag the divider to resize the side column;
+/// the width is remembered.
+struct TabletView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(Tour.self) private var tour
+    @Binding var sheet: RootView.Sheet?
+    @AppStorage("sideColumnWidth") private var sideWidth: Double = 320
+    @State private var dragStart: Double?
+    @Environment(\.layoutDirection) private var direction
+
+    var body: some View {
+        let t = model.t
+        NavigationStack {
+            GeometryReader { geo in
+                HStack(spacing: 0) {
+                    VStack(spacing: 0) {
+                        TabletControls()
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 8)
+                        TabletGrid()
+                        PinnedTable()
+                            .frame(height: min(max(geo.size.height * 0.28, 150), 260))
+                    }
+                    .frame(maxWidth: .infinity)
+                    divider(total: geo.size.width)
+                    SideColumn(edit: { sheet = .editor($0, isNew: false) },
+                               newEvent: { sheet = .editor(model.draftEvent(), isNew: true) },
+                               export: { sheet = .export })
+                        .frame(width: clampedWidth(geo.size.width))
+                }
+            }
+            .background(Color(.systemBackground))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button { sheet = .editor(model.draftEvent(), isNew: true) } label: { Image(systemName: "plus") }
+                        .accessibilityLabel(t.newEvent)
+                        .accessibilityIdentifier("newEvent")
+                    Button { sheet = .settings } label: { Image(systemName: "ellipsis.circle") }
+                        .accessibilityLabel(t.settings)
+                        .accessibilityIdentifier("settings")
+                        .tourTip(.settings, tour, t)
+                }
+            }
+        }
+    }
+
+    private func clampedWidth(_ total: CGFloat) -> CGFloat {
+        min(max(CGFloat(sideWidth), 260), max(260, total * 0.5))
+    }
+
+    private func divider(total: CGFloat) -> some View {
+        Rectangle()
+            .fill(Color(.separator))
+            .frame(width: 1)
+            .overlay {
+                Capsule().fill(Color(.tertiaryLabel)).frame(width: 5, height: 44)
+            }
+            .frame(width: 12)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture()
+                    .onChanged { v in
+                        if dragStart == nil { dragStart = Double(clampedWidth(total)) }
+                        // The side column is on the trailing side: dragging towards the leading side widens it.
+                        let dx = direction == .leftToRight ? -v.translation.width : v.translation.width
+                        sideWidth = min(max(dragStart! + Double(dx), 260), Double(total) * 0.5)
+                    }
+                    .onEnded { _ in dragStart = nil }
+            )
+            .accessibilityHidden(true)
+    }
+}
+
+/// Persian | Gregorian, month, year, ‹ Today ›, all in one row.
+struct TabletControls: View {
+    @Environment(AppModel.self) private var model
+    @Environment(Tour.self) private var tour
+
+    var body: some View {
+        let t = model.t
+        HStack(spacing: 12) {
+            CalendarSwitch().tourTip(.calendar, tour, t)
+            QuickControls(withToday: true)
+        }
+    }
+}
+
+/// The month as a full calendar page: each cell shows its events and occasions by name.
+struct TabletGrid: View {
+    @Environment(AppModel.self) private var model
+    @Environment(Tour.self) private var tour
+    @Environment(\.layoutDirection) private var direction
+
+    var body: some View {
+        let g = model.grid, f = model.fmt
+        let rows = g.days.count / 7
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                ForEach(Array(g.weekdays.enumerated()), id: \.offset) { _, w in
+                    Text(f.weekdayName(w, short: false))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .padding(.bottom, 4)
+            Divider()
+            GeometryReader { geo in
+                let h = geo.size.height / CGFloat(rows)
+                VStack(spacing: 0) {
+                    ForEach(0..<rows, id: \.self) { r in
+                        HStack(spacing: 0) {
+                            ForEach(g.days[(r * 7)..<(r * 7 + 7)], id: \.date) { d in
+                                cell(d, f).frame(maxWidth: .infinity).frame(height: h)
+                            }
+                        }
+                        Divider()
+                    }
+                }
+            }
+            .accessibilityIdentifier("grid")
+        }
+        .contentShape(Rectangle())
+        .gesture(
+            DragGesture(minimumDistance: 24).onEnded { v in
+                guard abs(v.translation.width) > abs(v.translation.height), abs(v.translation.width) > 40 else { return }
+                let towardsStart = direction == .leftToRight ? v.translation.width < 0 : v.translation.width > 0
+                withAnimation { towardsStart ? model.nextMonth() : model.previousMonth() }
+            }
+        )
+        .tourTip(.grid, tour, model.t)
+    }
+
+    private func cell(_ d: GridDay, _ f: Fmt) -> some View {
+        let selected = d.date == model.selected
+        let items = (d.hasEvents || d.hasOccasions) ? ((try? model.book.itemsOn(iso: d.date, occasions: model.prefs.occasions)) ?? []) : []
+        return VStack(alignment: .center, spacing: 3) {
+            Text(f.num(Int(d.dayOfMonth)))
+                .font(.body.weight(d.isToday || selected ? .semibold : .regular))
+                .foregroundStyle(d.isToday ? Color.white : selected ? Color(.systemBackground) : Color.primary)
+                .frame(width: 30, height: 30)
+                .background {
+                    if d.isToday { Circle().fill(Color.accentColor) } else if selected { Circle().fill(Color.primary) }
+                }
+            ForEach(Array(items.prefix(2).enumerated()), id: \.offset) { _, it in
+                HStack(spacing: 3) {
+                    Circle().fill(it.kind == .event ? Color.orange : Color.purple).frame(width: 5, height: 5)
+                    Text(it.kind == .event ? (model.event(it.id).map(f.title) ?? "") : f.occasion(it.id))
+                        .font(.caption2).lineLimit(1)
+                }
+                .padding(.horizontal, 3)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.top, 6)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(selected ? Color.accentColor.opacity(0.10) : Color.clear)
+        .opacity(d.inMonth ? 1 : 0.35)
+        .contentShape(Rectangle())
+        .onTapGesture { withAnimation(.snappy(duration: 0.2)) { model.select(d.date) } }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(f.long(d.date, model.month.calendar))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("day-\(d.date)")
+    }
+}
+
+/// The pinned dates as a table: weekday, both calendars, events, days from the previous row.
+struct PinnedTable: View {
+    @Environment(AppModel.self) private var model
+    @Environment(Tour.self) private var tour
+
+    var body: some View {
+        let t = model.t, f = model.fmt
+        let rows = model.pinnedRows
+        let first = model.cal, second = model.cal.other
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text(t.pinnedTitle).font(.title3.weight(.semibold))
+                Spacer()
+                Button(t.clearAll) { withAnimation { model.clearPins() } }
+                    .disabled(rows.isEmpty)
+                    .accessibilityIdentifier("clearAll")
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .tourTip(.pins, tour, t)
+            if rows.isEmpty {
+                Text(t.noPins).font(.subheadline).foregroundStyle(.secondary).padding(.horizontal, 16)
+                Spacer(minLength: 0)
+            } else {
+                List {
+                    Section {
+                        ForEach(rows) { r in
+                            HStack(spacing: 8) {
+                                Text(f.weekday(r.date)).frame(width: 90, alignment: .leading)
+                                Text(f.long(r.date, first)).frame(maxWidth: .infinity, alignment: .leading)
+                                Text(f.long(r.date, second)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                                HStack(spacing: 4) {
+                                    ForEach(Array(r.items.prefix(2).enumerated()), id: \.offset) { _, it in
+                                        Circle().fill(it.kind == .event ? Color.orange : Color.purple).frame(width: 6, height: 6)
+                                        Text(it.title).lineLimit(1)
+                                    }
+                                }
+                                .font(.subheadline)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                Text(r.fromPrevious).foregroundStyle(.secondary).frame(width: 90, alignment: .leading)
+                            }
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("pin-\(r.date)")
+                        }
+                        .onMove { model.movePins(from: $0, to: $1) }
+                        .onDelete { model.removePins(at: $0) }
+                    } header: {
+                        HStack(spacing: 8) {
+                            Text(t.weekdayColumn).frame(width: 90, alignment: .leading)
+                            Text(f.calName(first)).frame(maxWidth: .infinity, alignment: .leading)
+                            Text(f.calName(second)).frame(maxWidth: .infinity, alignment: .leading)
+                            Text(t.events).frame(maxWidth: .infinity, alignment: .leading)
+                            Text(t.fromPrevious).frame(width: 90, alignment: .leading)
+                        }
+                    }
+                }
+                .listStyle(.insetGrouped)
+                .environment(\.editMode, .constant(.active))
+                .scrollContentBackground(.hidden)
+            }
+        }
+        .background(Color(.secondarySystemBackground))
+    }
+}
+
+/// The selected day in both calendars, Pin, what is coming up, New Yearly Event, Add to My Calendar.
+struct SideColumn: View {
+    @Environment(AppModel.self) private var model
+    @Environment(Tour.self) private var tour
+    let edit: (YearlyEvent) -> Void
+    let newEvent: () -> Void
+    let export: () -> Void
+
+    var body: some View {
+        let t = model.t, f = model.fmt, sel = model.selected, cal = model.cal
+        List {
+            Section {
+                Text(f.long(sel, cal))
+                    .font(.title2.weight(.bold))
+                    .accessibilityIdentifier("selectedDay")
+                    .tourTip(.day, tour, t)
+                Button {
+                    withAnimation { model.setCalendar(cal.other) }
+                } label: {
+                    LabeledContent(f.calName(cal.other), value: f.long(sel, cal.other))
+                }
+                .accessibilityIdentifier("otherDate")
+                .tourTip(.other, tour, t)
+                Button {
+                    model.togglePin()
+                } label: {
+                    Label(model.isPinned ? t.unpin : t.pin, systemImage: model.isPinned ? "pin.slash" : "pin")
+                }
+                .accessibilityIdentifier("pinButton")
+                .tourTip(.pin, tour, t)
+            } header: {
+                Text(f.weekday(sel)).textCase(nil)
+            }
+            Section {
+                let rows = model.dayRows
+                if rows.isEmpty { Text(t.noUpcoming).foregroundStyle(.secondary) }
+                ForEach(Array(rows.enumerated()), id: \.element.id) { i, r in
+                    DayRowView(row: r, edit: edit)
+                        .modifier(TipIf(on: i == 0, step: .events, tour: tour, t: t))
+                }
+            } header: {
+                Text(t.comingUp).textCase(nil)
+            } footer: {
+                if model.hasSamples {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(t.sample)
+                        Button(t.removeSample) { withAnimation { model.removeSamples() } }
+                            .font(.footnote)
+                            .accessibilityIdentifier("removeSample")
+                    }
+                }
+            }
+            Section {
+                Button(action: newEvent) { Label(t.newEvent, systemImage: "plus") }
+                    .accessibilityIdentifier("newEventSide")
+                    .tourTip(.new, tour, t)
+                Button(action: export) { Label(t.addToCalendar + "…", systemImage: "calendar.badge.plus") }
+                    .accessibilityIdentifier("export")
+                    .tourTip(.export, tour, t)
+            }
+        }
+        .listStyle(.insetGrouped)
+    }
+}
+
+struct TipIf: ViewModifier {
+    let on: Bool
+    let step: TourStep
+    let tour: Tour
+    let t: Strings
+
+    func body(content: Content) -> some View {
+        if on { content.tourTip(step, tour, t) } else { content }
+    }
+}

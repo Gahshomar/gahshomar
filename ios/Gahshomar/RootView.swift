@@ -8,6 +8,7 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(Tour.self) private var tour
     @State private var sheet: Sheet?
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     enum Sheet: Identifiable {
         case pinned, export, settings
@@ -23,21 +24,8 @@ struct RootView: View {
     }
 
     var body: some View {
-        let t = model.t
-        NavigationStack {
-            VStack(spacing: 0) {
-                VStack(spacing: 6) {
-                    QuickControls()
-                    MonthGridView()
-                }
-                .padding(.horizontal, 12)
-                .padding(.bottom, 8)
-                .background(Color(.systemBackground))
-                DayList(edit: { sheet = .editor($0, isNew: false) })
-            }
-            .background(Color(.systemGroupedBackground))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { toolbar(t) }
+        Group {
+            if sizeClass == .regular { TabletView(sheet: $sheet) } else { phone }
         }
         .sheet(item: $sheet) { s in
             switch s {
@@ -53,6 +41,25 @@ struct RootView: View {
             try? await Task.sleep(for: .milliseconds(700))
             model.tourSeen = true
             tour.start()
+        }
+    }
+
+    private var phone: some View {
+        let t = model.t
+        return NavigationStack {
+            VStack(spacing: 0) {
+                VStack(spacing: 6) {
+                    QuickControls()
+                    MonthGridView()
+                }
+                .padding(.horizontal, 12)
+                .padding(.bottom, 8)
+                .background(Color(.systemBackground))
+                DayList(edit: { sheet = .editor($0, isNew: false) })
+            }
+            .background(Color(.systemGroupedBackground))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { toolbar(t) }
         }
     }
 

@@ -18,9 +18,8 @@ struct DayList: View {
                         Text(t.noUpcoming).foregroundStyle(.secondary)
                     }
                     ForEach(Array(rows.enumerated()), id: \.element.id) { i, r in
-                        row(r)
-                            .id(i == 0 ? "top" : r.id)
-                            .modifier(FirstRowTip(isFirst: i == 0, tour: tour, t: t))
+                        DayRowView(row: r, edit: edit)
+                            .modifier(TipIf(on: i == 0, step: .events, tour: tour, t: t))
                     }
                 } header: {
                     header(t, f, sel, cal)
@@ -77,9 +76,16 @@ struct DayList: View {
         .textCase(nil)
         .padding(.bottom, 4)
     }
+}
 
-    @ViewBuilder
-    private func row(_ r: DayRow) -> some View {
+/// One row of the selected day's list: a colour dot, title, dates, and the count of days.
+struct DayRowView: View {
+    @Environment(AppModel.self) private var model
+    let row: DayRow
+    let edit: (YearlyEvent) -> Void
+
+    var body: some View {
+        let r = row
         let content = HStack(spacing: 10) {
             Circle()
                 .fill(r.kind == .event ? Color.orange : Color.purple)
@@ -102,16 +108,5 @@ struct DayList: View {
         } else {
             content
         }
-    }
-}
-
-/// The "What's coming" step points at the first row of the list.
-private struct FirstRowTip: ViewModifier {
-    let isFirst: Bool
-    let tour: Tour
-    let t: Strings
-
-    func body(content: Content) -> some View {
-        if isFirst { content.tourTip(.events, tour, t) } else { content }
     }
 }

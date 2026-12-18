@@ -51,6 +51,7 @@ public struct Strings: Sendable {
     public let today: String, pin: String, unpin: String
     public let pinned: String, pinnedTitle: String, done: String, clearAll: String
     public let fromPrevious: String, noPins: String, reorderHint: String
+    public let weekdayColumn: String, comingUp: String
     public let todayW: String, thisDay: String, tomorrow: String
     public let inDays: @Sendable (String) -> String
     public let occasion: String, noUpcoming: String
@@ -92,6 +93,7 @@ extension Strings {
         fromPrevious: "From previous",
         noPins: "No pinned dates yet. Select a day and press “Pin” to compare dates and count the days between them.",
         reorderHint: "Drag ≡ to reorder, or touch and hold a row.",
+        weekdayColumn: "Weekday", comingUp: "Coming up",
         todayW: "Today", thisDay: "This day", tomorrow: "Tomorrow",
         inDays: { "in \($0)" },
         occasion: "Occasion", noUpcoming: "Nothing coming up.",
@@ -154,6 +156,7 @@ extension Strings {
         fromPrevious: "از ردیف قبل",
         noPins: "هنوز تاریخی سنجاق نشده. روزی را برگزینید و «سنجاق» را بزنید تا تاریخ‌ها را کنار هم ببینید و روزهای میانشان را بشمارید.",
         reorderHint: "برای جابه‌جایی، ≡ را بکشید یا ردیفی را لمس کنید و نگه دارید.",
+        weekdayColumn: "روز هفته", comingUp: "پیش رو",
         todayW: "امروز", thisDay: "همین روز", tomorrow: "فردا",
         inDays: { "\($0) دیگر" },
         occasion: "مناسبت", noUpcoming: "چیزی در پیش نیست.",

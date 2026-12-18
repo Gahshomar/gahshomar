@@ -17,7 +17,7 @@ SWIFT_OUT=$KIT/Sources/GahshomarCore
 mkdir -p "$OUT" "$INC" "$SWIFT_OUT"
 
 # Host build: the library the bindings generator reads (and the one Linux/macOS tests link).
-cargo build -p gahshomar-ffi $FLAG
+MACOSX_DEPLOYMENT_TARGET=14.0 cargo build -p gahshomar-ffi $FLAG
 case "$(uname)" in
   Darwin) HOSTLIB=target/$PROFILE/libgahshomar_ffi.dylib ;;
   *)      HOSTLIB=target/$PROFILE/libgahshomar_ffi.so ;;
@@ -35,9 +35,9 @@ if [ "$(uname)" != Darwin ]; then
   exit 0
 fi
 
-# Device, simulator (Apple silicon) and macOS (for `swift test` of GahshomarKit on the runner).
-TARGETS=(aarch64-apple-ios aarch64-apple-ios-sim aarch64-apple-darwin)
-for t in "${TARGETS[@]}"; do
+# Device and simulator (Apple silicon); the host build above is the macOS slice (for `swift test`
+# of GahshomarKit on the Mac).
+for t in aarch64-apple-ios aarch64-apple-ios-sim; do
   IPHONEOS_DEPLOYMENT_TARGET=17.0 MACOSX_DEPLOYMENT_TARGET=14.0 \
     cargo build -p gahshomar-ffi $FLAG --target "$t" --lib
 done
@@ -45,6 +45,6 @@ rm -rf "$OUT/GahshomarFFI.xcframework"
 xcodebuild -create-xcframework \
   -library target/aarch64-apple-ios/$PROFILE/libgahshomar_ffi.a -headers "$INC" \
   -library target/aarch64-apple-ios-sim/$PROFILE/libgahshomar_ffi.a -headers "$INC" \
-  -library target/aarch64-apple-darwin/$PROFILE/libgahshomar_ffi.a -headers "$INC" \
+  -library target/$PROFILE/libgahshomar_ffi.a -headers "$INC" \
   -output "$OUT/GahshomarFFI.xcframework"
 echo "Built $OUT/GahshomarFFI.xcframework"
