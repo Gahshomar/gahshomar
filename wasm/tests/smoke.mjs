@@ -20,6 +20,10 @@ assert.equal(g.nextMonth(m).firstDay, '2026-12-22');
 assert.equal(g.monthsOfYear('persian', 1405).length, 12);
 assert.equal(g.monthWithYear(m, 1404).year, 1404);
 
+const welcome = g.EventBook.withWelcome(today);
+assert.equal(welcome.events().length, 1);
+assert.equal(welcome.itemsOn(today, { lists: ['ME'] }).length, 1);
+
 const book = g.EventBook.withSamples();
 const all = { lists: ['ME', 'FAM', 'OCC'] };
 const grid = book.monthGrid(m, 'saturday', today, all);

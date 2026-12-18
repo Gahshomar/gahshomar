@@ -313,6 +313,12 @@ impl EventBook {
         EventBook(core::EventBook::with_samples())
     }
 
+    /// A book for a first visit: one example event on today's Persian date.
+    #[wasm_bindgen(js_name = withWelcome)]
+    pub fn with_welcome(today: &str) -> Result<EventBook, JsError> {
+        Ok(EventBook(core::EventBook::with_welcome(day(today)?)))
+    }
+
     /// Reads a saved book: a bare event array, a backup file, or the prototype's
     /// localStorage record. Invalid events are skipped.
     #[wasm_bindgen(js_name = fromJson)]

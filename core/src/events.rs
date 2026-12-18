@@ -363,6 +363,11 @@ impl EventBook {
         EventBook { events: sample_events() }
     }
 
+    /// A book for a first visit: the single example event on today's Persian date.
+    pub fn with_welcome(today: Day) -> Self {
+        EventBook { events: vec![welcome_event(today)] }
+    }
+
     /// A book from a list of events. Events with a repeated id after the first are dropped.
     pub fn from_events(events: Vec<YearlyEvent>) -> Self {
         let mut b = Self::new();
@@ -529,6 +534,26 @@ pub fn sample_events() -> Vec<YearlyEvent> {
     ]
 }
 
+/// The one example event a first visit starts with: a yearly event on today's Persian date,
+/// so the user sees how events look and can open, edit or remove it. Marked as a sample.
+pub fn welcome_event(today: Day) -> YearlyEvent {
+    let p = today.persian();
+    YearlyEvent {
+        id: "welcome".into(),
+        title: "نمونه: رویداد سالانهٔ من".into(),
+        title_en: Some("Example: my yearly event".into()),
+        kind: EventKind::Other,
+        calendar: CalendarKind::Persian,
+        month: p.month,
+        day: p.day,
+        year: None,
+        list: ListId::Personal,
+        alarm: 1,
+        note: String::new(),
+        sample: true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -552,6 +577,19 @@ mod tests {
             note: String::new(),
             sample: false,
         }
+    }
+
+    #[test]
+    fn welcome_event_is_on_today_every_year() {
+        let today = d("2026-12-18");
+        let b = EventBook::with_welcome(today);
+        assert_eq!(b.events().len(), 1);
+        let e = &b.events()[0];
+        assert!(e.sample);
+        assert_eq!((e.month, e.day), (9, 27));
+        assert!(e.validate(today).is_ok());
+        let all = Filter { lists: vec![ListId::Personal] };
+        assert_eq!(b.items_on(today, &all).len(), 1);
     }
 
     #[test]
