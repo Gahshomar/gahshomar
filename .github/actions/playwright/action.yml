@@ -1,0 +1,25 @@
+# Chromium for the Playwright tests in web/: the browser from a cache keyed by the Playwright
+# version (saves its ~200 MB download), the system libraries and fonts from apt every time.
+# Only the headless shell is installed: that is what Playwright runs headless.
+name: Playwright browser
+description: Chromium (headless shell) and its system dependencies for web/.
+runs:
+  using: composite
+  steps:
+    - id: version
+      shell: bash
+      working-directory: web
+      run: echo "playwright=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+    - id: cache
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.version.outputs.playwright }}
+    - shell: bash
+      working-directory: web
+      run: |
+        if [ '${{ steps.cache.outputs.cache-hit }}' = true ]; then
+          npx playwright install-deps chromium
+        else
+          npx playwright install --with-deps --only-shell chromium
+        fi

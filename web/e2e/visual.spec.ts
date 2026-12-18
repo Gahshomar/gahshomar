@@ -107,10 +107,10 @@ for (const lang of ['fa', 'en'] as const) {
 // apple-touch-icon, Android cuts circles and squircles from the maskable icon (the dashed
 // ring is the safe zone: everything important must sit inside it), and tabs show the
 // favicon at 16 and 32 pixels.
-test('icons on home screens and tabs', async ({ page }, info) => {
+test('icons on home screens and tabs', async ({ page, baseURL }, info) => {
   test.skip(info.project.name !== 'desktop', 'one picture is enough');
-  await page.goto('/');
-  const u = (f: string) => new URL(f, page.url()).href;
+  // A blank page, not the app: the app's first-run tour would open on its own timer and draw into it.
+  const u = (f: string) => new URL(f, baseURL).href;
   await page.setViewportSize({ width: 880, height: 372 });
   await page.setContent(`<!doctype html><meta charset="utf-8"><style>
     body{margin:0;font:13px system-ui,sans-serif}

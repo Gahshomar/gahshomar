@@ -1,0 +1,65 @@
+# Testing Gahshomar
+
+What is tested, where it runs and why. The aim: every pull request gets a clear answer in
+about a minute, the slow or external checks run only when what they check has changed,
+and each test checks something no other test already does.
+
+## What runs where
+
+| Workflow | Runs when | What it checks | Usual time |
+|---|---|---|---|
+| `core.yml` (Rust core) | `core/`, `wasm/`, Cargo files change | `cargo fmt`, `clippy` (native and wasm32), `cargo test` (unit tests and the golden tests in `core/tests/golden.rs`: Nowruz against the official calendar and browser ICU4C, every day round-trips) | under 1 min |
+| `ics.yml` (Calendar files) | `core/` or Cargo files change | The .ics export, read by real parsers: ical.js (Thunderbird), Python icalendar, ical, vobject, the Radicale CalDAV server, and Node's ICU4C recomputing every date (`core/tests/ics/`) | under 1 min, in parallel |
+| `web.yml` (Web app) | `core/`, `wasm/`, `web/`, Cargo files change | Builds the WebAssembly package **once**, smoke-tests it in Node, then type check, unit tests (`web/test`, vitest against the real wasm), production build, and the Playwright suite (`web/e2e`): behaviour in Persian and English on a desktop and a phone, plus the visual comparisons | 1 to 1.5 min |
+| `publish.yml` (in gahshomar.github.io) | every 10 min, only builds when master moved | Builds master, type check and unit tests again, publishes to gahshomar.org | under 1 min when it builds |
+| `check-live.yml` (in gahshomar.github.io) | after every Pages deploy, daily, on demand | Waits until gahshomar.org serves the new commit, checks DNS, redirects and HTTPS, then runs the Playwright suite against the live site | 1 to 2 min |
+
+A pull request that only touches `web/` runs only `web.yml`. One that only touches docs or
+the v5 app runs none of these.
+
+## How the runs are kept fast
+
+- **No downloads during a build.** `wasm-pack` used to fetch wasm-bindgen and binaryen itself,
+  with no timeout; once that hung for 13 minutes. `.github/actions/wasm-tools` installs
+  wasm-pack, the wasm-bindgen CLI that matches `Cargo.lock`, and `wasm-opt` (cached) up front,
+  and builds run `wasm-pack build --mode no-install`, which fails instead of downloading.
+- **Every job has a timeout** (15 minutes), so a hang fails fast instead of holding the queue.
+- **Caches:** Rust builds (`Swatinem/rust-cache`, written only from master so branches do not
+  evict it), npm, pip, binaryen, and the Playwright browser (`.github/actions/playwright`,
+  only the headless shell, which is what headless tests use).
+- **The WebAssembly package is built in one job only** (`web.yml`); `core.yml` lints and tests
+  the Rust code without packaging it.
+- **One run per change:** workflows run on pull requests and on pushes to master, not on
+  every branch push as well; a new push to a pull request cancels its older run.
+- **Playwright uses every core** of the runner (4 workers instead of the default 2).
+
+## Keeping the suite lean
+
+Before adding a test, check that it checks something new, at the cheapest level that can see it:
+
+1. **Date logic, events, .ics text:** a Rust unit test in `core/`. Milliseconds, and every
+   app (web and native) shares the result.
+2. **Something only the JavaScript side does** (formatting, storage): a vitest test in `web/test`.
+3. **Behaviour a person sees in the browser:** a Playwright test in `web/e2e/app.spec.ts`.
+   Each runs on a desktop and a phone. If the test checks data, timers or files rather than
+   layout or touch, call `logicOnly(info)` so it runs on the desktop only.
+4. **How it looks:** `web/e2e/visual.spec.ts` (screenshot comparisons against baselines
+   rendered on GitHub's runner; they also feed the visual review before each release).
+5. **Compatibility with other calendar apps:** a fixture in `core/examples/ics_fixtures.rs`,
+   checked by `core/tests/ics/`.
+
+Avoid fixed waits (`waitForTimeout`) where an `expect` can wait for the thing itself, keep
+the clock fixed (`page.clock`) so dates are predictable, and do not retry flaky tests:
+fix them (`retries` is 0 on purpose).
+
+## Running locally
+
+```sh
+cargo fmt --all --check && cargo clippy --all-targets -- -D warnings && cargo test --workspace
+wasm-pack build wasm --target web --profile wasm-release --out-dir pkg
+node wasm/tests/smoke.mjs
+cd web && npm ci && npm run typecheck && npm test && npm run build && npm run e2e
+```
+
+The visual comparisons only match on GitHub's runner (fonts differ between machines); when a
+pull request changes the pictures on purpose, CI pushes new ones to `visual-baselines/<branch>`.

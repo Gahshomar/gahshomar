@@ -1,0 +1,54 @@
+# The .ics export checked by real parsers (Node and Python), a CalDAV server (Radicale) and an
+# independent ICU. It has more moving parts than the unit tests (a server, two language
+# runtimes), so it runs only when the core changes, in parallel with core.yml. See TESTING.md.
+name: Calendar files
+
+on:
+  push:
+    branches: [master]
+    paths: &paths ['core/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/ics.yml']
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ics-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  ics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: core/tests/ics/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: core/tests/ics/requirements.txt
+      - run: cargo run -p gahshomar-core --example ics_fixtures -- "$RUNNER_TEMP/ics"
+      - working-directory: core/tests/ics
+        run: |
+          npm ci
+          node check.mjs "$RUNNER_TEMP/ics"
+      - working-directory: core/tests/ics
+        run: |
+          pip install -r requirements.txt
+          python check.py "$RUNNER_TEMP/ics"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: ics-fixtures
+          path: ${{ runner.temp }}/ics
