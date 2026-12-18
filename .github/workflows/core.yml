@@ -6,7 +6,7 @@ name: Rust core
 on:
   push:
     branches: [master]
-    paths: &paths ['core/**', 'wasm/**', 'Cargo.toml', 'Cargo.lock', 'rustfmt.toml', '.github/workflows/core.yml']
+    paths: &paths ['core/**', 'wasm/**', 'ffi/**', 'Cargo.toml', 'Cargo.lock', 'rustfmt.toml', '.github/workflows/core.yml']
   pull_request:
     paths: *paths
 
