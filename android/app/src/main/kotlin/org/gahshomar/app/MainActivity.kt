@@ -1,7 +1,11 @@
 package org.gahshomar.app
 
 import android.content.Intent
+import android.app.Application
 import android.os.Bundle
+import androidx.activity.viewModels
+import androidx.lifecycle.AndroidViewModel
+import org.gahshomar.core.weekdayOf
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -20,15 +24,21 @@ import org.gahshomar.app.ui.Tab
 import org.gahshomar.core.Lang
 import org.gahshomar.shared.Store
 
+/** Keeps the screen state (tab, selected day, open editor) across rotation. */
+class StateHolder(app: Application) : AndroidViewModel(app) {
+    val state = AppState(Store.get(app))
+}
+
 class MainActivity : ComponentActivity() {
-    private lateinit var state: AppState
+    private val holder: StateHolder by viewModels()
+    private val state get() = holder.state
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val store = Store.get(this)
-        state = AppState(store)
-        handle(intent)
+        // After a rotation the launch intent was handled already.
+        if (savedInstanceState == null) handle(intent)
         // The date changes at midnight while the app is open.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -60,7 +70,11 @@ class MainActivity : ComponentActivity() {
             ACTION_NEW_EVENT -> { state.tab = Tab.Calendar; state.goToday(); state.newEvent() }
             ACTION_TODAY -> { state.tab = Tab.Calendar; state.goToday() }
             ACTION_PINNED -> state.tab = Tab.Pinned
-            ACTION_DAY -> i.getStringExtra(EXTRA_DAY)?.let { state.tab = Tab.Calendar; state.select(it) }
+            // Other apps can send this: a date the core cannot read is ignored.
+            ACTION_DAY -> i.getStringExtra(EXTRA_DAY)?.takeIf { runCatching { weekdayOf(it) }.isSuccess }?.let {
+                state.tab = Tab.Calendar
+                state.select(it)
+            }
         }
     }
 

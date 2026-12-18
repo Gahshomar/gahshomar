@@ -145,10 +145,16 @@ class Store private constructor(private val sp: SharedPreferences, deviceTags: (
 
     /** Replaces the events with the ones from the watch's phone (used on the watch only). */
     fun replaceEvents(json: String) {
-        val b = EventBook.fromJson(json)
+        // Check the whole set on a scratch book first; the old events stay unless all are good.
+        val incoming = EventBook.fromJson(json)
+        val events = incoming.events()
+        incoming.destroy()
+        val check = EventBook()
+        val bad = events.firstNotNullOfOrNull { check.upsert(it, today()) }
+        check.destroy()
+        if (bad != null) throw IllegalArgumentException("event from phone rejected: $bad")
         book.events().forEach { book.remove(it.id) }
-        b.events().forEach { book.upsert(it, today()) }
-        b.destroy()
+        events.forEach { book.upsert(it, today()) }
         saveEvents()
     }
 

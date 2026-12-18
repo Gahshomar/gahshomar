@@ -25,12 +25,16 @@ import java.time.ZoneId
 object Surfaces {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    fun refresh(context: Context) {
+    fun refresh(context: Context, done: () -> Unit = {}) {
         val ctx = context.applicationContext
         scope.launch {
-            runCatching { TodayWidget().updateAll(ctx) }
-            runCatching { ComingUpWidget().updateAll(ctx) }
-            runCatching { MonthWidget().updateAll(ctx) }
+            try {
+                runCatching { TodayWidget().updateAll(ctx) }
+                runCatching { ComingUpWidget().updateAll(ctx) }
+                runCatching { MonthWidget().updateAll(ctx) }
+            } finally {
+                done()
+            }
         }
         runCatching { TileService.requestListeningState(ctx, ComponentName(ctx, TodayTileService::class.java)) }
         syncWatch(ctx)
@@ -70,7 +74,9 @@ object Surfaces {
 /** Midnight, a time-zone change or a clock change: the date may be different now. */
 class DayChangeReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        Surfaces.refresh(context)
+        // Keep the process alive until the widgets have redrawn.
+        val pending = goAsync()
         Surfaces.scheduleMidnight(context)
+        Surfaces.refresh(context) { pending.finish() }
     }
 }

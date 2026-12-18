@@ -106,3 +106,15 @@ class WearDataTest {
         assertEquals(false, s.prefs.occasions)
     }
 }
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class WearRejectTest {
+    @Test fun badPhoneStateKeepsEvents() {
+        val s = testStore(Lang.EN)
+        val before = s.book.events().map { it.id }
+        val map = DataMap().apply { putString("events", """[{"id":"p1","title":"x","cal":"persian","m":13,"d":1,"alarm":-1,"note":""}]""") }
+        applyPhoneState(ApplicationProvider.getApplicationContext(), map)
+        assertEquals(before, s.book.events().map { it.id })
+    }
+}

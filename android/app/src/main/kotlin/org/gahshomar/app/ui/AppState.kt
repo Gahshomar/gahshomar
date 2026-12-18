@@ -62,7 +62,7 @@ class AppState(val store: Store, private val clock: () -> String = ::deviceToday
     /** The selected day's items, then the year after it. */
     fun list(): List<Item> = rev.let { store.book.comingUp(sel, prefs.occasions) }
 
-    fun itemsOn(iso: String): List<Item> = store.book.itemsOn(iso, prefs.occasions)
+    fun itemsOn(iso: String): List<Item> = rev.let { store.book.itemsOn(iso, prefs.occasions) }
 
     fun select(iso: String) {
         sel = iso

@@ -10,7 +10,6 @@ import com.google.android.gms.wearable.DataMap
 import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
-import org.gahshomar.core.CoreException
 import org.gahshomar.core.Lang
 import org.gahshomar.core.MonthNames
 import org.gahshomar.core.Weekday
@@ -26,7 +25,8 @@ fun applyPhoneState(context: Context, map: DataMap) {
     map.getString("events")?.let { json ->
         try {
             store.replaceEvents(json)
-        } catch (_: CoreException) {
+        } catch (_: Exception) {
+            // Unreadable or rejected: keep what the watch has.
             return
         }
     }

@@ -14,6 +14,7 @@ import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.glance.LocalSize
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
@@ -112,8 +113,9 @@ private fun DateBlock(d: Data, bigSize: Int, compact: Boolean) {
 class TodayWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val d = Data(context)
         provideContent {
+            // Read inside the composition: an update of a running session recomposes it.
+            val d = Data(context)
             GlanceTheme {
                 Column(
                     GlanceModifier.fillMaxSize().background(GlanceTheme.colors.widgetBackground).cornerRadius(24.dp).padding(16.dp)
@@ -145,8 +147,9 @@ class TodayWidget : GlanceAppWidget() {
 class ComingUpWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val d = Data(context)
         provideContent {
+            // Read inside the composition: an update of a running session recomposes it.
+            val d = Data(context)
             GlanceTheme {
                 val h = LocalSize.current.height
                 val rows = (((h.value - 72) / 38).toInt()).coerceIn(1, 6)
@@ -198,6 +201,7 @@ private val K_YEAR = intPreferencesKey("year")
 private val K_MONTH = intPreferencesKey("month")
 private val K_SEL = stringPreferencesKey("sel")
 private val K_MODE = stringPreferencesKey("mode") // "days" or "months"
+private val K_ON = stringPreferencesKey("on") // the day the state above was saved; stale the next day
 
 /**
  * Large "Month" (4×3 up to 5×5): interactive. Persian/Gregorian switch, the month title (tap
@@ -216,8 +220,10 @@ class MonthWidget : GlanceAppWidget() {
 }
 
 @Composable
-private fun MonthContent(context: Context, st: Preferences) {
+private fun MonthContent(context: Context, saved: Preferences) {
     val d = Data(context)
+    // A selection or month from an earlier day is dropped: the widget follows today again.
+    val st = if (saved[K_ON] == d.today) saved else emptyPreferences().toMutablePreferences().apply { saved[K_CAL]?.let { this[K_CAL] = it } }
     val f = d.f
     val cal = st[K_CAL]?.let { runCatching { CalendarKind.valueOf(it) }.getOrNull() } ?: CalendarKind.PERSIAN
     val sel = st[K_SEL] ?: d.today
@@ -365,6 +371,8 @@ class MonthWidgetAction : ActionCallback {
         val v = parameters[VALUE] ?: ""
         val t = today()
         updateAppWidgetState(context, glanceId) { p ->
+            if (p[K_ON] != t) { p.remove(K_SEL); p.remove(K_YEAR); p.remove(K_MONTH); p.remove(K_MODE) }
+            p[K_ON] = t
             val cal = p[K_CAL]?.let { runCatching { CalendarKind.valueOf(it) }.getOrNull() } ?: CalendarKind.PERSIAN
             val sel = p[K_SEL] ?: t
             val cur = p[K_YEAR]?.let { y -> p[K_MONTH]?.let { m -> runCatching { makeMonth(cal, y, m.toUByte()) }.getOrNull() } } ?: monthOf(cal, sel)
@@ -373,7 +381,7 @@ class MonthWidgetAction : ActionCallback {
                 Nav.CAL -> { val c = CalendarKind.valueOf(v); p[K_CAL] = c.name; show(monthOf(c, sel)) }
                 Nav.MODE -> p[K_MODE] = v
                 Nav.STEP -> if (p[K_MODE] == "months") show(monthWithYear(cur, cur.year + v.toInt())) else show(if (v == "1") nextMonth(cur) else prevMonth(cur))
-                Nav.TODAY -> { p[K_SEL] = t; p[K_MODE] = "days"; show(monthOf(cal, t)) }
+                Nav.TODAY -> { p.remove(K_SEL); p.remove(K_YEAR); p.remove(K_MONTH); p[K_MODE] = "days" }
                 Nav.MONTH -> { show(makeMonth(cal, cur.year, v.toUByte())); p[K_MODE] = "days" }
                 Nav.SELECT -> { p[K_SEL] = v; if (daysBetween(cur.firstDay, v) !in 0 until cur.length.toInt()) show(monthOf(cal, v)) }
             }
