@@ -191,9 +191,6 @@ private fun Phone(s: AppState, snack: SnackbarHostState) {
             }
         } else {
             Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState())) {
-                if (s.pins.isNotEmpty()) {
-                    Text(f.t.reorderHint, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
                 PinnedList(s, table = false, modifier = Modifier.padding(end = 8.dp))
             }
         }
