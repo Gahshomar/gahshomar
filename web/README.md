@@ -13,7 +13,7 @@ calendar with cultural occasions, yearly events on Persian dates, `.ics` export 
 
 ```sh
 # from the repository root: build the core for the web (needs Rust, the wasm32-unknown-unknown target and wasm-pack)
-wasm-pack build wasm --target web --release
+wasm-pack build wasm --target web --profile wasm-release
 cd web
 npm install
 npm run dev        # http://localhost:5173

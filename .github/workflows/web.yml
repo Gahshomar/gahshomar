@@ -30,7 +30,7 @@ jobs:
         with:
           tool: wasm-pack
       - name: Build the core for the web
-        run: wasm-pack build wasm --target web --release --out-dir pkg
+        run: wasm-pack build wasm --target web --profile wasm-release --out-dir pkg
       - uses: actions/setup-node@v4
         with:
           node-version: 22
