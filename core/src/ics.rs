@@ -140,7 +140,7 @@ pub fn export_ics(events: &[YearlyEvent], opts: &IcsOptions) -> IcsExport {
             desc.push_str(app);
             lines.extend([
                 "BEGIN:VEVENT".into(),
-                format!("UID:{}-{}@gahshomar.org", e.id, ymd(o.date)),
+                format!("UID:{}-{}@gahshomar.org", escape_text(&e.id.replace(char::is_control, "")), ymd(o.date)),
                 format!("DTSTAMP:{}", opts.stamp),
                 format!("DTSTART;VALUE=DATE:{}", ymd(o.date)),
                 format!("DTEND;VALUE=DATE:{}", ymd(o.date.add_days(1))),
