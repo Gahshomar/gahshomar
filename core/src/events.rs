@@ -77,6 +77,9 @@ pub enum EventProblem {
     /// Before the earliest allowed year or after this year.
     BadYear,
     BadAlarm,
+    /// A title over 80 or a note over 400 characters (only from stored data:
+    /// `upsert` shortens text itself).
+    TooLong,
 }
 
 /// One yearly return of an event.
@@ -105,6 +108,15 @@ impl YearlyEvent {
 
     /// Checks an event before saving. `today` sets the latest allowed start year.
     pub fn validate(&self, today: Day) -> Result<(), EventProblem> {
+        self.check_stored()?;
+        if self.year.is_some_and(|y| y > today.ymd(self.calendar).year) {
+            return Err(EventProblem::BadYear);
+        }
+        Ok(())
+    }
+
+    /// The checks that need no "today": what every stored event must pass.
+    fn check_stored(&self) -> Result<(), EventProblem> {
         if self.id.is_empty() {
             return Err(EventProblem::EmptyId);
         }
@@ -114,6 +126,12 @@ impl YearlyEvent {
         if self.title.trim().is_empty() {
             return Err(EventProblem::EmptyTitle);
         }
+        if self.title.chars().count() > MAX_TITLE
+            || self.title_en.as_ref().is_some_and(|t| t.chars().count() > MAX_TITLE)
+            || self.note.chars().count() > MAX_NOTE
+        {
+            return Err(EventProblem::TooLong);
+        }
         if !(1..=12).contains(&self.month) {
             return Err(EventProblem::BadMonth);
         }
@@ -121,7 +139,7 @@ impl YearlyEvent {
             return Err(EventProblem::BadDay);
         }
         if let Some(y) = self.year {
-            if y < min_event_year(self.calendar) || y > today.ymd(self.calendar).year {
+            if y < min_event_year(self.calendar) {
                 return Err(EventProblem::BadYear);
             }
         }
@@ -187,24 +205,19 @@ fn truncate(s: &str, n: usize) -> String {
     s.chars().take(n).collect()
 }
 
-/// Reads one event from stored JSON: `None` when it is not a well-formed event
-/// (unknown fields are ignored; a date that cannot exist or a bad id is not kept).
-fn read_event(v: &Value) -> Option<YearlyEvent> {
-    let e: YearlyEvent = serde_json::from_value(v.clone()).ok()?;
-    let ok = !e.id.is_empty()
-        && id_ok(&e.id)
-        && (1..=12).contains(&e.month)
-        && e.day >= 1
-        && e.day <= max_month_length(e.calendar, e.month);
-    ok.then(|| YearlyEvent {
-        title: truncate(&e.title, MAX_TITLE),
-        title_en: e.title_en.as_deref().map(|t| truncate(t, MAX_TITLE)),
-        note: truncate(&e.note, MAX_NOTE),
-        alarm: if ALARMS.contains(&e.alarm) { e.alarm } else { -1 },
-        // A start year before the earliest allowed one is dropped (no counts in the thousands).
-        year: e.year.filter(|y| *y >= min_event_year(e.calendar)),
-        ..e
-    })
+/// Reads one stored event. Strict: anything that is not a well-formed event
+/// (wrong types, missing fields, a date that cannot exist, an id, year,
+/// reminder or text the app would not save) is an error, never repaired or
+/// dropped silently. Unknown fields are ignored.
+fn read_event(v: &Value) -> Result<YearlyEvent, Error> {
+    let e: YearlyEvent = serde_json::from_value(v.clone()).map_err(|_| Error::BadEvent)?;
+    e.check_stored().map_err(|_| Error::BadEvent)?;
+    Ok(e)
+}
+
+/// Reads a list of stored events, all or nothing.
+fn read_events(arr: &[Value]) -> Result<Vec<YearlyEvent>, Error> {
+    arr.iter().map(read_event).collect()
 }
 
 /// What to show besides the user's own events.
@@ -288,8 +301,9 @@ impl EventBook {
     }
 
     /// Reads events from JSON: a bare array of events, or an object with an
-    /// `events` array (a backup file, or the app's stored record). Events that
-    /// are not well-formed are skipped.
+    /// `events` array (a backup file, or the app's stored record). Strict and
+    /// all or nothing: one malformed event fails the whole read with `BadEvent`,
+    /// so the app can keep the text aside instead of saving over it.
     pub fn from_json(json: &str) -> Result<Self, Error> {
         let v: Value = serde_json::from_str(json).map_err(|_| Error::BadJson)?;
         let arr = match &v {
@@ -297,7 +311,7 @@ impl EventBook {
             Value::Object(o) => o.get("events").and_then(Value::as_array).ok_or(Error::NotABackup)?,
             _ => return Err(Error::NotABackup),
         };
-        Ok(Self::from_events(arr.iter().filter_map(read_event).collect()))
+        Ok(Self::from_events(read_events(arr)?))
     }
 
     /// The events as a JSON array, for the app's own storage.
@@ -312,7 +326,8 @@ impl EventBook {
     }
 
     /// Adds the events of a backup file whose ids are not in the book yet.
-    /// Returns how many were added. Fails when the file is not a Gahshomar backup.
+    /// Returns how many were added. Fails, adding nothing, when the file is not
+    /// a Gahshomar backup or any event in it is malformed (`BadEvent`).
     pub fn merge_backup(&mut self, json: &str) -> Result<usize, Error> {
         let v: Value = serde_json::from_str(json).map_err(|_| Error::BadJson)?;
         if v.get("app").and_then(Value::as_str) != Some("gahshomar") {
@@ -320,7 +335,7 @@ impl EventBook {
         }
         let arr = v.get("events").and_then(Value::as_array).ok_or(Error::NotABackup)?;
         let before = self.events.len();
-        for e in arr.iter().filter_map(read_event) {
+        for e in read_events(arr)? {
             if self.get(&e.id).is_none() {
                 self.events.push(e);
             }
@@ -341,12 +356,13 @@ impl EventBook {
     /// Adds an event, or replaces the one with the same id (keeping its place).
     /// The event is validated first.
     pub fn upsert(&mut self, event: YearlyEvent, today: Day) -> Result<(), EventProblem> {
-        event.validate(today)?;
         let event = YearlyEvent {
             title: truncate(event.title.trim(), MAX_TITLE),
+            title_en: event.title_en.as_deref().map(|t| truncate(t.trim(), MAX_TITLE)),
             note: truncate(event.note.trim(), MAX_NOTE),
             ..event
         };
+        event.validate(today)?;
         match self.events.iter_mut().find(|e| e.id == event.id) {
             Some(slot) => *slot = event,
             None => self.events.push(event),
@@ -516,27 +532,52 @@ mod tests {
 
     #[test]
     fn backup_reads() {
-        let json = r#"{"app":"gahshomar","v":2,"events":[
-            {"id":"s1","title":"تولد سارا","titleEn":"Sara's birthday","m":9,"d":28,"y":1371,"alarm":1,"note":"","sample":true},
-            {"id":"e1","title":"x","unknown":"ignored","m":3,"d":5,"y":0,"alarm":5,"note":""},
-            {"id":"str","title":"x","m":"3","d":"5","alarm":1,"note":""},
-            {"id":"bad","title":"x","m":7,"d":31,"alarm":1,"note":""},
-            {"id":"g","title":"x","cal":"lunar","m":1,"d":1,"alarm":1,"note":""},
-            {"title":"no id","m":1,"d":1,"alarm":1,"note":""},
-            {"id":"x\r\nATTACH:https://evil/","title":"x","m":1,"d":1,"alarm":1,"note":""}
-        ]}"#;
+        let good = r#"{"id":"s1","title":"تولد سارا","titleEn":"Sara's birthday","m":9,"d":28,"y":1371,"alarm":1,"note":"","sample":true},
+            {"id":"e1","title":"x","unknown":"ignored","m":3,"d":5,"alarm":-1,"note":""}"#;
+        let file = |extra: &str| format!(r#"{{"app":"gahshomar","v":2,"events":[{good}{extra}]}}"#);
         let mut b = EventBook::new();
-        assert_eq!(b.merge_backup(json).unwrap(), 2);
+        assert_eq!(b.merge_backup(&file("")).unwrap(), 2);
         let s1 = b.get("s1").unwrap();
         assert!(s1.sample);
         assert_eq!(s1.display_title(Lang::En), "Sara's birthday");
         assert_eq!(s1.display_title(Lang::Fa), "تولد سارا");
-        let e1 = b.get("e1").unwrap();
-        assert_eq!((e1.month, e1.day, e1.year, e1.alarm), (3, 5, None, -1));
+        assert_eq!(b.get("e1").unwrap().alarm, -1);
         // Merging again adds nothing.
-        assert_eq!(b.merge_backup(json).unwrap(), 0);
+        assert_eq!(b.merge_backup(&file("")).unwrap(), 0);
+        // One malformed event fails the whole file, and nothing is added.
+        let bad = [
+            r#"{"id":"str","title":"x","m":"3","d":"5","alarm":1,"note":""}"#,
+            r#"{"id":"noalarm","title":"x","m":3,"d":5,"note":""}"#,
+            r#"{"id":"nullalarm","title":"x","m":3,"d":5,"alarm":null,"note":""}"#,
+            r#"{"id":"alarm5","title":"x","m":3,"d":5,"alarm":5,"note":""}"#,
+            r#"{"id":"alarm300","title":"x","m":3,"d":5,"alarm":300,"note":""}"#,
+            r#"{"id":"y0","title":"x","m":3,"d":5,"y":0,"alarm":1,"note":""}"#,
+            r#"{"id":"y1150","title":"x","m":3,"d":5,"y":1150,"alarm":1,"note":""}"#,
+            r#"{"id":"bad","title":"x","m":7,"d":31,"alarm":1,"note":""}"#,
+            r#"{"id":"g","title":"x","cal":"lunar","m":1,"d":1,"alarm":1,"note":""}"#,
+            r#"{"title":"no id","m":1,"d":1,"alarm":1,"note":""}"#,
+            r#"{"id":"notitle","title":" ","m":1,"d":1,"alarm":1,"note":""}"#,
+            r#"{"id":"x\r\nATTACH:https://evil/","title":"x","m":1,"d":1,"alarm":1,"note":""}"#,
+        ];
+        let long = format!(r#"{{"id":"long","title":"{}","m":1,"d":1,"alarm":1,"note":""}}"#, "x".repeat(81));
+        for e in bad.iter().copied().chain([long.as_str()]) {
+            let mut fresh = EventBook::new();
+            assert_eq!(fresh.merge_backup(&file(&format!(",{e}"))), Err(Error::BadEvent), "{e}");
+            assert!(fresh.events().is_empty());
+            assert_eq!(EventBook::from_json(&format!("[{e}]")), Err(Error::BadEvent), "{e}");
+        }
         assert_eq!(b.merge_backup(r#"{"events":[]}"#), Err(Error::NotABackup));
         assert_eq!(b.merge_backup("nope"), Err(Error::BadJson));
+    }
+
+    #[test]
+    fn upsert_shortens_text() {
+        let mut b = EventBook::new();
+        let e = YearlyEvent { title: "x".repeat(100), note: "n".repeat(500), ..ev("x", 1, 1, None) };
+        b.upsert(e, d("2026-12-18")).unwrap();
+        let e = b.get("x").unwrap();
+        assert_eq!((e.title.chars().count(), e.note.chars().count()), (MAX_TITLE, MAX_NOTE));
+        assert_eq!(EventBook::from_json(&b.to_json()).unwrap(), b);
     }
 
     #[test]

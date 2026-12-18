@@ -42,8 +42,10 @@ the official astronomical calendar from 1178 to 3000 AP.
 - **Event JSON** is `{id, title, titleEn?, cal?, m, d, y?, alarm: -1|0|1|3|7, note,
   sample?}`; backup files are `{"app":"gahshomar","v":2,"events":[…]}`. Events have
   no type and no list: there is one personal calendar, and occasions can be shown or
-  hidden. Reading ignores unknown fields, trims over-long text and skips events that
-  are not well-formed. No older shapes are read (no users had data before 2026-12-18).
+  hidden. Reading ignores unknown fields but is otherwise strict and all or nothing:
+  one malformed event (wrong type, missing field, impossible date, bad id, year,
+  reminder or over-long text) fails the read with `BadEvent`, so nothing is lost
+  or changed silently. `upsert` shortens text itself. No older shapes are read (no users had data before 2026-12-18).
 - **Counts read "N years"** (`years_text`), whatever the event.
 - **.ics**: one all-day event per year from `from` for `years` years
   (`from + round(years × 365.2422)` days); UID `<id>-<YYYYMMDD>@gahshomar.org`;

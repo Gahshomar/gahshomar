@@ -9,7 +9,8 @@ node wasm/tests/smoke.mjs                     # smoke test of the built package
 
 - Dates cross the boundary as ISO strings (`"2026-12-18"`), never JS `Date`.
 - Errors are thrown as `Error` with a stable code as the message: `invalidDate`,
-  `outOfRange`, `badIsoDate`, `badJson`, `notABackup`. Event validation returns an
+  `outOfRange`, `badIsoDate`, `badJson`, `notABackup`, `badEvent` (a malformed
+  event in stored JSON or a backup: nothing is read or added). Event validation returns an
   `EventProblem` code (or `undefined`) instead of throwing.
 - TypeScript types for every data object are generated into `pkg/gahshomar_wasm.d.ts`.
 

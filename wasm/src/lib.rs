@@ -3,7 +3,7 @@
 //! Conventions across the boundary:
 //! - Dates are ISO 8601 strings (`"2026-12-18"`), never JS `Date`.
 //! - Functions throw an `Error` whose message is a stable code (`invalidDate`,
-//!   `outOfRange`, `badIsoDate`, `badJson`, `notABackup`).
+//!   `outOfRange`, `badIsoDate`, `badJson`, `notABackup`, `badEvent`).
 //! - Names are camelCase; data objects are plain JS objects described by the
 //!   generated TypeScript types.
 
@@ -298,7 +298,7 @@ impl EventBook {
     }
 
     /// Reads a saved book: a bare event array, or an object with an `events` array
-    /// (a backup file or the app's stored record). Malformed events are skipped.
+    /// (a backup file or the app's stored record). Strict: throws `badEvent` when any event is malformed.
     #[wasm_bindgen(js_name = fromJson)]
     pub fn from_json(json: &str) -> Result<EventBook, JsError> {
         core::EventBook::from_json(json).map(EventBook).map_err(err)
@@ -317,7 +317,7 @@ impl EventBook {
     }
 
     /// Adds the events of a backup file that are not in the book yet; returns
-    /// how many. Throws `badJson` or `notABackup`.
+    /// how many. Throws `badJson`, `notABackup` or `badEvent` (then nothing is added).
     #[wasm_bindgen(js_name = mergeBackup)]
     pub fn merge_backup(&mut self, json: &str) -> Result<u32, JsError> {
         self.0.merge_backup(json).map(|n| n as u32).map_err(err)
