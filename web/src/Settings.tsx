@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { core, type Lang, type MonthNames } from './core';
-import { useApp, listColor } from './ctx';
+import type { Lang, MonthNames } from './core';
+import { useApp, OCCASION_COLOR } from './ctx';
 import { LANGS } from './i18n';
 import type { Prefs } from './storage';
 
@@ -13,6 +13,7 @@ interface Props {
   setOccasions(on: boolean): void;
   backup(): void;
   restore(file: File): void;
+  tour(): void;
   close(): void;
 }
 
@@ -54,8 +55,8 @@ export function Settings(p: Props) {
       <div className="clist">
         <label>
           <input type="checkbox" checked={p.prefs.occasions} onChange={(e) => p.setOccasions(e.target.checked)} />
-          <span className="sw" style={{ background: listColor('OCC') }} />
-          {core.listName('OCC', f.lang)}
+          <span className="sw" style={{ background: OCCASION_COLOR }} />
+          {t.occasions}
         </label>
       </div>
       <label className="h">{t.bk}</label>
@@ -68,6 +69,10 @@ export function Settings(p: Props) {
         />
       </div>
       <p className="note" style={{ marginTop: 6 }}>{t.bkNote}</p>
+      <label className="h">{t.help}</label>
+      <div className="row">
+        <button className="pill" id="tourBtn" onClick={p.tour}>{t.tourAgain}</button>
+      </div>
     </div>
   );
 }

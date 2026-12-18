@@ -11,8 +11,7 @@
 
 use gahshomar_core as core;
 use gahshomar_core::{
-    CalendarKind, DateStyle, Day, EventKind, Filter, IcsOptions, Lang, ListId, Month, MonthGrid, MonthNames, Weekday,
-    YearlyEvent, Ymd,
+    CalendarKind, DateStyle, Day, Filter, IcsOptions, Lang, Month, MonthGrid, MonthNames, Weekday, YearlyEvent, Ymd,
 };
 use serde::de::DeserializeOwned;
 use serde::Serialize;
@@ -225,24 +224,14 @@ pub fn days_text(n: i32, lang: Ts<Lang>) -> Result<String, JsError> {
     Ok(core::format::days_text(n as i64, r(lang)?))
 }
 
-#[wasm_bindgen(js_name = ordinalText)]
-pub fn ordinal_text(kind: Ts<EventKind>, n: u32, lang: Ts<Lang>) -> Result<String, JsError> {
-    Ok(core::format::ordinal_text(r(kind)?, n, r(lang)?))
+#[wasm_bindgen(js_name = yearsText)]
+pub fn years_text(n: u32, lang: Ts<Lang>) -> Result<String, JsError> {
+    Ok(core::format::years_text(n, r(lang)?))
 }
 
 #[wasm_bindgen(js_name = everyText)]
 pub fn every_text(event: Ts<YearlyEvent>, lang: Ts<Lang>, names: Ts<MonthNames>) -> Result<String, JsError> {
     Ok(core::format::every_text(&r(event)?, r(lang)?, r(names)?))
-}
-
-#[wasm_bindgen(js_name = kindName)]
-pub fn kind_name(kind: Ts<EventKind>, lang: Ts<Lang>) -> Result<String, JsError> {
-    Ok(core::format::kind_name(r(kind)?, r(lang)?).into())
-}
-
-#[wasm_bindgen(js_name = listName)]
-pub fn list_name(list: Ts<ListId>, lang: Ts<Lang>) -> Result<String, JsError> {
-    Ok(r(list)?.name(r(lang)?).into())
 }
 
 /// The title to show (English title of a sample when the language is English).
@@ -267,11 +256,6 @@ pub fn occurrences(event: Ts<YearlyEvent>, from: &str, to: &str) -> Result<JsVal
 #[wasm_bindgen(js_name = nextOccurrence, unchecked_return_type = "Occurrence | undefined")]
 pub fn next_occurrence(event: Ts<YearlyEvent>, from: &str) -> Result<JsValue, JsError> {
     to_js(&r(event)?.next_occurrence(day(from)?))
-}
-
-#[wasm_bindgen(js_name = sampleEvents, unchecked_return_type = "YearlyEvent[]")]
-pub fn sample_events() -> Result<JsValue, JsError> {
-    to_js(&core::events::sample_events())
 }
 
 // ---------- .ics ----------
@@ -307,20 +291,14 @@ impl EventBook {
         EventBook(core::EventBook::new())
     }
 
-    /// A book with the sample events, for a first visit.
-    #[wasm_bindgen(js_name = withSamples)]
-    pub fn with_samples() -> EventBook {
-        EventBook(core::EventBook::with_samples())
-    }
-
     /// A book for a first visit: one example event on today's Persian date.
     #[wasm_bindgen(js_name = withWelcome)]
     pub fn with_welcome(today: &str) -> Result<EventBook, JsError> {
         Ok(EventBook(core::EventBook::with_welcome(day(today)?)))
     }
 
-    /// Reads a saved book: a bare event array, a backup file, or the prototype's
-    /// localStorage record. Invalid events are skipped.
+    /// Reads a saved book: a bare event array, or an object with an `events` array
+    /// (a backup file or the app's stored record). Malformed events are skipped.
     #[wasm_bindgen(js_name = fromJson)]
     pub fn from_json(json: &str) -> Result<EventBook, JsError> {
         core::EventBook::from_json(json).map(EventBook).map_err(err)
@@ -389,7 +367,7 @@ impl EventBook {
         to_js(&self.0.items_on(day(iso)?, &r(filter)?))
     }
 
-    /// From `from` up to `days` days later (the prototype shows 365).
+    /// From `from` up to `days` days later (the app shows 365).
     #[wasm_bindgen(unchecked_return_type = "Item[]")]
     pub fn upcoming(&self, from: &str, days: u32, filter: Ts<Filter>) -> Result<JsValue, JsError> {
         to_js(&self.0.upcoming(day(from)?, days, &r(filter)?))

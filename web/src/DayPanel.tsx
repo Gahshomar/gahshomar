@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { core, type Cal, type Item, type YearlyEvent } from './core';
-import { useApp, listColor } from './ctx';
+import { useApp, itemColor } from './ctx';
 import { other } from './format';
 import { IPin } from './icons';
 
@@ -36,7 +36,7 @@ export function DayPanel({ sel, pinned, list, hasSamples, togglePin, setCal, edi
     <section id="conv">
       <div className="lead">
         <div id="big"><span className="w">{f.wday(sel)}</span> {f.long(sel, cal)}</div>
-        <button className="pill" onClick={togglePin}><IPin />{pinned ? t.unpin : t.pin}</button>
+        <button className="pill" id="pinBtn" onClick={togglePin}><IPin />{pinned ? t.unpin : t.pin}</button>
       </div>
       <div className="card">
         <button className="alt" onClick={() => setCal(oc)}><small>{f.calName(oc)}</small><b>{f.long(sel, oc)}</b></button>
@@ -48,12 +48,12 @@ export function DayPanel({ sel, pinned, list, hasSamples, togglePin, setCal, edi
               const n = core.daysBetween(sel, it.date);
               const ev = it.kind === 'event' ? book.get(it.id) : undefined;
               const title = f.itemTitle(it, ev);
-              const sub = [n ? f.dm(it.date, cal) + ' · ' + f.wshort(it.date) + ' ' + f.dm(it.date, oc) : '', ev ? f.ordinal(ev.kind, it.ordinal) : t.occn]
+              const sub = [n ? f.dm(it.date, cal) + ' · ' + f.wshort(it.date) + ' ' + f.dm(it.date, oc) : '', ev ? f.years(it.ordinal) : t.occn]
                 .filter(Boolean).join(' · ');
               const body = (
                 <>
                   <Countdown n={n} relative={sel === today} />
-                  <span className="bar" style={{ background: listColor(it.list) }} />
+                  <span className="bar" style={{ background: itemColor(it.kind) }} />
                   <span className="ut"><b>{title}</b><small>{sub}</small></span>
                 </>
               );
@@ -68,8 +68,8 @@ export function DayPanel({ sel, pinned, list, hasSamples, togglePin, setCal, edi
         </div>
       </div>
       <div className="row">
-        <button className="pill sugg" onClick={newEvent}>{t.newEv}</button>
-        <button className="pill" onClick={exportIcs}>{t.exp}</button>
+        <button className="pill sugg" id="newBtn" onClick={newEvent}>{t.newEv}</button>
+        <button className="pill" id="expBtn" onClick={exportIcs}>{t.exp}</button>
       </div>
       {hasSamples && (
         <p className="note">

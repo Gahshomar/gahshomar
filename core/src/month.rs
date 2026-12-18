@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::day::{month_length, CalendarKind, Day, Weekday, Ymd};
-use crate::events::{EventBook, Filter, ListId};
+use crate::events::{EventBook, Filter, ItemKind};
 use crate::Error;
 
 /// One month of one calendar, with its first day and length.
@@ -93,8 +93,10 @@ pub struct GridDay {
     pub weekday: Weekday,
     /// The same day in the other calendar.
     pub other: Ymd,
-    /// Which lists have something on this day, in first-seen order, for the dots.
-    pub lists: Vec<ListId>,
+    /// Whether one of the user's events falls on this day (a dot in the grid).
+    pub has_events: bool,
+    /// Whether a cultural occasion falls on this day.
+    pub has_occasions: bool,
 }
 
 /// A month laid out in full weeks.
@@ -122,12 +124,7 @@ impl MonthGrid {
         let days = (0..total)
             .map(|i| {
                 let date = start.add_days(i);
-                let mut lists: Vec<ListId> = Vec::new();
-                for it in items.iter().filter(|it| it.date == date) {
-                    if !lists.contains(&it.list) {
-                        lists.push(it.list);
-                    }
-                }
+                let on = |k: ItemKind| items.iter().any(|it| it.date == date && it.kind == k);
                 GridDay {
                     date,
                     day_of_month: date.ymd(month.calendar).day,
@@ -135,7 +132,8 @@ impl MonthGrid {
                     is_today: date == today,
                     weekday: date.weekday(),
                     other: date.ymd(other_cal),
-                    lists,
+                    has_events: on(ItemKind::Event),
+                    has_occasions: on(ItemKind::Occasion),
                 }
             })
             .collect();

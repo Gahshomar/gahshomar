@@ -18,5 +18,5 @@ import init, { EventBook, todayLocal, monthOf } from 'gahshomar-wasm';
 await init();
 const today = todayLocal();
 const book = EventBook.fromJson(localStorage.getItem('gahshomar.events') ?? '[]');
-const grid = book.monthGrid(monthOf('persian', today), 'saturday', today, { lists: ['ME', 'FAM', 'OCC'] });
+const grid = book.monthGrid(monthOf('persian', today), 'saturday', today, { occasions: true });
 ```

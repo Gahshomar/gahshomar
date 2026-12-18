@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::day::{CalendarKind, Day};
 use crate::events::YearlyEvent;
-use crate::format::{every_text, format_date, ordinal_text, DateStyle, Lang, MonthNames};
+use crate::format::{every_text, format_date, years_text, DateStyle, Lang, MonthNames};
 
 /// The export choices offered in the app.
 pub const EXPORT_YEARS: [u32; 5] = [5, 10, 20, 30, 50];
@@ -120,7 +120,7 @@ pub fn export_ics(events: &[YearlyEvent], opts: &IcsOptions) -> IcsExport {
         let every = every_text(e, opts.lang, opts.month_names);
         for o in e.occurrences(opts.from, until) {
             dates += 1;
-            let ord = o.ordinal.map(|n| ordinal_text(e.kind, n, opts.lang)).unwrap_or_default();
+            let ord = o.ordinal.map(|n| years_text(n, opts.lang)).unwrap_or_default();
             let title = if ord.is_empty() {
                 e.display_title(opts.lang).to_string()
             } else {
@@ -146,7 +146,6 @@ pub fn export_ics(events: &[YearlyEvent], opts: &IcsOptions) -> IcsExport {
                 format!("DTEND;VALUE=DATE:{}", ymd(o.date.add_days(1))),
                 format!("SUMMARY:{}", escape_text(&title)),
                 format!("DESCRIPTION:{}", escape_text(&desc)),
-                format!("CATEGORIES:{}", format!("{:?}", e.kind).to_uppercase()),
                 "TRANSP:TRANSPARENT".into(),
             ]);
             if opts.include_reminders && e.alarm >= 0 {
@@ -170,7 +169,22 @@ pub fn export_ics(events: &[YearlyEvent], opts: &IcsOptions) -> IcsExport {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::events::sample_events;
+    use crate::day::CalendarKind;
+
+    fn sara() -> Vec<YearlyEvent> {
+        vec![YearlyEvent {
+            id: "s1".into(),
+            title: "تولد سارا".into(),
+            title_en: Some("Sara's birthday".into()),
+            calendar: CalendarKind::Persian,
+            month: 9,
+            day: 28,
+            year: Some(1371),
+            alarm: 1,
+            note: String::new(),
+            sample: true,
+        }]
+    }
 
     fn opts(lang: Lang) -> IcsOptions {
         IcsOptions {
@@ -201,7 +215,7 @@ mod tests {
 
     #[test]
     fn sara_birthday() {
-        let ev = &sample_events()[..1];
+        let ev = &sara();
         let x = export_ics(ev, &opts(Lang::En));
         assert_eq!(x.events, 1);
         assert_eq!(x.dates, 5); // 1405 to 1409; 28 Azar 1410 is 2031-12-19, after the last day
@@ -212,10 +226,10 @@ mod tests {
         assert!(t.contains("DTSTART;VALUE=DATE:20261219\r\n"));
         assert!(t.contains("DTEND;VALUE=DATE:20261220\r\n"));
         assert!(t.contains("UID:s1-20261219@gahshomar.org\r\n"));
-        assert!(t.contains("SUMMARY:Sara's birthday (turns 34)\r\n"));
+        assert!(t.contains("SUMMARY:Sara's birthday (34 years)\r\n"));
         assert!(t.contains("DESCRIPTION:Every 28 Azar · 28 Azar 1405\\nGahshomar\r\n"));
         assert!(t.contains("TRIGGER:-PT15H\r\n"));
-        assert!(t.contains("CATEGORIES:BIRTHDAY\r\n"));
+        assert!(!t.contains("CATEGORIES"));
         assert_eq!(t.matches("BEGIN:VEVENT").count(), 5);
         assert_eq!(t.matches("BEGIN:VALARM").count(), 5);
         assert!(!t.contains("\n\r") && !t.replace("\r\n", "").contains('\n'));
@@ -223,12 +237,12 @@ mod tests {
 
     #[test]
     fn persian_and_no_alarms() {
-        let mut ev = sample_events();
+        let mut ev = sara();
         ev[0].alarm = 0;
         let mut o = opts(Lang::Fa);
         let x = export_ics(&ev[..1], &o);
         let unfolded = x.text.replace("\r\n ", "");
-        assert!(unfolded.contains("SUMMARY:تولد سارا (۳۴ ساله می‌شود)\r\n"));
+        assert!(unfolded.contains("SUMMARY:تولد سارا (۳۴ سال)\r\n"));
         assert!(unfolded.contains("TRIGGER:PT9H\r\n"));
         o.include_reminders = false;
         assert!(!export_ics(&ev, &o).text.contains("VALARM"));

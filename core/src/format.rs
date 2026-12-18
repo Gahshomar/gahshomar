@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::day::{CalendarKind, Day, Weekday};
-use crate::events::{EventKind, YearlyEvent};
+use crate::events::YearlyEvent;
 
 /// Languages the core can write. More can be added by extending the tables here.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -173,29 +173,16 @@ pub fn days_text(n: i64, lang: Lang) -> String {
     }
 }
 
-fn english_ordinal(n: u32) -> String {
-    let suffix = match (n % 10, n % 100) {
-        (_, 11..=13) => "th",
-        (1, _) => "st",
-        (2, _) => "nd",
-        (3, _) => "rd",
-        _ => "th",
-    };
-    format!("{n}{suffix}")
-}
-
-/// What the `n`th yearly return of an event is called: "turns 34",
-/// "10th anniversary", "25 years", "۳۴ ساله می‌شود". Empty when `n` is 0.
-pub fn ordinal_text(kind: EventKind, n: u32, lang: Lang) -> String {
+/// How many years an event has been running on its `n`th yearly return:
+/// "1 year", "25 years", "۲۵ سال". Empty when `n` is 0. Events have no type
+/// (birthday, anniversary...), so the wording is the same for all of them.
+pub fn years_text(n: u32, lang: Lang) -> String {
     if n == 0 {
         return String::new();
     }
-    match (lang, kind) {
-        (Lang::En, EventKind::Birthday) => format!("turns {n}"),
-        (Lang::En, EventKind::Anniversary) => format!("{} anniversary", english_ordinal(n)),
-        (Lang::En, _) => format!("{n} {}", if n == 1 { "year" } else { "years" }),
-        (Lang::Fa, EventKind::Birthday) => format!("{} ساله می‌شود", number(n as i64, lang)),
-        (Lang::Fa, _) => format!("{} سال", number(n as i64, lang)),
+    match lang {
+        Lang::En => format!("{n} {}", if n == 1 { "year" } else { "years" }),
+        Lang::Fa => format!("{} سال", number(n as i64, lang)),
     }
 }
 
@@ -207,20 +194,6 @@ pub fn every_text(event: &YearlyEvent, lang: Lang, names: MonthNames) -> String 
         (Lang::En, CalendarKind::Gregorian) => format!("Every {m} {d}"),
         (Lang::En, _) => format!("Every {d} {m}"),
         (Lang::Fa, _) => format!("هر سال {d} {m}"),
-    }
-}
-
-/// The name of an event kind.
-pub fn kind_name(kind: EventKind, lang: Lang) -> &'static str {
-    match (lang, kind) {
-        (Lang::En, EventKind::Birthday) => "Birthday",
-        (Lang::En, EventKind::Anniversary) => "Anniversary",
-        (Lang::En, EventKind::Memorial) => "Memorial",
-        (Lang::En, EventKind::Other) => "Other",
-        (Lang::Fa, EventKind::Birthday) => "تولد",
-        (Lang::Fa, EventKind::Anniversary) => "سالگرد",
-        (Lang::Fa, EventKind::Memorial) => "یادبود",
-        (Lang::Fa, EventKind::Other) => "دیگر",
     }
 }
 
@@ -257,14 +230,10 @@ mod tests {
 
     #[test]
     fn ordinals() {
-        assert_eq!(ordinal_text(EventKind::Anniversary, 1, Lang::En), "1st anniversary");
-        assert_eq!(ordinal_text(EventKind::Anniversary, 12, Lang::En), "12th anniversary");
-        assert_eq!(ordinal_text(EventKind::Anniversary, 22, Lang::En), "22nd anniversary");
-        assert_eq!(ordinal_text(EventKind::Anniversary, 113, Lang::En), "113th anniversary");
-        assert_eq!(ordinal_text(EventKind::Birthday, 34, Lang::En), "turns 34");
-        assert_eq!(ordinal_text(EventKind::Birthday, 34, Lang::Fa), "۳۴ ساله می‌شود");
-        assert_eq!(ordinal_text(EventKind::Memorial, 1, Lang::En), "1 year");
-        assert_eq!(ordinal_text(EventKind::Other, 0, Lang::En), "");
+        assert_eq!(years_text(1, Lang::En), "1 year");
+        assert_eq!(years_text(34, Lang::En), "34 years");
+        assert_eq!(years_text(34, Lang::Fa), "۳۴ سال");
+        assert_eq!(years_text(0, Lang::En), "");
         assert_eq!(days_text(-1, Lang::En), "1 day");
         assert_eq!(days_text(12, Lang::Fa), "۱۲ روز");
     }

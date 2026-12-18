@@ -1,6 +1,6 @@
 // Text for the screen. Every date, name and count is worded by the core; this file only
 // binds the current language and month-name set so components can call f.long(day, cal).
-import { core, type Cal, type EventKind, type Item, type Lang, type Month, type MonthNames, type YearlyEvent } from './core';
+import { core, type Cal, type Item, type Lang, type Month, type MonthNames, type YearlyEvent } from './core';
 import { strings } from './i18n';
 
 export function makeFmt(lang: Lang, names: MonthNames) {
@@ -16,9 +16,9 @@ export function makeFmt(lang: Lang, names: MonthNames) {
     wshort: (iso: string) => core.weekdayName(core.weekdayOf(iso), lang, true),
     calName: (cal: Cal) => core.calendarName(cal, lang),
     days: (n: number) => core.daysText(n, lang),
-    kindName: (k: EventKind) => core.kindName(k, lang),
     every: (e: YearlyEvent) => core.everyText(e, lang, names),
-    ordinal: (k: EventKind, n: number | undefined) => (n && n > 0 ? core.ordinalText(k, n, lang) : ''),
+    /** "34 years" on an event's 34th return; empty without a start year. */
+    years: (n: number | undefined) => (n && n > 0 ? core.yearsText(n, lang) : ''),
     title: (e: YearlyEvent) => core.displayTitle(e, lang),
     /** Title of a day item: the user's event, or a cultural occasion. */
     itemTitle: (it: Item, ev: YearlyEvent | undefined) =>

@@ -1,5 +1,5 @@
 // Prefs and events live in this browser's localStorage only; pins are per visit.
-// The record keeps the prototype's shape ({ v: 2, events, prefs }), which the core reads back.
+// The record is { v: 2, events, prefs }; the core reads the events back.
 import { core, type Cal, type EventBook, type MonthNames } from './core';
 import { LANGS } from './i18n';
 import type { Lang } from './core';
@@ -9,7 +9,7 @@ export interface Prefs { lang: Lang; cal: Cal; occasions: boolean; week: number;
 const KEY = 'gahshomar.webapp.v1';
 const DEFAULTS: Prefs = { lang: 'fa', cal: 'persian', occasions: true, week: 6, names: 'iranian' };
 
-export function loadSaved(today: string): { prefs: Prefs; book: EventBook } {
+export function loadSaved(today: string): { prefs: Prefs; book: EventBook; first: boolean } {
   let raw: string | null = null;
   try { raw = localStorage.getItem(KEY); } catch { raw = null; }
   let book: EventBook;
@@ -33,16 +33,10 @@ export function loadSaved(today: string): { prefs: Prefs; book: EventBook } {
     if (LANGS.some((l) => l.code === sp.lang)) prefs.lang = sp.lang;
     if (sp.cal === 'persian' || sp.cal === 'gregorian') prefs.cal = sp.cal;
     if ([0, 1, 6].includes(sp.week)) prefs.week = sp.week;
-    // The prototype stored 'ir' and 'af'.
-    if (sp.names === 'afghan' || sp.names === 'af') prefs.names = 'afghan';
+    if (sp.names === 'afghan') prefs.names = 'afghan';
     if (typeof sp.occasions === 'boolean') prefs.occasions = sp.occasions;
-    else {
-      // Earlier versions kept a list of shown calendars ('lists', or 'src' in the prototype).
-      const l = Array.isArray(sp.lists) ? sp.lists : Array.isArray(sp.src) ? sp.src : null;
-      if (l) prefs.occasions = l.includes('OCC');
-    }
   } catch { /* keep defaults */ }
-  return { prefs, book };
+  return { prefs, book, first: !raw };
 }
 
 export function saveState(prefs: Prefs, book: EventBook) {

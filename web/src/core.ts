@@ -6,7 +6,7 @@ import wasmUrl from 'gahshomar-wasm/gahshomar_wasm_bg.wasm?url';
 
 export { core };
 export type {
-  CalendarKind as Cal, Day, EventBook, EventKind, EventProblem, Filter, Item, Lang, ListId, Month, MonthGrid, MonthNames, Weekday, YearlyEvent,
+  CalendarKind as Cal, Day, EventBook, EventProblem, Filter, Item, ItemKind, Lang, Month, MonthGrid, MonthNames, Weekday, YearlyEvent,
 } from 'gahshomar-wasm';
 
 export async function initCore(): Promise<void> {
