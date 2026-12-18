@@ -50,9 +50,16 @@ struct TourTip: Tip {
 
 extension View {
     /// Shows the tour's tip for `step` on this view while that step is current.
+    @ViewBuilder
     func tourTip(_ step: TourStep, _ tour: Tour, _ t: Strings, arrow: Edge = .top) -> some View {
-        // `any Tip` picks the iOS 17 API (the generic one is iOS 18.4 and later).
-        let tip: (any Tip)? = tour.tip(step, t)
-        return popoverTip(tip, arrowEdge: arrow)
+        let tip = tour.tip(step, t)
+        if #available(iOS 18.4, *) {
+            popoverTip(tip, arrowEdge: arrow)
+        } else {
+            // Before iOS 18.4: the same tip in a plain popover.
+            popover(isPresented: .constant(tip != nil), arrowEdge: arrow) {
+                if let tip { TipView(tip).frame(width: 320).presentationCompactAdaptation(.popover) }
+            }
+        }
     }
 }
