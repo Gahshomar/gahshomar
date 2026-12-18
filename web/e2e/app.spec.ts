@@ -2,6 +2,8 @@
 // The clock is fixed at Friday 18 December 2026 (27 Azar 1405) so dates are predictable.
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { S } from '../src/i18n';
+import { TOUR } from '../src/tourSpec';
 
 // Tests that check data, timers or files rather than layout or touch run on the desktop only:
 // the phone run would repeat the same code path. See TESTING.md.
@@ -395,44 +397,52 @@ test('has the Gahshomar icon for tabs, home screens and installs', async ({ page
   for (const icon of manifest.icons) expect((await request.get(new URL(icon.src, page.url()).href)).status(), icon.src).toBe(200);
 });
 
-test.describe('tour', () => {
-test.use({ locale: 'fa-IR' });
-test('a first visit opens the guided tour once, and Settings shows it again', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' }); // a fixed clock would freeze the tour's animation
-  await page.clock.setFixedTime(TODAY);
-  await page.goto('/');
-  const pop = page.locator('.driver-popover');
-  const steps = ['دو تقویم', 'هر روزی را برگزینید', 'سال شما در یک نگاه', 'رویدادهای سالانه به تاریخ شمسی', 'به تقویم خودتان', 'سنجاق کردن تاریخ', 'تاریخ‌های سنجاق‌شده', 'تنظیمات'];
-  const targets = ['#calSeg', '#grid', '#evList', '#newBtn', '#expBtn', '#pinBtn', '#pins', '#menuBtn'];
-  for (let i = 0; i < steps.length; i++) {
-    await expect(pop.locator('.driver-popover-title')).toHaveText(steps[i]);
-    await expect(pop.locator('.driver-popover-progress-text')).toHaveText(`${(i + 1).toLocaleString('fa')} / ۸`);
-    await expect(page.locator(targets[i])).toHaveClass(/driver-active-element/);
-    await expect(page.locator(targets[i])).toBeInViewport();
-    await expect(pop).toBeInViewport({ ratio: 1 });
-    // the popover sits beside what it explains, not on top of it
-    const a = (await page.locator(targets[i]).boundingBox())!, b = (await pop.boundingBox())!;
-    const overlap = Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
-    expect(overlap / (a.width * a.height), steps[i]).toBeLessThan(0.25);
-    await pop.locator('.driver-popover-next-btn').click();
-  }
-  await expect(pop).toHaveCount(0);
-  // the app works normally after it, and the tour does not come back
-  await page.locator('#grid [data-d="2026-12-19"]').click();
-  await expect(page.locator('#grid .day.sel')).toHaveAttribute('data-d', '2026-12-19');
-  await page.reload();
-  await expect(page.locator('#grid .day.today')).toHaveCount(1);
-  await expect(pop).toHaveCount(0);
-  // Settings, in English: show the tour again
-  await page.locator('#menuBtn').click();
-  await page.locator('.pop button[lang=en]').click();
-  await page.locator('#tourBtn').click();
-  await expect(pop.locator('.driver-popover-title')).toHaveText('Two calendars');
-  await expect(pop.locator('.driver-popover-progress-text')).toHaveText('1 / 8');
-  await page.keyboard.press('Escape');
-  await expect(pop).toHaveCount(0);
-});
-});
+// Every step of the tour (TOUR.md) spotlights exactly the element its text is about, with
+// both the element and the popover on screen, in each language, on phone and desktop.
+for (const [lang, locale] of [['fa', 'fa-IR'], ['en', 'en-US']] as const) {
+  test.describe(`tour in ${lang}`, () => {
+    test.use({ locale });
+    test(`${lang}: a first visit opens the guided tour once; each step rings what it names`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' }); // a fixed clock would freeze the tour's animation
+      await page.clock.setFixedTime(TODAY);
+      await page.goto('/');
+      const pop = page.locator('.driver-popover');
+      const total = TOUR.length.toLocaleString(lang);
+      for (let i = 0; i < TOUR.length; i++) {
+        const { id, target } = TOUR[i];
+        const what = `${id} (${target})`;
+        await expect(pop.locator('.driver-popover-title'), what).toHaveText(S[lang]!.tour![id][0]);
+        await expect(pop.locator('.driver-popover-progress-text')).toHaveText(`${(i + 1).toLocaleString(lang)} / ${total}`);
+        // the named element, and only it, is spotlighted and ringed
+        const active = page.locator('.driver-active-element');
+        await expect(active, what).toHaveCount(1);
+        await expect(page.locator(target), what).toHaveClass(/driver-active-element/);
+        await expect(page.locator(target), what).toHaveCSS('outline-style', 'solid');
+        await expect(page.locator(target), what).toBeInViewport({ ratio: 0.9 });
+        await expect(pop, what).toBeInViewport({ ratio: 1 });
+        // the popover sits beside what it explains, not on top of it
+        const a = (await page.locator(target).boundingBox())!, b = (await pop.boundingBox())!;
+        const overlap = Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
+        expect(overlap / (a.width * a.height), what).toBeLessThan(0.25);
+        await pop.locator('.driver-popover-next-btn').click();
+      }
+      await expect(pop).toHaveCount(0);
+      await expect(page.locator('.driver-active-element')).toHaveCount(0);
+      // the app works normally after it, and the tour does not come back
+      await page.locator('#grid [data-d="2026-12-19"]').click();
+      await expect(page.locator('#grid .day.sel')).toHaveAttribute('data-d', '2026-12-19');
+      await page.reload();
+      await expect(page.locator('#grid .day.today')).toHaveCount(1);
+      await expect(pop).toHaveCount(0);
+      // Settings shows it again
+      await page.locator('#menuBtn').click();
+      await page.locator('#tourBtn').click();
+      await expect(pop.locator('.driver-popover-title')).toHaveText(S[lang]!.tour!.calendar[0]);
+      await page.keyboard.press('Escape');
+      await expect(pop).toHaveCount(0);
+    });
+  });
+}
 
 test('a returning visitor with saved events does not get the tour', async ({ page }, info) => {
   logicOnly(info);

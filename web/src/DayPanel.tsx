@@ -39,7 +39,7 @@ export function DayPanel({ sel, pinned, list, hasSamples, togglePin, setCal, edi
         <button className="pill" id="pinBtn" onClick={togglePin}><IPin />{pinned ? t.unpin : t.pin}</button>
       </div>
       <div className="card">
-        <button className="alt" onClick={() => setCal(oc)}><small>{f.calName(oc)}</small><b>{f.long(sel, oc)}</b></button>
+        <button className="alt" id="altDate" onClick={() => setCal(oc)}><small>{f.calName(oc)}</small><b>{f.long(sel, oc)}</b></button>
         <div id="evList" ref={box}>
           {!list.length ? (
             <div className="evnone">{t.noUp}</div>

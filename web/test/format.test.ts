@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { core } from '../src/core';
 import { makeFmt } from '../src/format';
-import { detectLang } from '../src/i18n';
+import { detectLang, S } from '../src/i18n';
+import { TOUR } from '../src/tourSpec';
 import { defaultPrefs } from '../src/storage';
 
 // Sara's birthday, 28 Azar, born 1371 (an example event as the app stores it).
@@ -62,5 +63,14 @@ describe('first visit language', () => {
     expect(defaultPrefs(['fa-IR'])).toEqual({ lang: 'fa', cal: 'persian', occasions: true, week: 6, names: 'iranian' });
     expect(defaultPrefs(['prs-AF'])).toMatchObject({ lang: 'fa', names: 'afghan' });
     expect(defaultPrefs(['en-GB'])).toEqual({ lang: 'en', cal: 'gregorian', occasions: true, week: 1, names: 'iranian' });
+  });
+});
+
+describe('tour', () => {
+  it('TOUR.md lists the same steps and targets as the code, with text in both languages', () => {
+    const md = readFileSync(new URL('../TOUR.md', import.meta.url), 'utf8');
+    const rows = [...md.matchAll(/^\| (\w+) \| `([^`]+)`/gm)].map((m) => ({ id: m[1], target: m[2] }));
+    expect(rows).toEqual(TOUR.map(({ id, target }) => ({ id, target })));
+    for (const lang of ['fa', 'en'] as const) for (const { id } of TOUR) expect(S[lang]?.tour?.[id]?.[0], `${lang} ${id}`).toBeTruthy();
   });
 });
