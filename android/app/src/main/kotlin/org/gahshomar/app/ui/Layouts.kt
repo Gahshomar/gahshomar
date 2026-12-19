@@ -89,7 +89,16 @@ val BOARD_MIN = 840.dp
 @Composable
 fun GahshomarApp(s: AppState) {
     val snack = remember { SnackbarHostState() }
-    LaunchedEffect(s.message) { s.message?.let { snack.showSnackbar(it); s.message = null } }
+    // One-shot: the message is taken before it shows, so a rotation, language or theme change
+    // (which recreates the screen) does not show it again.
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.snapshotFlow { s.message }.collect { m ->
+            if (m != null) {
+                s.message = null
+                snack.showSnackbar(m)
+            }
+        }
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // The board needs room for a month column of MAIN_MIN and a side column of SIDE_MIN:
         // portrait tablets and foldables below that get the phone layout, never a squashed board.
