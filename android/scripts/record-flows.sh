@@ -51,6 +51,10 @@ record() {
   # Cut the seconds the test runner takes to start: the video begins just before the app opens.
   local t1 skip
   t1=$(adb logcat -d -v epoch -s GahshomarFlow:I | awk '/start/ {print $1; exit}')
+  # The video starts when screenrecord's encoder does, a few seconds after t0.
+  local trec
+  trec=$(adb logcat -d -v epoch | awk '/Created component \[.*(avc|h264).*encoder/ {print $1; exit}')
+  t0=${trec:-$t0}
   skip=$(awk -v a="$t0" -v b="${t1:-$t0}" 'BEGIN { s = b - a - 0.5; if (s < 0) s = 0; printf "%.2f", s }')
   : > "$out/parts/list.txt"
   for f in "$out"/parts/flow_*.mp4; do echo "file '$(basename "$f")'" >> "$out/parts/list.txt"; done
@@ -65,7 +69,7 @@ record() {
       function ts(x,  hh, mm, ss) { if (x < 0) x = 0; hh = int(x / 3600); mm = int((x - hh * 3600) / 60); ss = x - hh * 3600 - mm * 60; return sprintf("%d:%02d:%05.2f", hh, mm, ss) }
       BEGIN {
         n = 0
-        fs = int(h * 0.034); if (w < 600) fs = int(h * 0.05)
+        fs = int(h * 0.034); if (w < 600) fs = int(h * 0.055)
         print "[Script Info]\nScriptType: v4.00+\nPlayResX: " w "\nPlayResY: " h "\nWrapStyle: 0\n"
         print "[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV"
         print "Style: Cap,DejaVu Sans," fs ",&H00FFFFFF,&HB0000000,&HB0000000,1,3," int(fs * 0.35) ",0,2," int(w * 0.12) "," int(w * 0.12) "," int(h * 0.1) "\n"
