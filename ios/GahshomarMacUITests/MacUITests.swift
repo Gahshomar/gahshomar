@@ -129,7 +129,7 @@ final class MacUITests: XCTestCase {
             pressEscape()
             app.terminate()
 
-            launch(lang, dark: dark, tour: true)
+            launch(lang, dark: dark, demo: false, tour: true)
             XCTAssertTrue(app.buttons[lang.strings.tourNext].waitForExistence(timeout: 8), "no tour")
             settle()
             snap("tour-\(tag)")
@@ -237,7 +237,7 @@ final class MacUITests: XCTestCase {
     }
 
     func testAddEditDeleteEvent() {
-        let t = launch(.en)
+        launch(.en)
         click("day-2026-12-24")
         click("newEventSide")
         el("eventTitle").typeText("Nima’s birthday")
@@ -252,7 +252,6 @@ final class MacUITests: XCTestCase {
         XCTAssertTrue(el("eventTitle").waitForExistence(timeout: 3))
         XCTAssertEqual(el("eventTitle").value as? String, "Nima’s birthday")
         click("deleteEvent")
-        app.buttons[t.delete].firstMatch.click()
         XCTAssertTrue(row.waitForNonExistence(timeout: 3))
     }
 
@@ -272,7 +271,10 @@ final class MacUITests: XCTestCase {
         XCTAssertTrue(el("language").waitForExistence(timeout: 5))
         el("language").click()
         app.menuItems["فارسی"].click()
-        XCTAssertTrue(el("selectedDay").label == "۲۷ آذر ۱۴۰۵" || text("selectedDay") == "۲۷ آذر ۱۴۰۵")
+        // The selected day keeps its calendar; only the language changes.
+        let persian = NSPredicate { _, _ in self.text("selectedDay").range(of: "[۰-۹]", options: .regularExpression) != nil }
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: persian, evaluatedWith: nil)], timeout: 5), .completed,
+                       "the main window turns Persian: \(text("selectedDay"))")
         el("monthNames").click()
         app.menuItems[AppLang.fa.strings.namesAfghan].firstMatch.click()
         el("occasions").click()

@@ -148,13 +148,15 @@ struct MenuBarPanel: View {
                 }
                 .environment(model)
             }
-            Menu {
+            Picker(t.yearLabel, selection: Binding(get: { Int(m.year) }, set: { y in
+                panel.month = (try? monthWithYear(month: m, year: Int32(y))) ?? panel.month
+            })) {
                 ForEach((Int(m.year) - 5)...(Int(m.year) + 5), id: \.self) { y in
-                    Button(f.digits(String(y))) { panel.month = try? monthWithYear(month: m, year: Int32(y)) }
+                    Text(f.digits(String(y))).tag(y)
                 }
-            } label: {
-                Text(f.digits(String(m.year)))
             }
+            .pickerStyle(.menu)
+            .labelsHidden()
             .fixedSize()
             .accessibilityIdentifier("panelYear")
             Spacer(minLength: 4)

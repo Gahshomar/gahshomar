@@ -17,7 +17,6 @@ struct EventEditor: View {
     @State private var note: String
     @State private var error: String?
     @State private var monthsOpen = false
-    @State private var confirmDelete = false
     @FocusState private var titleFocused: Bool
 
     init(event: YearlyEvent, isNew: Bool) {
@@ -110,8 +109,11 @@ struct EventEditor: View {
             .scrollDisabled(false)
             HStack {
                 if !isNew {
-                    Button(t.delete, role: .destructive) { confirmDelete = true }
-                        .accessibilityIdentifier("deleteEvent")
+                    Button(t.delete, role: .destructive) {
+                        model.deleteEvent(original.id)
+                        dismiss()
+                    }
+                    .accessibilityIdentifier("deleteEvent")
                 }
                 Spacer()
                 Button(t.cancel) { dismiss() }
@@ -128,14 +130,6 @@ struct EventEditor: View {
             if !isNew { title = model.fmt.title(original) }
             yearText = model.fmt.digits(yearText) // Persian digits in the Persian interface
             titleFocused = true
-        }
-        .confirmationDialog(t.delete + "?", isPresented: $confirmDelete) {
-            Button(t.delete, role: .destructive) {
-                model.deleteEvent(original.id)
-                dismiss()
-            }
-            .accessibilityIdentifier("confirmDelete")
-            Button(t.cancel, role: .cancel) {}
         }
     }
 

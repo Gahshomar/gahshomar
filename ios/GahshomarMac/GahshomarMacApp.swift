@@ -14,19 +14,25 @@ struct GahshomarMacApp: App {
     @State private var ui = WindowState()
     private let options = LaunchOptions()
 
-    init() {
-        let args = options
+    /// Runs before AppKit starts: AppKit reads the writing direction once, when the app is created,
+    /// so Persian must be known here for the window buttons and toolbar to sit right to left.
+    static func prepare() {
+        let args = LaunchOptions()
         if args.reset {
             UserDefaults.standard.removePersistentDomain(forName: Bundle.main.bundleIdentifier ?? "org.gahshomar.Gahshomar")
             Shared.defaults.removePersistentDomain(forName: Shared.appGroup)
             try? Tips.resetDatastore()
         }
         let store = DefaultsStore(Shared.defaults)
-        let languages = Locale.preferredLanguages
-        if (Self.savedLanguage(store) ?? AppLang.detect(languages).lang) == .fa {
-            // Persian lays the whole window out right to left, the window buttons and toolbar too.
+        if (savedLanguage(store) ?? AppLang.detect(Locale.preferredLanguages).lang) == .fa {
             UserDefaults.standard.register(defaults: ["NSForceRightToLeftWritingDirection": true, "AppleTextDirection": true])
         }
+    }
+
+    init() {
+        let args = options
+        let store = DefaultsStore(Shared.defaults)
+        let languages = Locale.preferredLanguages
         if args.demo { Demo.seed(store, lang: AppLang.detect(languages).lang) }
         let clock: () -> String = args.today.map { d in { d } } ?? AppModel.localToday
         let m = AppModel(store: store, languages: languages, clock: clock)

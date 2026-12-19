@@ -53,7 +53,7 @@ struct SettingsView: View {
                     Spacer()
                     Button(t.downloadBackup) { saving = true }
                         .accessibilityIdentifier("backup")
-                    Button(t.restore + "…") { importing = true }
+                    Button(t.restore) { importing = true }
                         .accessibilityIdentifier("restore")
                 }
             }

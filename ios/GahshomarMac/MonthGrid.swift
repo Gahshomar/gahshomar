@@ -66,11 +66,14 @@ struct MonthGrid: View {
             HStack {
                 Spacer(minLength: 0)
                 Text(f.num(Int(d.dayOfMonth)))
-                    .font(.body.weight(d.isToday ? .semibold : .regular))
+                    .font(.body.weight(d.isToday || selected ? .semibold : .regular))
                     .monospacedDigit()
-                    .foregroundStyle(d.isToday ? Color.white : Color.primary)
+                    .foregroundStyle(d.isToday ? Color.white : selected ? Color(nsColor: .windowBackgroundColor) : Color.primary)
                     .frame(minWidth: 22, minHeight: 22)
-                    .background { if d.isToday { Circle().fill(Color.accentColor) } }
+                    .background {
+                        // Like Calendar: today in the accent colour, the selected day in a dark circle.
+                        if d.isToday { Circle().fill(Color.accentColor) } else if selected { Circle().fill(Color.primary) }
+                    }
             }
             ForEach(Array(items.prefix(2).enumerated()), id: \.offset) { _, it in
                 HStack(spacing: 4) {
