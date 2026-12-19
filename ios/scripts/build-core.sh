@@ -45,11 +45,23 @@ done
 for t in aarch64-apple-watchos aarch64-apple-watchos-sim; do
   WATCHOS_DEPLOYMENT_TARGET=10.0 cargo build -p gahshomar-ffi $FLAG --target "$t" --lib
 done
+WATCHLIB=target/aarch64-apple-watchos/$PROFILE/libgahshomar_ffi.a
+# For the App Store (ios-release.yml), WATCH_ARM64_32=1 adds the older watches' arm64_32 slice
+# (Series 4 to 8, SE). Rust has no prebuilt standard library for it, so it takes nightly Rust with
+# rust-src and builds std itself.
+if [ "${WATCH_ARM64_32:-}" = 1 ]; then
+  WATCHOS_DEPLOYMENT_TARGET=10.0 cargo +nightly build -Z build-std=std,panic_abort \
+    -p gahshomar-ffi $FLAG --target arm64_32-apple-watchos --lib
+  mkdir -p target/watchos-fat
+  lipo -create "$WATCHLIB" target/arm64_32-apple-watchos/$PROFILE/libgahshomar_ffi.a \
+    -output target/watchos-fat/libgahshomar_ffi.a
+  WATCHLIB=target/watchos-fat/libgahshomar_ffi.a
+fi
 rm -rf "$OUT/GahshomarFFI.xcframework"
 xcodebuild -create-xcframework \
   -library target/aarch64-apple-ios/$PROFILE/libgahshomar_ffi.a -headers "$INC" \
   -library target/aarch64-apple-ios-sim/$PROFILE/libgahshomar_ffi.a -headers "$INC" \
-  -library target/aarch64-apple-watchos/$PROFILE/libgahshomar_ffi.a -headers "$INC" \
+  -library "$WATCHLIB" -headers "$INC" \
   -library target/aarch64-apple-watchos-sim/$PROFILE/libgahshomar_ffi.a -headers "$INC" \
   -library target/$PROFILE/libgahshomar_ffi.a -headers "$INC" \
   -output "$OUT/GahshomarFFI.xcframework"

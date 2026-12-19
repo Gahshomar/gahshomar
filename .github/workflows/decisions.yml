@@ -6,7 +6,7 @@
 # - `videos`: after any app workflow that records videos finishes, its video artifacts are checked
 #   for the caption band (qa/media.py). The result is set as the commit status
 #   "decisions / videos" on the commit that was built, so it shows on the pull request.
-# Rules a script cannot see are answered by the release reviewer (qa/review.md).
+# Rules a script cannot see are answered by the reviewer (qa/review.md).
 name: Decisions
 
 on:

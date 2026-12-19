@@ -5,7 +5,8 @@ description = "Gahshomar on the command line and in panels: today's Persian date
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-rust-version.workspace = true
+# gahshomar-mcp (rmcp) needs 1.88.
+rust-version = "1.88"
 publish = false
 
 [[bin]]
@@ -15,6 +16,7 @@ path = "src/main.rs"
 [dependencies]
 gahshomar-core = { path = "../../core" }
 gahshomar-linux = { path = "../common" }
+gahshomar-mcp = { path = "../../mcp" }
 clap = { version = "4", features = ["derive"] }
 serde = "1"
 serde_json = "1"

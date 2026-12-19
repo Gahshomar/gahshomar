@@ -10,7 +10,7 @@ Media rules (videos, OCR of pictures) live in qa/media.py; this file runs the st
 calls media.py for the pictures that are kept in the repository.
 
 Every rule in decisions.yml needs `auto` (a function here or in media.py) or `review` (a
-question for the release reviewer, qa/review.md); a rule with neither fails the run.
+question for the reviewer, qa/review.md); a rule with neither fails the run.
 """
 import fnmatch
 import hashlib
