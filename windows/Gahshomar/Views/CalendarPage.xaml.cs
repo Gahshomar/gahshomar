@@ -48,8 +48,8 @@ public sealed partial class CalendarPage : UserControl
         var mode = width >= ThreePaneWidth ? Mode.Three : width >= TwoPaneWidth ? Mode.Two : Mode.One;
         if (mode == Current) return;
         Current = mode;
-        foreach (var p in new FrameworkElement[] { CalendarPart, PinnedPart, DayPart })
-            if (p.Parent is Panel parent) parent.Children.Remove(p);
+        // Take the parts out of wherever they are (Parts at the start), so they can be placed again.
+        Parts.Children.Clear();
         LeftStack.Children.Clear();
         SingleStack.Children.Clear();
         Panes.Children.Remove(DayPart);
@@ -78,10 +78,7 @@ public sealed partial class CalendarPage : UserControl
                 ColSplit0.Width = new GridLength(16);
                 Col1.Width = new GridLength(widths.Day2, GridUnitType.Pixel); Col1.MinWidth = 300; Col1.MaxWidth = 560;
                 ColSplit1.Width = new GridLength(0); Col2.Width = new GridLength(0); Col2.MinWidth = 0;
-                Grid.SetColumn(DayPart, 2);
                 Split1.Visibility = Visibility.Collapsed;
-                // DayPart sits in column 2 of the grid in two panes: move it to column 2's slot (Col1).
-                Grid.SetColumn(DayPart, 2);
                 ComingScroll.MaxHeight = double.PositiveInfinity;
                 Pinned.Scrolls = true;
                 break;
@@ -102,8 +99,6 @@ public sealed partial class CalendarPage : UserControl
                 Pinned.Scrolls = true;
                 break;
         }
-        // Two panes: the day is in column 2 (Col1 holds its width).
-        if (mode == Mode.Two) Grid.SetColumn(DayPart, 2);
         ArrangeControls();
         Month.RowHeight = mode == Mode.Three ? 52 : 38;
         Pinned.Layout(mode == Mode.Three);

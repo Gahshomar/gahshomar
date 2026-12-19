@@ -22,8 +22,12 @@ public static class WidgetServer
             if (hr < 0) Marshal.ThrowExceptionForHR(hr);
             Provider.Recover();
         }
+        // No Widgets board on this system (Windows Server, some editions): nothing to serve.
+        catch (COMException e) when (e.HResult == REGDB_E_CLASSNOTREG) { }
         catch (Exception e) { Crash.Log(e); }
     }
+
+    const int REGDB_E_CLASSNOTREG = unchecked((int)0x80040154);
 
     public static void Stop()
     {
