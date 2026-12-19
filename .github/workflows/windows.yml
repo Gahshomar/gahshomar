@@ -1,7 +1,8 @@
 # Checks the Windows 11 app (windows/): builds the Rust core for x64 and ARM64 with its C#
 # bindings, runs the logic tests of GahshomarKit, builds the WinUI 3 app as an MSIX, installs it
 # with a throwaway test certificate and drives it with UI tests that take the screenshots and
-# videos for the visual review. Nothing is signed for release or uploaded to the Store here.
+# videos for the visual review. On master it also publishes a test-build pre-release (MSIX signed
+# with that run's throwaway certificate, shipped beside it). Nothing goes to the Store here.
 name: Windows app
 
 on:
@@ -70,6 +71,8 @@ jobs:
           $pw = ConvertTo-SecureString -String "ci" -Force -AsPlainText
           Export-PfxCertificate -Cert $cert -FilePath "$env:RUNNER_TEMP\ci.pfx" -Password $pw | Out-Null
           Import-PfxCertificate -FilePath "$env:RUNNER_TEMP\ci.pfx" -CertStoreLocation Cert:\LocalMachine\TrustedPeople -Password $pw | Out-Null
+          New-Item -ItemType Directory -Force windows\AppPackages | Out-Null
+          Export-Certificate -Cert $cert -FilePath windows\AppPackages\gahshomar-test-certificate.cer | Out-Null
       - name: Build the app (x64 MSIX)
         working-directory: windows
         run: |
@@ -130,5 +133,40 @@ jobs:
         if: success() || failure()
         with:
           name: windows-msix
-          path: windows/AppPackages/**/*.msix
+          path: |
+            windows/AppPackages/**/*.msix
+            windows/AppPackages/*.cer
           if-no-files-found: ignore
+
+  # Every Windows change on master becomes a GitHub pre-release with the tested x64 MSIX, as for
+  # Android. Until the release is signed (SignPath), it needs its test certificate trusted first.
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: windows-msix, path: in }
+      - name: Files
+        run: |
+          mkdir out
+          find in -name '*.msix' -exec cp {} out/gahshomar-windows-x64.msix \;
+          cp in/*.cer out/
+          ls -l out
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: windows-v6.0.0-dev.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          make_latest: false
+          name: Gahshomar for Windows 11, test build ${{ github.run_number }}
+          prerelease: true
+          files: out/*
+          body: |
+            Test build of the Windows 11 app (x64), made and UI-tested by GitHub Actions from
+            this commit. It is signed with a certificate made for this build only: to install it,
+            first add `gahshomar-test-certificate.cer` to "Trusted People" of the local machine
+            (double-click it, Install Certificate, Local Machine, Trusted People), then open
+            `gahshomar-windows-x64.msix`. Signed builds will come from the Microsoft Store and,
+            later, as a signed download (see https://gahshomar.org/code-signing/).
