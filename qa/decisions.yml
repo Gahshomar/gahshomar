@@ -1,0 +1,241 @@
+# Product decisions every release must match.
+#
+# This file is the source of truth for "does it match what was decided", as opposed to
+# "does it work" (the unit, e2e and device tests). Two things read it:
+#   - qa/check.py runs every rule whose `auto` names a check, on every push and PR
+#     (.github/workflows/decisions.yml), and fails when a rule has neither `auto` nor `review`.
+#   - The release reviewer (qa/review.md) walks every `review` question against the real
+#     screenshots, videos and store packages of a release, and signs off or blocks it.
+#
+# When a new decision is made, add it here in the same change that builds it.
+# Fields: id, since (date decided), rule, applies (surfaces), and auto and/or review.
+
+rules:
+  # ---- Identity -------------------------------------------------------------------------
+  - id: icon-same-everywhere
+    since: 2026-12-19
+    rule: >-
+      Every app, store listing, watch and website uses the one Gahshomar icon: the orange
+      header band over a light page with the handwritten wordmark, as in data/icons. No
+      platform draws its own logo, letter or glyph instead.
+    applies: [all]
+    auto: icons_match_canonical
+    review: Is the icon in every launcher, store, watch list and website picture the Gahshomar icon (orange band, handwritten wordmark), not a letter or invented glyph?
+
+  - id: touch-icons-full-bleed
+    since: 2026-12-18
+    rule: >-
+      Icons that the OS masks itself (iOS, watchOS, apple-touch-icon, Android adaptive and
+      maskable, Play listing) are full-bleed and opaque, with no margin or rounded corners of
+      their own, so no white frame shows around them.
+    applies: [ios, watch, web, android, wear]
+    auto: masked_icons_full_bleed
+    review: On the home-screen and app-list pictures, is any icon inset on a white or grey square?
+
+  - id: no-own-branding
+    since: 2026-12-18
+    rule: >-
+      Gahshomar has no colour, font or brand look of its own inside the apps. Each native app
+      uses stock controls, the system accent and system fonts, as if the OS vendor built it.
+      The icon is the only shared mark.
+    applies: [ios, mac, watch, android, wear, windows, gnome, kde, garmin]
+    review: Does any app screen use a custom accent colour, custom font (other than a Persian fallback where the OS has none) or custom-drawn controls where a stock one exists?
+
+  - id: web-platform-look
+    since: 2026-12-19
+    rule: >-
+      The web app takes the iPhone app's look on phones and the iPad app's look on larger
+      screens, on every device and browser.
+    applies: [web]
+    review: Does the web app at phone width look like the iPhone app pictures, and at tablet and desktop width like the iPad app pictures?
+
+  - id: calendar-names
+    since: 2026-12-16
+    rule: >-
+      The calendar is called "Persian" in English and شمسی in Persian. "Solar Hijri" appears
+      only as a secondary name in brackets, e.g. "Persian (Solar Hijri)".
+    applies: [all]
+    auto: solar_hijri_only_secondary
+
+  - id: no-private-names
+    since: 2026-12-19
+    rule: >-
+      No public page, store listing, screenshot, video or repository file shows a personal
+      name from the maintainer's own data. Sample events use the shared fixture names only.
+    applies: [all]
+    auto: no_private_words
+
+  - id: licence-mit
+    since: 2026-12-18
+    rule: Version 6 code is MIT licensed; every package manifest that names a licence says MIT.
+    applies: [all]
+    auto: manifests_mit
+
+  # ---- Scope ----------------------------------------------------------------------------
+  - id: two-calendars-only
+    since: 2026-12-17
+    rule: Only the Persian (شمسی) and Gregorian calendars. No Lunar Hijri or other calendars.
+    applies: [all]
+    review: Does any screen offer or show a third calendar?
+
+  - id: no-holidays
+    since: 2026-12-17
+    rule: >-
+      No public holidays or days off (not even Iran's). Persian cultural occasions (Yalda,
+      Chaharshanbe Suri, Sizdah Bedar, ...) are shown, with one setting to hide them. Day
+      numbers are never red; events are only dots.
+    applies: [all]
+    review: Is any day marked as a holiday or day off, or any day number red?
+
+  - id: one-personal-calendar
+    since: 2026-12-18
+    rule: >-
+      One personal list of yearly events: no Personal/Family lists, no event type
+      (birthday/anniversary/memorial). The count reads neutrally ("N years"). First run shows
+      one example event dated today.
+    applies: [all]
+    review: Does the event editor have a type or list picker, or the first run more than one example event?
+
+  - id: no-notifications
+    since: 2026-12-17
+    rule: >-
+      No in-app notifications or reminder alarms; reminders come from the user's own
+      calendar through the .ics export.
+    applies: [ios, android, windows, mac, gnome, kde]
+    auto: no_notification_permission
+
+  - id: pick-in-grid-only
+    since: 2026-12-17
+    rule: >-
+      Conversion is by picking a day in the month grid. No typed or pasted date input field
+      for conversion, and no copy-as-text buttons.
+    applies: [all]
+    review: Is there a date text field, paste button or copy button for converting dates?
+
+  # ---- Layout and ergonomics -------------------------------------------------------------
+  - id: quick-controls
+    since: 2026-12-18
+    rule: >-
+      Every main view has, always visible and one tap each: the Persian/Gregorian switch,
+      the month, the year, ‹ › arrows and Today. It is a date converter; it must be fast.
+    applies: [all]
+    review: On every main-view picture (phone, tablet, desktop, both languages), are the switch, month, year, arrows and Today all visible without opening a menu?
+
+  - id: month-picker-3x4
+    since: 2026-12-18
+    rule: Picking a month always opens a 3x4 grid of months, never a long list, on every platform.
+    applies: [all]
+    review: Does any month picker (main view, glance surfaces, event editor) show a list instead of a 3x4 grid?
+
+  - id: pinned-both-calendars
+    since: 2026-12-19
+    rule: >-
+      The pinned dates table always shows both the Persian and the Gregorian date at every
+      width. When columns merge, the header names both ("شمسی / میلادی"). Days between pins
+      are shown in the table (no separate date-maths tool).
+    applies: [all]
+    review: At every width shown (phone, tablet portrait and landscape, desktop), does each pinned row show both dates, and does a merged column's header name both calendars?
+
+  - id: big-screen-board
+    since: 2026-12-19
+    rule: >-
+      Big screens use the board layout: the same month grid, slightly smaller; pinned dates
+      under the grid; today, selected day and events in a side column whose width the user
+      can drag and which is remembered. Very wide windows add a third pane.
+    applies: [web, ipad, mac, android-tablet, windows, gnome, kde]
+    review: On tablet and desktop pictures, are pinned dates under the grid and the day/events in a side column, with a visible divider?
+
+  - id: phone-pinned-tab
+    since: 2026-12-19
+    rule: >-
+      Phones have separate Calendar and Pinned tabs. The Pinned tab keeps the quick controls
+      and month grid on top; tapping a day there pins or unpins it.
+    applies: [web, iphone, android-phone, gnome-phone]
+    review: Does the phone Pinned tab show the month grid on top of the pinned table?
+
+  - id: no-overlap-any-width
+    since: 2026-12-19
+    rule: >-
+      No control overlaps, is clipped or leaves the window at any width from phone to large
+      desktop, portrait and landscape, Persian and English, and with large text.
+    applies: [all]
+    review: In the width sweep pictures, is any control crushed, overlapping, clipped or cut off, especially at tablet-portrait widths?
+
+  - id: glance-persian-only
+    since: 2026-12-19
+    rule: >-
+      Glance surfaces (widgets, tray, menu bar, top bar, Waybar/i3/Polybar text, QS tile,
+      complications, Garmin glance) show only the Persian date, in both UI languages
+      (English "27 Azar 1405"). No events or countdowns in bars and glances; the OS clock
+      already shows the Gregorian date.
+    applies: [ios, mac, watch, android, wear, windows, gnome, kde, linux, garmin]
+    review: Does any glance or bar show a Gregorian date, an event or a countdown?
+
+  - id: dynamic-small-icons
+    since: 2026-12-19
+    rule: >-
+      Icon-sized surfaces (QS tile, tray, menu bar, Dock tile, complications, small widgets)
+      draw today's Persian day number (and month if legible), never a generic calendar glyph.
+    applies: [ios, mac, watch, android, wear, windows, gnome, kde]
+    review: Does any icon-sized surface show a fixed calendar glyph instead of today's Persian day?
+
+  # ---- Language --------------------------------------------------------------------------
+  - id: language-follows-system
+    since: 2026-12-18
+    rule: >-
+      On first run the UI follows the system or browser language (Persian or Dari gives
+      Persian, anything else English); the user's later choice is remembered.
+    applies: [all]
+    review: Do the first-run pictures and videos in each language start in that language?
+
+  - id: persian-digits-and-separator
+    since: 2026-12-19
+    rule: >-
+      The Persian UI always uses Persian digits (۰–۹) and the Persian comma "، " as a
+      separator, never "·" (it reads as a Persian zero).
+    applies: [all]
+    review: In Persian pictures, are there Latin digits or "·" separators anywhere in the app's own text?
+
+  - id: system-light-dark
+    since: 2026-12-17
+    rule: Apps follow the system light/dark setting; no theme switch button in the main UI.
+    applies: [all]
+    review: Do both light and dark pictures exist for each surface, and is there a theme button in the main UI?
+
+  # ---- First run -------------------------------------------------------------------------
+  - id: tour-one-concept-per-step
+    since: 2026-12-18
+    rule: >-
+      The first-run tour covers the main controls and pinned dates. Each step names one
+      control and spotlights exactly that control, nothing else.
+    applies: [all]
+    review: For each tour step picture, does the highlighted area match exactly what the step's text names, and only that?
+
+  # ---- Release evidence ------------------------------------------------------------------
+  - id: videos-captioned
+    since: 2026-12-19
+    rule: >-
+      Every release has interaction videos of the key flows. Every video carries a visible
+      caption band naming the current step, in the video's language, for the whole video.
+      Videos start on the app, not on a blank window or setup screen.
+    applies: [all]
+    auto: videos_have_captions
+    review: Watch each video. Is a readable caption visible throughout, and does it name what is happening on screen?
+
+  - id: screenshots-in-sync
+    since: 2026-12-19
+    rule: >-
+      The mockups canvas, demo web app, website and every screenshot show the current build.
+      A change to one updates all of them before anything is reported.
+    applies: [all]
+    auto: site_pictures_current
+    review: Do the website pictures, demo artifact and canvas boards match the build being released?
+
+  - id: tested-before-reported
+    since: 2026-12-18
+    rule: >-
+      Nothing reaches the maintainer untested: CI green, visual review of every touched
+      surface (fa/en, light/dark, phone/tablet/desktop, icons on OS masks), videos watched,
+      live deploys verified by the post-deploy check, and the release reviewer's sign-off.
+    applies: [all]
+    review: Is there a passing review verdict for this release, written by someone other than the builder?
