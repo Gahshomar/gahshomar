@@ -127,7 +127,9 @@ pub fn export_ics(events: &[YearlyEvent], opts: &IcsOptions) -> IcsExport {
                 format!("{} ({ord})", e.display_title(opts.lang))
             };
             let on = format_date(o.date, e.calendar, DateStyle::Long, opts.lang, opts.month_names);
-            let mut desc = format!("{every} · {on}");
+            // a middle dot reads like the Persian zero (۰), so Persian uses its comma
+            let sep = if opts.lang == Lang::Fa { "، " } else { " · " };
+            let mut desc = format!("{every}{sep}{on}");
             if e.calendar == CalendarKind::Gregorian {
                 let p = format_date(o.date, CalendarKind::Persian, DateStyle::Long, opts.lang, opts.month_names);
                 desc = format!("{desc} ({p})");

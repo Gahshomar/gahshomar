@@ -57,8 +57,8 @@ export function DayPanel({ sel, pinned, list, hasSamples, togglePin, setCal, edi
               const n = core.daysBetween(sel, it.date);
               const ev = it.kind === 'event' ? book.get(it.id) : undefined;
               const title = f.itemTitle(it, ev);
-              const sub = [n ? f.dm(it.date, cal) + ' · ' + f.wshort(it.date) + ' ' + f.dm(it.date, oc) : '', ev ? f.years(it.ordinal) : t.occn]
-                .filter(Boolean).join(' · ');
+              const sub = [n ? f.dm(it.date, cal) + f.sep + f.wshort(it.date) + ' ' + f.dm(it.date, oc) : '', ev ? f.years(it.ordinal) : t.occn]
+                .filter(Boolean).join(f.sep);
               const body = (
                 <>
                   <Countdown n={n} relative={sel === today} />

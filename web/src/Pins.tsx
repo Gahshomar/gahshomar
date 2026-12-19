@@ -154,7 +154,7 @@ export function Pins({ pins, setPins, itemsOn, select, narrow }: Props) {
         {pins.length ? (
           <table>
             <thead>
-              <tr><th></th><th className="w">{t.wdCol}</th><th className="f">{f.calName(cal)}<span className="both"> · {f.calName(oc)}</span></th><th className="o">{f.calName(oc)}</th><th className="d">{t.evCol}</th><th className="p">{t.gap}</th><th></th></tr>
+              <tr><th></th><th className="w">{t.wdCol}</th><th className="f">{f.calName(cal)}<span className="both">{f.sep}{f.calName(oc)}</span></th><th className="o">{f.calName(oc)}</th><th className="d">{t.evCol}</th><th className="p">{t.gap}</th><th></th></tr>
             </thead>
             <tbody>
               {pins.map((p, i) => {

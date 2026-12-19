@@ -84,6 +84,8 @@ for (const [lang, cals] of [['fa', ['شمسی', 'میلادی']], ['en', ['Persi
         await page.locator('#calTab').click();
       }
     }
+    // A middle dot reads like the Persian zero (۰): Persian text separates with "، ".
+    if (lang === 'fa') expect(await page.evaluate(() => document.body.innerText.includes('·')), 'a middle dot in Persian text').toBe(false);
     expect(bad).toEqual([]);
   });
 }
