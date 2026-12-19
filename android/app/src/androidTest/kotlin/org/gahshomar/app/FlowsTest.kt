@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -48,6 +49,9 @@ class FlowsTest {
     }
 
     private fun tap(n: SemanticsNodeInteraction, ms: Long = 1100) {
+        // Small screens: bring it into view first (Settings rows can sit below the fold).
+        runCatching { n.performScrollTo() }
+        rule.waitForIdle()
         n.performClick()
         beat(ms)
     }
