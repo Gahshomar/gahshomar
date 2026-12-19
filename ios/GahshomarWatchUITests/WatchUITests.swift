@@ -30,9 +30,9 @@ final class WatchUITests: XCTestCase {
             XCTAssertTrue(app.staticTexts[fa ? "شب یلدا" : "Yalda night"].waitForExistence(timeout: 5))
             sleep(2)
 
-            // The month, one more page down.
-            app.swipeUp()
+            // The month, one more page down (past the end of the coming-up list).
             let title = el("monthButton")
+            for _ in 0..<8 where !title.waitForExistence(timeout: 1) { app.swipeUp() }
             XCTAssertTrue(title.waitForExistence(timeout: 5))
             let start = title.label
             sleep(1)
