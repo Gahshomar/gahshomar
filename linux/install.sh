@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Installs the Linux parts of Gahshomar: `gahshomar` (command line, tray, D-Bus service),
+# the GTK app, the launcher, icons, app info, the D-Bus service file, the tray's autostart
+# file and the GNOME Shell extension. The Plasma app comes from kde/install.sh.
+#   linux/install.sh [BIN_DIR]   with PREFIX (default /usr/local), DESTDIR,
+#   SYSCONFDIR (default /etc; "" skips the tray autostart) and NO_EXTENSION=1 (Flatpak).
+# BIN_DIR holds the built gahshomar and gahshomar-gtk (default target/release).
+set -euo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd)
+ROOT=$(dirname "$HERE")
+BIN=${1:-$ROOT/target/release}
+PREFIX=${PREFIX:-/usr/local}
+SYSCONFDIR=${SYSCONFDIR-/etc}
+DEST=${DESTDIR:-}$PREFIX
+ID=org.gahshomar.Gahshomar
+install -Dm755 "$BIN/gahshomar" "$DEST/bin/gahshomar"
+install -Dm755 "$BIN/gahshomar-gtk" "$DEST/bin/gahshomar-gtk"
+install -Dm644 "$HERE/data/$ID.desktop" "$DEST/share/applications/$ID.desktop"
+install -Dm644 "$HERE/data/$ID.metainfo.xml" "$DEST/share/metainfo/$ID.metainfo.xml"
+mkdir -p "$DEST/share/dbus-1/services"
+sed "s|@BINDIR@|$PREFIX/bin|" "$HERE/data/$ID.Service.service.in" > "$DEST/share/dbus-1/services/$ID.Service.service"
+for dir in "$ROOT"/data/icons/hicolor/*/apps; do
+  size=$(basename "$(dirname "$dir")")
+  for f in "$dir/$ID".svg "$dir/$ID".png; do
+    [ -e "$f" ] && install -Dm644 "$f" "$DEST/share/icons/hicolor/$size/apps/$(basename "$f")"
+  done
+done
+install -Dm644 "$ROOT/data/icons/HighContrast/scalable/apps/$ID.svg" "$DEST/share/icons/HighContrast/scalable/apps/$ID.svg"
+if [ -n "$SYSCONFDIR" ]; then
+  install -Dm644 "$HERE/data/gahshomar-tray.desktop" "${DESTDIR:-}$SYSCONFDIR/xdg/autostart/gahshomar-tray.desktop"
+fi
+if [ -z "${NO_EXTENSION:-}" ]; then
+  EXT=$DEST/share/gnome-shell/extensions/gahshomar@gahshomar.org
+  rm -rf "$EXT"
+  mkdir -p "$EXT"
+  install -m644 "$HERE"/gnome-shell/gahshomar@gahshomar.org/*.{js,json,css} "$EXT/"
+fi
+echo "installed into $DEST"

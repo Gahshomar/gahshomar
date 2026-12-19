@@ -1,30 +1,33 @@
-Gahshomar (گاه‌شمار) [![Build Status](https://travis-ci.org/Gahshomar/gahshomar.svg?branch=master)](https://travis-ci.org/Gahshomar/gahshomar)
-================
-A Persian (Jalali/Farsi) calendar. The calendar provides a main interface for easily
-converting dates between Iranian and Gregorian calendar. Also, an appindicator and a
-Gnome-shell extension is provided to keep track of the date in the Iranian calendar system.
+# Gahshomar (گاه‌شمار)
 
+Persian (شمسی) and Gregorian dates on every screen you use: flip any month between the two
+calendars in one tap, pin dates to compare them, and keep yearly events (birthdays,
+anniversaries) on their Persian date, added to the calendar you already use.
 
-Screenshot
-================
-![Gnome](https://raw.githubusercontent.com/Gahshomar/gahshomar/master/data/Screenshot-Gnome.png)
-![Unity](https://raw.githubusercontent.com/Gahshomar/gahshomar/master/data/Screenshot-Unity.png)
+**Try it:** [gahshomar.org](https://gahshomar.org) · the web app is at [gahshomar.org/app](https://gahshomar.org/app/)
 
-Feaures
-================
-A main interface useful for converting dates between calendars.
+## What is in this repository
 
-Several front-ends for displaying the current date on your desktop:
+Version 6 is one Rust core with a native app for each platform:
 
-  * A Gnome Shell extension (Must be activated after installation in Gnome tweak tool).
-  * An Appindicator icon to be used in enviornments like Unity or KDE (Must be activated after installation in preferences of Gahshomar).
-  * A Systray icon to be used in enviornments like XFCE or Mate (Must be activated after installation in preferences of Gahshomar).
+| Folder | What |
+| --- | --- |
+| `core/`, `ffi/`, `wasm/` | Date logic, events, occasions and .ics export (Rust), and its bindings |
+| `web/` | The web app (React, TypeScript) |
+| `ios/` | iPhone, iPad, Apple Watch and Mac apps (SwiftUI) |
+| `android/` | Android phone, tablet and Wear OS apps (Jetpack Compose) |
+| `windows/` | Windows 11 app (WinUI 3) |
+| `linux/`, `kde/` | GNOME (GTK 4) and KDE Plasma apps, panels and the `gahshomar` command |
+| `garmin/` | Garmin watch app (Connect IQ) |
+| `site/` | The gahshomar.org website |
+| `qa/` | The product decisions every release is checked against ([decisions.yml](qa/decisions.yml), [review.md](qa/review.md)) |
 
-Installation
-================
-See the [Wiki](https://github.com/Gahshomar/gahshomar/wiki/Installation)
+`src/`, `data/`, `po/` and `help/` hold version 5, the GTK app on Flathub until version 6
+replaces it. How the code is tested is in [TESTING.md](TESTING.md).
 
+## Licence
 
-Support or Contact
-================
-Having troubles? [Fill an issue](https://github.com/Gahshomar/gahshomar/issues).
+Version 6 is [MIT](LICENSE) licensed. Version 5 (`src/` and its data) stays under the
+[GPL 3.0](COPYING).
+
+Found a problem? [Open an issue](https://github.com/Gahshomar/gahshomar/issues).

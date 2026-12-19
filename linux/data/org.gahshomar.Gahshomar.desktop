@@ -1,0 +1,26 @@
+[Desktop Entry]
+Type=Application
+Name=Gahshomar
+Name[fa]=گاه‌شمار
+GenericName=Persian Calendar
+GenericName[fa]=تقویم شمسی
+Comment=Persian and Gregorian dates side by side, with your yearly events
+Comment[fa]=تاریخ شمسی و میلادی کنار هم، با رویدادهای سالانهٔ شما
+Icon=org.gahshomar.Gahshomar
+Exec=gahshomar open
+Terminal=false
+Categories=Office;Calendar;
+Keywords=Calendar;Persian;Jalali;Shamsi;Solar Hijri;Date;Converter;تقویم;شمسی;
+StartupNotify=true
+StartupWMClass=org.gahshomar.Gahshomar
+Actions=new-event;settings;
+
+[Desktop Action new-event]
+Name=New Yearly Event
+Name[fa]=رویداد سالانهٔ تازه
+Exec=gahshomar open --new
+
+[Desktop Action settings]
+Name=Settings
+Name[fa]=تنظیمات
+Exec=gahshomar open --settings

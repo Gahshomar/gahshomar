@@ -1,0 +1,276 @@
+using System.Runtime.InteropServices;
+using Gahshomar.Core;
+using Gahshomar.Kit;
+using Gahshomar.Views;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Media;
+using Windows.Graphics;
+
+namespace Gahshomar.Glance;
+
+/// <summary>The flyout over the notification area: the Persian date of today (or of the day clicked),
+/// quick controls (Persian | Gregorian, month with a 3×4 month grid, year, ‹ ›, Today), a small
+/// month, the next two things coming up, and Open Gahshomar / New yearly event. It opens on today's
+/// Persian month and closes when it loses focus.</summary>
+public sealed class TrayFlyout : Window
+{
+    const int W = 380, H = 600;
+    readonly AppHost host;
+    readonly Grid root = new() { Padding = new Thickness(16), RowSpacing = 10 };
+    readonly TextBlock weekday = new(), date = new();
+    readonly SelectorBar cal = new();
+    readonly SelectorBarItem persian = new(), gregorian = new();
+    readonly Button today = new(), prev = new(), next = new(), openApp = new(), newEvent = new();
+    readonly DropDownButton month = new() { MinWidth = 110 };
+    readonly ComboBox year = new() { MinWidth = 88, MaxDropDownHeight = 280 };
+    readonly Views.MonthGrid grid = new() { Compact = true, RowHeight = 36 };
+    readonly StackPanel coming = new() { Spacing = 4 };
+    readonly TextBlock comingTitle = new();
+    readonly Grid monthPicker = new() { ColumnSpacing = 4, RowSpacing = 4 };
+    readonly Flyout monthFlyout = new();
+    WidgetMonth state;
+    string selected;
+    bool refreshing;
+    int firstYear;
+
+    public TrayFlyout(AppHost host)
+    {
+        this.host = host;
+        Title = "Gahshomar";
+        state = WidgetMonth.Start(host.Model.Today);
+        selected = host.Model.Today;
+        SystemBackdrop = new DesktopAcrylicBackdrop();
+        ExtendsContentIntoTitleBar = true;
+        AppWindow.IsShownInSwitchers = false;
+        if (AppWindow.Presenter is OverlappedPresenter p)
+        {
+            p.IsAlwaysOnTop = true;
+            p.IsResizable = false;
+            p.IsMaximizable = false;
+            p.IsMinimizable = false;
+            p.SetBorderAndTitleBar(true, false);
+        }
+        Build();
+        Content = root;
+        Activated += (_, e) =>
+        {
+            if (e.WindowActivationState != WindowActivationState.Deactivated || !AppWindow.IsVisible) return;
+            AppWindow.Hide();
+            hiddenAt = Environment.TickCount64;
+        };
+        // Alt+F4 hides it: the tray keeps this one window for the app's life.
+        AppWindow.Closing += (_, e) => { if (!exiting) { e.Cancel = true; AppWindow.Hide(); } };
+        host.Changed += () => { if (AppWindow.IsVisible) Refresh(); };
+    }
+
+    void Build()
+    {
+        var res = Application.Current.Resources;
+        AutomationProperties.SetAutomationId(root, "TrayFlyout");
+        for (var i = 0; i < 7; i++) root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions[5].Height = new GridLength(1, GridUnitType.Star);
+
+        var head = new StackPanel();
+        weekday.Style = (Style)res["CaptionTextBlockStyle"];
+        weekday.Foreground = (Brush)res["TextFillColorSecondaryBrush"];
+        date.Style = (Style)res["SubtitleTextBlockStyle"];
+        AutomationProperties.SetAutomationId(date, "TrayDate");
+        head.Children.Add(weekday);
+        head.Children.Add(date);
+        Put(head, 0);
+
+        cal.Items.Add(persian);
+        cal.Items.Add(gregorian);
+        AutomationProperties.SetAutomationId(cal, "TrayCalendarSwitch");
+        cal.SelectionChanged += (_, _) =>
+        {
+            if (refreshing) return;
+            state = state.SetCalendar(cal.SelectedItem == persian);
+            Refresh();
+        };
+        today.Content = Icon("\uE8BF", "");
+        today.Click += (_, _) => { state = state.GoToday(host.Model.Today); selected = host.Model.Today; Refresh(); };
+        AutomationProperties.SetAutomationId(today, "TrayToday");
+        var row1 = new Grid();
+        row1.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row1.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row1.Children.Add(cal);
+        Grid.SetColumn(today, 1);
+        today.VerticalAlignment = VerticalAlignment.Center;
+        row1.Children.Add(today);
+        Put(row1, 1);
+
+        for (var i = 0; i < 3; i++) monthPicker.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100) });
+        for (var i = 0; i < 4; i++) monthPicker.RowDefinitions.Add(new RowDefinition { Height = new GridLength(38) });
+        for (var i = 0; i < 12; i++)
+        {
+            var b = new ToggleButton { Tag = i + 1, Padding = new Thickness(6, 5, 6, 6), HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
+            AutomationProperties.SetAutomationId(b, $"TrayMonth{i + 1}");
+            b.Click += (s, _) => { monthFlyout.Hide(); state = state.Pick((int)((FrameworkElement)s).Tag); Refresh(); };
+            Grid.SetRow(b, i / 3); Grid.SetColumn(b, i % 3);
+            monthPicker.Children.Add(b);
+        }
+        monthFlyout.Content = monthPicker;
+        month.Flyout = monthFlyout;
+        AutomationProperties.SetAutomationId(month, "TrayMonthButton");
+        year.SelectionChanged += (_, _) =>
+        {
+            if (refreshing || year.SelectedIndex < 0) return;
+            try
+            {
+                var m = GahshomarCore.MonthWithYear(state.Value, firstYear + year.SelectedIndex);
+                state = state with { Year = m.Year, Month = m.Number };
+            }
+            catch (CoreException) { }
+            Refresh();
+        };
+        AutomationProperties.SetAutomationId(year, "TrayYearBox");
+        prev.Content = new FontIcon { Glyph = "\uE76B", FontSize = 13, MirroredWhenRightToLeft = true };
+        next.Content = new FontIcon { Glyph = "\uE76C", FontSize = 13, MirroredWhenRightToLeft = true };
+        prev.Style = next.Style = (Style)res["SubtleButtonStyle"];
+        prev.Click += (_, _) => { state = state.Step(-1); Refresh(); };
+        next.Click += (_, _) => { state = state.Step(1); Refresh(); };
+        AutomationProperties.SetAutomationId(prev, "TrayPrev");
+        AutomationProperties.SetAutomationId(next, "TrayNext");
+        var row2 = new Grid { ColumnSpacing = 8 };
+        row2.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row2.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row2.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row2.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row2.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row2.Children.Add(month);
+        Grid.SetColumn(year, 1); row2.Children.Add(year);
+        Grid.SetColumn(prev, 3); row2.Children.Add(prev);
+        Grid.SetColumn(next, 4); row2.Children.Add(next);
+        Put(row2, 2);
+
+        grid.DayClicked += iso => { selected = iso; Refresh(); };
+        grid.MonthStep += d => { state = state.Step(d); Refresh(); };
+        AutomationProperties.SetAutomationId(grid, "TrayGrid");
+        Put(grid, 3);
+
+        comingTitle.Style = (Style)res["BodyStrongTextBlockStyle"];
+        var cs = new StackPanel { Spacing = 6 };
+        cs.Children.Add(comingTitle);
+        cs.Children.Add(coming);
+        Put(cs, 4);
+
+        openApp.Style = (Style)res["AccentButtonStyle"];
+        openApp.HorizontalAlignment = newEvent.HorizontalAlignment = HorizontalAlignment.Stretch;
+        openApp.Click += (_, _) => { AppWindow.Hide(); App.Current!.Show(new Options { Select = selected }); };
+        newEvent.Click += (_, _) => { AppWindow.Hide(); App.Current!.Show(new Options { Select = selected, NewEvent = true }); };
+        AutomationProperties.SetAutomationId(openApp, "TrayOpen");
+        AutomationProperties.SetAutomationId(newEvent, "TrayNewEvent");
+        var buttons = new Grid { ColumnSpacing = 8 };
+        buttons.ColumnDefinitions.Add(new ColumnDefinition());
+        buttons.ColumnDefinitions.Add(new ColumnDefinition());
+        buttons.Children.Add(openApp);
+        Grid.SetColumn(newEvent, 1);
+        buttons.Children.Add(newEvent);
+        Put(buttons, 6);
+    }
+
+    void Put(FrameworkElement e, int row) { Grid.SetRow(e, row); root.Children.Add(e); }
+
+    static StackPanel Icon(string glyph, string text)
+    {
+        var s = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        s.Children.Add(new FontIcon { Glyph = glyph, FontSize = 14 });
+        s.Children.Add(new TextBlock { Text = text });
+        return s;
+    }
+
+    void Refresh()
+    {
+        refreshing = true;
+        try
+        {
+            var m = host.Model;
+            var g = host.Glance();
+            var f = g.Fmt; var t = f.T;
+            var rtl = f.Lang.IsRtl();
+            root.FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+            root.Language = rtl ? "fa-IR" : "en-US";
+            // The tapped day's Persian date (glance surfaces show the Persian date only).
+            weekday.Text = f.Weekday(selected);
+            date.Text = f.Long(selected, CalendarKind.Persian);
+            persian.Text = t.Persian;
+            gregorian.Text = t.Gregorian;
+            cal.SelectedItem = state.Persian ? persian : gregorian;
+            ((TextBlock)((StackPanel)today.Content).Children[1]).Text = t.Today;
+            var mo = state.Value;
+            month.Content = f.MonthName(mo.Calendar, mo.Number);
+            foreach (var b in monthPicker.Children.OfType<ToggleButton>())
+            {
+                b.Content = f.MonthName(mo.Calendar, (int)b.Tag);
+                b.IsChecked = (int)b.Tag == mo.Number;
+            }
+            firstYear = mo.Calendar == CalendarKind.Persian ? 1179 : 1800;
+            var last = mo.Calendar == CalendarKind.Persian ? 2999 : 3620;
+            if (year.Tag as string != $"{firstYear}{f.Lang}")
+            {
+                year.ItemsSource = Enumerable.Range(firstYear, last - firstYear + 1).Select(y => f.Num(y)).ToList();
+                year.Tag = $"{firstYear}{f.Lang}";
+            }
+            year.SelectedIndex = mo.Year - firstYear;
+            AutomationProperties.SetName(prev, t.PreviousMonth);
+            AutomationProperties.SetName(next, t.NextMonth);
+            AutomationProperties.SetName(year, t.YearPicker);
+            grid.Show(g.Book.MonthGrid(mo, g.WeekStart, m.Today, g.Prefs.Occasions), selected, f);
+            comingTitle.Text = t.ComingUp;
+            coming.Children.Clear();
+            var res = Application.Current.Resources;
+            foreach (var u in g.UpcomingFrom(m.Today, 2))
+            {
+                var row = new Grid { ColumnSpacing = 10 };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.Children.Add(new Microsoft.UI.Xaml.Shapes.Rectangle { Fill = (Brush)res[u.Kind == ItemKind.Event ? "EventBrush" : "OccasionBrush"], RadiusX = 1.5, RadiusY = 1.5 });
+                var txt = new StackPanel();
+                txt.Children.Add(new TextBlock { Text = u.Title, TextTrimming = TextTrimming.CharacterEllipsis });
+                txt.Children.Add(new TextBlock { Text = u.When, Style = (Style)res["CaptionTextBlockStyle"], Foreground = (Brush)res["TextFillColorSecondaryBrush"] });
+                Grid.SetColumn(txt, 1); row.Children.Add(txt);
+                var cd = new TextBlock { Text = u.Countdown, Style = (Style)res["CaptionTextBlockStyle"], VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)res[u.Days <= 1 ? "AccentTextFillColorPrimaryBrush" : "TextFillColorSecondaryBrush"] };
+                Grid.SetColumn(cd, 2); row.Children.Add(cd);
+                coming.Children.Add(row);
+            }
+            openApp.Content = t.OpenApp;
+            newEvent.Content = Icon("\uE710", t.NewEvent);
+        }
+        finally { refreshing = false; }
+    }
+
+    long hiddenAt;
+    bool exiting;
+
+    /// <summary>Closes the window when the app quits.</summary>
+    public void Exit() { exiting = true; Close(); }
+
+    public void Toggle()
+    {
+        if (AppWindow.IsVisible) { AppWindow.Hide(); return; }
+        // A click on the tray icon first takes focus from the flyout, which hides it: that click
+        // meant "close", so don't open it again.
+        if (Environment.TickCount64 - hiddenAt < 300) return;
+        state = WidgetMonth.Start(host.Model.Today);
+        selected = host.Model.Today;
+        Refresh();
+        var scale = GetDpiForSystem() / 96.0;
+        var w = (int)(W * scale); var h = (int)(H * scale);
+        GetCursorPos(out var pt);
+        var area = DisplayArea.GetFromPoint(new PointInt32(pt.X, pt.Y), DisplayAreaFallback.Primary).WorkArea;
+        var margin = (int)(12 * scale);
+        AppWindow.MoveAndResize(new RectInt32(area.X + area.Width - w - margin, area.Y + area.Height - h - margin, w, h));
+        AppWindow.Show();
+        Activate();
+    }
+
+    [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
+    [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
+    [DllImport("user32.dll")] static extern uint GetDpiForSystem();
+}

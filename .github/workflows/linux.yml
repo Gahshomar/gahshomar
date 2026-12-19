@@ -1,0 +1,154 @@
+# Linux: the shared library, the `gahshomar` command line and its D-Bus service, the GTK app
+# and the GNOME Shell extension.
+# See TESTING.md.
+name: Linux
+
+on:
+  push:
+    branches: [master]
+    paths: &paths ['core/**', 'linux/**', 'Cargo.toml', 'Cargo.lock', 'rustfmt.toml', '.github/workflows/linux.yml']
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  cli:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+      - run: cargo fmt --check -p gahshomar-linux -p gahshomar-cli
+      - run: cargo clippy -p gahshomar-linux -p gahshomar-cli --all-targets -- -D warnings
+      - run: cargo test -p gahshomar-linux -p gahshomar-cli
+      - run: cargo build -p gahshomar-cli
+      - name: Command line
+        env: { GAHSHOMAR_TODAY: '2026-12-18', GAHSHOMAR_HOME: '/tmp/gh-empty' }
+        run: |
+          set -x
+          test "$(target/debug/gahshomar panel)" = "27 Azar 1405"
+          test "$(target/debug/gahshomar --lang fa panel --style numeric)" = "۱۴۰۵/۰۹/۲۷"
+          target/debug/gahshomar panel --format waybar | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["text"]=="27 Azar 1405" and "Yalda night" in d["tooltip"]'
+          target/debug/gahshomar month
+          target/debug/gahshomar --lang fa month
+          target/debug/gahshomar convert 1405-01-01 | grep -q "March 21, 2026"
+          target/debug/gahshomar upcoming
+      - name: D-Bus service
+        run: dbus-run-session -- linux/tests/dbus-smoke.sh target/debug/gahshomar
+      - name: Tray icon
+        run: linux/tests/tray-smoke.sh target/debug/gahshomar "$RUNNER_TEMP/tray"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: tray-icons
+          path: ${{ runner.temp }}/tray
+
+  # The GTK app on the current GNOME libraries (Fedora): lints, then its own tests
+  # under a virtual X screen. `sweep` tries every window size from phone to desktop
+  # in Persian and English, normal and large text, and fails on overlap, clipping,
+  # sideways scrolling or cut text; `flows` does the main tasks and the tour, checking
+  # each step, and is filmed. Pictures and the film are uploaded for review.
+  gtk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    container: fedora:latest
+    steps:
+      - name: Libraries, fonts and tools
+        run: >
+          dnf -y -q install gtk4-devel libadwaita-devel gcc git tar zstd
+          rust cargo clippy rustfmt
+          xorg-x11-server-Xvfb ImageMagick ffmpeg-free xdotool
+          adwaita-sans-fonts adwaita-mono-fonts vazirmatn-fonts
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+      - run: cargo fmt --check -p gahshomar-gtk
+      - run: cargo clippy -p gahshomar-gtk --all-targets -- -D warnings
+      - run: cargo build -p gahshomar-gtk
+      - name: Width sweep
+        run: linux/tests/gtk.sh sweep "$RUNNER_TEMP/gtk/sweep"
+      - name: Flows and tour (filmed)
+        if: ${{ !cancelled() }}
+        run: linux/tests/gtk.sh flows "$RUNNER_TEMP/gtk/flows" "$RUNNER_TEMP/gtk/gtk-flows.webm"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: gtk-screenshots
+          path: |
+            ${{ runner.temp }}/gtk/sweep
+            ${{ runner.temp }}/gtk/flows
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: videos-gtk
+          path: ${{ runner.temp }}/gtk/gtk-flows.webm
+      - name: Pictures for the website and Flathub
+        run: |
+          mkdir -p "$RUNNER_TEMP/website-shots"
+          cp "$RUNNER_TEMP/gtk/sweep/sweep-desktop-en-1x.png" "$RUNNER_TEMP/website-shots/linux-desktop-en.png"
+          cp "$RUNNER_TEMP/gtk/sweep/sweep-phone-fa-1x.png" "$RUNNER_TEMP/website-shots/linux-phone-fa.png"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: website-shots
+          path: ${{ runner.temp }}/website-shots
+
+  # The GNOME Shell top-bar extension: its date logic under gjs, then the extension
+  # in a real, headless GNOME Shell, alone and with the app's service.
+  gnome-shell:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container: fedora:latest
+    steps:
+      - name: GNOME Shell, fonts and tools
+        run: >
+          dnf -y -q install gnome-shell gjs dbus-daemon glib2 python3 gcc git tar zstd
+          rust cargo ffmpeg-free adwaita-sans-fonts vazirmatn-fonts
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+      - name: Tables are up to date with the core
+        run: |
+          cargo run -q -p gahshomar-linux --example gnome_tables > "linux/gnome-shell/gahshomar@gahshomar.org/tables.js"
+          git config --global --add safe.directory "$PWD"
+          git diff --exit-code -- linux/gnome-shell
+      - name: Date logic (gjs)
+        run: gjs -m linux/gnome-shell/tests/test-cal.js
+      - run: cargo build -p gahshomar-cli
+      - name: Extension in GNOME Shell (pictures and film)
+        run: linux/tests/gnome-shell.sh "$RUNNER_TEMP/gnome-shell" "$PWD/target/debug/gahshomar"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: gnome-shell-screenshots
+          path: ${{ runner.temp }}/gnome-shell/*.png
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: videos-gnome-shell
+          path: ${{ runner.temp }}/gnome-shell/gnome-shell.webm
+
+  # The oldest libraries the app is built for: GTK 4.14 and libadwaita 1.5 (Ubuntu 24.04).
+  gtk-oldest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends libgtk-4-dev libadwaita-1-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+      - run: cargo build -p gahshomar-gtk

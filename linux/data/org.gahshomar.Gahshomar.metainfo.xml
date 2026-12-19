@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.gahshomar.Gahshomar</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Gahshomar</name>
+  <name xml:lang="fa">گاه‌شمار</name>
+  <summary>Persian and Gregorian dates, with your yearly events</summary>
+  <summary xml:lang="fa">تاریخ شمسی و میلادی، با رویدادهای سالانهٔ شما</summary>
+  <developer id="org.gahshomar">
+    <name>Gahshomar</name>
+  </developer>
+  <description>
+    <p>Gahshomar shows the Persian (Solar Hijri) and Gregorian calendars side by side.
+      Pick a day in either calendar to see it in the other, and pin dates to compare them
+      and count the days between.</p>
+    <p xml:lang="fa">گاه‌شمار تقویم شمسی و میلادی را کنار هم نشان می‌دهد. روزی را در یکی برگزینید
+      تا آن را در دیگری ببینید، و تاریخ‌ها را سنجاق کنید تا مقایسه کنید و روزهای میانشان را بشمارید.</p>
+    <ul>
+      <li>Birthdays, anniversaries and memorials that repeat every year on their Persian date</li>
+      <li>Cultural occasions such as Nowruz, Yalda and Chaharshanbe Suri</li>
+      <li>Add your events to GNOME, Google, Apple or Outlook calendar, with reminders</li>
+      <li>Today's Persian date in the top bar, the tray, or bars such as Waybar and Polybar</li>
+      <li>Persian and English, right to left in Persian</li>
+    </ul>
+    <p>Everything stays on your computer.</p>
+  </description>
+  <launchable type="desktop-id">org.gahshomar.Gahshomar.desktop</launchable>
+  <provides>
+    <binary>gahshomar</binary>
+    <binary>gahshomar-gtk</binary>
+    <dbus type="user">org.gahshomar.Gahshomar.Service</dbus>
+  </provides>
+  <url type="homepage">https://gahshomar.org/</url>
+  <url type="bugtracker">https://github.com/Gahshomar/gahshomar/issues</url>
+  <url type="vcs-browser">https://github.com/Gahshomar/gahshomar</url>
+  <categories>
+    <category>Office</category>
+    <category>Calendar</category>
+  </categories>
+  <keywords>
+    <keyword>Persian</keyword>
+    <keyword>Jalali</keyword>
+    <keyword>Shamsi</keyword>
+    <keyword>Solar Hijri</keyword>
+    <keyword>Date converter</keyword>
+  </keywords>
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>touch</control>
+  </supports>
+  <screenshots>
+    <screenshot type="default">
+      <caption>The month, pinned dates and what is coming up</caption>
+      <image>https://raw.githubusercontent.com/Gahshomar/gahshomar/master/site/shots/linux-desktop-en.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>In Persian, on a phone</caption>
+      <image>https://raw.githubusercontent.com/Gahshomar/gahshomar/master/site/shots/linux-phone-fa.png</image>
+    </screenshot>
+  </screenshots>
+  <branding>
+    <color type="primary" scheme_preference="light">#f6f5f4</color>
+    <color type="primary" scheme_preference="dark">#353535</color>
+  </branding>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="6.0.0" date="2026-12-19">
+      <description>
+        <p>A new Gahshomar: yearly events on Persian dates, pinned dates, cultural occasions,
+          export to your calendar, a top-bar extension, a tray icon and text for bars.
+          It follows your desktop's own look, on phones and wide screens alike.</p>
+      </description>
+    </release>
+    <release version="5.0.2" date="2020-03-22"/>
+  </releases>
+</component>

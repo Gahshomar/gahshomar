@@ -1,0 +1,75 @@
+# Linux packages: the AUR package built and checked on Arch, and the Flatpak (both UIs on
+# the KDE runtime) built as Flathub would, then started. See TESTING.md.
+name: Linux packages
+
+on:
+  push:
+    branches: [master]
+    paths: &paths ['core/**', 'linux/**', 'kde/**', 'data/icons/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/linux-packages.yml']
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-packages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  aur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container: archlinux:latest
+    steps:
+      - name: Tools and libraries
+        run: >
+          pacman -Syu --noconfirm -q --needed base-devel git cargo clang gtk4 libadwaita fontconfig dbus namcap
+          qt6-base qt6-declarative qt6-svg kirigami kirigami-addons qqc2-desktop-style plasma-workspace
+      - uses: actions/checkout@v4
+      - name: Build the package from this commit
+        run: |
+          useradd -m builder
+          mkdir -p /build/src && cp -a . /build/src/ && rm -rf /build/src/.git
+          sed -e 's|^source=.*|source=()|' -e 's|^sha256sums=.*|sha256sums=()|' \
+              -e 's|^_src() .*|_src() { echo /build/src; }|' linux/packaging/aur/PKGBUILD > /build/PKGBUILD
+          chown -R builder /build
+          cd /build && su builder -c 'makepkg -f --noconfirm'
+      - name: Install and run
+        run: |
+          pacman -U --noconfirm /build/gahshomar-6*.pkg.tar.zst
+          namcap /build/gahshomar-6*.pkg.tar.zst || true
+          GAHSHOMAR_TODAY=2026-12-18 GAHSHOMAR_HOME=/tmp/h gahshomar panel | tee /tmp/p
+          test "$(cat /tmp/p)" = "27 Azar 1405"
+          for f in /usr/bin/gahshomar-gtk /usr/bin/gahshomar-kde /usr/share/applications/org.gahshomar.Gahshomar.desktop \
+                   /usr/share/dbus-1/services/org.gahshomar.Gahshomar.Service.service \
+                   /usr/share/gnome-shell/extensions/gahshomar@gahshomar.org/metadata.json \
+                   /usr/share/plasma/plasmoids/org.gahshomar.gahshomar.applet/metadata.json; do
+            test -e "$f" || { echo "missing $f"; exit 1; }
+          done
+          grep -q "Exec=/usr/bin/gahshomar service" /usr/share/dbus-1/services/org.gahshomar.Gahshomar.Service.service
+          desktop-file-validate /usr/share/applications/org.gahshomar.Gahshomar.desktop || true
+
+  flatpak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:kde-6.11
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v4
+      - name: Crates match Cargo.lock
+        run: python3 linux/packaging/flatpak/cargo_sources.py --check
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          bundle: gahshomar.flatpak
+          manifest-path: linux/packaging/flatpak/org.gahshomar.Gahshomar.json
+          cache-key: flatpak-builder-${{ github.sha }}
+          upload-artifact: true
+      - name: Install and run
+        run: |
+          flatpak install --user -y --noninteractive gahshomar.flatpak
+          GAHSHOMAR_TODAY=2026-12-18 flatpak run --command=gahshomar org.gahshomar.Gahshomar panel | tee /tmp/p
+          test "$(cat /tmp/p)" = "27 Azar 1405"
+          for b in gahshomar gahshomar-gtk gahshomar-kde; do flatpak run --command=sh org.gahshomar.Gahshomar -c "test -x /app/bin/$b"; done
+          flatpak run --command=sh org.gahshomar.Gahshomar -c "ldd /app/bin/gahshomar-gtk | grep -v 'not found' >/dev/null && ! ldd /app/bin/gahshomar-gtk | grep 'not found'"

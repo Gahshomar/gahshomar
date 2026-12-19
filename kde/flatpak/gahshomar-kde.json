@@ -1,0 +1,29 @@
+{
+    "name": "gahshomar-kde",
+    "buildsystem": "simple",
+    "build-options": {
+        "append-path": "/usr/lib/sdk/rust-stable/bin",
+        "env": {
+            "CARGO_HOME": "/run/build/gahshomar-kde/cargo"
+        }
+    },
+    "build-commands": [
+        "cd kde && cargo --offline build --release -p gahshomar-kde",
+        "install -Dm755 kde/target/release/gahshomar-kde /app/bin/gahshomar-kde"
+    ],
+    "sources": [
+        {
+            "type": "dir",
+            "path": "../..",
+            "skip": [
+                "kde/target",
+                "target",
+                "web/node_modules",
+                "android",
+                "ios",
+                "garmin"
+            ]
+        },
+        "cargo-sources.json"
+    ]
+}

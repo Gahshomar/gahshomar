@@ -1,7 +1,7 @@
 // Captures the web app pictures used on the website from a running build of the web app:
 //   node site/tools/capture-web.mjs [base URL, default http://localhost:4173/]
 // Writes PNGs to $CAPTURE (default /tmp/shots); site/tools/run.py web wtab wphone export frames them.
-// Same content every time: the clock is fixed, four sample events (never the Android sample "Radvin"),
+// Same content every time: the clock is fixed, four sample events (the public subset of the test samples),
 // and the device sizes the frames expect: laptop 1440x810, tablet 1280x800, phone 412x924.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
