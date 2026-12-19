@@ -138,6 +138,7 @@ struct EventEditor: View {
             }
             .onAppear {
                 if !isNew { title = model.fmt.title(original) }
+                yearText = model.fmt.digits(yearText) // Persian digits in the Persian UI
                 if isNew { titleFocused = true }
             }
         }

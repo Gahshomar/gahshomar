@@ -111,8 +111,8 @@ final class GahshomarUITests: XCTestCase {
 
             tap("day-2026-12-19") // Sara's birthday, so her row is first in the list
             tap("row-demo-sara")
-            if !el("deleteEvent").waitForExistence(timeout: 3) { snap("FAILED-editor-edit-\(tag)") }
-            XCTAssertTrue(el("deleteEvent").exists)
+            XCTAssertTrue(el("eventPreview").waitForExistence(timeout: 3))
+            XCTAssertEqual(el("eventYear").value as? String, lang == .fa ? "۱۳۷۱" : "1371")
             settle()
             snap("editor-edit-\(tag)")
             tap("cancel")
