@@ -36,7 +36,7 @@ for (const [u, lang, afghan, style, text] of GOLDEN.texts) {
 
 // Grids: every month of a few years has its days in order, starting on the week's first day.
 for (const cal of [C.PERSIAN, C.GREGORIAN]) {
-    for (const ws of ['saturday', 'monday', 'sunday']) {
+    for (const ws of ['saturday', 'sunday', 'monday']) {
         for (let m = 1; m <= 12; m++) {
             const y = cal === C.PERSIAN ? 1405 : 2026;
             const cells = C.monthGrid(cal, y, m, ws, 'en');

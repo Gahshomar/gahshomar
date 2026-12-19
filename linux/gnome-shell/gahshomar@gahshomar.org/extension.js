@@ -51,7 +51,7 @@ function readPrefs() {
                 p.lang = j.lang;
                 p.weekStart = j.lang === 'fa' ? 'saturday' : 'monday';
             }
-            if (['saturday', 'monday', 'sunday'].includes(j.weekStart))
+            if (['saturday', 'sunday', 'monday'].includes(j.weekStart))
                 p.weekStart = j.weekStart;
             if (j.monthNames === 'afghan' || j.monthNames === 'iranian')
                 p.monthNames = j.monthNames;
