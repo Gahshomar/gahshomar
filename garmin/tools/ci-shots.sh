@@ -48,9 +48,9 @@ run() {
   # monkeydo keeps running with the app, so it goes to the background.
   for _ in 1 2 3 4 5 6; do
     pkill -f "monkeydo|shell --transport" 2>/dev/null || true
-    monkeydo "$1" "$2" >/tmp/monkeydo.log 2>&1 &
+    monkeydo "$1" "$2" >"$outdir/$2-$3.log" 2>&1 &
     sleep 6
-    grep -q "Unable to connect" /tmp/monkeydo.log || return 0
+    grep -q "Unable to connect" "$outdir/$2-$3.log" || return 0
   done
   return 1
 }
@@ -64,13 +64,15 @@ printf 'project.manifest = shots-manifest.xml\nbase.sourcePath = source\nbase.ex
 trap 'kill $sim 2>/dev/null || true; rm -f "$here/shots-manifest.xml" "$here/shots.jungle"' EXIT
 
 for device in "$@"; do
+  # Every watch starts from a fresh install: no language or settings left by the previous one.
+  find /tmp -path "*com.garmin.connectiq*" \( -ipath "*APPS/DATA*" -o -ipath "*APPS/SETTINGS*" \) -type f -print -delete 2>/dev/null
   dir=$(mktemp -d)
   monkeyc -f "$here/monkey.jungle" -d "$device" -y "$key" -w -o "$dir/glance.prg" || continue
   monkeyc -f "$here/shots.jungle" -d "$device" -y "$key" -w -o "$dir/app.prg" || continue
-  run "$dir/glance.prg" "$device" || { echo "$device: simulator did not take the app"; continue; }
+  run "$dir/glance.prg" "$device" glance || { echo "$device: simulator did not take the app"; continue; }
   sleep 10
   shot "$device-en-0-glance"
-  run "$dir/app.prg" "$device" || continue
+  run "$dir/app.prg" "$device" app || continue
   sleep 8
   # A video of the whole walk-through, cropped to the simulator window.
   X=0 Y=0 WIDTH=1600 HEIGHT=1200
@@ -95,7 +97,8 @@ for device in "$@"; do
     press esc
     press up; press up
   done
-  run "$dir/glance.prg" "$device" && sleep 8 && shot "$device-fa-0-glance"
+  run "$dir/glance.prg" "$device" glance-fa && sleep 8 && shot "$device-fa-0-glance"
   kill -INT $rec 2>/dev/null; wait $rec 2>/dev/null
 done
+find /tmp -maxdepth 7 -ipath "*connectiq*" 2>/dev/null | head -80 > "$outdir/simulator-files.txt"
 ls "$outdir"

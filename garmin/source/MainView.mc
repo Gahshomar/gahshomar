@@ -12,6 +12,7 @@ class MainView extends WatchUi.View {
 
     function onUpdate(dc as Dc) as Void {
         Ui.clear(dc);
+        Sub.draw(dc);
         if (page == 0) {
             drawToday(dc);
         } else {
@@ -34,7 +35,7 @@ class MainView extends WatchUi.View {
         var hL = Txt.height(dc, Txt.L);
         var next = Store.upcoming(today, 1);
         var total = hS + hXL + hL + (next.size() > 0 ? hS * 3 / 2 : 0);
-        var y = (h - total) / 2;
+        var y = Sub.center(h, total);
         var cx = w / 2;
         dc.setColor(Ui.DIM, Graphics.COLOR_TRANSPARENT);
         Txt.draw(dc, cx, y, Txt.M, Words.weekday(today), Graphics.TEXT_JUSTIFY_CENTER);
@@ -69,6 +70,9 @@ class MainView extends WatchUi.View {
         var hM = Txt.height(dc, Txt.M);
         var rowH = hM + hS + hS / 2;
         var top = h / 12;
+        if (Sub.top() > top) {
+            top = Sub.top();
+        }
         dc.setColor(Ui.DIM, Graphics.COLOR_TRANSPARENT);
         Txt.draw(dc, w / 2, top, Txt.S, Words.get(:upcoming), Graphics.TEXT_JUSTIFY_CENTER);
         var y = top + hS + hS / 3;

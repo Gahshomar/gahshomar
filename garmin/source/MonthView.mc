@@ -71,6 +71,7 @@ class MonthView extends WatchUi.View {
 
     function onUpdate(dc as Dc) as Void {
         Ui.clear(dc);
+        Sub.draw(dc);
         var w = dc.getWidth();
         var h = dc.getHeight();
         var fa = Store.isFa();
@@ -83,12 +84,19 @@ class MonthView extends WatchUi.View {
         var rows = (lead + len + 6) / 7;
         var hT = Txt.height(dc, Txt.L);
         var hS = Txt.height(dc, Txt.S);
-        var hM = Txt.height(dc, Txt.M);
-        var cellH = hM + hS / 3;
         var gridW = w * 68 / 100;
         var cellW = gridW / 7;
+        // Day numbers in the medium size when two digits fit a cell and the
+        // month fits the screen, otherwise small (English system fonts run wide).
+        var day = Txt.M;
+        var cellH = Txt.height(dc, day) + hS / 3;
         var total = hT + hS + rows * cellH + hS * 2;
-        var y = (h - total) / 2;
+        if (Txt.width(dc, day, Txt.num(28)) > cellW * 4 / 5 || total > (h - Sub.top()) * 86 / 100) {
+            day = Txt.S;
+            cellH = Txt.height(dc, day) + hS / 3;
+            total = hT + hS + rows * cellH + hS * 2;
+        }
+        var y = Sub.center(h, total);
         var title = Words.monthName(cal, month) + " " + Txt.num(year);
         dc.setColor(Ui.FG, Graphics.COLOR_TRANSPARENT);
         Txt.draw(dc, w / 2, y, Txt.L, title, Graphics.TEXT_JUSTIFY_CENTER);
@@ -130,7 +138,7 @@ class MonthView extends WatchUi.View {
             } else {
                 dc.setColor(outside ? Ui.FAINT : Ui.FG, Graphics.COLOR_TRANSPARENT);
             }
-            Txt.draw(dc, cx, cy - 1, Txt.M, Txt.num(d[2]), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+            Txt.draw(dc, cx, cy - 1, day, Txt.num(d[2]), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
             if (!outside) {
                 for (var k = 0; k < items.size(); k++) {
                     if (items[k][0] == z) {

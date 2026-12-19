@@ -27,6 +27,7 @@ class MonthPicker extends WatchUi.View {
 
     function onUpdate(dc as Dc) as Void {
         Ui.clear(dc);
+        Sub.draw(dc);
         var w = dc.getWidth();
         var h = dc.getHeight();
         var fa = Store.isFa();
@@ -37,7 +38,7 @@ class MonthPicker extends WatchUi.View {
         var gridW = w * 76 / 100;
         var cellW = (gridW - gap * 2) / 3;
         var total = hL + gap * 2 + 4 * cellH + 3 * gap + gap * 2 + cellH;
-        var y = (h - total) / 2;
+        var y = Sub.center(h, total);
         // Year with chevrons: the one pointing back sits at the start side.
         var ys = Txt.num(year);
         var yw = Txt.width(dc, Txt.L, ys);
@@ -80,7 +81,12 @@ class MonthPicker extends WatchUi.View {
                 dc.drawRoundedRectangle(x - 3, cy2 - 3, cellW + 6, cellH + 6, cellH / 2 + 3);
             }
             dc.setColor(isNow ? Ui.BG : Ui.FG, Graphics.COLOR_TRANSPARENT);
-            var name = Txt.fit(dc, Txt.S, Words.monthName(month.cal, i + 1), cellW - 6);
+            var name = Words.monthName(month.cal, i + 1);
+            if (!Store.isFa() && Txt.width(dc, Txt.S, name) > cellW - 6) {
+                // Three letters, as Garmin's own month pickers do ("Sep", "Far").
+                name = name.substring(0, 3);
+            }
+            name = Txt.fit(dc, Txt.S, name, cellW - 6);
             Txt.draw(dc, x + cellW / 2, cy2 + cellH / 2, Txt.S, name, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
             cells.add([x, cy2, x + cellW, cy2 + cellH]);
         }

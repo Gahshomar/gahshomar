@@ -1,6 +1,7 @@
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
+import Toybox.WatchUi;
 
 //! Shared look: Garmin's own dark system style, white on black, no colours of our own.
 (:glance)
@@ -47,5 +48,56 @@ module Hints {
             dc.setColor(i == page ? Ui.FG : Ui.FAINT, Graphics.COLOR_TRANSPARENT);
             dc.fillCircle(x, y, dotR);
         }
+    }
+}
+
+//! Instinct-style sub-window: the round window in the top-right corner shows
+//! today's Persian day and month, and the app's screens start below it.
+module Sub {
+    //! [x, y, width, height] of the sub-window, or null on watches without one.
+    function box() as Array<Number>? {
+        if (!(WatchUi has :getSubscreen)) {
+            return null;
+        }
+        var r = WatchUi.getSubscreen();
+        return r == null ? null : [r.x, r.y, r.width, r.height] as Array<Number>;
+    }
+
+    //! Where content may start from the top.
+    function top() as Number {
+        var b = box();
+        return b == null ? 0 : b[1] + b[3] + 2;
+    }
+
+    //! The top y that centres a block of `total` pixels in the space left free.
+    function center(h as Number, total as Number) as Number {
+        var t = top();
+        var y = t + (h - t - total) / 2;
+        return y < t ? t : y;
+    }
+
+    function draw(dc as Dc) as Void {
+        var b = box();
+        if (b == null) {
+            return;
+        }
+        var p = Cal.toPersian(Cal.today());
+        if (p == null) {
+            return;
+        }
+        var cx = b[0] + b[2] / 2;
+        var cy = b[1] + b[3] / 2;
+        dc.setColor(Ui.FG, Ui.BG);
+        dc.fillCircle(cx, cy, b[2] / 2);
+        dc.setColor(Ui.BG, Graphics.COLOR_TRANSPARENT);
+        var month = Words.monthName(Cal.PERSIAN, p[1]);
+        if (!Store.isFa()) {
+            month = month.substring(0, 3).toUpper();
+        }
+        var hM = Txt.height(dc, Txt.M);
+        var hS = Txt.height(dc, Txt.S);
+        var y = cy - (hM + hS) / 2;
+        Txt.draw(dc, cx, y, Txt.M, Txt.num(p[2]), Graphics.TEXT_JUSTIFY_CENTER);
+        Txt.draw(dc, cx, y + hM, Txt.S, month, Graphics.TEXT_JUSTIFY_CENTER);
     }
 }

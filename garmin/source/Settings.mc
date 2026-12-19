@@ -79,16 +79,23 @@ class SettingsItem extends WatchUi.CustomMenuItem {
         var w = dc.getWidth();
         var h = dc.getHeight();
         var focus = isFocused();
+        var id = getId() as Symbol;
+        var label = Words.get(id);
+        // Room inside the round screen, at the side the text starts from.
+        var max = w * 66 / 100;
         var big = focus ? Txt.L : Txt.M;
+        if (focus && Txt.width(dc, big, label) > max) {
+            big = Txt.M;
+        }
+        label = Txt.fit(dc, big, label, max);
         var hb = Txt.height(dc, big);
         var hs = Txt.height(dc, Txt.S);
         var y = (h - hb - hs) / 2;
         var x = Store.isFa() ? w * 82 / 100 : w * 18 / 100;
-        var id = getId() as Symbol;
         dc.setColor(focus ? Ui.FG : Ui.DIM, Graphics.COLOR_TRANSPARENT);
-        Txt.draw(dc, x, y, big, Words.get(id), Txt.start());
+        Txt.draw(dc, x, y, big, label, Txt.start());
         dc.setColor(Ui.DIM, Graphics.COLOR_TRANSPARENT);
-        Txt.draw(dc, x, y + hb, Txt.S, Settings.value(id), Txt.start());
+        Txt.draw(dc, x, y + hb, Txt.S, Txt.fit(dc, Txt.S, Settings.value(id), max), Txt.start());
         dc.setColor(Ui.FAINT, Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(1);
         dc.drawLine(w / 8, h - 1, w * 7 / 8, h - 1);
