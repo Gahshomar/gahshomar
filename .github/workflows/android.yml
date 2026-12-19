@@ -102,8 +102,9 @@ jobs:
         run: ./gradlew --console=plain -PrustAbis=x86_64 :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease :wear:assembleRelease
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          # 36: Android 16, the first with AppFunctions (the assistant hooks are checked below).
-          api-level: 36
+          # AppFunctions came in Android 16, but its `cmd app_function` shell (used below to
+          # list and run the assistant functions) is missing from the API 36 image.
+          api-level: 37.0
           arch: x86_64
           target: google_apis
           disable-animations: true
