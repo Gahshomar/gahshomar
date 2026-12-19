@@ -118,10 +118,11 @@ fun PinnedList(s: AppState, table: Boolean, modifier: Modifier = Modifier) {
                         Icon(Icons.Filled.DragIndicator, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Column(Modifier.weight(if (table) 1.3f else 1f)) {
-                        Text(f.long(r.date, s.cal), style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+                        // Both dates always show in full: the point of pinning is to see them side by side.
+                        Text(f.long(r.date, s.cal), style = MaterialTheme.typography.bodyLarge)
                         Text(
                             f.wday(r.date) + " · " + f.long(r.date, s.cal.other()),
-                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         if (!table) {
                             val line = listOfNotNull(
@@ -169,7 +170,8 @@ private fun PinHeader(s: AppState) {
         Spacer(Modifier.width(48.dp))
         val st = MaterialTheme.typography.labelMedium
         val c = MaterialTheme.colorScheme.onSurfaceVariant
-        Text(f.calName(s.cal), Modifier.weight(1.3f), style = st, color = c)
+        // The date column holds both calendars' dates, so its header names both.
+        Text(f.calName(s.cal) + " · " + f.calName(s.cal.other()), Modifier.weight(1.3f), style = st, color = c)
         Text(f.t.events, Modifier.weight(1f), style = st, color = c)
         Text(f.t.fromPrevious, Modifier.weight(0.8f).padding(horizontal = 8.dp), style = st, color = c, textAlign = androidx.compose.ui.text.style.TextAlign.End)
         Spacer(Modifier.width(48.dp))
