@@ -160,9 +160,20 @@ struct MonthPage: View {
         .onAppear { if startWithMonths { showMonths = true } }
     }
 
+    /// The days fill whatever height is left between the title and the buttons, so the page fits
+    /// the smallest watch (40 mm) without running up under the clock.
     private func days(_ f: Fmt) -> some View {
         let g = model.grid
-        return Grid(horizontalSpacing: 0, verticalSpacing: 0) {
+        let rows = CGFloat(max(g.days.count / 7, 1))
+        return GeometryReader { geo in
+            let rowH = max(12, (geo.size.height - 12) / rows)
+            let dot = min(20, rowH - 1)
+            dayGrid(f, g, rowH: rowH, circle: dot)
+        }
+    }
+
+    private func dayGrid(_ f: Fmt, _ g: MonthGrid, rowH: CGFloat, circle: CGFloat) -> some View {
+        Grid(horizontalSpacing: 0, verticalSpacing: 0) {
             GridRow {
                 ForEach(Array(g.weekdays.enumerated()), id: \.offset) { _, w in
                     Text(f.weekdayName(w, short: true).prefix(1)).font(.system(size: 10, weight: .semibold))
@@ -174,16 +185,16 @@ struct MonthPage: View {
                     ForEach(g.days[(r * 7)..<(r * 7 + 7)], id: \.date) { d in
                         ZStack(alignment: .bottom) {
                             Text(f.num(Int(d.dayOfMonth)))
-                                .font(.system(size: 13, weight: d.isToday ? .bold : .regular))
+                                .font(.system(size: min(13, circle * 0.68), weight: d.isToday ? .bold : .regular))
                                 .foregroundStyle(d.isToday ? Color.white : d.inMonth ? Color.primary : Color.secondary.opacity(0.5))
-                                .frame(width: 20, height: 20)
+                                .frame(width: circle, height: circle)
                                 .background { if d.isToday { Circle().fill(Color.accentColor) } }
                                 .frame(maxHeight: .infinity, alignment: .top)
                             if d.inMonth && (d.hasEvents || d.hasOccasions) {
                                 Circle().fill(d.hasEvents ? Color.orange : Color.purple).frame(width: 3, height: 3)
                             }
                         }
-                        .frame(maxWidth: .infinity).frame(height: 21)
+                        .frame(maxWidth: .infinity).frame(height: rowH)
                     }
                 }
             }
@@ -201,7 +212,7 @@ struct MonthPage: View {
                         } label: {
                             Text(f.monthName(m.calendar, n)).font(.system(size: 12, weight: n == Int(m.month) ? .semibold : .regular))
                                 .lineLimit(1).minimumScaleFactor(0.6)
-                                .frame(maxWidth: .infinity).frame(height: 26)
+                                .frame(maxWidth: .infinity).frame(minHeight: 16, maxHeight: 26)
                                 .background(Capsule().fill(n == Int(m.month) ? Color.accentColor : Color.white.opacity(0.15)))
                         }
                         .buttonStyle(.plain)
