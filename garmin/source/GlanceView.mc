@@ -1,5 +1,7 @@
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.Math;
+import Toybox.System;
 import Toybox.WatchUi;
 
 //! The row in the glance list: the Persian date and the next event. The watch
@@ -16,8 +18,16 @@ class DateGlance extends WatchUi.GlanceView {
         var h = dc.getHeight();
         var today = Cal.today();
         var fa = Store.isFa();
-        var textX = fa ? w - 2 : 2;
-        var maxW = w - 4;
+        // Persian lines end at the right, where a round screen's edge cuts in
+        // above and below the middle of the row.
+        var inset = 2;
+        var screen = System.getDeviceSettings();
+        if (fa && screen.screenShape == System.SCREEN_SHAPE_ROUND) {
+            var r = screen.screenWidth / 2.0;
+            inset += (r - Math.sqrt(r * r - (h / 2.0) * (h / 2.0))).toNumber() + 4;
+        }
+        var textX = fa ? w - inset : 2;
+        var maxW = w - inset - 2;
         var just = Txt.start() | Graphics.TEXT_JUSTIFY_VCENTER;
         var next = Store.upcoming(today + 1, 1);
         var hS = Txt.height(dc, Txt.S);
