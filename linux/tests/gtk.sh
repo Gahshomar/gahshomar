@@ -28,10 +28,12 @@ export GSK_RENDERER=${GSK_RENDERER:-cairo} GTK_A11Y=${GTK_A11Y:-none} NO_AT_BRID
 export LANG=C.UTF-8 LC_ALL=C.UTF-8
 DISP=:${DISPLAY_NUM:-77}
 Xvfb "$DISP" -screen 0 1920x1200x24 -nolisten tcp >/dev/null 2>&1 & XPID=$!
-KEEP_PID=
-trap 'kill $XPID $KEEP_PID 2>/dev/null || true; rm -rf "$HOME_DIR"' EXIT
+KEEP_PID= CPID=
+trap 'kill $XPID $KEEP_PID $CPID 2>/dev/null || true; rm -rf "$HOME_DIR"' EXIT
 for _ in $(seq 50); do [ -e "/tmp/.X11-unix/X${DISP#:}" ] && break; sleep 0.1; done
 export DISPLAY=$DISP
+# A compositor, as every desktop has: without one, popovers' shadows are drawn black.
+if command -v xcompmgr >/dev/null; then xcompmgr >/dev/null 2>&1 & CPID=$!; sleep 0.3; fi
 FPID=
 if [ -n "$VIDEO" ]; then
   # No window manager here, so GTK places a resized window wherever it likes,
