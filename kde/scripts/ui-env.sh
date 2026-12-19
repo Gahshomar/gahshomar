@@ -10,7 +10,8 @@ home=$(mktemp -d)
 export HOME=$home XDG_CONFIG_HOME=$home/.config XDG_DATA_HOME=$home/.local/share XDG_STATE_HOME=$home/.local/state XDG_CACHE_HOME=$home/.cache
 export XDG_RUNTIME_DIR=$home/run; mkdir -p "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME"; chmod 700 "$XDG_RUNTIME_DIR"
 export GAHSHOMAR_TODAY=${GAHSHOMAR_TODAY:-2026-12-19}
-export QT_QPA_PLATFORMTHEME=kde QT_QUICK_CONTROLS_STYLE=org.kde.desktop XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6
+# No desktop portal: it only adds daemons that outlive the session.
+export QT_NO_XDG_DESKTOP_PORTAL=1 QT_QPA_PLATFORMTHEME=kde QT_QUICK_CONTROLS_STYLE=org.kde.desktop XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6
 export LANG=${LANG:-en_US.UTF-8}
 colors=/usr/share/color-schemes/Breeze$([ "$scheme" = dark ] && echo Dark || echo Light).colors
 pt=$([ "$size" = large ] && echo 14 || echo 10)
@@ -19,7 +20,9 @@ pt=$([ "$size" = large ] && echo 14 || echo 10)
 display=:$((90 + RANDOM % 100))
 Xvfb "$display" -screen 0 2000x1200x24 -nolisten tcp >/dev/null 2>&1 &
 xvfb=$!
-trap 'kill $xvfb 2>/dev/null || true; rm -rf "$home"' EXIT
+# D-Bus-activated helpers can still be writing into the throwaway home when the session
+# ends; a leftover temp dir must not fail the run.
+trap 'kill $xvfb 2>/dev/null || true; rm -rf "$home" 2>/dev/null || true' EXIT
 export DISPLAY=$display
 for _ in $(seq 50); do [ -e "/tmp/.X11-unix/X${display#:}" ] && break; sleep 0.1; done
 dbus-run-session -- "$@"
