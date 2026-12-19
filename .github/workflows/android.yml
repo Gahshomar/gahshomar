@@ -104,7 +104,10 @@ jobs:
         with:
           # AppFunctions came in Android 16, but its `cmd app_function` shell (used below to
           # list and run the assistant functions) is missing from the API 36 image.
-          api-level: 37.0
+          # The runner action installs platforms;android-<api-level>, which exists for 36 only,
+          # so the API 37 image is named on its own.
+          api-level: 36
+          system-image-api-level: 37.0
           arch: x86_64
           target: google_apis
           disable-animations: true
