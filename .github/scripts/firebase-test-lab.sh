@@ -7,7 +7,6 @@
 set -euo pipefail
 out=$1
 mkdir -p "$out"
-project=$(gcloud config get-value project 2> /dev/null)
 
 gcloud firebase test android models list --filter=form=PHYSICAL --format=json > "$out/models.json"
 devices=$(python3 - "$out/models.json" <<'EOF'
@@ -38,10 +37,14 @@ for lang in ${LANGS:-fa}; do
     --test android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk \
     --test-targets "class org.gahshomar.app.FlowsTest" \
     --environment-variables "lang=$lang" \
-    $devices --record-video --timeout 10m --results-dir "$dir/$lang" --format=json \
-    > "$out/results-$lang.json" || status=$?
-  bucket=$(gcloud storage ls --project "$project" | grep -m1 'test-lab' || true)
+    $devices --record-video --timeout 15m --results-dir "$dir/$lang" --format=json \
+    > "$out/results-$lang.json" 2> "$out/run-$lang.log" || status=$?
+  cat "$out/run-$lang.log" >&2
+  # The default results bucket lives in a Google-owned project, so it is not listed under ours:
+  # take its name from the "Raw results will be stored in your GCS bucket at [...]" line.
+  bucket=$(grep -oE 'storage/browser/test-lab-[a-z0-9-]+' "$out/run-$lang.log" | head -1 | sed 's#storage/browser/#gs://#')
   if [ -n "$bucket" ]; then
+    bucket="$bucket/"
     for v in $(gcloud storage ls "${bucket}$dir/$lang/**/video.mp4" 2> /dev/null); do
       name=$(echo "$v" | sed -E "s#.*/$lang/([^/]+)/.*#\1#")
       gcloud storage cp -q "$v" "$out/$name-$lang.mp4"
