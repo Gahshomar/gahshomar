@@ -37,6 +37,7 @@ record() {
   local rec=$!
   sleep 2
   adb shell am instrument -w -e lang "$lang" -e class "$cls" $runner | tee "$out/$name.txt"
+  adb logcat -d > "$out/$name-logcat.txt" || true
   sleep 2
   rm -f "$out/.recording"
   adb shell pkill -INT screenrecord || true
