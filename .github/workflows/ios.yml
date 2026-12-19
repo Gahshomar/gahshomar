@@ -101,12 +101,13 @@ jobs:
             xcrun simctl shutdown "$SIM" || true
           done
           exit $status
-      - name: UI tests on the small iPhone (iPhone SE, 667 pt tall)
+      - name: UI tests on the small iPhone (iPhone SE, 667 pt tall, oldest iOS on the runner)
         if: matrix.suite == 'layout' && (success() || failure())
         env:
           TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots/iphone-se
         run: |
-          SIM=$(ios/scripts/simulator.sh small)
+          SIM=$(ios/scripts/simulator.sh small-oldest)
+          xcrun simctl list devices | grep "$SIM"
           ios/scripts/record.sh start "$SIM" ios/videos/iphone-se-ui-tests.mp4
           trap 'ios/scripts/record.sh stop' EXIT
           xcodebuild test-without-building -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
@@ -140,6 +141,49 @@ jobs:
           xcodebuild test-without-building -project ios/Gahshomar.xcodeproj -scheme GahshomarWatch \
             -destination "platform=watchOS Simulator,id=$W" -derivedDataPath ios/DerivedData \
             -resultBundlePath ios/TestResults.xcresult
+          ios/scripts/record.sh stop
+          xcrun simctl shutdown "$W" || true
+      - name: Apple Watch UI test on the smallest watch (40 mm)
+        if: matrix.suite == 'watch' && (success() || failure())
+        run: |
+          W=$(ios/scripts/simulator.sh watch-small)
+          xcrun simctl list devices | grep "$W"
+          ios/scripts/record.sh start "$W" ios/videos/watch-40mm-ui-tests.mp4
+          trap 'ios/scripts/record.sh stop' EXIT
+          xcodebuild test-without-building -project ios/Gahshomar.xcodeproj -scheme GahshomarWatch \
+            -destination "platform=watchOS Simulator,id=$W" -derivedDataPath ios/DerivedData \
+            -resultBundlePath ios/WatchSmallResults.xcresult
+      - name: Website pictures (phone, widgets, iPad landscape)
+        if: matrix.suite == 'ui'
+        run: |
+          # gahshomar.org's picture names (site/tools/sources.json); site.yml frames them.
+          src=ios/screenshots; out=ios/website-shots; mkdir -p $out
+          while read -r name shot; do cp "$src/$shot.png" "$out/$name.png"; done <<'MAP'
+          iphone-fa main-fa-light
+          iphone-en main-en-dark
+          widgets-fa widgets-fa-light
+          widgets-en widgets-en-dark
+          ios-month-fa month-picker-fa-light
+          ios-export-fa export-fa-light
+          ios-yalda-en selected-yalda-en-dark
+          ios-year-en year-wheel-en-dark
+          ipad-en ipad-landscape-en-dark
+          MAP
+          # Landscape iPad screenshots come out turned on their side: turn them back.
+          sips -r 270 $out/ipad-en.png > /dev/null
+      - name: Website pictures (Apple Watch)
+        if: matrix.suite == 'watch'
+        run: |
+          mkdir -p ios/website-shots
+          for page in today month; do for lang in fa en; do
+            cp ios/screenshots/watch/watch-$page-$lang.png ios/website-shots/awatch-$page-$lang.png
+          done; done
+      - name: Upload website pictures
+        if: matrix.suite != 'layout'
+        uses: actions/upload-artifact@v4
+        with:
+          name: website-shots-${{ matrix.suite }}
+          path: ios/website-shots
       - name: Upload videos
         if: always()
         uses: actions/upload-artifact@v4
@@ -161,3 +205,15 @@ jobs:
           name: ios-test-results-${{ matrix.suite }}
           path: ios/TestResults.xcresult
           if-no-files-found: ignore
+
+  website-shots:
+    # One artifact, `website-shots`, with the phone, iPad and watch pictures for gahshomar.org.
+    needs: ios
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/upload-artifact/merge@v4
+        with:
+          name: website-shots
+          pattern: website-shots-*
+          delete-merged: true

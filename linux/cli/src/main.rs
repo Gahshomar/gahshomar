@@ -106,6 +106,12 @@ enum Cmd {
         #[arg(long)]
         settings: bool,
     },
+    /// Run the local MCP server on standard input and output, for AI assistants on this computer
+    Mcp {
+        /// Read the yearly events from this Gahshomar backup instead of the app's own events
+        #[arg(long)]
+        events: Option<std::path::PathBuf>,
+    },
     /// Run the D-Bus service (started on demand by D-Bus; not for direct use)
     Service,
     /// Show today's date in the system tray (KDE, Waybar, Xfce, LXQt, Cinnamon...)
@@ -132,6 +138,17 @@ fn main() {
     let code = match cli.cmd.unwrap_or(Cmd::Today) {
         Cmd::Service => service::run(),
         Cmd::Tray => tray::run(),
+        Cmd::Mcp { events } => {
+            // the app's events file is the server's default; month names follow the app's setting
+            let (prefs, _) = Store::new().load_prefs();
+            match gahshomar_mcp::serve_stdio(events, prefs.month_names) {
+                Ok(()) => 0,
+                Err(e) => {
+                    eprintln!("gahshomar mcp: {e}");
+                    1
+                }
+            }
+        }
         Cmd::Open { date, new, settings } => {
             let flags = [new.then_some("--new"), settings.then_some("--settings")];
             open(date.as_deref(), &flags.into_iter().flatten().collect::<Vec<_>>())
@@ -259,7 +276,7 @@ fn run(cmd: Cmd, ctx: &Ctx, lang: Option<Lang>, book: &gahshomar_core::EventBook
                 }
             }
         }
-        Cmd::Open { .. } | Cmd::Service | Cmd::Tray => unreachable!(),
+        Cmd::Open { .. } | Cmd::Service | Cmd::Tray | Cmd::Mcp { .. } => unreachable!(),
     }
 }
 

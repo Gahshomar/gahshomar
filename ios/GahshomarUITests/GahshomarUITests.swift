@@ -234,7 +234,7 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertTrue(el("monthButton").label.contains("Aban"))
         // The month control opens all twelve months as a grid.
         tap("monthButton")
-        for n in 1...12 { XCTAssertTrue(el("month-\(n)").waitForExistence(timeout: 2)) }
+        for n in 1...12 { XCTAssertTrue(el("month-\(n)").waitForExistence(timeout: 5)) }
         tap("month-1")
         XCTAssertTrue(el("monthButton").label.contains("Farvardin"))
         // Swipe in reading direction.
@@ -288,7 +288,7 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertTrue(title.waitForExistence(timeout: 3))
         // Saving without a title asks for one.
         tap("save")
-        XCTAssertTrue(app.staticTexts["Give the event a title."].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.staticTexts["Give the event a title."].waitForExistence(timeout: 5))
         title.tap()
         title.typeText("Sara’s birthday")
         tap("eventYear")
@@ -312,7 +312,7 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertTrue(summary.label.hasPrefix("3 events, 60 dates"))
         tap("exportEvent-demo-sara")
         let updated = expectation(for: NSPredicate(format: "label BEGINSWITH '2 events, 40 dates'"), evaluatedWith: summary)
-        wait(for: [updated], timeout: 3)
+        wait(for: [updated], timeout: 10) // slow runners take ~2 s per query
         XCTAssertTrue(el("shareIcs").isEnabled)
     }
 
