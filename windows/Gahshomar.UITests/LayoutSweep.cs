@@ -93,7 +93,7 @@ public class LayoutSweep
         // A button's own words fit inside it.
         foreach (var button in app.Window.FindAllDescendants(cf => cf.ByControlType(ControlType.Button)))
         {
-            if (button.IsOffscreen) continue;
+            if (button.Properties.IsOffscreen.ValueOrDefault) continue;
             var br = button.BoundingRectangle;
             foreach (var text in button.FindAllDescendants(cf => cf.ByControlType(ControlType.Text)))
             {

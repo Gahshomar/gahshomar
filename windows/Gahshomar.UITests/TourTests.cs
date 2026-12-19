@@ -43,7 +43,8 @@ public class TourTests
             if (titleText is not null) tip = Rectangle.Union(tip, titleText.BoundingRectangle);
             var gap = Gap(tip, target);
             var cover = Rectangle.Intersect(tip, target);
-            if (gap > 90) problems.Add($"step {i + 1}: tip {tip} is {gap}px away from {Targets[i]} {target}");
+            // Under 600 epx the tip sits at the window's edge and the spotlight marks the control.
+            if (width >= 600 && gap > 90) problems.Add($"step {i + 1}: tip {tip} is {gap}px away from {Targets[i]} {target}");
             if (cover.Width * cover.Height > target.Width * target.Height / 3)
                 problems.Add($"step {i + 1}: tip {tip} covers {Targets[i]} {target}");
             var win = app.Window.BoundingRectangle;

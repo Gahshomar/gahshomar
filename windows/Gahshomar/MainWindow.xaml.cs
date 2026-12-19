@@ -187,7 +187,20 @@ public sealed partial class MainWindow : Window
         if (tourIndex < 0) return;
         var step = TourSteps[tourIndex];
         var t = M.T;
-        Tour.Target = step == TourStep.Settings ? Nav.SettingsItem as FrameworkElement : CalendarView.TourTarget(step);
+        var target = step == TourStep.Settings ? Nav.SettingsItem as FrameworkElement : CalendarView.TourTarget(step);
+        // A narrow window has no room for a tip beside its control: the tip sits at the window's
+        // edge away from the control, and the spotlight shows which control it means.
+        if (Root.ActualWidth < 600 && target is not null && target.ActualWidth > 0)
+        {
+            var y = target.TransformToVisual(Root).TransformPoint(new Windows.Foundation.Point(0, target.ActualHeight / 2)).Y;
+            Tour.Target = null;
+            Tour.PreferredPlacement = y > Root.ActualHeight / 2 ? TeachingTipPlacementMode.Top : TeachingTipPlacementMode.Bottom;
+        }
+        else
+        {
+            Tour.Target = target;
+            Tour.PreferredPlacement = TeachingTipPlacementMode.Auto;
+        }
         Tour.Title = t.Tour[step].Title;
         Tour.Subtitle = t.Tour[step].Body;
         TourCount.Text = t.TourCount(M.Fmt.Num(tourIndex + 1), M.Fmt.Num(TourSteps.Length));
@@ -195,14 +208,14 @@ public sealed partial class MainWindow : Window
         Tour.CloseButtonContent = t.TourSkip;
         Tour.Tag = step.ToString();
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(Tour, t.Tour[step].Title);
-        PlaceSpotlight();
+        PlaceSpotlight(target);
         Tour.IsOpen = true;
     }
 
     /// <summary>Dims the window except the current step's control and rings it.</summary>
-    void PlaceSpotlight()
+    void PlaceSpotlight(FrameworkElement? target)
     {
-        if (tourIndex < 0 || Tour.Target is not FrameworkElement target || target.ActualWidth <= 0)
+        if (tourIndex < 0 || target is null || target.ActualWidth <= 0)
         {
             SpotlightLayer.Visibility = Visibility.Collapsed;
             return;

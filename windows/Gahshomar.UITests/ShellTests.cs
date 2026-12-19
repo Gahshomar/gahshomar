@@ -46,8 +46,14 @@ public class ShellTests
             icon = TrayButton(overflow!, name);
         }
         Assert.Contains(lang == "fa" ? "۱۴۰۵" : "1405", icon!.N());
+        // The icon where it sits, three times as big, then the corner with its flyout open.
+        Mouse.MoveTo(new Point(screen.Left + screen.Width / 2, screen.Top - 300));
+        App.Settle(600);
+        var place = overflow?.BoundingRectangle ?? Rectangle.Inflate(icon.BoundingRectangle, 60, 8);
+        Zoomed(Rectangle.Inflate(place, 8, 8), 3, Path.Combine(App.Shots, $"shell-tray-icon-{lang}.png"));
         icon.Click();
-        // Its flyout opens over the corner, above the icon.
+        // The flyout opens over the corner, above the icon; the pointer goes away from its tooltip.
+        Mouse.MoveTo(new Point(screen.Left + 200, screen.Top - 300));
         App.Settle(1200);
         var corner = new Rectangle(screen.Right - 560, screen.Top - 620, 560, 620 + screen.Height);
         Capture.Rectangle(corner).ToFile(Path.Combine(App.Shots, $"shell-tray-{lang}.png"));
