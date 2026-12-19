@@ -45,7 +45,8 @@ The reviewer:
 1. Reads `manifest.json` and `checks.txt`. Any failing check blocks the release.
 2. For every rule in `decisions.yml` whose `applies` covers a touched surface (or `all`),
    answers its `review` question by **looking** at the pictures and videos, not by reading
-   code or trusting the manifest. Videos are watched as frame sheets (one frame per second
+   code or trusting the manifest. A rule's `exceptions` say where it applies differently
+   (watches, for example); follow them. Videos are watched as frame sheets (one frame per second
    at least) and with the caption band read on each frame.
 3. Checks every sentence in `claims` against the artifacts. "Captioned" means the reviewer
    saw the captions; "same icon" means the reviewer saw the icon in place.
