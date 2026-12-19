@@ -109,14 +109,9 @@ struct TabletGrid: View {
         let g = model.grid, f = model.fmt
         let rows = g.days.count / 7
         VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                ForEach(Array(g.weekdays.enumerated()), id: \.offset) { _, w in
-                    Text(f.weekdayName(w, short: false))
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity)
-                }
-            }
+            WeekdayHeader(levels: [g.weekdays.map { f.weekdayName($0, short: false) },
+                                   g.weekdays.map { f.weekdayName($0, short: true) }],
+                          font: .caption.weight(.semibold))
             .padding(.bottom, 4)
             Divider()
             GeometryReader { geo in
@@ -153,6 +148,8 @@ struct TabletGrid: View {
         return VStack(alignment: .center, spacing: 3) {
             Text(f.num(Int(d.dayOfMonth)))
                 .font(.body.weight(d.isToday || selected ? .semibold : .regular))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
                 .foregroundStyle(d.isToday ? Color.white : selected ? Color(.systemBackground) : Color.primary)
                 .frame(width: 30, height: 30)
                 .background {
@@ -178,6 +175,7 @@ struct TabletGrid: View {
         .accessibilityLabel(f.long(d.date, model.month.calendar))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("day-\(d.date)")
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 }
 
@@ -206,9 +204,9 @@ struct PinnedTable: View {
                 Spacer(minLength: 0)
             } else {
                 GeometryReader { geo in
-                    // Narrow (under 640 points): the weekday and events go under the first date,
+                    // Narrow (under 760 points): the weekday and events go under the first date,
                     // so every column keeps room for a whole date.
-                    let wide = geo.size.width >= 640
+                    let wide = geo.size.width >= 760
                     List {
                         Section {
                             ForEach(rows) { r in
@@ -247,21 +245,19 @@ struct PinnedTable: View {
         }
         HStack(spacing: 8) {
             if wide {
-                Text(f.weekday(r.date)).frame(width: 90, alignment: .leading)
-                Text(f.long(r.date, first)).frame(maxWidth: .infinity, alignment: .leading)
+                Text(f.weekday(r.date)).lineLimit(1).minimumScaleFactor(0.7).frame(width: 90, alignment: .leading)
+                Text(f.long(r.date, first)).lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(f.long(r.date, first))
-                    HStack(spacing: 6) {
-                        Text(f.weekday(r.date))
-                        events
-                    }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    Text(f.weekday(r.date)).font(.caption).foregroundStyle(.secondary)
+                    if !r.items.isEmpty { events.font(.caption).foregroundStyle(.secondary) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Text(f.long(r.date, second)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+            Text(f.long(r.date, second)).foregroundStyle(.secondary)
+                .lineLimit(wide ? 1 : nil).minimumScaleFactor(wide ? 0.75 : 1)
+                .frame(maxWidth: .infinity, alignment: .leading)
             if wide {
                 events.font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
             }

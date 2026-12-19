@@ -63,6 +63,15 @@ final class GahshomarUITests: XCTestCase {
         }
     }
 
+    /// Closes a popover by tapping outside it, and waits until the element in it is gone.
+    func closePopover(_ id: String) {
+        for _ in 0..<3 where el(id).exists {
+            let dismiss = app.otherElements["PopoverDismissRegion"]
+            if dismiss.exists { dismiss.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap() }
+            _ = el(id).waitForNonExistence(timeout: 2)
+        }
+    }
+
     func settle() { _ = app.wait(for: .runningForeground, timeout: 1); usleep(400_000) }
 
     // MARK: screens for the visual review
@@ -95,7 +104,7 @@ final class GahshomarUITests: XCTestCase {
             app.pickerWheels.firstMatch.adjust(toPickerWheelValue: lang == .fa ? "۱۴۰۷" : "2028")
             settle()
             XCTAssertTrue(el("yearButton").label.contains(lang == .fa ? "۱۴۰۷" : "2028"))
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).tap() // close the popover
+            closePopover("yearWheel")
             tap("today")
 
             tap("pinned")

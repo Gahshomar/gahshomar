@@ -18,7 +18,7 @@ struct QuickControls: View {
                 monthsOpen = true
             } label: {
                 HStack(spacing: 4) {
-                    Text(f.monthName(m.calendar, Int(m.month)))
+                    Text(f.monthName(m.calendar, Int(m.month))).lineLimit(1).fixedSize()
                     Image(systemName: "chevron.down").font(.caption.weight(.bold))
                 }
                 .font(.headline)
@@ -38,7 +38,7 @@ struct QuickControls: View {
                 yearOpen = true
             } label: {
                 HStack(spacing: 4) {
-                    Text(f.digits(String(m.year)))
+                    Text(f.digits(String(m.year))).lineLimit(1).fixedSize()
                     Image(systemName: "chevron.down").font(.caption.weight(.bold))
                 }
                 .font(.headline)
@@ -81,6 +81,9 @@ struct QuickControls: View {
             .accessibilityIdentifier("nextMonth")
         }
         .padding(.top, withToday ? 0 : 4)
+        // Like Calendar's own month view, the controls and grid stop growing at the largest
+        // standard text size; the lists below keep growing with the accessibility sizes.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .tourTip(.month, tour, t)
     }
 }
@@ -157,10 +160,11 @@ struct MonthGridView: View {
         let g = model.grid, f = model.fmt
         let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
         VStack(spacing: 2) {
-            WeekdayHeader(names: g.weekdays.map { f.weekdayName($0, short: true) })
+            WeekdayHeader(levels: [g.weekdays.map { f.weekdayName($0, short: true) }])
             LazyVGrid(columns: columns, spacing: 2) {
                 ForEach(g.days, id: \.date) { d in
                     DayCell(day: d, selected: d.date == model.selected, text: f.num(Int(d.dayOfMonth)))
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                         .onTapGesture { withAnimation(.snappy(duration: 0.2)) { model.select(d.date) } }
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(f.long(d.date, g.month.calendar))
@@ -193,6 +197,8 @@ struct DayCell: View {
             Text(text)
                 .font(.title3.weight(day.isToday || selected ? .semibold : .regular))
                 .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
                 .foregroundStyle(foreground)
                 .frame(width: 38, height: 38)
                 .background {
@@ -221,17 +227,19 @@ struct DayCell: View {
     }
 }
 
-/// The weekday names over the grid: the short names when all seven fit in equal columns (as at
-/// large text sizes on a small iPhone they do not), otherwise one letter each (ش ی د … / M T W …).
+/// The weekday names over a grid: the first set of names (full, then short) for which all seven
+/// fit in equal columns, otherwise one letter each (ش ی د … / M T W …).
 struct WeekdayHeader: View {
-    let names: [String]
+    let levels: [[String]]
+    var font: Font = .caption2.weight(.semibold)
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            row(names)
-            row(names.map { String($0.prefix(1)) })
+            ForEach(Array(levels.enumerated()), id: \.offset) { _, names in row(names) }
+            row((levels.last ?? []).map { String($0.prefix(1)) })
         }
-        .font(.caption2.weight(.semibold))
+        .font(font)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .foregroundStyle(.secondary)
         .accessibilityElement(children: .combine)
     }

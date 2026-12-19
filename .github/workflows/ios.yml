@@ -92,6 +92,9 @@ jobs:
             -destination "platform=iOS Simulator,id=$SMALL" -destination "platform=iOS Simulator,id=$PAD" \
             -derivedDataPath ios/DerivedData -only-testing:GahshomarUITests/GahshomarUITests/testLayouts \
             -resultBundlePath ios/TestResults.xcresult
+      - name: Layout problems found
+        if: matrix.suite == 'layout' && failure()
+        run: cat ios/screenshots/layout/problems.txt || true
       - name: Apple Watch app (build, screenshots)
         if: matrix.suite == 'watch'
         run: |
@@ -119,7 +122,7 @@ jobs:
           path: ios/screenshots
           if-no-files-found: ignore
       - name: Upload test results
-        if: failure()
+        if: failure() && matrix.suite == 'ui'
         uses: actions/upload-artifact@v4
         with:
           name: ios-test-results-${{ matrix.suite }}

@@ -65,9 +65,9 @@ extension GahshomarUITests {
             : [("2026-12-18", ["27 Azar 1405", "December 18, 2026"]), ("2027-03-21", ["1 Farvardin 1406", "March 21, 2027"])]
         for (date, texts) in want {
             let row = el("pin-\(date)")
-            guard row.exists else { XCTFail("\(tag): pinned \(date) not shown"); continue }
+            guard row.exists else { report("\(tag): pinned \(date) not shown"); continue }
             for text in texts where !row.label.contains(text) {
-                XCTFail("\(tag): pinned \(date) does not show \(text) (\(row.label))")
+                report("\(tag): pinned \(date) does not show \(text) (\(row.label))")
             }
         }
     }
@@ -116,7 +116,18 @@ extension GahshomarUITests {
             }
         }
         if !problems.isEmpty {
-            XCTFail("\(name): \(problems.count) layout problems\n" + problems.prefix(12).joined(separator: "\n"))
+            report("\(name): \(problems.count) layout problems\n" + problems.prefix(12).joined(separator: "\n"))
         }
+    }
+
+    /// Fails, and adds the message to problems.txt next to the screenshots, so CI can print every
+    /// problem (with two simulators side by side, xcodebuild's log only names the failing test).
+    func report(_ message: String) {
+        XCTFail(message)
+        guard let dir = ProcessInfo.processInfo.environment["SCREENSHOT_DIR"], !dir.isEmpty else { return }
+        let url = URL(fileURLWithPath: dir).appendingPathComponent("problems.txt")
+        let line = Data(("[\(UIDevice.current.name)] " + message + "\n\n").utf8)
+        if let h = try? FileHandle(forWritingTo: url) { h.seekToEndOfFile(); h.write(line); try? h.close() }
+        else { try? line.write(to: url) }
     }
 }

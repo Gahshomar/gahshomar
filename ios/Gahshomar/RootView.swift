@@ -154,6 +154,7 @@ struct CalendarSwitch: View {
             Text(t.gregorian).tag(CalendarKind.gregorian)
         }
         .pickerStyle(.segmented)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .frame(width: width)
         .accessibilityIdentifier("calendarSwitch")
     }

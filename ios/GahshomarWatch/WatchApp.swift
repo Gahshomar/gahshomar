@@ -116,6 +116,19 @@ struct MonthPage: View {
     var body: some View {
         let f = model.fmt, m = model.month
         VStack(spacing: 4) {
+            // The title sits in the page, not the toolbar: next to the clock a month name runs into the time.
+            Button {
+                withAnimation { showMonths.toggle() }
+            } label: {
+                HStack(spacing: 3) {
+                    Text(showMonths ? f.num(Int(m.year)) : f.monthTitle(m)).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
+                    Image(systemName: showMonths ? "chevron.up" : "chevron.down").font(.caption2.weight(.bold))
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(Color.accentColor)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("monthButton")
             if showMonths { months(f, m) } else { days(f) }
             HStack {
                 Button(model.t.today) { withAnimation { model.goToday(); showMonths = false } }
@@ -125,21 +138,6 @@ struct MonthPage: View {
                     withAnimation { model.setCalendar(model.cal == .persian ? .gregorian : .persian) }
                 }
                 .buttonStyle(.bordered).controlSize(.small)
-            }
-        }
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button {
-                    withAnimation { showMonths.toggle() }
-                } label: {
-                    HStack(spacing: 3) {
-                        Text(showMonths ? f.num(Int(m.year)) : f.monthTitle(m)).lineLimit(1).minimumScaleFactor(0.7)
-                        Image(systemName: showMonths ? "chevron.up" : "chevron.down").font(.caption2.weight(.bold))
-                    }
-                    .foregroundStyle(Color.accentColor)
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("monthButton")
             }
         }
         .focusable()
@@ -178,7 +176,7 @@ struct MonthPage: View {
                                 Circle().fill(d.hasEvents ? Color.orange : Color.purple).frame(width: 3, height: 3)
                             }
                         }
-                        .frame(maxWidth: .infinity).frame(height: 23)
+                        .frame(maxWidth: .infinity).frame(height: 21)
                     }
                 }
             }
@@ -196,7 +194,7 @@ struct MonthPage: View {
                         } label: {
                             Text(f.monthName(m.calendar, n)).font(.system(size: 12, weight: n == Int(m.month) ? .semibold : .regular))
                                 .lineLimit(1).minimumScaleFactor(0.6)
-                                .frame(maxWidth: .infinity).frame(height: 30)
+                                .frame(maxWidth: .infinity).frame(height: 26)
                                 .background(Capsule().fill(n == Int(m.month) ? Color.accentColor : Color.white.opacity(0.15)))
                         }
                         .buttonStyle(.plain)

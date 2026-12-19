@@ -42,39 +42,58 @@ struct DayList: View {
         }
     }
 
+    /// The selected date, the other calendar's date and Pin on one line; when they do not fit (large
+    /// text, narrow windows) Pin moves under the dates and the dates wrap instead of being cut.
     private func header(_ t: Strings, _ f: Fmt, _ sel: String, _ cal: CalendarKind) -> some View {
-        HStack(alignment: .center, spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(f.weekday(sel) + f.sep + f.long(sel, cal))
-                    .font(.headline)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .foregroundStyle(.primary)
-                    .accessibilityIdentifier("selectedDay")
-                    .tourTip(.day, tour, t)
-                Button {
-                    withAnimation { model.setCalendar(cal.other) }
-                } label: {
-                    Text(f.calName(cal.other) + f.sep + f.long(sel, cal.other))
-                        .font(.subheadline)
-                }
-                .buttonStyle(.borderless)
-                .accessibilityIdentifier("otherDate")
-                .tourTip(.other, tour, t)
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: 8) {
+                dates(t, f, sel, cal, oneLine: true)
+                Spacer(minLength: 4)
+                pin(t)
             }
-            Spacer(minLength: 4)
-            Button {
-                model.togglePin()
-            } label: {
-                Label(model.isPinned ? t.unpin : t.pin, systemImage: model.isPinned ? "pin.slash" : "pin")
-                    .font(.subheadline.weight(.semibold))
+            VStack(alignment: .leading, spacing: 6) {
+                dates(t, f, sel, cal, oneLine: false)
+                pin(t)
             }
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.capsule)
-            .controlSize(.small)
-            .accessibilityIdentifier("pinButton")
-            .tourTip(.pin, tour, t)
         }
+    }
+
+    private func dates(_ t: Strings, _ f: Fmt, _ sel: String, _ cal: CalendarKind, oneLine: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(f.weekday(sel) + f.sep + f.long(sel, cal))
+                .font(.headline)
+                .lineLimit(oneLine ? 1 : nil)
+                .fixedSize(horizontal: false, vertical: !oneLine)
+                .foregroundStyle(.primary)
+                .accessibilityIdentifier("selectedDay")
+                .tourTip(.day, tour, t)
+            Button {
+                withAnimation { model.setCalendar(cal.other) }
+            } label: {
+                Text(f.calName(cal.other) + f.sep + f.long(sel, cal.other))
+                    .font(.subheadline)
+                    .lineLimit(oneLine ? 1 : nil)
+                    .multilineTextAlignment(.leading)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityIdentifier("otherDate")
+            .tourTip(.other, tour, t)
+        }
+    }
+
+    private func pin(_ t: Strings) -> some View {
+        Button {
+            model.togglePin()
+        } label: {
+            Label(model.isPinned ? t.unpin : t.pin, systemImage: model.isPinned ? "pin.slash" : "pin")
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
+        .controlSize(.small)
+        .accessibilityIdentifier("pinButton")
+        .tourTip(.pin, tour, t)
     }
 }
 
