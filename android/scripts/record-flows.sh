@@ -81,6 +81,11 @@ elif [ "$kind" = device ]; then
   adb install -r app/build/outputs/apk/debug/app-debug.apk > /dev/null
   adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk > /dev/null
   adb shell settings put system accelerometer_rotation 0
+  # A fresh emulator is still settling (launcher, first-boot jobs) and can kill the first test
+  # process: open the app once and let it all calm down before recording.
+  adb shell am start -W -n $pkg/org.gahshomar.app.MainActivity > /dev/null || true
+  sleep 15
+  adb shell am force-stop $pkg
   status=0
   for posture in ${3:-portrait}; do
     case $posture in
@@ -99,6 +104,7 @@ elif [ "$kind" = device ]; then
       lang=${pass%-large}
       [ "$pass" = fa-large ] && adb shell settings put system font_scale 1.3
       record "$posture-$pass" "$lang" org.gahshomar.app.FlowsTest "$rec" || status=1
+      adb logcat -d > "$out/$posture-$pass-logcat.txt" || true
       adb shell settings put system font_scale 1.0
     done
   done
