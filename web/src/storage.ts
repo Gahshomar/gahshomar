@@ -5,8 +5,11 @@ import { detectLang, LANGS } from './i18n';
 import type { Lang } from './core';
 
 // `side`: the width of the side column on wide screens, in CSS pixels (the user can drag it).
-export interface Prefs { lang: Lang; cal: Cal; occasions: boolean; week: number; names: MonthNames; side: number }
+// `month`, `side3`: the widths of the month and the side column when the window is wide enough for three panes.
+export interface Prefs { lang: Lang; cal: Cal; occasions: boolean; week: number; names: MonthNames; side: number; month: number; side3: number }
 export const SIDE = { min: 300, max: 720, def: 420 };
+export const MONTH3 = { min: 420, max: 900, def: 500 };
+export const SIDE3 = { min: 300, max: 720, def: 340 };
 
 const KEY = 'gahshomar.webapp.v1';
 
@@ -15,7 +18,7 @@ const KEY = 'gahshomar.webapp.v1';
 export function defaultPrefs(tags: readonly string[]): Prefs {
   const { lang, afghan } = detectLang(tags);
   const l = LANGS.find((x) => x.code === lang)!;
-  return { lang, cal: l.main, occasions: true, week: l.week, names: afghan ? 'afghan' : 'iranian', side: SIDE.def };
+  return { lang, cal: l.main, occasions: true, week: l.week, names: afghan ? 'afghan' : 'iranian', side: SIDE.def, month: MONTH3.def, side3: SIDE3.def };
 }
 
 function browserLangs(): readonly string[] {
@@ -50,6 +53,8 @@ export function loadSaved(today: string): { prefs: Prefs; book: EventBook; first
     if (sp.names === 'afghan' || sp.names === 'iranian') prefs.names = sp.names;
     if (typeof sp.occasions === 'boolean') prefs.occasions = sp.occasions;
     if (typeof sp.side === 'number' && sp.side >= SIDE.min && sp.side <= SIDE.max) prefs.side = Math.round(sp.side);
+    if (typeof sp.side3 === 'number' && sp.side3 >= SIDE3.min && sp.side3 <= SIDE3.max) prefs.side3 = Math.round(sp.side3);
+    if (typeof sp.month === 'number' && sp.month >= MONTH3.min && sp.month <= MONTH3.max) prefs.month = Math.round(sp.month);
   } catch { /* keep defaults */ }
   return { prefs, book, first: !raw };
 }

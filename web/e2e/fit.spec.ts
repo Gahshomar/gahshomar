@@ -7,10 +7,10 @@ import { expect, test, type Page } from '@playwright/test';
 
 const TODAY = new Date('2026-12-18T10:00:00');
 const KEY = 'gahshomar.webapp.v1';
-const WIDTHS = Array.from({ length: 33 }, (_, i) => 320 + i * 40); // 320 … 1600
+const WIDTHS = [...Array.from({ length: 33 }, (_, i) => 320 + i * 40), 1360, 1366, 1440, 1536, 1680, 1920]; // 320 … 1600, the 3-pane edge, common laptops, 1920
 
 // Groups of controls that sit side by side; within each, no two may overlap.
-const ROWS = ['.ctrl', '.topRow', '.navRow', '.navEnd', '#mNav', '#arrows', '.sideTop', '.lead', '.acts', '#tabs', '#pins .ph', '.alt'];
+const ROWS = ['.ctrl', '.topRow', '.navRow', '.navEnd', '#mNav', '#arrows', '.sideTop', '.lead', '.acts', '#tabs', '#pins .ph', '.alt', 'main'];
 
 async function problems(page: Page, cals: string[]) {
   return page.evaluate(([rows, cals]) => {

@@ -89,7 +89,19 @@ val BOARD_MIN = 840.dp
 @Composable
 fun GahshomarApp(s: AppState) {
     val snack = remember { SnackbarHostState() }
-    LaunchedEffect(s.message) { s.message?.let { snack.showSnackbar(it); s.message = null } }
+    // One-shot: the message is taken before it shows, so a rotation, language or theme change
+    // (which recreates the screen) does not show it again.
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.snapshotFlow { s.message }.collect { m ->
+            if (m != null) {
+                s.message = null
+                snack.showSnackbar(m)
+            }
+        }
+    }
+    // Settings hides the snackbar host, which pauses a showing message's timer: drop it there,
+    // or it comes back every time Settings closes.
+    LaunchedEffect(s.settings) { if (s.settings) snack.currentSnackbarData?.dismiss() }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // The board needs room for a month column of MAIN_MIN and a side column of SIDE_MIN:
         // portrait tablets and foldables below that get the phone layout, never a squashed board.
@@ -174,8 +186,11 @@ private fun Phone(s: AppState, snack: SnackbarHostState) {
         },
         floatingActionButton = {
             if (s.tab == Tab.Calendar) {
+                // Short phones: it folds to its icon once the list moves, so it covers less.
+                val tall = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 700
                 ExtendedFloatingActionButton(
-                    onClick = { s.newEvent() }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text(f.t.newEvent) },
+                    onClick = { s.newEvent() }, icon = { Icon(Icons.Filled.Add, f.t.newEvent) }, text = { Text(f.t.newEvent) },
+                    expanded = tall || !listState.canScrollBackward,
                     modifier = Modifier.tourTarget(s, TourStep.New),
                 )
             }

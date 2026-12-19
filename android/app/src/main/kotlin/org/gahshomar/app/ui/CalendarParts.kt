@@ -100,14 +100,27 @@ fun dotColor(k: ItemKind) = Color(itemColor(k))
 @Composable
 fun CalendarSwitch(s: AppState, modifier: Modifier = Modifier) {
     val f = s.fmt
-    SingleChoiceSegmentedButtonRow(modifier.tourTarget(s, TourStep.Calendar)) {
+    // When the row is narrow for the text size, the check mark goes so "Gregorian" fits whole.
+    val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+    val roomy = maxWidth.value / scale >= 250f
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().tourTarget(s, TourStep.Calendar)) {
         listOf(CalendarKind.PERSIAN, CalendarKind.GREGORIAN).forEachIndexed { i, c ->
             SegmentedButton(
                 selected = s.cal == c,
                 onClick = { s.setCalendar(c) },
                 shape = SegmentedButtonDefaults.itemShape(i, 2),
-            ) { Text(f.calName(c), maxLines = 1) }
+                icon = { if (roomy) SegmentedButtonDefaults.Icon(s.cal == c) },
+                contentPadding = if (roomy) SegmentedButtonDefaults.ContentPadding else androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp),
+            ) {
+                // Large text on a small phone: the label steps down a little rather than being cut.
+                Text(
+                    f.calName(c), maxLines = 1, softWrap = false,
+                    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = MaterialTheme.typography.labelLarge.fontSize),
+                )
+            }
         }
+    }
     }
 }
 
@@ -377,7 +390,8 @@ fun ItemRow(s: AppState, it: Item, compact: Boolean = false) {
         Column(Modifier.weight(1f)) {
             Text(f.itemTitle(it, book), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (sub.isNotEmpty()) {
-                Text(sub, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                // Both dates, always in full: it wraps rather than cuts.
+                Text(sub, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Spacer(Modifier.width(12.dp))

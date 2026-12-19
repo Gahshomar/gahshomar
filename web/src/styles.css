@@ -27,15 +27,23 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 main.wide{display:grid;grid-template-columns:minmax(0,1fr) 0 min(var(--side-w,420px),calc(100vw - 460px));height:100vh;height:100dvh}
 main.wide #left{overflow-y:auto;display:flex;flex-direction:column;background:var(--bg)}
 main.wide #conv{overflow-y:auto;background:var(--side);padding:8px 16px 16px;display:flex;flex-direction:column;gap:8px}
-#sideHandle{position:relative;z-index:2;width:0;border-inline-start:1px solid var(--sep);cursor:col-resize;touch-action:none}
-#sideHandle::before{content:"";position:absolute;inset-block:0;inset-inline-start:-6px;width:11px}
-#sideHandle:hover,#sideHandle:focus-visible,body.resizing #sideHandle{border-inline-start:3px solid var(--acc);outline:0}
+/* Very wide windows: three panes, the month | the pinned dates | the selected day, with a line to drag between each. */
+main.wide.three{grid-template-columns:var(--month-w,500px) 0 minmax(0,1fr) 0 var(--side-w,420px)}
+main.three #mid{overflow-y:auto;background:var(--bg)}
+main.three .ctrl #calSeg{flex:1 0 100%}main.three .ctrl #calSeg button{flex:1}
+main.three #pins{padding-top:8px}
+#pins.pane .ph{min-height:40px;justify-content:flex-end}
+#pins h2.big{font-size:32px;font-weight:700;line-height:1.15;margin:0 0 8px}
+.handle{position:relative;z-index:2;width:0;border-inline-start:1px solid var(--sep);cursor:col-resize;touch-action:none}
+.handle::before{content:"";position:absolute;inset-block:0;inset-inline-start:-6px;width:11px}
+.handle:hover,.handle:focus-visible,body.resizing .handle:hover{border-inline-start:3px solid var(--acc);outline:0}
 body.resizing,body.resizing *{cursor:col-resize!important;user-select:none}
 
 /* The quick controls: Persian | Gregorian, month, year, previous and next month, Today. */
 .ctrl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 16px}
 .navEnd{display:flex;align-items:center;gap:8px;flex:1 0 auto;justify-content:flex-end}
 #mNav,#arrows{display:flex;align-items:center;gap:8px;flex:none}
+body.tourArrows #arrows #todayBtn{opacity:.25}
 #calSeg{display:flex;background:var(--fill);border-radius:9px;padding:2px;gap:0;flex:none}
 #calSeg button{height:32px;padding:0 14px;border-radius:7px;font-weight:500;font-size:14px;white-space:nowrap}
 #calSeg button[aria-pressed=true]{background:var(--segOn);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.15),0 0 0 .5px rgba(0,0,0,.04)}
@@ -56,7 +64,7 @@ body.resizing,body.resizing *{cursor:col-resize!important;user-select:none}
 .day.sel .n{background:var(--selBg);color:var(--selFg);font-weight:600}.day.sel.today .n{background:var(--acc);color:#fff}
 main.wide #grid{border-top:1px solid var(--grid)}
 main.wide .wd{padding-bottom:4px}
-main.wide .day{height:clamp(64px,calc((100vh - 300px) / 6.5),104px);border-bottom:1px solid var(--grid);border-inline-start:1px solid var(--grid);padding:6px 4px 4px;gap:3px;font-size:15px}
+main.wide .day{height:clamp(52px,calc((100vh - 300px) / 7.7),84px);border-bottom:1px solid var(--grid);border-inline-start:1px solid var(--grid);padding:6px 4px 4px;gap:3px;font-size:15px}
 main.wide .day:nth-child(7n+1){border-inline-start:0}
 main.wide .day .n{width:26px;height:26px;border-radius:13px}
 main.wide .day:hover{background:var(--fill)}main.wide .day.sel{background:var(--selCell)}
@@ -78,7 +86,8 @@ td{padding:9px 12px;border-bottom:.5px solid var(--sep)}tr:last-child td{border-
 td.f{font-weight:500}td.o{color:var(--dim)}td.d{color:var(--fg)}td.p{color:var(--dim)}td.a{text-align:end;width:1%}
 td.a .ib{color:var(--rm);width:36px;height:36px}td.a .ib:hover{background:none;color:var(--red)}
 #pins th .both{display:none}#pins.plist th .both{display:inline}
-tbody tr[data-go]{cursor:grab}td.g{width:1%;color:var(--gray);padding-inline-end:0;touch-action:none;cursor:grab}tbody tr{position:relative}
+/* a row is picked up, not its text selected (and no callout on a long press) */
+tbody tr[data-go]{cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}td.g{width:1%;color:var(--gray);padding-inline-end:0;touch-action:none;cursor:grab}tbody tr{position:relative}
 tr.shift{transition:transform .18s cubic-bezier(.2,.7,.3,1)}tr.lift{z-index:3;box-shadow:0 10px 28px rgba(0,0,0,.22),0 0 0 .5px var(--sep);border-radius:10px;transition:box-shadow .15s}tr.lift td{background:var(--card2)!important;border-bottom-color:transparent}tr.lift.settle{transition:transform .17s cubic-bezier(.2,.7,.3,1),box-shadow .17s;box-shadow:none}
 body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}tbody tr[data-go]:hover td{background:var(--selCell)}
 .count{font-size:12px;font-weight:600;padding:1px 7px;border-radius:9px;background:var(--fill)}
