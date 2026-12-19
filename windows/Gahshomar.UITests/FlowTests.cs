@@ -74,7 +74,11 @@ public class FlowTests
             var file = Path.Combine(app.DataDir, "gahshomar.ics");
             var name = save!.FindFirstDescendant(cf => cf.ByAutomationId("1001").And(cf.ByControlType(FlaUI.Core.Definitions.ControlType.Edit)))?.AsTextBox();
             Assert.NotNull(name);
-            name!.Text = file;
+            // Typed, not set through the value pattern: the dialog ignored a set value and saved
+            // under its proposed name in Downloads.
+            name!.Focus();
+            Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
+            Keyboard.Type(file);
             App.Settle();
             Keyboard.Type(VirtualKeyShort.ENTER);
             App.Settle(1500);
