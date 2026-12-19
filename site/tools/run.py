@@ -9,6 +9,11 @@ def S(k):
         im=Image.open(CAP+k+'.png').convert('RGB'); im.save(SH+k+'.webp','WEBP',quality=86,method=5); return im
     return Image.open(SH+k+'.webp').convert('RGB')
 P=S
+# Pictures that other listings read straight from the repository as PNG (Flathub metainfo): kept as
+# PNG next to the webp, unframed.
+for k in ['linux-desktop-en','linux-phone-fa']:
+    if os.path.exists(CAP+k+'.png'):
+        Image.open(CAP+k+'.png').save(SH+k+'.png',optimize=False); S(k)
 def SB(im,h=96):
     # room for the phone's status bar and camera above the web page
     out=Image.new('RGB',im.size,im.getpixel((4,4))); out.paste(im.crop((0,0,im.width,im.height-h)),(0,h)); return out
@@ -23,7 +28,7 @@ for L in ['fa','en']:
     if want('wtab'): save(android('pixel_tablet',P(f'wtab-{L}'),1300),f'wtab-{L}')
     if want('wphone'): save(android('pixel_9',SB(P(f'wphone-{L}')),560),f'wphone-{L}')
     if want('export'): save(android('pixel_9',SB(P(f'export-{L}')),560),f'export-{L}')
-    if want('and-phone'): save(android('pixel_9',SB(S(f'and-phone-{L}'),50),560),f'and-phone-{L}')
+    if want('and-phone'): save(android('pixel_9',SB(S(f'and-phone-{L}'),140),560),f'and-phone-{L}')
     if want('fold'): save(android('pixel_10_pro_fold/default',S(f'fold-open-{L}'),1100),f'fold-open-{L}')
     if want('tablet'): save(android('pixel_tablet',S(f'tablet-{L}'),1300),f'tablet-{L}')
     for k in ['wear','wear-month']:
@@ -37,6 +42,7 @@ for L in ['fa','en']:
     if want('garmin') and os.path.isdir(GM):
         for k,f in [('garmin','fenix847mm-%s-1-today'),('garmin-coming','fenix847mm-%s-2-coming'),('garmin-month','fenix847mm-%s-3-month'),('garmin-months','fenix847mm-%s-4-picker'),('garmin-fr965','fr965-%s-1-today')]:
             save(garmin(GM+(f%L)+'.png',480),f'{k}-{L}')
+    if want('mac-bar'): S(f'mac-bar-{L}')  # a whole Mac screen: shown as it is, no frame
     if want('mac'): save(macbook(S(f'mac-{L}'),1400),f'mac-{L}')
     for k in ['win','gnome','kde']:
         if want(k): save(pixelbook(S(f'{k}-{L}'),1400,wall=True),f'{k}-{L}')

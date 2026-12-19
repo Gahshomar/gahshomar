@@ -30,27 +30,8 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35], qualifiers = PHONE)
 @OptIn(ExperimentalGlanceRemoteViewsApi::class)
 class WidgetScreenshots {
-    private fun texts(v: android.view.View): List<String> =
-        if (v is android.view.ViewGroup) (0 until v.childCount).flatMap { texts(v.getChildAt(it)) }
-        else listOfNotNull((v as? android.widget.TextView)?.text?.toString())
-
-    private fun shot(name: String, lang: Lang, w: GlanceAppWidget, size: DpSize): List<String> {
-        clock = { TODAY }
-        testState(lang)
-        val ctx = ApplicationProvider.getApplicationContext<Context>()
-        val rv = runBlocking { w.compose(ctx, size = size) }
-        val activity = Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
-        val frame = FrameLayout(activity)
-        val d = activity.resources.displayMetrics.density
-        val pad = (16 * d).toInt()
-        frame.setPadding(pad, pad, pad, pad)
-        frame.setBackgroundColor(0xFF7C8DA6.toInt())
-        val v = rv.apply(activity, frame)
-        frame.addView(v, FrameLayout.LayoutParams((size.width.value * d).toInt(), (size.height.value * d).toInt()))
-        activity.setContentView(frame, FrameLayout.LayoutParams((size.width.value * d).toInt() + 2 * pad, (size.height.value * d).toInt() + 2 * pad))
-        frame.captureRoboImage("build/screenshots/$name.png")
-        return texts(frame)
-    }
+    private fun shot(name: String, lang: Lang, w: GlanceAppWidget, size: DpSize) =
+        renderWidget("build/screenshots/$name.png", lang, w, size)
 
     @Test fun todayFa() { shot("widget-today-fa", Lang.FA, TodayWidget(), DpSize(170.dp, 170.dp)) }
     @Test fun todayEn() { shot("widget-today-en", Lang.EN, TodayWidget(), DpSize(170.dp, 170.dp)) }
@@ -71,4 +52,28 @@ class WidgetScreenshots {
         val t = shot("widget-month-tall-en", Lang.EN, MonthWidget(), DpSize(360.dp, 500.dp))
         org.junit.Assert.assertTrue(t.toString(), t.any { it.startsWith("30") && !it.contains(" ") })
     }
+}
+
+private fun texts(v: android.view.View): List<String> =
+    if (v is android.view.ViewGroup) (0 until v.childCount).flatMap { texts(v.getChildAt(it)) }
+    else listOfNotNull((v as? android.widget.TextView)?.text?.toString())
+
+/** Renders a widget from its real RemoteViews on a wallpaper-like frame into [path]; returns its texts. */
+@OptIn(ExperimentalGlanceRemoteViewsApi::class)
+fun renderWidget(path: String, lang: Lang, w: GlanceAppWidget, size: DpSize, events: String = SAMPLES): List<String> {
+    clock = { TODAY }
+    testState(lang, events)
+    val ctx = ApplicationProvider.getApplicationContext<Context>()
+    val rv = runBlocking { w.compose(ctx, size = size) }
+    val activity = Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
+    val frame = FrameLayout(activity)
+    val d = activity.resources.displayMetrics.density
+    val pad = (16 * d).toInt()
+    frame.setPadding(pad, pad, pad, pad)
+    frame.setBackgroundColor(0xFF7C8DA6.toInt())
+    val v = rv.apply(activity, frame)
+    frame.addView(v, FrameLayout.LayoutParams((size.width.value * d).toInt(), (size.height.value * d).toInt()))
+    activity.setContentView(frame, FrameLayout.LayoutParams((size.width.value * d).toInt() + 2 * pad, (size.height.value * d).toInt() + 2 * pad))
+    frame.captureRoboImage(path)
+    return texts(frame)
 }

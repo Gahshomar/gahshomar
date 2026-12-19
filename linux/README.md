@@ -1,0 +1,77 @@
+# Gahshomar on Linux
+
+- `gahshomar-gtk`: the app (GTK 4 and libadwaita). `gahshomar open` starts the
+  right app for the desktop (the Plasma app on KDE).
+- `gahshomar`: the command line, the panel text for bars, the tray icon and the
+  D-Bus service that the GNOME Shell extension and the Plasma applet read.
+- `gnome-shell/`: the GNOME top-bar extension. It works on its own (date, month,
+  occasions); with the app installed it also shows your events.
+
+Panels show the Persian date only; the Gregorian date, the month and what is
+coming up are in the tooltip or menu. Everything follows the app's settings
+(language, month names, panel style); `--lang` and `--style` override them.
+
+## Tray icon (KDE, Xfce, LXQt, Cinnamon, MATE, Budgie, Waybar, GNOME with AppIndicator)
+
+```sh
+gahshomar tray
+```
+
+The icon is today's Persian day on a calendar page; the menu shows both dates and
+what is coming up. To start it with the desktop, copy
+`gahshomar-tray.desktop` from the package into `~/.config/autostart/` (it starts
+by itself on Xfce, LXQt, Cinnamon, MATE and Budgie; KDE has the Gahshomar widget
+instead), or run
+`gahshomar tray &` from your session's startup file.
+
+## Bars
+
+`gahshomar panel` prints the date once. `--watch` keeps running and prints again
+only when the date changes (midnight, waking from sleep, a time-zone change), so
+the bar costs nothing in between.
+
+**Waybar** (Omarchy and others), in `~/.config/waybar/config.jsonc`:
+
+```jsonc
+"custom/gahshomar": {
+  "exec": "gahshomar panel --format waybar --watch",
+  "return-type": "json",
+  "on-click": "gahshomar open"
+}
+```
+
+and add `"custom/gahshomar"` to `modules-center` (or left or right). The tooltip
+shows the month and what is coming up. Waybar's `tray` module also shows
+`gahshomar tray`.
+
+**Xfce**: add a *Generic Monitor* to the panel with the command
+`gahshomar panel --format genmon` and a period of 60 seconds. Clicking it opens the app.
+
+**Polybar**:
+
+```ini
+[module/gahshomar]
+type = custom/script
+exec = gahshomar panel --watch
+tail = true
+click-left = gahshomar open
+```
+
+**i3blocks**:
+
+```ini
+[gahshomar]
+command=gahshomar panel --format i3blocks
+interval=60
+```
+
+**i3status-rust, swaybar, dwm, LXQt Custom Command, eww...**: any bar that runs a
+command can use `gahshomar panel` (once) or `gahshomar panel --watch` (a line per day).
+
+Styles: `--style date` (27 Azar 1405, the default), `weekday` (Friday 27 Azar 1405),
+`short` (27 Azar), `numeric` (1405/09/27). In Persian the digits are Persian.
+
+## Other commands
+
+`gahshomar` (today in both calendars), `gahshomar month`, `gahshomar upcoming`,
+`gahshomar convert 1405-09-27`, `gahshomar export > events.ics`. See `gahshomar --help`.

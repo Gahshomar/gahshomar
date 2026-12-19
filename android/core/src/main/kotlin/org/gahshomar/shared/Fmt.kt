@@ -29,6 +29,8 @@ fun CalendarKind.other() = if (this == CalendarKind.PERSIAN) CalendarKind.GREGOR
 class Fmt(val lang: Lang, val names: MonthNames) {
     val t: Strings = strings(lang)
     val rtl get() = lang == Lang.FA
+    /** Between parts of a line. Persian uses "، ": a middle dot reads like the Persian zero. */
+    val sep get() = if (lang == Lang.FA) "، " else " · "
 
     fun num(n: Int) = formatNumber(n.toLong(), lang)
     fun long(iso: String, cal: CalendarKind) = formatDate(iso, cal, DateStyle.LONG, lang, names)

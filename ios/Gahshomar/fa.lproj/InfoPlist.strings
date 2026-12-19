@@ -1,1 +1,3 @@
 "CFBundleDisplayName" = "گاه‌شمار";
+"NSBluetoothAlwaysUsageDescription" = "گاه‌شمار رویدادهای شما را به برنامهٔ گاه‌شمار روی ساعت گارمین می‌فرستد.";
+"NSBluetoothPeripheralUsageDescription" = "گاه‌شمار رویدادهای شما را به برنامهٔ گاه‌شمار روی ساعت گارمین می‌فرستد.";

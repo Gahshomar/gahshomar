@@ -8,8 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.service.quicksettings.TileService
 import androidx.glance.appwidget.updateAll
-import com.google.android.gms.wearable.PutDataMapRequest
-import com.google.android.gms.wearable.Wearable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -59,23 +57,9 @@ object Surfaces {
         syncWatch(ctx)
     }
 
-    /** Sends the events and preferences to a paired watch: Wear OS (Data Layer) and Garmin
-     *  (Connect IQ). Without the watch or its phone companion this does nothing. */
-    fun syncWatch(context: Context) {
-        val store = Store.get(context)
-        val p = store.prefs
-        runCatching {
-            val req = PutDataMapRequest.create(WATCH_PATH).apply {
-                dataMap.putString("events", store.book.toJson())
-                dataMap.putString("lang", p.lang.name)
-                dataMap.putString("names", p.names.name)
-                dataMap.putString("week", p.week.name)
-                dataMap.putBoolean("occasions", p.occasions)
-            }.asPutDataRequest().setUrgent()
-            Wearable.getDataClient(context).putDataItem(req)
-        }
-        GarminSync.send(context)
-    }
+    /** Sends the events and preferences to a paired watch (see [WatchSync]: the Play build
+     *  reaches Wear OS and Garmin watches; the F-Droid build has no watch apps). */
+    fun syncWatch(context: Context) = WatchSync.send(context)
 
     /** The launcher's "today" shortcut: today's Persian date as its label, the day number on its icon. */
     fun updateTodayShortcut(context: Context) {
@@ -112,8 +96,6 @@ object Surfaces {
         )
         am.set(AlarmManager.RTC, at, pi)
     }
-
-    const val WATCH_PATH = "/gahshomar/state"
 }
 
 /** Midnight, a time-zone change or a clock change: the date may be different now. */

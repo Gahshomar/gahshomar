@@ -27,6 +27,8 @@ listed |= {s.rsplit('-', 2)[0] for g in src.values() for s in g['shots'] if s.en
 for u in sorted(used - listed):
     problems.append(f'{u}: shown on the website but not in sources.json')
 for g in src.values():
+    if 'workflow' in g and not g.get('commit'):
+        continue  # an app whose CI has not delivered its first pictures yet
     for s in g['shots']:
         # framed pictures are in shots/f/, small "card" pictures are shown unframed from shots/
         if not any(os.path.exists(os.path.join(ROOT, 'site', 'shots', d, s + '.webp')) for d in ('f', '.')):
@@ -34,7 +36,7 @@ for g in src.values():
 
 # 2. app pictures vs app code
 for name, g in src.items():
-    if 'paths' not in g:
+    if 'paths' not in g or not g.get('commit'):
         continue
     newer = git('log', '--format=%h %s', f"{g['commit']}..HEAD", '--', *g['paths'])
     if newer:

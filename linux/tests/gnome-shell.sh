@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# The top-bar extension in a real, headless GNOME Shell:
+#   linux/tests/gnome-shell.sh OUT_DIR [path/to/gahshomar]
+# Without the app (dates and occasions only), then with the app's D-Bus service
+# running on the same bus (events), in English and Persian. Each step is checked
+# through the shell's Eval and photographed; the pictures are also joined into a
+# short film (OUT_DIR/gnome-shell.webm). Run inside dbus-run-session.
+set -euo pipefail
+# The shell needs a system bus too; a bare container has none.
+if [ ! -S /run/dbus/system_bus_socket ] && [ "$(id -u)" = 0 ]; then
+  mkdir -p /run/dbus && dbus-daemon --system --fork
+  # No logind in a container: without this folder the shell uses its stand-in.
+  rm -rf /run/systemd/seats
+fi
+OUT=$(realpath -m "${1:?output dir}")
+CLI=${2:-}
+HERE=$(cd "$(dirname "$0")" && pwd)
+EXT_SRC="$HERE/../gnome-shell/gahshomar@gahshomar.org"
+mkdir -p "$OUT"
+# A fresh home and session bus, so the settings below reach the shell.
+if [ -z "${GS_TEST_INNER:-}" ]; then
+  export HOME=$(mktemp -d) XDG_RUNTIME_DIR=$(mktemp -d) GS_TEST_INNER=1
+  chmod 700 "$XDG_RUNTIME_DIR"
+  exec dbus-run-session -- "$0" "$OUT" "$CLI"
+fi
+export GAHSHOMAR_TODAY=${GAHSHOMAR_TODAY:-2026-12-18}
+export GAHSHOMAR_HOME="$HOME/gahshomar"
+mkdir -p "$GAHSHOMAR_HOME" "$HOME/.local/share/gnome-shell/extensions"
+cp -r "$EXT_SRC" "$HOME/.local/share/gnome-shell/extensions/"
+echo '{"lang":"en"}' > "$GAHSHOMAR_HOME/prefs.json"
+gsettings set org.gnome.shell enabled-extensions "['gahshomar@gahshomar.org']"
+gsettings set org.gnome.shell disable-user-extensions false
+gsettings set org.gnome.shell welcome-dialog-last-shown-version '999'
+# The shell's own clock shows a fixed time, so pictures do not change between runs.
+gnome-shell --headless --unsafe-mode --virtual-monitor 1280x800 --wayland-display gs-test > "$OUT/shell.log" 2>&1 & SHELL_PID=$!
+SVC_PID=
+trap 'kill $SHELL_PID $SVC_PID 2>/dev/null || true' EXIT
+
+ev() { # Eval JS in the shell; prints the result, fails when the JS throws.
+  local r
+  r=$(gdbus call --session -d org.gnome.Shell -o /org/gnome/Shell -m org.gnome.Shell.Eval "$1")
+  case "$r" in "(true,"*) python3 -c 'import ast,sys; print(ast.literal_eval(sys.argv[1][len("(true,"):-1].strip()))' "$r" ;;
+    *) echo "Eval failed: $r" >&2; return 1 ;; esac
+}
+for _ in $(seq 100); do ev 'Main.layoutManager._startingUp === false' 2>/dev/null | grep -q true && break; sleep 0.3; done
+ev 'Main.overview.hide(); "ok"' >/dev/null
+sleep 1
+FAILS=0
+N=0
+check() { # check NAME JS-EXPECTING-"true"
+  if [ "$(ev "$2" 2>&1)" != "true" ]; then echo "FAIL $1: $(ev "$2" 2>&1)"; FAILS=$((FAILS+1)); else echo "ok: $1"; fi
+}
+shot() {
+  N=$((N+1)); local f; f=$(printf '%s/%02d-%s.png' "$OUT" "$N" "$1")
+  sleep 0.6
+  gdbus call --session -d org.gnome.Shell.Screenshot -o /org/gnome/Shell/Screenshot -m org.gnome.Shell.Screenshot.Screenshot false false "$f" >/dev/null
+  echo "picture: $f"
+}
+X='Main.panel.statusArea["gahshomar@gahshomar.org"]'
+check "extension is on" "Main.extensionManager.lookup('gahshomar@gahshomar.org')?.state === 1"
+check "top bar shows the Persian date" "$X._label.text === '27 Azar 1405'"
+ev "$X.menu.open(); 'ok'" >/dev/null
+check "menu opens on today's Persian month" "$X._title.text === 'Friday 27 Azar 1405' && $X._monthBtn.label.startsWith('Azar')"
+check "Yalda is coming up (no app)" "$X._comingBox.get_children().some(r => r.get_children()[1].text === 'Yalda night')"
+check "app items hidden without the app" "[$X._appSep, ...$X._appItems].every(i => !i.visible)"
+shot en-alone
+ev "$X._monthBtn.emit('clicked', 1); 'ok'" >/dev/null
+check "month button shows 12 months" "$X._grid.get_n_children() === 12"
+shot en-months
+ev "$X._grid.get_children().find(b => b.label === 'Farvardin').emit('clicked', 1); 'ok'" >/dev/null
+check "picking a month shows it" "$X._monthBtn.label.startsWith('Farvardin') && $X._y === 1405"
+shot en-farvardin
+ev "$X._calButtons[1].emit('clicked', 1); 'ok'" >/dev/null
+check "Gregorian switch" "$X._cal === 'gregorian'"
+ev "$X._todayBtn.emit('clicked', 1); 'ok'" >/dev/null
+check "Today goes back" "$X._m === 12 && $X._y === 2026"
+shot en-gregorian
+ev "$X._nextBtn.emit('clicked', 1); 'ok'" >/dev/null
+check "next month" "$X._m === 1 && $X._y === 2027"
+ev "$X._yearBtn.emit('clicked', 1); for (let i = 0; i < 20; i++) $X._nextBtn.emit('clicked', 1); 'ok'" >/dev/null
+check "years past the tables cannot be picked" "$X._grid.get_children().every(b => !b.reactive)"
+ev "$X._grid.get_children()[0].emit('clicked', 1); 'ok'" >/dev/null
+check "picking one changes nothing" "$X._y === 2027 && $X._mode === 'years'"
+ev "$X._yearBtn.emit('clicked', 1); 'ok'" >/dev/null
+check "back to the month" "$X._mode === 'days' && $X._grid.get_n_children() > 30"
+ev "$X.menu.close(); 'ok'" >/dev/null
+
+# Persian, through the app's settings file.
+echo '{"lang":"fa","panelStyle":"weekday"}' > "$GAHSHOMAR_HOME/prefs.json"
+sleep 1.5
+check "settings change follows (fa, weekday style)" "$X._label.text === 'جمعه ۲۷ آذر ۱۴۰۵'"
+ev "$X.menu.open(); 'ok'" >/dev/null
+check "Persian menu is right to left" "$X._box.get_text_direction() === 2"
+shot fa-alone
+ev "$X._monthBtn.emit('clicked', 1); 'ok'" >/dev/null
+shot fa-months
+ev "$X.menu.close(); 'ok'" >/dev/null
+
+# With the app: its service brings the user's events.
+if [ -n "$CLI" ]; then
+  cat > "$GAHSHOMAR_HOME/events.json" <<'JSON'
+{"app":"gahshomar","v":2,"events":[{"id":"sara","title":"تولد سارا","cal":"persian","m":9,"d":28,"y":1371,"alarm":1,"note":""},
+{"id":"baba","title":"سالگرد پدربزرگ","cal":"persian","m":10,"d":30,"alarm":1,"note":""}]}
+JSON
+  "$CLI" service & SVC_PID=$!
+  for _ in $(seq 50); do gdbus introspect --session -d org.gahshomar.Gahshomar.Service -o /org/gahshomar/Gahshomar/Service >/dev/null 2>&1 && break; sleep 0.1; done
+  ev "$X.menu.open(); 'ok'" >/dev/null
+  sleep 1
+  check "events from the app" "$X._comingBox.get_children()[0].get_children()[1].text === 'تولد سارا'"
+  check "event dot on 28 Azar" "$X._serviceDays?.['2026-12-19']?.events === 1"
+  shot fa-with-app
+  ev "$X.menu.close(); 'ok'" >/dev/null
+  echo '{"lang":"en"}' > "$GAHSHOMAR_HOME/prefs.json"
+  sleep 1.5
+  ev "$X.menu.open(); 'ok'" >/dev/null
+  sleep 1
+  shot en-with-app
+  ev "$X.menu.close(); 'ok'" >/dev/null
+fi
+check "extension had no errors" "Main.extensionManager.lookup('gahshomar@gahshomar.org').error === ''"
+if grep -iE "gahshomar.*(error|exception)|JS ERROR" "$OUT/shell.log" \
+   || grep -A4 -E "Gjs-(WARNING|CRITICAL)" "$OUT/shell.log" | grep -q "gahshomar@gahshomar.org"; then echo "FAIL: errors in the shell log"; FAILS=$((FAILS+1)); fi
+# A short film of the pictures, 2 s each.
+if command -v ffmpeg >/dev/null; then
+  ffmpeg -loglevel error -y -framerate 0.5 -pattern_type glob -i "$OUT/[0-9]*.png" -vf "scale=1280:-2,format=yuv420p" \
+    -c:v libvpx-vp9 -b:v 0 -crf 36 -r 15 "$OUT/gnome-shell.webm" || true
+fi
+echo "$FAILS problem(s)"
+[ "$FAILS" = 0 ]
