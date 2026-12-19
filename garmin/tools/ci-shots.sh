@@ -55,11 +55,22 @@ run() {
   return 1
 }
 
+# The simulator shows a widget only as its glance and does not open it from
+# there, so the walk-through uses a copy built as a device app, which opens
+# straight into its first screen. Same code, only the manifest's type differs.
+sed 's/type="widget"/type="watch-app"/' "$here/manifest.xml" > "$here/shots-manifest.xml"
+printf 'project.manifest = shots-manifest.xml\nbase.sourcePath = source\n' > "$here/shots.jungle"
+trap 'kill $sim 2>/dev/null || true; rm -f "$here/shots-manifest.xml" "$here/shots.jungle"' EXIT
+
 for device in "$@"; do
-  prg=$(mktemp -d)/app.prg
-  monkeyc -f "$here/monkey.jungle" -d "$device" -y "$key" -w -o "$prg" || continue
-  run "$prg" "$device" || { echo "$device: simulator did not take the app"; continue; }
+  dir=$(mktemp -d)
+  monkeyc -f "$here/monkey.jungle" -d "$device" -y "$key" -w -o "$dir/glance.prg" || continue
+  monkeyc -f "$here/shots.jungle" -d "$device" -y "$key" -w -o "$dir/app.prg" || continue
+  run "$dir/glance.prg" "$device" || { echo "$device: simulator did not take the app"; continue; }
   sleep 10
+  shot "$device-en-0-glance"
+  run "$dir/app.prg" "$device" || continue
+  sleep 8
   # A video of the whole walk-through, cropped to the simulator window.
   X=0 Y=0 WIDTH=1600 HEIGHT=1200
   w=$(win)
@@ -67,9 +78,6 @@ for device in "$@"; do
   ffmpeg -loglevel error -y -f x11grab -framerate 15 -video_size "$((WIDTH / 2 * 2))x$((HEIGHT / 2 * 2))" \
     -i "$DISPLAY+$X,$Y" -c:v libx264 -pix_fmt yuv420p -preset veryfast "$outdir/$device.mp4" &
   rec=$!
-  # Watches with glances start the app in its glance; Start opens the app.
-  shot "$device-en-0-glance"
-  press enter
   for lang in en fa; do
     shot "$device-$lang-1-today"
     press down;   shot "$device-$lang-2-coming"
@@ -86,8 +94,7 @@ for device in "$@"; do
     press esc
     press up; press up
   done
-  press esc
-  shot "$device-fa-0-glance"
+  run "$dir/glance.prg" "$device" && sleep 8 && shot "$device-fa-0-glance"
   kill -INT $rec 2>/dev/null; wait $rec 2>/dev/null
 done
 ls "$outdir"
