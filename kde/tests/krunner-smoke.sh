@@ -40,4 +40,9 @@ check en 1405/1/1 "Saturday March 21, 2026" "1 Farvardin 1405 · 273 days earlie
 call Run 2026-12-21 '' >/dev/null
 for _ in $(seq 50); do pgrep -f "gahshomar-kde 2026-12-21" >/dev/null && break; sleep 0.1; done
 pgrep -f "gahshomar-kde 2026-12-21" >/dev/null && echo "ok: Run opens the app on the day"
+# ...in a window: the runner draws off screen, the app must not inherit that.
+if tr '\0' '\n' < "/proc/$(pgrep -f "gahshomar-kde 2026-12-21" | head -1)/environ" | grep -q '^QT_QPA_PLATFORM=offscreen'; then
+    echo "FAIL: the app started from KRunner runs off screen"; pkill -f "gahshomar-kde 2026-12-21"; exit 1
+fi
+echo "ok: the app started from KRunner gets the session's display"
 pkill -f "gahshomar-kde 2026-12-21"
