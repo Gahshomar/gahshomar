@@ -63,6 +63,8 @@ public sealed class App : IDisposable
             if (extra?.Contains("--tray") == true) Find("TrayDate", 20);
             else
             {
+                // Top left, so tall windows are not cut by the taskbar in pictures.
+                if (Window.Patterns.Transform.IsSupported) Window.Patterns.Transform.Pattern.Move(0, 0);
                 Window.SetForeground();
                 Find("TodayButton", 20);
             }

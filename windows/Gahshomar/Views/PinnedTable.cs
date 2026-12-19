@@ -90,7 +90,7 @@ public sealed class PinnedTable : UserControl
 
     // column sets: grip, weekday, first date, second date, events, from previous, remove
     ColumnDefinition[] Columns() => wide
-        ? [Px(32), Px(104), Star(1.1, 150), Star(1, 140), Star(1, 100), Px(124), Px(40)]
+        ? [Px(32), Px(104), Star(1.1, 150), Star(1, 140), Star(1.2, 110), Px(116), Px(40)]
         : [Px(32), Star(1, 140), Px(108), Px(40)];
 
     static ColumnDefinition Px(double w) => new() { Width = new GridLength(w) };
@@ -170,9 +170,14 @@ public sealed class PinnedTable : UserControl
             Cell(secondDate, 3).TextTrimming = TextTrimming.None;
             if (dot is not null)
             {
-                var ev = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+                // A grid, not a stack: the name gets the column's width and ends in "…" when longer.
+                var ev = new Grid { ColumnSpacing = 6, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+                ev.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                ev.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 ev.Children.Add(new Ellipse { Width = 7, Height = 7, Fill = dot });
-                ev.Children.Add(new TextBlock { Text = events, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 });
+                var name = new TextBlock { Text = events, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 };
+                Grid.SetColumn(name, 1);
+                ev.Children.Add(name);
                 ToolTipService.SetToolTip(ev, events);
                 Grid.SetColumn(ev, 4);
                 g.Children.Add(ev);
@@ -186,9 +191,13 @@ public sealed class PinnedTable : UserControl
             stack.Children.Add(new TextBlock { Text = secondDate + f.Sep + r.Weekday, TextWrapping = TextWrapping.WrapWholeWords, Style = (Style)res["CaptionTextBlockStyle"], Foreground = (Brush)res["TextFillColorSecondaryBrush"] });
             if (dot is not null)
             {
-                var ev = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+                var ev = new Grid { ColumnSpacing = 6 };
+                ev.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                ev.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 ev.Children.Add(new Ellipse { Width = 7, Height = 7, Fill = dot, VerticalAlignment = VerticalAlignment.Center });
-                ev.Children.Add(new TextBlock { Text = events, TextWrapping = TextWrapping.WrapWholeWords, Style = (Style)res["CaptionTextBlockStyle"] });
+                var name = new TextBlock { Text = events, TextWrapping = TextWrapping.WrapWholeWords, Style = (Style)res["CaptionTextBlockStyle"] };
+                Grid.SetColumn(name, 1);
+                ev.Children.Add(name);
                 stack.Children.Add(ev);
             }
             Grid.SetColumn(stack, 1);

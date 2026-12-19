@@ -49,6 +49,18 @@ jobs:
       - name: Logic tests (GahshomarKit)
         working-directory: windows
         run: dotnet test --project GahshomarKit.Tests
+        env:
+          GAHSHOMAR_CARDS: ${{ runner.temp }}/cards
+      # The Widgets board is missing on Windows Server: draw the widget cards the tests wrote
+      # with the Adaptive Cards renderer, for the visual review.
+      - name: Widget pictures
+        shell: bash
+        run: |
+          npm install --silent --no-save --prefix "$RUNNER_TEMP/ac" playwright adaptivecards
+          export NODE_PATH="$RUNNER_TEMP/ac/node_modules"
+          "$NODE_PATH/.bin/playwright" install chromium
+          node windows/scripts/render-widgets.mjs "$RUNNER_TEMP/cards" windows/screenshots/widgets \
+            "$NODE_PATH/adaptivecards/dist/adaptivecards.js" site/fonts
       - name: Test signing certificate (throwaway, made for this run)
         shell: pwsh
         run: |

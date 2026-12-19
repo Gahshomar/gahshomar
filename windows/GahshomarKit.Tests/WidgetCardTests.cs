@@ -68,4 +68,24 @@ public class WidgetCardTests
         Assert.Equal("3", WidgetCards.Arg("{\"month\":3}", "month"));
         Assert.Null(WidgetCards.Arg("nope", "month"));
     }
+
+    /// <summary>Writes every widget card (fa/en; Today small and medium, Month days and months) to
+    /// GAHSHOMAR_CARDS, for windows/scripts/render-widgets.mjs to draw for the visual review: the
+    /// Widgets board itself is missing on the CI's Windows Server.</summary>
+    [Fact]
+    public void WriteCardsForPictures()
+    {
+        var dir = Environment.GetEnvironmentVariable("GAHSHOMAR_CARDS");
+        if (dir is null) return;
+        Directory.CreateDirectory(dir);
+        foreach (var lang in new[] { "fa", "en" })
+        {
+            var g = Glance(lang);
+            File.WriteAllText(Path.Combine(dir, $"today-small-{lang}.json"), WidgetCards.Today(g, "2026-12-18", small: true));
+            File.WriteAllText(Path.Combine(dir, $"today-medium-{lang}.json"), WidgetCards.Today(g, "2026-12-18", small: false));
+            var w = WidgetMonth.Start("2026-12-18");
+            File.WriteAllText(Path.Combine(dir, $"month-{lang}.json"), WidgetCards.Month(g, "2026-12-18", w, "2026-12-18"));
+            File.WriteAllText(Path.Combine(dir, $"months-{lang}.json"), WidgetCards.Month(g, "2026-12-18", w.ShowMonths(), "2026-12-18"));
+        }
+    }
 }

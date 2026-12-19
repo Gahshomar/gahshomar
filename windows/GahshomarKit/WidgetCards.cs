@@ -133,8 +133,11 @@ public static class WidgetCards
                 for (var c = 0; c < 3; c++)
                 {
                     var n = r * 3 + c + 1;
-                    cols.Add(Column([Text(f.MonthName(mo.Calendar, n), align: "center", maxLines: 1)],
-                        select: Execute("pick", data: new JsonObject { ["month"] = n }), style: n == mo.Number ? "accent" : "emphasis"));
+                    // Plain text, no styled container: a container's padding left too little room
+                    // and cut long names such as Ordibehesht. The open month is accent and bold.
+                    var on = n == mo.Number;
+                    cols.Add(Column([Text(f.MonthName(mo.Calendar, n), align: "center", weight: on ? "bolder" : null, color: on ? "accent" : null)],
+                        valign: "center", select: Execute("pick", data: new JsonObject { ["month"] = n })));
                 }
                 body.Add(Columns([.. cols]));
             }
@@ -142,7 +145,9 @@ public static class WidgetCards
         else
         {
             var grid = g.Book.MonthGrid(mo, g.WeekStart, today, g.Prefs.Occasions);
-            body.Add(Columns(grid.Weekdays.Select(d => Column([Text(f.WeekdayName(d, true), size: "small", subtle: true, align: "center", maxLines: 1)])).ToArray()));
+            // Persian short names (پنجشنبه…) don't fit a seventh of a widget: initials, as the app.
+            string head(Weekday d) { var n = f.WeekdayName(d, true); return rtl ? n[..1] : n; }
+            body.Add(Columns(grid.Weekdays.Select(d => Column([Text(head(d), size: "small", subtle: true, align: "center", maxLines: 1)])).ToArray()));
             for (var r = 0; r < grid.Days.Length / 7; r++)
             {
                 var cols = new List<JsonObject>();
@@ -152,10 +157,11 @@ public static class WidgetCards
                     var dot = d.HasEvents ? Text("•", color: "warning", size: "small", align: "center", spacing: "none")
                         : d.HasOccasions ? Text("•", color: "accent", size: "small", align: "center", spacing: "none")
                         : Text(" ", size: "small", spacing: "none");
+                    // Today in accent, the tapped day bold (the header names it); no styled container,
+                    // whose padding wrapped two-digit days in a seventh of the widget.
                     var num = Text(f.Num(d.DayOfMonth), align: "center", subtle: !d.InMonth,
                         weight: d.IsToday || d.Date == picked ? "bolder" : null, color: d.IsToday ? "accent" : null);
-                    cols.Add(Column([num, dot], select: Execute("day", data: new JsonObject { ["date"] = d.Date }),
-                        style: d.Date == picked ? "emphasis" : null));
+                    cols.Add(Column([num, dot], select: Execute("day", data: new JsonObject { ["date"] = d.Date })));
                 }
                 var set = Columns([.. cols]);
                 set["spacing"] = "none";
