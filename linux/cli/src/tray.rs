@@ -196,7 +196,9 @@ fn open(iso: Option<&str>) {
 
 /// Runs the tray until it is quit.
 pub fn run() -> i32 {
-    let handle = match Tray::new().assume_sni_available(true).spawn() {
+    // In a Flatpak the tray cannot own its usual bus name; hosts find it without one.
+    let sandboxed = std::path::Path::new("/.flatpak-info").exists();
+    let handle = match Tray::new().assume_sni_available(true).disable_dbus_name(sandboxed).spawn() {
         Ok(h) => h,
         Err(e) => {
             eprintln!("gahshomar: cannot show the tray icon: {e}");

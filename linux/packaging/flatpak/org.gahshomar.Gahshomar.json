@@ -1,0 +1,94 @@
+{
+    "id": "org.gahshomar.Gahshomar",
+    "runtime": "org.kde.Platform",
+    "runtime-version": "6.11",
+    "sdk": "org.kde.Sdk",
+    "sdk-extensions": ["org.freedesktop.Sdk.Extension.rust-stable"],
+    "command": "gahshomar",
+    "finish-args": [
+        "--share=ipc",
+        "--socket=wayland",
+        "--socket=fallback-x11",
+        "--device=dri",
+        "--talk-name=org.kde.StatusNotifierWatcher"
+    ],
+    "cleanup": ["/include", "/lib/pkgconfig", "/share/gir-1.0", "/share/vala", "/share/doc", "/bin/sassc", "/lib/*.a"],
+    "modules": [
+        {
+            "name": "graphene",
+            "buildsystem": "meson",
+            "config-opts": ["-Dtests=false", "-Dinstalled_tests=false", "-Dintrospection=disabled"],
+            "sources": [{
+                "type": "archive",
+                "url": "https://download.gnome.org/sources/graphene/1.10/graphene-1.10.8.tar.xz",
+                "sha256": "a37bb0e78a419dcbeaa9c7027bcff52f5ec2367c25ec859da31dfde2928f279a"
+            }]
+        },
+        {
+            "name": "gtk4",
+            "buildsystem": "meson",
+            "config-opts": [
+                "-Dmedia-gstreamer=disabled", "-Dprint-cups=disabled", "-Dprint-cpdb=disabled",
+                "-Dintrospection=disabled", "-Dbuild-demos=false", "-Dbuild-examples=false",
+                "-Dbuild-tests=false", "-Dbuild-testsuite=false", "-Ddocumentation=false",
+                "-Dman-pages=false", "-Dcloudproviders=disabled", "-Dsysprof=disabled",
+                "-Dtracker=disabled", "-Dcolord=disabled", "-Daccesskit=disabled"
+            ],
+            "sources": [{
+                "type": "archive",
+                "url": "https://download.gnome.org/sources/gtk/4.20/gtk-4.20.4.tar.xz",
+                "sha256": "a21f825bd44afc4dd99ba4eea8ff57c8f2e51085cb402a68ed4cbb35299826a4"
+            }]
+        },
+        {
+            "name": "libsass",
+            "buildsystem": "meson",
+            "sources": [{
+                "type": "git",
+                "url": "https://github.com/lazka/libsass.git",
+                "commit": "aac79dccd3c8f7e8f22125f87a119f3b1ee9d487"
+            }]
+        },
+        {
+            "name": "sassc",
+            "buildsystem": "meson",
+            "sources": [{
+                "type": "git",
+                "url": "https://github.com/lazka/sassc.git",
+                "commit": "a1950c2d95ea4c051feb90bb1f43559fbb54bf36"
+            }]
+        },
+        {
+            "name": "libadwaita",
+            "buildsystem": "meson",
+            "config-opts": ["-Dintrospection=disabled", "-Dvapi=false", "-Dtests=false", "-Dexamples=false", "-Ddocumentation=false"],
+            "sources": [{
+                "type": "archive",
+                "url": "https://download.gnome.org/sources/libadwaita/1.8/libadwaita-1.8.8.tar.xz",
+                "sha256": "9e64939959a071cb660090c0e1b380c51ca29e3cfb57f3f23ea42a9922eb6f41"
+            }]
+        },
+        "../../../kde/flatpak/kirigami-addons.json",
+        "../../../kde/flatpak/gahshomar-kde.json",
+        {
+            "name": "gahshomar",
+            "buildsystem": "simple",
+            "build-options": {
+                "append-path": "/usr/lib/sdk/rust-stable/bin",
+                "env": {"CARGO_HOME": "/run/build/gahshomar/cargo"}
+            },
+            "build-commands": [
+                "cargo --offline build --release -p gahshomar-cli -p gahshomar-gtk",
+                "PREFIX=/app SYSCONFDIR= NO_EXTENSION=1 linux/install.sh target/release"
+            ],
+            "sources": [
+                {
+                    "type": "dir",
+                    "path": "../../..",
+                    "skip": ["target", "kde/target", "web/node_modules", "android", "ios", "garmin", "site", "web"]
+                },
+                "cargo-sources.json"
+            ]
+        }
+    ]
+}
