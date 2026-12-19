@@ -7,6 +7,7 @@
 
 use std::path::{Path, PathBuf};
 
+use gahshomar_core::day::{MAX_PERSIAN_YEAR, MIN_PERSIAN_YEAR};
 use gahshomar_core::format::{format_date, month_name, weekday_name};
 use gahshomar_core::occasions::{occasion_name, occasions_between};
 use gahshomar_core::{
@@ -35,15 +36,16 @@ pub(crate) fn serve(events: Option<PathBuf>, month_names: MonthNames) -> Result<
 const INSTRUCTIONS: &str = "\
 Gahshomar: the Persian (Solar Hijri, شمسی) and Gregorian calendars, offline.
 Dates are written year-month-day (1405-09-28, 2026-12-19; Persian digits and / work too). \
-Give `calendar` (persian or gregorian) when you know it; without it a year up to 1600 is read \
+Give `calendar` (persian or gregorian) when you know it; without it a year before 1800 is read \
 as Persian and a later one as Gregorian, and the answer says which was used. \
 Every answer gives the day in both calendars, in English and Persian. \
 Gahshomar has no public holidays, only cultural occasions (Nowruz, Yalda...). \
 Yearly dates repeat on the same day of their own calendar; 30 Esfand falls on 29 Esfand in common years. \
 To put yearly Persian dates into the user's calendar app, use export_ics and have them import the file.";
 
-/// Years up to this are read as Persian when no calendar is given (1600 AP is 2221 AD).
-const PERSIAN_YEAR_GUESS_MAX: i32 = 1600;
+/// Years up to this are read as Persian when no calendar is given: Gregorian
+/// answers start in 1799 (1178 AP), and 1799 AP is 2420 AD.
+const PERSIAN_YEAR_GUESS_MAX: i32 = 1799;
 /// Longest range a list tool covers, in days.
 const MAX_RANGE_DAYS: i32 = 366 * 5;
 /// Most occurrences `next_occurrence` returns.
@@ -100,7 +102,7 @@ pub enum Language {
 pub struct ConvertParams {
     /// The date, year-month-day, such as "1405-09-28" or "2026-12-19".
     pub date: String,
-    /// The calendar `date` is in. Optional: a year up to 1600 is read as Persian, a later one as Gregorian.
+    /// The calendar `date` is in. Optional: a year before 1800 is read as Persian, a later one as Gregorian.
     pub calendar: Option<Cal>,
 }
 
@@ -390,12 +392,27 @@ fn parse_date(text: &str, calendar: Option<Cal>) -> Result<(Day, CalendarKind), 
         None if year <= PERSIAN_YEAR_GUESS_MAX => CalendarKind::Persian,
         None => CalendarKind::Gregorian,
     };
-    Day::from_ymd(cal, year, month, day).map(|d| (d, cal)).map_err(|e| match e {
+    let unsupported = || {
+        format!(
+            "{text} is outside the years Gahshomar supports ({MIN_PERSIAN_YEAR} to {MAX_PERSIAN_YEAR} in the Persian calendar)"
+        )
+    };
+    let d = Day::from_ymd(cal, year, month, day).map_err(|e| match e {
         gahshomar_core::Error::OutOfRange => {
             format!("{year} is outside the years Gahshomar supports in the {} calendar", cal_name(cal))
         }
         _ => format!("{text} does not exist in the {} calendar", cal_name(cal)),
-    })
+    })?;
+    if !supported(d) {
+        return Err(unsupported());
+    }
+    Ok((d, cal))
+}
+
+/// Whether the day is in the Persian years the core supports, which is where
+/// both calendars give answers.
+fn supported(day: Day) -> bool {
+    (MIN_PERSIAN_YEAR..=MAX_PERSIAN_YEAR).contains(&day.persian().year)
 }
 
 fn cal_name(c: CalendarKind) -> &'static str {
@@ -445,10 +462,21 @@ fn write_new(path: &str, text: &str, overwrite: bool) -> Result<String, String> 
     if p.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).as_deref() != Some("ics") {
         return Err("path must end in .ics".into());
     }
-    if p.exists() && !overwrite {
-        return Err(format!("{path} already exists; pass overwrite: true to replace it"));
+    // never write through a link to some other file
+    if std::fs::symlink_metadata(p).is_ok_and(|m| m.file_type().is_symlink()) {
+        return Err(format!("{path} is a link; give the path of a plain file"));
     }
-    std::fs::write(p, text).map_err(|e| format!("cannot write {path}: {e}"))?;
+    let mut file = std::fs::OpenOptions::new();
+    if overwrite {
+        file.write(true).create(true).truncate(true);
+    } else {
+        file.write(true).create_new(true);
+    }
+    let mut f = file.open(p).map_err(|e| match e.kind() {
+        std::io::ErrorKind::AlreadyExists => format!("{path} already exists; pass overwrite: true to replace it"),
+        _ => format!("cannot write {path}: {e}"),
+    })?;
+    std::io::Write::write_all(&mut f, text.as_bytes()).map_err(|e| format!("cannot write {path}: {e}"))?;
     Ok(p.display().to_string())
 }
 
@@ -581,9 +609,9 @@ impl Gahshomar {
             return Err("days is too large".into());
         }
         let day = start.add_days(n);
-        // stay inside the years both calendars support
-        Day::from_ymd(CalendarKind::Persian, day.persian().year, 1, 1)
-            .map_err(|_| "the result is outside the supported years".to_string())?;
+        if !supported(day) {
+            return Err("the result is outside the supported years".into());
+        }
         Ok(Json(info(day, self.names)))
     }
 
@@ -611,7 +639,9 @@ impl Gahshomar {
         event.validate(today.max(from)).map_err(|e| problem_text(e).to_string())?;
         let count = p.count.unwrap_or(1).clamp(1, MAX_COUNT);
         let mut returns = Vec::new();
-        let mut at = from;
+        // the first return is in the start year: look from there when `from` is earlier
+        let first = p.start_year.and_then(|y| Day::from_ymd(calendar, y, 1, 1).ok());
+        let mut at = first.map_or(from, |f| f.max(from));
         while returns.len() < count as usize {
             let Some(o) = event.next_occurrence(at) else { break };
             returns.push(Return {
@@ -799,13 +829,18 @@ mod tests {
         assert_eq!(parse_date("۱۴۰۵/۰۹/۲۸", None).unwrap().0, Day::parse_iso("2026-12-19").unwrap());
         assert_eq!(parse_date("2026.12.19", None).unwrap().1, CalendarKind::Gregorian);
         // an explicit calendar wins over the guess
-        assert_eq!(parse_date("1600-01-01", Some(Cal::Gregorian)).unwrap().1, CalendarKind::Gregorian);
+        assert_eq!(parse_date("1900-01-01", Some(Cal::Persian)).unwrap().1, CalendarKind::Persian);
+        assert_eq!(parse_date("1700-01-01", None).unwrap().1, CalendarKind::Persian);
         assert!(parse_date("1404-12-30", None).unwrap_err().contains("does not exist"));
         assert!(parse_date("1403-12-30", None).is_ok());
         assert!(parse_date("yesterday", None).is_err());
         assert!(parse_date("1405-09", None).is_err());
         assert!(parse_date("1405-09-28-1", None).is_err());
         assert!(parse_date("100-01-01", None).unwrap_err().contains("outside"));
+        // Gregorian years before 1178 AP (1799 AD) are outside too
+        assert!(parse_date("1700-01-01", Some(Cal::Gregorian)).unwrap_err().contains("outside"));
+        assert!(parse_date("0001-01-01", Some(Cal::Gregorian)).unwrap_err().contains("outside"));
+        assert!(parse_date("1800-01-01", None).is_ok());
     }
 
     #[test]
@@ -887,6 +922,22 @@ mod tests {
             }))
             .unwrap();
         assert_eq!(today.returns[0].days_from_today, 0);
+
+        // looking from long before the start year begins at the start year
+        let Json(early) = server()
+            .next_occurrence(Parameters(NextOccurrenceParams {
+                month: 1,
+                day: 1,
+                calendar: None,
+                start_year: Some(1400),
+                from: Some("1390-01-01".into()),
+                from_calendar: None,
+                count: Some(2),
+            }))
+            .unwrap();
+        let years: Vec<i32> = early.returns.iter().map(|r| r.year).collect();
+        assert_eq!(years, [1400, 1401]);
+        assert_eq!(early.returns[0].years_since_start, Some(0));
         assert_eq!(today.returns[0].years_since_start, None);
 
         let bad = server().next_occurrence(Parameters(NextOccurrenceParams {
@@ -1012,6 +1063,15 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
         assert!(s.export_ics(Parameters(params(Some(path.clone()), false))).err().unwrap().contains("exists"));
         assert!(s.export_ics(Parameters(params(Some(path.clone()), true))).is_ok());
+        #[cfg(unix)]
+        {
+            let link = dir.join("link.ics");
+            std::os::unix::fs::symlink(dir.join("elsewhere.txt"), &link).unwrap();
+            let p = Some(link.display().to_string());
+            assert!(s.export_ics(Parameters(params(p.clone(), false))).err().unwrap().contains("link"));
+            assert!(s.export_ics(Parameters(params(p, true))).is_err());
+            assert!(!dir.join("elsewhere.txt").exists());
+        }
         assert!(s.export_ics(Parameters(params(Some("rel.ics".into()), false))).is_err());
         assert!(s.export_ics(Parameters(params(Some(dir.join("x.txt").display().to_string()), false))).is_err());
         std::fs::remove_dir_all(&dir).unwrap();

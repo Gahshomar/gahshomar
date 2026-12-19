@@ -32,7 +32,7 @@ or in a client's JSON configuration:
 | `export_ics` | An .ics file of yearly events, one dated entry per year with reminders; text or a file |
 
 Dates are `year-month-day` (`1405-09-28`, `2026-12-19`; Persian digits and `/` work too).
-Without a `calendar`, a year up to 1600 is read as Persian, a later one as Gregorian, and
+Without a `calendar`, a year before 1800 is read as Persian, a later one as Gregorian, and
 every answer says which it used. Answers are structured (each tool has an output schema)
 and give every day in both calendars. Bad input is a tool error the model can read.
 
