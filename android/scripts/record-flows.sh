@@ -11,6 +11,8 @@ pkg=org.gahshomar.gahshomar
 adb shell svc power stayon true
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard || true
+# Every tap shows as a dot on the video.
+adb shell settings put system show_touches 1 || true
 runner=$pkg.test/androidx.test.runner.AndroidJUnitRunner
 
 # record <name> <lang> <test class> [screenrecord size]
@@ -49,10 +51,37 @@ record() {
   # Cut the seconds the test runner takes to start: the video begins just before the app opens.
   local t1 skip
   t1=$(adb logcat -d -v epoch -s GahshomarFlow:I | awk '/start/ {print $1; exit}')
+  # The video's first frame comes about 1.5 s after screenrecord's encoder is created, which
+  # is a few seconds after t0 (measured on the CI emulators against the captions).
+  local trec
+  trec=$(adb logcat -d -v epoch | awk '/Created component \[.*(avc|h264).*encoder/ {printf "%.3f", $1 + 1.5; exit}')
+  t0=${trec:-$t0}
   skip=$(awk -v a="$t0" -v b="${t1:-$t0}" 'BEGIN { s = b - a - 0.5; if (s < 0) s = 0; printf "%.2f", s }')
   : > "$out/parts/list.txt"
   for f in "$out"/parts/flow_*.mp4; do echo "file '$(basename "$f")'" >> "$out/parts/list.txt"; done
-  ffmpeg -loglevel error -y -f concat -safe 0 -i "$out/parts/list.txt" -ss "$skip" -c:v libx264 -preset veryfast -crf 26 -pix_fmt yuv420p -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -movflags +faststart "$out/$name.mp4"
+  # Captions: each `GahshomarFlow: step: <text>` the test logs shows from that moment on.
+  local first w h vf
+  first=$(ls "$out"/parts/flow_*.mp4 | head -1)
+  w=$(ffprobe -v error -select_streams v:0 -show_entries stream=width -of csv=p=0 "$first")
+  h=$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "$first")
+  vf="scale=trunc(iw/2)*2:trunc(ih/2)*2"
+  if adb logcat -d -v epoch -s GahshomarFlow:I | grep -q "step: "; then
+    adb logcat -d -v epoch -s GahshomarFlow:I | awk -v t1="$t0" -v w="$w" -v h="$h" '
+      function ts(x,  hh, mm, ss) { if (x < 0) x = 0; hh = int(x / 3600); mm = int((x - hh * 3600) / 60); ss = x - hh * 3600 - mm * 60; return sprintf("%d:%02d:%05.2f", hh, mm, ss) }
+      BEGIN {
+        n = 0
+        fs = int(h * 0.034); if (w < 600) fs = int(h * 0.055)
+        print "[Script Info]\nScriptType: v4.00+\nPlayResX: " w "\nPlayResY: " h "\nWrapStyle: 0\n"
+        print "[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV"
+        print "Style: Cap,DejaVu Sans," fs ",&H00FFFFFF,&HB0000000,&HB0000000,1,3," int(fs * 0.35) ",0,2," int(w * 0.12) "," int(w * 0.12) "," int(h * 0.1) "\n"
+        print "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"
+      }
+      / step: / { t[n] = $1 - t1; sub(/.* step: /, ""); c[n++] = $0 }
+      END { for (i = 0; i < n; i++) { e = (i + 1 < n) ? t[i + 1] : t[i] + 4; print "Dialogue: 0," ts(t[i]) "," ts(e) ",Cap,,0,0,0,," c[i] } }
+    ' > "$out/parts/captions.ass"
+    vf="$vf,ass=$out/parts/captions.ass"
+  fi
+  ffmpeg -loglevel error -y -f concat -safe 0 -i "$out/parts/list.txt" -ss "$skip" -c:v libx264 -preset veryfast -crf 26 -pix_fmt yuv420p -vf "$vf" -movflags +faststart "$out/$name.mp4"
   rm -rf "$out/parts"
   grep -q "^OK (1 test)" "$out/$name.txt"
 }
@@ -60,8 +89,8 @@ record() {
 # size <name> <wm size> <density> <screenrecord size>: the same emulator as a phone or a tablet.
 if [ "$kind" != wear ]; then
   adb shell settings put system accelerometer_rotation 0
-  adb install -r app/build/outputs/apk/debug/app-debug.apk > /dev/null
-  adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk > /dev/null
+  adb install -r app/build/outputs/apk/play/debug/app-play-debug.apk > /dev/null
+  adb install -r app/build/outputs/apk/androidTest/play/debug/app-play-debug-androidTest.apk > /dev/null
   # Open the app once first: on a just-booted emulator its first start can take over 30 s
   # (Play services is still settling) and Android kills it mid-test as "failed to complete startup".
   timeout 90 adb shell am start -W -n $pkg/org.gahshomar.app.MainActivity > /dev/null 2>&1 || true
@@ -70,7 +99,7 @@ if [ "$kind" != wear ]; then
   status=0
   case $kind in
     phone) wins=("phone 1080x2400 420 540x1200") ;;
-    tablet) wins=("tablet-portrait 1600x2560 320 800x1280" "tablet-landscape 2560x1600 320 1280x800") ;;
+    tablet) wins=("tablet-portrait 1600x2560 320 800x1280" "tablet-landscape 2560x1600 320 1280x800" "tablet-wide 3200x2000 320 1600x1000") ;;
     *) wins=() ;;
   esac
   for win in "${wins[@]}"; do
@@ -91,6 +120,12 @@ if [ "$kind" != wear ]; then
 else
   adb install -r wear/build/outputs/apk/debug/wear-debug.apk > /dev/null
   adb install -r wear/build/outputs/apk/androidTest/debug/wear-debug-androidTest.apk > /dev/null
+  # The watch shows a full-screen charging card when the emulator's charger state changes, and
+  # that once covered the app mid-recording ("No compose hierarchies"): run on battery, with a
+  # long screen timeout so it stays awake without the charger.
+  adb shell dumpsys battery unplug
+  adb shell dumpsys battery set level 100
+  adb shell settings put system screen_off_timeout 600000
   # A fresh watch spends its first minutes on "Starting…" (its own set-up), and the app opened
   # then is sent back to the watch face: wait until the app is really in front, then a bit more.
   for i in $(seq 1 40); do

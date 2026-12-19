@@ -1,1 +1,3 @@
 "CFBundleDisplayName" = "Gahshomar";
+"NSBluetoothAlwaysUsageDescription" = "Gahshomar sends your events to the Gahshomar app on your Garmin watch.";
+"NSBluetoothPeripheralUsageDescription" = "Gahshomar sends your events to the Gahshomar app on your Garmin watch.";

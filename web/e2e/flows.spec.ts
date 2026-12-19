@@ -54,7 +54,7 @@ async function walkthrough(page: Page, lang: Lang, kind: 'phone' | 'tablet' | 'd
   // the clock starts at 18 December 2026 and runs, so animations play as they do for people
   await page.clock.install({ time: TODAY });
   await overlay(page);
-  await page.goto('/');
+  await page.goto('./');
   await expect(page.locator('#grid .day.today')).toHaveCount(1);
   await page.evaluate(() => document.fonts.ready);
 

@@ -257,7 +257,7 @@ private fun MonthContent(context: Context, saved: Preferences) {
             Column(GlanceModifier.defaultWeight().clickable(actionStartActivity(openIntent(context, MainActivity.ACTION_DAY, sel)))) {
                 Text(f.wday(sel) + " " + f.persianLong(sel), maxLines = 1, style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Medium))
                 val first = d.store.book.comingUp(sel, d.prefs.occasions, 60).firstOrNull()
-                if (first != null) Text(d.title(first) + " · " + f.countdown(sel, first.date, sel == d.today), maxLines = 1, style = TextStyle(color = dim, fontSize = 12.sp))
+                if (first != null) Text(d.title(first) + f.sep + f.countdown(sel, first.date, sel == d.today), maxLines = 1, style = TextStyle(color = dim, fontSize = 12.sp))
             }
             Seg(f.calName(CalendarKind.PERSIAN), cal == CalendarKind.PERSIAN, act(Nav.CAL, CalendarKind.PERSIAN.name))
             Seg(f.calName(CalendarKind.GREGORIAN), cal == CalendarKind.GREGORIAN, act(Nav.CAL, CalendarKind.GREGORIAN.name))

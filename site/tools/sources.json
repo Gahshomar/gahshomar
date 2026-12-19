@@ -59,7 +59,7 @@
         "android/app/src/main",
         "android/core/src/main"
       ],
-      "commit": "e7757ea9ba4562ab9e5bfe66ff141ad23e385e27",
+      "commit": "f9fdb3957789fefe5dde77856aeef58b31ec6a25",
       "shots": [
         "and-phone-fa",
         "and-phone-en",
@@ -79,7 +79,7 @@
       "paths": [
         "android/wear/src/main"
       ],
-      "commit": "e7757ea9ba4562ab9e5bfe66ff141ad23e385e27",
+      "commit": "f9fdb3957789fefe5dde77856aeef58b31ec6a25",
       "shots": [
         "wear-fa",
         "wear-en",
@@ -94,7 +94,7 @@
         "garmin/source",
         "garmin/resources"
       ],
-      "commit": "c18dc3153666a16eff15318e2095c279e8bcd982",
+      "commit": "301ecbc90fb9bb4c0493cc6823ccfc1d3d4e1887",
       "shots": [
         "garmin-fa",
         "garmin-en",
@@ -108,12 +108,26 @@
         "garmin-fr965-en"
       ]
     },
+    "mac": {
+      "from": "macos.yml artifact website-shots",
+      "workflow": "macos.yml",
+      "paths": [
+        "ios/GahshomarMac",
+        "ios/GahshomarMacWidgets",
+        "ios/mac.yml"
+      ],
+      "commit": "ad053125c44dbe31c1ad56617fed4f31ee6c8171",
+      "shots": [
+        "mac-fa",
+        "mac-en",
+        "mac-bar-fa",
+        "mac-bar-en"
+      ]
+    },
     "design": {
       "from": "mockups canvas boards, rendered by a Claude session (CI cannot open the canvas); checked by the scheduled sync audit",
       "canvas": {
         "Android-Foldables.dc.html": "fc5e62e706654d109724036935e7a3f296707ea85e78d6e06bcbc2bd43107ddb",
-        "Apple-Mac.dc.html": "51a012cb4118df318fb01e3393dcc3a58a055c3d78140227de0b95f9b929b324",
-        "Apple-Mac-Integrations.dc.html": "a76000c258551b061caef22882b204d974d91d7e4a4fc3138e3a3957217d8cb6",
         "Windows-Desktop.dc.html": "111803677c5a02bb8d227f684589f3d850dc272f78a03f6a81de41228b64fed0",
         "Windows-Integrations.dc.html": "e438de7e0d96cdadb8af813490ffb5d6ace54ea3c9c023dd99238ae7b4037d41",
         "Linux-GNOME.dc.html": "6f97274ca1002c115a4ecdcb4b95a944611969ce223d00528b730c6a3ab9d36a",
@@ -124,10 +138,6 @@
       "shots": [
         "fold-open-fa",
         "fold-open-en",
-        "mac-fa",
-        "mac-en",
-        "mac-bar-fa",
-        "mac-bar-en",
         "win-fa",
         "win-en",
         "win-tray-fa",
