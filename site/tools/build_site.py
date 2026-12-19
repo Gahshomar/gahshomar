@@ -31,7 +31,8 @@ for r in routes:
 (out / '404.html').write_text(with_base(page, '/'))
 
 shutil.copy(SITE / 'icon.svg', out / 'icon.svg')
-shutil.copytree(SITE / 'privacy', out / 'privacy', dirs_exist_ok=True)
+for d in ('privacy', 'code-signing'):
+    shutil.copytree(SITE / d, out / d, dirs_exist_ok=True)
 shutil.copytree(SITE / 'fonts', out / 'fonts', dirs_exist_ok=True)
 shutil.copytree(SITE / 'shots', out / 'shots', dirs_exist_ok=True)
-print('built', out, 'pages:', ['/'] + ['/' + r + '/' for r in routes] + ['/privacy/'])
+print('built', out, 'pages:', ['/'] + ['/' + r + '/' for r in routes] + ['/privacy/', '/code-signing/'])
