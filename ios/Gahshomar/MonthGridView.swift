@@ -170,13 +170,13 @@ struct MonthGridView: View {
                         .accessibilityLabel(f.long(d.date, g.month.calendar))
                         .accessibilityAddTraits(d.date == model.selected ? [.isButton, .isSelected] : .isButton)
                         .accessibilityIdentifier("day-\(d.date)")
-                        // The grid's tip points at the selected day (today on the first run): anchored
-                        // to the whole grid, iOS 18 on a 667-point iPhone finds no room for the popover
-                        // and never shows it, so the tour stops there.
-                        .modifier(GridTip(on: d.date == model.selected))
                 }
             }
             .accessibilityIdentifier("grid")
+            // The grid's tip sits right under the grid, pointing up at it. As a popover, iOS 18.5 on a
+            // 667-point iPhone never showed it (anchored to the grid, a strip under it or a day), so
+            // the tour stopped there.
+            InlineTourTip(step: .grid, tour: tour, t: model.t).padding(.top, 6)
         }
         .contentShape(Rectangle())
         .gesture(
@@ -265,12 +265,3 @@ struct WeekdayHeader: View {
     }
 }
 
-private struct GridTip: ViewModifier {
-    @Environment(AppModel.self) private var model
-    @Environment(Tour.self) private var tour
-    let on: Bool
-
-    func body(content: Content) -> some View {
-        if on { content.tourTip(.grid, tour, model.t) } else { content }
-    }
-}

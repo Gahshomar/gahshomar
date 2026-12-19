@@ -67,17 +67,34 @@ extension View {
                 }
             }
         }
-        // The tip's X closes it in TipKit; then the tour ends too instead of waiting on a step
-        // that no longer shows.
-        .task(id: tip?.id) {
-            guard let tip else { return }
-            var seen = false
-            for await show in tip.shouldDisplayUpdates {
-                if show { seen = true } else if seen {
-                    if tour.step == step { tour.end() }
-                    return
-                }
-            }
+        .task(id: tip?.id) { await endWhenClosed(tip, step, tour) }
+    }
+}
+
+/// The tour's tip for `step` in the layout (not a popover), with its arrow pointing up at the
+/// view above it, while that step is current.
+struct InlineTourTip: View {
+    let step: TourStep
+    let tour: Tour
+    let t: Strings
+
+    var body: some View {
+        let tip = tour.tip(step, t)
+        Group { if let tip { TipView(tip, arrowEdge: .top) } }
+            .task(id: tip?.id) { await endWhenClosed(tip, step, tour) }
+    }
+}
+
+/// The tip's X closes it in TipKit; then the tour ends too instead of waiting on a step that no
+/// longer shows.
+@MainActor
+private func endWhenClosed(_ tip: TourTip?, _ step: TourStep, _ tour: Tour) async {
+    guard let tip else { return }
+    var seen = false
+    for await show in tip.shouldDisplayUpdates {
+        if show { seen = true } else if seen {
+            if tour.step == step { tour.end() }
+            return
         }
     }
 }
