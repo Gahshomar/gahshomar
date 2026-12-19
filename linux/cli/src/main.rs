@@ -225,8 +225,37 @@ fn run(cmd: Cmd, ctx: &Ctx, lang: Option<Lang>, book: &gahshomar_core::EventBook
             }
         }
         Cmd::Upcoming { days } => {
-            for (item, _) in coming_lines(ctx, book, today, days) {
-                println!("{:<14} {:<12} {}", bold(&item.in_text), item.date, item.title);
+            let items: Vec<_> = coming_lines(ctx, book, today, days).into_iter().map(|(i, _)| i).collect();
+            let width = |f: fn(&gahshomar_linux::view::ItemView) -> &str| {
+                items.iter().map(|i| f(i).chars().count()).max().unwrap_or(0)
+            };
+            let (w_in, w_date, w_title) = (width(|i| &i.in_text), width(|i| &i.date), width(|i| &i.title));
+            let pad = |s: &str, w: usize| " ".repeat(w.saturating_sub(s.chars().count()));
+            for i in &items {
+                if ctx.lang == Lang::Fa {
+                    // Terminals lay each line out left to right (as for the month): the columns
+                    // go right to left, each field in a right-to-left isolate so "۳ روز دیگر"
+                    // keeps its number first.
+                    let rl = |s: &str| format!("\u{2067}{s}\u{2069}");
+                    println!(
+                        "{}{}  {}{}  {}{}",
+                        pad(&i.title, w_title),
+                        rl(&i.title),
+                        pad(&i.date, w_date),
+                        rl(&i.date),
+                        pad(&i.in_text, w_in),
+                        bold(&rl(&i.in_text))
+                    );
+                } else {
+                    println!(
+                        "{}{}  {}{}  {}",
+                        bold(&i.in_text),
+                        pad(&i.in_text, w_in),
+                        i.date,
+                        pad(&i.date, w_date),
+                        i.title
+                    );
+                }
             }
             0
         }
