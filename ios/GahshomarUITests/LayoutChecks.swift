@@ -33,12 +33,14 @@ extension GahshomarUITests {
                 let tag = "\(c.name)-\(lang.rawValue)"
                 settle()
                 checkLayout("layout-\(tag)", width: c.width)
+                if !el("pinned").exists { checkPinsShowBothDates(lang, tag) } // the tablet's pinned table
                 guard c.sheets else { continue }
                 if el("pinned").exists {
                     tap("pinned")
                     _ = el("done").waitForExistence(timeout: 3)
                     settle()
                     checkLayout("layout-\(tag)-pinned", width: nil)
+                    checkPinsShowBothDates(lang, tag)
                     tap("done")
                 }
                 tap("newEvent")
@@ -55,6 +57,20 @@ extension GahshomarUITests {
             }
         }
         XCUIDevice.shared.orientation = .portrait
+    }
+
+    /// Every pinned date shows both calendars, whatever the width (today and Nowruz are pinned).
+    func checkPinsShowBothDates(_ lang: AppLang, _ tag: String) {
+        let want: [(String, [String])] = lang == .fa
+            ? [("2026-12-18", ["۲۷ آذر ۱۴۰۵", "۱۸ دسامبر ۲۰۲۶"]), ("2027-03-21", ["۱ فروردین ۱۴۰۶", "۲۱ مارس ۲۰۲۷"])]
+            : [("2026-12-18", ["27 Azar 1405", "December 18, 2026"]), ("2027-03-21", ["1 Farvardin 1406", "March 21, 2027"])]
+        for (date, texts) in want {
+            let row = el("pin-\(date)")
+            guard row.exists else { XCTFail("\(tag): pinned \(date) not shown"); continue }
+            for text in texts where !row.label.contains(text) {
+                XCTFail("\(tag): pinned \(date) does not show \(text) (\(row.label))")
+            }
+        }
     }
 
     /// Saves a screenshot and fails for every pair of controls or texts that overlap, and every one

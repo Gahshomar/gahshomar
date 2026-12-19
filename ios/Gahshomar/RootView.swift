@@ -23,9 +23,19 @@ struct RootView: View {
         }
     }
 
+    /// The tablet layout needs about 800 points: below that (iPad mini upright, half or a third
+    /// of the screen in Split View, Slide Over) the phone layout fits better, at any size class.
+    static let tabletMinWidth: CGFloat = 800
+
     var body: some View {
-        Group {
-            if sizeClass == .regular { TabletView(sheet: $sheet) } else { phone }
+        GeometryReader { geo in
+            Group {
+                if sizeClass == .regular && geo.size.width >= Self.tabletMinWidth {
+                    TabletView(sheet: $sheet)
+                } else {
+                    phone(narrow: geo.size.width < 360)
+                }
+            }
         }
         .sheet(item: $sheet) { s in
             switch s {
@@ -44,7 +54,7 @@ struct RootView: View {
         }
     }
 
-    private var phone: some View {
+    private func phone(narrow: Bool) -> some View {
         let t = model.t
         return NavigationStack {
             VStack(spacing: 0) {
@@ -59,14 +69,14 @@ struct RootView: View {
             }
             .background(Color(.systemGroupedBackground))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { toolbar(t) }
+            .toolbar { toolbar(t, narrow: narrow) }
         }
     }
 
     @ToolbarContentBuilder
-    private func toolbar(_ t: Strings) -> some ToolbarContent {
+    private func toolbar(_ t: Strings, narrow: Bool) -> some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
-            CalendarSwitch()
+            CalendarSwitch(width: narrow ? 170 : 210)
                 .tourTip(.calendar, tour, t)
         }
         ToolbarItemGroup(placement: .topBarTrailing) {
@@ -118,6 +128,7 @@ struct RootView: View {
 /// Persian | Gregorian: one tap switches the month grid's calendar.
 struct CalendarSwitch: View {
     @Environment(AppModel.self) private var model
+    var width: CGFloat = 210
 
     var body: some View {
         let t = model.t
@@ -129,7 +140,7 @@ struct CalendarSwitch: View {
             Text(t.gregorian).tag(CalendarKind.gregorian)
         }
         .pickerStyle(.segmented)
-        .frame(width: 210)
+        .frame(width: width)
         .accessibilityIdentifier("calendarSwitch")
     }
 }

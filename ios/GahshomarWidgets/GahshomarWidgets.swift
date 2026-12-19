@@ -10,6 +10,8 @@ struct GahshomarWidgetBundle: WidgetBundle {
         TodayWidget()
         MonthWidget()
         LockWidget()
+        CountdownWidget()
+        if #available(iOS 18.0, *) { PersianDateControl() }
     }
 }
 
@@ -43,6 +45,17 @@ struct LockWidget: Widget {
         .configurationDisplayName(widgetName("تاریخ شمسی", "Persian date"))
         .description(widgetName("تاریخ شمسی امروز روی صفحهٔ قفل.", "Today’s Persian date on the Lock Screen."))
         .supportedFamilies([.accessoryInline, .accessoryCircular, .accessoryRectangular])
+    }
+}
+
+struct CountdownWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "org.gahshomar.countdown", provider: DayProvider()) { e in
+            CountdownView(entry: e).containerBackground(.clear, for: .widget)
+        }
+        .configurationDisplayName(widgetName("روزشمار", "Countdown"))
+        .description(widgetName("چند روز تا رویداد یا مناسبت بعدی.", "Days until the next event or occasion."))
+        .supportedFamilies([.accessoryCircular])
     }
 }
 

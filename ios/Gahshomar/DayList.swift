@@ -45,7 +45,7 @@ struct DayList: View {
     private func header(_ t: Strings, _ f: Fmt, _ sel: String, _ cal: CalendarKind) -> some View {
         HStack(alignment: .center, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(f.weekday(sel) + " · " + f.long(sel, cal))
+                Text(f.weekday(sel) + f.sep + f.long(sel, cal))
                     .font(.headline)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
@@ -55,7 +55,7 @@ struct DayList: View {
                 Button {
                     withAnimation { model.setCalendar(cal.other) }
                 } label: {
-                    Text(f.calName(cal.other) + " · " + f.long(sel, cal.other))
+                    Text(f.calName(cal.other) + f.sep + f.long(sel, cal.other))
                         .font(.subheadline)
                 }
                 .buttonStyle(.borderless)

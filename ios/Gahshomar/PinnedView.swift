@@ -24,7 +24,8 @@ struct PinnedView: View {
                             .onDelete { model.removePins(at: $0) }
                         } header: {
                             HStack {
-                                Text(f.calName(model.cal))
+                                // Each row holds both dates: this calendar's, and under it the other's.
+                                Text(f.calName(model.cal) + " / " + f.calName(model.cal.other))
                                 Spacer()
                                 Text(t.fromPrevious)
                             }

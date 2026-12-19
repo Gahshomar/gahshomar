@@ -186,7 +186,7 @@ public final class AppModel {
             let ev = it.kind == .event ? book.get(id: it.id) : nil
             let title = it.kind == .event ? (ev.map(f.title) ?? "") : f.occasion(it.id)
             var sub: [String] = []
-            if n != 0 { sub.append(f.dayMonth(it.date, c) + " · " + f.weekday(it.date, short: true) + " " + f.dayMonth(it.date, c.other)) }
+            if n != 0 { sub.append(f.dayMonth(it.date, c) + f.sep + f.weekday(it.date, short: true) + " " + f.dayMonth(it.date, c.other)) }
             sub.append(ev != nil ? f.years(it.ordinal) : t.occasion)
             let relative = selected == today
             let countdown: String
@@ -195,7 +195,7 @@ public final class AppModel {
             else if n == 1 && relative { countdown = t.tomorrow; soon = true }
             else { countdown = t.inDays(f.days(n)); soon = false }
             rows.append(DayRow(id: "\(key)@\(it.date)#\(i)", date: it.date, kind: it.kind, eventId: ev?.id, title: title,
-                               subtitle: sub.filter { !$0.isEmpty }.joined(separator: " · "), countdown: countdown, soon: soon))
+                               subtitle: sub.filter { !$0.isEmpty }.joined(separator: f.sep), countdown: countdown, soon: soon))
         }
         return rows
     }
@@ -208,7 +208,7 @@ public final class AppModel {
             let items = ((try? book.itemsOn(iso: r.date, occasions: prefs.occasions)) ?? []).map { it in
                 (kind: it.kind, title: it.kind == .event ? (book.get(id: it.id).map(f.title) ?? "") : f.occasion(it.id))
             }
-            return PinnedRow(date: r.date, title: f.long(r.date, c), subtitle: f.weekday(r.date) + " · " + f.long(r.date, c.other),
+            return PinnedRow(date: r.date, title: f.long(r.date, c), subtitle: f.weekday(r.date) + f.sep + f.long(r.date, c.other),
                              fromPrevious: r.fromPrevious.map { f.days(Int($0)) } ?? "", items: items)
         }
     }

@@ -49,7 +49,10 @@ struct GahshomarApp: App {
         .onChange(of: phase) { _, p in
             if p == .active { model.refreshToday() }
             // The widgets show the events and settings too.
-            if p == .background { WidgetCenter.shared.reloadAllTimelines() }
+            if p == .background {
+                WidgetCenter.shared.reloadAllTimelines()
+                if #available(iOS 18.0, *) { ControlCenter.shared.reloadAllControls() }
+            }
         }
     }
 }

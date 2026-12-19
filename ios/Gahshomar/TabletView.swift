@@ -51,7 +51,8 @@ struct TabletView: View {
     }
 
     private func clampedWidth(_ total: CGFloat) -> CGFloat {
-        min(max(CGFloat(sideWidth), 260), max(260, total * 0.5))
+        // The month and the pinned table keep at least 60% of the width.
+        min(max(CGFloat(sideWidth), 260), max(260, total * 0.4))
     }
 
     private func divider(total: CGFloat) -> some View {
@@ -69,7 +70,7 @@ struct TabletView: View {
                         if dragStart == nil { dragStart = Double(clampedWidth(total)) }
                         // The side column is on the trailing side: dragging towards the leading side widens it.
                         let dx = direction == .leftToRight ? -v.translation.width : v.translation.width
-                        sideWidth = min(max(dragStart! + Double(dx), 260), Double(total) * 0.5)
+                        sideWidth = min(max(dragStart! + Double(dx), 260), Double(total) * 0.4)
                     }
                     .onEnded { _ in dragStart = nil }
             )
@@ -77,16 +78,23 @@ struct TabletView: View {
     }
 }
 
-/// Persian | Gregorian, month, year, ‹ Today ›, all in one row.
+/// Persian | Gregorian, month, year, ‹ Today ›: in one row when it fits, else in two.
 struct TabletControls: View {
     @Environment(AppModel.self) private var model
     @Environment(Tour.self) private var tour
 
     var body: some View {
         let t = model.t
-        HStack(spacing: 12) {
-            CalendarSwitch().tourTip(.calendar, tour, t)
-            QuickControls(withToday: true)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                CalendarSwitch().tourTip(.calendar, tour, t)
+                QuickControls(withToday: true).fixedSize()
+                Spacer(minLength: 0)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                CalendarSwitch().tourTip(.calendar, tour, t)
+                QuickControls(withToday: true)
+            }
         }
     }
 }
@@ -197,44 +205,68 @@ struct PinnedTable: View {
                 Text(t.noPins).font(.subheadline).foregroundStyle(.secondary).padding(.horizontal, 16)
                 Spacer(minLength: 0)
             } else {
-                List {
-                    Section {
-                        ForEach(rows) { r in
-                            HStack(spacing: 8) {
-                                Text(f.weekday(r.date)).frame(width: 90, alignment: .leading)
-                                Text(f.long(r.date, first)).frame(maxWidth: .infinity, alignment: .leading)
-                                Text(f.long(r.date, second)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
-                                HStack(spacing: 4) {
-                                    ForEach(Array(r.items.prefix(2).enumerated()), id: \.offset) { _, it in
-                                        Circle().fill(it.kind == .event ? Color.orange : Color.purple).frame(width: 6, height: 6)
-                                        Text(it.title).lineLimit(1)
-                                    }
-                                }
-                                .font(.subheadline)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                Text(r.fromPrevious).foregroundStyle(.secondary).frame(width: 90, alignment: .leading)
+                GeometryReader { geo in
+                    // Narrow (under 640 points): the weekday and events go under the first date,
+                    // so every column keeps room for a whole date.
+                    let wide = geo.size.width >= 640
+                    List {
+                        Section {
+                            ForEach(rows) { r in
+                                row(r, wide: wide, first: first, second: second, f: f)
+                                    .accessibilityElement(children: .combine)
+                                    .accessibilityIdentifier("pin-\(r.date)")
                             }
-                            .accessibilityElement(children: .combine)
-                            .accessibilityIdentifier("pin-\(r.date)")
-                        }
-                        .onMove { model.movePins(from: $0, to: $1) }
-                        .onDelete { model.removePins(at: $0) }
-                    } header: {
-                        HStack(spacing: 8) {
-                            Text(t.weekdayColumn).frame(width: 90, alignment: .leading)
-                            Text(f.calName(first)).frame(maxWidth: .infinity, alignment: .leading)
-                            Text(f.calName(second)).frame(maxWidth: .infinity, alignment: .leading)
-                            Text(t.events).frame(maxWidth: .infinity, alignment: .leading)
-                            Text(t.fromPrevious).frame(width: 90, alignment: .leading)
+                            .onMove { model.movePins(from: $0, to: $1) }
+                            .onDelete { model.removePins(at: $0) }
+                        } header: {
+                            HStack(spacing: 8) {
+                                if wide { Text(t.weekdayColumn).frame(width: 90, alignment: .leading) }
+                                Text(f.calName(first)).frame(maxWidth: .infinity, alignment: .leading)
+                                Text(f.calName(second)).frame(maxWidth: .infinity, alignment: .leading)
+                                if wide { Text(t.events).frame(maxWidth: .infinity, alignment: .leading) }
+                                Text(t.fromPrevious).lineLimit(1).minimumScaleFactor(0.7).frame(width: 110, alignment: .leading)
+                            }
                         }
                     }
+                    .listStyle(.insetGrouped)
+                    .environment(\.editMode, .constant(.active))
+                    .scrollContentBackground(.hidden)
                 }
-                .listStyle(.insetGrouped)
-                .environment(\.editMode, .constant(.active))
-                .scrollContentBackground(.hidden)
             }
         }
         .background(Color(.secondarySystemBackground))
+    }
+
+    @ViewBuilder
+    private func row(_ r: PinnedRow, wide: Bool, first: CalendarKind, second: CalendarKind, f: Fmt) -> some View {
+        let events = HStack(spacing: 4) {
+            ForEach(Array(r.items.prefix(2).enumerated()), id: \.offset) { _, it in
+                Circle().fill(it.kind == .event ? Color.orange : Color.purple).frame(width: 6, height: 6)
+                Text(it.title).lineLimit(1)
+            }
+        }
+        HStack(spacing: 8) {
+            if wide {
+                Text(f.weekday(r.date)).frame(width: 90, alignment: .leading)
+                Text(f.long(r.date, first)).frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(f.long(r.date, first))
+                    HStack(spacing: 6) {
+                        Text(f.weekday(r.date))
+                        events
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Text(f.long(r.date, second)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+            if wide {
+                events.font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Text(r.fromPrevious).foregroundStyle(.secondary).frame(width: 110, alignment: .leading)
+        }
     }
 }
 
