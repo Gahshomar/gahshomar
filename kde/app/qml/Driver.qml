@@ -22,7 +22,7 @@ Item {
     property int failures: 0
     property var scope: null      // where find() looks first (the applet harness)
     property string appletDir: ""
-    property bool slow: script.startsWith("flows") || script === "plasmoidflows"
+    property bool slow: script.startsWith("flows") || script.startsWith("plasmoidflows")
     parent: QQC2.Overlay.overlay
     anchors.fill: parent
     z: 2000
@@ -44,7 +44,7 @@ Item {
         else if (script === "sweep") sweep()
         else if (script === "flows-fa" || script === "flows-en") flows(script.slice(6))
         else if (script === "plasmoid") plasmoid(false)
-        else if (script === "plasmoidflows") plasmoid(true)
+        else if (script === "plasmoidflows" || script === "plasmoidflows-en") plasmoid(true, script.endsWith("-en") ? "en" : "fa")
         else { fail("unknown script " + script) }
         then(() => { log("done, failures: " + failures); Qt.exit(failures ? 1 : 0) })
         next()
@@ -467,8 +467,8 @@ Item {
                 && harness.view.grid && harness.view.grid.monthName === (fa ? "آذر" : "Azar"),
                 lang + ": the applet shows today, the month and what is coming up")
     }
-    // `filmed`: at human speed for the video, in Persian only and without the width checks.
-    function plasmoid(filmed) {
+    // `filmed`: at human speed for the video, in one language (filmLang) and without the width checks.
+    function plasmoid(filmed, filmLang) {
         then(() => {
             const c = Qt.createComponent("file://" + appletDir + "/tests/Harness.qml")
             if (c.status !== Component.Ready) { fail("applet harness: " + c.errorString()); return }
@@ -478,8 +478,12 @@ Item {
             scope = harness
         })
         const v = () => harness.view
-        if (filmed) capLang = "fa"
-        for (const lang of filmed ? ["fa"] : ["fa", "en"]) {
+        if (filmed) {
+            capLang = filmLang
+            step("ابزارک پلاسما در قاب آزمایشی؛ پنل واقعی پلاسما بدون کارت گرافیک اجرا نمی‌شود", "The Plasma applet in a test frame (a real Plasma panel cannot run without a GPU)")
+            hold(3000)
+        }
+        for (const lang of filmed ? [filmLang] : ["fa", "en"]) {
             const fa = lang === "fa"
             seed(lang)
             frameSize(34, 23)
