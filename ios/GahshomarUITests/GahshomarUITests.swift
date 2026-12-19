@@ -193,6 +193,13 @@ final class GahshomarUITests: XCTestCase {
             XCTAssertTrue(el("otherDate").label.contains(lang == .fa ? "۲۱" : "30 Azar 1405"))
             XCUIDevice.shared.orientation = .portrait
             settle()
+            // Portrait keeps the board from 800 points (11-inch and larger); an iPad mini (744)
+            // gets the phone layout, with the pinned dates behind the toolbar's Pinned button.
+            if app.windows.firstMatch.frame.width >= 800 {
+                XCTAssertTrue(el("pin-2026-12-21").waitForExistence(timeout: 3))
+            } else {
+                XCTAssertTrue(el("pinned").waitForExistence(timeout: 3))
+            }
             snap("ipad-portrait-\(lang.rawValue)-\(dark ? "dark" : "light")")
         }
     }
@@ -304,7 +311,8 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertTrue(summary.waitForExistence(timeout: 3))
         XCTAssertTrue(summary.label.hasPrefix("3 events, 60 dates"))
         tap("exportEvent-demo-sara")
-        XCTAssertTrue(summary.label.hasPrefix("2 events, 40 dates"))
+        let updated = expectation(for: NSPredicate(format: "label BEGINSWITH '2 events, 40 dates'"), evaluatedWith: summary)
+        wait(for: [updated], timeout: 3)
         XCTAssertTrue(el("shareIcs").isEnabled)
     }
 
