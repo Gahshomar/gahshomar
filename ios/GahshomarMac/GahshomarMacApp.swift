@@ -7,6 +7,13 @@ import WidgetKit
 /// The Mac app: one main window (month, pinned dates, selected day), a Settings window, a menu bar
 /// extra that shows today's Persian date, and a Dock tile with today's Persian day while it runs.
 @main
+enum Main {
+    static func main() {
+        GahshomarMacApp.prepare()
+        GahshomarMacApp.main()
+    }
+}
+
 struct GahshomarMacApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var model: AppModel
@@ -18,19 +25,20 @@ struct GahshomarMacApp: App {
     /// so Persian must be known here for the window buttons and toolbar to sit right to left.
     static func prepare() {
         let args = LaunchOptions()
-        if args.reset {
-            UserDefaults.standard.removePersistentDomain(forName: Bundle.main.bundleIdentifier ?? "org.gahshomar.Gahshomar")
-            Shared.defaults.removePersistentDomain(forName: Shared.appGroup)
-            try? Tips.resetDatastore()
-        }
-        let store = DefaultsStore(Shared.defaults)
-        if (savedLanguage(store) ?? AppLang.detect(Locale.preferredLanguages).lang) == .fa {
+        // A test's reset happens in init; here it only means "no saved language".
+        let saved = args.reset ? nil : savedLanguage(DefaultsStore(Shared.defaults))
+        if (saved ?? AppLang.detect(Locale.preferredLanguages).lang) == .fa {
             UserDefaults.standard.register(defaults: ["NSForceRightToLeftWritingDirection": true, "AppleTextDirection": true])
         }
     }
 
     init() {
         let args = options
+        if args.reset {
+            UserDefaults.standard.removePersistentDomain(forName: Bundle.main.bundleIdentifier ?? "org.gahshomar.Gahshomar")
+            Shared.defaults.removePersistentDomain(forName: Shared.appGroup)
+            try? Tips.resetDatastore()
+        }
         let store = DefaultsStore(Shared.defaults)
         let languages = Locale.preferredLanguages
         if args.demo { Demo.seed(store, lang: AppLang.detect(languages).lang) }
