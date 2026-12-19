@@ -18,11 +18,13 @@ pt=$([ "$size" = large ] && echo 14 || echo 10)
 { cat "$colors"; printf '\n[General]\nColorScheme=Breeze%s\nfont=Noto Sans,%s,-1,5,400,0,0,0,0,0,0,0,0,0,0,1\nsmallestReadableFont=Noto Sans,%s,-1,5,400,0,0,0,0,0,0,0,0,0,0,1\n[KDE]\nwidgetStyle=Breeze\n[Icons]\nTheme=breeze%s\n' \
   "$([ "$scheme" = dark ] && echo Dark || echo Light)" "$pt" "$((pt-2))" "$([ "$scheme" = dark ] && echo -dark || true)"; } > "$XDG_CONFIG_HOME/kdeglobals"
 display=:$((90 + RANDOM % 100))
-Xvfb "$display" -screen 0 2000x1200x24 -nolisten tcp >/dev/null 2>&1 &
+Xvfb "$display" -noreset -screen 0 2000x1200x24 -nolisten tcp >/dev/null 2>&1 &
 xvfb=$!
 # D-Bus-activated helpers can still be writing into the throwaway home when the session
 # ends; a leftover temp dir must not fail the run.
 trap 'kill $xvfb 2>/dev/null || true; rm -rf "$home" 2>/dev/null || true' EXIT
 export DISPLAY=$display
 for _ in $(seq 50); do [ -e "/tmp/.X11-unix/X${display#:}" ] && break; sleep 0.1; done
+# A plain grey desktop rather than X's black, so films show where windows end.
+xsetroot -display "$display" -solid '#c8ccd1' 2>/dev/null || true
 dbus-run-session -- "$@"
