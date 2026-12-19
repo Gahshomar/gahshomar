@@ -76,7 +76,7 @@ jobs:
           GARMIN_PASSWORD: ${{ secrets.GARMIN_PASSWORD }}
         run: |
           go install "$SDK_MANAGER"
-          m=connect-iq-sdk-manager
+          m=$(go env GOPATH)/bin/connect-iq-sdk-manager-cli
           $m agreement view | tail -n 3
           $m agreement accept
           $m login
