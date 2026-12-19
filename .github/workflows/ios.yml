@@ -67,6 +67,8 @@ jobs:
           TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots
         run: |
           SIM=$(ios/scripts/simulator.sh)
+          ios/scripts/record.sh start "$SIM" ios/videos/iphone-ui-tests.mp4
+          trap 'ios/scripts/record.sh stop' EXIT
           xcodebuild test-without-building -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
             -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath ios/DerivedData \
             -resultBundlePath ios/TestResults.xcresult
@@ -77,6 +79,8 @@ jobs:
         run: |
           xcrun simctl shutdown all || true
           PAD=$(ios/scripts/simulator.sh iPad)
+          ios/scripts/record.sh start "$PAD" ios/videos/ipad-ui-tests.mp4
+          trap 'ios/scripts/record.sh stop' EXIT
           xcodebuild test-without-building -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
             -destination "platform=iOS Simulator,id=$PAD" -derivedDataPath ios/DerivedData \
             -only-testing:GahshomarUITests/GahshomarUITests/testTablet -resultBundlePath ios/TabletResults.xcresult
@@ -103,6 +107,7 @@ jobs:
           W=$(ios/scripts/simulator.sh watch)
           xcrun simctl install "$W" ios/DerivedData/Build/Products/Debug-watchsimulator/GahshomarWatch.app
           mkdir -p ios/screenshots/watch
+          ios/scripts/record.sh start "$W" ios/videos/watch-pages.mp4
           for lang in fa en; do
             locale=$([ $lang = fa ] && echo fa_IR || echo en_US)
             for page in today coming month months complications; do
@@ -113,7 +118,15 @@ jobs:
               xcrun simctl io "$W" screenshot "ios/screenshots/watch/watch-$page-$lang.png"
             done
           done
+          ios/scripts/record.sh stop
           xcrun simctl shutdown "$W" || true
+      - name: Upload videos
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-videos-${{ matrix.suite }}
+          path: ios/videos
+          if-no-files-found: ignore
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4

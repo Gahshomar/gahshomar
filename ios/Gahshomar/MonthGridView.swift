@@ -18,7 +18,7 @@ struct QuickControls: View {
                 monthsOpen = true
             } label: {
                 HStack(spacing: 4) {
-                    Text(f.monthName(m.calendar, Int(m.month))).lineLimit(1).fixedSize()
+                    Text(f.monthName(m.calendar, Int(m.month))).lineLimit(1).minimumScaleFactor(0.7)
                     Image(systemName: "chevron.down").font(.caption.weight(.bold))
                 }
                 .font(.headline)
@@ -38,7 +38,7 @@ struct QuickControls: View {
                 yearOpen = true
             } label: {
                 HStack(spacing: 4) {
-                    Text(f.digits(String(m.year))).lineLimit(1).fixedSize()
+                    Text(f.digits(String(m.year))).lineLimit(1).minimumScaleFactor(0.7)
                     Image(systemName: "chevron.down").font(.caption.weight(.bold))
                 }
                 .font(.headline)

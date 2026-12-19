@@ -64,7 +64,11 @@ extension GahshomarUITests {
             ? [("2026-12-18", ["۲۷ آذر ۱۴۰۵", "۱۸ دسامبر ۲۰۲۶"]), ("2027-03-21", ["۱ فروردین ۱۴۰۶", "۲۱ مارس ۲۰۲۷"])]
             : [("2026-12-18", ["27 Azar 1405", "December 18, 2026"]), ("2027-03-21", ["1 Farvardin 1406", "March 21, 2027"])]
         for (date, texts) in want {
-            let row = el("pin-\(date)")
+            var row = el("pin-\(date)")
+            if !row.exists, el("pin-2026-12-18").exists { // at the largest text sizes the list scrolls
+                el("pin-2026-12-18").swipeUp()
+                row = el("pin-\(date)")
+            }
             guard row.exists else { report("\(tag): pinned \(date) not shown"); continue }
             for text in texts where !row.label.contains(text) {
                 report("\(tag): pinned \(date) does not show \(text) (\(row.label))")
@@ -93,7 +97,11 @@ extension GahshomarUITests {
             let interesting = e.children.contains { has($0) }
             if kinds.contains(e.elementType) && !interesting {
                 let f = e.frame
-                if f.width > 1, f.height > 1, f.intersects(area.insetBy(dx: 0, dy: 1)) {
+                // A full-screen image is the system's backdrop behind a sheet, not content.
+                let backdrop = e.elementType == .image && f.width >= window.width * 0.9 && f.height >= window.height * 0.6
+                // Undo, Redo and Paste are the system's keyboard shortcut bar on iPad.
+                let shortcutBar = ["undo", "Redo", "Paste"].contains(e.label) && f.minY >= window.maxY - 120
+                if f.width > 1, f.height > 1, !backdrop, !shortcutBar, f.intersects(area.insetBy(dx: 0, dy: 1)) {
                     let text = e.label.isEmpty ? e.identifier : e.label
                     leaves.append(Leaf(label: "\(e.elementType.rawValue):\(text.prefix(40))", frame: f, scroller: s))
                 }
