@@ -39,8 +39,14 @@ final class GahshomarUITests: XCTestCase {
         if let textSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize] }
         app.launchArguments += extra
         self.lang = lang
-        step("Open Gahshomar in " + (lang == .fa ? "Persian" : "English") + (dark ? ", dark mode" : ""),
-             "باز کردن گاهشمار به " + (lang == .fa ? "فارسی" : "انگلیسی") + (dark ? "، حالت تیره" : ""))
+        if widgets {
+            step("The widgets" + (dark ? ", dark mode" : ""), "ابزارک‌ها" + (dark ? "، حالت تیره" : ""))
+        } else if let i = extra.firstIndex(of: "-GahshomarQuickAction"), i + 1 < extra.count {
+            step("Home Screen quick action: \(extra[i + 1])", "میان‌بر صفحه اصلی: \(extra[i + 1] == "new" ? "رویداد تازه" : "سنجاق‌شده‌ها")")
+        } else {
+            step("Open Gahshomar in " + (lang == .fa ? "Persian" : "English") + (dark ? ", dark mode" : ""),
+                 "باز کردن گاهشمار به " + (lang == .fa ? "فارسی" : "انگلیسی") + (dark ? "، حالت تیره" : ""))
+        }
         app.launch()
         XCTAssertTrue(el(widgets ? "widgetGallery" : "today").waitForExistence(timeout: 15))
         return lang.strings
@@ -107,7 +113,7 @@ final class GahshomarUITests: XCTestCase {
             "export": ("Add to my calendar", "افزودن به تقویم من"),
             "close": ("Close", "بستن"),
             "settings": ("Open Settings", "باز کردن تنظیمات"),
-            "done": ("Close Settings", "بستن"),
+            "done": ("Done", "بستن"),
             "weekStart": ("Week starts on", "آغاز هفته"),
             "monthNames": ("Persian month names", "نام ماه‌های شمسی"),
             "language": ("Language", "زبان"),
@@ -475,7 +481,7 @@ final class GahshomarUITests: XCTestCase {
                 let title = app.staticTexts[t.tour(step).title].firstMatch
                 XCTAssertTrue(title.waitForExistence(timeout: 8), "\(lang) step \(step) did not show")
                 self.step("Tour step \(step.rawValue + 1): \(t.tour(step).title)",
-                          "گام \(Self.faDigits(step.rawValue + 1)) راهنما: \(t.tour(step).title)")
+                          "راهنما، گام \(Self.faDigits(step.rawValue + 1)): \(t.tour(step).title)")
                 XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", t.tour(step).body)).firstMatch.exists, "\(lang) step \(step) body")
                 // The tip sits next to its control, not somewhere else on the screen.
                 let target = el(targets[step]!)

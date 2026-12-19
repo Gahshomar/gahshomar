@@ -42,11 +42,10 @@ final class WatchUITests: XCTestCase {
             // Today: the Persian date and what is next.
             XCTAssertTrue(app.staticTexts[fa ? "۲۷ آذر ۱۴۰۵" : "27 Azar 1405"].waitForExistence(timeout: 15))
             XCTAssertTrue(app.staticTexts[fa ? "تولد سارا" : "Sara’s birthday"].exists)
-            sleep(2)
+            step("Today: the Persian date and what is next", "امروز: تاریخ شمسی و رویداد بعدی")
+            sleep(3)
 
             // Coming up, one page down.
-            step("Today: the Persian date and what is next", "امروز: تاریخ شمسی و رویداد بعدی")
-            sleep(1)
             step("Swipe up to Coming up", "رفتن به پیش رو")
             app.swipeUp()
             XCTAssertTrue(app.staticTexts[fa ? "شب یلدا" : "Yalda night"].waitForExistence(timeout: 5))

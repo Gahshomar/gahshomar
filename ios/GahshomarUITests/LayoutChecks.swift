@@ -44,7 +44,7 @@ extension GahshomarUITests {
                 }
                 tap("newEvent")
                 // Right after a rotation the first tap can land before the toolbar is ready.
-                if !el("eventTitle").waitForExistence(timeout: 3) { tap("newEvent") }
+                if !el("eventTitle").waitForExistence(timeout: 3) && el("newEvent").isHittable { tap("newEvent") }
                 XCTAssertTrue(el("eventTitle").waitForExistence(timeout: 5), "\(tag): New event did not open the editor")
                 settle()
                 checkLayout("layout-\(tag)-editor", width: nil)

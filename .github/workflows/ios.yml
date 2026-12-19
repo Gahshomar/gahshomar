@@ -231,7 +231,7 @@ jobs:
     # One clip per test and language from the recordings, each with the caption band naming every
     # step (qa/caption_video.py), checked by qa/media.py. Artifact `ios-videos`.
     needs: ios
-    if: always()
+    if: always() && needs.ios.result != 'cancelled'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

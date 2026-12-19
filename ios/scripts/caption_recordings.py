@@ -38,7 +38,9 @@ def clips(steps, start, dur):
             out[-1][2].append({'t': t, 'text': s['text']})
     res = []
     for i, (key, t0, ss) in enumerate(out):
-        t1 = out[i + 1][1] if i + 1 < len(out) else dur
+        # Ends at the next clip, but at most 8 s after its last step (the recording runs on while
+        # xcodebuild wraps up, and a long tail would show one stale caption).
+        t1 = min(out[i + 1][1] if i + 1 < len(out) else dur, ss[-1]['t'] + 8)
         # Begin half a second early so the first caption is up as the action starts.
         t0 = max(0.0, t0 - 0.5)
         if t1 - t0 >= 3:
