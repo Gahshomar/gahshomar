@@ -4,6 +4,7 @@
 # `ios-screenshots-*` artifacts). Three jobs run side by side, each building the app: `ui` (phone
 # and iPad UI tests), `layout` (width and text-size sweep that fails on overlapping or clipped
 # controls) and `watch` (Apple Watch app). Simulator only: nothing is signed or uploaded to Apple. See TESTING.md.
+# On a draft pull request only `ui` runs; `layout` and `watch` run once it is ready for review.
 name: iOS app
 
 on:
