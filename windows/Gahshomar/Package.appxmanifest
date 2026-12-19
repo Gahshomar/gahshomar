@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Identity Name and Publisher are replaced by the Store's values when building for the Store
+     (windows/scripts/package.ps1); the ones here are for test and sideload builds. -->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+  xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap3 uap5 com rescap">
+
+  <Identity Name="Gahshomar" Publisher="CN=Gahshomar" Version="6.0.0.0" />
+
+  <Properties>
+    <DisplayName>Gahshomar</DisplayName>
+    <PublisherDisplayName>Gahshomar</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.22000.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-us"/>
+    <Resource Language="fa-ir"/>
+  </Resources>
+
+  <Applications>
+    <Application Id="App" Executable="$targetnametoken$.exe" EntryPoint="$targetentrypoint$">
+      <uap:VisualElements
+        DisplayName="Gahshomar"
+        Description="Persian and Gregorian calendar, yearly events on Persian dates"
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
+      </uap:VisualElements>
+      <Extensions>
+        <!-- "gahshomar" in a terminal or Run starts the app (and lets tests pass options). -->
+        <uap5:Extension Category="windows.appExecutionAlias">
+          <uap5:AppExecutionAlias>
+            <uap5:ExecutionAlias Alias="gahshomar.exe" />
+          </uap5:AppExecutionAlias>
+        </uap5:Extension>
+        <!-- Start with Windows (off until the user turns it on in Settings): keeps the date in the
+             notification area. -->
+        <uap5:Extension Category="windows.startupTask">
+          <uap5:StartupTask TaskId="GahshomarStartup" Enabled="false" DisplayName="Gahshomar" />
+        </uap5:Extension>
+        <!-- The Widgets board provider: the same exe, started by COM. -->
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:ExeServer Executable="Gahshomar.exe" Arguments="-RegisterProcessAsComServer" DisplayName="Gahshomar widgets">
+              <com:Class Id="6cbba549-ad80-48b6-865d-f0c7c8895b56" DisplayName="Gahshomar widgets" />
+            </com:ExeServer>
+          </com:ComServer>
+        </com:Extension>
+        <uap3:Extension Category="windows.appExtension">
+          <uap3:AppExtension Name="com.microsoft.windows.widgets" DisplayName="Gahshomar" Id="GahshomarWidgets" PublicFolder="Public">
+            <uap3:Properties>
+              <WidgetProvider>
+                <ProviderIcons>
+                  <Icon Path="Assets\Square44x44Logo.png" />
+                </ProviderIcons>
+                <Activation>
+                  <CreateInstance ClassId="6cbba549-ad80-48b6-865d-f0c7c8895b56" />
+                </Activation>
+                <Definitions>
+                  <Definition Id="Today" DisplayName="Persian date" Description="Today’s Persian date and what is coming up">
+                    <Capabilities>
+                      <Capability><Size Name="small" /></Capability>
+                      <Capability><Size Name="medium" /></Capability>
+                    </Capabilities>
+                    <ThemeResources>
+                      <Icons><Icon Path="Assets\Square44x44Logo.png" /></Icons>
+                      <Screenshots><Screenshot Path="Assets\WidgetToday.png" DisplayAltText="Today’s Persian date" /></Screenshots>
+                      <DarkMode />
+                      <LightMode />
+                    </ThemeResources>
+                  </Definition>
+                  <Definition Id="Month" DisplayName="Persian calendar" Description="A month in the Persian or Gregorian calendar, with what is coming up">
+                    <Capabilities>
+                      <Capability><Size Name="large" /></Capability>
+                    </Capabilities>
+                    <ThemeResources>
+                      <Icons><Icon Path="Assets\Square44x44Logo.png" /></Icons>
+                      <Screenshots><Screenshot Path="Assets\WidgetMonth.png" DisplayAltText="The month in the Persian calendar" /></Screenshots>
+                      <DarkMode />
+                      <LightMode />
+                    </ThemeResources>
+                  </Definition>
+                </Definitions>
+              </WidgetProvider>
+            </uap3:Properties>
+          </uap3:AppExtension>
+        </uap3:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

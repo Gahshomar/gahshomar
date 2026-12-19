@@ -1,0 +1,399 @@
+using Gahshomar.Core;
+using Gahshomar.Kit;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+
+namespace Gahshomar.Views;
+
+public sealed partial class CalendarPage : UserControl
+{
+    AppHost host = null!;
+    MainWindow window = null!;
+    AppModel M => host.Model;
+
+    public enum Mode { One, Two, Three }
+    public Mode Current { get; private set; } = (Mode)(-1);
+
+    /// <summary>Window content widths (epx) where the layout changes. Three panes need the calendar
+    /// (320) + pinned dates with all columns (680) + the selected day (340) + margins and dividers.</summary>
+    public const double TwoPaneWidth = 840, ThreePaneWidth = 1450;
+
+    public CalendarPage()
+    {
+        InitializeComponent();
+        Month.DayClicked += iso => M.Select(iso);
+        Month.MonthStep += d => { if (d > 0) M.NextMonth(); else M.PreviousMonth(); };
+        Pinned.RowClicked += iso => M.Select(iso);
+        Pinned.Remove += iso => M.Unpin(iso);
+        Pinned.Reordered += order => M.SetPinOrder(order);
+        DayPart.SizeChanged += (_, _) => FitButtons();
+    }
+
+    public void Attach(AppHost h, MainWindow w)
+    {
+        host = h;
+        window = w;
+        BuildMonthPicker();
+    }
+
+    // layout
+
+    void Host_SizeChanged(object sender, SizeChangedEventArgs e) => Layout(e.NewSize.Width);
+
+    void Layout(double width)
+    {
+        var mode = width >= ThreePaneWidth ? Mode.Three : width >= TwoPaneWidth ? Mode.Two : Mode.One;
+        if (mode == Current) return;
+        Current = mode;
+        foreach (var p in new FrameworkElement[] { CalendarPart, PinnedPart, DayPart })
+            if (p.Parent is Panel parent) parent.Children.Remove(p);
+        LeftStack.Children.Clear();
+        SingleStack.Children.Clear();
+        Panes.Children.Remove(DayPart);
+        Panes.Children.Remove(PinnedPart);
+
+        Single.Visibility = mode == Mode.One ? Visibility.Visible : Visibility.Collapsed;
+        Panes.Visibility = mode == Mode.One ? Visibility.Collapsed : Visibility.Visible;
+        var widths = LoadWidths();
+        switch (mode)
+        {
+            case Mode.One:
+                SingleStack.Children.Add(CalendarPart);
+                SingleStack.Children.Add(DayPart);
+                SingleStack.Children.Add(PinnedPart);
+                DayPart.Height = double.NaN;
+                ComingScroll.MaxHeight = 420;
+                Pinned.Scrolls = false;
+                break;
+            case Mode.Two:
+                LeftStack.Children.Add(CalendarPart);
+                Grid.SetRow(PinnedPart, 1);
+                LeftStack.Children.Add(PinnedPart);
+                Grid.SetColumn(DayPart, 2);
+                Panes.Children.Add(DayPart);
+                Col0.Width = new GridLength(1, GridUnitType.Star); Col0.MinWidth = 480;
+                ColSplit0.Width = new GridLength(16);
+                Col1.Width = new GridLength(widths.Day2, GridUnitType.Pixel); Col1.MinWidth = 300; Col1.MaxWidth = 560;
+                ColSplit1.Width = new GridLength(0); Col2.Width = new GridLength(0); Col2.MinWidth = 0;
+                Grid.SetColumn(DayPart, 2);
+                Split1.Visibility = Visibility.Collapsed;
+                // DayPart sits in column 2 of the grid in two panes: move it to column 2's slot (Col1).
+                Grid.SetColumn(DayPart, 2);
+                ComingScroll.MaxHeight = double.PositiveInfinity;
+                Pinned.Scrolls = true;
+                break;
+            case Mode.Three:
+                LeftStack.Children.Add(CalendarPart);
+                Grid.SetColumn(PinnedPart, 2);
+                Grid.SetRow(PinnedPart, 0);
+                Panes.Children.Add(PinnedPart);
+                Grid.SetColumn(DayPart, 4);
+                Panes.Children.Add(DayPart);
+                Col0.Width = new GridLength(widths.Cal3, GridUnitType.Pixel); Col0.MinWidth = 320;
+                ColSplit0.Width = new GridLength(16);
+                Col1.Width = new GridLength(1, GridUnitType.Star); Col1.MinWidth = 680; Col1.MaxWidth = double.PositiveInfinity;
+                ColSplit1.Width = new GridLength(16);
+                Col2.Width = new GridLength(widths.Day3, GridUnitType.Pixel); Col2.MinWidth = 340;
+                Split1.Visibility = Visibility.Visible;
+                ComingScroll.MaxHeight = double.PositiveInfinity;
+                Pinned.Scrolls = true;
+                break;
+        }
+        // Two panes: the day is in column 2 (Col1 holds its width).
+        if (mode == Mode.Two) Grid.SetColumn(DayPart, 2);
+        ArrangeControls();
+        Month.RowHeight = mode == Mode.Three ? 52 : 38;
+        Pinned.Layout(mode == Mode.Three);
+        FitButtons();
+    }
+
+    /// <summary>Quick controls: one row when there is room (Persian | Gregorian, month, year, ‹ ›,
+    /// Today); two rows in the narrow calendar column of three panes and on narrow windows.</summary>
+    void ArrangeControls()
+    {
+        var twoRows = Current == Mode.Three || (Current == Mode.One && ActualWidth < 640);
+        Grid.SetRow(MonthControls, twoRows ? 1 : 0);
+        Grid.SetColumn(MonthControls, twoRows ? 0 : 1);
+        Grid.SetColumnSpan(MonthControls, twoRows ? 4 : 1);
+        if (twoRows)
+        {
+            // Month and year on the start side, arrows on the end side.
+            MonthControls.HorizontalAlignment = HorizontalAlignment.Stretch;
+        }
+    }
+
+    void FitButtons()
+    {
+        if (NewButton.Parent is not Grid g) return;
+        NewButton.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+        ExportButton.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+        var need = NewButton.DesiredSize.Width + ExportButton.DesiredSize.Width + 8;
+        var stacked = DayPart.ActualWidth > 0 && DayPart.ActualWidth < need;
+        g.RowDefinitions.Clear();
+        g.ColumnDefinitions.Clear();
+        if (stacked)
+        {
+            g.RowDefinitions.Add(new RowDefinition());
+            g.RowDefinitions.Add(new RowDefinition());
+            g.RowSpacing = 8;
+            Grid.SetColumn(ExportButton, 0); Grid.SetRow(ExportButton, 1);
+        }
+        else
+        {
+            g.ColumnDefinitions.Add(new ColumnDefinition());
+            g.ColumnDefinitions.Add(new ColumnDefinition());
+            Grid.SetColumn(ExportButton, 1); Grid.SetRow(ExportButton, 0);
+        }
+    }
+
+    sealed record Widths(double Cal3, double Day2, double Day3);
+
+    Widths LoadWidths()
+    {
+        var d = new Widths(400, 400, 400);
+        try { return M.Get(AppModel.Keys.Panes) is { } s ? System.Text.Json.JsonSerializer.Deserialize<Widths>(s) ?? d : d; }
+        catch (System.Text.Json.JsonException) { return d; }
+    }
+
+    void Splitter_Done(object sender, Microsoft.UI.Xaml.Input.ManipulationCompletedRoutedEventArgs e) => SaveWidths();
+
+    void SaveWidths()
+    {
+        var w = LoadWidths();
+        w = Current switch
+        {
+            Mode.Two => w with { Day2 = Col1.ActualWidth },
+            Mode.Three => w with { Cal3 = Col0.ActualWidth, Day3 = Col2.ActualWidth },
+            _ => w,
+        };
+        M.Set(AppModel.Keys.Panes, System.Text.Json.JsonSerializer.Serialize(w));
+    }
+
+    // content
+
+    bool refreshing;
+
+    public void Refresh()
+    {
+        if (host is null) return;
+        refreshing = true;
+        try
+        {
+            var t = M.T;
+            var f = M.Fmt;
+            if (Current == (Mode)(-1)) Layout(ActualWidth > 0 ? ActualWidth : 1200);
+
+            PersianItem.Text = t.Persian;
+            GregorianItem.Text = t.Gregorian;
+            CalSwitch.SelectedItem = M.Cal == CalendarKind.Persian ? PersianItem : GregorianItem;
+            MonthButton.Content = f.MonthName(M.Month.Calendar, M.Month.Number);
+            AutomationProperties.SetName(MonthButton, t.MonthPicker + ": " + MonthButton.Content);
+            FillYears();
+            AutomationProperties.SetName(PrevButton, t.PreviousMonth);
+            AutomationProperties.SetName(NextButton, t.NextMonth);
+            ToolTipService.SetToolTip(PrevButton, t.PreviousMonth);
+            ToolTipService.SetToolTip(NextButton, t.NextMonth);
+            TodayText.Text = t.Today;
+            Month.Show(M.Grid, M.Selected, f);
+
+            PinnedTitle.Text = t.PinnedTitle;
+            PinCount.Value = M.Pins.Count;
+            PinCount.Visibility = M.Pins.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            ClearAllText.Text = t.ClearAll;
+            ClearAllButton.IsEnabled = M.Pins.Count > 0;
+            Pinned.Show(M.PinnedRows, M.Selected, M.Cal, f);
+
+            DayWeekday.Text = f.Weekday(M.Selected);
+            DayTitle.Text = f.Long(M.Selected, M.Cal);
+            OtherText.Text = f.Long(M.Selected, M.Cal.Other()) + f.Sep + f.CalName(M.Cal.Other());
+            AutomationProperties.SetName(OtherLink, OtherText.Text);
+            PinText.Text = M.IsPinned ? t.Unpin : t.Pin;
+            PinIcon.Glyph = M.IsPinned ? "\uE77A" : "\uE718";
+            ComingUpTitle.Text = t.ComingUp;
+            FillComingUp();
+            NewText.Text = t.NewEvent;
+            ExportText.Text = t.AddToCalendar;
+            ExportButton.IsEnabled = M.Events.Length > 0;
+            FitButtons();
+        }
+        finally { refreshing = false; }
+    }
+
+    int[] yearsShown = [];
+    void FillYears()
+    {
+        var (first, last) = M.YearRange;
+        var f = M.Fmt;
+        if (yearsShown.Length == 0 || yearsShown[0] != first || YearBox.Tag as string != f.Lang.Code())
+        {
+            yearsShown = Enumerable.Range(first, last - first + 1).ToArray();
+            YearBox.ItemsSource = yearsShown.Select(y => f.Num(y)).ToList();
+            YearBox.Tag = f.Lang.Code();
+        }
+        YearBox.SelectedIndex = M.Month.Year - first;
+        AutomationProperties.SetName(YearBox, M.T.YearPicker);
+    }
+
+    void BuildMonthPicker()
+    {
+        for (var i = 0; i < 12; i++)
+        {
+            var b = new ToggleButton
+            {
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch,
+                Tag = i + 1,
+            };
+            AutomationProperties.SetAutomationId(b, $"Month{i + 1}");
+            b.Click += (s, _) =>
+            {
+                MonthFlyout.Hide();
+                M.SetMonth((int)((FrameworkElement)s).Tag);
+            };
+            Grid.SetRow(b, i / 3);
+            Grid.SetColumn(b, i % 3);
+            MonthPicker.Children.Add(b);
+        }
+    }
+
+    void MonthFlyout_Opening(object sender, object e)
+    {
+        var f = M.Fmt;
+        foreach (var b in MonthPicker.Children.OfType<ToggleButton>())
+        {
+            var n = (int)b.Tag;
+            b.Content = f.MonthName(M.Month.Calendar, n);
+            b.IsChecked = n == M.Month.Number;
+        }
+    }
+
+    void FillComingUp()
+    {
+        ComingList.Children.Clear();
+        var rows = M.DayRows;
+        var t = M.T;
+        if (rows.Count == 0)
+        {
+            ComingList.Children.Add(new TextBlock { Text = t.NoUpcoming, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] });
+            return;
+        }
+        var i = 0;
+        foreach (var r in rows)
+        {
+            ComingList.Children.Add(ComingRow(r, i++));
+            var ev = r.EventId is { } id ? M.Event(id) : null;
+            if (ev is { Sample: true })
+            {
+                var remove = new Button { Content = t.RemoveSample };
+                AutomationProperties.SetAutomationId(remove, "RemoveSample");
+                remove.Click += (_, _) => M.RemoveSamples();
+                var bar = new InfoBar
+                {
+                    IsOpen = true, IsClosable = false, Severity = InfoBarSeverity.Informational,
+                    Message = t.Sample, ActionButton = remove,
+                };
+                AutomationProperties.SetAutomationId(bar, "SampleInfo");
+                ComingList.Children.Add(bar);
+            }
+        }
+    }
+
+    FrameworkElement ComingRow(DayRow r, int index)
+    {
+        var res = Application.Current.Resources;
+        var g = new Grid { ColumnSpacing = 12, Padding = new Thickness(12, 8, 12, 8) };
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var dot = new Microsoft.UI.Xaml.Shapes.Ellipse
+        {
+            Width = 8, Height = 8, VerticalAlignment = VerticalAlignment.Center,
+            Fill = (Brush)res[r.Kind == ItemKind.Event ? "EventBrush" : "OccasionBrush"],
+        };
+        var text = new StackPanel();
+        text.Children.Add(new TextBlock { Text = r.Title, TextWrapping = TextWrapping.WrapWholeWords });
+        text.Children.Add(new TextBlock
+        {
+            Text = r.Subtitle, TextWrapping = TextWrapping.WrapWholeWords,
+            Style = (Style)res["CaptionTextBlockStyle"], Foreground = (Brush)res["TextFillColorSecondaryBrush"],
+        });
+        var count = new TextBlock
+        {
+            Text = r.Countdown, VerticalAlignment = VerticalAlignment.Center,
+            Style = (Style)res["CaptionTextBlockStyle"],
+            Foreground = (Brush)res[r.Soon ? "AccentTextFillColorPrimaryBrush" : "TextFillColorSecondaryBrush"],
+        };
+        Grid.SetColumn(text, 1);
+        Grid.SetColumn(count, 2);
+        g.Children.Add(dot); g.Children.Add(text); g.Children.Add(count);
+        FrameworkElement row;
+        if (r.EventId is { } id)
+        {
+            var b = new Button
+            {
+                Content = g, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                Padding = new Thickness(0), Background = (Brush)res["CardBackgroundFillColorDefaultBrush"],
+                BorderBrush = (Brush)res["CardStrokeColorDefaultBrush"], CornerRadius = new CornerRadius(6),
+            };
+            b.Click += (_, _) => EditEvent(id);
+            row = b;
+        }
+        else
+        {
+            row = new Border
+            {
+                Child = g, Background = (Brush)res["CardBackgroundFillColorDefaultBrush"],
+                BorderBrush = (Brush)res["CardStrokeColorDefaultBrush"], BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6),
+            };
+        }
+        AutomationProperties.SetAutomationId(row, $"Coming{index}");
+        AutomationProperties.SetName(row, $"{r.Title}, {r.Subtitle}, {r.Countdown}");
+        return row;
+    }
+
+    // actions
+
+    void CalSwitch_Changed(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        if (refreshing) return;
+        M.SetCalendar(sender.SelectedItem == GregorianItem ? CalendarKind.Gregorian : CalendarKind.Persian);
+    }
+
+    void YearBox_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (refreshing || YearBox.SelectedIndex < 0) return;
+        M.SetYear(yearsShown[YearBox.SelectedIndex]);
+    }
+
+    void Prev_Click(object sender, RoutedEventArgs e) => M.PreviousMonth();
+    void Next_Click(object sender, RoutedEventArgs e) => M.NextMonth();
+    void Today_Click(object sender, RoutedEventArgs e) => M.GoToday();
+    void Pin_Click(object sender, RoutedEventArgs e) => M.TogglePin();
+    void Other_Click(object sender, RoutedEventArgs e) => M.SetCalendar(M.Cal.Other());
+    void ClearAll_Click(object sender, RoutedEventArgs e) => M.ClearPins();
+    void New_Click(object sender, RoutedEventArgs e) => NewEvent();
+    void Export_Click(object sender, RoutedEventArgs e) => Export();
+
+    public async void NewEvent() => await EventDialog.Run(XamlRoot ?? window.Content.XamlRoot, M, null);
+    async void EditEvent(string id) { if (M.Event(id) is { } e) await EventDialog.Run(XamlRoot, M, e); }
+    public async void Export() => await ExportDialog.Run(XamlRoot ?? window.Content.XamlRoot, M, window);
+
+    /// <summary>What each tour step points at: exactly the control its text names.</summary>
+    public FrameworkElement? TourTarget(TourStep s) => s switch
+    {
+        TourStep.Calendar => CalSwitch,
+        TourStep.Today => TodayButton,
+        TourStep.Month => MonthControls,
+        TourStep.Grid => GridCard,
+        TourStep.Day => DayTitle,
+        TourStep.Other => OtherLink,
+        TourStep.Events => ComingScroll,
+        TourStep.New => NewButton,
+        TourStep.Export => ExportButton,
+        TourStep.Pin => PinButton,
+        TourStep.Pins => PinnedPart,
+        _ => null,
+    };
+}

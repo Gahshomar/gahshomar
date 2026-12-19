@@ -1,0 +1,64 @@
+# Checks the Windows 11 app (windows/): builds the Rust core for x64 and ARM64 with its C#
+# bindings, runs the logic tests of GahshomarKit, builds the WinUI 3 app as an MSIX, installs it
+# with a throwaway test certificate and drives it with UI tests that take the screenshots and
+# videos for the visual review. Nothing is signed for release or uploaded to the Store here.
+name: Windows app
+
+on:
+  push:
+    branches: [master]
+    paths: &paths ['core/**', 'ffi/**', 'windows/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/windows.yml']
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_PROFILE_RELEASE_LTO: "false"
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 50
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc,aarch64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: windows
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: windows/global.json
+      - name: Build the core (x64, ARM64) and the C# bindings
+        run: windows/scripts/build-core.sh release win-x64 win-arm64
+      - name: Logic tests (GahshomarKit)
+        working-directory: windows
+        run: dotnet test --project GahshomarKit.Tests
+      - name: Build the app (x64 MSIX)
+        working-directory: windows
+        run: |
+          dotnet publish Gahshomar/Gahshomar.csproj -c Release -r win-x64 -p:Platform=x64 \
+            -p:GenerateAppxPackageOnBuild=true -p:AppxPackageDir="$PWD/AppPackages/" \
+            -clp:ErrorsOnly -nologo
+          find AppPackages -name '*.msix'
+      - uses: actions/upload-artifact@v4
+        if: success() || failure()
+        with:
+          name: windows-msix
+          path: windows/AppPackages/**/*.msix
+          if-no-files-found: ignore

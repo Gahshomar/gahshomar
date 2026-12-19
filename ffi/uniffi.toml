@@ -1,6 +1,8 @@
 [bindings.kotlin]
 package_name = "org.gahshomar.core"
 cdylib_name = "gahshomar_ffi"
+access_modifier = "public"
+global_methods_class_name = "GahshomarCore"
 # The Android app supports Android 8 (API 26), but the default bindings call
 # java.lang.ref.Reference.reachabilityFence and java.lang.ref.Cleaner, which Android only has
 # from API 33: the app crashed at start on Android 8 to 12. Java 8 mode uses a volatile write and
@@ -12,3 +14,15 @@ java_8_compatible = true
 # (header + module map) into GahshomarFFI.xcframework (ios/scripts/build-core.sh).
 ffi_module_name = "gahshomar_ffiFFI"
 ffi_module_filename = "gahshomar_ffiFFI"
+
+[bindings.csharp]
+# The generated C# goes into windows/GahshomarKit (windows/scripts/build-core.sh), made with
+# uniffi-bindgen-cs (patched for UniFFI 0.33: windows/bindgen/).
+namespace = "Gahshomar.Core"
+cdylib_name = "gahshomar_ffi"
+access_modifier = "public"
+global_methods_class_name = "GahshomarCore"
+
+# C# does not allow a member named like its type (Month.Month).
+[bindings.csharp.rename.gahshomar_ffi]
+"Month.month" = "number"

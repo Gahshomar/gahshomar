@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The calendar: quick controls and month grid, pinned dates, and the selected day with what is
+     coming up. The three parts are placed by CalendarPage.Layout(): one column on narrow windows,
+     two panes (pinned dates under the grid), three panes from 1500 epx. -->
+<UserControl
+    x:Class="Gahshomar.Views.CalendarPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Gahshomar.Views"
+    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls">
+    <Grid x:Name="Host" SizeChanged="Host_SizeChanged">
+        <!-- Two and three panes: columns with dividers the user can drag (widths remembered). -->
+        <Grid x:Name="Panes" Margin="28,8,20,20" ColumnSpacing="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="Col0" Width="*" MinWidth="320" />
+                <ColumnDefinition x:Name="ColSplit0" Width="16" />
+                <ColumnDefinition x:Name="Col1" Width="400" MinWidth="320" />
+                <ColumnDefinition x:Name="ColSplit1" Width="0" />
+                <ColumnDefinition x:Name="Col2" Width="0" />
+            </Grid.ColumnDefinitions>
+            <Grid x:Name="LeftStack" Grid.Column="0" RowSpacing="16">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+            </Grid>
+            <toolkit:GridSplitter x:Name="Split0" Grid.Column="1" ResizeBehavior="PreviousAndNext" ResizeDirection="Columns" AutomationProperties.AutomationId="Split0" ManipulationCompleted="Splitter_Done" />
+            <toolkit:GridSplitter x:Name="Split1" Grid.Column="3" ResizeBehavior="PreviousAndNext" ResizeDirection="Columns" AutomationProperties.AutomationId="Split1" Visibility="Collapsed" ManipulationCompleted="Splitter_Done" />
+        </Grid>
+        <!-- One column (narrow windows): everything scrolls. -->
+        <ScrollViewer x:Name="Single" Visibility="Collapsed" Padding="16,8,16,20" AutomationProperties.AutomationId="SingleScroll">
+            <StackPanel x:Name="SingleStack" Spacing="16" />
+        </ScrollViewer>
+
+        <!-- The parts. Layout() moves them between the containers above. -->
+        <Grid x:Name="Parts" Visibility="Collapsed">
+            <!-- 1. quick controls + month grid -->
+            <StackPanel x:Name="CalendarPart" Spacing="12" AutomationProperties.AutomationId="CalendarPart">
+                <Grid x:Name="Controls" ColumnSpacing="8" RowSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <SelectorBar x:Name="CalSwitch" SelectionChanged="CalSwitch_Changed" AutomationProperties.AutomationId="CalendarSwitch">
+                        <SelectorBarItem x:Name="PersianItem" AutomationProperties.AutomationId="PersianItem" />
+                        <SelectorBarItem x:Name="GregorianItem" AutomationProperties.AutomationId="GregorianItem" />
+                    </SelectorBar>
+                    <StackPanel x:Name="MonthControls" Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <DropDownButton x:Name="MonthButton" MinWidth="120" AutomationProperties.AutomationId="MonthButton">
+                            <DropDownButton.Flyout>
+                                <Flyout x:Name="MonthFlyout" Placement="Bottom" Opening="MonthFlyout_Opening">
+                                    <Grid x:Name="MonthPicker" ColumnSpacing="4" RowSpacing="4" AutomationProperties.AutomationId="MonthPicker">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="76" /><ColumnDefinition Width="76" /><ColumnDefinition Width="76" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="40" /><RowDefinition Height="40" /><RowDefinition Height="40" /><RowDefinition Height="40" />
+                                        </Grid.RowDefinitions>
+                                    </Grid>
+                                </Flyout>
+                            </DropDownButton.Flyout>
+                        </DropDownButton>
+                        <ComboBox x:Name="YearBox" MinWidth="92" MaxDropDownHeight="320" SelectionChanged="YearBox_Changed" AutomationProperties.AutomationId="YearBox" />
+                        <Button x:Name="PrevButton" Click="Prev_Click" Style="{StaticResource SubtleButtonStyle}" Padding="8" AutomationProperties.AutomationId="PrevMonth">
+                            <FontIcon Glyph="&#xE76B;" FontSize="14" MirroredWhenRightToLeft="True" />
+                        </Button>
+                        <Button x:Name="NextButton" Click="Next_Click" Style="{StaticResource SubtleButtonStyle}" Padding="8" AutomationProperties.AutomationId="NextMonth">
+                            <FontIcon Glyph="&#xE76C;" FontSize="14" MirroredWhenRightToLeft="True" />
+                        </Button>
+                    </StackPanel>
+                    <Button x:Name="TodayButton" Grid.Column="3" Click="Today_Click" VerticalAlignment="Center" AutomationProperties.AutomationId="TodayButton">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE8BF;" FontSize="14" />
+                            <TextBlock x:Name="TodayText" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+                <Border x:Name="GridCard" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="8,8,8,4">
+                    <local:MonthGrid x:Name="Month" AutomationProperties.AutomationId="MonthGrid" />
+                </Border>
+            </StackPanel>
+
+            <!-- 2. pinned dates -->
+            <Grid x:Name="PinnedPart" RowSpacing="8" AutomationProperties.AutomationId="PinnedPart">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon Glyph="&#xE718;" FontSize="14" VerticalAlignment="Center" />
+                    <TextBlock x:Name="PinnedTitle" Grid.Column="1" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" AutomationProperties.AutomationId="PinnedTitle" />
+                    <InfoBadge x:Name="PinCount" Grid.Column="2" VerticalAlignment="Center" AutomationProperties.AutomationId="PinCount" />
+                    <Button x:Name="ClearAllButton" Grid.Column="4" Style="{StaticResource SubtleButtonStyle}" Click="ClearAll_Click" AutomationProperties.AutomationId="ClearAll">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE74D;" FontSize="14" />
+                            <TextBlock x:Name="ClearAllText" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+                <local:PinnedTable x:Name="Pinned" Grid.Row="1" AutomationProperties.AutomationId="PinnedTable" />
+            </Grid>
+
+            <!-- 3. the selected day and what is coming up -->
+            <Grid x:Name="DayPart" RowSpacing="12" AutomationProperties.AutomationId="DayPart">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="16,12,16,14">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="2">
+                            <TextBlock x:Name="DayWeekday" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AutomationId="DayWeekday" />
+                            <TextBlock x:Name="DayTitle" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="WrapWholeWords" AutomationProperties.AutomationId="DayTitle" />
+                            <HyperlinkButton x:Name="OtherLink" Padding="0,4" Click="Other_Click" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AutomationId="OtherCalendar">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE787;" FontSize="13" />
+                                    <TextBlock x:Name="OtherText" TextWrapping="WrapWholeWords" />
+                                </StackPanel>
+                            </HyperlinkButton>
+                        </StackPanel>
+                        <Button x:Name="PinButton" Grid.Column="1" VerticalAlignment="Top" Click="Pin_Click" AutomationProperties.AutomationId="PinButton">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon x:Name="PinIcon" Glyph="&#xE718;" FontSize="14" />
+                                <TextBlock x:Name="PinText" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                </Border>
+                <TextBlock x:Name="ComingUpTitle" Grid.Row="1" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <ScrollViewer x:Name="ComingScroll" Grid.Row="2" AutomationProperties.AutomationId="ComingUp">
+                    <StackPanel x:Name="ComingList" Spacing="4" />
+                </ScrollViewer>
+                <Grid Grid.Row="3" ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Button x:Name="NewButton" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" Click="New_Click" AutomationProperties.AutomationId="NewEvent">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE710;" FontSize="14" />
+                            <TextBlock x:Name="NewText" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="ExportButton" Grid.Column="1" HorizontalAlignment="Stretch" Click="Export_Click" AutomationProperties.AutomationId="Export">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE8F4;" FontSize="14" />
+                            <TextBlock x:Name="ExportText" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>

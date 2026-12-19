@@ -1,0 +1,85 @@
+using Gahshomar.Glance;
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml;
+using Microsoft.Windows.AppLifecycle;
+using Windows.ApplicationModel.Activation;
+
+namespace Gahshomar;
+
+public partial class App : Application
+{
+    public static new App? Current { get; private set; }
+    public Options Options { get; }
+    public AppHost Host { get; private set; } = null!;
+    public MainWindow? Window { get; private set; }
+    TrayIcon? tray;
+    DispatcherQueue queue = null!;
+
+    public App(string[] args)
+    {
+        Options = Options.Parse(args);
+        if (Options.Theme == "light") RequestedTheme = ApplicationTheme.Light;
+        else if (Options.Theme == "dark") RequestedTheme = ApplicationTheme.Dark;
+        InitializeComponent();
+        Current = this;
+        UnhandledException += (_, e) => Crash.Log(e.Exception);
+    }
+
+    protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
+    {
+        queue = DispatcherQueue.GetForCurrentThread();
+        Host = new AppHost(Options);
+        WidgetServer.Start(Host);
+        tray = new TrayIcon(Host);
+        Glances.Start(Host);
+        var startup = AppInstance.GetCurrent().GetActivatedEventArgs().Kind == ExtendedActivationKind.StartupTask;
+        if (!Options.ComServer && !Options.Background && !startup) Show(Options);
+        if (Options.Tray) tray.ShowFlyout();
+    }
+
+    /// <summary>A second start was handed to this one (Jump List, Start menu, a terminal).</summary>
+    public void OnRedirected(AppActivationArguments e)
+    {
+        var line = e.Data is ILaunchActivatedEventArgs l ? l.Arguments : null;
+        var o = Options.Parse(Options.Split(line));
+        queue.TryEnqueue(() =>
+        {
+            if (o.Tray) tray?.ShowFlyout();
+            else Show(o);
+        });
+    }
+
+    /// <summary>Opens (or brings to the front) the window, then does what the start asked for.</summary>
+    public void Show(Options o)
+    {
+        if (Window is null)
+        {
+            Window = new MainWindow(Host, Options);
+            Window.Closed += (_, _) => Window = null;
+        }
+        Window.Present();
+        Window.Run(o);
+    }
+
+    public void Quit()
+    {
+        tray?.Dispose();
+        WidgetServer.Stop();
+        Window?.Close();
+        Exit();
+    }
+}
+
+/// <summary>Writes an unexpected error next to the data, for the next start's tests to find.</summary>
+static class Crash
+{
+    public static void Log(Exception e)
+    {
+        try
+        {
+            var dir = Windows.Storage.ApplicationData.Current.LocalFolder.Path;
+            File.AppendAllText(Path.Combine(dir, "crash.log"), $"{DateTime.Now:O} {e}\n");
+        }
+        catch { }
+    }
+}

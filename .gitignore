@@ -6,3 +6,9 @@ gahshomar.sublime-project
 /target
 /wasm/pkg
 node_modules/
+/windows/GahshomarKit/Core/gahshomar_ffi.cs
+/windows/native
+/windows/**/bin
+/windows/**/obj
+/windows/**/AppPackages
+/windows/**/TestResults
