@@ -97,11 +97,11 @@ public sealed class TrayFlyout : Window
         row1.Children.Add(today);
         Put(row1, 1);
 
-        for (var i = 0; i < 3; i++) monthPicker.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(76) });
+        for (var i = 0; i < 3; i++) monthPicker.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100) });
         for (var i = 0; i < 4; i++) monthPicker.RowDefinitions.Add(new RowDefinition { Height = new GridLength(38) });
         for (var i = 0; i < 12; i++)
         {
-            var b = new ToggleButton { Tag = i + 1, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
+            var b = new ToggleButton { Tag = i + 1, Padding = new Thickness(6, 5, 6, 6), HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
             AutomationProperties.SetAutomationId(b, $"TrayMonth{i + 1}");
             b.Click += (s, _) => { monthFlyout.Hide(); state = state.Pick((int)((FrameworkElement)s).Tag); Refresh(); };
             Grid.SetRow(b, i / 3); Grid.SetColumn(b, i % 3);

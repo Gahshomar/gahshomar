@@ -69,8 +69,19 @@ public class ScreenTests
         var flyout = app.Window;
         Assert.Contains(lang == "fa" ? "۱۴۰۵" : "1405", app.Text("TrayDate"));
         App.ShotOf(flyout, $"tray-flyout-{lang}-{theme}");
+        var site = theme == "light" ? Environment.GetEnvironmentVariable("GAHSHOMAR_WEBSITE") : null;
+        if (site is not null) TrayCorner(flyout, Path.Combine(site, $"tray-{lang}.png"));
         app.Click("TrayMonthButton");
         App.ShotOf(flyout, $"tray-months-{lang}-{theme}");
+        if (site is not null) TrayCorner(flyout, Path.Combine(site, $"tray-months-{lang}.png"));
+    }
+
+    /// <summary>The flyout alone (the runner's desktop shows a build watermark), for the website's
+    /// tray picture: windows/scripts/compose-tray.py puts it beside the widgets.</summary>
+    static void TrayCorner(FlaUI.Core.AutomationElements.AutomationElement flyout, string file)
+    {
+        App.Settle(400);
+        FlaUI.Core.Capturing.Capture.Rectangle(flyout.BoundingRectangle).ToFile(file);
     }
 
     /// <summary>The website's Windows pictures (site/tools/sources.json, group windows): the

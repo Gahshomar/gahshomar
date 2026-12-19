@@ -100,6 +100,11 @@ jobs:
         run: |
           mkdir -p screenshots videos
           dotnet test --project Gahshomar.UITests
+      - name: Website tray picture (flyouts beside the widgets)
+        shell: bash
+        run: |
+          python -m pip install --quiet pillow
+          python windows/scripts/compose-tray.py windows/website-shots windows/screenshots/widgets
       - name: Crash log
         if: failure()
         shell: pwsh
@@ -116,9 +121,8 @@ jobs:
           name: windows-videos
           path: windows/videos
           if-no-files-found: ignore
-      # The website's Windows pictures (site/tools/sources.json), taken by site.yml from master runs.
+      # The website's Windows pictures (site/tools/sources.json); site.yml takes them from master runs.
       - uses: actions/upload-artifact@v4
-        if: github.ref == 'refs/heads/master'
         with:
           name: website-shots
           path: windows/website-shots/*.png

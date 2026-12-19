@@ -246,6 +246,8 @@ public sealed partial class CalendarPage : UserControl
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 VerticalAlignment = VerticalAlignment.Stretch,
                 Tag = i + 1,
+                // Long names (Ordibehesht, September) need the room of the default padding.
+                Padding = new Thickness(6, 5, 6, 6),
             };
             AutomationProperties.SetAutomationId(b, $"Month{i + 1}");
             b.Click += (s, _) =>

@@ -57,7 +57,7 @@
                                 <Flyout x:Name="MonthFlyout" Placement="Bottom" Opening="MonthFlyout_Opening">
                                     <Grid x:Name="MonthPicker" ColumnSpacing="4" RowSpacing="4" AutomationProperties.AutomationId="MonthPicker">
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="76" /><ColumnDefinition Width="76" /><ColumnDefinition Width="76" />
+                                            <ColumnDefinition Width="100" /><ColumnDefinition Width="100" /><ColumnDefinition Width="100" />
                                         </Grid.ColumnDefinitions>
                                         <Grid.RowDefinitions>
                                             <RowDefinition Height="40" /><RowDefinition Height="40" /><RowDefinition Height="40" /><RowDefinition Height="40" />
