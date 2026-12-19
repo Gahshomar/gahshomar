@@ -538,8 +538,8 @@ pub fn month_name(calendar: CalendarKind, month: u8, lang: Lang, names: MonthNam
 }
 
 #[uniffi::export]
-pub fn weekday_name(weekday: Weekday, lang: Lang, short: bool) -> String {
-    core::format::weekday_name(weekday.into(), lang.into(), short).into()
+pub fn weekday_name(weekday: Weekday, lang: Lang, abbreviated: bool) -> String {
+    core::format::weekday_name(weekday.into(), lang.into(), abbreviated).into()
 }
 
 #[uniffi::export]

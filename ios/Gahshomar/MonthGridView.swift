@@ -1,0 +1,229 @@
+import GahshomarKit
+import SwiftUI
+
+/// Month and year as two one-tap controls, then ‹ ›. The month control always opens the twelve
+/// months as a 3 × 4 grid; the year control is a menu.
+struct QuickControls: View {
+    @Environment(AppModel.self) private var model
+    @Environment(Tour.self) private var tour
+    @State private var monthsOpen = false
+    @State private var yearOpen = false
+    /// On wide screens the row also holds Today, between ‹ and ›.
+    var withToday = false
+
+    var body: some View {
+        let t = model.t, f = model.fmt, m = model.month
+        HStack(spacing: 8) {
+            Button {
+                monthsOpen = true
+            } label: {
+                HStack(spacing: 4) {
+                    Text(f.monthName(m.calendar, Int(m.month)))
+                    Image(systemName: "chevron.down").font(.caption.weight(.bold))
+                }
+                .font(.headline)
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .accessibilityIdentifier("monthButton")
+            .popover(isPresented: $monthsOpen) {
+                MonthPickerGrid(calendar: m.calendar, selected: Int(m.month)) { n in
+                    withAnimation { model.setMonth(n) }
+                    monthsOpen = false
+                }
+                .presentationCompactAdaptation(.popover)
+            }
+
+            Button {
+                yearOpen = true
+            } label: {
+                HStack(spacing: 4) {
+                    Text(f.digits(String(m.year)))
+                    Image(systemName: "chevron.down").font(.caption.weight(.bold))
+                }
+                .font(.headline)
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .accessibilityIdentifier("yearButton")
+            .popover(isPresented: $yearOpen) {
+                YearWheel(year: Int(m.year)) { y in withAnimation { model.setYear(y) } }
+                    .presentationCompactAdaptation(.popover)
+            }
+
+            Spacer(minLength: 0)
+
+            Button {
+                withAnimation { model.previousMonth() }
+            } label: {
+                Image(systemName: "chevron.backward").font(.headline)
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.circle)
+            .accessibilityLabel(t.previousMonth)
+            .accessibilityIdentifier("previousMonth")
+            if withToday {
+                Button(t.today) { withAnimation { model.goToday() } }
+                    .font(.headline)
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .accessibilityIdentifier("today")
+                    .tourTip(.today, tour, t)
+            }
+            Button {
+                withAnimation { model.nextMonth() }
+            } label: {
+                Image(systemName: "chevron.forward").font(.headline)
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.circle)
+            .accessibilityLabel(t.nextMonth)
+            .accessibilityIdentifier("nextMonth")
+        }
+        .padding(.top, withToday ? 0 : 4)
+        .tourTip(.month, tour, t)
+    }
+}
+
+/// The year as a wheel, centred on the year shown; turning it changes the year at once.
+struct YearWheel: View {
+    @Environment(AppModel.self) private var model
+    @State var year: Int
+    /// The year the wheel opened on; the rows stay put while the wheel turns.
+    private let center: Int
+    let pick: (Int) -> Void
+
+    init(year: Int, pick: @escaping (Int) -> Void) {
+        _year = State(initialValue: year)
+        center = year
+        self.pick = pick
+    }
+
+    var body: some View {
+        let f = model.fmt
+        Picker(model.t.yearLabel, selection: $year) {
+            ForEach((center - 150)...(center + 150), id: \.self) { y in
+                Text(f.digits(String(y))).tag(y)
+            }
+        }
+        .pickerStyle(.wheel)
+        .frame(width: 200, height: 180)
+        .onChange(of: year) { _, y in pick(y) }
+        .accessibilityIdentifier("yearWheel")
+    }
+}
+
+/// The twelve months of a calendar as a 3 × 4 grid (also used in the event editor).
+struct MonthPickerGrid: View {
+    @Environment(AppModel.self) private var model
+    let calendar: CalendarKind
+    let selected: Int
+    let pick: (Int) -> Void
+
+    var body: some View {
+        let f = model.fmt
+        Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+            ForEach(0..<4, id: \.self) { row in
+                GridRow {
+                    ForEach(1...3, id: \.self) { col in
+                        let n = row * 3 + col
+                        let label = Text(f.monthName(calendar, n)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
+                        Group {
+                            if n == selected {
+                                Button { pick(n) } label: { label }.buttonStyle(.borderedProminent)
+                            } else {
+                                Button { pick(n) } label: { label }.buttonStyle(.bordered).tint(.primary)
+                            }
+                        }
+                        .accessibilityIdentifier("month-\(n)")
+                    }
+                }
+            }
+        }
+        .frame(width: 300)
+        .padding(12)
+    }
+}
+
+/// The month: weekday letters, then the days. Today is a filled accent circle, the selected day a
+/// filled circle; dots under a day mark your events and cultural occasions. Swipe sideways (in
+/// reading direction) for the next or previous month.
+struct MonthGridView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(Tour.self) private var tour
+    @Environment(\.layoutDirection) private var direction
+
+    var body: some View {
+        let g = model.grid, f = model.fmt
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
+        VStack(spacing: 2) {
+            LazyVGrid(columns: columns, spacing: 0) {
+                ForEach(Array(g.weekdays.enumerated()), id: \.offset) { _, w in
+                    Text(f.weekdayName(w, short: true))
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(height: 18)
+                }
+            }
+            LazyVGrid(columns: columns, spacing: 2) {
+                ForEach(g.days, id: \.date) { d in
+                    DayCell(day: d, selected: d.date == model.selected, text: f.num(Int(d.dayOfMonth)))
+                        .onTapGesture { withAnimation(.snappy(duration: 0.2)) { model.select(d.date) } }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(f.long(d.date, g.month.calendar))
+                        .accessibilityAddTraits(d.date == model.selected ? [.isButton, .isSelected] : .isButton)
+                        .accessibilityIdentifier("day-\(d.date)")
+                }
+            }
+            .accessibilityIdentifier("grid")
+        }
+        .contentShape(Rectangle())
+        .gesture(
+            DragGesture(minimumDistance: 24).onEnded { v in
+                guard abs(v.translation.width) > abs(v.translation.height), abs(v.translation.width) > 40 else { return }
+                // Swiping against the reading direction moves on, like turning a page.
+                let towardsStart = direction == .leftToRight ? v.translation.width < 0 : v.translation.width > 0
+                withAnimation { towardsStart ? model.nextMonth() : model.previousMonth() }
+            }
+        )
+        .tourTip(.grid, tour, model.t)
+    }
+}
+
+struct DayCell: View {
+    let day: GridDay
+    let selected: Bool
+    let text: String
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Text(text)
+                .font(.title3.weight(day.isToday || selected ? .semibold : .regular))
+                .monospacedDigit()
+                .foregroundStyle(foreground)
+                .frame(width: 38, height: 38)
+                .background {
+                    if day.isToday {
+                        Circle().fill(Color.accentColor)
+                    } else if selected {
+                        Circle().fill(Color.primary)
+                    }
+                }
+            HStack(spacing: 3) {
+                if day.hasEvents { Circle().fill(Color.orange).frame(width: 5, height: 5) }
+                if day.hasOccasions { Circle().fill(Color.purple).frame(width: 5, height: 5) }
+            }
+            .frame(height: 5)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 1)
+        .opacity(day.inMonth ? 1 : 0.35)
+        .contentShape(Rectangle())
+    }
+
+    private var foreground: Color {
+        if day.isToday { return .white }
+        if selected { return Color(.systemBackground) }
+        return .primary
+    }
+}

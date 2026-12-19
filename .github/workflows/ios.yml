@@ -1,0 +1,87 @@
+# Checks the iPhone app: builds the Rust core for iOS (UniFFI Swift bindings), runs the logic
+# tests of ios/GahshomarKit on the Mac, then the UI tests in the iOS Simulator in Persian and
+# English, light and dark, which also take the screenshots for the visual review (uploaded as the
+# `ios-screenshots` artifact). Simulator only: nothing is signed or uploaded to Apple. See TESTING.md.
+name: iOS app
+
+on:
+  push:
+    branches: [master]
+    paths: &paths ['core/**', 'ffi/**', 'ios/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/ios.yml']
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # The release profile's LTO makes the smallest library but triples the build time; the
+  # simulator build does not need it.
+  CARGO_PROFILE_RELEASE_LTO: "false"
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ios
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+      - name: Build the core for iOS (xcframework + Swift bindings)
+        run: ios/scripts/build-core.sh release
+      - name: Logic tests (GahshomarKit, on the Mac)
+        working-directory: ios/GahshomarKit
+        run: swift test
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen
+          cd ios && xcodegen generate
+      - name: Boot a simulator
+        run: |
+          xcodebuild -version
+          ID=$(ios/scripts/simulator.sh)
+          echo "SIM=$ID" >> "$GITHUB_ENV"
+      - name: Build
+        run: |
+          xcodebuild build-for-testing -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath ios/DerivedData -quiet ARCHS=arm64
+      - name: UI tests and screenshots
+        env:
+          TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots
+        run: |
+          xcodebuild test-without-building -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
+            -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath ios/DerivedData \
+            -resultBundlePath ios/TestResults.xcresult
+      - name: iPad screenshots
+        env:
+          TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots
+        run: |
+          PAD=$(ios/scripts/simulator.sh iPad)
+          xcodebuild test-without-building -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
+            -destination "platform=iOS Simulator,id=$PAD" -derivedDataPath ios/DerivedData \
+            -only-testing:GahshomarUITests/GahshomarUITests/testTablet -resultBundlePath ios/TabletResults.xcresult
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-screenshots
+          path: ios/screenshots
+          if-no-files-found: ignore
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-test-results
+          path: ios/TestResults.xcresult
+          if-no-files-found: ignore
