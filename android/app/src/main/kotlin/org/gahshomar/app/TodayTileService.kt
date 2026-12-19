@@ -9,6 +9,8 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import org.gahshomar.shared.Fmt
 import org.gahshomar.shared.Store
+import org.gahshomar.shared.dateGlyph
+import org.gahshomar.shared.persianDayNumber
 import org.gahshomar.shared.today
 
 /** Quick Settings tile: "Gahshomar" with today's Persian date; a tap opens the app at today. */
@@ -18,7 +20,9 @@ class TodayTileService : TileService() {
         val p = Store.get(this).prefs
         val f = Fmt(p.lang, p.names)
         tile.label = f.t.app
-        tile.icon = Icon.createWithResource(this, R.drawable.ic_tile)
+        // The icon shows today's Persian day number; the tile is asked to redraw at midnight.
+        val px = (resources.displayMetrics.density * 48).toInt()
+        tile.icon = Icon.createWithBitmap(dateGlyph(px, persianDayNumber(f)))
         tile.state = Tile.STATE_INACTIVE
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) tile.subtitle = f.persianLong(today())
         else tile.label = f.persianLong(today())

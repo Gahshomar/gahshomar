@@ -9,5 +9,6 @@ class GahshomarApplication : Application() {
         // Widgets, the Quick Settings tile and the watch follow every change.
         Store.get(this).onChange { Surfaces.refresh(this) }
         Surfaces.scheduleMidnight(this)
+        runCatching { Surfaces.updateTodayShortcut(this) }
     }
 }

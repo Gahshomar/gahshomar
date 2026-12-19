@@ -18,6 +18,17 @@ import org.gahshomar.app.glance.ComingUpWidget
 import org.gahshomar.app.glance.MonthWidget
 import org.gahshomar.app.glance.TodayWidget
 import org.gahshomar.shared.Store
+import org.gahshomar.shared.Fmt
+import org.gahshomar.shared.dateGlyph
+import org.gahshomar.shared.persianDayNumber
+import org.gahshomar.shared.today
+import org.gahshomar.core.CalendarKind
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.drawable.IconCompat
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -36,6 +47,7 @@ object Surfaces {
                 done()
             }
         }
+        runCatching { updateTodayShortcut(ctx) }
         runCatching { TileService.requestListeningState(ctx, ComponentName(ctx, TodayTileService::class.java)) }
         syncWatch(ctx)
     }
@@ -55,6 +67,31 @@ object Surfaces {
             }.asPutDataRequest().setUrgent()
             Wearable.getDataClient(context).putDataItem(req)
         }
+    }
+
+    /** The launcher's "today" shortcut: today's Persian date as its label, the day number on its icon. */
+    fun updateTodayShortcut(context: Context) {
+        val p = Store.get(context).prefs
+        val f = Fmt(p.lang, p.names)
+        val t = today()
+        val px = (context.resources.displayMetrics.density * 108).toInt()
+        // Adaptive icon: the glyph sits inside the middle 2/3, the safe zone of every mask.
+        val icon = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+        Canvas(icon).apply {
+            drawColor(Color.WHITE)
+            // The system accent (dynamic colour) where there is one; else Material's baseline primary.
+            val ink = if (android.os.Build.VERSION.SDK_INT >= 31) context.getColor(android.R.color.system_accent1_600) else 0xFF4355B9.toInt()
+            val g = dateGlyph(px * 44 / 108, persianDayNumber(f, t), ink)
+            drawBitmap(g, (px - g.width) / 2f, (px - g.height) / 2f, null)
+        }
+        val sc = ShortcutInfoCompat.Builder(context, "today")
+            .setShortLabel(f.dm(t, CalendarKind.PERSIAN))
+            .setLongLabel(f.persianLong(t))
+            .setIcon(IconCompat.createWithAdaptiveBitmap(icon))
+            .setRank(1)
+            .setIntent(Intent(context, MainActivity::class.java).setAction(MainActivity.ACTION_TODAY))
+            .build()
+        ShortcutManagerCompat.pushDynamicShortcut(context, sc)
     }
 
     /** Wakes the widgets and tile just after midnight, when the date changes. */
