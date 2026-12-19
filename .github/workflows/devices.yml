@@ -10,6 +10,7 @@ on:
     branches: [master]
     paths: ['android/**', 'ios/**', 'core/**', 'ffi/**', 'Cargo.lock', '.github/workflows/devices.yml', '.github/scripts/**']
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
     paths: ['.github/workflows/devices.yml', '.github/scripts/**', 'android/scripts/record-flows.sh']
   schedule:
     - cron: '17 3 * * 1'
@@ -111,10 +112,13 @@ jobs:
           path: videos/
           if-no-files-found: ignore
 
-  # Real phones and tablets in Firebase Test Lab (free plan: 5 physical runs a day, so only weekly
-  # and by hand). Needs the FIREBASE_TEST_LAB_KEY secret (a service account key); skipped without it.
+  # Real phones and tablets in Firebase Test Lab (free plan: 5 physical runs a day, so only weekly,
+  # by hand, and on PRs labelled `real-devices`). Needs the FIREBASE_TEST_LAB_KEY secret (a service
+  # account key); skipped without it.
   firebase:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: >-
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+      contains(github.event.pull_request.labels.*.name, 'real-devices')
     needs: android-build
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -145,33 +149,6 @@ jobs:
         if: always() && steps.key.outputs.ok == 'yes'
         with:
           name: devices-real-android
-          path: out/
-          if-no-files-found: ignore
-
-  # The live web app in real browsers on real iPhones, iPads and Android phones (BrowserStack's
-  # open source plan). Needs BROWSERSTACK_USERNAME and BROWSERSTACK_ACCESS_KEY; skipped without them.
-  browserstack:
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.title, 'BrowserStack')
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    env:
-      BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
-      BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
-    steps:
-      - name: Key present?
-        id: key
-        run: echo "ok=$([ -n "$BROWSERSTACK_ACCESS_KEY" ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
-        if: steps.key.outputs.ok == 'yes'
-      - name: Live web app on real devices (screenshots and videos)
-        if: steps.key.outputs.ok == 'yes'
-        run: |
-          pip install -q selenium==4.*
-          python3 .github/scripts/browserstack-web.py https://gahshomar.org/app/ out
-      - uses: actions/upload-artifact@v4
-        if: always() && steps.key.outputs.ok == 'yes'
-        with:
-          name: devices-real-web
           path: out/
           if-no-files-found: ignore
 
