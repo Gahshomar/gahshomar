@@ -3,9 +3,10 @@
 
   python3 linux/cli/tests/terminal_demo.py BIN LANG OUT.mp4
 
-Opens the system's own terminal (Terminal on macOS, the Windows console on Windows), runs a few
+Opens the system's own terminal (Terminal on macOS, Windows Terminal or the console on Windows,
+a VTE terminal (xfce4-terminal) on Linux under the current X display), runs a few
 commands in it one after another while ffmpeg records the screen, and writes the recording
-(OUT.mp4) and its captions, one per command in LANG (fa or en), as OUT.steps.json. The caption
+(OUT.mp4) and its captions, one per command in LANG, each from when its output is on screen (fa or en), as OUT.steps.json. The caption
 band is added on Linux (qa/caption_video.py, which needs Vazirmatn and raqm). The date is pinned to
 Thursday 27 Azar 1405 (18 December 2026) with GAHSHOMAR_TODAY, as in the other apps' films.
 """
@@ -44,8 +45,9 @@ def main():
         lines = ['@echo off', 'chcp 65001 > nul', 'mode con: cols=96 lines=34', f'set GAHSHOMAR_TODAY={TODAY}', 'cls',
                  'ping -n 3 127.0.0.1 > nul']
         for cmd, _, _ in STEPS:
-            lines += [f'"{sys.executable}" -c "import time; print(time.time())" >> "{stamps}"', f'echo ^> gahshomar --lang {lang} {cmd}',
-                      f'"{binary}" --lang {lang} {cmd}', 'echo.', f'ping -n {int(PAUSE) + 1} 127.0.0.1 > nul']
+            lines += [f'echo ^> gahshomar --lang {lang} {cmd}', f'"{binary}" --lang {lang} {cmd}',
+                      f'"{sys.executable}" -c "import time; print(time.time())" >> "{stamps}"',
+                      'echo.', f'ping -n {int(PAUSE) + 1} 127.0.0.1 > nul']
         lines += [f'echo done> "{done}"', 'ping -n 3 127.0.0.1 > nul']
         with open(script, 'w', encoding='utf-8') as f:
             f.write('\r\n'.join(lines) + '\r\n')
@@ -58,9 +60,9 @@ def main():
         script = os.path.join(work, 'demo.command')
         lines = ['#!/bin/bash', f'export GAHSHOMAR_TODAY={TODAY}', 'clear', 'sleep 2']
         for cmd, _, _ in STEPS:
-            lines += [f'python3 -c "import time; print(time.time())" >> "{stamps}"',
-                      f'printf "\\033[1m$ gahshomar --lang {lang} {cmd}\\033[0m\\n"',
-                      f'"{binary}" --lang {lang} {cmd}', 'echo', f'sleep {PAUSE}']
+            lines += [f'printf "\\033[1m$ gahshomar --lang {lang} {cmd}\\033[0m\\n"',
+                      f'"{binary}" --lang {lang} {cmd}',
+                      f'python3 -c "import time; print(time.time())" >> "{stamps}"', 'echo', f'sleep {PAUSE}']
         lines += [f'touch "{done}"', 'sleep 2', 'exit']
         with open(script, 'w', encoding='utf-8') as f:
             f.write('\n'.join(lines) + '\n')
@@ -71,12 +73,30 @@ def main():
         grab = ['-f', 'avfoundation', '-framerate', '10', '-capture_cursor', '0', '-i', f'{idx}:none']
         start_terminal = lambda: subprocess.Popen(['open', '-a', 'Terminal', script])
     else:
-        raise SystemExit('terminal films are made on macOS and Windows (Linux: linux/tests)')
+        # Linux: an X display (Xvfb in CI and locally), a VTE terminal like GNOME's (it shapes
+        # and orders Persian text).
+        script = os.path.join(work, 'demo.sh')
+        lines = ['#!/bin/bash', f'export GAHSHOMAR_TODAY={TODAY}', 'clear', 'sleep 2']
+        for cmd, _, _ in STEPS:
+            lines += [f'printf "\\033[1m$ gahshomar --lang {lang} {cmd}\\033[0m\\n"',
+                      f'"{binary}" --lang {lang} {cmd}',
+                      f'"{sys.executable}" -c "import time; print(time.time())" >> "{stamps}"', 'echo', f'sleep {PAUSE}']
+        lines += [f'touch "{done}"', 'sleep 2']
+        with open(script, 'w', encoding='utf-8') as f:
+            f.write('\n'.join(lines) + '\n')
+        os.chmod(script, 0o755)
+        display = os.environ.get('DISPLAY', ':0')
+        grab = ['-f', 'x11grab', '-framerate', '10', '-video_size', os.environ.get('GAHSHOMAR_SCREEN', '1280x800'),
+                '-i', display]
+        start_terminal = lambda: subprocess.Popen(['xfce4-terminal', '--disable-server', '--geometry=100x34+0+0',
+                                                   '--hide-menubar', '--hide-toolbar', '--hide-scrollbar',
+                                                   '-x', script])
 
     rec = subprocess.Popen(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-nostats', '-progress', 'pipe:1', '-y', *grab,
-                            '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:v', 'libx264', '-preset', 'veryfast',
+                            '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:v', 'libx264', '-preset', 'veryfast', '-tune', 'zerolatency',
                             '-pix_fmt', 'yuv420p', '-crf', '28', raw], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-    # When the recording's first frame was taken: from ffmpeg's progress (frames so far at 10 a second).
+    # When the recording's first frame was taken: from ffmpeg's progress (frames so far at 10 a
+    # second; zerolatency, so the count is not held back by the encoder's lookahead).
     first = {}
 
     def watch():
