@@ -24,6 +24,11 @@ def wallpaper(w, h):
     return im
 
 
+def trim(im):
+    # the window's rectangle includes its invisible resize border, where the desktop shows
+    return im.crop((8, 1, im.width - 8, im.height - 8))
+
+
 def fit(im, h):
     return im.resize((round(im.width * h / im.height), h), Image.LANCZOS)
 
@@ -46,9 +51,9 @@ for lang in ['fa', 'en']:
     tray, months = (os.path.join(shots, f'{k}-{lang}.png') for k in ['tray', 'tray-months'])
     if not os.path.exists(tray):
         continue
-    parts = [card(fit(Image.open(tray).convert('RGB'), H - 2 * PAD))]
+    parts = [card(fit(trim(Image.open(tray).convert('RGB')), H - 2 * PAD))]
     if os.path.exists(months):
-        parts.append(card(fit(Image.open(months).convert('RGB'), H - 2 * PAD)))
+        parts.append(card(fit(trim(Image.open(months).convert('RGB')), H - 2 * PAD)))
     room = W - sum(p.width for p in parts) - GAP * len(parts) - PAD
     month = card(Image.open(os.path.join(widgets, f'widget-month-{lang}-light.png')))
     small = card(Image.open(os.path.join(widgets, f'widget-today-small-{lang}-light.png')))
