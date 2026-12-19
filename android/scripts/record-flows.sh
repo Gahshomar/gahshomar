@@ -70,7 +70,7 @@ record() {
       function ts(x,  hh, mm, ss) { if (x < 0) x = 0; hh = int(x / 3600); mm = int((x - hh * 3600) / 60); ss = x - hh * 3600 - mm * 60; return sprintf("%d:%02d:%05.2f", hh, mm, ss) }
       BEGIN {
         n = 0
-        fs = int(h * 0.034); if (w < 600) fs = int(h * 0.055)
+        fs = int((h < w * 1.6 ? h : w * 1.6) * 0.034); if (w < 600 && h < 600) fs = int(h * 0.055)
         print "[Script Info]\nScriptType: v4.00+\nPlayResX: " w "\nPlayResY: " h "\nWrapStyle: 0\n"
         print "[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV"
         print "Style: Cap,DejaVu Sans," fs ",&H00FFFFFF,&HB0000000,&HB0000000,1,3," int(fs * 0.35) ",0,2," int(w * 0.12) "," int(w * 0.12) "," int(h * 0.1) "\n"
