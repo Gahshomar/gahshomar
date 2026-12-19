@@ -60,7 +60,8 @@ public static class DateIcon
         var sf = (StringFormat)StringFormat.GenericTypographic.Clone();
         sf.Alignment = StringAlignment.Center;
         sf.LineAlignment = StringAlignment.Center;
-        sf.FormatFlags |= StringFormatFlags.NoWrap | StringFormatFlags.NoClip;
+        // Without LineLimit: a line taller than its box is still drawn (it hid the whole day).
+        sf.FormatFlags = (sf.FormatFlags & ~StringFormatFlags.LineLimit) | StringFormatFlags.NoWrap | StringFormatFlags.NoClip;
         sf.Trimming = StringTrimming.None;
         return sf;
     }

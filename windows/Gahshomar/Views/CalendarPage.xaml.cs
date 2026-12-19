@@ -44,6 +44,8 @@ public sealed partial class CalendarPage : UserControl
     void Host_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         Layout(e.NewSize.Width);
+        ArrangeControls();
+        FitClearAll();
         // The big date gets smaller on narrow windows so a whole date fits on one line.
         DayTitle.FontSize = e.NewSize.Width < 520 ? 22 : 28;
     }
@@ -120,7 +122,9 @@ public sealed partial class CalendarPage : UserControl
     /// column of three panes. Measured on every resize, in the controls' own width.</summary>
     void ArrangeControls()
     {
-        var avail = Controls.ActualWidth;
+        // The room the controls are given, not their own width: a grid that does not fit keeps
+        // its full width and is clipped, so its ActualWidth never says it is too wide.
+        var avail = Current == Mode.One ? Host.ActualWidth - SingleTop.Padding.Left - SingleTop.Padding.Right : Col0.ActualWidth;
         if (avail <= 0) return;
         var inf = new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity);
         CalSwitch.Measure(inf); MonthControls.Measure(inf); TodayButton.Measure(inf);
@@ -138,7 +142,13 @@ public sealed partial class CalendarPage : UserControl
     /// title would not leave room for its words.</summary>
     void FitClearAll()
     {
-        var avail = PinnedHeader.ActualWidth;
+        // The room the pinned dates are given (see ArrangeControls).
+        var avail = Current switch
+        {
+            Mode.One => Host.ActualWidth - SingleTop.Padding.Left - SingleTop.Padding.Right,
+            Mode.Two => Col0.ActualWidth,
+            _ => Col1.ActualWidth,
+        };
         if (avail <= 0) return;
         var inf = new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity);
         ClearAllText.Visibility = Visibility.Visible;
@@ -187,7 +197,12 @@ public sealed partial class CalendarPage : UserControl
         catch (System.Text.Json.JsonException) { return d; }
     }
 
-    void Splitter_Done(object sender, Microsoft.UI.Xaml.Input.ManipulationCompletedRoutedEventArgs e) => SaveWidths();
+    void Splitter_Done(object sender, Microsoft.UI.Xaml.Input.ManipulationCompletedRoutedEventArgs e)
+    {
+        SaveWidths();
+        ArrangeControls();
+        FitClearAll();
+    }
 
     void SaveWidths()
     {

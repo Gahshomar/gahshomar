@@ -91,7 +91,7 @@ public sealed class PinnedTable : UserControl
     // column sets: grip, weekday, first date, second date, events, from previous, remove
     ColumnDefinition[] Columns() => wide
         ? [Px(32), Px(104), Star(1.1, 150), Star(1, 140), Star(1.2, 110), Px(116), Px(40)]
-        : [Px(32), Star(1, 140), Px(108), Px(40)];
+        : [Px(28), Star(1, 100), Px(84), Px(36)];
 
     static ColumnDefinition Px(double w) => new() { Width = new GridLength(w) };
     static ColumnDefinition Star(double s, double min) => new() { Width = new GridLength(s, GridUnitType.Star), MinWidth = min };
@@ -116,8 +116,11 @@ public sealed class PinnedTable : UserControl
             var h = new TextBlock
             {
                 Text = titles[i], Style = (Style)res["CaptionTextBlockStyle"], Foreground = (Brush)res["TextFillColorSecondaryBrush"],
-                TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 8, 0),
+                Margin = new Thickness(0, 0, 8, 0),
             };
+            // Wide columns have room for their titles; narrow ones wrap them, never cut them.
+            if (wide) h.TextTrimming = TextTrimming.CharacterEllipsis;
+            else h.TextWrapping = TextWrapping.WrapWholeWords;
             AutomationProperties.SetAutomationId(h, "PinHead" + i);
             Grid.SetColumn(h, i);
             header.Children.Add(h);

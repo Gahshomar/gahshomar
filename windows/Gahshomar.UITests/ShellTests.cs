@@ -51,6 +51,7 @@ public class ShellTests
         App.Settle(600);
         var place = overflow?.BoundingRectangle ?? Rectangle.Inflate(icon.BoundingRectangle, 60, 8);
         Zoomed(Rectangle.Inflate(place, 8, 8), 3, Path.Combine(App.Shots, $"shell-tray-icon-{lang}.png"));
+        Zoomed(Rectangle.Inflate(icon.BoundingRectangle, 2, 2), 8, Path.Combine(App.Shots, $"shell-tray-icon-only-{lang}.png"));
         icon.Click();
         // The flyout opens over the corner, above the icon; the pointer goes away from its tooltip.
         Mouse.MoveTo(new Point(screen.Left + 200, screen.Top - 300));

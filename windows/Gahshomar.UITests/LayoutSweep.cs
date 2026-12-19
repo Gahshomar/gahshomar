@@ -60,7 +60,11 @@ public class LayoutSweep
                 problems.Add($"pinned row {d} misses a calendar: {text}");
         }
         // Narrow windows: also a picture of the pinned dates, scrolled into view.
-        if (scrolled) app.Shot(name + "-pinned");
+        if (scrolled)
+        {
+            app.Shot(name + "-pinned");
+            problems.AddRange(Check(app).Except(problems));
+        }
         if (problems.Count > 0)
             File.AppendAllLines(Path.Combine(App.Shots, "sweep", "problems.txt"), problems.Select(p => $"{name}: {p}"));
         Assert.Empty(problems);
@@ -73,8 +77,11 @@ public class LayoutSweep
         var leaves = new List<(AutomationElement E, Rectangle R, string Label)>();
         Collect(app.Window, leaves, depth: 0);
         var problems = new List<string>();
-        foreach (var (e, r, label) in leaves)
+        foreach (var (e, _, label) in leaves)
         {
+            // Its whole width, not the part a scroll viewer shows: those only scroll up and down.
+            Rectangle r;
+            try { r = e.BoundingRectangle; } catch (Exception) { continue; }
             if (r.Left < win.Left - 1 || r.Right > win.Right + 1)
                 problems.Add($"{label} {r} is cut off by the window {win}");
         }
