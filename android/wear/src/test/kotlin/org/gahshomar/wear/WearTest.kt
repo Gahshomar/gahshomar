@@ -118,3 +118,32 @@ class WearRejectTest {
         assertEquals(before, s.book.events().map { it.id })
     }
 }
+
+/** The tile's header icon is today's Persian day, and it is fetched again each day. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35])
+class WearTileTest {
+    private fun <T> call(s: Any, name: String, arg: Any): T {
+        val m = s.javaClass.declaredMethods.first { it.name == name }
+        m.isAccessible = true
+        @Suppress("UNCHECKED_CAST")
+        return (m.invoke(s, arg) as com.google.common.util.concurrent.ListenableFuture<T>).get()
+    }
+
+    @Test fun headerIconIsTodaysDay() {
+        testStore(Lang.FA)
+        val s = org.robolectric.Robolectric.setupService(TodayTileService::class.java)
+        val tile: androidx.wear.tiles.TileBuilders.Tile =
+            call(s, "onTileRequest", androidx.wear.tiles.RequestBuilders.TileRequest.Builder().build())
+        val res: androidx.wear.protolayout.ResourceBuilders.Resources =
+            call(s, "onTileResourcesRequest", androidx.wear.tiles.RequestBuilders.ResourcesRequest.Builder().build())
+        assertEquals(tile.resourcesVersion, res.version)
+        assertEquals("day-" + org.gahshomar.shared.today() + "|" + org.gahshomar.shared.persianDayNumber(org.gahshomar.shared.Fmt(Lang.FA, MonthNames.IRANIAN)), res.version)
+        val png = res.idToImageMapping["today_icon"]!!.inlineResource!!.data
+        val bmp = android.graphics.BitmapFactory.decodeByteArray(png, 0, png.size)
+        assertEquals(48, bmp.width)
+        java.io.File("build/screenshots").mkdirs()
+        java.io.File("build/screenshots/wear-tile-icon.png").writeBytes(png)
+    }
+}

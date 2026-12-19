@@ -3,6 +3,7 @@ package org.gahshomar.wear
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import androidx.concurrent.futures.CallbackToFutureAdapter
 import androidx.wear.protolayout.ActionBuilders
 import androidx.wear.protolayout.ColorBuilders.argb
@@ -32,8 +33,11 @@ import org.gahshomar.core.ymdOf
 import org.gahshomar.shared.Fmt
 import org.gahshomar.shared.Store
 import org.gahshomar.shared.comingUp
+import org.gahshomar.shared.dateGlyph
+import org.gahshomar.shared.persianDayNumber
 import org.gahshomar.shared.itemColor
 import org.gahshomar.shared.today
+import java.io.ByteArrayOutputStream
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -60,12 +64,16 @@ private fun millisToMidnight(): Long {
 }
 
 /** The tile: app name, "Friday 27 Azar", the year, the next two items and Open. Persian date only. */
+private const val ICON_ID = "today_icon"
+private const val ICON_PX = 48
+private val ACCENT = 0xFFB0C6FF.toInt()
+
 class TodayTileService : TileService() {
     override fun onTileRequest(requestParams: RequestBuilders.TileRequest): ListenableFuture<TileBuilders.Tile> =
         CallbackToFutureAdapter.getFuture { c ->
             c.set(
                 TileBuilders.Tile.Builder()
-                    .setResourcesVersion("1")
+                    .setResourcesVersion(resVersion(Glance(this)))
                     .setFreshnessIntervalMillis(millisToMidnight())
                     .setTileTimeline(TimelineBuilders.Timeline.fromLayoutElement(layout(Glance(this))))
                     .build(),
@@ -75,7 +83,29 @@ class TodayTileService : TileService() {
 
     override fun onTileResourcesRequest(requestParams: RequestBuilders.ResourcesRequest): ListenableFuture<ResourceBuilders.Resources> =
         CallbackToFutureAdapter.getFuture { c ->
-            c.set(ResourceBuilders.Resources.Builder().setVersion("1").build())
+            // Draw the day the tile layout asked for, so text and icon agree across midnight.
+            val asked = requestParams.version.split('|').takeIf { it.size == 2 && it[0].startsWith("day-") }?.get(0)?.removePrefix("day-")
+            val g = Glance(this, asked ?: today())
+            val png = ByteArrayOutputStream().also {
+                dateGlyph(ICON_PX, persianDayNumber(g.fmt, g.day), ACCENT).compress(Bitmap.CompressFormat.PNG, 100, it)
+            }.toByteArray()
+            c.set(
+                ResourceBuilders.Resources.Builder()
+                    .setVersion(resVersion(g))
+                    .addIdToImageMapping(
+                        ICON_ID,
+                        ResourceBuilders.ImageResource.Builder()
+                            .setInlineResource(
+                                ResourceBuilders.InlineImageResource.Builder()
+                                    .setData(png)
+                                    .setWidthPx(ICON_PX).setHeightPx(ICON_PX)
+                                    .setFormat(ResourceBuilders.IMAGE_FORMAT_UNDEFINED)
+                                    .build(),
+                            )
+                            .build(),
+                    )
+                    .build(),
+            )
             "res"
         }
 
@@ -91,6 +121,9 @@ class TodayTileService : TileService() {
                     .build(),
             )
             .build()
+
+    /** The day icon changes with the day and the digits, so both name its resources version. */
+    private fun resVersion(g: Glance) = "day-" + g.day + "|" + persianDayNumber(g.fmt, g.day)
 
     private fun space(h: Float) = LayoutElementBuilders.Spacer.Builder().setHeight(dp(h)).build()
 
@@ -111,7 +144,19 @@ class TodayTileService : TileService() {
             .build()
         val col = LayoutElementBuilders.Column.Builder()
             .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
-            .addContent(text(f.t.appName, 12f, 0xFFB0C6FF.toInt()))
+            .addContent(
+                LayoutElementBuilders.Row.Builder()
+                    .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
+                    .addContent(
+                        LayoutElementBuilders.Image.Builder()
+                            .setResourceId(ICON_ID)
+                            .setWidth(dp(20f)).setHeight(dp(20f))
+                            .build(),
+                    )
+                    .addContent(LayoutElementBuilders.Spacer.Builder().setWidth(dp(4f)).build())
+                    .addContent(text(f.t.appName, 12f, ACCENT))
+                    .build(),
+            )
             .addContent(space(2f))
             .addContent(text(f.wday(g.day) + " " + f.dm(g.day, CalendarKind.PERSIAN), 18f, 0xFFFFFFFF.toInt(), bold = true))
             .addContent(text(f.num(g.ymd.year), 14f, 0xFFC4C6D0.toInt()))
