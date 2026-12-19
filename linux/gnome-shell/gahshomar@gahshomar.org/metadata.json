@@ -1,0 +1,8 @@
+{
+  "uuid": "gahshomar@gahshomar.org",
+  "name": "Gahshomar",
+  "description": "Today's Persian (شمسی) date in the top bar, with the Persian and Gregorian month and the cultural occasions coming up. With the Gahshomar app installed it also shows your yearly events.",
+  "shell-version": ["48", "49", "50", "51"],
+  "url": "https://gahshomar.org",
+  "version-name": "6.0.0"
+}
