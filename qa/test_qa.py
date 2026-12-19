@@ -81,6 +81,15 @@ def make_video(path, seconds=24):
                     '-pix_fmt', 'yuv420p', path], check=True)
 
 
+def test_week_start_order_is_checked(tmp_path, monkeypatch):
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    (tmp_path / 'web').mkdir()
+    (tmp_path / 'web' / 'bad.ts').write_text("wk: ['Saturday', 'Monday', 'Sunday'], fa: ['شنبه', 'دوشنبه', 'یکشنبه']; [6, 1, 0]\n")
+    (tmp_path / 'web' / 'good.ts').write_text("wk: ['Saturday', 'Sunday', 'Monday'], fa: ['شنبه', 'یکشنبه', 'دوشنبه']; [6, 0, 1]\n")
+    bad = check.week_start_order(['web/bad.ts', 'web/good.ts'])
+    assert len(bad) == 3 and all(b.startswith('web/bad.ts') for b in bad)
+
+
 @needs_media
 def test_caption_band_roundtrip(tmp_path):
     raw, steps = str(tmp_path / 'raw.mp4'), str(tmp_path / 'steps.json')
