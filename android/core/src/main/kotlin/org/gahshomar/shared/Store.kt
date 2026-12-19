@@ -131,6 +131,11 @@ class Store private constructor(private val sp: SharedPreferences, deviceTags: (
         get() = sp.getFloat(K_SIDE, 0f)
         set(v) = sp.edit().putFloat(K_SIDE, v).apply()
 
+    /** The month pane's width (dp) in the three-pane layout; 0 = default. */
+    var monthWidth: Float
+        get() = sp.getFloat(K_MONTH, 0f)
+        set(v) = sp.edit().putFloat(K_MONTH, v).apply()
+
     /** Saves the events after a change to the book. */
     fun saveEvents() {
         sp.edit().putString(K_EVENTS, book.toJson()).apply()
@@ -180,6 +185,7 @@ class Store private constructor(private val sp: SharedPreferences, deviceTags: (
         private const val K_PINS = "pins"
         private const val K_TOUR = "tourSeen"
         private const val K_SIDE = "sideWidth"
+        private const val K_MONTH = "monthWidth"
 
         @Volatile private var instance: Store? = null
 
