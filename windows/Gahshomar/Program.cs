@@ -39,6 +39,8 @@ public static class Program
     /// (Windows App SDK docs: "Create a single-instanced WinUI app").</summary>
     static void Redirect(AppInstance main, AppActivationArguments activation)
     {
+        // Lets the running instance bring its window to the front (before it gets the start).
+        AllowSetForegroundWindow(main.ProcessId);
         var done = CreateEvent(IntPtr.Zero, true, false, null);
         _ = Task.Run(() =>
         {
@@ -47,8 +49,6 @@ public static class Program
         });
         _ = CoWaitForMultipleObjects(0, 0xFFFFFFFF, 1, [done], out _);
         CloseHandle(done);
-        // Lets the running instance bring its window to the front.
-        if (System.Diagnostics.Process.GetProcessById((int)main.ProcessId) is { } p) AllowSetForegroundWindow((uint)p.Id);
     }
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr CreateEvent(IntPtr a, bool manual, bool initial, string? name);

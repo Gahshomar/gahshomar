@@ -51,6 +51,5 @@
     <Content Include="..\native\$(RuntimeIdentifier)\gahshomar_ffi.dll" Link="gahshomar_ffi.dll" CopyToOutputDirectory="PreserveNewest" Condition="'$(RuntimeIdentifier)' != ''" />
     <Content Include="..\native\win-x64\gahshomar_ffi.dll" Link="gahshomar_ffi.dll" CopyToOutputDirectory="PreserveNewest" Condition="'$(RuntimeIdentifier)' == ''" />
     <Content Include="Assets\**" />
-    <Content Include="Widgets\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

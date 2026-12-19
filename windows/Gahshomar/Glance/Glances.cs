@@ -14,7 +14,7 @@ public static class Glances
 {
     static AppHost host = null!;
     static string jumpKey = "";
-    static bool busy;
+    static bool busy, again;
 
     public static void Start(AppHost h)
     {
@@ -33,7 +33,9 @@ public static class Glances
         var t = m.T;
         var light = DateIcon.TaskbarIsLight();
         var key = string.Join("|", m.Today, m.Prefs.LangCode, m.Prefs.AfghanNames, light, string.Join(",", m.Pins));
-        if (key == jumpKey || busy || !JumpList.IsSupported()) return;
+        if (key == jumpKey || !JumpList.IsSupported()) return;
+        // One save at a time; a change meanwhile runs again when it is done.
+        if (busy) { again = true; return; }
         busy = true;
         try
         {
@@ -62,7 +64,11 @@ public static class Glances
             jumpKey = key;
         }
         catch (Exception e) { Crash.Log(e); }
-        finally { busy = false; }
+        finally
+        {
+            busy = false;
+            if (again) { again = false; Update(); }
+        }
 
         // "Friday 27 Azar 1405": the pinned dates as Persian dates (glance surfaces).
         static string f(GlanceData g, string iso) => g.Fmt.Weekday(iso) + " " + g.PersianDate(iso);

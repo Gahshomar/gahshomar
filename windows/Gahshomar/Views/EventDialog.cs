@@ -26,7 +26,7 @@ public static class EventDialog
         day.SelectedIndex = e.Day - 1;
         AutomationProperties.SetAutomationId(day, "EventDay");
         var month = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, Header = t.MonthLabel };
-        for (var i = 1; i <= 12; i++) month.Items.Add(f.MonthName(CalendarKind.Persian, i));
+        for (var i = 1; i <= 12; i++) month.Items.Add(f.MonthName(e.Calendar, i)); // the event's own calendar
         month.SelectedIndex = e.Month - 1;
         AutomationProperties.SetAutomationId(month, "EventMonth");
         var year = new TextBox { Header = t.YearLabel, PlaceholderText = t.YearLabel, Text = e.Year is { } y ? f.Num(y) : "", MinWidth = 92 };

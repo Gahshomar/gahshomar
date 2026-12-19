@@ -269,6 +269,27 @@ public class AppModelTests
     }
 
     [Fact]
+    public void FileStoreNoticesAnotherWriterEvenAfterItsOwnWrite()
+    {
+        var path = Path.Combine(Directory.CreateTempSubdirectory().FullName, "store.json");
+        var mine = new FileStore(path);
+        var other = new FileStore(path);
+        Assert.False(mine.Reload());
+        other.Set("events", "new");
+        // A write of ours picks up the other's key before the watcher's reload runs...
+        mine.Set("widget", "x");
+        Assert.Equal("new", mine.Get("events"));
+        // ...and that reload still reports it, so the window refreshes.
+        Assert.True(mine.Reload());
+        Assert.False(mine.Reload());
+        // A file held by someone else for a moment loses nothing.
+        using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            mine.Set("pins", "p");
+        Assert.Equal("new", mine.Get("events"));
+        Assert.Equal("p", mine.Get("pins"));
+    }
+
+    [Fact]
     public void StringsAreComplete()
     {
         foreach (var l in AppLangs.All)

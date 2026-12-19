@@ -58,7 +58,7 @@
           </com:ComServer>
         </com:Extension>
         <uap3:Extension Category="windows.appExtension">
-          <uap3:AppExtension Name="com.microsoft.windows.widgets" DisplayName="Gahshomar" Id="GahshomarWidgets" PublicFolder="Public">
+          <uap3:AppExtension Name="com.microsoft.windows.widgets" DisplayName="Gahshomar" Id="GahshomarWidgets">
             <uap3:Properties>
               <WidgetProvider>
                 <ProviderIcons>

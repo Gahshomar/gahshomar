@@ -194,10 +194,10 @@ public sealed class AppModel
     }
 
     /// <summary>Reads the events, settings and pins again from the store, keeping the month and day
-    /// on screen (after the widgets or the tray changed something).</summary>
-    public void Reload()
+    /// on screen (after another process changed the file). Returns whether anything changed.</summary>
+    public bool Reload()
     {
-        if (store is FileStore fs && !fs.Reload()) return;
+        if (store is FileStore fs && !fs.Reload()) return false;
         if (store.Get(Keys.Events) is { } s) { try { Book = EventBook.FromJson(s); } catch (CoreException) { } }
         var saved = Prefs.Load(store, []);
         var calendarChanged = saved.Cal != Prefs.Cal;
@@ -205,6 +205,7 @@ public sealed class AppModel
         if (calendarChanged) Month = GahshomarCore.MonthOf(saved.Cal, Selected);
         if (LoadPins() is { } p) Pins = p;
         Changed?.Invoke();
+        return true;
     }
 
     // navigation

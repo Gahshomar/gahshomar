@@ -69,10 +69,9 @@ public sealed class AppHost
     void Reload()
     {
         reloading = true;
-        var before = Store.Get(AppModel.Keys.Events) + Store.Get(AppModel.Keys.Prefs) + Store.Get(AppModel.Keys.Pins);
-        try { Model.Reload(); } finally { reloading = false; }
-        if (before != Store.Get(AppModel.Keys.Events) + Store.Get(AppModel.Keys.Prefs) + Store.Get(AppModel.Keys.Pins))
-            Changed?.Invoke();
+        bool changed;
+        try { changed = Model.Reload(); } finally { reloading = false; }
+        if (changed) Changed?.Invoke();
     }
 
     public GlanceData Glance() => new(Store, Languages);

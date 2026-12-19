@@ -46,7 +46,8 @@ public partial class App : Application
         queue.TryEnqueue(() =>
         {
             if (o.Tray) tray?.ShowFlyout();
-            else Show(o);
+            // The Widgets board or the startup task started a second process: nothing to show.
+            else if (!o.ComServer && !o.Background && e.Kind != ExtendedActivationKind.StartupTask) Show(o);
         });
     }
 
@@ -60,6 +61,7 @@ public partial class App : Application
         }
         Window.Present();
         Window.Run(o);
+        Glances.Update(); // the taskbar button's day overlay needs the window
     }
 
     public void Quit()

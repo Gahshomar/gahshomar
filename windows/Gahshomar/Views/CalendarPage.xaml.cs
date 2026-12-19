@@ -44,6 +44,7 @@ public sealed partial class CalendarPage : UserControl
     void Host_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         Layout(e.NewSize.Width);
+        ArrangeControls(e.NewSize.Width);
         // The big date gets smaller on narrow windows so a whole date fits on one line.
         DayTitle.FontSize = e.NewSize.Width < 520 ? 22 : 28;
     }
@@ -104,7 +105,7 @@ public sealed partial class CalendarPage : UserControl
                 Pinned.Scrolls = true;
                 break;
         }
-        ArrangeControls();
+        ArrangeControls(width);
         Month.RowHeight = mode == Mode.Three ? 52 : 44;
         Pinned.Layout(mode == Mode.Three);
         FitButtons();
@@ -112,17 +113,14 @@ public sealed partial class CalendarPage : UserControl
 
     /// <summary>Quick controls: one row when there is room (Persian | Gregorian, month, year, ‹ ›,
     /// Today); two rows in the narrow calendar column of three panes and on narrow windows.</summary>
-    void ArrangeControls()
+    /// <summary>The month controls go under the calendar switch in three panes and on narrow
+    /// single-pane windows; checked on every resize, not only when the pane count changes.</summary>
+    void ArrangeControls(double width)
     {
-        var twoRows = Current == Mode.Three || (Current == Mode.One && ActualWidth < 640);
+        var twoRows = Current == Mode.Three || (Current == Mode.One && width < 640);
         Grid.SetRow(MonthControls, twoRows ? 1 : 0);
         Grid.SetColumn(MonthControls, twoRows ? 0 : 1);
         Grid.SetColumnSpan(MonthControls, twoRows ? 4 : 1);
-        if (twoRows)
-        {
-            // Month and year on the start side, arrows on the end side.
-            MonthControls.HorizontalAlignment = HorizontalAlignment.Stretch;
-        }
     }
 
     void FitButtons()
@@ -379,9 +377,20 @@ public sealed partial class CalendarPage : UserControl
     void New_Click(object sender, RoutedEventArgs e) => NewEvent();
     void Export_Click(object sender, RoutedEventArgs e) => Export();
 
-    public async void NewEvent() => await EventDialog.Run(XamlRoot ?? window.Content.XamlRoot, M, null);
-    async void EditEvent(string id) { if (M.Event(id) is { } e) await EventDialog.Run(XamlRoot, M, e); }
-    public async void Export() => await ExportDialog.Run(XamlRoot ?? window.Content.XamlRoot, M, window);
+    public void NewEvent() => OneDialog(() => EventDialog.Run(XamlRoot ?? window.Content.XamlRoot, M, null));
+    void EditEvent(string id) { if (M.Event(id) is { } e) OneDialog(() => EventDialog.Run(XamlRoot, M, e)); }
+    public void Export() => OneDialog(() => ExportDialog.Run(XamlRoot ?? window.Content.XamlRoot, M, window));
+
+    // WinUI shows one ContentDialog at a time; a second (from the tray or the Jump List while one
+    // is open) would throw.
+    static bool dialogOpen;
+    static async void OneDialog(Func<Task> show)
+    {
+        if (dialogOpen) return;
+        dialogOpen = true;
+        try { await show(); }
+        finally { dialogOpen = false; }
+    }
 
     /// <summary>What each tour step points at: exactly the control its text names.</summary>
     public FrameworkElement? TourTarget(TourStep s) => s switch

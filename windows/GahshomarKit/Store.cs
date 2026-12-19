@@ -32,21 +32,22 @@ public sealed class FileStore : IAppStore
     public FileStore(string path)
     {
         this.path = path;
-        values = Read(path);
+        values = Read(path) ?? [];
     }
 
-    static Dictionary<string, string> Read(string path)
+    /// <summary>The file's keys; empty when there is no file or it is not JSON (a copy of it is
+    /// kept); null when it could not be read now (antivirus, another process mid-write).</summary>
+    static Dictionary<string, string>? Read(string path)
     {
-        try
-        {
-            return File.Exists(path)
-                ? JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(path)) ?? []
-                : [];
-        }
-        catch (Exception e) when (e is JsonException or IOException)
+        string text;
+        try { text = File.Exists(path) ? File.ReadAllText(path) : ""; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+        if (text.Length == 0) return [];
+        try { return JsonSerializer.Deserialize<Dictionary<string, string>>(text) ?? []; }
+        catch (JsonException)
         {
             // Never lose what could not be read: keep a copy before the app saves over it.
-            try { File.Copy(path, path + ".unreadable", overwrite: true); } catch (IOException) { }
+            try { File.Copy(path, path + ".unreadable", overwrite: true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             return [];
         }
     }
@@ -60,34 +61,63 @@ public sealed class FileStore : IAppStore
     {
         lock (gate)
         {
-            // Another process (the widget provider of an older instance) may have written since:
-            // start from what is on disk, so its keys are kept.
-            values = Read(path);
+            // Another process (an older instance still closing) may have written since: start from
+            // what is on disk, so its keys are kept. If the file can't be read now, keep ours.
+            if (Read(path) is { } disk)
+            {
+                if (!SameAs(disk)) external = true;
+                values = disk;
+            }
             if (value is null) { if (!values.Remove(key)) return; }
             else if (values.TryGetValue(key, out var old) && old == value) return;
             else values[key] = value;
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            var tmp = path + ".tmp";
-            written = JsonSerializer.Serialize(values);
-            File.WriteAllText(tmp, written);
-            File.Move(tmp, path, overwrite: true);
+            var text = JsonSerializer.Serialize(values);
+            for (var attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                    var tmp = path + ".tmp";
+                    File.WriteAllText(tmp, text);
+                    File.Move(tmp, path, overwrite: true);
+                    written = text;
+                    return;
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    // The file is briefly held (antivirus, a reader): try again, then keep the
+                    // change in memory; the next write saves it.
+                    if (attempt == 4) return;
+                    Thread.Sleep(50);
+                }
+            }
         }
     }
 
+    bool SameAs(Dictionary<string, string> disk) =>
+        disk.Count == values.Count && disk.All(kv => values.TryGetValue(kv.Key, out var v) && v == kv.Value);
+
     string? written;
+    bool external;
 
     /// <summary>Reads the file again (another process may have written it). Returns whether it
-    /// holds something this store did not write itself.</summary>
+    /// held something this store did not write itself, since the last call.</summary>
     public bool Reload()
     {
         lock (gate)
         {
             string text;
-            try { text = File.Exists(path) ? File.ReadAllText(path) : ""; } catch (IOException) { return false; }
-            if (text == written) return false;
-            values = Read(path);
-            written = text;
-            return true;
+            try { text = File.Exists(path) ? File.ReadAllText(path) : ""; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+            var changed = external;
+            external = false;
+            if (text != written && Read(path) is { } disk)
+            {
+                changed |= !SameAs(disk);
+                values = disk;
+                written = text;
+            }
+            return changed;
         }
     }
 }

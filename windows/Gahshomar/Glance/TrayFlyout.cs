@@ -56,7 +56,14 @@ public sealed class TrayFlyout : Window
         }
         Build();
         Content = root;
-        Activated += (_, e) => { if (e.WindowActivationState == WindowActivationState.Deactivated) AppWindow.Hide(); };
+        Activated += (_, e) =>
+        {
+            if (e.WindowActivationState != WindowActivationState.Deactivated || !AppWindow.IsVisible) return;
+            AppWindow.Hide();
+            hiddenAt = Environment.TickCount64;
+        };
+        // Alt+F4 hides it: the tray keeps this one window for the app's life.
+        AppWindow.Closing += (_, e) => { if (!exiting) { e.Cancel = true; AppWindow.Hide(); } };
         host.Changed += () => { if (AppWindow.IsVisible) Refresh(); };
     }
 
@@ -238,9 +245,18 @@ public sealed class TrayFlyout : Window
         finally { refreshing = false; }
     }
 
+    long hiddenAt;
+    bool exiting;
+
+    /// <summary>Closes the window when the app quits.</summary>
+    public void Exit() { exiting = true; Close(); }
+
     public void Toggle()
     {
         if (AppWindow.IsVisible) { AppWindow.Hide(); return; }
+        // A click on the tray icon first takes focus from the flyout, which hides it: that click
+        // meant "close", so don't open it again.
+        if (Environment.TickCount64 - hiddenAt < 300) return;
         state = WidgetMonth.Start(host.Model.Today);
         selected = host.Model.Today;
         Refresh();

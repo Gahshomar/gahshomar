@@ -76,7 +76,7 @@ public sealed class TrayIcon : IDisposable
     public void Dispose()
     {
         icon.Dispose();
-        flyout?.Close();
+        flyout?.Exit();
         if (hicon != IntPtr.Zero) DestroyIcon(hicon);
     }
 
