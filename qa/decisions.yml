@@ -251,3 +251,12 @@ rules:
       live deploys verified by the post-deploy check, and the release reviewer's sign-off.
     applies: [all]
     review: Is there a passing review verdict for this release, written by someone other than the builder?
+
+  - id: publish-after-reviewed-videos
+    since: 2026-12-19
+    rule: >-
+      Nobody is asked to publish or release to a store until a passing review shows captioned
+      videos of the app on every target desktop or device, and of every panel, extension,
+      tray and widget that ships with it.
+    applies: [all]
+    review: If this release asks for a store publish, are there captioned, reviewed videos of every target desktop/device and every panel, extension, tray and widget in the package?
