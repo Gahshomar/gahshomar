@@ -214,8 +214,10 @@ jobs:
           if-no-files-found: ignore
 
   website-shots:
-    # One artifact, `website-shots`, with the phone, iPad and watch pictures for gahshomar.org.
+    # One artifact, `website-shots`, with the phone, iPad and watch pictures for gahshomar.org. It
+    # comes from the ui and watch jobs, so a layout failure does not hold it back.
     needs: ios
+    if: always() && needs.ios.result != 'cancelled'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
