@@ -15,10 +15,15 @@ val jniDir = layout.buildDirectory.dir("rustJniLibs")
 val ndkVer = "29.0.14206865"
 val abis = (findProperty("rustAbis") as String? ?: "arm64-v8a,armeabi-v7a,x86_64").split(",")
 
+// cargo from CARGO_HOME (rustup's place) when there is one: a build started without rustup's
+// PATH (F-Droid's build server) still finds it.
+val cargoHome = System.getenv("CARGO_HOME") ?: "${System.getProperty("user.home")}/.cargo"
+val cargo = File(cargoHome, "bin/cargo").takeIf { it.canExecute() }?.path ?: "cargo"
+
 val cargoHost = tasks.register<Exec>("cargoHost") {
     description = "Builds the core for this machine: for the Kotlin bindings and the JVM unit tests."
     workingDir = repo
-    commandLine("cargo", "build", "-p", "gahshomar-ffi", "--release", "--locked")
+    commandLine(cargo, "build", "-p", "gahshomar-ffi", "--release", "--locked")
     inputs.dir(File(repo, "core/src")); inputs.dir(File(repo, "ffi/src")); inputs.file(File(repo, "Cargo.lock"))
     outputs.file(hostLib)
 }
@@ -28,7 +33,7 @@ val bindings = tasks.register<Exec>("bindings") {
     dependsOn(cargoHost)
     workingDir = repo
     commandLine(
-        "cargo", "run", "-q", "-p", "gahshomar-ffi", "--features", "cli", "--bin", "uniffi-bindgen", "--release", "--locked", "--",
+        cargo, "run", "-q", "-p", "gahshomar-ffi", "--features", "cli", "--bin", "uniffi-bindgen", "--release", "--locked", "--",
         "generate", "--library", hostLib.path, "--language", "kotlin", "--no-format",
         "--config", File(repo, "ffi/uniffi.toml").path, "--out-dir", bindingsDir.get().asFile.path,
     )
@@ -39,15 +44,15 @@ val bindings = tasks.register<Exec>("bindings") {
 val cargoNdk = tasks.register<Exec>("cargoNdk") {
     description = "Builds the core for Android (cargo-ndk)."
     workingDir = repo
-    val args = mutableListOf("cargo", "ndk", "--platform", "26", "-o", jniDir.get().asFile.path)
+    val args = mutableListOf(cargo, "ndk", "--platform", "26", "-o", jniDir.get().asFile.path)
     abis.forEach { args += listOf("-t", it) }
     args += listOf("build", "-p", "gahshomar-ffi", "--release", "--locked")
     commandLine(args)
     val ndk = androidComponents.sdkComponents.sdkDirectory.map { it.dir("ndk/$ndkVer").asFile.path }
     // Reproducible (F-Droid checks that its build matches ours byte for byte): no build paths
     // in the libraries, wherever the source and the cargo home are.
-    val cargoHome = System.getenv("CARGO_HOME") ?: "${System.getProperty("user.home")}/.cargo"
     environment("RUSTFLAGS", "--remap-path-prefix=${repo.path}=/src --remap-path-prefix=$cargoHome=/cargo")
+    environment("PATH", "$cargoHome/bin${File.pathSeparator}${System.getenv("PATH")}")
     doFirst { environment("ANDROID_NDK_HOME", ndk.get()) }
     inputs.dir(File(repo, "core/src")); inputs.dir(File(repo, "ffi/src")); inputs.file(File(repo, "Cargo.lock"))
     inputs.property("abis", abis)

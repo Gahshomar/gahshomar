@@ -18,7 +18,10 @@ android {
         minSdk = 30
         targetSdk = 36
         // android/version.properties, unless CI passes -PversionCode/-PversionName (test builds).
-        versionCode = ((findProperty("versionCode") as String?) ?: releaseVersion.getProperty("versionCode")).toInt() + 1
+        // The phone's code + 1 for releases; + 100000 for test builds, as before (sideloaded
+        // test builds must keep going up).
+        versionCode = (findProperty("versionCode") as String?)?.let { it.toInt() + 100_000 }
+            ?: (releaseVersion.getProperty("versionCode").toInt() + 1)
         versionName = (findProperty("versionName") as String?) ?: releaseVersion.getProperty("versionName")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -28,7 +28,14 @@ Builds:
       - foss
     srclibs:
       - rustup@1.28.2
+    # Leave out what only the Play build uses (Wear OS app, Play services, Garmin SDK), so the
+    # scanner finds no non-free dependency; none of it is part of the foss APK.
+    rm:
+      - android/wear
     prebuild:
+      - sed -i -e 's/, ":wear"//' ../settings.gradle.kts
+      - sed -i -e '/playWearable/d' -e '/play-wearable/d' -e '/connectIq/d' -e '/connect-iq/d' ../gradle/libs.versions.toml
+      - sed -i -e '/playImplementation/d' build.gradle.kts
       - $$rustup$$/rustup-init.sh -y --profile minimal --default-toolchain 1.97.0 --target aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
       - source $HOME/.cargo/env && cargo install cargo-ndk --version 4.1.2 --locked
     build:

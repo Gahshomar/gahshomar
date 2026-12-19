@@ -69,7 +69,11 @@ jobs:
           esac
       - name: Release key
         run: |
-          [ -n "$KEYSTORE_BASE64" ] || { echo "No release key secret here: release builds use the test key."; exit 0; }
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            # A release must never go out with the public test key.
+            case "$GITHUB_REF" in refs/tags/android-v*) echo "::error::No ANDROID_KEYSTORE_BASE64 secret: a release can't be signed."; exit 1;; esac
+            echo "No release key secret here: release builds use the test key."; exit 0
+          fi
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
           echo "ANDROID_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
       - name: Unit and screenshot tests
