@@ -81,7 +81,7 @@ private class Data(ctx: Context) {
     val prefs = store.prefs
     val f = Fmt(prefs.lang, prefs.names)
     val today = today()
-    val up: List<Item> = store.book.comingUp(today, prefs.occasions, 60)
+    val up: List<Item> = store.book.comingUp(today, prefs.occasions)
     fun title(it: Item) = f.itemTitle(it, store.book)
 }
 
@@ -256,7 +256,7 @@ private fun MonthContent(context: Context, saved: Preferences) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(GlanceModifier.defaultWeight().clickable(actionStartActivity(openIntent(context, MainActivity.ACTION_DAY, sel)))) {
                 Text(f.wday(sel) + " " + f.persianLong(sel), maxLines = 1, style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Medium))
-                val first = d.store.book.comingUp(sel, d.prefs.occasions, 60).firstOrNull()
+                val first = d.store.book.comingUp(sel, d.prefs.occasions).firstOrNull()
                 if (first != null) Text(d.title(first) + f.sep + f.countdown(sel, first.date, sel == d.today), maxLines = 1, style = TextStyle(color = dim, fontSize = 12.sp))
             }
             Seg(f.calName(CalendarKind.PERSIAN), cal == CalendarKind.PERSIAN, act(Nav.CAL, CalendarKind.PERSIAN.name))
@@ -349,7 +349,7 @@ private fun MonthContent(context: Context, saved: Preferences) {
         if (listRows > 0) {
             Spacer(GlanceModifier.height(4.dp))
             Text(f.t.widgetComingUp, style = TextStyle(color = GlanceTheme.colors.primary, fontSize = 13.sp, fontWeight = FontWeight.Medium))
-            d.store.book.comingUp(sel, d.prefs.occasions, 365).take(listRows).forEach { ItemChip(d, it, context) }
+            d.store.book.comingUp(sel, d.prefs.occasions).take(listRows).forEach { ItemChip(d, it, context) }
         }
     }
 }

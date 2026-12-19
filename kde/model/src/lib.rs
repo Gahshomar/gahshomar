@@ -9,6 +9,7 @@ pub mod search;
 pub mod store;
 pub mod strings;
 
+use gahshomar_core::events::COMING_UP_DAYS;
 use gahshomar_core::format::{self, days_text, years_text};
 use gahshomar_core::ics::{export_until, DEFAULT_EXPORT_YEARS, EXPORT_YEARS};
 use gahshomar_core::{
@@ -117,11 +118,10 @@ impl Fmt {
     }
 }
 
-/// The year from `from`, each event or occasion once (a 365-day window can also hold the
-/// same date a year later), in date order.
+/// The next [`COMING_UP_DAYS`] days from `from`, each event or occasion once, in date order.
 pub fn coming_up(book: &EventBook, from: Day, filter: &Filter) -> Vec<Item> {
     let mut seen = std::collections::HashSet::new();
-    book.upcoming(from, 365, filter)
+    book.upcoming(from, COMING_UP_DAYS, filter)
         .into_iter()
         .filter(|it| seen.insert((it.kind == ItemKind::Event, it.id.clone())))
         .collect()

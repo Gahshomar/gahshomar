@@ -78,6 +78,12 @@ pub fn weekday_of(iso: &str) -> Result<Ts<Weekday>, JsError> {
     ts(day(iso)?.weekday())
 }
 
+/// How far ahead the Coming up list looks, in days.
+#[wasm_bindgen(js_name = comingUpDays)]
+pub fn coming_up_days() -> u32 {
+    gahshomar_core::events::COMING_UP_DAYS
+}
+
 #[wasm_bindgen(js_name = addDays)]
 pub fn add_days(iso: &str, n: i32) -> Result<String, JsError> {
     Ok(day(iso)?.add_days(n).to_iso())
@@ -361,7 +367,7 @@ impl EventBook {
         to_js(&self.0.items_on(day(iso)?, &r(filter)?))
     }
 
-    /// From `from` up to `days` days later (the app shows 365).
+    /// From `from` up to `days` days later (the app shows `comingUpDays()`).
     #[wasm_bindgen(unchecked_return_type = "Item[]")]
     pub fn upcoming(&self, from: &str, days: u32, filter: Ts<Filter>) -> Result<JsValue, JsError> {
         to_js(&self.0.upcoming(day(from)?, days, &r(filter)?))

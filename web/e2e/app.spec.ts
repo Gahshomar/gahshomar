@@ -95,6 +95,9 @@ for (const l of LANGS) {
       // dots in the grid: Sara's birthday on the 19th, Yalda (occasion) on the 21st
       await expect(page.locator('#grid [data-d="2026-12-19"] :is(.dots i, .lab i)')).toHaveCount(1);
       await expect(page.locator('#grid [data-d="2026-12-21"] :is(.dots i, .lab i)')).toHaveCount(1);
+      // Coming up looks 60 days ahead: Yalda (2 days) is listed, Nowruz (92 days) is not
+      await expect(page.locator('#evList .ur', { hasText: l.yalda })).toHaveCount(1);
+      await expect(page.locator('#evList .ur', { hasText: l.nowruz })).toHaveCount(0);
     });
 
     test('converts by picking a day, in either calendar', async ({ page }) => {
@@ -164,7 +167,7 @@ for (const l of LANGS) {
       await dlg.getByLabel('Year').fill('');
       await dlg.getByRole('button', { name: l.save, exact: true }).click();
       await expect(page.locator('dialog[open]')).toHaveCount(0);
-      // listed once, although next year's 4 Dey is also within 365 days
+      // listed once
       const row = page.locator('#evList .ur', { hasText: 'Test event' });
       await expect(row).toHaveCount(1);
       await expect(row.first()).toContainText(l.lang === 'fa' ? 'همین روز' : 'This day');

@@ -44,7 +44,7 @@ public struct GlanceData {
     /// The next `count` events and occasions from `today`, each once.
     public func upcoming(from today: String, count: Int) -> [Upcoming] {
         let t = lang.strings
-        let items = (try? book.upcoming(from: today, days: 365, occasions: occasions)) ?? []
+        let items = (try? book.upcoming(from: today, days: comingUpDays(), occasions: occasions)) ?? []
         var seen = Set<String>()
         var out: [Upcoming] = []
         for it in items where out.count < count {
