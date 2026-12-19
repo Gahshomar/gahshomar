@@ -10,7 +10,7 @@ on:
     branches: [master]
     paths: ['android/**', 'ios/**', 'core/**', 'ffi/**', 'Cargo.lock', '.github/workflows/devices.yml', '.github/scripts/**']
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
+    types: [opened, synchronize, reopened, labeled, ready_for_review]
     paths: ['.github/workflows/devices.yml', '.github/scripts/**', 'android/scripts/record-flows.sh', 'ios/scripts/**']
   schedule:
     - cron: '17 3 * * 1'
@@ -28,6 +28,8 @@ env:
 
 jobs:
   android-build:
+    # Heavy: only on PRs marked ready (drafts skip it); every job below needs one of these builds.
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -155,6 +157,8 @@ jobs:
           if-no-files-found: ignore
 
   ios-build:
+    # Heavy: only on PRs marked ready (drafts skip it); every job below needs one of these builds.
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: macos-15
     timeout-minutes: 40
     env:
