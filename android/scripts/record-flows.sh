@@ -13,6 +13,8 @@ pkg=org.gahshomar.gahshomar
 adb shell svc power stayon true
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard || true
+# Every tap shows as a dot on the video.
+adb shell settings put system show_touches 1 || true
 runner=$pkg.test/androidx.test.runner.AndroidJUnitRunner
 
 # record <name> <lang> <test class> [screenrecord size]
@@ -51,10 +53,37 @@ record() {
   # Cut the seconds the test runner takes to start: the video begins just before the app opens.
   local t1 skip
   t1=$(adb logcat -d -v epoch -s GahshomarFlow:I | awk '/start/ {print $1; exit}')
+  # The video's first frame comes about 1.5 s after screenrecord's encoder is created, which
+  # is a few seconds after t0 (measured on the CI emulators against the captions).
+  local trec
+  trec=$(adb logcat -d -v epoch | awk '/Created component \[.*(avc|h264).*encoder/ {printf "%.3f", $1 + 1.5; exit}')
+  t0=${trec:-$t0}
   skip=$(awk -v a="$t0" -v b="${t1:-$t0}" 'BEGIN { s = b - a - 0.5; if (s < 0) s = 0; printf "%.2f", s }')
   : > "$out/parts/list.txt"
   for f in "$out"/parts/flow_*.mp4; do echo "file '$(basename "$f")'" >> "$out/parts/list.txt"; done
-  ffmpeg -loglevel error -y -f concat -safe 0 -i "$out/parts/list.txt" -ss "$skip" -c:v libx264 -preset veryfast -crf 26 -pix_fmt yuv420p -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -movflags +faststart "$out/$name.mp4"
+  # Captions: each `GahshomarFlow: step: <text>` the test logs shows from that moment on.
+  local first w h vf
+  first=$(ls "$out"/parts/flow_*.mp4 | head -1)
+  w=$(ffprobe -v error -select_streams v:0 -show_entries stream=width -of csv=p=0 "$first")
+  h=$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "$first")
+  vf="scale=trunc(iw/2)*2:trunc(ih/2)*2"
+  if adb logcat -d -v epoch -s GahshomarFlow:I | grep -q "step: "; then
+    adb logcat -d -v epoch -s GahshomarFlow:I | awk -v t1="$t0" -v w="$w" -v h="$h" '
+      function ts(x,  hh, mm, ss) { if (x < 0) x = 0; hh = int(x / 3600); mm = int((x - hh * 3600) / 60); ss = x - hh * 3600 - mm * 60; return sprintf("%d:%02d:%05.2f", hh, mm, ss) }
+      BEGIN {
+        n = 0
+        fs = int(h * 0.034); if (w < 600) fs = int(h * 0.055)
+        print "[Script Info]\nScriptType: v4.00+\nPlayResX: " w "\nPlayResY: " h "\nWrapStyle: 0\n"
+        print "[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV"
+        print "Style: Cap,DejaVu Sans," fs ",&H00FFFFFF,&HB0000000,&HB0000000,1,3," int(fs * 0.35) ",0,2," int(w * 0.12) "," int(w * 0.12) "," int(h * 0.1) "\n"
+        print "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"
+      }
+      / step: / { t[n] = $1 - t1; sub(/.* step: /, ""); c[n++] = $0 }
+      END { for (i = 0; i < n; i++) { e = (i + 1 < n) ? t[i + 1] : t[i] + 4; print "Dialogue: 0," ts(t[i]) "," ts(e) ",Cap,,0,0,0,," c[i] } }
+    ' > "$out/parts/captions.ass"
+    vf="$vf,ass=$out/parts/captions.ass"
+  fi
+  ffmpeg -loglevel error -y -f concat -safe 0 -i "$out/parts/list.txt" -ss "$skip" -c:v libx264 -preset veryfast -crf 26 -pix_fmt yuv420p -vf "$vf" -movflags +faststart "$out/$name.mp4"
   rm -rf "$out/parts"
   grep -q "^OK (1 test)" "$out/$name.txt"
 }
