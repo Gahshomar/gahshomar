@@ -64,7 +64,7 @@ class WebsiteTabletShots {
 class WebsiteWidgetShots {
     private fun shot(name: String, lang: Lang, w: androidx.glance.appwidget.GlanceAppWidget, size: DpSize) {
         val texts = renderWidget("$DIR/$name.png", lang, w, size, PUBLIC_SAMPLES)
-        org.junit.Assert.assertFalse(texts.toString(), texts.any { "Radvin" in it || "رادوین" in it })
+        org.junit.Assert.assertFalse(texts.toString(), texts.any { "Kian" in it || "کیان" in it })
     }
 
     @Test fun monthFa() = shot("and-wmonth-fa", Lang.FA, MonthWidget(), DpSize(360.dp, 380.dp))

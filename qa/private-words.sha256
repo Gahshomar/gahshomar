@@ -1,0 +1,6 @@
+# sha256('gahshomar-qa:' + lowercase word), one per line. Words that must never appear in public
+# files, pictures or videos. Add a word: python3 -c "import hashlib,sys;print(hashlib.sha256(('gahshomar-qa:'+sys.argv[1].lower()).encode()).hexdigest())" WORD
+598088383ba20b14c4ede3947ffd269dba4f97f55abb48046076d3ebb37dd420
+1d98c35fb83736ee8ca1217e97fe140baa3c50b486b9cb6b95a5103e53bbeb7e
+833608047db17f1eaeffe528cc29de39fe7530d6a98d300a7772f10a5308d1fa
+787d1f73c33b241e487e6a1f2dcb9e46f6dbb8ac39f2b59a59f492dc64c5bd89

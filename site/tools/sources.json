@@ -59,7 +59,7 @@
         "android/app/src/main",
         "android/core/src/main"
       ],
-      "commit": "60d0bd199e39e052eb2d54c270ad9cd5e0bb848d",
+      "commit": "9f72275344e225c1062ada4ece63373080057654",
       "shots": [
         "and-phone-fa",
         "and-phone-en",
@@ -79,7 +79,7 @@
       "paths": [
         "android/wear/src/main"
       ],
-      "commit": "60d0bd199e39e052eb2d54c270ad9cd5e0bb848d",
+      "commit": "9f72275344e225c1062ada4ece63373080057654",
       "shots": [
         "wear-fa",
         "wear-en",
@@ -94,7 +94,7 @@
         "garmin/source",
         "garmin/resources"
       ],
-      "commit": "60d0bd199e39e052eb2d54c270ad9cd5e0bb848d",
+      "commit": "e432c9ed5a60be828f921f2312fa2ca3584fb2d4",
       "shots": [
         "garmin-fa",
         "garmin-en",
@@ -136,7 +136,8 @@
         "win-en",
         "win-tray-fa",
         "win-tray-en"
-      ]
+      ],
+      "commit": "9869429e138256e4a06f892fe1933293a992cece"
     },
     "design": {
       "from": "mockups canvas boards, rendered by a Claude session (CI cannot open the canvas); checked by the scheduled sync audit",
