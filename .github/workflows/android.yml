@@ -69,6 +69,11 @@ jobs:
           path: |
             android/app/build/screenshots/
             android/wear/build/screenshots/
+      # gahshomar.org takes these from master runs (site.yml; names: site/tools/sources.json).
+      - name: Website pictures, in one flat folder
+        run: mkdir -p website-shots && cp android/app/build/website-shots/*.png android/wear/build/website-shots/*.png website-shots/
+      - uses: actions/upload-artifact@v4
+        with: { name: website-shots, path: website-shots/*.png, if-no-files-found: error }
       - uses: actions/upload-artifact@v4
         if: failure()
         with: { name: test-reports, path: 'android/*/build/reports/tests/' }
