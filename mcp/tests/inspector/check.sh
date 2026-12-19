@@ -30,7 +30,8 @@ rm -f schema-report.txt
 echo "ok: tool schemas are portable"
 check '[.tools[].name] | sort == ["add_days","convert_date","days_between","export_ics","next_occurrence","occasions","today_date","upcoming"]' "$tools"
 check 'all(.tools[]; .outputSchema.type == "object" and (.description | length) > 40)' "$tools"
-check '[.tools[] | select(.name != "export_ics") | .annotations.readOnlyHint] | all' "$tools"
+check '[.tools[] | .annotations.readOnlyHint] | all' "$tools"
+check '.tools[] | select(.name == "export_ics") | .inputSchema.properties | has("path") | not' "$tools"
 
 r=$(run --method tools/call --tool-name convert_date --tool-arg date=1405-09-28)
 check '.isError == false and .structuredContent.iso == "2026-12-19" and .structuredContent.weekday == "Saturday"' "$r"

@@ -211,12 +211,6 @@ pub struct ExportParams {
     pub include_reminders: Option<bool>,
     /// Language of titles and descriptions. The system language when left out.
     pub language: Option<Language>,
-    /// Write the file here (an absolute path ending in .ics) instead of returning its text.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub path: Option<String>,
-    /// Replace the file at `path` when it exists. False when left out.
-    #[serde(default)]
-    pub overwrite: bool,
 }
 
 // ---------------------------------------------------------------- outputs
@@ -338,12 +332,8 @@ pub struct Exported {
     pub dates: u32,
     /// The last day covered (ISO).
     pub until: String,
-    /// Where the file was written, when `path` was given.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub path: Option<String>,
-    /// The file's text, when no `path` was given. Save it as a .ics file and import it.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub ics: Option<String>,
+    /// The file's text: save it as a .ics file and import it into the calendar app.
+    pub ics: String,
 }
 
 // ---------------------------------------------------------------- helpers
@@ -452,32 +442,6 @@ fn read_book(path: &Path) -> Result<EventBook, String> {
     let text =
         std::fs::read_to_string(path).map_err(|e| format!("cannot read the events file {}: {e}", path.display()))?;
     EventBook::from_json(&text).map_err(|e| format!("the events file {} is not readable ({e})", path.display()))
-}
-
-fn write_new(path: &str, text: &str, overwrite: bool) -> Result<String, String> {
-    let p = Path::new(path);
-    if !p.is_absolute() {
-        return Err("path must be absolute".into());
-    }
-    if p.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).as_deref() != Some("ics") {
-        return Err("path must end in .ics".into());
-    }
-    // never write through a link to some other file
-    if std::fs::symlink_metadata(p).is_ok_and(|m| m.file_type().is_symlink()) {
-        return Err(format!("{path} is a link; give the path of a plain file"));
-    }
-    let mut file = std::fs::OpenOptions::new();
-    if overwrite {
-        file.write(true).create(true).truncate(true);
-    } else {
-        file.write(true).create_new(true);
-    }
-    let mut f = file.open(p).map_err(|e| match e.kind() {
-        std::io::ErrorKind::AlreadyExists => format!("{path} already exists; pass overwrite: true to replace it"),
-        _ => format!("cannot write {path}: {e}"),
-    })?;
-    std::io::Write::write_all(&mut f, text.as_bytes()).map_err(|e| format!("cannot write {path}: {e}"))?;
-    Ok(p.display().to_string())
 }
 
 /// Makes a tool schema readable by every client, including those that map tool
@@ -740,8 +704,8 @@ impl Gahshomar {
     }
 
     #[tool(
-        description = "Write an .ics calendar file of yearly events on Persian (or Gregorian) dates, which calendar apps cannot repeat themselves: each year's date becomes its own all-day entry, with reminders. The user imports the file into Google Calendar, Apple Calendar, Outlook or Thunderbird. Returns the text, or writes it to `path`.",
-        annotations(read_only_hint = false, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
+        description = "Write an .ics calendar file of yearly events on Persian (or Gregorian) dates, which calendar apps cannot repeat themselves: each year's date becomes its own all-day entry, with reminders. Returns the file's text; the user saves it as a .ics file and imports it into Google Calendar, Apple Calendar, Outlook or Thunderbird.",
+        annotations(read_only_hint = true, open_world_hint = false)
     )]
     pub fn export_ics(&self, Parameters(p): Parameters<ExportParams>) -> Result<Json<Exported>, String> {
         let today = self.today();
@@ -791,11 +755,7 @@ impl Gahshomar {
                 stamp: self.stamp(),
             },
         );
-        let (path, ics) = match p.path.as_deref() {
-            Some(path) => (Some(write_new(path, &out.text, p.overwrite)?), None),
-            None => (None, Some(out.text)),
-        };
-        Ok(Json(Exported { events: out.events, dates: out.dates, until: out.until.to_iso(), path, ics }))
+        Ok(Json(Exported { events: out.events, dates: out.dates, until: out.until.to_iso(), ics: out.text }))
     }
 }
 
@@ -1010,12 +970,10 @@ mod tests {
                 years: Some(5),
                 include_reminders: None,
                 language: Some(Language::En),
-                path: None,
-                overwrite: false,
             }))
             .unwrap();
         assert_eq!((e.events, e.dates), (1, 5));
-        assert!(e.ics.unwrap().contains("TRIGGER:-PT15H\r\n"));
+        assert!(e.ics.contains("TRIGGER:-PT15H\r\n"));
 
         std::fs::write(&file, "not json").unwrap();
         assert!(s.upcoming(Parameters(UpcomingParams { days: None, occasions: None })).is_err());
@@ -1027,9 +985,9 @@ mod tests {
     }
 
     #[test]
-    fn exports_ics_text_and_files() {
+    fn exports_ics_text() {
         let s = server();
-        let params = |path: Option<String>, overwrite: bool| ExportParams {
+        let params = || ExportParams {
             events: vec![EventInput {
                 title: "Baba".into(),
                 month: 1,
@@ -1043,50 +1001,26 @@ mod tests {
             years: Some(10),
             include_reminders: None,
             language: Some(Language::En),
-            path,
-            overwrite,
         };
-        let Json(e) = s.export_ics(Parameters(params(None, false))).unwrap();
-        let text = e.ics.unwrap();
+        let Json(e) = s.export_ics(Parameters(params())).unwrap();
+        let text = e.ics;
         assert_eq!((e.events, e.dates), (1, 10));
         assert!(text.starts_with("BEGIN:VCALENDAR\r\n"));
         assert!(text.contains("DTSTART;VALUE=DATE:20270325"));
         assert!(text.contains("SUMMARY:Baba (71 years)"));
         assert!(text.contains("DTSTAMP:20261219T000000Z"));
 
-        let dir = std::env::temp_dir().join(format!("gahshomar-mcp-ics-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("baba.ics").display().to_string();
-        let Json(w) = s.export_ics(Parameters(params(Some(path.clone()), false))).unwrap();
-        assert_eq!(w.path.as_deref(), Some(path.as_str()));
-        assert!(w.ics.is_none());
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
-        assert!(s.export_ics(Parameters(params(Some(path.clone()), false))).err().unwrap().contains("exists"));
-        assert!(s.export_ics(Parameters(params(Some(path.clone()), true))).is_ok());
-        #[cfg(unix)]
-        {
-            let link = dir.join("link.ics");
-            std::os::unix::fs::symlink(dir.join("elsewhere.txt"), &link).unwrap();
-            let p = Some(link.display().to_string());
-            assert!(s.export_ics(Parameters(params(p.clone(), false))).err().unwrap().contains("link"));
-            assert!(s.export_ics(Parameters(params(p, true))).is_err());
-            assert!(!dir.join("elsewhere.txt").exists());
-        }
-        assert!(s.export_ics(Parameters(params(Some("rel.ics".into()), false))).is_err());
-        assert!(s.export_ics(Parameters(params(Some(dir.join("x.txt").display().to_string()), false))).is_err());
-        std::fs::remove_dir_all(&dir).unwrap();
-
-        let mut bad = params(None, false);
+        let mut bad = params();
         bad.events[0].reminder_days_before = Some(2);
         assert!(s.export_ics(Parameters(bad)).err().unwrap().contains("reminder"));
-        let mut future = params(None, false);
+        let mut future = params();
         future.events[0].start_year = Some(1410);
         assert!(s.export_ics(Parameters(future)).is_err());
-        let mut none = params(None, false);
+        let mut none = params();
         none.events.clear();
         assert!(s.export_ics(Parameters(none)).is_err());
         // saved events need the events file
-        let mut saved = params(None, false);
+        let mut saved = params();
         saved.include_saved_events = true;
         assert!(s.export_ics(Parameters(saved)).is_err());
     }

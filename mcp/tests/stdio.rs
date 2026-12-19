@@ -57,6 +57,8 @@ async fn serves_every_tool_over_stdio() {
     );
     for t in client.list_all_tools().await.unwrap() {
         assert!(t.output_schema.is_some(), "{} has an output schema", t.name);
+        // the server only reads: it writes no files
+        assert_eq!(t.annotations.as_ref().and_then(|a| a.read_only_hint), Some(true), "{} is read-only", t.name);
         assert!(t.description.as_deref().is_some_and(|d| d.len() > 40), "{} is described", t.name);
     }
 
@@ -130,18 +132,11 @@ async fn reads_the_users_events_file() {
     assert_eq!(u["items"][0]["date"]["iso"], "2026-12-22");
     assert_eq!(u["items"][0]["years_since_start"], 65);
 
-    let out = dir.join("all.ics");
     let e = structured(
-        &call(
-            &client,
-            "export_ics",
-            json!({"include_saved_events": true, "years": 5, "language": "en", "path": out.display().to_string()}),
-        )
-        .await,
+        &call(&client, "export_ics", json!({"include_saved_events": true, "years": 5, "language": "en"})).await,
     );
     assert_eq!(e["events"], 1);
-    assert!(e["ics"].is_null());
-    assert!(std::fs::read_to_string(&out).unwrap().contains("SUMMARY:Maman (65 years)"));
+    assert!(e["ics"].as_str().unwrap().contains("SUMMARY:Maman (65 years)"));
 
     client.cancel().await.unwrap();
     std::fs::remove_dir_all(&dir).unwrap();

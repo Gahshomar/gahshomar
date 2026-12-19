@@ -30,7 +30,7 @@ or in a client's JSON configuration:
 | `next_occurrence` | The next returns of a yearly date (birthday, anniversary, memorial), with "N years" |
 | `occasions` | Cultural occasions (Nowruz, Yalda, Chaharshanbe Suri...) of a Persian year or a date range |
 | `upcoming` | The user's own yearly events and the occasions in the next days |
-| `export_ics` | An .ics file of yearly events, one dated entry per year with reminders; text or a file |
+| `export_ics` | The text of an .ics file of yearly events, one dated entry per year with reminders |
 
 Dates are `year-month-day` (`1405-09-28`, `2026-12-19`; Persian digits and `/` work too).
 Without a `calendar`, a year before 1800 is read as Persian, a later one as Gregorian, and
@@ -39,7 +39,7 @@ and give every day in both calendars. Bad input is a tool error the model can re
 
 The user's events come from `--events FILE` (a Gahshomar backup or event list), or else
 from the Linux app's `$XDG_DATA_HOME/gahshomar/events.json` when it exists. The file is
-read on every call and never written. `--month-names afghan` uses the Afghan month names.
+read on every call. The server writes no files: every tool only reads. `--month-names afghan` uses the Afghan month names.
 
 Tool schemas are kept portable (single types, no integer formats), so clients that map
 them onto a narrower dialect, such as Gemini's, accept them.
