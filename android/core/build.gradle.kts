@@ -44,6 +44,10 @@ val cargoNdk = tasks.register<Exec>("cargoNdk") {
     args += listOf("build", "-p", "gahshomar-ffi", "--release", "--locked")
     commandLine(args)
     val ndk = androidComponents.sdkComponents.sdkDirectory.map { it.dir("ndk/$ndkVer").asFile.path }
+    // Reproducible (F-Droid checks that its build matches ours byte for byte): no build paths
+    // in the libraries, wherever the source and the cargo home are.
+    val cargoHome = System.getenv("CARGO_HOME") ?: "${System.getProperty("user.home")}/.cargo"
+    environment("RUSTFLAGS", "--remap-path-prefix=${repo.path}=/src --remap-path-prefix=$cargoHome=/cargo")
     doFirst { environment("ANDROID_NDK_HOME", ndk.get()) }
     inputs.dir(File(repo, "core/src")); inputs.dir(File(repo, "ffi/src")); inputs.file(File(repo, "Cargo.lock"))
     inputs.property("abis", abis)

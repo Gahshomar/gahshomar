@@ -1,10 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- Garmin Connect relays messages to the Garmin watch app (GarminSync). -->
-    <queries>
-        <package android:name="com.garmin.android.apps.connectmobile" />
-    </queries>
     <application
         android:name=".GahshomarApplication"
         android:allowBackup="true"

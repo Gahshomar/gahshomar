@@ -89,8 +89,8 @@ record() {
 # size <name> <wm size> <density> <screenrecord size>: the same emulator as a phone or a tablet.
 if [ "$kind" != wear ]; then
   adb shell settings put system accelerometer_rotation 0
-  adb install -r app/build/outputs/apk/debug/app-debug.apk > /dev/null
-  adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk > /dev/null
+  adb install -r app/build/outputs/apk/play/debug/app-play-debug.apk > /dev/null
+  adb install -r app/build/outputs/apk/androidTest/play/debug/app-play-debug-androidTest.apk > /dev/null
   # Open the app once first: on a just-booted emulator its first start can take over 30 s
   # (Play services is still settling) and Android kills it mid-test as "failed to complete startup".
   timeout 90 adb shell am start -W -n $pkg/org.gahshomar.app.MainActivity > /dev/null 2>&1 || true

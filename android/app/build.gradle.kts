@@ -1,9 +1,13 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.roborazzi)
     alias(libs.plugins.ksp)
 }
+
+val releaseVersion = Properties().apply { rootProject.file("version.properties").inputStream().use { load(it) } }
 
 android {
     namespace = "org.gahshomar.app"
@@ -13,19 +17,29 @@ android {
         applicationId = "org.gahshomar.gahshomar"
         minSdk = 26
         targetSdk = 36
-        versionCode = (findProperty("versionCode") as String?)?.toInt() ?: 1
-        versionName = (findProperty("versionName") as String?) ?: "6.0.0-dev"
+        // android/version.properties, unless CI passes -PversionCode/-PversionName (test builds).
+        versionCode = ((findProperty("versionCode") as String?) ?: releaseVersion.getProperty("versionCode")).toInt()
+        versionName = (findProperty("versionName") as String?) ?: releaseVersion.getProperty("versionName")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
         // A test key, committed on purpose so anyone can build an installable APK and the phone
         // and watch apps share one key (the watch only gets the phone's events then).
-        // A store release would use a private key instead.
         create("test") {
             storeFile = rootProject.file("signing/test.keystore")
             storePassword = "android"
             keyAlias = "gahshomar"
             keyPassword = "android"
+        }
+        // The release key, from CI secrets (android.yml writes the keystore file). Without it,
+        // release builds fall back to the test key.
+        System.getenv("ANDROID_KEYSTORE")?.takeIf { File(it).isFile }?.let { path ->
+            create("release") {
+                storeFile = File(path)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            }
         }
     }
     buildTypes {
@@ -33,9 +47,22 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("test")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("test")
         }
         debug { signingConfig = signingConfigs.getByName("test") }
+    }
+    // play: Google Play and GitHub releases, with watch sync (Wear OS Data Layer, Garmin Connect IQ).
+    // foss: F-Droid, only free software (no watch sync). Same id and key, so either updates the other.
+    flavorDimensions += "store"
+    productFlavors {
+        create("play") { dimension = "store" }
+        create("foss") { dimension = "store" }
+    }
+    // No encrypted dependency report in the APK: F-Droid can't read it, and it is different in
+    // every build (the APK would not be reproducible). Play still gets it in the bundle.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = true
     }
     buildFeatures { compose = true }
     compileOptions {
@@ -67,9 +94,9 @@ dependencies {
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.glance.appwidget)
     implementation(libs.glance.material3)
-    implementation(libs.play.wearable)
+    "playImplementation"(libs.play.wearable)
     // Garmin watches: Connect IQ Mobile SDK (talks to Garmin Connect on the phone).
-    implementation(libs.connect.iq) { artifact { type = "aar" } }
+    "playImplementation"(libs.connect.iq) { artifact { type = "aar" } }
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
 
