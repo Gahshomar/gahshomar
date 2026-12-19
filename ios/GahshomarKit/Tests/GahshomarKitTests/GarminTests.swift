@@ -38,7 +38,7 @@ struct GarminTests {
         #expect(evs[1]["t"] as? String == "e1")
     }
 
-    @Test func fromStore() {
+    @MainActor @Test func fromStore() {
         let store = MemoryStore()
         let m = AppModel(store: store, languages: ["fa-AF"], clock: { "2026-12-18" })
         _ = m
