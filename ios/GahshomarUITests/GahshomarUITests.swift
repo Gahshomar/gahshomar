@@ -295,16 +295,75 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertTrue(el("shareIcs").isEnabled)
     }
 
-    func testOccasionsToggle() {
-        launch(.en, demo: false)
+    /// Every setting, changed on screen with its effect on the app checked, then changed back.
+    /// Slow on purpose (a pause after each change) so the CI screen recording shows each one.
+    func testSettings() {
+        launch(.en)
+        func change(_ picker: String, to option: String) {
+            tap("settings")
+            tap(picker)
+            let item = app.buttons[option].firstMatch
+            XCTAssertTrue(item.waitForExistence(timeout: 3), "no option \(option)")
+            item.tap()
+            sleep(1)
+            tap("done")
+            _ = el("done").waitForNonExistence(timeout: 3)
+            sleep(1)
+        }
+        func toggleOccasions() {
+            tap("settings")
+            let toggle = app.switches["occasions"]
+            XCTAssertTrue(toggle.waitForExistence(timeout: 3))
+            toggle.switches.firstMatch.tap()
+            sleep(1)
+            tap("done")
+            _ = el("done").waitForNonExistence(timeout: 3)
+            sleep(1)
+        }
+        app.buttons["Persian"].firstMatch.tap()
+        sleep(1)
+        XCTAssertTrue(el("monthButton").label.contains("Azar"))
+
+        // Week start: the grid's first column follows it.
+        XCTAssertTrue(el("weekdays").label.hasPrefix("Mon"), el("weekdays").label)
+        change("weekStart", to: "Saturday")
+        XCTAssertTrue(el("weekdays").label.hasPrefix("Sat"), el("weekdays").label)
+        snap("settings-effect-week-saturday")
+        change("weekStart", to: "Monday")
+        XCTAssertTrue(el("weekdays").label.hasPrefix("Mon"))
+
+        // Afghan month names: Azar becomes Qaws in the month control and the day header.
+        change("monthNames", to: "Hamal… (Afghan)")
+        XCTAssertTrue(el("monthButton").label.contains("Qaws"), el("monthButton").label)
+        XCTAssertTrue(el("selectedDay").label.contains("27 Qaws 1405"), el("selectedDay").label)
+        snap("settings-effect-afghan-names")
+
+        // Language: the whole app turns Persian (and right to left), Afghan names included.
+        change("language", to: "فارسی")
+        XCTAssertTrue(el("today").label.contains("امروز"), el("today").label)
+        XCTAssertTrue(el("monthButton").label.contains("قوس"), el("monthButton").label)
+        snap("settings-effect-persian")
+        change("language", to: "English")
+        XCTAssertTrue(el("today").label.contains("Today"))
+        change("monthNames", to: "Farvardin…")
+        XCTAssertTrue(el("monthButton").label.contains("Azar"))
+
+        // Occasions: Yalda night leaves the day and the coming-up list, then comes back.
         tap("day-2026-12-21")
+        sleep(1)
         XCTAssertTrue(app.staticTexts["Yalda night"].exists)
-        tap("settings")
-        let toggle = app.switches["occasions"]
-        XCTAssertTrue(toggle.waitForExistence(timeout: 3))
-        toggle.switches.firstMatch.tap()
-        tap("done")
+        toggleOccasions()
         XCTAssertFalse(app.staticTexts["Yalda night"].exists)
+        snap("settings-effect-no-occasions")
+        toggleOccasions()
+        XCTAssertTrue(app.staticTexts["Yalda night"].waitForExistence(timeout: 3))
+
+        // Show the tour again: its first step opens.
+        tap("settings")
+        tap("tourAgain")
+        XCTAssertTrue(app.staticTexts[AppLang.en.strings.tour(.calendar).title].firstMatch.waitForExistence(timeout: 8))
+        snap("settings-effect-tour")
+        sleep(1)
     }
 
     // MARK: the tour

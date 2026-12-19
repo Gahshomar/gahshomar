@@ -242,6 +242,7 @@ struct WeekdayHeader: View {
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .foregroundStyle(.secondary)
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("weekdays")
     }
 
     /// Equal columns as wide as the longest name, so the row only fits if every name does.
