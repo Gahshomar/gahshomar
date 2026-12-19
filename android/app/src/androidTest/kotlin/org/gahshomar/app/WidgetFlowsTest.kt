@@ -47,7 +47,7 @@ class WidgetFlowsTest {
 
     private fun pin(receiver: Class<*>) {
         AppWidgetManager.getInstance(ctx).requestPinAppWidget(ComponentName(ctx, receiver), null, null)
-        val add = device.wait(Until.findObject(By.text(Pattern.compile("(?i)(add( to home screen| automatically)?)")).clickable(true)), 10_000)
+        val add = device.wait(Until.findObject(By.text(Pattern.compile("(?i)add( to home screen| automatically)?"))), 10_000)
         assertNotNull("The launcher did not offer to add the widget", add)
         beat(1200)
         add.click()
@@ -58,6 +58,7 @@ class WidgetFlowsTest {
         val store = Store.get(ctx)
         store.prefs = Prefs(lang, mainCalendar(lang), true, defaultWeek(lang), MonthNames.IRANIAN)
         store.tourSeen = true
+        android.util.Log.i("GahshomarFlow", "start")
         ActivityScenario.launch(MainActivity::class.java)
         beat(2000)
         pin(MonthWidgetReceiver::class.java)

@@ -51,6 +51,7 @@ class WearFlowsTest {
         clock = { "2026-12-19" }
         val store = Store.get(InstrumentationRegistry.getInstrumentation().targetContext)
         store.prefs = Prefs(lang, mainCalendar(lang), true, defaultWeek(lang), MonthNames.IRANIAN)
+        android.util.Log.i("GahshomarFlow", "start")
         ActivityScenario.launch(WearActivity::class.java)
         beat(2500)
 

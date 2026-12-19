@@ -58,7 +58,12 @@ class FlowsTest {
     private fun exists(m: androidx.compose.ui.test.SemanticsMatcher) =
         rule.onAllNodes(m, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
-    private fun day(iso: String, cal: CalendarKind) = node(hasContentDescription(f.long(iso, cal), substring = true))
+    /** A day cell, whichever calendar the grid shows. */
+    @Suppress("UNUSED_PARAMETER")
+    private fun day(iso: String, cal: CalendarKind) = node(
+        hasContentDescription(f.long(iso, CalendarKind.PERSIAN), substring = true) or
+            hasContentDescription(f.long(iso, CalendarKind.GREGORIAN), substring = true),
+    )
 
     @Test fun mainFlows() {
         clock = { "2026-12-19" }
@@ -66,6 +71,7 @@ class FlowsTest {
         val store = Store.get(ctx)
         store.prefs = Prefs(lang, mainCalendar(lang), true, defaultWeek(lang), MonthNames.IRANIAN)
         store.tourSeen = false
+        android.util.Log.i("GahshomarFlow", "start")
         ActivityScenario.launch(MainActivity::class.java)
         beat(2500)
 
@@ -81,9 +87,11 @@ class FlowsTest {
         // Move month by month, then pick a month from the 3x4 grid and a year from the list.
         repeat(3) { tap(node(hasContentDescription(t.nextMonth)), 800) }
         tap(node(hasContentDescription(t.month + ":", substring = true)))
-        tap(node(hasText(f.monthName(CalendarKind.PERSIAN, 1))))
+        // Nowruz: Farvardin 1406 in Persian, March 2027 in English (each language's own calendar).
+        val main = mainCalendar(lang)
+        tap(node(hasText(f.monthName(main, if (main == CalendarKind.PERSIAN) 1 else 3))))
         tap(node(hasContentDescription(t.year + ":", substring = true)))
-        tap(node(hasText(f.num(1406))))
+        tap(node(hasText(f.num(if (main == CalendarKind.PERSIAN) 1406 else 2027))))
         // Nowruz 1406, pinned too.
         tap(day("2027-03-21", CalendarKind.PERSIAN))
         tap(node(hasTestTag("tour-Pin")))

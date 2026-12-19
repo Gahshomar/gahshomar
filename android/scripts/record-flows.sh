@@ -13,6 +13,9 @@ record() {
   local name=$1 lang=$2 cls=$3 size=${4:-}
   adb shell pm clear $pkg > /dev/null
   adb shell rm -f /sdcard/flow.mp4
+  adb logcat -c
+  local t0
+  t0=$(adb shell date +%s.%N | tr -d '\r')
   adb shell screenrecord --bit-rate 6000000 ${size:+--size $size} --time-limit 170 /sdcard/flow.mp4 &
   local rec=$!
   sleep 2
@@ -21,7 +24,13 @@ record() {
   adb shell pkill -INT screenrecord || true
   wait $rec || true
   sleep 2
-  adb pull /sdcard/flow.mp4 "$out/$name.mp4" > /dev/null
+  adb pull /sdcard/flow.mp4 "$out/raw.mp4" > /dev/null
+  # Cut the seconds the test runner takes to start: the video begins just before the app opens.
+  local t1 skip
+  t1=$(adb logcat -d -v epoch -s GahshomarFlow:I | awk '/start/ {print $1; exit}')
+  skip=$(awk -v a="$t0" -v b="${t1:-$t0}" 'BEGIN { s = b - a - 0.5; if (s < 0) s = 0; printf "%.2f", s }')
+  ffmpeg -loglevel error -y -ss "$skip" -i "$out/raw.mp4" -c:v libx264 -preset veryfast -crf 26 -pix_fmt yuv420p -movflags +faststart "$out/$name.mp4"
+  rm "$out/raw.mp4"
   grep -q "^OK (1 test)" "$out/$name.txt"
 }
 
