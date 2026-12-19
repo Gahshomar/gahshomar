@@ -60,7 +60,9 @@ public class FlowTests
         var coming = string.Join(" ", app.Find("ComingUp").FindAllDescendants().Select(e => e.N()));
         Assert.Contains(lang == "fa" ? "سالگرد ازدواج" : "Wedding anniversary", coming);
 
-        // The example event goes with one click.
+        // The example event (dated today) goes with one click; from 25 Dec it is a year away,
+        // past Coming up's 60 days, so go back to today first.
+        app.Mouse("TodayButton");
         app.Mouse("RemoveSample");
         Assert.Null(app.TryFind("SampleInfo") is { IsOffscreen: false } s ? s : null);
 
