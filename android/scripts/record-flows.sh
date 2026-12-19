@@ -120,6 +120,12 @@ if [ "$kind" != wear ]; then
 else
   adb install -r wear/build/outputs/apk/debug/wear-debug.apk > /dev/null
   adb install -r wear/build/outputs/apk/androidTest/debug/wear-debug-androidTest.apk > /dev/null
+  # The watch shows a full-screen charging card when the emulator's charger state changes, and
+  # that once covered the app mid-recording ("No compose hierarchies"): run on battery, with a
+  # long screen timeout so it stays awake without the charger.
+  adb shell dumpsys battery unplug
+  adb shell dumpsys battery set level 100
+  adb shell settings put system screen_off_timeout 600000
   # A fresh watch spends its first minutes on "Starting…" (its own set-up), and the app opened
   # then is sent back to the watch face: wait until the app is really in front, then a bit more.
   for i in $(seq 1 40); do
