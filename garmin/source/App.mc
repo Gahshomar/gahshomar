@@ -38,7 +38,9 @@ class GahshomarApp extends Application.AppBase {
         return [new Refresh()];
     }
 
-    (:typecheck(disableGlanceCheck))
+    // The screenshot build leaves the glance out (excludeAnnotations = withGlance)
+    // so the simulator opens the app's screens directly.
+    (:typecheck(disableGlanceCheck), :withGlance)
     function getGlanceView() as [WatchUi.GlanceView] or [WatchUi.GlanceView, WatchUi.GlanceViewDelegate] or Null {
         return [new DateGlance()];
     }

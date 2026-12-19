@@ -55,11 +55,12 @@ run() {
   return 1
 }
 
-# The simulator shows a widget only as its glance and does not open it from
-# there, so the walk-through uses a copy built as a device app, which opens
-# straight into its first screen. Same code, only the manifest's type differs.
+# The simulator shows an app with a glance only as its glance and does not
+# open it from there, so the walk-through uses a build without the glance
+# (getGlanceView is left out), built as a device app, which opens straight
+# into its first screen.
 sed 's/type="widget"/type="watch-app"/' "$here/manifest.xml" > "$here/shots-manifest.xml"
-printf 'project.manifest = shots-manifest.xml\nbase.sourcePath = source\n' > "$here/shots.jungle"
+printf 'project.manifest = shots-manifest.xml\nbase.sourcePath = source\nbase.excludeAnnotations = withGlance\n' > "$here/shots.jungle"
 trap 'kill $sim 2>/dev/null || true; rm -f "$here/shots-manifest.xml" "$here/shots.jungle"' EXIT
 
 for device in "$@"; do
