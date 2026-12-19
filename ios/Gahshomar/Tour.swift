@@ -53,12 +53,28 @@ extension View {
     @ViewBuilder
     func tourTip(_ step: TourStep, _ tour: Tour, _ t: Strings, arrow: Edge = .top) -> some View {
         let tip = tour.tip(step, t)
-        if #available(iOS 18.4, *) {
-            popoverTip(tip, arrowEdge: arrow)
-        } else {
-            // Before iOS 18.4: the same tip in a plain popover.
-            popover(isPresented: .constant(tip != nil), arrowEdge: arrow) {
-                if let tip { TipView(tip).frame(width: 320).presentationCompactAdaptation(.popover) }
+        Group {
+            if #available(iOS 18.4, *) {
+                popoverTip(tip, arrowEdge: arrow)
+            } else {
+                // Before iOS 18.4: the same tip in a plain popover. Closing it (tapping outside)
+                // ends the tour.
+                let shown = Binding(get: { tip != nil }, set: { if !$0, tour.step == step { tour.end() } })
+                popover(isPresented: shown, arrowEdge: arrow) {
+                    if let tip { TipView(tip).frame(width: 320).presentationCompactAdaptation(.popover) }
+                }
+            }
+        }
+        // The tip's X closes it in TipKit; then the tour ends too instead of waiting on a step
+        // that no longer shows.
+        .task(id: tip?.id) {
+            guard let tip else { return }
+            var seen = false
+            for await show in tip.shouldDisplayUpdates {
+                if show { seen = true } else if seen {
+                    if tour.step == step { tour.end() }
+                    return
+                }
             }
         }
     }

@@ -21,6 +21,7 @@ struct DayList: View {
                     Section {
                         if rows.isEmpty {
                             Text(t.noUpcoming).foregroundStyle(.secondary)
+                                .modifier(TipIf(on: true, step: .events, tour: tour, t: t))
                         }
                         ForEach(Array(rows.enumerated()), id: \.element.id) { i, r in
                             DayRowView(row: r, edit: edit)

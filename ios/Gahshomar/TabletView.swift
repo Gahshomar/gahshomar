@@ -271,7 +271,10 @@ struct SideColumn: View {
             }
             Section {
                 let rows = model.dayRows
-                if rows.isEmpty { Text(t.noUpcoming).foregroundStyle(.secondary) }
+                if rows.isEmpty {
+                    Text(t.noUpcoming).foregroundStyle(.secondary)
+                        .modifier(TipIf(on: true, step: .events, tour: tour, t: t))
+                }
                 ForEach(Array(rows.enumerated()), id: \.element.id) { i, r in
                     DayRowView(row: r, edit: edit)
                         .modifier(TipIf(on: i == 0, step: .events, tour: tour, t: t))

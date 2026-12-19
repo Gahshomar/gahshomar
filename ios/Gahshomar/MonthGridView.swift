@@ -89,17 +89,20 @@ struct QuickControls: View {
 struct YearWheel: View {
     @Environment(AppModel.self) private var model
     @State var year: Int
+    /// The year the wheel opened on; the rows stay put while the wheel turns.
+    private let center: Int
     let pick: (Int) -> Void
 
     init(year: Int, pick: @escaping (Int) -> Void) {
         _year = State(initialValue: year)
+        center = year
         self.pick = pick
     }
 
     var body: some View {
         let f = model.fmt
         Picker(model.t.yearLabel, selection: $year) {
-            ForEach((year - 150)...(year + 150), id: \.self) { y in
+            ForEach((center - 150)...(center + 150), id: \.self) { y in
                 Text(f.digits(String(y))).tag(y)
             }
         }

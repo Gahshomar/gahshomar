@@ -109,8 +109,10 @@ final class GahshomarUITests: XCTestCase {
             XCTAssertTrue(el("eventTitle").waitForNonExistence(timeout: 3))
             sleep(1) // let the sheet finish closing before opening the next one
 
+            tap("day-2026-12-19") // Sara's birthday, so her row is first in the list
             tap("row-demo-sara")
-            XCTAssertTrue(el("deleteEvent").waitForExistence(timeout: 3))
+            if !el("deleteEvent").waitForExistence(timeout: 3) { snap("FAILED-editor-edit-\(tag)") }
+            XCTAssertTrue(el("deleteEvent").exists)
             settle()
             snap("editor-edit-\(tag)")
             tap("cancel")
