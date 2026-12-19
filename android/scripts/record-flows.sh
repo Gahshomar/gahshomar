@@ -36,7 +36,9 @@ record() {
   ) &
   local rec=$!
   sleep 2
-  adb shell am instrument -w -e lang "$lang" -e class "$cls" $runner | tee "$out/$name.txt"
+  # A test that hangs (it happened on the foldable) would hold the job until CI kills it with
+  # nothing saved: give up after 12 minutes and keep the video and logcat of what happened.
+  timeout 720 adb shell am instrument -w -e lang "$lang" -e class "$cls" $runner | tee "$out/$name.txt" || true
   adb logcat -d > "$out/$name-logcat.txt" || true
   sleep 2
   rm -f "$out/.recording"
