@@ -12,13 +12,12 @@ module Fa {
 
     //! Index of a letter in FaGlyphs.FORMS, or -1.
     function _letter(c as Number) as Number {
-        var f = FaGlyphs.FORMS;
-        for (var i = 0; i < f.size(); i += 5) {
-            if (f[i] == c) {
-                return i;
-            }
+        var k = c - FaGlyphs.FIRST;
+        if (k < 0 || k >= FaGlyphs.ROW.size()) {
+            return -1;
         }
-        return -1;
+        var row = FaGlyphs.ROW[k] as Number;
+        return row == 0 ? -1 : (row - 1) * 5;
     }
 
     function _normalize(c as Number) as Number {

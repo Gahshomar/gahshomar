@@ -139,6 +139,13 @@ def main():
     flat = []
     for row in table:
         flat += row
+    # Row of each letter (1-based, 0 = not a letter), indexed by code point - FIRST:
+    # a byte lookup instead of a search through FORMS for every character.
+    first = min(row[0] for row in table)
+    rows = [0] * (max(row[0] for row in table) - first + 1)
+    for n, row in enumerate(table):
+        rows[row[0] - first] = n + 1
+    assert len(table) < 256
     la = []
     for row in lamalef:
         la += row
@@ -150,6 +157,8 @@ import Toybox.Lang;
 module FaGlyphs {{
     // letter, isolated, final, initial, medial (0 = the form does not exist)
     const FORMS = {flat} as Array<Number>;
+    const FIRST = {first};
+    const ROW = [{", ".join(map(str, rows))}]b;
     // alef variant, lam-alef isolated, lam-alef final
     const LAM_ALEF = {la} as Array<Number>;
     const DIGIT_0 = {digit0};

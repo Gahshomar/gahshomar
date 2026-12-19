@@ -139,7 +139,7 @@ jobs:
           export PATH=~/ciq-sdk/bin:$PATH
           ls ~/.Garmin/ConnectIQ/Devices
           for d in $(grep -oP 'product id="\K[^"]+' garmin/manifest.xml); do
-            python3 -c "import json,sys;j=json.load(open(sys.argv[1]));r=j['resolution'];print(sys.argv[2], j.get('displayType'), r['width'], 'x', r['height'], j.get('bitsPerPixel'))" ~/.Garmin/ConnectIQ/Devices/$d/compiler.json $d 2>/dev/null || echo "$d: no compiler.json"
+            python3 -c "import json,sys;j=json.load(open(sys.argv[1]));r=j['resolution'];m={a.get('type'):a.get('memoryLimit') for a in j.get('appTypes',[])};print(sys.argv[2], j.get('displayType'), r['width'], 'x', r['height'], j.get('bitsPerPixel'), 'memory', m)" ~/.Garmin/ConnectIQ/Devices/$d/compiler.json $d 2>/dev/null || echo "$d: no compiler.json"
           done
           mkdir -p out
           monkeyc -f garmin/monkey.jungle -e -r -w -y /tmp/key.der -o out/gahshomar.iq

@@ -52,11 +52,18 @@ module Txt {
         if (width(dc, size, s) <= max) {
             return s;
         }
-        var t = s;
-        while (t.length() > 1 && width(dc, size, t + "…") > max) {
-            t = t.substring(0, t.length() - 1);
+        // Longest prefix that fits, by halving: each width shapes the text again.
+        var lo = 0;
+        var hi = s.length() - 1;
+        while (lo < hi) {
+            var mid = (lo + hi + 1) / 2;
+            if (width(dc, size, s.substring(0, mid) + "…") <= max) {
+                lo = mid;
+            } else {
+                hi = mid - 1;
+            }
         }
-        return t + "…";
+        return s.substring(0, lo > 0 ? lo : 1) + "…";
     }
 
     //! "start" justification follows the reading direction.
