@@ -19,12 +19,15 @@ fn main() {
         println!("cargo:rerun-if-changed={f}");
     }
     println!("cargo:rerun-if-changed=src/start.cpp");
+    println!("cargo:rerun-if-changed=src/runner.cpp");
     CxxQtBuilder::new_qml_module(QmlModule::new("org.gahshomar.kde").qml_files(QML.iter().copied()))
         .qt_module("Gui")
+        .qt_module("DBus")
         .qt_module("Widgets")
         .qt_module("Quick")
         .qt_module("QuickControls2")
         .files(["src/bridge.rs"])
         .cpp_file("src/start.cpp")
+        .cpp_file("src/runner.cpp")
         .build();
 }

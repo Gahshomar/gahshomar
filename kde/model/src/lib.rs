@@ -5,6 +5,7 @@
 //! so this crate's tests cover the app's behaviour and the QML stays a thin layer of stock
 //! Kirigami controls. The KRunner runner shares [`Fmt`] and the store.
 
+pub mod search;
 pub mod store;
 pub mod strings;
 
@@ -95,7 +96,9 @@ impl Fmt {
     pub fn item_title(&self, it: &Item, book: &EventBook) -> String {
         match it.kind {
             ItemKind::Event => book.get(&it.id).map(|e| e.display_title(self.lang).to_string()).unwrap_or_default(),
-            ItemKind::Occasion => gahshomar_core::occasions::occasion_name(&it.id, self.lang).unwrap_or(&it.id).to_string(),
+            ItemKind::Occasion => {
+                gahshomar_core::occasions::occasion_name(&it.id, self.lang).unwrap_or(&it.id).to_string()
+            }
         }
     }
     /// "in 3 days", "Tomorrow", "Today" or "This day" for something `n` days after `from`.
@@ -118,7 +121,10 @@ impl Fmt {
 /// same date a year later), in date order.
 pub fn coming_up(book: &EventBook, from: Day, filter: &Filter) -> Vec<Item> {
     let mut seen = std::collections::HashSet::new();
-    book.upcoming(from, 365, filter).into_iter().filter(|it| seen.insert((it.kind == ItemKind::Event, it.id.clone()))).collect()
+    book.upcoming(from, 365, filter)
+        .into_iter()
+        .filter(|it| seen.insert((it.kind == ItemKind::Event, it.id.clone())))
+        .collect()
 }
 
 fn problem_key(p: EventProblem) -> &'static str {
@@ -500,7 +506,11 @@ impl App {
                 self.save_prefs();
             }
             "setWidths" => {
-                for (k, slot) in [("side", &mut self.state.side), ("month3", &mut self.state.month3), ("side3", &mut self.state.side3)] {
+                for (k, slot) in [
+                    ("side", &mut self.state.side),
+                    ("month3", &mut self.state.month3),
+                    ("side3", &mut self.state.side3),
+                ] {
                     if let Some(w) = arg.get(k).and_then(Value::as_f64) {
                         *slot = w.round();
                     }
@@ -578,7 +588,8 @@ impl App {
         let old = self.book.get(id);
         let cal = arg.get("cal").and_then(Value::as_str).and_then(cal_from).unwrap_or(CalendarKind::Persian);
         let m = arg.get("m").and_then(Value::as_u64).unwrap_or(1).clamp(1, 12) as u8;
-        let d = (arg.get("d").and_then(Value::as_u64).unwrap_or(1) as u8).clamp(1, gahshomar_core::day::max_month_length(cal, m));
+        let d = (arg.get("d").and_then(Value::as_u64).unwrap_or(1) as u8)
+            .clamp(1, gahshomar_core::day::max_month_length(cal, m));
         let y_text = format::normalize_digits(arg.get("y").and_then(Value::as_str).unwrap_or("")).trim().to_string();
         let year = if y_text.is_empty() {
             None
@@ -592,7 +603,18 @@ impl App {
         let alarm = arg.get("alarm").and_then(Value::as_i64).unwrap_or(1) as i8;
         let note = arg.get("note").and_then(Value::as_str).unwrap_or("").trim().to_string();
         Ok((
-            YearlyEvent { id: id.to_string(), title, title_en: None, calendar: cal, month: m, day: d, year, alarm, note, sample: false },
+            YearlyEvent {
+                id: id.to_string(),
+                title,
+                title_en: None,
+                calendar: cal,
+                month: m,
+                day: d,
+                year,
+                alarm,
+                note,
+                sample: false,
+            },
             old,
         ))
     }
@@ -623,7 +645,13 @@ impl App {
             1 => f.t("tomorrow"),
             _ => fill(&f.t("inN"), &[&f.days(n as i64)]),
         };
-        let next = format!("{}: {}{} ({})", f.t("next"), g(first.date), if age.is_empty() { String::new() } else { f.sep().to_string() + &age }, rel);
+        let next = format!(
+            "{}: {}{} ({})",
+            f.t("next"),
+            g(first.date),
+            if age.is_empty() { String::new() } else { f.sep().to_string() + &age },
+            rel
+        );
         let rest: Vec<String> = occ.iter().skip(1).take(3).map(|o| g(o.date)).collect();
         let then = if rest.is_empty() { String::new() } else { format!("{}: {}", f.t("then"), rest.join(f.sep())) };
         let clamp = ev.calendar == CalendarKind::Persian && ev.month == 12 && ev.day == 30;
@@ -660,7 +688,9 @@ impl App {
                 self.save_events();
                 json!({"ok": true, "msg": f.t("saved")})
             }
-            Err(p) => json!({"ok": false, "field": if p == EventProblem::BadYear { "year" } else { "" }, "msg": f.t(problem_key(p))}),
+            Err(p) => {
+                json!({"ok": false, "field": if p == EventProblem::BadYear { "year" } else { "" }, "msg": f.t(problem_key(p))})
+            }
         }
     }
 
@@ -684,7 +714,8 @@ impl App {
 
     fn ics(&self, arg: &Value, stamp: &str) -> Option<gahshomar_core::IcsExport> {
         let f = self.fmt();
-        let ids: Vec<String> = arg.get("ids")?.as_array()?.iter().filter_map(|v| v.as_str().map(String::from)).collect();
+        let ids: Vec<String> =
+            arg.get("ids")?.as_array()?.iter().filter_map(|v| v.as_str().map(String::from)).collect();
         if ids.is_empty() {
             return None;
         }
@@ -706,8 +737,16 @@ impl App {
         match self.ics(arg, "20000101T000000Z") {
             None => f.t("xNone"),
             Some(x) => {
-                let until = format!("{} ({})", f.long(x.until, CalendarKind::Persian), f.long(x.until, CalendarKind::Gregorian));
-                let pat = if f.lang == Lang::Fa { "{} رویداد، {} تاریخ، تا {}." } else { "{} events, {} dates, until {}." };
+                let until = format!(
+                    "{} ({})",
+                    f.long(x.until, CalendarKind::Persian),
+                    f.long(x.until, CalendarKind::Gregorian)
+                );
+                let pat = if f.lang == Lang::Fa {
+                    "{} رویداد، {} تاریخ، تا {}."
+                } else {
+                    "{} events, {} dates, until {}."
+                };
                 fill(pat, &[&f.num(x.events as i64), &f.num(x.dates as i64), &until])
             }
         }

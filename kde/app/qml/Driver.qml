@@ -4,7 +4,10 @@
 //  - sweep: resizes the window from phone width to wide desktop and fails on controls that
 //    overlap, run off the window, or cut a date short; saves a picture of each width;
 //  - flows: plays the key flows at human speed with a visible pointer, for the CI video, and
-//    checks each step's effect.
+//    checks each step's effect;
+//  - plasmoid (spec "plasmoid:<out>:<kde/plasmoid folder>"): the Plasma applet's views
+//    (plasmoid/tests/Harness.qml) against the running D-Bus service: screenshots, checks of
+//    what each control does, and the same width checks.
 // Every check that fails prints "[drive] FAIL ..." and the app exits with status 1.
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -17,7 +20,9 @@ Item {
     property string out: ""
     property var queue: []
     property int failures: 0
-    property bool slow: script === "flows"
+    property var scope: null      // where find() looks first (the applet harness)
+    property string appletDir: ""
+    property bool slow: script === "flows" || script === "plasmoidflows"
     parent: QQC2.Overlay.overlay
     anchors.fill: parent
     z: 2000
@@ -31,10 +36,15 @@ Item {
         const k = spec.indexOf(":")
         script = k < 0 ? spec : spec.slice(0, k)
         out = k < 0 ? "/tmp" : spec.slice(k + 1)
+        const k2 = out.indexOf(":")
+        if (k2 >= 0) { appletDir = out.slice(k2 + 1); out = out.slice(0, k2) }
         log("start " + script + " -> " + out)
+        root.requestActivate() // inactive windows draw selections pale
         if (script === "shots") shots()
         else if (script === "sweep") sweep()
         else if (script === "flows") flows()
+        else if (script === "plasmoid") plasmoid(false)
+        else if (script === "plasmoidflows") plasmoid(true)
         else { fail("unknown script " + script) }
         then(() => { log("done, failures: " + failures); Qt.exit(failures ? 1 : 0) })
         next()
@@ -45,7 +55,9 @@ Item {
     function next() {
         if (!queue.length) return
         const s = queue.shift()
-        try { s.fn() } catch (e) { fail("step threw: " + e + " " + (e.stack || "")) }
+        let r
+        try { r = s.fn() } catch (e) { fail("step threw: " + e + " " + (e.stack || "")) }
+        if (r === "hold") return // the step goes on by itself (waitFor)
         tick.interval = s.wait
         tick.start()
     }
@@ -53,7 +65,10 @@ Item {
 
     // ---- finding and pressing things ----
     function find(name, from) {
-        const start = from || QQC2.Overlay.overlay.parent
+        if (!from && scope) return findIn(name, scope) || findIn(name, QQC2.Overlay.overlay)
+        return findIn(name, from || QQC2.Overlay.overlay.parent)
+    }
+    function findIn(name, start) {
         const stack = [start]
         while (stack.length) {
             const it = stack.pop()
@@ -106,6 +121,29 @@ Item {
         }, 400)
     }
     function resize(w, h) { then(() => { root.width = w; root.height = h }, 600) }
+    // Waits (up to 10 s) until cond() holds; fails with `what` if it never does.
+    function waitFor(cond, what) {
+        then(() => {
+            poll.cond = cond; poll.what = what; poll.n = 0
+            poll.start()
+            return "hold"
+        }, 0)
+    }
+    Timer {
+        id: poll
+        property var cond
+        property string what
+        property int n
+        interval: 100; repeat: true
+        onTriggered: {
+            let ok = false
+            try { ok = cond() } catch (e) {}
+            if (!ok && ++n < 100) return
+            stop()
+            if (ok) drv.log("ok " + what); else drv.fail(what)
+            drv.next()
+        }
+    }
 
     // The same sample data as the mockups and the other apps' screenshots.
     function seed(lang) {
@@ -331,6 +369,107 @@ Item {
         then(() => {}, 1500)
         resize(1600, 860)
         then(() => {}, 1500)
+    }
+
+    // ---- the Plasma applet ----
+    property var harness: null
+    function fitWindow() {
+        then(() => {
+            const f = harness.frame
+            root.width = Math.max(f.x + f.width, harness.pages.x + harness.pages.width) + 8
+            root.height = f.y + f.height + 8
+        }, 600)
+    }
+    function frameSize(wGu, hGu) {
+        // Plasma never makes the applet smaller than its minimum size.
+        then(() => {
+            const pad = 2 * Kirigami.Units.largeSpacing, v = harness.view
+            harness.frame.width = Math.max(Kirigami.Units.gridUnit * wGu, v.minWidth + pad)
+            harness.frame.height = Math.max(Kirigami.Units.gridUnit * hGu, v.minHeight + pad)
+        }, 100)
+        fitWindow()
+    }
+    function appletShows(lang) {
+        const fa = lang === "fa"
+        waitFor(() => harness.svc.lang === lang && harness.view.coming.length > 2 && harness.svc.todayLabel === (fa ? "۲۸" : "28")
+                && harness.view.grid && harness.view.grid.monthName === (fa ? "آذر" : "Azar"),
+                lang + ": the applet shows today, the month and what is coming up")
+    }
+    // `filmed`: at human speed for the video, in Persian only and without the width checks.
+    function plasmoid(filmed) {
+        then(() => {
+            const c = Qt.createComponent("file://" + appletDir + "/tests/Harness.qml")
+            if (c.status !== Component.Ready) { fail("applet harness: " + c.errorString()); return }
+            harness = c.createObject(QQC2.Overlay.overlay.parent, { z: 1500 })
+            harness.width = Qt.binding(() => root.width)
+            harness.height = Qt.binding(() => root.height)
+            scope = harness
+        })
+        const v = () => harness.view
+        for (const lang of filmed ? ["fa"] : ["fa", "en"]) {
+            const fa = lang === "fa"
+            seed(lang)
+            frameSize(34, 23)
+            appletShows(lang)
+            then(() => expect(v().heading === (fa ? "شنبه ۲۸ آذر ۱۴۰۵" : "Saturday 28 Azar 1405"), lang + ": heading is today's Persian date"))
+            then(() => expect([16, 22, 24, 32, 48].every(px => find("page-" + px) && find("datePageDay", find("page-" + px)).text === (fa ? "۲۸" : "28")), lang + ": the date page shows today's Persian day at every size"))
+            grab(lang + "-applet-icons", () => harness.pages)
+            grab(lang + "-applet-popup")
+            press("monthBtn")
+            grab(lang + "-applet-month")
+            press("month-1")
+            waitFor(() => v().grid.month === 1 && v().grid.calendar === "persian", lang + ": pick Farvardin from the 3×4 grid")
+            press("nextBtn")
+            waitFor(() => v().grid.month === 2, lang + ": next month")
+            press("prevBtn")
+            press("prevBtn")
+            waitFor(() => v().grid.month === 12 && v().grid.year === 1404, lang + ": previous month across the year")
+            press("todayBtn")
+            waitFor(() => v().grid.month === 9 && v().grid.year === 1405, lang + ": back to today's month")
+            press("yearBox")
+            then(() => { const y = find("yearBox"); y.popup.close(); y.activated(61) })
+            waitFor(() => v().grid.month === 9 && v().grid.year === 1406, lang + ": pick next year from the year list")
+            press("todayBtn")
+            press("day-2026-12-21")
+            waitFor(() => v().heading === (fa ? "دوشنبه ۳۰ آذر ۱۴۰۵" : "Monday 30 Azar 1405"), lang + ": a tapped day's Persian date in the heading")
+            grab(lang + "-applet-day")
+            press("cal-gregorian")
+            waitFor(() => v().grid.calendar === "gregorian" && v().grid.month === 12 && v().grid.year === 2026, lang + ": Gregorian month of the tapped day")
+            then(() => expect(v().heading === (fa ? "دوشنبه ۳۰ آذر ۱۴۰۵" : "Monday 30 Azar 1405"), lang + ": heading stays Persian in the Gregorian month"))
+            grab(lang + "-applet-gregorian")
+            press("day-2026-12-25")
+            waitFor(() => v().heading === (fa ? "جمعه ۴ دی ۱۴۰۵" : "Friday 4 Dey 1405"), lang + ": a day tapped in the Gregorian month, in Persian")
+            press("cal-persian")
+            waitFor(() => v().grid.calendar === "persian" && v().grid.month === 10 && v().grid.year === 1405, lang + ": back to Persian on the tapped day's month")
+            press("todayBtn")
+            frameSize(18, 28)
+            grab(lang + "-applet-desktop")
+        }
+        // Width checks: from the narrowest the applet allows to a wide desktop widget.
+        for (const lang of filmed ? [] : ["fa", "en"]) {
+            seed(lang)
+            appletShows(lang)
+            for (const [w, h] of [[18, 26], [22, 26], [26, 28], [29, 24], [30, 23], [34, 23], [40, 26], [50, 30]]) {
+                frameSize(w, h)
+                then(() => check(lang + " applet " + w + "x" + h + " gu", harness.frame), 50)
+                grab("applet-sweep-" + lang + "-" + w + "x" + h, () => harness.frame)
+            }
+        }
+        // Its buttons start the app; a running app takes the request instead (start.cpp).
+        frameSize(34, 23)
+        press("newBtn")
+        waitFor(() => eventDialog.visible, "New Yearly Event in the applet opens the app's editor")
+        then(() => eventDialog.close(), 600)
+        press("day-2026-12-25")
+        press("openBtn")
+        waitFor(() => root.v.sel.iso === "2026-12-25", "Open Gahshomar shows the tapped day in the app")
+        if (filmed) {
+            then(() => { harness.visible = false }, 3000) // let the video show the app on that day
+            then(() => { harness.visible = true })
+        }
+        press("settingsBtn")
+        waitFor(() => settingsDialog.configViewItem && settingsDialog.configViewItem.visible, "the applet's settings button opens the app's settings")
+        then(() => settingsDialog.configViewItem.close(), 600)
     }
 
     // Types into a field one letter at a time, for the video.

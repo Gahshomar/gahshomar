@@ -89,10 +89,7 @@ pub fn locale() -> String {
 
 impl Default for BackendRust {
     fn default() -> Self {
-        let mut app = App::open(Store::from_env(), today(), &locale());
-        if let Some(d) = std::env::args().nth(1).and_then(|a| Day::parse_iso(&a).ok()) {
-            app.act("select", &Value::String(d.to_iso()));
-        }
+        let app = App::open(Store::from_env(), today(), &locale());
         let mut b = BackendRust { app, view: QString::default(), tour: QString::default(), rtl: None };
         (b.view, b.tour) = b.render();
         b.sync_direction();

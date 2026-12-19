@@ -127,7 +127,10 @@ fn editor_and_saving() {
     let saved = a.book.events().iter().find(|e| e.title == "Sara’s birthday").unwrap().clone();
     assert_eq!(saved.year, Some(1371));
     // Persian digits in the year field are fine
-    let r = a.act("saveEvent", &json!({"id": saved.id, "title": "Sara", "cal": "persian", "m": 9, "d": 28, "y": "۱۳۷۱", "alarm": 7}));
+    let r = a.act(
+        "saveEvent",
+        &json!({"id": saved.id, "title": "Sara", "cal": "persian", "m": 9, "d": 28, "y": "۱۳۷۱", "alarm": 7}),
+    );
     assert_eq!(r["ok"], true);
     assert_eq!(a.book.get(&saved.id).unwrap().alarm, 7);
     assert_eq!(a.act("deleteEvent", &json!(saved.id))["ok"], true);
@@ -139,7 +142,10 @@ fn editor_and_saving() {
 fn sample_becomes_users_own() {
     let (mut a, dir) = app("en");
     let s = a.book.events()[0].clone();
-    let r = a.act("saveEvent", &json!({"id": s.id, "title": "Mine", "cal": "persian", "m": s.month, "d": s.day, "alarm": 1}));
+    let r = a.act(
+        "saveEvent",
+        &json!({"id": s.id, "title": "Mine", "cal": "persian", "m": s.month, "d": s.day, "alarm": 1}),
+    );
     assert_eq!(r["ok"], true);
     assert!(!a.book.has_samples());
     assert_ne!(a.book.events()[0].id, s.id);

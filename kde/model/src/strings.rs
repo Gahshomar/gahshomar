@@ -137,8 +137,10 @@ const TABLE: &[(&str, &str, &str)] = &[
 
 /// The tour, one control or idea per step; each step spotlights exactly what its text names.
 /// The ids match the `objectName` of the item the step points at (`tour-<id>`).
-pub const TOUR: [&str; 13] =
-    ["calendar", "today", "month", "arrows", "grid", "day", "other", "events", "new", "export", "pin", "pins", "settings"];
+pub const TOUR: [&str; 13] = [
+    "calendar", "today", "month", "arrows", "grid", "day", "other", "events", "new", "export", "pin", "pins",
+    "settings",
+];
 
 /// One string in a language, English when the language has none.
 pub fn t(lang: Lang, key: &str) -> String {

@@ -47,6 +47,14 @@ Kirigami.ApplicationWindow {
     Timer { interval: 5000; running: true; repeat: true; onTriggered: Backend.tick() }
 
     function newEvent() { eventDialog.openFor("") }
+    // From the command line or the Plasma applet: a day to show, or "--new" for the editor.
+    function activate(arg) {
+        if (arg === "--new") newEvent()
+        else if (arg === "--settings") settings()
+        else if (/^\d{4}-\d{2}-\d{2}$/.test(arg)) act("select", arg)
+        root.raise()
+        root.requestActivate()
+    }
     function editEvent(id) { eventDialog.openFor(id) }
     function exportIcs() { exportDialog.openDialog() }
     function settings() { settingsDialog.openDialog() }
