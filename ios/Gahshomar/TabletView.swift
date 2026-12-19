@@ -124,6 +124,8 @@ struct TabletGrid: View {
                     }
                 }
             }
+            // A container, so its id does not replace the day cells' own ids.
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("grid")
         }
         .contentShape(Rectangle())
