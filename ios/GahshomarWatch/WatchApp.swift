@@ -60,7 +60,7 @@ struct WatchRoot: View {
 
 @MainActor private func glance(_ model: AppModel) -> GlanceData {
     _ = model.revision // redraw when the iPhone sends new data
-    GlanceData(store: DefaultsStore(Shared.defaults), languages: Locale.preferredLanguages)
+    return GlanceData(store: DefaultsStore(Shared.defaults), languages: Locale.preferredLanguages)
 }
 
 struct TodayPage: View {
