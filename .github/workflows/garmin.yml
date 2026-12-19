@@ -234,6 +234,8 @@ jobs:
           fi
           umask 077
           echo "$KEY" | base64 -d > /tmp/release.der
+          # Which key this is (its SHA-256), to compare with the copy kept offline.
+          echo "Release key SHA-256: $(sha256sum /tmp/release.der | cut -c1-64)"
           echo "ok=true" >> "$GITHUB_OUTPUT"
       - name: Gahshomar.iq (every watch in the manifest)
         if: steps.key.outputs.ok == 'true'
