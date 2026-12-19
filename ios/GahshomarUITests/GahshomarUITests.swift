@@ -107,6 +107,7 @@ final class GahshomarUITests: XCTestCase {
             XCTAssertTrue(el("month-9").waitForNonExistence(timeout: 3))
             tap("cancel")
             XCTAssertTrue(el("eventTitle").waitForNonExistence(timeout: 3))
+            sleep(1) // let the sheet finish closing before opening the next one
 
             tap("row-demo-sara")
             XCTAssertTrue(el("deleteEvent").waitForExistence(timeout: 3))
