@@ -93,7 +93,8 @@ public sealed class App : IDisposable
             catch (Exception x) { lines.Add(x.Message); return; }
             foreach (var c in e.FindAllChildren()) Walk(c, depth + 1);
         }
-        try { foreach (var w in Process.GetAllTopLevelWindows(Automation)) Walk(w, 0); } catch (Exception x) { lines.Add(x.ToString()); }
+        try { foreach (var w in Process.GetAllTopLevelWindows(Automation)) Walk(w, 0);
+            foreach (var w in Automation.GetDesktop().FindAllChildren(cf => cf.ByClassName("#32770"))) Walk(w, 0); } catch (Exception x) { lines.Add(x.ToString()); }
         File.WriteAllLines(Path.Combine(dir, name + ".txt"), lines);
     }
 

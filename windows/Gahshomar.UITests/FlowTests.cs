@@ -69,10 +69,10 @@ public class FlowTests
         app.Shot($"export-filled-{lang}");
         app.ByName(T(lang).SaveIcs)!.Click();
         var save = SaveAsDialog(app);
-        if (save is not null)
+        Assert.NotNull(save);
         {
             var file = Path.Combine(app.DataDir, "gahshomar.ics");
-            var name = save.FindFirstDescendant(cf => cf.ByAutomationId("1001"))?.AsTextBox();
+            var name = save!.FindFirstDescendant(cf => cf.ByAutomationId("1001"))?.AsTextBox();
             Assert.NotNull(name);
             name!.Text = file;
             App.Settle();
@@ -122,19 +122,16 @@ public class FlowTests
 
     static Gahshomar.Kit.Strings T(string lang) => lang == "fa" ? Gahshomar.Kit.Strings.Fa : Gahshomar.Kit.Strings.En;
 
+    /// <summary>The system's Save As dialog: a top-level window with the file name box (1001).</summary>
     static AutomationElement? SaveAsDialog(App app)
     {
-        for (var i = 0; i < 40; i++)
+        for (var i = 0; i < 60; i++)
         {
-            foreach (var w in app.Process.GetAllTopLevelWindows(app.Automation))
-            {
-                var d = w.FindFirstChild(cf => cf.ByClassName("#32770")) ?? (w.ClassName == "#32770" ? w : null);
-                if (d is not null) return d;
-            }
-            var top = app.Automation.GetDesktop().FindFirstChild(cf => cf.ByClassName("#32770"));
-            if (top is not null) return top;
+            foreach (var w in app.Automation.GetDesktop().FindAllChildren(cf => cf.ByClassName("#32770")))
+                if (w.FindFirstDescendant(cf => cf.ByAutomationId("1001")) is not null) return w;
             Thread.Sleep(250);
         }
+        app.Dump("save-as");
         return null;
     }
 }

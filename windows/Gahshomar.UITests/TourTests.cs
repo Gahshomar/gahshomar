@@ -1,4 +1,5 @@
 using System.Drawing;
+using FlaUI.Core.AutomationElements;
 
 namespace Gahshomar.UITests;
 
@@ -9,7 +10,7 @@ public class TourTests
     static readonly string[] Targets =
     [
         "CalendarSwitch", "TodayButton", "MonthButton", "Days", "DayTitle", "OtherCalendar",
-        "ComingUp", "NewEvent", "Export", "PinButton", "PinnedList", "NavSettings",
+        "ComingUp", "NewEvent", "Export", "PinButton", "PinnedTitle", "NavSettings",
     ];
 
     [Theory]
@@ -26,7 +27,9 @@ public class TourTests
         var problems = new List<string>();
         for (var i = 0; i < Targets.Length; i++)
         {
-            var count = app.Find("TourCount");
+            AutomationElement count;
+            try { count = app.Find("TourCount"); }
+            catch (TimeoutException) { app.Dump($"tour-{lang}-{width}-step{i + 1}"); throw; }
             var expected = lang == "fa" ? $"{Digits(i + 1)} از ۱۲" : $"{i + 1} of 12";
             Assert.Equal(expected, count.N());
             var target = app.Rect(Targets[i]);
