@@ -1,4 +1,5 @@
 import Toybox.Lang;
+import Toybox.Application;
 import Toybox.Test;
 
 //! Unit tests, run in the simulator: monkeydo gahshomar-test.prg DEVICE -t

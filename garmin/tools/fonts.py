@@ -21,7 +21,7 @@ from PIL import Image, ImageDraw, ImageFont, features
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Screen widths of the round watches in the manifest (see manifest.xml).
-WIDTHS = [176, 208, 218, 240, 260, 280, 360, 390, 416, 454]
+WIDTHS = [176, 218, 240, 260, 280, 360, 390, 416, 454, 466]
 # name: (fraction of the screen width, minimum px, weight)
 SIZES = {
     "xl": (0.18, 30, "Bold"),

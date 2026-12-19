@@ -133,6 +133,18 @@ jobs:
         run: |
           export PATH=~/ciq-sdk/bin:$PATH
           xvfb-run -a garmin/tools/ci-test.sh fr965 /tmp/key.der
+      - name: Screenshots (simulator)
+        if: ${{ !cancelled() }}
+        run: |
+          export PATH=~/ciq-sdk/bin:$PATH
+          sudo apt-get install -y -q xdotool imagemagick > /dev/null
+          xvfb-run -a -s "-screen 0 1600x1200x24" garmin/tools/ci-shots.sh /tmp/key.der shots fr965 venu3s fr255 instinct3solar45mm fenix9pro51mm
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: garmin-screenshots
+          path: shots/
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         if: always()
         with:
