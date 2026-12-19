@@ -45,7 +45,7 @@ test.describe('app pages', () => {
           localStorage.setItem(k, JSON.stringify({ v: 2, prefs: JSON.parse(p) }));
           localStorage.setItem('gahshomar.webapp.tour', 'done');
         }, [KEY, JSON.stringify(prefs)]);
-        await page.goto('/');
+        await page.goto('./');
         await expect(page.locator('#grid .day.today')).toHaveCount(1);
         await page.evaluate(() => document.fonts.ready);
         await shot(page, info, `page-${lang}-${scheme}`);
@@ -69,7 +69,7 @@ for (const [kind, width, height] of [['upright', 800, 1280], ['sideways', 1280, 
         localStorage.setItem(k, JSON.stringify({ v: 2, prefs: JSON.parse(p) }));
         localStorage.setItem('gahshomar.webapp.tour', 'done');
       }, [KEY, JSON.stringify(prefs)]);
-      await page.goto('/');
+      await page.goto('./');
       await expect(page.locator('#grid .day.today')).toHaveCount(1);
       await page.locator('#big').click({ trial: true });
       // pin a second date so the pinned dates show two rows
@@ -91,7 +91,7 @@ for (const lang of ['fa', 'en'] as const) {
       localStorage.setItem(k, JSON.stringify({ v: 2, prefs: JSON.parse(p) }));
       localStorage.setItem('gahshomar.webapp.tour', 'done');
     }, [KEY, JSON.stringify(prefs)]);
-    await page.goto('/');
+    await page.goto('./');
     await page.evaluate(() => document.fonts.ready);
     // Clicking a button lower down scrolls the page behind the dialog, at its own pace;
     // put the page back at the top so the backdrop is always the same.
@@ -143,7 +143,7 @@ for (const lang of ['fa', 'en'] as const) {
         localStorage.setItem(k, JSON.stringify({ v: 2, prefs: JSON.parse(p) }));
         localStorage.setItem('gahshomar.webapp.tour', 'done');
       }, [KEY, JSON.stringify(prefs)]);
-      await page.goto('/');
+      await page.goto('./');
       await page.evaluate(() => document.fonts.ready);
       await page.locator('#pinsTab').click();
       await expect(page.locator('#pins tbody tr')).toHaveCount(2);
@@ -161,7 +161,7 @@ for (const lang of ['fa', 'en'] as const) {
     // A fixed clock stops driver.js's timed animation, so ask for reduced motion (no animation).
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.clock.setFixedTime(TODAY);
-    await page.goto('/');
+    await page.goto('./');
     const pop = page.locator('.driver-popover');
     await page.evaluate(() => document.fonts.ready);
     for (let i = 1; i <= stepsFor(info.project.name === 'phone').length; i++) {
@@ -215,7 +215,7 @@ test('icons on home screens and tabs', async ({ page, baseURL }, info) => {
 for (const [file, size] of [['apple-touch-icon.png', 180], ['icon-maskable-512.png', 512]] as const) {
   test(`${file} is full-bleed and opaque`, async ({ page }, info) => {
     test.skip(info.project.name !== 'desktop', 'checked once');
-    await page.goto('/');
+    await page.goto('./');
     const r = await page.evaluate(async (f) => {
       const img = new Image();
       img.src = f;
