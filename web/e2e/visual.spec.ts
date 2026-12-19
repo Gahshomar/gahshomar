@@ -54,6 +54,33 @@ test.describe('app pages', () => {
   }
 });
 
+// Tablets, upright and on their side (the desktop run sets the size): two columns, with the
+// month column at its narrowest upright. Every other width is covered by fit.spec.ts.
+for (const [kind, width, height] of [['upright', 800, 1280], ['sideways', 1280, 800]] as const) {
+  for (const lang of ['fa', 'en'] as const) {
+    test(`tablet ${kind} ${lang}`, async ({ page }, info) => {
+      test.skip(info.project.name !== 'desktop', 'the size is set here');
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ colorScheme: lang === 'fa' ? 'light' : 'dark' });
+      await page.clock.setFixedTime(TODAY);
+      const prefs = lang === 'en' ? { lang: 'en', cal: 'gregorian', week: 1 } : { lang: 'fa' };
+      await page.addInitScript(([k, p]) => {
+        localStorage.setItem(k, JSON.stringify({ v: 2, prefs: JSON.parse(p) }));
+        localStorage.setItem('gahshomar.webapp.tour', 'done');
+      }, [KEY, JSON.stringify(prefs)]);
+      await page.goto('/');
+      await expect(page.locator('#grid .day.today')).toHaveCount(1);
+      await page.locator('#big').click({ trial: true });
+      // pin a second date so the pinned dates show two rows
+      await page.locator('#grid .day:not(.out)').nth(20).click();
+      await page.locator('.lead .pill').first().click();
+      await page.locator('#grid .day.today').click();
+      await page.evaluate(() => document.fonts.ready);
+      await shot(page, info, `tablet-${kind}-${lang}`, false);
+    });
+  }
+}
+
 // Dialogs and popovers: the event editor, the export dialog and Settings, in both languages.
 for (const lang of ['fa', 'en'] as const) {
   test(`dialogs ${lang}`, async ({ page }, info) => {

@@ -108,14 +108,17 @@ export function MonthPicker({ view, sel, grid: mg, setCal, setView, select, narr
             <button key={k} aria-pressed={cal === k} onClick={() => setCal(k)}>{f.calName(k)}</button>
           ))}
         </div>
-        <div id="monthNav">
-          <MonthDrop id="mBtn" cal={cal} month={view.month} pick={(m) => setView(core.monthsOfYear(cal, view.year)[m - 1])} />
-          <YearDrop id="yBtn" year={view.year} pick={jumpYear} />
-          <span className="sp" />
-          <button className="ib rb" aria-label="Previous month" onClick={() => stepMonth(-1)}><IPrev /></button>
-          <button className="ib rb" aria-label="Next month" onClick={() => stepMonth(1)}><INext /></button>
+        {/* month, year and the arrows, then Today: one group that moves to its own row as a whole, the same way in both languages */}
+        <div className="navRow">
+          <div id="monthNav">
+            <MonthDrop id="mBtn" cal={cal} month={view.month} pick={(m) => setView(core.monthsOfYear(cal, view.year)[m - 1])} />
+            <YearDrop id="yBtn" year={view.year} pick={jumpYear} />
+            <span className="sp" />
+            <button className="ib rb" aria-label="Previous month" onClick={() => stepMonth(-1)}><IPrev /></button>
+            <button className="ib rb" aria-label="Next month" onClick={() => stepMonth(1)}><INext /></button>
+          </div>
+          {!narrow && <button className="pill" id="todayBtn" onClick={() => select(today)}>{t.today}</button>}
         </div>
-        {!narrow && <button className="pill" id="todayBtn" onClick={() => select(today)}>{t.today}</button>}
       </div>
       <div
         id="grid" ref={grid} role="grid"

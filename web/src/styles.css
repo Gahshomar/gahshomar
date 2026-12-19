@@ -14,7 +14,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 header{position:sticky;top:0;z-index:5;height:47px;background:var(--bar);box-shadow:0 1px 0 var(--sep);display:flex;align-items:center;gap:6px;padding:0 6px}
 header h1{flex:1;margin:0;text-align:center;font-size:15px;font-weight:700}header .hp{width:90px;display:flex}header .hp.end{justify-content:flex-end}header .pill{height:34px;font-size:14px;width:auto}
 /* Wide windows: the month with the pinned dates under it, a line you can drag, and the side column. */
-main.wide{display:grid;grid-template-columns:minmax(0,1fr) 0 min(var(--side-w,420px),calc(100vw - 420px));min-height:calc(100vh - 47px)}
+main.wide{display:grid;grid-template-columns:minmax(0,1fr) 0 min(var(--side-w,420px),calc(100vw - 460px));min-height:calc(100vh - 47px)}
 #left{padding:16px 20px 20px;display:flex;flex-direction:column;gap:12px}
 #pick{display:flex;flex-direction:column;gap:12px}
 #conv{padding:16px 22px 20px;display:flex;flex-direction:column;gap:10px}
@@ -25,7 +25,8 @@ body.resizing,body.resizing *{cursor:col-resize!important;user-select:none}
 /* The quick controls: Persian | Gregorian, month, year, previous and next month, Today. */
 .ctrl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #calSeg{display:flex;background:var(--btn);border-radius:18px;padding:2px;gap:2px;flex:none}#calSeg button{height:32px;padding:0 16px;border-radius:16px;font-weight:700;white-space:nowrap}#calSeg button:hover{background:var(--btnh)}#calSeg button[aria-pressed=true]{background:var(--acc);color:#fff}
-#monthNav{display:flex;align-items:center;gap:8px;flex:1}#monthNav .sp{flex:1}.ctrl .rb{width:40px;height:40px;border-radius:20px}
+/* never squeezed: when the row is too narrow, month and year go to a row of their own */
+#monthNav{display:flex;align-items:center;gap:8px;flex:1 0 auto}.navRow{display:flex;align-items:center;gap:8px;flex:1 0 auto}#monthNav .sp{flex:1}.ctrl .rb{width:40px;height:40px;border-radius:20px}
 .drop{position:relative;display:inline-flex}
 .dbtn{height:40px;padding-inline:14px 10px;border-radius:10px;background:var(--btn);display:inline-flex;align-items:center;gap:6px;font-size:17px;font-weight:800;white-space:nowrap}.dbtn:hover,.dbtn[aria-expanded=true]{background:var(--btnh)}.dbtn svg{color:var(--dim)}
 .dpop{position:absolute;top:calc(100% + 6px);inset-inline-start:-6px;z-index:15;width:300px;max-width:calc(100vw - 24px);background:var(--bar);border-radius:12px;box-shadow:0 0 0 1px var(--sep),0 8px 28px rgba(0,0,0,.22);padding:10px}
@@ -49,6 +50,8 @@ main.narrow #pins{border-top:0;margin:0;padding:14px 12px 12px;gap:8px}
 #tabs{position:fixed;bottom:0;inset-inline:0;z-index:6;height:64px;padding:0 12px calc(env(safe-area-inset-bottom));background:var(--bar);box-shadow:0 -1px 0 var(--sep);display:flex;align-items:center;gap:8px}
 #tabs button{flex:1;height:52px;border-radius:12px;color:var(--dim);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:700}#tabs button[aria-current=page]{background:var(--accs);color:var(--acct)}
 #tabs .ic{position:relative;display:flex}#tabs .ic svg{width:20px;height:20px}#tabs .badge{position:absolute;top:-8px;inset-inline-start:15px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--acc);color:#fff;font-size:11px;font-weight:800;line-height:18px;text-align:center;box-shadow:0 0 0 2px var(--bar)}
+/* As a list, one column holds both dates, and its heading names both calendars. */
+#pins th .both{display:none}#pins.plist th .both{display:inline}
 /* The pinned dates as a list on phones: grip, the date and its weekday, the other calendar, the event, days from the previous row. */
 .plist .card{overflow:hidden}.plist table,.plist tbody,.plist thead{display:block;white-space:normal}
 .plist thead tr{display:grid;grid-template-columns:44px minmax(0,1fr) auto 44px}.plist th{border:0;padding:8px 0}.plist th.w,.plist th.o,.plist th.d,.plist thead th:first-child,.plist thead th:last-child{display:none}.plist th.f{grid-column:2}.plist th.p{grid-column:3}
@@ -140,3 +143,6 @@ ol.steps{margin:10px 0 0;padding-inline-start:20px;font-size:13px;color:var(--di
 main.narrow .ctrl{position:relative}main.narrow .ctrl .drop{position:static}main.narrow .ctrl .dpop{inset-inline:0;width:auto;max-width:none;top:calc(100% + 6px)}
 /* In the event editor the months open across the date row, inside the dialog. */
 .drow{position:relative}.drow .drop{position:static}.drow .dpop{inset-inline:0;width:auto;max-width:none}
+
+/* The smallest phones: tighter month and year buttons so the arrows still fit beside them. */
+@media(max-width:359px){main.narrow #monthNav{gap:4px}main.narrow .dbtn{font-size:15px;padding-inline:10px 6px;gap:4px}main.narrow .ctrl .rb{width:38px}main.narrow #calSeg button{padding:0 8px}}

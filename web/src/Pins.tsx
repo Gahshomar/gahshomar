@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { core, type Item } from './core';
 import { useApp, itemColor } from './ctx';
 import { other } from './format';
@@ -122,18 +122,39 @@ export function Pins({ pins, setPins, itemsOn, select, narrow }: Props) {
 
   const rows = core.pinRows(pins);
 
+  // Beside the side column the month column can be too narrow for the table (a tablet held upright):
+  // then the pinned dates use the phone's list rows instead of scrolling sideways. `need` is the
+  // width the table took the last time it was shown, so the table comes back once it fits again.
+  const [need, setNeed] = useState(0);
+  const [roomy, setRoomy] = useState(true);
+  useLayoutEffect(() => {
+    const card = box.current;
+    if (!card || narrow) return;
+    const check = () => {
+      const table = card.querySelector('table');
+      if (!card.classList.contains('asList') && table) {
+        if (table.scrollWidth > card.clientWidth + 1) { setNeed(table.scrollWidth); setRoomy(false); }
+      } else setRoomy(card.clientWidth >= need);
+    };
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(card);
+    return () => ro.disconnect();
+  }, [narrow, need, pins, cal]);
+  const list = narrow || !roomy;
+
   return (
-    <section id="pins" className={narrow ? 'plist' : ''}>
+    <section id="pins" className={list ? 'plist' : ''}>
       <div className="ph">
         {narrow ? <h2>{t.pins}</h2> : <><IPin /><b>{t.pins}</b><span className="count">{f.num(pins.length)}</span></>}
         <span style={{ flex: 1 }} />
         {pins.length > 0 && <button className={narrow ? 'pill clr' : 'link'} onClick={() => setPins([])}>{t.clear}</button>}
       </div>
-      <div className="card scroll" ref={box} onKeyDown={onKey}>
+      <div className={'card scroll' + (list && !narrow ? ' asList' : '')} ref={box} onKeyDown={onKey}>
         {pins.length ? (
           <table>
             <thead>
-              <tr><th></th><th className="w">{t.wdCol}</th><th className="f">{f.calName(cal)}</th><th className="o">{f.calName(oc)}</th><th className="d">{t.evCol}</th><th className="p">{t.gap}</th><th></th></tr>
+              <tr><th></th><th className="w">{t.wdCol}</th><th className="f">{f.calName(cal)}<span className="both"> · {f.calName(oc)}</span></th><th className="o">{f.calName(oc)}</th><th className="d">{t.evCol}</th><th className="p">{t.gap}</th><th></th></tr>
             </thead>
             <tbody>
               {pins.map((p, i) => {

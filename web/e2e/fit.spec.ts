@@ -1,0 +1,89 @@
+// Every window width from a small phone to a wide desktop, in both languages: no control may
+// sit on top of another, spill out of the window, or have text that does not fit it, and the
+// page and the pinned dates may not scroll sideways. Screenshots only cover a few sizes; this
+// covers the sizes in between (a tablet at 800 px once drew the month, year and arrows on top
+// of each other).
+import { expect, test, type Page } from '@playwright/test';
+
+const TODAY = new Date('2026-12-18T10:00:00');
+const KEY = 'gahshomar.webapp.v1';
+const WIDTHS = Array.from({ length: 33 }, (_, i) => 320 + i * 40); // 320 … 1600
+
+// Groups of controls that sit side by side; within each, no two may overlap.
+const ROWS = ['header', '.ctrl', '.navRow', '#monthNav', '.lead', '.acts', '#tabs', '#pins .ph', '.alt'];
+
+async function problems(page: Page, cals: string[]) {
+  return page.evaluate(([rows, cals]) => {
+    const out: string[] = [];
+    const W = document.documentElement.clientWidth;
+    const name = (el: Element) => (el.id ? '#' + el.id : '') + ((el.textContent || el.getAttribute('aria-label') || el.tagName).trim().slice(0, 24));
+    const seen = (el: Element) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
+    if (document.documentElement.scrollWidth > W + 1) out.push(`page scrolls sideways (${document.documentElement.scrollWidth} > ${W})`);
+    for (const sel of rows) {
+      for (const row of document.querySelectorAll(sel)) {
+        const items = [...row.querySelectorAll('button, .drop, h1, #big, input, select')].filter(seen)
+          // a control inside another control counts as part of it
+          .filter((el, _, all) => !all.some((o) => o !== el && o.contains(el)));
+        const rects = items.map((el) => el.getBoundingClientRect());
+        rects.forEach((r, i) => {
+          if (r.left < -1 || r.right > W + 1) out.push(`${sel}: ${name(items[i])} is outside the window`);
+          for (let j = i + 1; j < rects.length; j++) {
+            const q = rects[j];
+            const x = Math.min(r.right, q.right) - Math.max(r.left, q.left), y = Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top);
+            if (x > 1 && y > 1) out.push(`${sel}: ${name(items[i])} overlaps ${name(items[j])}`);
+          }
+        });
+      }
+    }
+    for (const el of document.querySelectorAll<HTMLElement>('button, .dbtn, .pill, h1, th, td')) {
+      if (seen(el) && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).textOverflow !== 'ellipsis') out.push(`text does not fit: ${name(el)}`);
+    }
+    const card = document.querySelector<HTMLElement>('#pins .card');
+    if (card && seen(card) && card.scrollWidth > card.clientWidth + 1) out.push('pinned dates scroll sideways');
+    // Pinned dates always show both dates, and the headings name both calendars (Amir: that is
+    // the whole point of the table), however narrow the space.
+    const table = document.querySelector<HTMLElement>('#pins table');
+    if (table && seen(table)) {
+      const head = table.querySelector<HTMLElement>('thead')!.innerText;
+      for (const c of cals) if (!head.includes(c)) out.push(`pinned headings do not name ${c}`);
+      table.querySelectorAll('tbody tr').forEach((tr, i) => {
+        for (const k of ['f', 'o']) {
+          const td = tr.querySelector<HTMLElement>('td.' + k);
+          if (!td || !seen(td) || !td.innerText.trim() || td.scrollWidth > td.clientWidth + 1) out.push(`pinned row ${i + 1}: a date is hidden or cut off`);
+        }
+      });
+    }
+    return out;
+  }, [ROWS, cals] as const);
+}
+
+for (const [lang, cals] of [['fa', ['شمسی', 'میلادی']], ['en', ['Persian', 'Gregorian']]] as const) {
+  test(`everything fits at every width, ${lang}`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'the widths are set here, so one run is enough');
+    test.setTimeout(120_000);
+    await page.clock.setFixedTime(TODAY);
+    const prefs = lang === 'en' ? { lang: 'en', cal: 'gregorian', week: 1 } : { lang: 'fa' };
+    await page.addInitScript(([k, p]) => {
+      localStorage.setItem(k, JSON.stringify({ v: 2, prefs: JSON.parse(p), pins: ['2026-12-18', '2027-03-21'] }));
+      localStorage.setItem('gahshomar.webapp.tour', 'done');
+    }, [KEY, JSON.stringify(prefs)]);
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await page.goto('/');
+    await expect(page.locator('#grid .day.today')).toHaveCount(1);
+    await page.evaluate(() => document.fonts.ready);
+    const bad: string[] = [];
+    for (const w of WIDTHS) {
+      await page.setViewportSize({ width: w, height: 1000 });
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      for (const p of await problems(page, [...cals])) bad.push(`${w}px: ${p}`);
+      // on phones the pinned dates are on their own tab
+      const tab = page.locator('#pinsTab');
+      if (await tab.isVisible()) {
+        await tab.click();
+        for (const p of await problems(page, [...cals])) bad.push(`${w}px Pinned tab: ${p}`);
+        await page.locator('#calTab').click();
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+}
