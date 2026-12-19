@@ -104,7 +104,6 @@ elif [ "$kind" = device ]; then
       lang=${pass%-large}
       [ "$pass" = fa-large ] && adb shell settings put system font_scale 1.3
       record "$posture-$pass" "$lang" org.gahshomar.app.FlowsTest "$rec" || status=1
-      adb logcat -d > "$out/$posture-$pass-logcat.txt" || true
       adb shell settings put system font_scale 1.0
     done
   done
