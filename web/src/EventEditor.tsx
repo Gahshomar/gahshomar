@@ -60,8 +60,8 @@ export function EventEditor({ ev, isNew, close, save, remove }: Props) {
       const rel = new Intl.RelativeTimeFormat(f.lang, { numeric: 'auto' }).format(core.daysBetween(today, first.date), 'day');
       preview = (
         <>
-          <b>{t.next}: {g(first)}{age ? ' · ' + age : ''} ({rel})</b>
-          {rest.length > 0 && <small>{t.then}: {rest.map(g).join(' · ')}</small>}
+          <b>{t.next}: {g(first)}{age ? f.sep + age : ''} ({rel})</b>
+          {rest.length > 0 && <small>{t.then}: {rest.map(g).join(f.sep)}</small>}
           {evCal === 'persian' && m === 12 && day === 30 && <small>{t.clamp}</small>}
         </>
       );

@@ -7,6 +7,8 @@ export function makeFmt(lang: Lang, names: MonthNames) {
   const t = strings(lang);
   return {
     lang, names, t,
+    /** Between parts of one line. Persian uses "، ": a middle dot reads like the Persian zero (۰). */
+    sep: lang === 'fa' ? '، ' : ' · ',
     num: (n: number) => core.formatNumber(n, lang),
     long: (iso: string, cal: Cal) => core.formatDate(iso, cal, 'long', lang, names),
     dm: (iso: string, cal: Cal) => core.formatDate(iso, cal, 'dayMonth', lang, names),
