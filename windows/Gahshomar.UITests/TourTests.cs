@@ -34,7 +34,11 @@ public class TourTests
             Assert.Equal(expected, count.N());
             var target = app.Rect(Targets[i]);
             var button = app.ByName(i == Targets.Length - 1 ? done : next)!;
+            // The tip: its title, the step count and its button.
+            var title = t.Tour[(Gahshomar.Kit.TourStep)i].Title;
+            var titleText = app.Window.FindFirstDescendant(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Text).And(cf.ByName(title)));
             var tip = Rectangle.Union(count.BoundingRectangle, button.BoundingRectangle);
+            if (titleText is not null) tip = Rectangle.Union(tip, titleText.BoundingRectangle);
             var gap = Gap(tip, target);
             var cover = Rectangle.Intersect(tip, target);
             if (gap > 90) problems.Add($"step {i + 1}: tip {tip} is {gap}px away from {Targets[i]} {target}");

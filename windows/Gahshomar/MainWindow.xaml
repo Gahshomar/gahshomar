@@ -51,6 +51,7 @@
             ActionButtonClick="Tour_Next"
             CloseButtonClick="Tour_Skip"
             PreferredPlacement="Auto"
+            ShouldConstrainToRootBounds="False"
             IsLightDismissEnabled="False">
             <TextBlock x:Name="TourCount" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AutomationId="TourCount" />
         </TeachingTip>

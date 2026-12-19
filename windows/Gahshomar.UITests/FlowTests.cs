@@ -72,7 +72,7 @@ public class FlowTests
         Assert.NotNull(save);
         {
             var file = Path.Combine(app.DataDir, "gahshomar.ics");
-            var name = save!.FindFirstDescendant(cf => cf.ByAutomationId("1001"))?.AsTextBox();
+            var name = save!.FindFirstDescendant(cf => cf.ByAutomationId("1001").And(cf.ByControlType(FlaUI.Core.Definitions.ControlType.Edit)))?.AsTextBox();
             Assert.NotNull(name);
             name!.Text = file;
             App.Settle();
@@ -127,8 +127,11 @@ public class FlowTests
     {
         for (var i = 0; i < 60; i++)
         {
-            foreach (var w in app.Automation.GetDesktop().FindAllChildren(cf => cf.ByClassName("#32770")))
-                if (w.FindFirstDescendant(cf => cf.ByAutomationId("1001")) is not null) return w;
+            // It is owned by the app's window, so it may sit under it in the tree.
+            var candidates = app.Automation.GetDesktop().FindAllChildren(cf => cf.ByClassName("#32770"))
+                .Concat(app.Process.GetAllTopLevelWindows(app.Automation).SelectMany(w => w.FindAllChildren(cf => cf.ByClassName("#32770"))));
+            foreach (var w in candidates)
+                if (w.FindFirstDescendant(cf => cf.ByAutomationId("1001").And(cf.ByControlType(FlaUI.Core.Definitions.ControlType.Edit))) is not null) return w;
             Thread.Sleep(250);
         }
         app.Dump("save-as");
