@@ -11,8 +11,9 @@ mod service;
 mod tray;
 
 use std::io::IsTerminal;
+#[cfg(not(windows))]
 use std::process::Command;
-#[cfg(any(target_os = "linux", windows))]
+#[cfg(target_os = "linux")]
 use std::process::Stdio;
 
 use clap::{Parser, Subcommand, ValueEnum};
@@ -368,7 +369,11 @@ fn open(date: Option<&str>, flags: &[&str]) -> i32 {
         }
         c.args(flags);
         // The app outlives this command: it must not hold a pipe the caller reads to its end.
-        c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+        // Its start-up errors still show in a terminal.
+        c.stdin(Stdio::null()).stdout(Stdio::null());
+        if !std::io::stderr().is_terminal() {
+            c.stderr(Stdio::null());
+        }
         match c.spawn() {
             Ok(_) => return 0,
             Err(_) => tried.push(cand),
@@ -393,46 +398,56 @@ fn open(date: Option<&str>, flags: &[&str]) -> i32 {
     }
 }
 
-/// The Windows app: `Gahshomar.exe` next to this command (both are in the Store package),
-/// with the day or page to open; the Start menu entry when it is not there.
+/// The Windows app, started by Windows as itself (`<package family>!App`, as from Start) with
+/// the day or page to open. Started any other way it would run as this command's entry of
+/// the package and hold this command's console and pipes.
 #[cfg(windows)]
 fn open(date: Option<&str>, flags: &[&str]) -> i32 {
-    let app =
-        std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join("Gahshomar.exe"))).filter(|p| p.exists());
-    if let Some(app) = app {
-        let mut c = Command::new(app);
-        // The app outlives this command: it must not hold a pipe the caller reads to its end.
-        c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-        if let Some(d) = date {
-            match parse_date(d, None) {
-                Some(d) => {
-                    c.arg(format!("--select={}", d.to_iso()));
-                }
-                None => {
-                    eprintln!("gahshomar: not a date: {d} (use YYYY-MM-DD)");
-                    return 2;
-                }
+    let mut args = Vec::new();
+    if let Some(d) = date {
+        match parse_date(d, None) {
+            Some(d) => args.push(format!("--select={}", d.to_iso())),
+            None => {
+                eprintln!("gahshomar: not a date: {d} (use YYYY-MM-DD)");
+                return 2;
             }
         }
-        for f in flags {
-            c.arg(match *f {
+    }
+    for f in flags {
+        args.push(
+            match *f {
                 "--new" => "--new-event",
                 "--settings" => "--page=settings",
                 other => other,
-            });
-        }
-        if c.spawn().is_ok() {
-            return 0;
-        }
+            }
+            .to_string(),
+        );
     }
-    let target = format!("shell:AppsFolder\\{}!App", gahshomar_linux::native::windows_family());
-    match Command::new("explorer.exe").arg(target).spawn() {
-        Ok(_) => 0,
-        Err(_) => {
-            eprintln!("gahshomar: could not start the Gahshomar app; is it installed?");
+    let aumid = format!("{}!App", gahshomar_linux::native::windows_family());
+    match activate(&aumid, &args.join(" ")) {
+        Ok(()) => 0,
+        Err(e) => {
+            eprintln!("gahshomar: could not start the Gahshomar app ({e}); is it installed?");
             1
         }
     }
+}
+
+#[cfg(windows)]
+fn activate(aumid: &str, args: &str) -> windows::core::Result<()> {
+    use windows::core::HSTRING;
+    use windows::Win32::System::Com::{
+        CoCreateInstance, CoInitializeEx, CLSCTX_LOCAL_SERVER, COINIT_APARTMENTTHREADED,
+    };
+    use windows::Win32::UI::Shell::{ApplicationActivationManager, IApplicationActivationManager, AO_NONE};
+    // SAFETY: COM is set up on this thread before the activation manager is used.
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let manager: IApplicationActivationManager =
+            CoCreateInstance(&ApplicationActivationManager, None, CLSCTX_LOCAL_SERVER)?;
+        manager.ActivateApplication(&HSTRING::from(aumid), &HSTRING::from(args), AO_NONE)?;
+    }
+    Ok(())
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]

@@ -44,7 +44,7 @@ def main():
         lines = ['@echo off', 'chcp 65001 > nul', 'mode con: cols=96 lines=34', f'set GAHSHOMAR_TODAY={TODAY}', 'cls',
                  'ping -n 3 127.0.0.1 > nul']
         for cmd, _, _ in STEPS:
-            lines += [f'echo %TIME%>> "{stamps}"', f'echo ^> gahshomar --lang {lang} {cmd}',
+            lines += [f'"{sys.executable}" -c "import time; print(time.time())" >> "{stamps}"', f'echo ^> gahshomar --lang {lang} {cmd}',
                       f'"{binary}" --lang {lang} {cmd}', 'echo.', f'ping -n {int(PAUSE) + 1} 127.0.0.1 > nul']
         lines += [f'echo done> "{done}"', 'ping -n 3 127.0.0.1 > nul']
         with open(script, 'w', encoding='utf-8') as f:
@@ -97,7 +97,7 @@ def main():
     while not os.path.exists(done) and time.time() < deadline:
         time.sleep(0.5)
     time.sleep(1.5)
-    rec.stdin.write(b'q')
+    rec.stdin.write('q')
     rec.stdin.flush()
     rec.wait(30)
     if not os.path.exists(done):
@@ -105,16 +105,7 @@ def main():
 
     with open(stamps, encoding='utf-8') as f:
         marks = [l.strip() for l in f if l.strip()]
-    if system == 'Windows':
-        # %TIME% is the local clock (H:MM:SS.cc); make it seconds since the recording started.
-        def secs(s):
-            h, m, rest = s.replace(',', '.').split(':')
-            return int(h) * 3600 + int(m) * 60 + float(rest)
-        lt = time.localtime(rec_start)
-        base = lt.tm_hour * 3600 + lt.tm_min * 60 + lt.tm_sec + (rec_start % 1)
-        times = [secs(m) - base for m in marks]
-    else:
-        times = [float(m) - rec_start for m in marks]
+    times = [float(m) - rec_start for m in marks]
     if len(times) != len(STEPS):
         raise SystemExit(f'{len(times)} of {len(STEPS)} commands ran')
     steps = [{'t': max(0.0, t), 'text': (fa if lang == 'fa' else en)} for t, (_, en, fa) in zip(times, STEPS)]

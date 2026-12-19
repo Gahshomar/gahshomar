@@ -77,7 +77,7 @@ jobs:
           git -C "$GITHUB_WORKSPACE" checkout -B ci-head
           brew tap-new --no-git gahshomar/local
           tap="$(brew --repository)/Library/Taps/gahshomar/homebrew-local"
-          sed "s|head \"https://github.com/Gahshomar/gahshomar.git\", branch: \"master\"|head \"file://$GITHUB_WORKSPACE\", branch: \"ci-head\"|" \
+          sed "s|head \"https://github.com/Gahshomar/gahshomar.git\", branch: \"master\"|head \"file://$GITHUB_WORKSPACE\", branch: \"ci-head\", using: :git|" \
             HomebrewFormula/gahshomar.rb > "$tap/Formula/gahshomar.rb"
           grep -q 'branch: "ci-head"' "$tap/Formula/gahshomar.rb"
           HOMEBREW_NO_AUTO_UPDATE=1 brew install --HEAD gahshomar/local/gahshomar
