@@ -149,7 +149,7 @@ jobs:
         run: |
           export PATH=~/ciq-sdk/bin:$PATH
           sudo apt-get install -y -q xdotool imagemagick ffmpeg > /dev/null
-          xvfb-run -a -s "-screen 0 1600x1200x24" garmin/tools/ci-shots.sh /tmp/key.der shots fr965 venu3s fr255 instinct3amoled45mm fenix9pro51mm
+          xvfb-run -a -s "-screen 0 1600x1200x24" garmin/tools/ci-shots.sh /tmp/key.der shots fr965 venu3s fr255 instinct3amoled45mm fenix9pro51mm fenix847mm
       - name: Unit tests (simulator)
         if: steps.have.outputs.ok == 'true'
         run: |
@@ -161,6 +161,20 @@ jobs:
           name: garmin-screenshots
           path: shots/
           if-no-files-found: ignore
+      # The website frames these (site/tools/sources.json, site.yml).
+      - name: Collect website pictures
+        if: steps.have.outputs.ok == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/master'
+        run: |
+          mkdir -p website/garmin
+          for f in fenix847mm-{fa,en}-{1-today,2-coming,3-month,4-picker} fr965-{fa,en}-1-today; do
+            cp "shots/$f.png" website/garmin/
+          done
+      - uses: actions/upload-artifact@v4
+        if: steps.have.outputs.ok == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/master'
+        with:
+          name: website-shots
+          path: website/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: ${{ steps.have.outputs.ok == 'true' && (always()) }}
         with:

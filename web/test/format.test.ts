@@ -60,9 +60,9 @@ describe('first visit language', () => {
     expect(detectLang([])).toEqual({ lang: 'en', afghan: false });
   });
   it("starts with that language's calendar and week", () => {
-    expect(defaultPrefs(['fa-IR'])).toEqual({ lang: 'fa', cal: 'persian', occasions: true, week: 6, names: 'iranian', side: 420 });
+    expect(defaultPrefs(['fa-IR'])).toEqual({ lang: 'fa', cal: 'persian', occasions: true, week: 6, names: 'iranian', side: 420, month: 500, side3: 340 });
     expect(defaultPrefs(['prs-AF'])).toMatchObject({ lang: 'fa', names: 'afghan' });
-    expect(defaultPrefs(['en-GB'])).toEqual({ lang: 'en', cal: 'gregorian', occasions: true, week: 1, names: 'iranian', side: 420 });
+    expect(defaultPrefs(['en-GB'])).toEqual({ lang: 'en', cal: 'gregorian', occasions: true, week: 1, names: 'iranian', side: 420, month: 500, side3: 340 });
   });
 });
 

@@ -56,7 +56,8 @@ test.describe('app pages', () => {
 
 // Tablets, upright and on their side (the desktop run sets the size): two columns, with the
 // month column at its narrowest upright. Every other width is covered by fit.spec.ts.
-for (const [kind, width, height] of [['upright', 800, 1280], ['sideways', 1280, 800]] as const) {
+// A wide desktop window (1560 px) gets three panes: month | pinned dates | the selected day.
+for (const [kind, width, height] of [['upright', 800, 1280], ['sideways', 1280, 800], ['three-pane', 1560, 800]] as const) {
   for (const lang of ['fa', 'en'] as const) {
     test(`tablet ${kind} ${lang}`, async ({ page }, info) => {
       test.skip(info.project.name !== 'desktop', 'the size is set here');

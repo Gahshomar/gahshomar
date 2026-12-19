@@ -21,6 +21,9 @@ export function startTour(t: Strings, num: (n: number) => string) {
   const steps: DriveStep[] = stepsFor(narrow).map((s) => ({
     element: targetOf(s, narrow)!,
     popover: { title: t.tour[s.id][0], description: t.tour[s.id][1] },
+    // Wide windows put Today between the arrows: while the arrows are explained, Today steps back
+    // so the step shows only what its text names.
+    onHighlighted: () => document.body.classList.toggle('tourArrows', s.id === 'arrows'),
   }));
   const d = driver({
     steps,
@@ -41,7 +44,7 @@ export function startTour(t: Strings, num: (n: number) => string) {
       pop.closeButton.setAttribute('aria-label', t.tourSkip);
       pop.closeButton.title = t.tourSkip;
     },
-    onDestroyed: () => { running = false; try { localStorage.setItem(KEY, 'done'); } catch { /* blocked */ } },
+    onDestroyed: () => { running = false; document.body.classList.remove('tourArrows'); try { localStorage.setItem(KEY, 'done'); } catch { /* blocked */ } },
   });
   d.drive();
 }

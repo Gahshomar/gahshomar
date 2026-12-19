@@ -261,6 +261,7 @@ for (const l of LANGS) {
       await page.mouse.up();
       await expect(rows.first()).toHaveAttribute('data-go', '2027-03-21');
       await expect(rows.nth(1)).toContainText(l.lang === 'fa' ? '۹۳ روز پیش‌تر' : '93 days earlier');
+      expect(await page.evaluate(() => String(getSelection())), 'dragging a row selects no text').toBe('');
     });
 
     test('settings change names, week start and what is shown, and are kept', async ({ page }) => {
@@ -527,6 +528,57 @@ for (const l of LANGS) {
   });
 }
 
+// Very wide windows (1360 px and up): three panes, the month | the pinned dates | the selected day,
+// as the mockups' Web page draws them. Both lines can be dragged, and the widths are kept.
+for (const l of LANGS) {
+  test(`${l.lang}: a very wide window shows three panes, each resizable`, async ({ page, isMobile }) => {
+    test.skip(isMobile, 'wide windows only');
+    const errors: string[] = [];
+    await page.setViewportSize({ width: 1560, height: 800 });
+    await open(page, l, errors);
+    const month = page.locator('#left'), mid = page.locator('#mid'), side = page.locator('#conv');
+    await expect(page.locator('main')).toHaveClass(/three/);
+    await expect(mid.locator('#pins h2.big')).toBeVisible();
+    const [m, p, s] = [(await month.boundingBox())!, (await mid.boundingBox())!, (await side.boundingBox())!];
+    expect(Math.round(m.width)).toBe(500);
+    expect(Math.round(s.width)).toBe(340);
+    // in reading order: month, then pinned dates, then the day
+    if (l.dir === 'ltr') expect(m.x < p.x && p.x < s.x).toBe(true);
+    else expect(m.x > p.x && p.x > s.x).toBe(true);
+    // Today sits between the two arrows
+    const [pv, td, nx] = [await page.locator('#prevBtn').boundingBox(), await page.locator('#todayBtn').boundingBox(), await page.locator('#nextBtn').boundingBox()];
+    if (l.dir === 'ltr') expect(pv!.x < td!.x && td!.x < nx!.x).toBe(true);
+    else expect(pv!.x > td!.x && td!.x > nx!.x).toBe(true);
+    // drag the month's line 80px into the pinned dates: the month grows by 80px
+    const h = (await page.locator('#monthHandle').boundingBox())!;
+    const intoPins = l.dir === 'rtl' ? -80 : 80;
+    // (the month ends where the line starts: its left side in English, its right side in Persian)
+    const x0 = l.dir === 'rtl' ? h.x + h.width : h.x;
+    await page.mouse.move(x0, h.y + 300);
+    await page.mouse.down();
+    await page.mouse.move(x0 + intoPins, h.y + 300, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(async () => Math.round((await month.boundingBox())!.width)).toBe(580);
+    // the side column's line, from the keyboard
+    await page.locator('#sideHandle').focus();
+    await page.keyboard.press(l.dir === 'rtl' ? 'ArrowRight' : 'ArrowLeft');
+    await expect(page.locator('#sideHandle')).toHaveAttribute('aria-valuenow', '356');
+    await page.reload();
+    await expect.poll(async () => Math.round((await month.boundingBox())!.width)).toBe(580);
+    expect(Math.round((await side.boundingBox())!.width)).toBe(356);
+    // the pinned dates keep at least 560px however wide the others are dragged
+    await page.locator('#monthHandle').focus();
+    await page.keyboard.press('End');
+    expect((await mid.boundingBox())!.width).toBeGreaterThanOrEqual(559);
+    // narrower than 1360 px: back to two panes, with the pinned dates under the month
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(page.locator('main')).not.toHaveClass(/three/);
+    await expect(page.locator('#left #pins')).toBeVisible();
+    await expect(page.locator('#monthHandle')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+}
+
 // Phones: the pinned dates are their own view, reached from the tab bar at the bottom.
 for (const l of LANGS) {
   test(`${l.lang}: on a phone the pinned dates have their own tab`, async ({ page, isMobile }) => {
@@ -561,9 +613,13 @@ for (const l of LANGS) {
     const rows = page.locator('#pins tbody tr');
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(1)).toContainText(l.lang === 'fa' ? '۱ فروردین ۱۴۰۶' : 'March 21, 2027');
-    // choosing a pinned date shows it on the calendar
+    // choosing a pinned date shows its month, and stays in the Pinned view (Amir)
     await rows.nth(1).locator('td.f').click();
-    await expect(page.locator('#calTab')).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('#pinsTab')).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('#grid [data-d="2027-03-21"]')).toHaveClass(/pinned/);
+    // holding a row to drag it selects no text
+    await expect(rows.first()).toHaveCSS('user-select', 'none');
+    await page.locator('#calTab').click();
     await expect(page.locator('#grid .day.sel')).toHaveAttribute('data-d', '2027-03-21');
     // Today in the header goes back to today
     await page.locator('#todayBtn').click();
