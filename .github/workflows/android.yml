@@ -1,6 +1,6 @@
 # Android: phone/tablet app (android/app), Wear OS app (android/wear), both on the Rust core
 # through UniFFI (ffi/). Builds signed APKs, runs unit and Robolectric screenshot tests, an
-# emulator smoke test, and on an android-v* tag publishes the APKs as a GitHub Release.
+# emulator smoke test, and on master (or an android-v* tag) publishes the APKs as a GitHub pre-release.
 name: Android
 
 on:
@@ -137,8 +137,10 @@ jobs:
             logcat*.txt
             android/app/build/reports/androidTests/
 
+  # Every Android change on master (and every android-v* tag) becomes a GitHub pre-release
+  # with both APKs, for sideloading test builds (Amir chose this, 2026-12-19).
   release:
-    if: startsWith(github.ref, 'refs/tags/android-v')
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/android-v'))
     needs: [build, emulator]
     runs-on: ubuntu-latest
     permissions:
@@ -146,9 +148,18 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: { name: apks, path: out }
+      - name: Tag
+        run: |
+          case "$GITHUB_REF" in
+            refs/tags/*) echo "TAG=$GITHUB_REF_NAME" >> "$GITHUB_ENV" ;;
+            *) echo "TAG=android-v6.0.0-dev.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV" ;;
+          esac
       - uses: softprops/action-gh-release@v2
         with:
-          name: Gahshomar for Android ${{ github.ref_name }}
+          tag_name: ${{ env.TAG }}
+          target_commitish: ${{ github.sha }}
+          make_latest: false
+          name: Gahshomar for Android ${{ env.TAG }}
           prerelease: true
           files: out/*.apk
           body: |
