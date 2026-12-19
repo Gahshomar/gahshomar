@@ -1,0 +1,34 @@
+/* Stock shell look: the theme's own button and accent colours. Gahshomar has no
+   colours of its own; the two dot colours are the event/occasion marks used on
+   every platform. */
+.gahshomar-box { spacing: 6px; min-width: 300px; }
+.gahshomar-caption { font-size: 0.9em; color: -st-accent-color; font-weight: bold; }
+.gahshomar-title { font-size: 1.25em; font-weight: bold; }
+.gahshomar-card { spacing: 6px; padding: 6px; border-radius: 12px; background-color: rgba(127, 127, 127, 0.12); }
+.gahshomar-row { spacing: 6px; }
+.gahshomar-segmented { spacing: 2px; padding: 2px; border-radius: 99px; background-color: rgba(127, 127, 127, 0.15); }
+.gahshomar-seg { border-radius: 99px; padding: 4px 10px; background-color: transparent; }
+.gahshomar-seg:checked { background-color: -st-accent-color; color: -st-accent-fg-color; }
+.gahshomar-pill { border-radius: 99px; padding: 4px 12px; }
+.gahshomar-picker.gahshomar-open { background-color: -st-accent-color; color: -st-accent-fg-color; }
+.gahshomar-arrow { border-radius: 99px; padding: 4px; }
+.gahshomar-grid { spacing-rows: 0; spacing-columns: 0; }
+.gahshomar-wd { font-size: 0.8em; color: rgba(127, 127, 127, 1); padding: 2px 0; }
+.gahshomar-day { border-radius: 99px; min-width: 32px; min-height: 32px; padding: 0; font-feature-settings: "tnum"; }
+.gahshomar-day:hover { background-color: rgba(127, 127, 127, 0.2); }
+.gahshomar-out { color: rgba(127, 127, 127, 0.8); }
+.gahshomar-today { background-color: -st-accent-color; color: -st-accent-fg-color; font-weight: bold; }
+.gahshomar-today:hover { background-color: -st-accent-color; }
+.gahshomar-selected { box-shadow: inset 0 0 0 2px -st-accent-color; }
+.gahshomar-dots { spacing: 2px; height: 5px; }
+.gahshomar-dot { width: 5px; height: 5px; border-radius: 3px; }
+.gahshomar-event { background-color: #e66100; }
+.gahshomar-occasion { background-color: #9141ac; }
+.gahshomar-cell { border-radius: 99px; padding: 8px 6px; background-color: transparent; }
+.gahshomar-cell:hover { background-color: rgba(127, 127, 127, 0.2); }
+.gahshomar-on, .gahshomar-on:hover { background-color: -st-accent-color; color: -st-accent-fg-color; }
+.gahshomar-heading { font-weight: bold; color: rgba(127, 127, 127, 1); font-size: 0.9em; padding-top: 6px; }
+.gahshomar-coming { spacing: 6px; }
+.gahshomar-coming-row { spacing: 8px; }
+.gahshomar-dot.gahshomar-event, .gahshomar-dot.gahshomar-occasion { width: 7px; height: 7px; border-radius: 4px; }
+.gahshomar-countdown { color: rgba(127, 127, 127, 1); font-size: 0.9em; }

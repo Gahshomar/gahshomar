@@ -1,4 +1,5 @@
-# Linux: the shared library, the `gahshomar` command line and its D-Bus service, and the GTK app.
+# Linux: the shared library, the `gahshomar` command line and its D-Bus service, the GTK app
+# and the GNOME Shell extension.
 # See TESTING.md.
 name: Linux
 
@@ -86,6 +87,42 @@ jobs:
         with:
           name: videos-gtk
           path: ${{ runner.temp }}/gtk/gtk-flows.webm
+
+  # The GNOME Shell top-bar extension: its date logic under gjs, then the extension
+  # in a real, headless GNOME Shell, alone and with the app's service.
+  gnome-shell:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container: fedora:latest
+    steps:
+      - name: GNOME Shell, fonts and tools
+        run: >
+          dnf -y -q install gnome-shell gjs dbus-daemon glib2 python3 gcc git tar zstd
+          rust cargo ffmpeg-free adwaita-sans-fonts vazirmatn-fonts
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+      - name: Tables are up to date with the core
+        run: |
+          cargo run -q -p gahshomar-linux --example gnome_tables > "linux/gnome-shell/gahshomar@gahshomar.org/tables.js"
+          git config --global --add safe.directory "$PWD"
+          git diff --exit-code -- linux/gnome-shell
+      - name: Date logic (gjs)
+        run: gjs -m linux/gnome-shell/tests/test-cal.js
+      - run: cargo build -p gahshomar-cli
+      - name: Extension in GNOME Shell (pictures and film)
+        run: linux/tests/gnome-shell.sh "$RUNNER_TEMP/gnome-shell" "$PWD/target/debug/gahshomar"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: gnome-shell-screenshots
+          path: ${{ runner.temp }}/gnome-shell/*.png
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: videos-gnome-shell
+          path: ${{ runner.temp }}/gnome-shell/gnome-shell.webm
 
   # The oldest libraries the app is built for: GTK 4.14 and libadwaita 1.5 (Ubuntu 24.04).
   gtk-oldest:
