@@ -1,0 +1,267 @@
+#!/usr/bin/env python3
+"""Checks the repository against the product decisions in qa/decisions.yml.
+
+  python3 qa/check.py              run every automated rule on the working tree
+  python3 qa/check.py RULE...      run only these rules (ids from decisions.yml)
+  python3 qa/check.py --list       show every rule and how it is checked
+
+Exit status 1 when a rule fails. Each failure names the file and what is wrong.
+Media rules (videos, OCR of pictures) live in qa/media.py; this file runs the static ones and
+calls media.py for the pictures that are kept in the repository.
+
+Every rule in decisions.yml needs `auto` (a function here or in media.py) or `review` (a
+question for the release reviewer, qa/review.md); a rule with neither fails the run.
+"""
+import fnmatch
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+
+import yaml
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+
+import icons  # noqa: E402
+
+# Version 5 code stays as it was (GPL, old names); the rules are about version 6.
+LEGACY = ('src/', 'data/', 'po/', 'help/', 'build-aux/', 'shared-modules/', 'COPYING', 'ChangeLog',
+          'NEWS', 'AUTHORS', 'meson.build', 'org.gahshomar.Gahshomar.json', 'update_translations.sh')
+
+
+def tracked():
+    out = subprocess.run(['git', '-C', ROOT, 'ls-files', '-z'], capture_output=True, text=True, check=True).stdout
+    return [p for p in out.split('\0') if p and os.path.isfile(os.path.join(ROOT, p))]
+
+
+def text_of(path, limit=4_000_000):
+    full = os.path.join(ROOT, path)
+    if os.path.getsize(full) > limit:
+        return None
+    with open(full, 'rb') as f:
+        data = f.read()
+    if b'\0' in data[:8192]:
+        return None
+    try:
+        return data.decode('utf-8')
+    except UnicodeDecodeError:
+        return None
+
+
+def v6(path):
+    return not path.startswith(LEGACY)
+
+
+# ---------------------------------------------------------------------------------------
+# Rules. Each returns a list of problems (strings); empty means it passes.
+
+def icons_match_canonical(files):
+    return icons.check_same(ROOT, files)
+
+
+def masked_icons_full_bleed(files):
+    return icons.check_full_bleed(ROOT, files)
+
+
+SOLAR_HIJRI = re.compile(r'Solar[ -]Hijri', re.I)
+# Text people read: UI strings, store listings, website, metadata. Code comments are not checked.
+USER_TEXT = ['web/src/i18n.ts', 'web/src/tourSpec.ts', 'web/index.html', 'site/**/*.html',
+             'android/core/src/main/kotlin/org/gahshomar/shared/Strings.kt', 'android/*/src/main/res/values*/strings.xml',
+             'android/app/src/main/res/xml/*.xml', 'ios/**/Strings.swift', 'ios/**/*.strings', 'ios/**/*.xcstrings',
+             'kde/model/src/strings.rs', 'linux/common/src/i18n.rs', 'linux/data/*.xml', 'linux/data/*.desktop',
+             'windows/**/*.resw', 'windows/**/Strings*.cs', 'windows/**/Package.appxmanifest',
+             'garmin/resources*/strings/*.xml', 'garmin/store/*.txt', 'fastlane/metadata/**/*.txt', 'kde/**/*.desktop',
+             'kde/**/metadata.json', 'linux/**/metadata.json', 'README.md']
+
+
+def matches(path, patterns):
+    return any(fnmatch.fnmatch(path, p) or fnmatch.fnmatch(path, p.replace('**/', '')) for p in patterns)
+
+
+def solar_hijri_only_secondary(files):
+    bad = []
+    for p in files:
+        if not matches(p, USER_TEXT):
+            continue
+        t = text_of(p) or ''
+        for m in SOLAR_HIJRI.finditer(t):
+            before = t[max(0, m.start() - 12):m.start()]
+            line_text = t[t.rfind('\n', 0, m.start()) + 1:t.find('\n', m.end())]
+            if re.search(r'Keywords=|<keyword>|"keywords"', line_text):
+                continue  # search keywords: every name people may type is fine
+            if not re.search(r'(Persian|شمسی)\s*\($', before):
+                line = t.count('\n', 0, m.start()) + 1
+                bad.append(f'{p}:{line}: "Solar Hijri" used as the name; say "Persian" (or "Persian (Solar Hijri)")')
+    return bad
+
+
+def private_hashes():
+    with open(os.path.join(HERE, 'private-words.sha256')) as f:
+        return {ln.split()[0] for ln in f if ln.strip() and not ln.startswith('#')}
+
+
+def word_hash(w):
+    return hashlib.sha256(('gahshomar-qa:' + w.lower()).encode('utf-8')).hexdigest()
+
+
+WORD = re.compile(r"[^\W\d_]+", re.U)
+
+
+def private_hits(text, hashes):
+    found = set()
+    for w in WORD.findall(text):
+        for cand in (w, w.removesuffix('s')):
+            if word_hash(cand) in hashes:
+                found.add(cand)
+    return found
+
+
+def no_private_words(files):
+    hashes = private_hashes()
+    bad = []
+    for p in files:
+        if p == 'qa/private-words.sha256':
+            continue
+        t = text_of(p)
+        if t is None:
+            continue
+        for i, line in enumerate(t.splitlines(), 1):
+            if private_hits(line, hashes):
+                bad.append(f'{p}:{i}: a private name (see qa/private-words.sha256); use a fixture name instead')
+    import media  # OCR of the pictures kept in the repository
+    pics = [p for p in files if p.lower().endswith(('.png', '.webp', '.jpg', '.jpeg'))
+            and not re.search(r'/fonts/|/icons/|mipmap|AppIcon|/Assets/|device-art/|launcher_icon|icon[^/]*$', p)]
+    bad += media.check_pictures_private([os.path.join(ROOT, p) for p in pics], hashes)
+    return bad
+
+
+def manifests_mit(files):
+    bad = []
+    lic = os.path.join(ROOT, 'LICENSE')
+    if not os.path.exists(lic) or 'MIT License' not in open(lic).read():
+        bad.append('LICENSE: missing or not MIT at the top of the repository (COPYING is the old GPL licence of version 5)')
+    for p in files:
+        if not v6(p):
+            continue
+        t = text_of(p) or ''
+        if p.endswith('Cargo.toml'):
+            m = re.search(r'^license\s*=\s*"([^"]+)"', t, re.M)
+            if m and m.group(1) != 'MIT':
+                bad.append(f'{p}: license = "{m.group(1)}", should be MIT')
+        elif p.endswith('package.json') and '/tests/' not in p:
+            m = re.search(r'"license"\s*:\s*"([^"]+)"', t)
+            if m and m.group(1) != 'MIT':
+                bad.append(f'{p}: "license": "{m.group(1)}", should be MIT')
+        elif p.endswith(('.metainfo.xml', '.appdata.xml')):
+            m = re.search(r'<project_license>([^<]+)<', t)
+            if m and m.group(1).strip() != 'MIT':
+                bad.append(f'{p}: project_license {m.group(1)}, should be MIT')
+    return bad
+
+
+NOTIFY = [
+    ('android/**/AndroidManifest.xml', r'POST_NOTIFICATIONS'),
+    ('ios/**/*.swift', r'UNUserNotificationCenter|requestAuthorization\(options'),
+    ('windows/**/*.cs', r'AppNotificationManager|ToastNotification'),
+    ('linux/**/*.rs', r'gio::Notification|send_notification\('),
+    ('kde/**/*.rs', r'KNotification|send_notification\('),
+    ('kde/**/*.qml', r'KNotification|Notification\s*\{'),
+]
+
+
+def no_notification_permission(files):
+    bad = []
+    for p in files:
+        for pat, rx in NOTIFY:
+            if matches(p, [pat]):
+                t = text_of(p) or ''
+                for m in re.finditer(rx, t):
+                    line = t.count('\n', 0, m.start()) + 1
+                    bad.append(f'{p}:{line}: {m.group(0)}: no in-app notifications (reminders come from the .ics export)')
+    return bad
+
+
+def site_pictures_current(files):
+    tool = os.path.join(ROOT, 'site', 'tools', 'check_sync.py')
+    if not os.path.exists(tool):
+        return ['site/tools/check_sync.py is missing']
+    r = subprocess.run([sys.executable, tool], capture_output=True, text=True)
+    if r.returncode == 0:
+        return []
+    return [f'site pictures: {ln}' for ln in (r.stdout + r.stderr).strip().splitlines()[-20:]]
+
+
+def videos_have_captions(files):
+    # Videos are CI artifacts and release files, not repository files: media.py checks them
+    # (decisions.yml workflow, `videos` job). Nothing to look at in the tree itself.
+    return []
+
+
+CHECKS = {f.__name__: f for f in [icons_match_canonical, masked_icons_full_bleed, solar_hijri_only_secondary,
+                                  no_private_words, manifests_mit, no_notification_permission,
+                                  site_pictures_current, videos_have_captions]}
+
+# Rules that need the full git history or a slow tool; CI runs them, `--quick` skips them.
+SLOW = {'site_pictures_current'}
+# Rules about master as a whole, not about one change: on a pull request they warn
+# (site.yml and the sync audit fix them on master); on master they fail.
+WARN_ON_PR = {'site_pictures_current'}
+
+
+def load_rules():
+    with open(os.path.join(HERE, 'decisions.yml')) as f:
+        return yaml.safe_load(f)['rules']
+
+
+def main(argv):
+    rules = load_rules()
+    problems = []
+    seen = set()
+    for r in rules:
+        if r['id'] in seen:
+            problems.append(f'decisions.yml: rule {r["id"]} is listed twice')
+        seen.add(r['id'])
+        if not r.get('auto') and not r.get('review'):
+            problems.append(f'decisions.yml: rule {r["id"]} has neither `auto` nor `review`')
+        if r.get('auto') and r['auto'] not in CHECKS:
+            problems.append(f'decisions.yml: rule {r["id"]} names unknown check {r["auto"]}')
+    if '--list' in argv:
+        for r in rules:
+            how = ' + '.join(x for x in (f'auto:{r["auto"]}' if r.get('auto') else '', 'review' if r.get('review') else '') if x)
+            print(f'{r["id"]:32} {how}')
+        return 0
+    quick = '--quick' in argv
+    only = [a for a in argv if not a.startswith('--')]
+    files = tracked()
+    for r in rules:
+        if not r.get('auto') or r['auto'] not in CHECKS:
+            continue
+        if only and r['id'] not in only:
+            continue
+        if quick and r['auto'] in SLOW:
+            continue
+        if r['auto'] == 'videos_have_captions':
+            print(f'{r["id"]:32} not here: videos are release files; run qa/media.py videos DIR')
+            continue
+        out = CHECKS[r['auto']](files)
+        if out and r['auto'] in WARN_ON_PR and os.environ.get('GITHUB_EVENT_NAME') == 'pull_request':
+            print(f'{r["id"]:32} WARN ({len(out)}): fails on master, not on this pull request')
+            print('\n'.join(f'  {o}' for o in out))
+            continue
+        status = 'ok' if not out else f'FAIL ({len(out)})'
+        print(f'{r["id"]:32} {status}', flush=True)
+        problems += [f'[{r["id"]}] {o}' for o in out]
+    if problems:
+        print('\n' + '\n'.join(problems))
+        print(f'\n{len(problems)} problem(s). The rules are in qa/decisions.yml.')
+        return 1
+    print('\nAll automated decision checks pass.')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

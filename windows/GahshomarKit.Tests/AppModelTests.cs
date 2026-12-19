@@ -1,0 +1,346 @@
+using Gahshomar.Core;
+using Gahshomar.Kit;
+using Xunit;
+
+namespace Gahshomar.Kit.Tests;
+
+public class AppModelTests
+{
+    static AppModel Model(MemoryStore? store = null, string[]? langs = null, string today = "2026-12-18") =>
+        new(store ?? new MemoryStore(), langs ?? ["en-US"], () => today);
+
+    [Fact]
+    public void LanguageDetection()
+    {
+        Assert.Equal(AppLang.Fa, AppLangs.Detect(["fa-IR"]).Lang);
+        Assert.False(AppLangs.Detect(["fa-IR"]).Afghan);
+        Assert.True(AppLangs.Detect(["fa-AF"]).Afghan);
+        Assert.True(AppLangs.Detect(["fa-Arab-AF"]).Afghan);
+        Assert.Equal(AppLang.Fa, AppLangs.Detect(["prs"]).Lang);
+        Assert.True(AppLangs.Detect(["prs-AF"]).Afghan);
+        Assert.Equal(AppLang.Fa, AppLangs.Detect(["de-CH", "fa"]).Lang);
+        Assert.Equal(AppLang.En, AppLangs.Detect(["de-CH", "en-GB"]).Lang);
+        Assert.Equal(AppLang.En, AppLangs.Detect(["ja"]).Lang);
+        Assert.Equal(AppLang.En, AppLangs.Detect([]).Lang);
+    }
+
+    [Fact]
+    public void FirstLaunchFollowsSystemLanguage()
+    {
+        var fa = Model(langs: ["fa-IR"]);
+        Assert.True(fa.FirstLaunch);
+        Assert.Equal(AppLang.Fa, fa.Prefs.Lang);
+        Assert.Equal(CalendarKind.Persian, fa.Cal);
+        Assert.Equal(Weekday.Saturday, fa.WeekStart);
+        var en = Model(langs: ["en-US"]);
+        Assert.Equal(CalendarKind.Gregorian, en.Cal);
+        Assert.Equal(Weekday.Monday, en.WeekStart);
+    }
+
+    [Fact]
+    public void FirstLaunchHasOneExampleEventToday()
+    {
+        var m = Model();
+        Assert.Single(m.Events);
+        Assert.True(m.HasSamples);
+        var first = m.DayRows[0];
+        Assert.Equal("2026-12-18", first.Date);
+        Assert.Equal(ItemKind.Event, first.Kind);
+        Assert.Equal("Today", first.Countdown);
+        Assert.True(first.Soon);
+        // Today and next Nowruz start pinned.
+        Assert.Equal(["2026-12-18", "2027-03-21"], m.Pins);
+    }
+
+    [Fact]
+    public void SavedChoicesWin()
+    {
+        var store = new MemoryStore();
+        var a = Model(store, ["en"]);
+        a.SetLanguage(AppLang.Fa);
+        a.SetCalendar(CalendarKind.Gregorian);
+        a.SetOccasions(false);
+        var b = Model(store, ["en"]);
+        Assert.False(b.FirstLaunch);
+        Assert.Equal(AppLang.Fa, b.Prefs.Lang);
+        Assert.Equal(CalendarKind.Gregorian, b.Cal);
+        Assert.False(b.Prefs.Occasions);
+        Assert.Single(b.Events); // the example is not added twice
+    }
+
+    [Fact]
+    public void CalendarSwitchKeepsTheDay()
+    {
+        var m = Model();
+        m.SetCalendar(CalendarKind.Persian);
+        Assert.Equal(CalendarKind.Persian, m.Month.Calendar);
+        Assert.Equal(1405, m.Month.Year);
+        Assert.Equal(9, m.Month.Number);
+        Assert.Equal("2026-12-18", m.Selected);
+        m.SetCalendar(CalendarKind.Gregorian);
+        Assert.Equal(12, m.Month.Number);
+    }
+
+    [Fact]
+    public void MonthNavigationClampsTheDay()
+    {
+        var m = Model();
+        m.SetCalendar(CalendarKind.Persian);
+        m.Select("2026-09-22"); // 31 Shahrivar 1405
+        m.NextMonth();           // Mehr has 30 days
+        Assert.Equal(7, m.Month.Number);
+        Assert.Equal(new Ymd(1405, 7, 30), GahshomarCore.YmdOf(m.Selected, CalendarKind.Persian));
+        m.SetMonth(1);
+        Assert.Equal(1, m.Month.Number);
+        m.SetYear(1410);
+        Assert.Equal(1410, m.Month.Year);
+        m.PreviousMonth();
+        Assert.Equal(1409, m.Month.Year);
+        Assert.Equal(12, m.Month.Number);
+        m.SetYear(99999); // out of range: nothing happens
+        Assert.Equal(1409, m.Month.Year);
+        m.GoToday();
+        Assert.Equal("2026-12-18", m.Selected);
+        Assert.Equal(9, m.Month.Number);
+    }
+
+    [Fact]
+    public void GridMarksTodayAndEvents()
+    {
+        var m = Model();
+        m.SetCalendar(CalendarKind.Persian);
+        var g = m.Grid;
+        Assert.Equal(0, g.Days.Length % 7);
+        Assert.Equal(Weekday.Monday, g.Weekdays[0]);
+        var today = g.Days.First(d => d.IsToday);
+        Assert.Equal(27, today.DayOfMonth);
+        Assert.True(today.HasEvents);
+        Assert.True(g.Days.First(d => d.Date == "2026-12-21").HasOccasions);
+        m.SetOccasions(false);
+        Assert.False(m.Grid.Days.First(d => d.Date == "2026-12-21").HasOccasions);
+    }
+
+    [Fact]
+    public void DayRowsCountDaysFromTheSelectedDay()
+    {
+        var m = Model();
+        m.RemoveSamples();
+        m.Select("2026-12-21");
+        var rows = m.DayRows;
+        Assert.Equal("Yalda night", rows[0].Title);
+        Assert.Equal("This day", rows[0].Countdown);
+        Assert.Equal(rows.Count, rows.Select(r => r.Id).Distinct().Count());
+        var sadeh = rows.First(r => r.Title == "Sadeh");
+        Assert.StartsWith("in ", sadeh.Countdown);
+        Assert.Contains("Occasion", sadeh.Subtitle);
+        Assert.Single(rows, r => r.Title == "Yalda night");
+    }
+
+    [Fact]
+    public void PersianRowsUsePersianDigits()
+    {
+        var m = Model(langs: ["fa"]);
+        m.Select("2026-12-21");
+        var r = m.DayRows.First(x => x.Kind == ItemKind.Occasion && !x.Soon);
+        Assert.DoesNotContain(r.Countdown, c => char.IsAsciiDigit(c));
+        Assert.EndsWith("دیگر", r.Countdown);
+        Assert.DoesNotContain(" · ", r.Subtitle); // the Persian comma, not a dot that reads as zero
+    }
+
+    [Fact]
+    public void Pins()
+    {
+        var m = Model();
+        m.ClearPins();
+        m.Select("2026-12-18"); m.TogglePin();
+        m.Select("2026-12-21"); m.TogglePin();
+        m.Select("2027-03-21"); m.TogglePin();
+        Assert.True(m.IsPinned);
+        var rows = m.PinnedRows;
+        Assert.Equal(["", "3 days", "90 days"], rows.Select(r => r.FromPrevious));
+        Assert.Contains(rows[1].Items, i => i.Title == "Yalda night");
+        // Both calendars on every row.
+        Assert.Equal("30 Azar 1405", rows[1].Persian);
+        Assert.Equal("December 21, 2026", rows[1].Gregorian);
+        Assert.Equal("Monday", rows[1].Weekday);
+        m.MovePin(2, 0);
+        Assert.Equal(["2027-03-21", "2026-12-18", "2026-12-21"], m.Pins);
+        m.SetPinOrder(["2026-12-21", "2027-03-21", "2026-12-18"]);
+        Assert.Equal(["2026-12-21", "2027-03-21", "2026-12-18"], m.Pins);
+        m.SetPinOrder(["2026-12-21"]); // not the same dates: ignored
+        Assert.Equal(3, m.Pins.Count);
+        m.Unpin("2027-03-21");
+        Assert.Equal(["2026-12-21", "2026-12-18"], m.Pins);
+        m.TogglePin(); // selected 2027-03-21 is not pinned any more: pins it again
+        Assert.Equal("2027-03-21", m.Pins[^1]);
+    }
+
+    [Fact]
+    public void EventEditing()
+    {
+        var m = Model();
+        m.Select("2026-12-19"); // 28 Azar 1405
+        var e = m.DraftEvent();
+        Assert.Equal(9, e.Month);
+        Assert.Equal(28, e.Day);
+        Assert.Equal(EventProblem.EmptyTitle, m.SaveEvent(e, null));
+        e = e with { Title = "  Sara’s birthday ", Year = 1371 };
+        Assert.Null(m.SaveEvent(e, null));
+        var saved = m.Event(e.Id)!;
+        Assert.Equal("Sara’s birthday", saved.Title);
+        var row = m.DayRows.First(r => r.EventId == e.Id);
+        Assert.Equal("This day", row.Countdown);
+        Assert.Contains("34 years", row.Subtitle);
+        Assert.Null(m.Validate(saved));
+        Assert.Equal("2026-12-19", m.Preview(saved)[0].Date);
+        Assert.Equal(EventProblem.BadYear, m.Validate(e with { Year = 1500 }));
+        m.DeleteEvent(e.Id);
+        Assert.Null(m.Event(e.Id));
+    }
+
+    [Fact]
+    public void EditingTheExampleMakesItYourOwn()
+    {
+        var m = Model();
+        var sample = m.Events[0];
+        Assert.Null(m.SaveEvent(sample with { Title = "My own" }, sample));
+        Assert.False(m.HasSamples);
+        Assert.Single(m.Events);
+        Assert.NotEqual(sample.Id, m.Events[0].Id);
+    }
+
+    [Fact]
+    public void ExportAndBackup()
+    {
+        var store = new MemoryStore();
+        Demo.Seed(store, AppLang.En);
+        var m = Model(store);
+        Assert.Equal(3, m.Events.Length);
+        var x = m.ExportIcs([], 5, true);
+        Assert.StartsWith("BEGIN:VCALENDAR", x.Text);
+        Assert.Equal(3u, x.Events);
+        Assert.Contains("BEGIN:VALARM", x.Text);
+        var one = m.ExportIcs(["demo-sara"], 5, false);
+        Assert.Equal(1u, one.Events);
+        Assert.DoesNotContain("VALARM", one.Text);
+
+        var other = Model(new MemoryStore());
+        Assert.Equal(3, other.Restore(m.BackupJson()));
+        Assert.Equal(0, other.Restore(m.BackupJson()));
+        Assert.Null(other.Restore("{\"hello\":1}"));
+    }
+
+    [Fact]
+    public void UnreadableEventsAreKept()
+    {
+        var store = new MemoryStore(new() { [AppModel.Keys.Events] = "[{\"broken\":true}]" });
+        var m = Model(store);
+        Assert.Empty(m.Events);
+        Assert.Equal("[{\"broken\":true}]", store.Values[AppModel.Keys.Events + ".unreadable"]);
+    }
+
+    [Fact]
+    public void Midnight()
+    {
+        var now = "2026-12-18";
+        var m = new AppModel(new MemoryStore(), ["en"], () => now);
+        var changes = 0;
+        m.Changed += () => changes++;
+        Assert.False(m.RefreshToday());
+        now = "2026-12-19";
+        Assert.True(m.RefreshToday());
+        Assert.Equal("2026-12-19", m.Today);
+        Assert.Equal("2026-12-19", m.Selected);
+        Assert.Equal(1, changes);
+    }
+
+    [Fact]
+    public void FileStoreSurvivesRestartAndBadFiles()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        var path = Path.Combine(dir.FullName, "store.json");
+        var a = new FileStore(path);
+        a.Set("k", "v");
+        Assert.Equal("v", new FileStore(path).Get("k"));
+        File.WriteAllText(path, "{not json");
+        var b = new FileStore(path);
+        Assert.Null(b.Get("k"));
+        Assert.True(File.Exists(path + ".unreadable"));
+    }
+
+    [Fact]
+    public void FileStoreNoticesAnotherWriterEvenAfterItsOwnWrite()
+    {
+        var path = Path.Combine(Directory.CreateTempSubdirectory().FullName, "store.json");
+        var mine = new FileStore(path);
+        var other = new FileStore(path);
+        Assert.False(mine.Reload());
+        other.Set("events", "new");
+        // A write of ours picks up the other's key before the watcher's reload runs...
+        mine.Set("widget", "x");
+        Assert.Equal("new", mine.Get("events"));
+        // ...and that reload still reports it, so the window refreshes.
+        Assert.True(mine.Reload());
+        Assert.False(mine.Reload());
+        // A file held by someone else for a moment loses nothing.
+        using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            mine.Set("pins", "p");
+        Assert.Equal("new", mine.Get("events"));
+        Assert.Equal("p", mine.Get("pins"));
+    }
+
+    [Fact]
+    public void StringsAreComplete()
+    {
+        foreach (var l in AppLangs.All)
+        {
+            var t = l.Strings();
+            foreach (var s in Enum.GetValues<TourStep>())
+            {
+                Assert.NotEmpty(t.Tour[s].Title);
+                Assert.NotEmpty(t.Tour[s].Body);
+            }
+            Assert.Equal([-1, 0, 1, 3, 7], t.Alarms.Keys.Order().Select(k => (int)k));
+            Assert.Equal([0, 1, 6], t.Weekdays.Keys.Order());
+            // Every string field is filled in.
+            foreach (var f in typeof(Strings).GetFields().Where(f => f.FieldType == typeof(string)))
+                Assert.False(string.IsNullOrWhiteSpace((string?)f.GetValue(t)), $"{l} {f.Name}");
+        }
+    }
+
+    [Fact]
+    public void GlanceShowsPersianDatesOnly()
+    {
+        var store = new MemoryStore();
+        Demo.Seed(store, AppLang.En);
+        Model(store);
+        var g = new GlanceData(store, ["en"]);
+        Assert.Equal("27 Azar 1405", g.PersianDate("2026-12-18"));
+        var up = g.UpcomingFrom("2026-12-18", 3);
+        Assert.Equal("Sara’s birthday", up[0].Title);
+        Assert.Equal("28 Azar", up[0].When);
+        Assert.Equal("Tomorrow", up[0].Countdown);
+        Assert.Equal("Yalda night", up[1].Title);
+        Assert.Equal(new DayGlyph("27", "Azar"), DayGlyph.For("2026-12-18", AppLang.En, MonthNames.Iranian));
+        Assert.Equal("۲۷", DayGlyph.For("2026-12-18", AppLang.Fa, MonthNames.Iranian).Day);
+    }
+
+    [Fact]
+    public void WidgetMonthSteps()
+    {
+        var store = new MemoryStore();
+        var w = WidgetMonth.Load(store, "2026-12-18");
+        Assert.True(w.Persian && w.Year == 1405 && w.Month == 9 && w.Mode == "days");
+        w = w.Step(1); Assert.Equal(10, w.Month);
+        w = w.Step(-1).Step(-1); Assert.Equal(8, w.Month);
+        w = w.SetCalendar(false); Assert.True(!w.Persian && w.Year == 2026 && w.Month == 10);
+        w = w.ShowMonths().Step(1); Assert.True(w.Mode == "months" && w.Year == 2027);
+        w = w.Pick(3); Assert.True(w.Mode == "days" && w.Month == 3 && w.Year == 2027);
+        w.Save(store);
+        Assert.Equal(w, WidgetMonth.Load(store, "2026-12-18"));
+        // A new day starts again on today's Persian month.
+        Assert.Equal(9, WidgetMonth.Load(store, "2026-12-19").Month);
+        w = w.GoToday("2026-12-18"); Assert.True(!w.Persian && w.Month == 12 && w.Year == 2026);
+        w = w.SetCalendar(true).GoToday("2026-12-18"); Assert.True(w.Persian && w.Month == 9 && w.Year == 1405);
+    }
+}

@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The app's logic without Windows: dotnet test here (also on Linux, after
+       windows/scripts/build-core.sh). Date maths itself is tested in the Rust core; these check
+       how the app uses it. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../GahshomarKit/GahshomarKit.csproj" />
+  </ItemGroup>
+  <!-- The core library next to the tests: the Windows DLL from windows/native, or on Linux the
+       host build of build-core.sh. -->
+  <ItemGroup>
+    <None Include="../native/win-x64/gahshomar_ffi.dll" Condition="Exists('../native/win-x64/gahshomar_ffi.dll')" CopyToOutputDirectory="PreserveNewest" Link="gahshomar_ffi.dll" />
+    <None Include="../../target/release/libgahshomar_ffi.so" Condition="Exists('../../target/release/libgahshomar_ffi.so')" CopyToOutputDirectory="PreserveNewest" Link="libgahshomar_ffi.so" />
+    <None Include="../../target/debug/libgahshomar_ffi.so" Condition="!Exists('../../target/release/libgahshomar_ffi.so') And Exists('../../target/debug/libgahshomar_ffi.so')" CopyToOutputDirectory="PreserveNewest" Link="libgahshomar_ffi.so" />
+  </ItemGroup>
+</Project>
