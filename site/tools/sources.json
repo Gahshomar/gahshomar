@@ -132,7 +132,6 @@
         "Windows-Integrations.dc.html": "e438de7e0d96cdadb8af813490ffb5d6ace54ea3c9c023dd99238ae7b4037d41",
         "Linux-GNOME.dc.html": "6f97274ca1002c115a4ecdcb4b95a944611969ce223d00528b730c6a3ab9d36a",
         "Linux-GNOME-Shell.dc.html": "6e1eb70daa8fd5c60e02605991bce7f54cc12fef8a867f14cbc23e6f3cf61095",
-        "Linux-KDE.dc.html": "6a3add1291dbd61343f7231128ee0da7b9d80373482c1c86b788addb85f35297",
         "Linux-Desktops.dc.html": "8d5bfa638ec43dafebd90d2007afa882207c95ca5f170eae2a62798c7490322b"
       },
       "shots": [
@@ -146,8 +145,6 @@
         "gnome-en",
         "gshell-fa",
         "gshell-en",
-        "kde-fa",
-        "kde-en",
         "omarchy-fa",
         "omarchy-en",
         "xfce-fa",
@@ -166,6 +163,20 @@
       "shots": [
         "linux-desktop-en",
         "linux-phone-fa"
+      ]
+    },
+    "kde": {
+      "from": "kde.yml artifact website-shots (real app, 1600x900, Breeze light)",
+      "workflow": "kde.yml",
+      "paths": [
+        "kde/app",
+        "kde/model",
+        "kde/data"
+      ],
+      "commit": null,
+      "shots": [
+        "kde-fa",
+        "kde-en"
       ]
     }
   },
