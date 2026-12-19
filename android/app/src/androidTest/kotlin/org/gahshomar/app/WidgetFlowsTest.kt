@@ -47,7 +47,9 @@ class WidgetFlowsTest {
 
     private fun pin(receiver: Class<*>) {
         AppWidgetManager.getInstance(ctx).requestPinAppWidget(ComponentName(ctx, receiver), null, null)
-        val add = device.wait(Until.findObject(By.text(Pattern.compile("(?i)add( to home screen| automatically)?"))), 10_000)
+        // On a fresh emulator the launcher's dialog shows only Cancel for ~10 s, until it has
+        // drawn the widget preview: Add comes after.
+        val add = device.wait(Until.findObject(By.text(Pattern.compile("(?i)add( to home screen| automatically)?"))), 30_000)
         assertNotNull("The launcher did not offer to add the widget", add)
         beat(1200)
         add.click()

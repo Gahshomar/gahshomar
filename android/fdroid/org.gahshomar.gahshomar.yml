@@ -1,0 +1,52 @@
+# The app's recipe for F-Droid (fdroiddata: metadata/org.gahshomar.gahshomar.yml). It goes to
+# F-Droid with a merge request; later releases are picked up from android-v* tags automatically.
+# F-Droid builds the foss flavour and publishes our signed APK when its build has the same bytes
+# (android.yml job reproducible checks that). Listing texts and art: fastlane/metadata/android.
+Categories:
+  - Time
+License: MIT
+WebSite: https://gahshomar.org
+SourceCode: https://github.com/Gahshomar/gahshomar
+IssueTracker: https://github.com/Gahshomar/gahshomar/issues
+Changelog: https://github.com/Gahshomar/gahshomar/releases
+
+AutoName: Gahshomar
+
+RepoType: git
+Repo: https://github.com/Gahshomar/gahshomar.git
+Binaries: https://github.com/Gahshomar/gahshomar/releases/download/android-v%v/gahshomar-android-foss.apk
+
+Builds:
+  - versionName: 6.0.0
+    versionCode: 6000000
+    commit: android-v6.0.0
+    subdir: android/app
+    sudo:
+      - apt-get update
+      - apt-get install -y build-essential
+    gradle:
+      - foss
+    srclibs:
+      - rustup@1.28.2
+    # Leave out what only the Play build uses (Wear OS app, Play services, Garmin SDK), so the
+    # scanner finds no non-free dependency; none of it is part of the foss APK.
+    rm:
+      - android/wear
+    prebuild:
+      - sed -i -e 's/, ":wear"//' ../settings.gradle.kts
+      - sed -i -e '/playWearable/d' -e '/play-wearable/d' -e '/connectIq/d' -e '/connect-iq/d' ../gradle/libs.versions.toml
+      - sed -i -e '/playImplementation/d' build.gradle.kts
+      - $$rustup$$/rustup-init.sh -y --profile minimal --default-toolchain 1.97.0 --target aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - source $HOME/.cargo/env && cargo install cargo-ndk --version 4.1.2 --locked
+    build:
+      - source $HOME/.cargo/env
+    ndk: 29.0.14206865
+
+# The release key's SHA-256 (android.yml prints it in the build job's log).
+AllowedAPKSigningKeys: RELEASE-KEY-SHA256
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^android-v[0-9.]+$
+UpdateCheckData: android/version.properties|versionCode=(\d+)|.|versionName=(.*)
+CurrentVersion: 6.0.0
+CurrentVersionCode: 6000000

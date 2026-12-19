@@ -70,6 +70,31 @@ class WearScreenshots {
         shot("wear-month-fa")
     }
 
+    // gahshomar.org's pictures (CI artifact `website-shots`; names are the site's contract).
+    private fun site(name: String, lang: Lang, start: String) {
+        val s = testStore(lang)
+        rule.setContent { WearApp(s, TODAY, start = start) }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("build/website-shots/$name.png")
+    }
+    @Test fun siteTodayFa() = site("wear-fa", Lang.FA, "today")
+    @Test fun siteTodayEn() = site("wear-en", Lang.EN, "today")
+    @Test fun siteMonthFa() = site("wear-month-fa", Lang.FA, "month")
+    @Test fun siteMonthEn() = site("wear-month-en", Lang.EN, "month")
+
+    // The store listing's watch screenshots (fastlane layout; android.yml uploads them to Play).
+    private fun store(lang: Lang, n: Int, start: String) {
+        val s = testStore(lang)
+        rule.setContent { WearApp(s, TODAY, start = start) }
+        rule.waitForIdle()
+        val loc = if (lang == Lang.FA) "fa-IR" else "en-US"
+        rule.onRoot().captureRoboImage("build/store-shots/$loc/images/wearScreenshots/$n.png")
+    }
+    @Test fun storeTodayFa() = store(Lang.FA, 1, "today")
+    @Test fun storeTodayEn() = store(Lang.EN, 1, "today")
+    @Test fun storeMonthFa() = store(Lang.FA, 2, "month")
+    @Test fun storeMonthEn() = store(Lang.EN, 2, "month")
+
     @Test fun monthsFa() {
         val s = testStore(Lang.FA)
         val f = Fmt(Lang.FA, MonthNames.IRANIAN)

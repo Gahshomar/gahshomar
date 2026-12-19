@@ -1,0 +1,339 @@
+//! `gahshomar`: today's Persian date, the month and what is coming up in a
+//! terminal; the date for panels and bars; the D-Bus service behind the GNOME
+//! Shell extension and the Plasma applet; and the launcher of the app.
+
+mod service;
+mod tray;
+
+use std::io::IsTerminal;
+use std::process::Command;
+
+use clap::{Parser, Subcommand, ValueEnum};
+use gahshomar_core::ics::{export_ics, IcsOptions, DEFAULT_EXPORT_YEARS};
+use gahshomar_core::{CalendarKind, Day, Lang, Month};
+use gahshomar_linux::panel::{coming_lines, month_text, render, PanelFormat, PanelStyle};
+use gahshomar_linux::view::{today_view, Ctx};
+use gahshomar_linux::{clock, Store};
+
+#[derive(Parser)]
+#[command(name = "gahshomar", version, about = "Persian (شمسی) and Gregorian dates in the terminal and in panels", long_about = None)]
+struct Cli {
+    /// Language of the output (default: the one chosen in the app, or the desktop's)
+    #[arg(long, global = true, value_enum)]
+    lang: Option<LangArg>,
+    #[command(subcommand)]
+    cmd: Option<Cmd>,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum LangArg {
+    Fa,
+    En,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum CalArg {
+    Persian,
+    Gregorian,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum FormatArg {
+    /// The date alone (Polybar, swaybar, i3status, LXQt Custom Command)
+    Text,
+    /// Waybar custom module JSON with a tooltip
+    Waybar,
+    /// Xfce Generic Monitor (genmon)
+    Genmon,
+    /// i3blocks
+    I3blocks,
+    /// Today as JSON, for scripts
+    Json,
+}
+
+#[derive(Subcommand)]
+enum Cmd {
+    /// Today's date in both calendars (the default)
+    Today,
+    /// The month, with today marked
+    Month {
+        /// Year and month in the chosen calendar (default: this month)
+        year: Option<i32>,
+        month: Option<u8>,
+        #[arg(long, value_enum, default_value = "persian")]
+        calendar: CalArg,
+    },
+    /// Your yearly events and the cultural occasions coming up
+    Upcoming {
+        #[arg(long, default_value_t = 60)]
+        days: u32,
+    },
+    /// A date in the other calendar: YYYY-MM-DD (years before 1700 are read as Persian)
+    Convert {
+        date: String,
+        /// Read the date in this calendar instead of guessing from the year
+        #[arg(long, value_enum)]
+        from: Option<CalArg>,
+    },
+    /// The date for a panel or bar
+    Panel {
+        #[arg(long, value_enum, default_value = "text")]
+        format: FormatArg,
+        /// date (27 Azar 1405), weekday, short (27 Azar) or numeric (1405/09/27); default: the app's setting
+        #[arg(long)]
+        style: Option<String>,
+        /// Keep running and print again only when the date changes (midnight, resume, time zone)
+        #[arg(long)]
+        watch: bool,
+    },
+    /// Your events as an .ics file for Google, GNOME, Apple or Outlook calendar
+    Export {
+        #[arg(long, default_value_t = DEFAULT_EXPORT_YEARS)]
+        years: u32,
+        #[arg(long)]
+        no_reminders: bool,
+        /// Write here instead of to standard output
+        #[arg(short, long)]
+        output: Option<std::path::PathBuf>,
+    },
+    /// Open the app (on a day, YYYY-MM-DD): the Plasma app on KDE, the GTK app elsewhere
+    Open {
+        date: Option<String>,
+        /// Open the new yearly event dialog
+        #[arg(long)]
+        new: bool,
+        /// Open the settings
+        #[arg(long)]
+        settings: bool,
+    },
+    /// Run the local MCP server on standard input and output, for AI assistants on this computer
+    Mcp {
+        /// Read the yearly events from this Gahshomar backup instead of the app's own events
+        #[arg(long)]
+        events: Option<std::path::PathBuf>,
+    },
+    /// Run the D-Bus service (started on demand by D-Bus; not for direct use)
+    Service,
+    /// Show today's date in the system tray (KDE, Waybar, Xfce, LXQt, Cinnamon...)
+    Tray,
+}
+
+fn lang_of(a: Option<LangArg>) -> Option<Lang> {
+    a.map(|l| match l {
+        LangArg::Fa => Lang::Fa,
+        LangArg::En => Lang::En,
+    })
+}
+
+fn cal_of(c: CalArg) -> CalendarKind {
+    match c {
+        CalArg::Persian => CalendarKind::Persian,
+        CalArg::Gregorian => CalendarKind::Gregorian,
+    }
+}
+
+fn main() {
+    let cli = Cli::parse();
+    let lang = lang_of(cli.lang);
+    let code = match cli.cmd.unwrap_or(Cmd::Today) {
+        Cmd::Service => service::run(),
+        Cmd::Tray => tray::run(),
+        Cmd::Mcp { events } => {
+            // the app's events file is the server's default; month names follow the app's setting
+            let (prefs, _) = Store::new().load_prefs();
+            match gahshomar_mcp::serve_stdio(events, prefs.month_names) {
+                Ok(()) => 0,
+                Err(e) => {
+                    eprintln!("gahshomar mcp: {e}");
+                    1
+                }
+            }
+        }
+        Cmd::Open { date, new, settings } => {
+            let flags = [new.then_some("--new"), settings.then_some("--settings")];
+            open(date.as_deref(), &flags.into_iter().flatten().collect::<Vec<_>>())
+        }
+        cmd => {
+            let store = Store::new();
+            let today = clock::today();
+            let (prefs, _) = store.load_prefs();
+            let book = store.load_book(today, false);
+            let ctx = Ctx::new(&prefs).with_lang(lang);
+            run(cmd, &ctx, lang, &book, today, &store)
+        }
+    };
+    std::process::exit(code);
+}
+
+/// `lang`: the language asked for with --lang, if any.
+fn run(cmd: Cmd, ctx: &Ctx, lang: Option<Lang>, book: &gahshomar_core::EventBook, today: Day, store: &Store) -> i32 {
+    let tty = std::io::stdout().is_terminal();
+    let bold = |s: &str| if tty { format!("\x1b[1m{s}\x1b[0m") } else { s.to_string() };
+    match cmd {
+        Cmd::Today => {
+            let t = today_view(ctx, today);
+            println!("{}", bold(&t.long));
+            println!("{} {}", ctx.weekday(today), t.other);
+            0
+        }
+        Cmd::Month { year, month, calendar } => {
+            let cal = cal_of(calendar);
+            let m = match (year, month) {
+                (Some(y), Some(mo)) => Month::new(cal, y, mo),
+                (Some(y), None) => Month::containing(cal, today).and_then(|m| m.with_year(y)),
+                _ => Month::containing(cal, today),
+            };
+            match m {
+                Ok(m) => {
+                    let mark = |s: &str| format!("\x1b[7m{s}\x1b[0m");
+                    println!("{}", month_text(ctx, book, m, today, if tty { Some(&mark) } else { None }));
+                    0
+                }
+                Err(e) => {
+                    eprintln!("gahshomar: {e}");
+                    2
+                }
+            }
+        }
+        Cmd::Upcoming { days } => {
+            for (item, _) in coming_lines(ctx, book, today, days) {
+                println!("{:<14} {:<12} {}", bold(&item.in_text), item.date, item.title);
+            }
+            0
+        }
+        Cmd::Convert { date, from } => match parse_date(&date, from.map(cal_of)) {
+            Some(d) => {
+                println!("{}  {}", ctx.weekday(d), ctx.long(d, CalendarKind::Persian));
+                println!("{}  {}", ctx.weekday(d), ctx.long(d, CalendarKind::Gregorian));
+                0
+            }
+            None => {
+                eprintln!("gahshomar: not a date: {date} (use YYYY-MM-DD)");
+                2
+            }
+        },
+        Cmd::Panel { format, style, watch } => {
+            let style = match style.as_deref().map(PanelStyle::from_name) {
+                None => ctx.panel_style,
+                Some(Some(s)) => s,
+                Some(None) => {
+                    eprintln!("gahshomar: --style is one of date, weekday, short, numeric");
+                    return 2;
+                }
+            };
+            let format = match format {
+                FormatArg::Text => PanelFormat::Text,
+                FormatArg::Waybar => PanelFormat::Waybar,
+                FormatArg::Genmon => PanelFormat::Genmon,
+                FormatArg::I3blocks => PanelFormat::I3blocks,
+                FormatArg::Json => PanelFormat::Json,
+            };
+            if !watch {
+                println!("{}", render(ctx, book, today, style, format));
+                return 0;
+            }
+            // Print once, then again whenever the output changes: at midnight, after
+            // a resume or a time-zone change, or when events or settings change.
+            let mut last = String::new();
+            loop {
+                let today = clock::today();
+                let (prefs, _) = store.load_prefs();
+                let book = store.load_book(today, false);
+                // The language as saved now, unless --lang chose one.
+                let c = Ctx::new(&prefs).with_lang(lang);
+                let out = render(&c, &book, today, style, format);
+                if out != last {
+                    println!("{out}");
+                    last = out;
+                }
+                std::thread::sleep(std::time::Duration::from_secs(clock::seconds_to_midnight().min(30)));
+            }
+        }
+        Cmd::Export { years, no_reminders, output } => {
+            let stamp = format!("{}T000000Z", today.to_iso().replace('-', ""));
+            let x = export_ics(
+                book.events(),
+                &IcsOptions {
+                    from: today,
+                    years,
+                    include_reminders: !no_reminders,
+                    lang: ctx.lang,
+                    month_names: ctx.names,
+                    stamp,
+                },
+            );
+            match output {
+                Some(p) => match std::fs::write(&p, x.text) {
+                    Ok(()) => 0,
+                    Err(e) => {
+                        eprintln!("gahshomar: {}: {e}", p.display());
+                        1
+                    }
+                },
+                None => {
+                    print!("{}", x.text);
+                    0
+                }
+            }
+        }
+        Cmd::Open { .. } | Cmd::Service | Cmd::Tray | Cmd::Mcp { .. } => unreachable!(),
+    }
+}
+
+/// YYYY-MM-DD in Persian or Gregorian digits; years before 1700 are Persian unless `from` says.
+fn parse_date(s: &str, from: Option<CalendarKind>) -> Option<Day> {
+    let s = gahshomar_core::format::normalize_digits(s.trim());
+    let parts: Vec<&str> = s.split(['-', '/', '.']).collect();
+    let [y, m, d] = parts[..] else { return None };
+    let (y, m, d) = (y.parse::<i32>().ok()?, m.parse::<u8>().ok()?, d.parse::<u8>().ok()?);
+    let cal = from.unwrap_or(if y < 1700 { CalendarKind::Persian } else { CalendarKind::Gregorian });
+    Day::from_ymd(cal, y, m, d).ok()
+}
+
+/// Which app `open` starts: the Plasma (Qt) app on KDE, the GTK app elsewhere.
+/// `GAHSHOMAR_UI=qt` or `gtk` decides instead.
+fn ui_binary() -> &'static str {
+    let ui = std::env::var("GAHSHOMAR_UI").unwrap_or_default();
+    let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default().to_uppercase();
+    match ui.as_str() {
+        "qt" | "kde" => "gahshomar-kde",
+        "gtk" => "gahshomar-gtk",
+        _ if desktop.split(':').any(|d| d == "KDE") => "gahshomar-kde",
+        _ => "gahshomar-gtk",
+    }
+}
+
+fn open(date: Option<&str>, flags: &[&str]) -> i32 {
+    let bin = ui_binary();
+    // Look next to this program first (Flatpak, AUR, a build folder), then on PATH.
+    let local = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join(bin))).filter(|p| p.exists());
+    let fallback = if bin == "gahshomar-kde" { "gahshomar-gtk" } else { "gahshomar-kde" };
+    let mut tried = Vec::new();
+    for cand in [local.map(|p| p.into_os_string()), Some(bin.into()), Some(fallback.into())].into_iter().flatten() {
+        let mut c = Command::new(&cand);
+        if let Some(d) = date {
+            c.arg(d);
+        }
+        c.args(flags);
+        match c.spawn() {
+            Ok(_) => return 0,
+            Err(_) => tried.push(cand),
+        }
+    }
+    eprintln!("gahshomar: could not start the app (tried {tried:?})");
+    1
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_dates() {
+        assert_eq!(parse_date("1405-09-27", None).unwrap().to_iso(), "2026-12-18");
+        assert_eq!(parse_date("۱۴۰۵/۰۹/۲۷", None).unwrap().to_iso(), "2026-12-18");
+        assert_eq!(parse_date("2026-12-18", None).unwrap().to_iso(), "2026-12-18");
+        assert!(parse_date("1405-13-01", None).is_none());
+        assert!(parse_date("nope", None).is_none());
+    }
+}

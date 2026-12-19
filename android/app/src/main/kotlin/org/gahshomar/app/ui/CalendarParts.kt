@@ -376,9 +376,9 @@ fun ItemRow(s: AppState, it: Item, compact: Boolean = false) {
     val n = daysBetween(s.sel, it.date)
     val oc = s.cal.other()
     val sub = listOf(
-        if (n != 0) f.dm(it.date, s.cal) + " · " + f.wshort(it.date) + " " + f.dm(it.date, oc) else "",
+        if (n != 0) f.dm(it.date, s.cal) + f.sep + f.wshort(it.date) + " " + f.dm(it.date, oc) else "",
         if (ev != null) f.years(it.ordinal) else f.t.occasion,
-    ).filter { x -> x.isNotEmpty() }.joinToString(" · ")
+    ).filter { x -> x.isNotEmpty() }.joinToString(f.sep)
     val cd = f.countdown(s.sel, it.date, s.sel == s.today)
     Row(
         Modifier.fillMaxWidth().then(if (ev != null) Modifier.clickable(role = Role.Button) { s.edit(ev) } else Modifier)

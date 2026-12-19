@@ -59,6 +59,8 @@ class LayoutSweepTest {
         Win("tablet-small-land", 1024, 768),
         Win("tablet-land", 1280, 800),
         Win("tablet-big-land", 1440, 900),
+        Win("tablet-xl-land", 1600, 1000),
+        Win("tablet-ultra-land", 1848, 1155),
     )
 
     data class Case(val win: Win, val lang: Lang, val scale: Float, val tab: Tab)
@@ -106,8 +108,10 @@ class LayoutSweepTest {
             if (texts.none { d in it }) out += "pinned $day does not show its ${cal.name.lowercase()} date \"$d\" in full"
         }
         val names = org.gahshomar.core.CalendarKind.entries.map { s.fmt.calName(it) }
-        val header = texts.firstOrNull { t -> names.any { it in t } && s.pins.none { s.fmt.long(it, s.cal) in t } }
-        if (header != null && names.any { it !in header }) out += "pinned table header \"$header\" does not name both calendars"
+        // One merged column header names both; three panes give each calendar its own column header.
+        val heads = texts.filter { t -> names.any { it in t } && s.pins.none { p -> org.gahshomar.core.CalendarKind.entries.any { s.fmt.long(p, it) in t } } }
+        val header = heads.joinToString(" | ")
+        if (heads.isNotEmpty() && names.any { it !in header }) out += "pinned table header \"$header\" does not name both calendars"
         return out
     }
 
@@ -132,6 +136,8 @@ class LayoutSweepTest {
                 n.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
                 for (r in results) {
                     val t = r.layoutInput.text.text
+                    // Persian separates with "، ": a middle dot reads like the Persian zero.
+                    if ('·' in t && t.any { it in '\u0600'..'\u06FF' }) out += "middle dot in Persian text: \"${t.take(40)}\""
                     for (l in 0 until r.lineCount - 1) {
                         val e = r.getLineEnd(l)
                         if (e in 1 until t.length && t[e - 1].isLetterOrDigit() && t[e].isLetterOrDigit()) {

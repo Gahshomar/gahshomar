@@ -7,7 +7,7 @@ name: Rust core
 on:
   push:
     branches: [master]
-    paths: &paths ['core/**', 'wasm/**', 'ffi/**', 'mcp/**', 'Cargo.toml', 'Cargo.lock', 'rustfmt.toml', '.github/workflows/core.yml']
+    paths: &paths ['core/**', 'wasm/**', 'ffi/**', 'mcp/**', 'linux/cli/**', 'Cargo.toml', 'Cargo.lock', 'rustfmt.toml', '.github/workflows/core.yml']
   pull_request:
     paths: *paths
 
@@ -35,7 +35,9 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo clippy -p gahshomar-wasm --target wasm32-unknown-unknown -- -D warnings
-      - run: cargo test --workspace
+      - run: cargo test --workspace --exclude gahshomar-gtk
       # The MCP server as an independent client sees it: the official MCP Inspector (TypeScript SDK)
-      - run: cargo build -p gahshomar-mcp
+      # (stand-alone, and as `gahshomar mcp` from the Linux command)
+      - run: cargo build -p gahshomar-mcp -p gahshomar-cli
       - run: mcp/tests/inspector/check.sh target/debug/gahshomar-mcp
+      - run: mcp/tests/inspector/check.sh target/debug/gahshomar mcp

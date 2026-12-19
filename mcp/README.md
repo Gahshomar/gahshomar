@@ -5,7 +5,8 @@ standard input and output. It gives AI assistants on the user's own computer (Cl
 Desktop, Claude Code, editors, Linux desktops) the same date operations as the OS
 assistants, all from the shared core ([`../core`](../core)) and all offline. Licence: MIT.
 
-Run it as `gahshomar mcp` (the Linux command) or as the `gahshomar-mcp` binary:
+On Linux it is `gahshomar mcp` (the [Linux command](../linux/cli), which also follows the
+app's month-name setting). Elsewhere, or without the Linux app, use the `gahshomar-mcp` binary:
 
 ```sh
 cargo build --release -p gahshomar-mcp      # target/release/gahshomar-mcp
@@ -47,7 +48,7 @@ them onto a narrower dialect, such as Gemini's, accept them.
 
 - `cargo test -p gahshomar-mcp`: each tool against known dates, and the real binary
   spoken to over stdio by rmcp's client (`tests/stdio.rs`).
-- `tests/inspector/check.sh target/debug/gahshomar-mcp`: the official MCP Inspector (the
+- `tests/inspector/check.sh target/debug/gahshomar-mcp` (or `target/debug/gahshomar mcp`): the official MCP Inspector (the
   TypeScript SDK) as a second, independent client, with `--strict` schema portability.
 
 `GAHSHOMAR_TODAY=2026-12-19` fixes "today" for tests and demos.

@@ -2,12 +2,14 @@
 # The server as an independent client sees it: the official MCP Inspector (Node,
 # the TypeScript SDK) lists the tools and calls a few, checking structured results.
 # Usage: mcp/tests/inspector/check.sh path/to/gahshomar-mcp
+#        mcp/tests/inspector/check.sh path/to/gahshomar mcp
 set -euo pipefail
-bin=${1:?path to the gahshomar-mcp binary}
+server=("$@")
+[[ ${#server[@]} -gt 0 ]] || { echo "usage: $0 SERVER-COMMAND [ARGS...]" >&2; exit 2; }
 inspector="@modelcontextprotocol/inspector@2.20.0"
 export GAHSHOMAR_TODAY=2026-12-19 XDG_DATA_HOME=/nonexistent LANG=en_US.UTF-8
 
-run() { npx -y "$inspector" --cli "$bin" "$@"; }
+run() { npx -y "$inspector" --cli "${server[@]}" "$@"; }
 check() { # check <jq expression that must be true> <json>
   if ! jq -e "$1" <<<"$2" >/dev/null; then
     echo "FAILED: $1" >&2

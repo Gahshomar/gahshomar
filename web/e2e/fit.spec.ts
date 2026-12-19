@@ -69,7 +69,7 @@ for (const [lang, cals] of [['fa', ['شمسی', 'میلادی']], ['en', ['Persi
       localStorage.setItem('gahshomar.webapp.tour', 'done');
     }, [KEY, JSON.stringify(prefs)]);
     await page.setViewportSize({ width: 1600, height: 1000 });
-    await page.goto('/');
+    await page.goto('./');
     await expect(page.locator('#grid .day.today')).toHaveCount(1);
     await page.evaluate(() => document.fonts.ready);
     const bad: string[] = [];

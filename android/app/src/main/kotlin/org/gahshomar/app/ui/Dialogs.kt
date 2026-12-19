@@ -226,7 +226,7 @@ fun EventEditor(s: AppState, editing: Editing, fullScreen: Boolean) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp)) {
                         Text(t.next + ": " + g(first.date) + (if (age.isNotEmpty()) " · $age" else "") + " ($rel)", style = MaterialTheme.typography.titleSmall)
-                        if (occ.size > 1) Text(t.then + ": " + occ.drop(1).joinToString(" · ") { g(it.date) }, style = MaterialTheme.typography.bodySmall)
+                        if (occ.size > 1) Text(t.then + ": " + occ.drop(1).joinToString(f.sep) { g(it.date) }, style = MaterialTheme.typography.bodySmall)
                         if (evCal == CalendarKind.PERSIAN && m == 12 && day == 30) Text(t.clampNote, style = MaterialTheme.typography.bodySmall)
                     }
                 }

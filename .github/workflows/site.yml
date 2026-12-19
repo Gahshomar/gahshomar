@@ -18,7 +18,7 @@ on:
   pull_request:
     paths: *paths
   workflow_run:
-    workflows: ['iOS app', 'Android', 'Garmin']
+    workflows: ['iOS app', 'Android', 'Garmin', 'Mac app']
     types: [completed]
     branches: [master]
   workflow_dispatch:
@@ -119,7 +119,21 @@ jobs:
       - name: Master - commit the new pictures
         if: github.event_name != 'pull_request'
         run: |
+          # The F-Droid listing shows the same phone and tablet pictures, unframed: copy them when they
+          # changed here, or when the listing has none yet.
+          for pair in en-US:en fa-IR:fa; do
+            loc=${pair%:*}; l=${pair#*:}; d=fastlane/metadata/android/$loc/images
+            [ -d fastlane/metadata/android/$loc ] || continue
+            for s in and-phone:phoneScreenshots tablet:tenInchScreenshots; do
+              k=${s%:*}-$l; dir=$d/${s#*:}; png=$CAPTURE/$k.png
+              [ -f "$png" ] || continue
+              if grep -qx "site/shots/$k.webp" "$RUNNER_TEMP/changed.txt" || [ ! -f "$dir/1.png" ]; then
+                mkdir -p "$dir" && cp "$png" "$dir/1.png"
+              fi
+            done
+          done
           git add -A site/shots site/tools/sources.json
+          [ -d fastlane ] && git add -A fastlane/metadata/android/*/images
           git diff --cached --quiet && { echo "Nothing changed."; exit 0; }
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -137,5 +151,15 @@ jobs:
         with:
           ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || 'master' }}
           fetch-depth: 0
+      - name: The site builds (front page, a page per platform, fonts and pictures)
+        run: python3 site/tools/build_site.py "$RUNNER_TEMP/site"
+      # A pull request that changes an app is always newer than that app's pictures, which only the
+      # master run refreshes, so on pull requests stale pictures are a warning, on master a failure.
       - name: Every website picture is as new as what it shows
-        run: python3 site/tools/check_sync.py
+        env:
+          PR: ${{ github.event_name == 'pull_request' }}
+        run: |
+          python3 site/tools/check_sync.py && exit 0
+          [ "$PR" = true ] || exit 1
+          echo "::warning::Website pictures are older than their apps; the master run after merging refreshes them."
+
