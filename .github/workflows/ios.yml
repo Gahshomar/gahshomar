@@ -101,12 +101,13 @@ jobs:
             xcrun simctl shutdown "$SIM" || true
           done
           exit $status
-      - name: UI tests on the small iPhone (iPhone SE, 667 pt tall)
+      - name: UI tests on the small iPhone (iPhone SE, 667 pt tall, oldest iOS on the runner)
         if: matrix.suite == 'layout' && (success() || failure())
         env:
           TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots/iphone-se
         run: |
-          SIM=$(ios/scripts/simulator.sh small)
+          SIM=$(ios/scripts/simulator.sh small-oldest)
+          xcrun simctl list devices | grep "$SIM"
           ios/scripts/record.sh start "$SIM" ios/videos/iphone-se-ui-tests.mp4
           trap 'ios/scripts/record.sh stop' EXIT
           xcodebuild test-without-building -project ios/Gahshomar.xcodeproj -scheme Gahshomar \

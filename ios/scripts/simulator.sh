@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Boots a simulator for the tests (iPhone 16 when there is one; with argument `iPad`, an iPad Pro 13;
 # `iPad11`, an 11-inch iPad Pro or Air; `small`, an iPhone SE or the smallest iPhone there is;
-# `watch`, a 45 or 46 mm Apple Watch),
+# `watch`, a 45 or 46 mm Apple Watch; `small-oldest`, the iPhone SE on the oldest iOS installed),
 # sets the status bar to Apple's usual 9:41 with full bars, and prints its id.
 set -euo pipefail
 KIND="${1:-iPhone}"
@@ -9,6 +9,12 @@ ID=$(xcrun simctl list devices available -j | KIND="$KIND" python3 -c '
 import json, os, sys
 kind = os.environ["KIND"]
 allrt = json.load(sys.stdin)["devices"].items()
+if kind == "small-oldest":
+    # Oldest runtime first, e.g. ...SimRuntime.iOS-18-5 before iOS-26-2.
+    ver = lambda rt: [int(x) for x in rt.rsplit("iOS-", 1)[-1].split("-") if x.isdigit()]
+    ios = sorted([(rt, ds) for rt, ds in allrt if "iOS" in rt and ds], key=lambda p: ver(p[0]))
+    allrt = ios[:1]
+    kind = "small"
 devs = [d for rt, ds in allrt if ("watchOS" if kind == "watch" else "iOS") in rt for d in ds]
 if kind == "watch":
     best = [d for d in devs if "46mm" in d["name"] or "45mm" in d["name"]] or devs
