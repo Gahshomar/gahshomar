@@ -59,26 +59,49 @@ jobs:
             -destination "platform=macOS" -derivedDataPath ios/DerivedData -quiet
       - name: Screen (as large as the runner allows)
         run: ios/scripts/mac-display.sh
+      - name: The tests' day on the Mac's clock
+        # The tests pretend today is 18 December 2026 (-GahshomarToday); the menu bar clock in the
+        # pictures and videos must say the same (rule today-is-today).
+        run: |
+          sudo systemsetup -setusingnetworktime off > /dev/null || true
+          sudo date 121812002026
+          date
       - name: UI tests and screenshots
         if: matrix.suite == 'ui'
         env:
           TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots/mac
         run: |
-          ios/scripts/record-mac.sh start ios/videos/mac-ui-tests.mp4
+          ios/scripts/record-mac.sh start ios/videos/raw/mac-ui-tests.mp4
           trap 'ios/scripts/record-mac.sh stop' EXIT
           xcodebuild test-without-building -project ios/GahshomarMac.xcodeproj -scheme GahshomarMac \
-            -destination "platform=macOS" -derivedDataPath ios/DerivedData -resultBundlePath ios/MacResults.xcresult
+            -destination "platform=macOS" -derivedDataPath ios/DerivedData -resultBundlePath ios/MacResults.xcresult \
+            2>&1 | ios/scripts/mac-captions.py stamp ios/videos/raw/mac-ui-tests.log
       - name: Layout sweep (window widths, both pane layouts)
         if: matrix.suite == 'layout'
         env:
           TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots/mac-layout
           TEST_RUNNER_LAYOUT: "1"
         run: |
-          ios/scripts/record-mac.sh start ios/videos/mac-layout.mp4
+          ios/scripts/record-mac.sh start ios/videos/raw/mac-layout.mp4
           trap 'ios/scripts/record-mac.sh stop' EXIT
           xcodebuild test-without-building -project ios/GahshomarMac.xcodeproj -scheme GahshomarMac \
             -destination "platform=macOS" -derivedDataPath ios/DerivedData \
-            -only-testing:GahshomarMacUITests/MacUITests/testLayouts -resultBundlePath ios/MacLayout.xcresult
+            -only-testing:GahshomarMacUITests/MacUITests/testLayouts -resultBundlePath ios/MacLayout.xcresult \
+            2>&1 | ios/scripts/mac-captions.py stamp ios/videos/raw/mac-layout.log
+      - name: Captions on the videos
+        if: always()
+        run: |
+          sudo sntp -sS time.apple.com > /dev/null 2>&1 || true
+          python3 -m venv "$RUNNER_TEMP/cap" && "$RUNNER_TEMP/cap/bin/pip" -q install pillow numpy
+          for raw in ios/videos/raw/*.mp4; do
+            [ -f "$raw" ] || continue
+            name=$(basename "$raw" .mp4)
+            from=$(ios/scripts/mac-captions.py steps "ios/videos/raw/$name.log" "$raw.start" "ios/videos/raw/$name.json")
+            ffmpeg -v error -y -ss "$from" -i "$raw" -c:v libx264 -preset veryfast -crf 30 -pix_fmt yuv420p "ios/videos/raw/$name-cut.mp4"
+            "$RUNNER_TEMP/cap/bin/python" qa/caption_video.py "ios/videos/raw/$name-cut.mp4" "ios/videos/raw/$name.json" \
+              "ios/videos/$name.mp4" --lang en --font /System/Library/Fonts/Supplemental/Arial.ttf
+          done
+          rm -rf ios/videos/raw
       - name: Screenshots from the test results
         if: always()
         run: |

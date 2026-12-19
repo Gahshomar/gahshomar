@@ -2,6 +2,7 @@
 # Screen recording of the Mac's main display while UI tests drive the app, for the visual review.
 #   record-mac.sh start <file.mp4>   starts recording in the background (ffmpeg, AVFoundation)
 #   record-mac.sh stop                finishes the file
+# The time recording started goes to <file.mp4>.start, for the captions (mac-captions.py).
 # Recording needs the Screen Recording permission; when the runner does not give it, this warns
 # and the tests run on without a video.
 set -uo pipefail
@@ -16,6 +17,7 @@ case "$1" in
       -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -c:v libx264 -preset veryfast -pix_fmt yuv420p -crf 30 -y "$2" \
       < /dev/null > "${RUNNER_TEMP:-/tmp}/record-mac.log" 2>&1 &
     echo $! > "$pidfile"
+    python3 -c 'import time; print(time.time())' > "$2.start"   # for mac-captions.py
     sleep 3
     if ! kill -0 "$(cat "$pidfile")" 2> /dev/null; then
       echo "::warning::screen recording did not start: $(cat "${RUNNER_TEMP:-/tmp}/record-mac.log")"
