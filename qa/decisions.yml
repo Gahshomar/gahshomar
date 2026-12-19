@@ -164,12 +164,24 @@ rules:
   - id: glance-persian-only
     since: 2026-12-19
     rule: >-
-      Glance surfaces (widgets, tray, menu bar, top bar, Waybar/i3/Polybar text, QS tile,
-      complications, Garmin glance) show only the Persian date, in both UI languages
-      (English "27 Azar 1405"). No events or countdowns in bars and glances; the OS clock
-      already shows the Gregorian date.
+      The always-visible text of a glance surface (menu bar, top bar and panel labels, tray
+      label, Waybar/i3/Polybar/Xfce text, `gahshomar panel`, QS tile, complications, Garmin
+      glance, small widgets) shows only the Persian date, in both UI languages (English
+      "27 Azar 1405"): no Gregorian date, event or countdown; the OS clock already shows the
+      Gregorian date. What opens from it (popups, flyouts, tooltips) and medium or large
+      widgets may list events with countdowns, and interactive ones carry the quick controls
+      (switch, 3x4 month, year, arrows, Today); a tapped day shows its Persian date.
     applies: [ios, mac, watch, android, wear, windows, gnome, kde, linux, garmin]
-    review: Does any glance or bar show a Gregorian date, an event or a countdown?
+    review: Does any always-visible glance text (bar label, tray label, tile, complication, small widget) show a Gregorian date, an event or a countdown? (Popups, flyouts and medium or large widgets may show events.)
+
+  - id: today-is-today
+    since: 2026-12-19
+    rule: >-
+      Every picture and video shows one consistent "today": the app's today matches the OS
+      clock visible in the same picture (or the clock is hidden), and today's Persian date is
+      correct for that day.
+    applies: [all]
+    review: Where an OS clock or date is visible, does the app's today (highlighted day, glance text, countdowns) match it?
 
   - id: dynamic-small-icons
     since: 2026-12-19

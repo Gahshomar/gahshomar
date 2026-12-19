@@ -244,6 +244,9 @@ def main(argv):
             continue
         if quick and r['auto'] in SLOW:
             continue
+        if r['auto'] == 'videos_have_captions':
+            print(f'{r["id"]:32} not here: videos are release files; run qa/media.py videos DIR')
+            continue
         out = CHECKS[r['auto']](files)
         if out and r['auto'] in WARN_ON_PR and os.environ.get('GITHUB_EVENT_NAME') == 'pull_request':
             print(f'{r["id"]:32} WARN ({len(out)}): fails on master, not on this pull request')
