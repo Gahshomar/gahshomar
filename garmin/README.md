@@ -19,3 +19,7 @@ Events come from the Gahshomar phone app.
   on every push and for every watch weekly or on demand (`all-models` job).
 - Instinct 3 Solar (176 px with a sub-window, 32 KB for glances) is left out
   for now: its month grid and month picker still overlap the sub-window.
+
+The launcher icon (`resources/drawables/launcher_icon.png`, 80 px) and the store
+icon (`store/icon.png`, 500 px) are the Gahshomar app icon, `web/public/icon.svg`,
+rendered at those sizes.
