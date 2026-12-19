@@ -94,7 +94,15 @@ public class FlowTests
         using var app = new App("en", pins: ScreenTests.Pins, video: "settings");
         app.OpenSettings();
 
-        // Week start: Sunday puts Sunday in the first column.
+        // Week start: the choices open in week order (Saturday, Sunday, Monday); Sunday puts
+        // Sunday in the first column.
+        var week = app.Find("WeekBox").AsComboBox();
+        week.Expand();
+        App.Settle(600);
+        Assert.Equal(new[] { "Saturday", "Sunday", "Monday" }, week.Items.Select(i => i.Name).ToArray());
+        app.Shot("settings-week-open-en");
+        week.Collapse();
+        App.Settle(300);
         app.Choose("WeekBox", 1);
         // Afghan month names.
         app.Choose("NamesBox", 1);
