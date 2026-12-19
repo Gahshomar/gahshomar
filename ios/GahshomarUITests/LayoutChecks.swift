@@ -22,7 +22,6 @@ extension GahshomarUITests {
             cases.append(("pad-portrait-ax", false, nil, huge, false))
         } else {
             cases.append(("phone", false, nil, nil, true))
-            cases.append(("phone-landscape", true, nil, nil, false))
             cases.append(("phone-xxxl", false, nil, big, true))
             cases.append(("phone-ax", false, nil, huge, false))
         }

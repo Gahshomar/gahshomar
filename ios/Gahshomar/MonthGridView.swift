@@ -157,14 +157,7 @@ struct MonthGridView: View {
         let g = model.grid, f = model.fmt
         let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
         VStack(spacing: 2) {
-            LazyVGrid(columns: columns, spacing: 0) {
-                ForEach(Array(g.weekdays.enumerated()), id: \.offset) { _, w in
-                    Text(f.weekdayName(w, short: true))
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .frame(height: 18)
-                }
-            }
+            WeekdayHeader(names: g.weekdays.map { f.weekdayName($0, short: true) })
             LazyVGrid(columns: columns, spacing: 2) {
                 ForEach(g.days, id: \.date) { d in
                     DayCell(day: d, selected: d.date == model.selected, text: f.num(Int(d.dayOfMonth)))
@@ -225,5 +218,37 @@ struct DayCell: View {
         if day.isToday { return .white }
         if selected { return Color(.systemBackground) }
         return .primary
+    }
+}
+
+/// The weekday names over the grid: the short names when all seven fit in equal columns (as at
+/// large text sizes on a small iPhone they do not), otherwise one letter each (ش ی د … / M T W …).
+struct WeekdayHeader: View {
+    let names: [String]
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            row(names)
+            row(names.map { String($0.prefix(1)) })
+        }
+        .font(.caption2.weight(.semibold))
+        .foregroundStyle(.secondary)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Equal columns as wide as the longest name, so the row only fits if every name does.
+    private func row(_ labels: [String]) -> some View {
+        let longest = labels.max { $0.count < $1.count } ?? ""
+        return HStack(spacing: 0) {
+            ForEach(Array(labels.enumerated()), id: \.offset) { _, name in
+                ZStack {
+                    Text(longest).hidden()
+                    Text(name)
+                }
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .frame(height: 18)
     }
 }
