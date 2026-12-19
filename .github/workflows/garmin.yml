@@ -167,3 +167,30 @@ jobs:
           name: garmin-build
           path: out/
           if-no-files-found: ignore
+
+  all-models:
+    # Every watch in the manifest, each screen in English and Persian plus a
+    # video, for visual review across models. Weekly and on demand (it takes a while).
+    name: Screenshots of every watch (${{ matrix.shard }}/5)
+    needs: devices
+    if: ${{ !cancelled() && needs.devices.result != 'failure' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/garmin-sim
+      - name: Screenshots
+        run: |
+          devices=$(grep -oP 'product id="\K[^"]+' garmin/manifest.xml | awk -v s=${{ matrix.shard }} '(NR - 1) % 5 == s')
+          echo $devices
+          xvfb-run -a -s "-screen 0 1600x1200x24" garmin/tools/ci-shots.sh /tmp/key.der shots $devices
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: garmin-all-models-${{ matrix.shard }}
+          path: shots/
+          if-no-files-found: ignore
