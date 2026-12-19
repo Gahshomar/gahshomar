@@ -191,7 +191,8 @@ jobs:
             adb install -r app/build/outputs/apk/release/app-release.apk
             # Clearing the log can fail on old Android; the crash check reads it all anyway.
             adb logcat -c || true
-            adb shell am start -W -n org.gahshomar.gahshomar/org.gahshomar.app.MainActivity
+            # -W waits forever when the app dies at start on old Android: bound it.
+            timeout 60 adb shell am start -W -n org.gahshomar.gahshomar/org.gahshomar.app.MainActivity || true
             sleep 10
             adb shell screencap -p /sdcard/oldest.png && adb pull /sdcard/oldest.png ../emulator-oldest.png
             adb logcat -d > ../logcat-oldest.txt || true

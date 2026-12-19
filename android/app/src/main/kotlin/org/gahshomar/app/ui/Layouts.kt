@@ -174,8 +174,11 @@ private fun Phone(s: AppState, snack: SnackbarHostState) {
         },
         floatingActionButton = {
             if (s.tab == Tab.Calendar) {
+                // Short phones: it folds to its icon once the list moves, so it covers less.
+                val tall = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 700
                 ExtendedFloatingActionButton(
-                    onClick = { s.newEvent() }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text(f.t.newEvent) },
+                    onClick = { s.newEvent() }, icon = { Icon(Icons.Filled.Add, f.t.newEvent) }, text = { Text(f.t.newEvent) },
+                    expanded = tall || !listState.canScrollBackward,
                     modifier = Modifier.tourTarget(s, TourStep.New),
                 )
             }
