@@ -20,4 +20,5 @@ for line in out.splitlines():
         if sum(diff.histogram()[255:]) / (a.width * a.height) < 0.002:
             subprocess.run(['git', 'checkout', '--', path], check=True); continue
     changed.append(path)
-print('\n'.join(changed))
+if changed:
+    print('\n'.join(changed))
