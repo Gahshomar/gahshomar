@@ -52,31 +52,31 @@ struct TourTip: Tip {
 
 /// Where the Mac words a step differently: you click rather than tap, and there is no swiping a month.
 enum MacWords {
-    static func tour(_ s: TourStep, _ t: Strings) -> TourText {
+    static func tour(_ s: TourStep, _ t: Strings) -> (title: String, body: String) {
         let fa = t.app == AppLang.fa.strings.app
         switch s {
         case .month:
             return fa
-                ? TourText(title: t.tour(s).title, body: "با پیکان‌ها یا ⌘← و ⌘→. برای رفتن یک‌راست به هر ماه یا سالی، روی نام ماه یا سال کلیک کنید.")
-                : TourText(title: t.tour(s).title, body: "Use the arrows, or ⌘← and ⌘→. Click the month or the year to jump straight to it.")
+                ? (title: t.tour(s).title, body: "با پیکان‌ها یا ⌘← و ⌘→. برای رفتن یک‌راست به هر ماه یا سالی، روی نام ماه یا سال کلیک کنید.")
+                : (title: t.tour(s).title, body: "Use the arrows, or ⌘← and ⌘→. Click the month or the year to jump straight to it.")
         case .grid:
             return fa
-                ? TourText(title: t.tour(s).title, body: "روی هر روزی کلیک کنید تا برگزیده شود. کلیدهای پیکان هم روز را جابه‌جا می‌کنند.")
-                : TourText(title: t.tour(s).title, body: "Click any day to select it. The arrow keys move the selection too.")
+                ? (title: t.tour(s).title, body: "روی هر روزی کلیک کنید تا برگزیده شود. کلیدهای پیکان هم روز را جابه‌جا می‌کنند.")
+                : (title: t.tour(s).title, body: "Click any day to select it. The arrow keys move the selection too.")
         case .other:
             return fa
-                ? TourText(title: t.tour(s).title, body: "همین روز در تقویم دیگر. روی آن کلیک کنید تا ماه به همان تقویم نشان داده شود.")
-                : TourText(title: t.tour(s).title, body: "The same day in the other calendar. Click it to switch the month to that calendar.")
+                ? (title: t.tour(s).title, body: "همین روز در تقویم دیگر. روی آن کلیک کنید تا ماه به همان تقویم نشان داده شود.")
+                : (title: t.tour(s).title, body: "The same day in the other calendar. Click it to switch the month to that calendar.")
         case .events:
             return fa
-                ? TourText(title: t.tour(s).title, body: "رویدادهای همین روز و سپس آنچه در پیش است: رویدادهای سالانهٔ شما و مناسبت‌ها، با شمار روزها تا هر کدام. برای ویرایش، روی رویداد خودتان کلیک کنید.")
-                : TourText(title: t.tour(s).title, body: "This day’s events, then what comes next: your yearly events and cultural occasions, counted in days. Click one of your events to change it.")
+                ? (title: t.tour(s).title, body: "رویدادهای همین روز و سپس آنچه در پیش است: رویدادهای سالانهٔ شما و مناسبت‌ها، با شمار روزها تا هر کدام. برای ویرایش، روی رویداد خودتان کلیک کنید.")
+                : (title: t.tour(s).title, body: "This day’s events, then what comes next: your yearly events and cultural occasions, counted in days. Click one of your events to change it.")
         case .pins:
             return fa
-                ? TourText(title: t.tour(s).title, body: t.tour(s).body + " تنظیمات در منوی گاه‌شمار است (⌘,).")
-                : TourText(title: t.tour(s).title, body: t.tour(s).body + " Settings are in the Gahshomar menu (⌘,).")
+                ? (title: t.tour(s).title, body: t.tour(s).body + " تنظیمات در منوی گاه‌شمار است (⌘,).")
+                : (title: t.tour(s).title, body: t.tour(s).body + " Settings are in the Gahshomar menu (⌘,).")
         default:
-            return t.tour(s)
+            return (t.tour(s).title, t.tour(s).body)
         }
     }
 }
@@ -86,16 +86,26 @@ extension View {
     /// with its × ends the tour.
     func tourTip(_ step: TourStep, _ tour: Tour, _ t: Strings, arrow: Edge = .top) -> some View {
         let tip = tour.tip(step, t)
-        return popoverTip(tip, arrowEdge: arrow)
-            .task(id: tip?.id) {
-                guard let tip else { return }
-                var seen = false
-                for await show in tip.shouldDisplayUpdates {
-                    if show { seen = true } else if seen {
-                        if tour.step == step { tour.end() }
-                        return
-                    }
+        return Group {
+            if #available(macOS 15.4, *) {
+                popoverTip(tip, arrowEdge: arrow)
+            } else {
+                // Before macOS 15.4: the same tip in a plain popover. Closing it ends the tour.
+                let shown = Binding(get: { tip != nil }, set: { if !$0, tour.step == step { tour.end() } })
+                popover(isPresented: shown, arrowEdge: arrow) {
+                    if let tip { TipView(tip).frame(width: 320) }
                 }
             }
+        }
+        .task(id: tip?.id) {
+            guard let tip else { return }
+            var seen = false
+            for await show in tip.shouldDisplayUpdates {
+                if show { seen = true } else if seen {
+                    if tour.step == step { tour.end() }
+                    return
+                }
+            }
+        }
     }
 }
