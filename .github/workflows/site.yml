@@ -119,7 +119,21 @@ jobs:
       - name: Master - commit the new pictures
         if: github.event_name != 'pull_request'
         run: |
+          # The F-Droid listing shows the same phone and tablet pictures, unframed: copy them when they
+          # changed here, or when the listing has none yet.
+          for pair in en-US:en fa-IR:fa; do
+            loc=${pair%:*}; l=${pair#*:}; d=fastlane/metadata/android/$loc/images
+            [ -d fastlane/metadata/android/$loc ] || continue
+            for s in and-phone:phoneScreenshots tablet:tenInchScreenshots; do
+              k=${s%:*}-$l; dir=$d/${s#*:}; png=$CAPTURE/$k.png
+              [ -f "$png" ] || continue
+              if grep -qx "site/shots/$k.webp" "$RUNNER_TEMP/changed.txt" || [ ! -f "$dir/1.png" ]; then
+                mkdir -p "$dir" && cp "$png" "$dir/1.png"
+              fi
+            done
+          done
           git add -A site/shots site/tools/sources.json
+          [ -d fastlane ] && git add -A fastlane/metadata/android/*/images
           git diff --cached --quiet && { echo "Nothing changed."; exit 0; }
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
