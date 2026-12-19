@@ -65,6 +65,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
@@ -80,12 +81,19 @@ import org.gahshomar.shared.other
 
 /** The app: phones get Calendar and Pinned tabs; big screens the board (month and pinned
  *  dates on one side, the selected day and what is coming on the other). */
+/** Smallest month column and side column of the board, and so the smallest window for it. */
+val MAIN_MIN = 460.dp
+val SIDE_MIN = 280.dp
+val BOARD_MIN = 840.dp
+
 @Composable
 fun GahshomarApp(s: AppState) {
     val snack = remember { SnackbarHostState() }
     LaunchedEffect(s.message) { s.message?.let { snack.showSnackbar(it); s.message = null } }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val board = maxWidth >= 600.dp && maxHeight >= 480.dp
+        // The board needs room for a month column of MAIN_MIN and a side column of SIDE_MIN:
+        // portrait tablets and foldables below that get the phone layout, never a squashed board.
+        val board = maxWidth >= BOARD_MIN && maxHeight >= 480.dp
         when {
             s.settings -> SettingsScreen(s)
             board -> Board(s, snack)
@@ -218,8 +226,9 @@ private fun Board(s: AppState, snack: SnackbarHostState) {
             }
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val total = maxWidth
-                var side by remember { mutableFloatStateOf(s.store.sideWidth.takeIf { it > 0f } ?: 400f) }
-                val sideDp = side.coerceIn(300f, (total.value * 0.55f).coerceAtLeast(300f))
+                var side by remember { mutableFloatStateOf(s.store.sideWidth.takeIf { it > 0f } ?: 360f) }
+                val sideMax = (total - MAIN_MIN - 16.dp).value.coerceAtLeast(SIDE_MIN.value)
+                val sideDp = side.coerceIn(SIDE_MIN.value, sideMax)
                 Row(Modifier.fillMaxSize()) {
                     Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = 8.dp, end = 8.dp, top = 8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -237,7 +246,8 @@ private fun Board(s: AppState, snack: SnackbarHostState) {
                                     Spacer(Modifier.weight(1f))
                                     if (s.pins.isNotEmpty()) TextButton(onClick = { s.setPinOrder(emptyList()) }) { Text(f.t.clearAll) }
                                 }
-                                PinnedList(s, table = true)
+                                // The table needs its columns' room; narrower, the pins are a list.
+                                BoxWithConstraints { PinnedList(s, table = maxWidth >= 520.dp) }
                             }
                         }
                         Spacer(Modifier.height(16.dp))
@@ -249,7 +259,7 @@ private fun Board(s: AppState, snack: SnackbarHostState) {
                             .draggable(
                                 rememberDraggableState { d ->
                                     val dp = with(density) { d.toDp().value }
-                                    side = (sideDp + if (rtl) dp else -dp).coerceIn(300f, (total.value * 0.55f).coerceAtLeast(300f))
+                                    side = (sideDp + if (rtl) dp else -dp).coerceIn(SIDE_MIN.value, sideMax)
                                 },
                                 Orientation.Horizontal,
                                 onDragStopped = { s.store.sideWidth = side },
@@ -272,19 +282,30 @@ private fun SideColumn(s: AppState, modifier: Modifier) {
     val pinned = s.sel in s.pins
     val oc = s.cal.other()
     Surface(modifier, color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(24.dp)) {
+      BoxWithConstraints {
+        val wide = maxWidth >= 340.dp * LocalDensity.current.fontScale
         Column {
-            Row(Modifier.padding(start = 20.dp, end = 4.dp, top = 16.dp), verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f).tourTarget(s, TourStep.Day)) {
-                    Text(f.wday(s.sel), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(f.long(s.sel, s.cal), style = MaterialTheme.typography.headlineMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
-                OutlinedButton(onClick = { s.togglePin() }, modifier = Modifier.tourTarget(s, TourStep.Pin)) {
-                    Icon(if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(if (pinned) f.t.unpin else f.t.pin)
+            // Weekday line carries Pin and the menu, so the big date always has the full width.
+            Row(Modifier.padding(start = 20.dp, end = 4.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(f.wday(s.sel), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (wide) {
+                    OutlinedButton(onClick = { s.togglePin() }, modifier = Modifier.tourTarget(s, TourStep.Pin)) {
+                        Icon(if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (pinned) f.t.unpin else f.t.pin, maxLines = 1)
+                    }
+                } else {
+                    // A narrow side column keeps the weekday readable: the pin is an icon button.
+                    FilledTonalIconToggleButton(checked = pinned, onCheckedChange = { s.togglePin() }, modifier = Modifier.tourTarget(s, TourStep.Pin)) {
+                        Icon(if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin, if (pinned) f.t.unpin else f.t.pin)
+                    }
                 }
                 MoreMenu(s, tourStep = null)
             }
+            Text(
+                f.long(s.sel, s.cal), Modifier.padding(horizontal = 20.dp).tourTarget(s, TourStep.Day),
+                style = MaterialTheme.typography.headlineMedium,
+            )
             TextButton(onClick = { s.setCalendar(oc) }, modifier = Modifier.padding(start = 8.dp).tourTarget(s, TourStep.Other)) {
                 Text(f.calName(oc) + " · " + f.long(s.sel, oc), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -300,6 +321,7 @@ private fun SideColumn(s: AppState, modifier: Modifier) {
                 Text(f.t.addToCalendar)
             }
         }
+      }
     }
 }
 

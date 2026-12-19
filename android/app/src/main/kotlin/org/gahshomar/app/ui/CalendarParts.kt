@@ -9,6 +9,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -144,12 +145,17 @@ fun QuickNav(s: AppState, modifier: Modifier = Modifier, trailing: @Composable (
     val f = s.fmt
     var monthOpen by remember { mutableStateOf(false) }
     var yearOpen by remember { mutableStateOf(false) }
-    Row(modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f).tourTarget(s, TourStep.Month), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Wraps the arrows onto a second line rather than squashing a control when the width or
+        // the text size runs out.
+        FlowRow(
+            Modifier.weight(1f).tourTarget(s, TourStep.Month),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
             Box {
                 FilterChip(
                     selected = monthOpen, onClick = { monthOpen = true },
-                    label = { Text(f.monthName(s.view.calendar, s.view.month.toInt()), style = MaterialTheme.typography.titleSmall) },
+                    label = { Text(f.monthName(s.view.calendar, s.view.month.toInt()), style = MaterialTheme.typography.titleSmall, maxLines = 1) },
                     trailingIcon = { Icon(if (monthOpen) Icons.Filled.ArrowDropUp else Icons.Filled.ArrowDropDown, null) },
                     modifier = Modifier.heightIn(min = 40.dp).semantics { contentDescription = f.t.month + ": " + f.monthTitle(s.view) },
                 )
@@ -162,15 +168,16 @@ fun QuickNav(s: AppState, modifier: Modifier = Modifier, trailing: @Composable (
             Box {
                 FilterChip(
                     selected = yearOpen, onClick = { yearOpen = true },
-                    label = { Text(f.num(s.view.year), style = MaterialTheme.typography.titleSmall) },
+                    label = { Text(f.num(s.view.year), style = MaterialTheme.typography.titleSmall, maxLines = 1) },
                     trailingIcon = { Icon(if (yearOpen) Icons.Filled.ArrowDropUp else Icons.Filled.ArrowDropDown, null) },
                     modifier = Modifier.heightIn(min = 40.dp).semantics { contentDescription = f.t.year + ": " + f.num(s.view.year) },
                 )
                 YearMenu(yearOpen, { yearOpen = false }, f, s.view.year) { y -> s.showMonth(monthWithYear(s.view, y)); yearOpen = false }
             }
-            Spacer(Modifier.weight(1f))
-            IconButton(onClick = { s.prev() }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, f.t.previousMonth) }
-            IconButton(onClick = { s.next() }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, f.t.nextMonth) }
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { s.prev() }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, f.t.previousMonth) }
+                IconButton(onClick = { s.next() }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, f.t.nextMonth) }
+            }
         }
         trailing()
     }
@@ -327,19 +334,20 @@ fun DayLine(s: AppState, modifier: Modifier = Modifier) {
     val oc = s.cal.other()
     val pinned = s.sel in s.pins
     Row(modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            f.wday(s.sel) + " " + f.long(s.sel, s.cal), Modifier.tourTarget(s, TourStep.Day).semantics { heading() },
-            style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1,
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            f.long(s.sel, oc),
-            Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { s.setCalendar(oc) }
-                .padding(vertical = 6.dp, horizontal = 2.dp).tourTarget(s, TourStep.Other)
-                .semantics { contentDescription = f.calName(oc) + ": " + f.long(s.sel, oc) },
-            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        // The other calendar's date moves under the day when both do not fit on one line.
+        FlowRow(Modifier.weight(1f), itemVerticalAlignment = Alignment.CenterVertically) {
+            Text(
+                f.wday(s.sel) + " " + f.long(s.sel, s.cal), Modifier.padding(end = 8.dp).tourTarget(s, TourStep.Day).semantics { heading() },
+                style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+            )
+            Text(
+                f.long(s.sel, oc),
+                Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { s.setCalendar(oc) }
+                    .padding(vertical = 6.dp, horizontal = 2.dp).tourTarget(s, TourStep.Other)
+                    .semantics { contentDescription = f.calName(oc) + ": " + f.long(s.sel, oc) },
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         FilledTonalIconToggleButton(checked = pinned, onCheckedChange = { s.togglePin() }, modifier = Modifier.tourTarget(s, TourStep.Pin)) {
             Icon(if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin, if (pinned) f.t.unpin else f.t.pin)
         }

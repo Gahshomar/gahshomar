@@ -1,0 +1,175 @@
+package org.gahshomar.app
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.gahshomar.app.ui.AppState
+import org.gahshomar.app.ui.GahshomarApp
+import org.gahshomar.app.ui.GahshomarTheme
+import org.gahshomar.app.ui.Tab
+import org.gahshomar.core.Lang
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Every main screen at window sizes from a small phone to a big tablet, portrait and landscape,
+ * in Persian and English, at normal and large text. Fails when a control is squashed, two
+ * controls overlap, text breaks inside a word, or text is cut down to a few letters. Pictures
+ * land in app/build/screenshots/sweep/ for the visual review.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w1600dp-h1400dp-mdpi")
+class LayoutSweepTest {
+    @get:Rule val rule = createComposeRule()
+
+    data class Win(val name: String, val w: Int, val h: Int)
+
+    private val windows = listOf(
+        Win("phone-small", 360, 740),
+        Win("phone", 411, 915),
+        Win("phone-land", 915, 411),
+        Win("fold-inner", 673, 841),
+        Win("tablet-small-portrait", 600, 960),
+        Win("tablet-portrait", 800, 1280),
+        Win("tablet-wide-portrait", 840, 1200),
+        Win("tablet-small-land", 1024, 768),
+        Win("tablet-land", 1280, 800),
+        Win("tablet-big-land", 1440, 900),
+    )
+
+    data class Case(val win: Win, val lang: Lang, val scale: Float, val tab: Tab)
+
+    @Test fun noSquashedOrClippedControls() {
+        val states = mapOf(Lang.FA to testState(Lang.FA), Lang.EN to testState(Lang.EN))
+        var case by mutableStateOf(Case(windows[0], Lang.EN, 1f, Tab.Calendar))
+        rule.setContent {
+            val c = case
+            val s = states.getValue(c.lang)
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density, c.scale)) {
+                Box(Modifier.requiredSize(c.win.w.dp, c.win.h.dp).testTag("frame")) {
+                    GahshomarTheme(rtl = c.lang == Lang.FA, dark = false) { GahshomarApp(s) }
+                }
+            }
+        }
+        val problems = mutableListOf<String>()
+        for (win in windows) for (lang in Lang.entries) for (scale in listOf(1f, 1.3f)) for (tab in Tab.entries) {
+            val c = Case(win, lang, scale, tab)
+            rule.runOnIdle { states.getValue(lang).tab = tab; case = c }
+            rule.waitForIdle()
+            val name = "${win.name}-${lang.name.lowercase()}-${(scale * 100).toInt()}-${tab.name.lowercase()}"
+            val frame = rule.onNodeWithTag("frame").fetchSemanticsNode()
+            problems += check(frame).map { "$name: $it" }
+            val unmerged = rule.onNodeWithTag("frame", useUnmergedTree = true).fetchSemanticsNode()
+            problems += pinsShowBothDates(unmerged, states.getValue(lang)).map { "$name: $it" }
+            if (scale == 1f || win.w in 600..900) rule.onNodeWithTag("frame").captureRoboImage("build/screenshots/sweep/$name.png")
+        }
+        assertTrue("Layout problems:\n" + problems.joinToString("\n"), problems.isEmpty())
+    }
+
+    /** Wherever pinned dates show, each one shows both its Persian and its Gregorian date in
+     *  full, and a table header over them names both calendars. */
+    private fun pinsShowBothDates(frame: SemanticsNode, s: AppState): List<String> {
+        val pins = all(frame).firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == "pins" } ?: return emptyList()
+        val texts = all(pins).flatMap { n ->
+            val results = mutableListOf<TextLayoutResult>()
+            if (n.config.contains(SemanticsActions.GetTextLayoutResult)) n.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+            results.filter { r -> (0 until r.lineCount).none { r.isLineEllipsized(it) } }.map { it.layoutInput.text.text }
+        }
+        val out = mutableListOf<String>()
+        for (day in s.pins) for (cal in org.gahshomar.core.CalendarKind.entries) {
+            val d = s.fmt.long(day, cal)
+            if (texts.none { d in it }) out += "pinned $day does not show its ${cal.name.lowercase()} date \"$d\" in full"
+        }
+        val names = org.gahshomar.core.CalendarKind.entries.map { s.fmt.calName(it) }
+        val header = texts.firstOrNull { t -> names.any { it in t } && s.pins.none { s.fmt.long(it, s.cal) in t } }
+        if (header != null && names.any { it !in header }) out += "pinned table header \"$header\" does not name both calendars"
+        return out
+    }
+
+    private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
+
+    private fun label(n: SemanticsNode) =
+        (n.config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }
+            ?: n.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString()
+            ?: n.config.getOrNull(SemanticsProperties.TestTag) ?: "?").take(40)
+
+    private fun check(frame: SemanticsNode): List<String> {
+        val out = mutableListOf<String>()
+        val density = rule.density.density
+        val area = frame.boundsInRoot
+        val nodes = all(frame).filter { it.boundsInRoot.overlaps(area) }
+        for (n in nodes) {
+            val b = n.boundsInRoot
+            // Text: no break inside a word, no ellipsis that leaves only a few letters.
+            val texts = n.config.getOrNull(SemanticsProperties.Text)
+            if (texts != null && n.config.contains(SemanticsActions.GetTextLayoutResult)) {
+                val results = mutableListOf<TextLayoutResult>()
+                n.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+                for (r in results) {
+                    val t = r.layoutInput.text.text
+                    for (l in 0 until r.lineCount - 1) {
+                        val e = r.getLineEnd(l)
+                        if (e in 1 until t.length && t[e - 1].isLetterOrDigit() && t[e].isLetterOrDigit()) {
+                            out += "text breaks inside a word: \"${t.take(40)}\""
+                        }
+                    }
+                    val last = r.lineCount - 1
+                    if (last >= 0 && r.isLineEllipsized(last)) {
+                        val shown = r.getLineEnd(last, visibleEnd = true) - r.getLineStart(last)
+                        if (shown < 6 && t.length > shown) out += "text cut to $shown letters: \"${t.take(40)}\""
+                    }
+                }
+            }
+            // Controls: not squashed, and not under each other.
+            if (n.config.contains(SemanticsActions.OnClick) && b.width > 0f) {
+                // Measured size, not the part left visible at a scroll edge.
+                val w = n.size.width / density
+                val h = n.size.height / density
+                if (w < 32f || h < 24f) out += "control squashed to ${w.toInt()}x${h.toInt()}dp: ${label(n)}"
+                if (b.left < area.left - 1f || b.right > area.right + 1f) out += "control off screen sideways: ${label(n)}"
+            }
+        }
+        // The floating action button floats over the scrolling list by design (the list has room
+        // to scroll past it), so it is left out of the overlap check.
+        val clicks = nodes.filter {
+            it.config.contains(SemanticsActions.OnClick) && !it.boundsInRoot.isEmpty &&
+                it.config.getOrNull(SemanticsProperties.TestTag) != "tour-New"
+        }
+        for (i in clicks.indices) for (j in i + 1 until clicks.size) {
+            val a = clicks[i].boundsInRoot
+            val c = clicks[j].boundsInRoot
+            if (contains(a, c) || contains(c, a)) continue
+            val x = a.intersect(c)
+            if (x.width > 2f && x.height > 2f && x.width * x.height > 0.25f * minOf(a.width * a.height, c.width * c.height)) {
+                out += "controls overlap: ${label(clicks[i])} / ${label(clicks[j])}"
+            }
+        }
+        return out.distinct()
+    }
+
+    private fun contains(a: Rect, b: Rect) = a.left <= b.left + 1 && a.top <= b.top + 1 && a.right >= b.right - 1 && a.bottom >= b.bottom - 1
+}
