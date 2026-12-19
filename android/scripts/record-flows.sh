@@ -85,10 +85,17 @@ if [ "$kind" != wear ]; then
     done
   done
   if [ "$kind" = device ]; then
+    # `adb emu fold` alone leaves the 7.6in Foldable's screen as it was: set the device state the
+    # system itself uses (its name from print-states: 'CLOSED', 'OPENED').
+    fold_to() {
+      local id
+      id=$(adb shell cmd device_state print-states | tr -d '\r' | grep "name='$1'" | grep -o 'identifier=[0-9]*' | head -1 | cut -d= -f2)
+      if [ -n "$id" ]; then adb shell cmd device_state state "$id"; else echo "no device state $1:"; adb shell cmd device_state print-states || true; fi
+    }
     for posture in ${3:-portrait}; do
       case $posture in
-        folded) adb emu fold ;;
-        unfolded) adb emu unfold ;;
+        folded) fold_to CLOSED ;;
+        unfolded) fold_to OPENED ;;
         landscape) adb shell settings put system user_rotation 1 ;;
         *) adb shell settings put system user_rotation 0 ;;
       esac
@@ -96,6 +103,7 @@ if [ "$kind" != wear ]; then
       # Record at half the screen's size, turned the way the screen is: encoders on the emulator
       # refuse sizes past 1920 pixels.
       size=$(adb shell dumpsys window displays | tr -d '\r' | grep -o 'cur=[0-9]*x[0-9]*' | head -1 | cut -d= -f2)
+      echo "$posture: screen $size"
       rec=$(( ${size%x*} / 4 * 2 ))x$(( ${size#*x} / 4 * 2 ))
       for pass in fa en fa-large; do
         [ "$pass" = fa-large ] && adb shell settings put system font_scale 1.3
