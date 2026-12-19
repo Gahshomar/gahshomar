@@ -142,8 +142,7 @@ QQC2.Page {
                     id: row
                     readonly property var modelData: slot.modelData
                     anchors.fill: parent
-                    anchors.leftMargin: root.v.rtl ? slot.bar : 0
-                    anchors.rightMargin: root.v.rtl ? 0 : slot.bar
+                    anchors.rightMargin: slot.bar // mirrored to the left in Persian
                     leftPadding: Kirigami.Units.smallSpacing
                     rightPadding: Kirigami.Units.smallSpacing
                     objectName: "ev-" + modelData.id

@@ -16,6 +16,18 @@ QQC2.Page {
     property bool embedded: false
     readonly property var v: root.v
     readonly property var pins: v.pins
+    // The rows are updated in place, so the list keeps its scroll position when a row is
+    // selected, moved or removed (a new JS array as the model would scroll it back to the top).
+    ListModel { id: pinRows }
+    function syncRows() {
+        for (let i = 0; i < pins.length; i++) {
+            const j = JSON.stringify(pins[i])
+            if (i < pinRows.count) { if (pinRows.get(i).j !== j) pinRows.set(i, { j: j }) }
+            else pinRows.append({ j: j })
+        }
+        while (pinRows.count > pins.length) pinRows.remove(pinRows.count - 1)
+    }
+    onPinsChanged: syncRows()
     // Columns are sized to their longest text; when the dates do not fit side by side they
     // stack in one column, then the weekday goes, then the events. Dates are never cut.
     readonly property real w: list.width
@@ -48,7 +60,7 @@ QQC2.Page {
     readonly property var parts: [showWd ? 1 : 0, 1, merged ? 0 : 1, showEv ? 1 : 0, gapUnder ? 0 : 1]
 
     implicitHeight: embedded ? header.implicitHeight + Math.max(list.contentHeight + headRow.height, Kirigami.Units.gridUnit * 6) + Kirigami.Units.largeSpacing * 2 : 0
-    Component.onCompleted: root.register("pins", tbl)
+    Component.onCompleted: { syncRows(); root.register("pins", tbl) }
 
     background: Rectangle { color: Kirigami.Theme.backgroundColor }
 
@@ -134,7 +146,7 @@ QQC2.Page {
                 anchors.margins: 1
                 clip: true
                 interactive: !tbl.embedded
-                model: tbl.pins
+                model: pinRows
                 QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
                 property int dragFrom: -1
                 property int dropAt: -1
@@ -150,8 +162,9 @@ QQC2.Page {
 
                 delegate: Rectangle {
                     id: r
-                    required property var modelData
+                    required property string j
                     required property int index
+                    readonly property var modelData: JSON.parse(j)
                     objectName: "pin-" + modelData.iso
                     width: ListView.view.width
                     height: tbl.rowH

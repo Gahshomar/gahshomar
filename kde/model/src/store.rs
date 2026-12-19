@@ -152,18 +152,34 @@ impl Store {
     /// The events, or `None` on a first run (no file yet). An unreadable file is kept aside
     /// (renamed with `.unreadable`) so it is never saved over, and an empty book is used.
     pub fn load_events(&self) -> Option<EventBook> {
-        let text = fs::read_to_string(&self.events).ok()?;
-        match EventBook::from_json(&text) {
-            Ok(b) => Some(b),
-            Err(_) => {
-                let aside = self.events.with_extension(format!("unreadable.{}", now_secs()));
-                let _ = fs::rename(&self.events, aside);
+        match self.read_events() {
+            Ok(b) => b,
+            Err(()) => {
+                self.keep_aside();
                 Some(EventBook::new())
             }
         }
     }
 
+    /// The events as they are on disk, without touching the file: `Ok(None)` when there is
+    /// none, `Err` when it does not read. For readers that must not move it (KRunner, reloads).
+    pub fn read_events(&self) -> Result<Option<EventBook>, ()> {
+        match fs::read_to_string(&self.events) {
+            Ok(text) => EventBook::from_json(&text).map(Some).map_err(|_| ()),
+            Err(_) => Ok(None),
+        }
+    }
+
+    fn keep_aside(&self) {
+        let aside = self.events.with_extension(format!("unreadable.{}", now_secs()));
+        let _ = fs::rename(&self.events, aside);
+    }
+
+    /// Saves the events. A file there that does not read is kept aside first, not overwritten.
     pub fn save_events(&self, book: &EventBook) -> std::io::Result<()> {
+        if self.read_events().is_err() {
+            self.keep_aside();
+        }
         write_atomic(&self.events, book.to_backup_json().as_bytes())
     }
 

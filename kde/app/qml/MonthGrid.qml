@@ -50,6 +50,8 @@ Item {
 
     Row {
         id: head
+        FontMetrics { id: metrics; font: Kirigami.Theme.smallFont }
+        readonly property string headForm: ["long", "short", "narrow"].find(k => grid.v.weekdays.every(w => metrics.advanceWidth(w[k]) <= width / 7 - 4)) || "narrow"
         x: Kirigami.Units.largeSpacing
         y: Kirigami.Units.smallSpacing
         width: parent.width - 2 * Kirigami.Units.largeSpacing
@@ -62,10 +64,9 @@ Item {
                 color: Kirigami.Theme.disabledTextColor
                 font: Kirigami.Theme.smallFont
                 objectName: "wdHead"
-                // Full names when they fit, then short ones, then one or two letters.
-                readonly property var fits: [modelData.long, modelData.short, modelData.narrow].filter(s => metrics.advanceWidth(s) <= width - 4)
-                text: fits.length ? fits[0] : modelData.narrow
-                FontMetrics { id: metrics; font: Kirigami.Theme.smallFont }
+                // Full names when every one fits, then short ones, then one or two letters: the same
+                // form in every column.
+                text: modelData[head.headForm]
                 elide: Text.ElideRight
                 height: Kirigami.Units.gridUnit * 1.4
                 verticalAlignment: Text.AlignVCenter

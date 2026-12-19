@@ -63,10 +63,15 @@ Item {
     // The opened view resets to today and reloads.
     signal dateChanged()
 
-    // Starts the app: on a day (YYYY-MM-DD), with "--new" for the event editor, or with
-    // "--settings". A running window takes the argument instead.
+    // Shows the app: on a day (YYYY-MM-DD), with "--new" for the event editor, or with
+    // "--settings". A running app is asked over D-Bus; otherwise it is started with the argument.
+    // (While a started app runs, its command stays connected below, so asking again by the same
+    // command would do nothing.)
     function openApp(arg) {
-        runner.connectSource("gahshomar-kde" + (arg ? " " + arg : ""))
+        DBus.SessionBus.asyncCall({ service: "org.gahshomar.Gahshomar.Kde", path: "/org/gahshomar/Gahshomar/Kde",
+                                    iface: "org.gahshomar.Gahshomar.Kde1", member: "Activate", arguments: [arg] },
+            () => {},
+            () => runner.connectSource("gahshomar-kde" + (arg ? " " + arg : "")))
         root.opened()
     }
     P5Support.DataSource {

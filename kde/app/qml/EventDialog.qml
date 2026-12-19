@@ -35,7 +35,9 @@ Kirigami.Dialog {
     }
     function draft() {
         return { id: ed.id, title: titleField.text, cal: ed.cal, m: monthBox.currentIndex + 1, d: dayBox.currentIndex + 1,
-                 y: yearField.text, alarm: ed.alarms[alarmBox.currentIndex]?.a ?? 1, note: noteField.text }
+                 y: yearField.text, note: noteField.text,
+                 // a reminder that is not one of the choices (from a backup) stays as it is
+                 alarm: alarmBox.currentIndex >= 0 ? ed.alarms[alarmBox.currentIndex].a : ed.alarm }
     }
     function refresh() { if (ed.months.length) check = JSON.parse(Backend.editor_check(JSON.stringify(draft()))) }
     function save() {
@@ -97,7 +99,7 @@ Kirigami.Dialog {
                     maximumLength: 4
                     inputMethodHints: Qt.ImhDigitsOnly
                     Layout.preferredWidth: Kirigami.Units.gridUnit * 4
-                    onTextChanged: dlg.refresh()
+                    onTextChanged: { if (dlg.errField === "year") dlg.err = ""; dlg.refresh() }
                 }
             }
             QQC2.Label {

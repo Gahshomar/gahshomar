@@ -153,6 +153,20 @@ fn sample_becomes_users_own() {
 }
 
 #[test]
+fn a_failed_edit_keeps_the_sample() {
+    let (mut a, dir) = app("en");
+    let s = a.book.events()[0].clone();
+    let r = a.act(
+        "saveEvent",
+        &json!({"id": s.id, "title": "Mine", "cal": "persian", "m": s.month, "d": s.day, "y": "1500", "alarm": 1}),
+    );
+    assert_eq!(r["ok"], false);
+    assert_eq!(r["field"], "year");
+    assert!(a.book.get(&s.id).is_some());
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[test]
 fn export_and_backup() {
     let (mut a, dir) = app("en");
     let id = a.book.events()[0].id.clone();
@@ -183,6 +197,39 @@ fn new_day_and_outside_changes() {
     st.save_prefs(&p).unwrap();
     assert!(a.reload_if_changed());
     assert_eq!(a.view()["lang"], "fa");
+    // the GTK app adds an event; a change made here right after must not lose it
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    let mut b = st.read_events().unwrap().unwrap();
+    b.upsert(
+        YearlyEvent {
+            id: "gtk".into(),
+            title: "From GTK".into(),
+            title_en: None,
+            calendar: CalendarKind::Persian,
+            month: 1,
+            day: 1,
+            year: None,
+            alarm: 1,
+            note: String::new(),
+            sample: false,
+        },
+        day("2026-12-19"),
+    )
+    .unwrap();
+    st.save_events(&b).unwrap();
+    a.act("removeSamples", &Value::Null);
+    assert!(st.read_events().unwrap().unwrap().get("gtk").is_some());
+    // a file that does not read is not moved by a reload or a search, only kept aside on save
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    std::fs::write(dir.join("events.json"), "{not json").unwrap();
+    assert!(a.reload_if_changed());
+    assert!(a.book.get("gtk").is_some());
+    assert!(search::search(&st, "en", day("2026-12-19"), "from").is_empty());
+    assert!(dir.join("events.json").exists());
+    let r = a.act("saveEvent", &json!({"id": "", "title": "Here", "cal": "persian", "m": 2, "d": 2, "alarm": 1}));
+    assert_eq!(r["ok"], true);
+    assert!(st.read_events().unwrap().unwrap().get("gtk").is_some());
+    assert!(std::fs::read_dir(&dir).unwrap().any(|e| e.unwrap().file_name().to_string_lossy().contains("unreadable")));
     std::fs::remove_dir_all(dir).ok();
 }
 

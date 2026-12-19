@@ -128,3 +128,19 @@ jobs:
         with:
           name: website-shots
           path: ${{ env.OUT }}/website/*.png
+
+  # The Qt UI's Flatpak modules (kde/flatpak/), built alone on the KDE runtime, offline as on Flathub.
+  flatpak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:kde-6.11
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 kde/flatpak/cargo_sources.py --check
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          manifest-path: kde/flatpak/ci-manifest.json
+          bundle: gahshomar-kde.flatpak
+          cache-key: flatpak-kde-${{ hashFiles('kde/Cargo.lock', 'kde/flatpak/*.json') }}

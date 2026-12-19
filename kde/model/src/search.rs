@@ -28,7 +28,7 @@ pub struct Hit {
 /// Results for `query`, best first. Reads the events and settings as they are on disk.
 pub fn search(store: &Store, locale: &str, today: Day, query: &str) -> Vec<Hit> {
     let (prefs, _) = store.load_prefs(locale);
-    let book = store.load_events().unwrap_or_default();
+    let book = store.read_events().ok().flatten().unwrap_or_default();
     let fmt = Fmt { lang: prefs.lang, names: prefs.month_names };
     search_in(&book, &fmt, &Filter { occasions: prefs.occasions }, today, query)
 }

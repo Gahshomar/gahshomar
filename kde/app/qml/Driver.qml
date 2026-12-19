@@ -249,7 +249,23 @@ Item {
             const r = rectOf(it)
             if (r.x < -1 || r.x + r.width > W + 1) { fail(tag + ": runs off the window: '" + it.text + "'"); n++ }
         }
-        // 2. controls side by side in one row or flow must not overlap
+        // 2. no text under a scroll bar that is showing
+        const bars = []
+        const walk = [top]
+        while (walk.length) {
+            const it = walk.pop()
+            if (!it || !it.visible) continue
+            if (typeof it.size === "number" && it.policy !== undefined && it.orientation === Qt.Vertical && it.size < 1 && it.width > 0 && it.opacity > 0) bars.push(it)
+            for (const k of it.children || []) walk.push(k)
+        }
+        for (const { it } of leaves(top)) {
+            if (!isText(it) || it.text === "" || it.width <= 0) continue
+            const r = rectOf(it)
+            const w = Math.min(it.width, it.contentWidth)
+            const tr = Qt.rect(it.effectiveHorizontalAlignment === Text.AlignRight ? r.x + r.width - w : r.x, r.y, w, r.height)
+            for (const b of bars) if (overlap(tr, rectOf(b))) { fail(tag + ": text under a scroll bar: '" + it.text + "'"); n++ }
+        }
+        // 3. controls side by side in one row or flow must not overlap
         const stack = [top]
         while (stack.length) {
             const it = stack.pop()
@@ -351,7 +367,7 @@ Item {
         then(() => expect(root.v.list.every(x => x.event), "hide cultural occasions"))
         then(() => root.act("setPref", { key: "occasions", value: true }), 900)
         then(() => root.act("setPref", { key: "monthNames", value: "afghan" }), 900)
-        then(() => expect(root.v.month.name === "قوس", "Afghan month names"))
+        then(() => expect(root.v.monthNames[8] === "قوس" && root.v.monthNames[0] === "حمل", "Afghan month names"))
         then(() => root.act("setPref", { key: "monthNames", value: "iranian" }), 900)
         then(() => root.act("setPref", { key: "weekStart", value: "monday" }), 900)
         then(() => expect(root.v.weekdays[0].long === "دوشنبه", "week starts on Monday"))

@@ -219,7 +219,9 @@ impl App {
             return false;
         }
         self.stamp = now;
-        if let Some(b) = self.store.load_events() {
+        // A file that does not read (being written, or from a newer version) is left alone here;
+        // the store keeps it aside only before saving over it.
+        if let Ok(Some(b)) = self.store.read_events() {
             self.book = b;
         }
         let (p, _) = self.store.load_prefs(&self.locale);
@@ -415,6 +417,8 @@ impl App {
     /// Does one user action. `arg` is the action's argument (a string, number or object).
     /// Returns `{"ok": true}` or `{"ok": false, "msg": "..."}`, plus any result.
     pub fn act(&mut self, name: &str, arg: &Value) -> Value {
+        // The GTK app may have changed the files since the last tick: act on what is on disk.
+        self.reload_if_changed();
         let s = arg.as_str().unwrap_or("");
         let n = arg.as_i64().unwrap_or(0);
         let ok = json!({"ok": true});
@@ -669,6 +673,7 @@ impl App {
         }
         // A sample keeps its two-language title while the user leaves the title alone; one the
         // user makes their own gets a fresh id, so it cannot clash with another first run's example.
+        let mut replaces = None;
         if let Some(o) = old.cloned() {
             let keep = o.sample && o.display_title(f.lang) == ev.title;
             if keep {
@@ -676,7 +681,7 @@ impl App {
                 ev.title_en = o.title_en.clone();
                 ev.sample = true;
             } else if o.sample {
-                self.book.remove(&o.id);
+                replaces = Some(o.id.clone());
                 ev.id = new_id();
             }
         }
@@ -685,6 +690,10 @@ impl App {
         }
         match self.book.upsert(ev, self.today) {
             Ok(()) => {
+                // The sample goes only once its replacement is in.
+                if let Some(id) = replaces {
+                    self.book.remove(&id);
+                }
                 self.save_events();
                 json!({"ok": true, "msg": f.t("saved")})
             }
@@ -763,6 +772,7 @@ impl App {
 
     /// Adds the events of a backup; returns the message to show.
     pub fn restore(&mut self, text: &str) -> Value {
+        self.reload_if_changed();
         let f = self.fmt();
         match self.book.merge_backup(text) {
             Ok(n) => {

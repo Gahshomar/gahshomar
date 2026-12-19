@@ -90,11 +90,12 @@ Kirigami.ApplicationWindow {
                 PinsTable { Layout.fillWidth: true; Layout.fillHeight: true }
             }
             DayColumn {
+                id: side2
                 QQC2.SplitView.preferredWidth: root.v.state.side > 0 ? root.v.state.side : Kirigami.Units.gridUnit * 20
                 QQC2.SplitView.minimumWidth: Kirigami.Units.gridUnit * 16
                 QQC2.SplitView.maximumWidth: Kirigami.Units.gridUnit * 40
                 onWidthChanged: if (split.resizing) saveSide.restart()
-                Timer { id: saveSide; interval: 400; onTriggered: root.act("setWidths", { side: parent.width }) }
+                Timer { id: saveSide; interval: 400; onTriggered: root.act("setWidths", { side: side2.width }) }
             }
         }
     }
@@ -144,6 +145,7 @@ Kirigami.ApplicationWindow {
             ColumnLayout {
                 id: stack
                 width: sv.availableWidth
+                x: root.v.rtl && vbar.visible ? vbar.width : 0 // the scroll bar is on the left in Persian
                 spacing: 0
                 QuickControls { Layout.fillWidth: true; showToday: true }
                 MonthGrid { Layout.fillWidth: true; compact: true }
