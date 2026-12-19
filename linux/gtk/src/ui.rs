@@ -415,18 +415,23 @@ impl Ui {
         let last = Rc::new(Cell::new(0));
         let placing = Rc::new(Cell::new(false));
         let (l2, pl2, w2) = (last.clone(), placing.clone(), w.clone());
-        p.add_tick_callback(move |p, _| {
-            let total = p.width();
-            if total > 0 && total != l2.get() {
-                l2.set(total);
-                if let Some(ui) = w2.upgrade() {
-                    let want = size(&ui.st.borrow().prefs);
-                    pl2.set(true);
-                    p.set_position(if keep_end { total - want } else { want });
-                    pl2.set(false);
+        // The split's width changed (max-position follows it): place the handle again,
+        // once this layout pass is over.
+        p.connect_max_position_notify(move |p| {
+            let (p, l2, pl2, w2) = (p.downgrade(), l2.clone(), pl2.clone(), w2.clone());
+            glib::idle_add_local_once(move || {
+                let Some(p) = p.upgrade() else { return };
+                let total = p.width();
+                if total > 0 && total != l2.get() {
+                    l2.set(total);
+                    if let Some(ui) = w2.upgrade() {
+                        let want = size(&ui.st.borrow().prefs);
+                        pl2.set(true);
+                        p.set_position(if keep_end { total - want } else { want });
+                        pl2.set(false);
+                    }
                 }
-            }
-            glib::ControlFlow::Continue
+            });
         });
         p.connect_position_notify(move |p| {
             if placing.get() || last.get() == 0 || p.width() != last.get() {

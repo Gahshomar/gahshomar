@@ -85,11 +85,17 @@ impl Store {
     /// with the one example event (the app's first start) or empty (a panel or
     /// the command line, which never write the file).
     pub fn load_book(&self, today: Day, welcome: bool) -> EventBook {
+        self.read_book(today, welcome, false)
+    }
+
+    /// `for_app`: the caller will save the book, so an unreadable file is copied
+    /// aside first and never lost.
+    fn read_book(&self, today: Day, welcome: bool, for_app: bool) -> EventBook {
         match fs::read_to_string(&self.events_path) {
             Ok(s) => match EventBook::from_json(&s) {
                 Ok(b) => b,
                 Err(_) => {
-                    if welcome {
+                    if for_app {
                         // Only the app writes; keep the unreadable text before it saves over it.
                         let aside = self.events_path.with_extension(format!("json.unreadable-{}", unix_now()));
                         let _ = fs::copy(&self.events_path, aside);
@@ -105,7 +111,7 @@ impl Store {
     /// Settings and events, as the app reads them at start.
     pub fn load(&self, today: Day) -> Loaded {
         let (prefs, first_run) = self.load_prefs();
-        let book = self.load_book(today, first_run);
+        let book = self.read_book(today, first_run, true);
         Loaded { book, prefs, first_run }
     }
 
@@ -180,8 +186,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let s = Store::in_dir(dir.path());
         fs::write(&s.events_path, "{broken").unwrap();
+        // Settings already there (not a first start): the app still keeps the file.
+        fs::write(&s.prefs_path, r#"{"lang":"en"}"#).unwrap();
         let today = Day::parse_iso("2026-12-19").unwrap();
-        assert!(s.load_book(today, true).events().is_empty());
+        assert!(s.load_book(today, false).events().is_empty());
+        assert!(s.load(today).book.events().is_empty());
         let kept = fs::read_dir(dir.path())
             .unwrap()
             .filter(|e| e.as_ref().unwrap().file_name().to_string_lossy().contains("unreadable"))

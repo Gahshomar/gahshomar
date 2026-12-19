@@ -1,7 +1,7 @@
 //! Gahshomar for GTK desktops (GNOME, Phosh, Xfce, Cinnamon, Budgie, MATE...).
 //!
 //! The window follows the mockups on the design canvas (Linux page): on a
-//! phone, Calendar and Pinned views with a bottom switcher; from 720 sp the
+//! phone, Calendar and Pinned views with a bottom switcher; from 860 sp the
 //! month and pinned dates beside a side column for the selected day; from
 //! 1440 sp three panes. Stock libadwaita widgets and the system accent only:
 //! Gahshomar has no colours, fonts or branding of its own.
@@ -25,6 +25,8 @@ fn main() -> gtk::glib::ExitCode {
         .flags(gtk::gio::ApplicationFlags::HANDLES_COMMAND_LINE)
         .build();
     app.connect_startup(|_| ui::load_css());
+    // Started by D-Bus activation (the desktop's launcher) or `gapplication launch`.
+    app.connect_activate(|app| ui::present(app, None));
     app.connect_command_line(|app, cmd| {
         // An optional YYYY-MM-DD argument opens the app on that day (`gahshomar open 2027-03-21`).
         let day = cmd

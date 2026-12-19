@@ -26,6 +26,10 @@ pub struct PinsView {
     /// ...and the same rows stacked, for narrow widths. Both are kept filled;
     /// one shows.
     narrow_list: gtk::ListBox,
+    /// Holds both and lets the parent give it any width, so its own width says how
+    /// much room there is.
+    fit: gtk::ScrolledWindow,
+    stacked: Rc<Cell<bool>>,
     ui: Weak<Ui>,
 }
 
@@ -80,20 +84,32 @@ impl PinsView {
         root.append(&fit);
         let stacked = Rc::new(Cell::new(false));
         // Show the table when it fits and the stacked rows when it does not.
-        let (s2, l2, n2) = (stacked.clone(), list.clone(), narrow_list.clone());
-        fit.add_tick_callback(move |f, _| {
-            let room = f.width();
-            if room > 0 {
-                let want = room < table_width(&l2);
-                if s2.get() != want {
-                    s2.set(want);
-                    l2.set_visible(!want);
-                    n2.set_visible(want);
+        // (Checked when the room changes and after each refresh.)
+        let v = PinsView { root, title_box, count, clear_btn, list, narrow_list, fit, stacked, ui: w };
+        let chooser = v.chooser();
+        v.fit.hadjustment().connect_page_size_notify(move |_| chooser());
+        v
+    }
+
+    /// A function that, once the current layout pass is over, shows the table if it
+    /// fits and the stacked rows if not.
+    fn chooser(&self) -> impl Fn() + 'static {
+        let (f, s, l, n) = (self.fit.downgrade(), self.stacked.clone(), self.list.clone(), self.narrow_list.clone());
+        move || {
+            let (f, s, l, n) = (f.clone(), s.clone(), l.clone(), n.clone());
+            gtk::glib::idle_add_local_once(move || {
+                let Some(f) = f.upgrade() else { return };
+                let room = f.width();
+                if room > 0 {
+                    let want = room < table_width(&l);
+                    if s.get() != want {
+                        s.set(want);
+                        l.set_visible(!want);
+                        n.set_visible(want);
+                    }
                 }
-            }
-            gtk::glib::ControlFlow::Continue
-        });
-        PinsView { root, title_box, count, clear_btn, list, narrow_list, ui: w }
+            });
+        }
     }
 
     fn new_list(w: &Weak<Ui>, tt: &gahshomar_linux::i18n::Strings) -> gtk::ListBox {
@@ -144,6 +160,7 @@ impl PinsView {
         self.clear_btn.set_sensitive(!st.pins.is_empty());
         self.fill(&self.list, st, false);
         self.fill(&self.narrow_list, st, true);
+        self.chooser()();
     }
 
     fn fill(&self, list: &gtk::ListBox, st: &St, stacked: bool) {

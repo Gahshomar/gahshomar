@@ -31,8 +31,10 @@ sleep 1
 echo '{"lang":"fa"}' > "$GAHSHOMAR_HOME/prefs.json"
 for _ in $(seq 60); do grep -q EventsChanged "$GAHSHOMAR_HOME/mon.txt" && break; sleep 0.1; done
 kill $MON 2>/dev/null || true
-grep -q EventsChanged "$GAHSHOMAR_HOME/mon.txt" && echo ok: EventsChanged
-gdbus call --session -d org.gahshomar.Gahshomar.Service -o /org/gahshomar/Gahshomar/Service -m org.freedesktop.DBus.Properties.Get org.gahshomar.Gahshomar.Service1 Lang | grep -q "'fa'" && echo ok: Lang property
+grep -q EventsChanged "$GAHSHOMAR_HOME/mon.txt" || { echo "FAIL: no EventsChanged"; exit 1; }
+echo ok: EventsChanged
+gdbus call --session -d org.gahshomar.Gahshomar.Service -o /org/gahshomar/Gahshomar/Service -m org.freedesktop.DBus.Properties.Get org.gahshomar.Gahshomar.Service1 Lang | grep -q "'fa'" || { echo "FAIL: Lang property did not follow the settings"; exit 1; }
+echo ok: Lang property
 
 # The published interface matches the service.
 gdbus introspect --session -d org.gahshomar.Gahshomar.Service -o /org/gahshomar/Gahshomar/Service --xml > "$GAHSHOMAR_HOME/intro.xml"

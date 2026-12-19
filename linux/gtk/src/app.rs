@@ -15,6 +15,9 @@ pub struct St {
     pub view: Month,
     /// Pinned dates, in the user's order. Kept for this run only, like the web app.
     pub pins: Vec<Day>,
+    /// What is on disk, so `save` writes only what changed (each write wakes the
+    /// panels through the D-Bus service).
+    saved: std::cell::RefCell<(String, String)>,
 }
 
 impl St {
@@ -28,7 +31,13 @@ impl St {
         // Start with today and next Nowruz pinned, to show what the table is for.
         let nowruz = Day::from_persian(today.persian().year + 1, 1, 1).ok();
         let pins = std::iter::once(today).chain(nowruz).collect();
-        St { store, prefs: l.prefs, book: l.book, today, sel, view, pins }
+        let saved = std::cell::RefCell::new((String::new(), String::new()));
+        let st = St { store, prefs: l.prefs, book: l.book, today, sel, view, pins, saved };
+        // A first start writes nothing until something changes; later starts know the files.
+        if !l.first_run {
+            *st.saved.borrow_mut() = (st.book.to_backup_json(), st.prefs.to_json());
+        }
+        st
     }
 
     pub fn ctx(&self) -> Ctx {
@@ -39,12 +48,21 @@ impl St {
         self.prefs.cal
     }
 
+    /// Writes the events and the settings, each only when it changed.
     pub fn save(&self) {
-        if let Err(e) = self.store.save_book(&self.book) {
-            eprintln!("gahshomar: could not save events: {e}");
+        let (book, prefs) = (self.book.to_backup_json(), self.prefs.to_json());
+        let mut saved = self.saved.borrow_mut();
+        if book != saved.0 {
+            match self.store.save_book(&self.book) {
+                Ok(()) => saved.0 = book,
+                Err(e) => eprintln!("gahshomar: could not save events: {e}"),
+            }
         }
-        if let Err(e) = self.store.save_prefs(&self.prefs) {
-            eprintln!("gahshomar: could not save settings: {e}");
+        if prefs != saved.1 {
+            match self.store.save_prefs(&self.prefs) {
+                Ok(()) => saved.1 = prefs,
+                Err(e) => eprintln!("gahshomar: could not save settings: {e}"),
+            }
         }
     }
 

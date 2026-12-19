@@ -105,7 +105,10 @@ impl Service {
         if Day::parse_iso(iso).is_ok() {
             c.arg(iso);
         }
-        c.spawn().map(|_| ()).map_err(|e| fdo::Error::Failed(e.to_string()))
+        let mut child = c.spawn().map_err(|e| fdo::Error::Failed(e.to_string()))?;
+        // `gahshomar open` hands over to the app and exits; reap it so no zombie stays.
+        std::thread::spawn(move || child.wait());
+        Ok(())
     }
 
     /// The saved language ("fa" or "en").

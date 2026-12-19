@@ -23,6 +23,15 @@ fn new_id() -> String {
     format!("e{s}")
 }
 
+/// A 1-based day or month from a drop-down's position; `or` when nothing is selected.
+fn pick(selected: u32, max: u8, or: u8) -> u8 {
+    if selected == gtk::INVALID_LIST_POSITION {
+        or
+    } else {
+        (selected.min(max as u32 - 1) + 1) as u8
+    }
+}
+
 pub fn new_event(ui: &Ui) {
     let p = ui.st.borrow().sel.persian();
     let ev = YearlyEvent {
@@ -166,8 +175,8 @@ pub fn edit_event(ui: &Ui, ev: YearlyEvent, is_new: bool) {
             ev0.clone(),
         );
         move || -> (YearlyEvent, Option<EventProblem>, bool) {
-            let m = month_dd.selected() as u8 + 1;
-            let d = (day_dd.selected() as u8 + 1).min(max_month_length(cal, m));
+            let m = pick(month_dd.selected(), 12, ev0.month);
+            let d = pick(day_dd.selected(), max_month_length(cal, m), ev0.day);
             let yt: String = normalize_digits(&year.text()).chars().filter(|c| c.is_ascii_digit()).collect();
             let y = yt.parse::<i32>().ok();
             let bad_digits = !year.text().trim().is_empty() && y.is_none();
@@ -193,7 +202,7 @@ pub fn edit_event(ui: &Ui, ev: YearlyEvent, is_new: bool) {
         let ev_day = std::cell::Cell::new(ev.day);
         move || {
             // The day list offers 30 Esfand (and 29 February); the core moves it back in common years.
-            let m = month_dd.selected() as u8 + 1;
+            let m = pick(month_dd.selected(), 12, 1);
             let n = max_month_length(cal, m);
             if days.n_items() != n as u32 {
                 let keep = if day_dd.selected() == gtk::INVALID_LIST_POSITION {
@@ -298,10 +307,11 @@ pub fn edit_event(ui: &Ui, ev: YearlyEvent, is_new: bool) {
         let mut result = Ok(());
         ui.act(|st| {
             let today = st.today;
-            if ev0.sample && !keep {
+            result = st.book.upsert(rec, today);
+            // The example becomes the user's own event only once that is saved.
+            if result.is_ok() && ev0.sample && !keep {
                 st.book.remove(&ev0.id);
             }
-            result = st.book.upsert(rec, today);
         });
         match result {
             Ok(()) => {

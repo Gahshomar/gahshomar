@@ -127,13 +127,14 @@ fn main() {
             let (prefs, _) = store.load_prefs();
             let book = store.load_book(today, false);
             let ctx = Ctx::new(&prefs).with_lang(lang);
-            run(cmd, &ctx, &book, today, &store)
+            run(cmd, &ctx, lang, &book, today, &store)
         }
     };
     std::process::exit(code);
 }
 
-fn run(cmd: Cmd, ctx: &Ctx, book: &gahshomar_core::EventBook, today: Day, store: &Store) -> i32 {
+/// `lang`: the language asked for with --lang, if any.
+fn run(cmd: Cmd, ctx: &Ctx, lang: Option<Lang>, book: &gahshomar_core::EventBook, today: Day, store: &Store) -> i32 {
     let tty = std::io::stdout().is_terminal();
     let bold = |s: &str| if tty { format!("\x1b[1m{s}\x1b[0m") } else { s.to_string() };
     match cmd {
@@ -206,8 +207,8 @@ fn run(cmd: Cmd, ctx: &Ctx, book: &gahshomar_core::EventBook, today: Day, store:
                 let today = clock::today();
                 let (prefs, _) = store.load_prefs();
                 let book = store.load_book(today, false);
-                let mut c = Ctx::new(&prefs);
-                c.lang = ctx.lang;
+                // The language as saved now, unless --lang chose one.
+                let c = Ctx::new(&prefs).with_lang(lang);
                 let out = render(&c, &book, today, style, format);
                 if out != last {
                     println!("{out}");
