@@ -208,3 +208,51 @@ jobs:
           name: garmin-all-models-${{ matrix.shard }}
           path: shots/
           if-no-files-found: ignore
+
+  store:
+    # What the Connect IQ Store upload needs: Gahshomar.iq signed with the
+    # permanent release key, the icon, descriptions and screenshots. Master
+    # pushes and manual runs only, so pull requests (and forks) never see the key.
+    name: Store package
+    needs: devices
+    if: ${{ !cancelled() && needs.devices.result != 'failure' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/master')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/garmin-sim
+      - name: Release key
+        id: key
+        env:
+          KEY: ${{ secrets.GARMIN_RELEASE_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::warning::GARMIN_RELEASE_KEY is not set, so there is no store package."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          umask 077
+          echo "$KEY" | base64 -d > /tmp/release.der
+          # Which key this is (its SHA-256), to compare with the copy kept offline.
+          echo "Release key SHA-256: $(sha256sum /tmp/release.der | cut -c1-64)"
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+      - name: Gahshomar.iq (every watch in the manifest)
+        if: steps.key.outputs.ok == 'true'
+        run: |
+          mkdir -p store
+          monkeyc -e -r -w -o store/Gahshomar.iq -f garmin/monkey.jungle -y /tmp/release.der
+          rm -f /tmp/release.der
+          ls -la store
+      - name: Screenshots
+        if: steps.key.outputs.ok == 'true'
+        run: |
+          python3 -m pip install -q pillow
+          xvfb-run -a -s "-screen 0 1600x1200x24" garmin/tools/ci-shots.sh /tmp/key.der shots fenix847mm venu3s
+          python3 garmin/tools/store-shots.py shots store/screenshots fenix847mm venu3s
+          cp garmin/store/icon.png garmin/store/description-*.txt store/
+      - uses: actions/upload-artifact@v4
+        if: steps.key.outputs.ok == 'true'
+        with:
+          name: garmin-store
+          path: store/
+          if-no-files-found: error
