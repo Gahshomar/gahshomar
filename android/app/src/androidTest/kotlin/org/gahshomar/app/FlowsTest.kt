@@ -22,6 +22,8 @@ import org.gahshomar.shared.Store
 import org.gahshomar.shared.clock
 import org.gahshomar.shared.defaultWeek
 import org.gahshomar.shared.mainCalendar
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,8 +38,8 @@ class FlowsTest {
     @get:Rule val rule = createEmptyComposeRule()
 
     private val lang = if (InstrumentationRegistry.getArguments().getString("lang") == "en") Lang.EN else Lang.FA
-    private val f = Fmt(lang, MonthNames.IRANIAN)
-    private val t = f.t
+    private var f = Fmt(lang, MonthNames.IRANIAN)
+    private val t get() = f.t
     private val device get() = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
 
     private fun beat(ms: Long = 1100) {
@@ -105,9 +107,90 @@ class FlowsTest {
         beat(800)
         tap(node(hasTestTag("save")), 1800)
 
-        // Settings, then back.
-        tap(node(hasTestTag("tour-Settings")), 2000)
-        device.pressBack()
-        beat()
+        settings(store)
+    }
+
+    private fun count(m: androidx.compose.ui.test.SemanticsMatcher) =
+        rule.onAllNodes(m, useUnmergedTree = true).fetchSemanticsNodes().size
+
+    private fun openSettings() = tap(node(hasTestTag("tour-Settings")), 1800)
+    private fun closeSettings() = tap(node(hasContentDescription(t.back)), 1800)
+    private fun choose(row: String, option: String) {
+        tap(node(hasText(row)), 1200)
+        tap(node(hasText(option)), 1200)
+    }
+
+    /** Every setting, changed on camera; each change is checked where it shows, then undone. */
+    private fun settings(store: Store) {
+        val yalda = if (lang == Lang.FA) "یلدا" else "Yalda"
+        tap(day("2026-12-21", CalendarKind.PERSIAN))
+
+        // Cultural occasions off: Yalda leaves the day, the list and the grid; then on again.
+        val before = count(hasText(yalda, substring = true))
+        assertTrue("Yalda is not on screen", before > 0)
+        openSettings()
+        tap(node(hasText(t.occasions)), 1500)
+        closeSettings()
+        beat(1200)
+        assertTrue("Yalda still shows with occasions off", count(hasText(yalda, substring = true)) < before)
+        openSettings()
+        tap(node(hasText(t.occasions)), 1500)
+        closeSettings()
+        assertEquals(before, count(hasText(yalda, substring = true)))
+
+        // Afghan month names: Azar becomes Qaws in the month title; then back to Iranian names.
+        val afghan = Fmt(lang, MonthNames.AFGHAN).monthName(CalendarKind.PERSIAN, 9)
+        val iranian = f.monthName(CalendarKind.PERSIAN, 9)
+        openSettings()
+        choose(t.monthNames, t.namesAfghan)
+        closeSettings()
+        beat(800)
+        assertTrue("No Afghan month name", count(hasText(afghan, substring = true)) > 0)
+        assertEquals(0, count(hasText(iranian, substring = true)))
+        openSettings()
+        choose(t.monthNames, t.namesIranian)
+        closeSettings()
+        assertTrue(count(hasText(iranian, substring = true)) > 0)
+
+        // Week start: the grid's first column changes; then back.
+        val week = store.prefs.week
+        val other = if (week == org.gahshomar.core.Weekday.SUNDAY) 0 else 2
+        openSettings()
+        choose(t.weekStart, t.weekDays[other])
+        closeSettings()
+        beat(1200)
+        assertTrue(store.prefs.week != week)
+        openSettings()
+        choose(t.weekStart, t.weekDays[listOf(org.gahshomar.core.Weekday.SATURDAY, org.gahshomar.core.Weekday.MONDAY, org.gahshomar.core.Weekday.SUNDAY).indexOf(week)])
+        closeSettings()
+        assertEquals(week, store.prefs.week)
+
+        // Language: the whole app switches; then back.
+        val otherLang = if (lang == Lang.FA) Lang.EN else Lang.FA
+        openSettings()
+        choose(t.language, if (otherLang == Lang.FA) "فارسی" else "English")
+        f = Fmt(otherLang, MonthNames.IRANIAN)
+        beat(800)
+        assertTrue("Settings did not switch language", count(hasText(t.settings)) > 0)
+        closeSettings()
+        beat(1500)
+        assertTrue(count(hasText(t.calendarTab)) + count(hasContentDescription(t.nextMonth)) > 0)
+        openSettings()
+        choose(t.language, if (lang == Lang.FA) "فارسی" else "English")
+        f = Fmt(lang, MonthNames.IRANIAN)
+        closeSettings()
+        assertTrue(count(hasContentDescription(t.nextMonth)) > 0)
+
+        // Dark theme follows the system: switched on the device, the app follows; then light.
+        device.executeShellCommand("cmd uimode night yes")
+        beat(3000)
+        device.executeShellCommand("cmd uimode night no")
+        beat(2000)
+
+        // Show the tour again from Settings.
+        openSettings()
+        tap(node(hasText(t.tourAgain)), 1800)
+        assertTrue(count(hasTestTag("tour-card")) > 0)
+        tap(node(hasText(t.tourSkip)))
     }
 }
