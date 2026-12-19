@@ -1,0 +1,24 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Gahshomar contributors"
+            }
+        ],
+        "Category": "Date and Time",
+        "Description": "Today's Persian date, the month and what is coming up",
+        "Description[fa]": "تاریخ شمسی امروز، ماه و رویدادهای پیش رو",
+        "Icon": "org.gahshomar.Gahshomar",
+        "Id": "org.gahshomar.gahshomar.applet",
+        "License": "MIT",
+        "Name": "Gahshomar",
+        "Name[fa]": "گاهشمار",
+        "Version": "6.0.0",
+        "Website": "https://gahshomar.org"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-Provides": [
+        "org.kde.plasma.date"
+    ]
+}

@@ -9,6 +9,11 @@ def S(k):
         im=Image.open(CAP+k+'.png').convert('RGB'); im.save(SH+k+'.webp','WEBP',quality=86,method=5); return im
     return Image.open(SH+k+'.webp').convert('RGB')
 P=S
+# Pictures that other listings read straight from the repository as PNG (Flathub metainfo): kept as
+# PNG next to the webp, unframed.
+for k in ['linux-desktop-en','linux-phone-fa']:
+    if os.path.exists(CAP+k+'.png'):
+        Image.open(CAP+k+'.png').save(SH+k+'.png',optimize=False); S(k)
 def SB(im,h=96):
     # room for the phone's status bar and camera above the web page
     out=Image.new('RGB',im.size,im.getpixel((4,4))); out.paste(im.crop((0,0,im.width,im.height-h)),(0,h)); return out

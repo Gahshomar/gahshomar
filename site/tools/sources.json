@@ -94,7 +94,7 @@
         "garmin/source",
         "garmin/resources"
       ],
-      "commit": "2255aae8c6b6ebe812cad9e2a195809517912f59",
+      "commit": "60d0bd199e39e052eb2d54c270ad9cd5e0bb848d",
       "shots": [
         "garmin-fa",
         "garmin-en",
@@ -152,6 +152,20 @@
         "omarchy-en",
         "xfce-fa",
         "xfce-en"
+      ]
+    },
+    "linux": {
+      "from": "linux.yml (gtk job) artifact website-shots; also read as PNG by the Flathub metainfo",
+      "workflow": "linux.yml",
+      "paths": [
+        "linux/gtk",
+        "linux/common",
+        "linux/data"
+      ],
+      "commit": null,
+      "shots": [
+        "linux-desktop-en",
+        "linux-phone-fa"
       ]
     }
   },

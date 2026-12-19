@@ -1,0 +1,12 @@
+{
+    "name": "kirigami-addons",
+    "buildsystem": "cmake-ninja",
+    "config-opts": ["-DBUILD_TESTING=OFF", "-DCMAKE_BUILD_TYPE=Release"],
+    "sources": [
+        {
+            "type": "archive",
+            "url": "https://download.kde.org/stable/kirigami-addons/kirigami-addons-1.16.2.tar.xz",
+            "sha256": "71e5c4dcadfb73547450bae0f8bfe3688832045aa7a84e5b9027fe9d810a9673"
+        }
+    ]
+}
