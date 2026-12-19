@@ -18,8 +18,8 @@ import json
 import os
 import re
 import subprocess
-
-import yaml
+import sys
+import tomllib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -92,6 +92,7 @@ def required(name, text, graph):
         need.update(_ws_files(graph[c][0]) if c in graph else [])
     need.update('.github/actions/' + a + '/**' for a in re.findall(r'uses:\s*\./\.github/actions/([\w.-]+)', text))
     need.update('.github/scripts/' + s for s in re.findall(r'\.github/scripts/([\w.-]+)', text))
+    need.update(re.findall(r'\bqa/[\w-]+\.py\b', text))
     return need
 
 
@@ -111,6 +112,7 @@ def missing():
             problems.append(f'qa/ci_paths.py names {name}, which does not exist')
             continue
         text = open(path, encoding='utf-8').read()
+        import yaml
         on = yaml.safe_load(text).get(True) or {}  # YAML reads the `on:` key as True
         need = required(name, text, graph)
         for event in ('push', 'pull_request'):
@@ -124,14 +126,92 @@ def missing():
                 if p.endswith(('.yml', '.yaml'))}
     for f in sorted(filtered - set(WORKFLOWS)):
         text = open(os.path.join(ROOT, '.github/workflows', f), encoding='utf-8').read()
+        import yaml
         on = yaml.safe_load(text).get(True) or {}
         if any(isinstance(on.get(e), dict) and 'paths' in on[e] for e in ('push', 'pull_request')):
             problems.append(f'.github/workflows/{f} filters by paths but is not in qa/ci_paths.py WORKFLOWS')
     return problems
 
 
+# ---- Is a pull request's Cargo change relevant to a workflow? ---------------------------
+# Path filters see only that Cargo.lock or the root Cargo.toml changed, not what changed in
+# them, so adding a crate (such as gahshomar-mcp) would run every app. `affected` answers
+# precisely: the workflow's slow jobs wait for it (`changes` job, `--affected`).
+
+def _git(*args):
+    return subprocess.run(['git', *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+
+
+def _show(rev, path):
+    try:
+        return _git('show', f'{rev}:{path}')
+    except subprocess.CalledProcessError:
+        return ''
+
+
+def _package_name(crate_dir, rev):
+    return tomllib.loads(_show(rev, crate_dir + '/Cargo.toml') or '[package]\nname=""')['package']['name']
+
+
+def _tree(rev, packages):
+    """What cargo builds for these packages at rev: every crate, version and enabled feature.
+    `cargo tree -p` resolves features for the selected packages only, as their build does, so
+    a crate added elsewhere in the workspace does not show up here."""
+    import shutil
+    import tempfile
+    tmp = tempfile.mkdtemp(prefix='ci-paths-')
+    try:
+        _git('worktree', 'add', '--detach', '-q', tmp, rev)
+        args = ['cargo', 'tree', '-q', '--locked', '-e', 'normal,build,dev', '--target', 'all',
+                '-f', '{p} {f}', '--prefix', 'none']
+        for p in packages:
+            args += ['-p', p]
+        out = subprocess.run(args, cwd=tmp, capture_output=True, text=True, check=True).stdout
+        return sorted(set(ln.replace(tmp, '.') for ln in out.splitlines()))
+    finally:
+        _git('worktree', 'remove', '--force', tmp)
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _without_members(text):
+    return re.sub(r'(?m)^\s*(default-)?members\s*=.*$', '', text)
+
+
+def affected(name, base, head='HEAD'):
+    """(True/False, why): whether the change base...head can affect workflow `name`."""
+    if name not in WORKFLOWS:
+        return True, f'{name} is not in the map'
+    changed = [f for f in _git('diff', '--name-only', f'{base}...{head}').split('\n') if f]
+    graph = crate_graph()
+    text = open(os.path.join(ROOT, '.github/workflows', name), encoding='utf-8').read()
+    need = required(name, text, graph)
+    cargo = {'Cargo.toml', 'Cargo.lock'}
+    for f in changed:
+        if f not in cargo and _covered(f, need):
+            return True, f'{f} changed'
+    if 'Cargo.toml' in changed:
+        if _without_members(_show(base, 'Cargo.toml')) != _without_members(_show(head, 'Cargo.toml')):
+            return True, 'Cargo.toml changed beyond the list of members'
+    if 'Cargo.lock' in changed:
+        crates = [c for c in _closure(WORKFLOWS[name]['crates'], graph) if graph.get(c, ('.',))[0] == '.']
+        roots = [r for r in (_package_name(c, head) for c in crates) if r]
+        try:
+            same = _tree(base, roots) == _tree(head, roots)
+        except subprocess.CalledProcessError as e:
+            return True, 'cargo tree failed, so running to be safe: ' + (e.stderr or '').strip()[-200:]
+        if not same:
+            return True, 'Cargo.lock changed what ' + ', '.join(sorted(roots)) + ' build with'
+    return False, 'only Cargo changes that none of its crates use'
+
+
 if __name__ == '__main__':
-    import sys
+    if sys.argv[1:2] == ['--affected']:
+        # python3 qa/ci_paths.py --affected WORKFLOW BASE [HEAD]: prints run=true|false for
+        # $GITHUB_OUTPUT, and why on stderr.
+        run, why = affected(sys.argv[2], *sys.argv[3:5])
+        print(f'run={str(run).lower()}')
+        print(f'{sys.argv[2]}: {"run" if run else "skip"} ({why})', file=sys.stderr)
+        sys.exit(0)
     out = missing()
     print('\n'.join(out) or 'every workflow runs when what it depends on changes')
     sys.exit(1 if out else 0)

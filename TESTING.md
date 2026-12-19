@@ -39,6 +39,11 @@ the v5 app runs none of these.
   is the dependency map (Rust crates from `cargo metadata`, local actions and scripts, and
   other cross-project files such as the Garmin message the phone apps send); the Decisions
   check fails when a filter would miss one. Add a new workflow or cross-project file there.
+- **Cargo changes are checked, not assumed:** a path filter sees only that `Cargo.lock` or
+  `Cargo.toml` changed. The iOS, Android and Windows workflows start with a `changes` job
+  (`qa/ci_paths.py --affected`) that compares what their crates build with (`cargo tree`,
+  versions and features) before and after; when a PR only adds a crate elsewhere, such as the
+  MCP server, their slow jobs are skipped.
 - **Heavy jobs wait for ready PRs:** the account gets 20 runners at once, only 5 of them Macs.
   On a draft pull request, `ios.yml` runs only `ui` and `android.yml` skips `videos`; the
   iOS `layout` and `watch` jobs and the Android videos run when the PR is marked ready for
