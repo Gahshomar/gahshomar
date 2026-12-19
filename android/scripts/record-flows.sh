@@ -126,8 +126,13 @@ if [ "$kind" != wear ]; then
     }
     for posture in ${3:-portrait}; do
       case $posture in
-        folded) fold_to CLOSED ;;
-        unfolded) fold_to OPENED ;;
+        # The state changes (apps get the folded posture), but a window-less emulator keeps its
+        # full screen: show the outer screen's size too, half of the open one (as the AVD's
+        # hw.displayRegion.0.1 says for the 7.6in Foldable: 884x2208 of 1768x2208).
+        folded) fold_to CLOSED
+          full=$(adb shell wm size | tr -d '\r' | grep -o 'Physical size: [0-9x]*' | cut -d' ' -f3)
+          adb shell wm size "$(( ${full%x*} / 2 ))x${full#*x}" ;;
+        unfolded) fold_to OPENED; adb shell wm size reset ;;
         landscape) adb shell settings put system user_rotation 1 ;;
         *) adb shell settings put system user_rotation 0 ;;
       esac
