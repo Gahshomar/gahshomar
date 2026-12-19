@@ -101,12 +101,13 @@ jobs:
             xcrun simctl shutdown "$SIM" || true
           done
           exit $status
-      - name: UI tests on the small iPhone (iPhone SE, 667 pt tall)
+      - name: UI tests on the small iPhone (iPhone SE, 667 pt tall, oldest iOS on the runner)
         if: matrix.suite == 'layout' && (success() || failure())
         env:
           TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots/iphone-se
         run: |
-          SIM=$(ios/scripts/simulator.sh small)
+          SIM=$(ios/scripts/simulator.sh small-oldest)
+          xcrun simctl list devices | grep "$SIM"
           ios/scripts/record.sh start "$SIM" ios/videos/iphone-se-ui-tests.mp4
           trap 'ios/scripts/record.sh stop' EXIT
           xcodebuild test-without-building -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
@@ -140,6 +141,18 @@ jobs:
           xcodebuild test-without-building -project ios/Gahshomar.xcodeproj -scheme GahshomarWatch \
             -destination "platform=watchOS Simulator,id=$W" -derivedDataPath ios/DerivedData \
             -resultBundlePath ios/TestResults.xcresult
+          ios/scripts/record.sh stop
+          xcrun simctl shutdown "$W" || true
+      - name: Apple Watch UI test on the smallest watch (40 mm)
+        if: matrix.suite == 'watch' && (success() || failure())
+        run: |
+          W=$(ios/scripts/simulator.sh watch-small)
+          xcrun simctl list devices | grep "$W"
+          ios/scripts/record.sh start "$W" ios/videos/watch-40mm-ui-tests.mp4
+          trap 'ios/scripts/record.sh stop' EXIT
+          xcodebuild test-without-building -project ios/Gahshomar.xcodeproj -scheme GahshomarWatch \
+            -destination "platform=watchOS Simulator,id=$W" -derivedDataPath ios/DerivedData \
+            -resultBundlePath ios/WatchSmallResults.xcresult
       - name: Upload videos
         if: always()
         uses: actions/upload-artifact@v4

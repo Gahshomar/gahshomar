@@ -183,7 +183,13 @@ struct MonthGridView: View {
                 withAnimation { towardsStart ? model.nextMonth() : model.previousMonth() }
             }
         )
-        .tourTip(.grid, tour, model.t)
+        // The tip hangs from a thin strip under the grid rather than from the whole grid: anchored
+        // to the grid itself, iOS 18 on a 667-point iPhone finds no room for the popover and never
+        // shows it, and the tour stops there. Below the grid it also leaves the grid in view.
+        // TipKit's popover on iOS 18.5 does not show on this strip either, so it is a plain popover.
+        .overlay(alignment: .bottom) {
+            Color.clear.frame(height: 1).frame(maxWidth: .infinity).tourTip(.grid, tour, model.t, plain: true)
+        }
     }
 }
 

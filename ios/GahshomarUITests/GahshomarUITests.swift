@@ -312,7 +312,7 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertTrue(summary.label.hasPrefix("3 events, 60 dates"))
         tap("exportEvent-demo-sara")
         let updated = expectation(for: NSPredicate(format: "label BEGINSWITH '2 events, 40 dates'"), evaluatedWith: summary)
-        wait(for: [updated], timeout: 3)
+        wait(for: [updated], timeout: 10) // slow runners take ~2 s per query
         XCTAssertTrue(el("shareIcs").isEnabled)
     }
 
