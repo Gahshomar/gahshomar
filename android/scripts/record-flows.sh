@@ -82,7 +82,20 @@ record() {
     vf="$vf,ass=$out/parts/captions.ass"
   fi
   ffmpeg -loglevel error -y -f concat -safe 0 -i "$out/parts/list.txt" -ss "$skip" -c:v libx264 -preset veryfast -crf 26 -pix_fmt yuv420p -vf "$vf" -movflags +faststart "$out/$name.mp4"
+  # The captions must really be on the picture: the middle of the second caption, drawn with
+  # and without them, must differ (it once shipped without any). That frame is kept for review.
+  local cap_ok=0
+  if [ -s "$out/parts/captions.ass" ]; then
+    local mid
+    mid=$(awk -F, '/^Dialogue:/ { n++; if (n == 2) { split($2, a, ":"); s0 = a[1] * 3600 + a[2] * 60 + a[3]; split($3, b, ":"); s1 = b[1] * 3600 + b[2] * 60 + b[3]; printf "%.2f", (s0 + s1) / 2; exit } }' "$out/parts/captions.ass")
+    if [ -n "$mid" ]; then
+      ffmpeg -loglevel error -y -f concat -safe 0 -i "$out/parts/list.txt" -ss "$mid" -frames:v 1 -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" "$out/parts/plain.png"
+      ffmpeg -loglevel error -y -f concat -safe 0 -i "$out/parts/list.txt" -ss "$mid" -frames:v 1 -vf "$vf" "$out/$name-caption.png"
+      cmp -s "$out/parts/plain.png" "$out/$name-caption.png" || cap_ok=1
+    fi
+  fi
   rm -rf "$out/parts"
+  [ "$cap_ok" = 1 ] || { echo "NO CAPTIONS on $name.mp4 (the test logged no steps, or they were not drawn)" | tee -a "$out/$name.txt"; return 1; }
   grep -q "^OK (1 test)" "$out/$name.txt"
 }
 

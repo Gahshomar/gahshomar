@@ -38,6 +38,9 @@ class WidgetFlowsTest {
 
     private fun beat(ms: Long = 1500) = Thread.sleep(ms)
 
+    /** Each step is written on the video as a caption (scripts/record-flows.sh). */
+    private fun step(caption: String) = android.util.Log.i("GahshomarFlow", "step: $caption")
+
     private fun click(text: String, ms: Long = 1800) {
         val o = device.wait(Until.findObject(By.text(text)), 8_000)
         assertNotNull("No \"$text\" on screen", o)
@@ -63,25 +66,31 @@ class WidgetFlowsTest {
         android.util.Log.i("GahshomarFlow", "start")
         ActivityScenario.launch(MainActivity::class.java)
         beat(2000)
+        step("Add the month widget")
         pin(MonthWidgetReceiver::class.java)
+        step("Add the Today widget")
         pin(TodayWidgetReceiver::class.java)
         device.pressHome()
         beat(3000)
 
         // The month widget: next month, the 12 months, pick one, Gregorian, back to Today.
+        step("Month widget: next month x2")
         click("›")
         click("›")
         val title = f.monthTitle(monthOf(CalendarKind.PERSIAN, today()))
         val head = device.wait(Until.findObject(By.textContains("▾")), 8_000)
         assertNotNull("No month title on the widget ($title)", head)
+        step("Tap the title: the 12 months; pick Farvardin")
         head.click()
         beat(2000)
         click(f.monthName(CalendarKind.PERSIAN, 1))
+        step("Switch to Gregorian and back, then Today")
         click(f.calName(CalendarKind.GREGORIAN), 2200)
         click(f.calName(CalendarKind.PERSIAN))
         click(f.t.today, 2500)
 
         // The Quick Settings tile: added, then seen in the opened shade.
+        step("Quick Settings tile: today's Persian date")
         device.executeShellCommand("cmd statusbar add-tile " + ComponentName(ctx, TodayTileService::class.java).flattenToString())
         beat(1500)
         device.executeShellCommand("cmd statusbar expand-settings")
