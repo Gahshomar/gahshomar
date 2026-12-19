@@ -92,8 +92,9 @@ def find_band(rgb):
                 base = int(np.median(row))
                 if base > DARK:
                     break
-            # band rows are mostly the band's flat colour; caption text may cover up to ~70% of a row
-            if (np.abs(row - base) <= 10).mean() < 0.3:
+            # band rows are mostly the band's flat colour; a long caption fitted to the width
+            # covers up to ~80% of its densest rows (bold Latin text at 94% of the width)
+            if (np.abs(row - base) <= 10).mean() < 0.15:
                 miss += 1
                 if miss >= 3:
                     n -= miss - 1
