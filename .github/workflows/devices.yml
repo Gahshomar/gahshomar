@@ -11,7 +11,7 @@ on:
     paths: ['android/**', 'ios/**', 'core/**', 'ffi/**', 'Cargo.lock', '.github/workflows/devices.yml', '.github/scripts/**']
   pull_request:
     types: [opened, synchronize, reopened, labeled]
-    paths: ['.github/workflows/devices.yml', '.github/scripts/**', 'android/scripts/record-flows.sh']
+    paths: ['.github/workflows/devices.yml', '.github/scripts/**', 'android/scripts/record-flows.sh', 'ios/scripts/**']
   schedule:
     - cron: '17 3 * * 1'
   workflow_dispatch:
@@ -175,6 +175,8 @@ jobs:
           (cd ios && xcodegen generate)
           xcodebuild build-for-testing -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
             -destination "generic/platform=iOS Simulator" -derivedDataPath ios/DerivedData -quiet ARCHS=arm64
+          xcodebuild build-for-testing -project ios/Gahshomar.xcodeproj -scheme GahshomarWatch \
+            -destination "generic/platform=watchOS Simulator" -derivedDataPath ios/DerivedData -quiet ARCHS=arm64
           tar -C ios/DerivedData/Build -czf products.tgz Products
       - uses: actions/upload-artifact@v4
         with: { name: device-ios-products, path: products.tgz, retention-days: 3 }
@@ -195,6 +197,10 @@ jobs:
           - { name: ipad-mini-newest-ios, model: 'iPad mini', runtime: newest }
           - { name: ipad-air-11-oldest-ios, model: 'iPad Air 11,iPad Air', runtime: oldest }
           - { name: ipad-pro-13-newest-ios, model: 'iPad Pro 13,iPad Pro', runtime: newest }
+          # Apple Watch: smallest, standard and Ultra.
+          - { name: watch-se-oldest-watchos, model: 'Apple Watch SE', runtime: oldest, platform: watchOS }
+          - { name: watch-series-46mm-newest-watchos, model: '46mm,45mm', runtime: newest, platform: watchOS }
+          - { name: watch-ultra-newest-watchos, model: 'Ultra', runtime: newest, platform: watchOS }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -202,22 +208,26 @@ jobs:
       - name: Simulator
         run: |
           mkdir -p ios/DerivedData/Build && tar -C ios/DerivedData/Build -xzf products.tgz
-          SIM=$(.github/scripts/ios-simulator.py "${{ matrix.model }}" ${{ matrix.runtime }})
+          SIM=$(.github/scripts/ios-simulator.py "${{ matrix.model }}" ${{ matrix.runtime }} ${{ matrix.platform || 'iOS' }})
           echo "SIM=$SIM" >> "$GITHUB_ENV"
           xcrun simctl boot "$SIM" || true
           xcrun simctl bootstatus "$SIM" -b > /dev/null
           xcrun simctl status_bar "$SIM" override --time "9:41" --batteryState charged --batteryLevel 100 || true
+      - name: Watch pages (screenshots)
+        if: matrix.platform == 'watchOS'
+        run: |
+          xcrun simctl install "$SIM" ios/DerivedData/Build/Products/Debug-watchsimulator/GahshomarWatch.app
+          ios/scripts/watch-pages.sh "$SIM" out/screenshots
       - name: UI tests on this device (recorded)
         env:
           TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/out/screenshots
         run: |
           mkdir -p out
-          xcrun simctl io "$SIM" recordVideo --codec=h264 --force out/ui-tests.mp4 > /dev/null 2>&1 &
-          rec=$!
-          trap 'kill -INT $rec; wait $rec || true' EXIT
-          sleep 2
-          xcodebuild test-without-building -xctestrun "$(ls ios/DerivedData/Build/Products/*.xctestrun | head -1)" \
-            -destination "platform=iOS Simulator,id=$SIM" -resultBundlePath out/results.xcresult
+          ios/scripts/record.sh start "$SIM" out/ui-tests.mp4
+          trap 'ios/scripts/record.sh stop' EXIT
+          scheme=${{ matrix.platform == 'watchOS' && 'GahshomarWatch' || 'Gahshomar' }}
+          xcodebuild test-without-building -xctestrun "$(ls ios/DerivedData/Build/Products/${scheme}_*.xctestrun | head -1)" \
+            -destination "id=$SIM" -resultBundlePath out/results.xcresult
       - name: Contact sheets
         if: always()
         run: |
