@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { SIDE } from './storage';
 
 /** Phones and narrow windows: one column, with Calendar and Pinned as two views. */
-export const NARROW = '(max-width: 719px)';
+export const NARROW = '(max-width: 759px)';
 
 export function useNarrow(): boolean {
   const [n, setN] = useState(() => matchMedia(NARROW).matches);
@@ -16,8 +16,8 @@ export function useNarrow(): boolean {
   return n;
 }
 
-/** The widest the side column may be in a window this wide (the month needs room too). */
-export const sideMax = () => Math.max(SIDE.min, Math.min(SIDE.max, window.innerWidth - 420));
+/** The month column keeps at least 460px. The widest the side column may be in a window this wide (the month needs room too). */
+export const sideMax = () => Math.max(SIDE.min, Math.min(SIDE.max, window.innerWidth - 460));
 
 /**
  * The line between the month and the side column. Drag it (mouse, pen or touch), or focus it and use

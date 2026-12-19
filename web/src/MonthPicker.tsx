@@ -114,8 +114,9 @@ export function MonthPicker({ view, sel, grid: mg, setCal, setView, select, narr
           <span className="sp" />
           <button className="ib rb" aria-label="Previous month" onClick={() => stepMonth(-1)}><IPrev /></button>
           <button className="ib rb" aria-label="Next month" onClick={() => stepMonth(1)}><INext /></button>
+          {/* Today stays with the month and the arrows, so the row wraps the same way in both languages */}
+          {!narrow && <button className="pill" id="todayBtn" onClick={() => select(today)}>{t.today}</button>}
         </div>
-        {!narrow && <button className="pill" id="todayBtn" onClick={() => select(today)}>{t.today}</button>}
       </div>
       <div
         id="grid" ref={grid} role="grid"
