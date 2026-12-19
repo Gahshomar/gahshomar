@@ -47,6 +47,11 @@ Before adding a test, check that it checks something new, at the cheapest level 
    layout or touch, call `logicOnly(info)` so it runs on the desktop only.
 4. **How it looks:** `web/e2e/visual.spec.ts` (screenshot comparisons against baselines
    rendered on GitHub's runner; they also feed the visual review before each release).
+   Every width from 320 to 1600 px is checked by `web/e2e/fit.spec.ts`.
+   **How it moves:** `web/e2e/flows.spec.ts` records a video of every main flow on a phone,
+   a tablet and a desktop in both languages (`npm run videos`, CI artifact `videos`). A new
+   flow gets a step there (a caption plus a check that the step worked); its pauses are on
+   purpose, so people can follow the video.
 5. **Compatibility with other calendar apps:** a fixture in `core/examples/ics_fixtures.rs`,
    checked by `core/tests/ics/`.
 

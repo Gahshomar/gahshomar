@@ -4,3 +4,4 @@ test-results/
 playwright-report/
 visual-review/
 *.tsbuildinfo
+videos/
