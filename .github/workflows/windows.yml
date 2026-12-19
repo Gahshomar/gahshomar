@@ -42,7 +42,8 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            python3 qa/ci_paths.py --affected windows.yml "$BASE" HEAD >> "$GITHUB_OUTPUT"
+            # On any error, run everything: a broken check must never skip tests.
+            python3 qa/ci_paths.py --affected windows.yml "$BASE" HEAD >> "$GITHUB_OUTPUT" || echo run=true >> "$GITHUB_OUTPUT"
           else
             echo run=true >> "$GITHUB_OUTPUT"
           fi

@@ -41,7 +41,7 @@ the v5 app runs none of these.
   check fails when a filter would miss one. Add a new workflow or cross-project file there.
 - **Run it locally first:** `qa/local-ci.sh` runs, before you push, the Linux-runnable checks
   of every workflow your commit affects (same map, same commands) and lists what only CI can
-  run. Required before every push (qa/review.md, step 0).
+  run. Required before every push (qa/review.md, section 1).
 - **Cargo changes are checked, not assumed:** a path filter sees only that `Cargo.lock` or
   `Cargo.toml` changed. The iOS, Android and Windows workflows start with a `changes` job
   (`qa/ci_paths.py --affected`) that compares what their crates build with (`cargo tree`,

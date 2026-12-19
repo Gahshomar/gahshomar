@@ -150,6 +150,10 @@ runs site.yml && cionly "Website pictures" "uses other workflows' artifacts"
 [ -f .github/workflows/mac.yml ] && cionly "Mac app" "macOS (if your change touches ios/)"
 
 echo
-echo "== Summary (logs in $OUT)"
+echo "== Summary of $(git rev-parse --short HEAD) vs $BASE (logs in $OUT)"
 printf '%s\n' "${RESULTS[@]}"
+if printf '%s\n' "${RESULTS[@]}" | grep -q '^SKIPPED'; then
+  echo
+  echo "Some affected checks were SKIPPED for missing tools: CI is the first to run them. Install the tools to check them here."
+fi
 exit $FAILED
