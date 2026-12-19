@@ -2,10 +2,10 @@
 # secrets exist, submits it. winget picks the Store app up by itself (`winget install` with the
 # msstore source), so nothing else is published here.
 #
+# The package identity (Gahshomar Persian Calendar, Store ID 9NMPDST1BNHD) is in
+# windows/Gahshomar/Package.appxmanifest.
+#
 # Needs (Settings, Secrets and variables, Actions):
-#   variables STORE_IDENTITY_NAME, STORE_PUBLISHER, STORE_PUBLISHER_DISPLAY_NAME, STORE_PRODUCT_ID
-#     (Partner Center, the app, Product identity: Package/Identity/Name, Package/Identity/Publisher,
-#     Package/Properties/PublisherDisplayName, Store ID)
 #   secrets PARTNER_CENTER_TENANT_ID, PARTNER_CENTER_SELLER_ID, PARTNER_CENTER_CLIENT_ID,
 #     PARTNER_CENTER_CLIENT_SECRET (a Microsoft Entra app added under Partner Center, Account
 #     settings, User management, Microsoft Entra applications, role Manager)
@@ -45,11 +45,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: windows/global.json
-      - name: Version and Store identity
-        env:
-          NAME: ${{ vars.STORE_IDENTITY_NAME }}
-          PUBLISHER: ${{ vars.STORE_PUBLISHER }}
-          DISPLAY: ${{ vars.STORE_PUBLISHER_DISPLAY_NAME }}
+      - name: Version
         run: |
           # The Store wants Major.Minor.Build.0.
           case "$GITHUB_REF" in
@@ -57,7 +53,7 @@ jobs:
             *) v="6.0.$GITHUB_RUN_NUMBER" ;;
           esac
           echo "VERSION=$v.0" >> "$GITHUB_ENV"
-          windows/scripts/store-identity.sh windows/Gahshomar/Package.appxmanifest "$v.0" "$NAME" "$PUBLISHER" "$DISPLAY"
+          windows/scripts/store-version.sh windows/Gahshomar/Package.appxmanifest "$v.0"
       - name: Build the core (x64, ARM64) and the C# bindings
         run: windows/scripts/build-core.sh release win-x64 win-arm64
       - name: Build the packages and the bundle
@@ -82,16 +78,17 @@ jobs:
             windows/store/*.msixbundle
             windows/store/*.msixupload
       - name: Install the Store CLI
-        if: (startsWith(github.ref, 'refs/tags/windows-v') || inputs.submit) && vars.STORE_PRODUCT_ID != ''
+        if: (startsWith(github.ref, 'refs/tags/windows-v') || inputs.submit)
         uses: microsoft/microsoft-store-apppublisher@v1.1
       - name: Submit to the Store
-        if: (startsWith(github.ref, 'refs/tags/windows-v') || inputs.submit) && vars.STORE_PRODUCT_ID != ''
+        if: (startsWith(github.ref, 'refs/tags/windows-v') || inputs.submit)
         env:
           TENANT: ${{ secrets.PARTNER_CENTER_TENANT_ID }}
           SELLER: ${{ secrets.PARTNER_CENTER_SELLER_ID }}
           CLIENT: ${{ secrets.PARTNER_CENTER_CLIENT_ID }}
           SECRET: ${{ secrets.PARTNER_CENTER_CLIENT_SECRET }}
-          PRODUCT: ${{ vars.STORE_PRODUCT_ID }}
+          PRODUCT: 9NMPDST1BNHD
         run: |
+          if [ -z "$TENANT" ]; then echo "No Partner Center secrets yet: the bundle is in the windows-store artifact."; exit 0; fi
           msstore reconfigure --tenantId "$TENANT" --sellerId "$SELLER" --clientId "$CLIENT" --clientSecret "$SECRET"
           msstore publish windows/Gahshomar -i "windows/store/Gahshomar_${VERSION}.msixupload" -id "$PRODUCT" -v

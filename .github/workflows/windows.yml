@@ -65,7 +65,7 @@ jobs:
       - name: Test signing certificate (throwaway, made for this run)
         shell: pwsh
         run: |
-          $cert = New-SelfSignedCertificate -Type Custom -Subject "CN=Gahshomar" -KeyUsage DigitalSignature `
+          $cert = New-SelfSignedCertificate -Type Custom -Subject "CN=5DF3D09D-1E14-498B-A761-68794FB38FDC" -KeyUsage DigitalSignature `
             -FriendlyName "Gahshomar CI" -CertStoreLocation Cert:\CurrentUser\My `
             -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
           $pw = ConvertTo-SecureString -String "ci" -Force -AsPlainText
@@ -88,7 +88,7 @@ jobs:
         shell: pwsh
         run: |
           Get-ChildItem windows/AppPackages -Recurse -Filter *.msix | Select-Object -First 1 | ForEach-Object { Add-AppxPackage -Path $_.FullName }
-          $pkg = Get-AppxPackage -Name Gahshomar
+          $pkg = Get-AppxPackage -Name Gahshomar.GahshomarPersianCalendar
           "GAHSHOMAR_AUMID=$($pkg.PackageFamilyName)!App" | Out-File -Append $env:GITHUB_ENV
           try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "resolution: $_" }
           Add-Type -AssemblyName System.Windows.Forms
@@ -111,7 +111,7 @@ jobs:
       - name: Crash log
         if: failure()
         shell: pwsh
-        run: Get-ChildItem "$env:LOCALAPPDATA\Packages\Gahshomar_*\LocalState\crash.log" -ErrorAction SilentlyContinue | Get-Content
+        run: Get-ChildItem "$env:LOCALAPPDATA\Packages\Gahshomar.GahshomarPersianCalendar_*\LocalState\crash.log" -ErrorAction SilentlyContinue | Get-Content
       - uses: actions/upload-artifact@v4
         if: success() || failure()
         with:
