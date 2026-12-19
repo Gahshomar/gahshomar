@@ -72,7 +72,7 @@ jobs:
           - { name: small-phone-android8, kind: device, api: 26, image: '26', target: google_apis, profile: small_phone, postures: portrait }
           - { name: medium-phone-android11, kind: device, api: 30, image: '30', target: google_apis, profile: medium_phone, postures: portrait }
           - { name: large-phone-android16, kind: device, api: 36, image: '36', target: google_apis, profile: pixel_9_pro_xl, postures: portrait }
-          - { name: foldable-android16, kind: device, api: 36, image: '36', target: google_apis, profile: pixel_9_pro_fold, postures: folded unfolded }
+          - { name: foldable-android16, kind: device, api: 36, image: '36', target: google_apis, profile: '7.6in Foldable', postures: folded unfolded }
           - { name: tablet-android16, kind: device, api: 36, image: '36', target: google_apis, profile: pixel_tablet, postures: landscape portrait }
           - { name: small-tablet-android14, kind: device, api: 34, image: '34', target: google_apis, profile: medium_tablet, postures: portrait landscape }
           # Watches (the Wear OS app). Oldest supported is Wear OS 3 (API 30), whose emulator has no
