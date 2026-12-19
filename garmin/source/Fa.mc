@@ -41,9 +41,13 @@ module Fa {
     //! Code points of `s` with Persian letters replaced by their joined glyphs, in logical order.
     function shape(s as String) as Array<Number> {
         var chars = s.toCharArray();
-        var cs = new Array<Number>[chars.size()];
+        var cs = [] as Array<Number>;
         for (var i = 0; i < chars.size(); i++) {
-            cs[i] = _normalize(chars[i].toNumber());
+            var c = _normalize(chars[i].toNumber());
+            // Tatweel and harakat: the fonts draw no marks; the letters around them still join.
+            if (c != 0x0640 && !(c >= 0x064B && c <= 0x065F) && c != 0x0670) {
+                cs.add(c);
+            }
         }
         var out = [] as Array<Number>;
         var prev = -1; // FORMS index of the previous letter, -1 if none or broken
@@ -117,6 +121,12 @@ module Fa {
         }
         if (g >= 0xE000 && g < 0xF900) {
             return 1;
+        }
+        if (g >= 0x0590 && g <= 0x08FF) {
+            return 1; // Hebrew and Arabic letters without a glyph of ours
+        }
+        if (g >= 0x2000 && g <= 0x206F) {
+            return -1; // general punctuation: "…", dashes, quotes
         }
         if ((g >= 0x30 && g <= 0x39) || (g >= 0x41 && g <= 0x5A) || (g >= 0x61 && g <= 0x7A) || g >= 0xC0) {
             return 0;

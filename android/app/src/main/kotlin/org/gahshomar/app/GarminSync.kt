@@ -22,15 +22,20 @@ object GarminSync {
 
     private var ciq: ConnectIQ? = null
     private var ready = false
+    private var initializing = false
     private var pending: Map<String, Any>? = null
+
+    /** The watch keeps at most this many events, titles cut to [MAX_TITLE] (garmin/source/Store.mc). */
+    const val MAX_EVENTS = 200
+    const val MAX_TITLE = 60
 
     /** The message the watch reads (garmin/source/Store.mc). */
     fun message(events: List<YearlyEvent>, prefs: Prefs): Map<String, Any> = mapOf(
         "lang" to if (prefs.lang == Lang.FA) "fa" else "en",
         "afghan" to (prefs.names == MonthNames.AFGHAN),
         "occ" to prefs.occasions,
-        "events" to events.map { e ->
-            val title = if (prefs.lang != Lang.FA && e.titleEn != null) e.titleEn!! else e.title
+        "events" to events.take(MAX_EVENTS).map { e ->
+            val title = (if (prefs.lang != Lang.FA && e.titleEn != null) e.titleEn!! else e.title).take(MAX_TITLE)
             buildMap<String, Any> {
                 put("t", title)
                 put("c", if (e.calendar == CalendarKind.GREGORIAN) 1 else 0)
@@ -51,8 +56,12 @@ object GarminSync {
                 return
             }
             pending = msg
+            // Started once: later sends while it starts only replace the pending message.
+            if (initializing) return
+            initializing = true
             c.initialize(context.applicationContext, false, object : ConnectIQ.ConnectIQListener {
                 override fun onSdkReady() {
+                    initializing = false
                     ready = true
                     pending?.let { m -> runCatching { deliver(c, m) } }
                     pending = null
@@ -60,6 +69,9 @@ object GarminSync {
 
                 override fun onInitializeError(status: ConnectIQ.IQSdkErrorStatus) {
                     // No Garmin Connect on this phone (or too old): nothing to send to.
+                    initializing = false
+                    ready = false
+                    pending = null
                     ciq = null
                 }
 

@@ -74,6 +74,12 @@ module Tests {
         Store.set("occ", false);
         ok = eq(logger, "occasions off", Store.between(from, from + 30).size(), 0) && ok;
         Store.set("occ", true);
+        // A choice made on the watch outlasts the phone's next message.
+        Store.set("occSet", false);
+        Store.receive({"occ" => true});
+        ok = eq(logger, "watch choice kept", Store.occasions(), false) && ok;
+        Store.set("occSet", null);
+        ok = eq(logger, "back to phone", Store.occasions(), true) && ok;
         return ok;
     }
 
@@ -149,6 +155,8 @@ module Tests {
         v = codes(Fa.visual("(ب)"));
         ok = eq(logger, "mirror", v, [0x28, form(0x0628, 0), 0x29]) && ok;
         ok = eq(logger, "fa digits", Fa.digits(1405), "۱۴۰۵") && ok;
+        // A tashdid is dropped and the letters around it still join: "بّد" = "بد".
+        ok = eq(logger, "harakat", codes(Fa.visual("بّد")), codes(Fa.visual("بد"))) && ok;
         return ok;
     }
 }

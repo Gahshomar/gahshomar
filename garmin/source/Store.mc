@@ -45,12 +45,15 @@ module Store {
         return lang().equals("fa");
     }
 
+    //! A choice made on the watch ("afghanSet", "occSet") wins over the phone's.
     function afghan() as Boolean {
-        return _get("afghan") == true;
+        var own = _get("afghanSet");
+        return own instanceof Boolean ? own : _get("afghan") == true;
     }
 
     function occasions() as Boolean {
-        return _get("occ") != false;
+        var own = _get("occSet");
+        return own instanceof Boolean ? own : _get("occ") != false;
     }
 
     //! The month grid's calendar: Persian unless the user switched it.
@@ -59,8 +62,16 @@ module Store {
     }
 
     function set(key as String, value as PropertyValueType) as Void {
-        Storage.setValue(key, value);
+        if (value == null) {
+            Storage.deleteValue(key);
+        } else {
+            Storage.setValue(key, value);
+        }
     }
+
+    // Storage values and glance memory are small: the phone's list is capped.
+    const MAX_EVENTS = 200;
+    const MAX_TITLE = 60;
 
     //! Keeps what the phone sent. Returns false when the message is not ours.
     function receive(data as Object?) as Boolean {
@@ -70,13 +81,21 @@ module Store {
         var evs = data.get("events");
         if (evs instanceof Array) {
             var keep = [] as Array<Dictionary>;
-            for (var i = 0; i < evs.size(); i++) {
+            for (var i = 0; i < evs.size() && keep.size() < MAX_EVENTS; i++) {
                 var e = evs[i];
                 if (e instanceof Dictionary && e.get("t") instanceof String && e.get("m") instanceof Number && e.get("d") instanceof Number) {
-                    keep.add({"t" => e.get("t"), "c" => e.get("c") == 1 ? 1 : 0, "m" => e.get("m"), "d" => e.get("d"), "y" => e.get("y") instanceof Number ? e.get("y") : null});
+                    var t = e.get("t") as String;
+                    if (t.length() > MAX_TITLE) {
+                        t = t.substring(0, MAX_TITLE);
+                    }
+                    keep.add({"t" => t, "c" => e.get("c") == 1 ? 1 : 0, "m" => e.get("m"), "d" => e.get("d"), "y" => e.get("y") instanceof Number ? e.get("y") : null});
                 }
             }
-            Storage.setValue("events", keep as Array<PropertyValueType>);
+            try {
+                Storage.setValue("events", keep as Array<PropertyValueType>);
+            } catch (ex) {
+                // Too big for the watch: keep the previous list.
+            }
         }
         var l = data.get("lang");
         if (l instanceof String) {

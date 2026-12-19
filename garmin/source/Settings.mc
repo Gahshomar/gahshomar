@@ -42,10 +42,10 @@ module Settings {
                 Store.set("monthCal", Store.monthCalendar() == Cal.PERSIAN ? Cal.GREGORIAN : Cal.PERSIAN);
                 break;
             case :occasions:
-                Store.set("occ", !Store.occasions());
+                Store.set("occSet", !Store.occasions());
                 break;
             case :afghan:
-                Store.set("afghan", !Store.afghan());
+                Store.set("afghanSet", !Store.afghan());
                 break;
             case :language: {
                 // Same as phone -> Persian -> English -> Same as phone

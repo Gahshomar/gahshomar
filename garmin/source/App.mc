@@ -17,8 +17,9 @@ class GahshomarApp extends Application.AppBase {
     }
 
     function onStart(state as Dictionary?) as Void {
-        if (Communications has :registerForPhoneAppMessages) {
-            Communications.registerForPhoneAppMessages(method(:onPhone));
+        if (Background has :registerForPhoneAppMessageEvent) {
+            // Phone messages that arrive while the app is closed go to Refresh.
+            Background.registerForPhoneAppMessageEvent();
         }
         if (Background has :registerForTemporalEvent) {
             // Keeps the complication right across midnight.
@@ -47,6 +48,10 @@ class GahshomarApp extends Application.AppBase {
 
     (:typecheck([disableBackgroundCheck, disableGlanceCheck]))
     function getInitialView() as [WatchUi.Views] or [WatchUi.Views, WatchUi.InputDelegates] {
+        // While the app is open (not in the background process, which has no Txt).
+        if (Communications has :registerForPhoneAppMessages) {
+            Communications.registerForPhoneAppMessages(method(:onPhone));
+        }
         var v = new MainView();
         return [v, new MainDelegate(v)];
     }
@@ -83,6 +88,12 @@ class Refresh extends System.ServiceDelegate {
     }
 
     function onTemporalEvent() as Void {
+        Publish.persianDate();
+        Background.exit(null);
+    }
+
+    function onPhoneAppMessage(msg as Communications.PhoneAppMessage) as Void {
+        Store.receive(msg.data);
         Publish.persianDate();
         Background.exit(null);
     }
