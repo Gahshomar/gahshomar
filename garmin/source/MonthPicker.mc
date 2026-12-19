@@ -35,7 +35,7 @@ class MonthPicker extends WatchUi.View {
         var hS = Txt.height(dc, Txt.S);
         var cellH = hS * 2 + hS / 3;
         var gap = w / 60 + 2;
-        var gridW = w * 76 / 100;
+        var gridW = w * (Sub.header() == null ? 76 : 90) / 100;
         var cellW = (gridW - gap * 2) / 3;
         // With a sub-window (Instinct) the year sits beside it.
         var head = Sub.header();
@@ -46,6 +46,14 @@ class MonthPicker extends WatchUi.View {
             // Lower cells where the grid would run off the round screen.
             cellH = hS + hS * 2 / 3;
             gap = 2 + w / 120;
+            total = yearH + 4 * cellH + 3 * gap + gap * 2 + cellH;
+        }
+        if (total > avail) {
+            // Instinct: five rows in what is left below the sub-window.
+            cellH = (avail - yearH - 5 * gap) / 5;
+            if (cellH < hS) {
+                cellH = hS;
+            }
             total = yearH + 4 * cellH + 3 * gap + gap * 2 + cellH;
         }
         var y = Sub.center(h, total);

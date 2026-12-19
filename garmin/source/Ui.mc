@@ -66,13 +66,13 @@ module Sub {
     //! Centre of the free space left of the sub-window, for a screen's title: [x, y], or null.
     function header() as Array<Number>? {
         var b = box();
-        return b == null ? null : [b[0] / 2 + 6, b[1] + b[3] / 2] as Array<Number>;
+        return b == null ? null : [b[0] / 2, b[1] + b[3] / 2] as Array<Number>;
     }
 
     //! Width available for a title left of the sub-window.
     function headerWidth() as Number {
         var b = box();
-        return b == null ? 0 : b[0] - 12;
+        return b == null ? 0 : b[0] - 16;
     }
 
     //! Where content may start from the top.

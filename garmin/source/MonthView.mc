@@ -84,11 +84,11 @@ class MonthView extends WatchUi.View {
         var rows = (lead + len + 6) / 7;
         var hT = Txt.height(dc, Txt.L);
         var hS = Txt.height(dc, Txt.S);
-        var gridW = w * 68 / 100;
-        var cellW = gridW / 7;
         // With a sub-window (Instinct) the title sits beside it, the grid fills
         // the space below and the calendar switch stays on the Menu button.
         var head = Sub.header();
+        var gridW = w * (head == null ? 68 : 92) / 100;
+        var cellW = gridW / 7;
         var titleH = head == null ? hT : 0;
         var switchH = head == null ? hS * 2 : 0;
         // Day numbers in the medium size when two digits fit a cell and the
@@ -104,8 +104,13 @@ class MonthView extends WatchUi.View {
             total = titleH + hS + rows * cellH + switchH;
         }
         if (total > avail) {
-            cellH = Txt.height(dc, day);
-            total = titleH + hS + rows * cellH + switchH;
+            // Rows closer than the font's line height: the digits themselves are shorter.
+            cellH = (avail - titleH - hS * 3 / 4 - switchH) / rows;
+            var least = Txt.height(dc, day) * 2 / 3;
+            if (cellH < least) {
+                cellH = least;
+            }
+            total = titleH + hS * 3 / 4 + rows * cellH + switchH;
         }
         var y = Sub.center(h, total);
         var title = Words.monthName(cal, month) + " " + Txt.num(year);
@@ -128,7 +133,7 @@ class MonthView extends WatchUi.View {
             var col = fa ? 6 - c : c;
             Txt.draw(dc, x0 + col * cellW + cellW / 2, y, Txt.S, heads[(c + weekStart) % 7], Graphics.TEXT_JUSTIFY_CENTER);
         }
-        y += hS;
+        y += cellH < Txt.height(dc, day) ? hS * 3 / 4 : hS;
         var items = Store.between(first, first + len - 1);
         var r = cellH / 2 - 1;
         if (r > cellW / 2 - 1) {
