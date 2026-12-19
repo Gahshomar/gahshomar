@@ -2,7 +2,8 @@ import { useEffect, useRef } from 'react';
 import { core, type Cal, type Item, type YearlyEvent } from './core';
 import { useApp, itemColor } from './ctx';
 import { other } from './format';
-import { IPin } from './icons';
+import { IAddCal, IPin, IPlusSm } from './icons';
+import type { ReactNode } from 'react';
 
 interface Props {
   sel: string;
@@ -16,72 +17,102 @@ interface Props {
   newEvent(): void;
   exportIcs(): void;
   removeSamples(): void;
-  /** Phone layout: the two actions come right under the date. */
+  /** Phone layout: one line for the day, and new events come from the + at the top. */
   narrow: boolean;
+  /** Wide layout: the buttons at the top of the side column (new event, settings). */
+  top?: ReactNode;
 }
 
 function Countdown({ n, relative }: { n: number; relative: boolean }) {
   const { f } = useApp();
   const t = f.t;
-  if (n === 0) return <span className="cd now"><b>{relative ? t.todayW : t.thisDay}</b></span>;
-  if (n === 1 && relative) return <span className="cd now"><b>{t.tomorrow}</b></span>;
-  return <span className="cd"><b>{f.num(n)}</b><small>{t.days(n)}</small></span>;
+  if (n === 0) return <span className="cd now">{relative ? t.todayW : t.thisDay}</span>;
+  if (n === 1 && relative) return <span className="cd now">{t.tomorrow}</span>;
+  return <span className="cd">{t.inN(f.days(n))}</span>;
 }
 
 // The selected day in both calendars, with one list of its events and what follows it.
-export function DayPanel({ sel, pinned, list, hasSamples, togglePin, setCal, edit, newEvent, exportIcs, removeSamples, narrow }: Props) {
+export function DayPanel({ sel, pinned, list, hasSamples, togglePin, setCal, edit, newEvent, exportIcs, removeSamples, narrow, top }: Props) {
   const { f, cal, today, book } = useApp();
   const t = f.t, oc = other(cal);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { if (box.current) box.current.scrollTop = 0; }, [sel]);
-  const actions = (
-      <div className="row acts">
-        <button className="pill sugg" id="newBtn" onClick={newEvent}>{t.newEv}</button>
-        <button className="pill" id="expBtn" onClick={exportIcs}>{t.exp}</button>
-      </div>
+  const pin = (
+    <button className={narrow ? 'tint pill' : 'rowBtn'} id="pinBtn" onClick={togglePin}><IPin />{pinned ? t.unpin : t.pin}</button>
   );
+  const alt = <button className="alt" id="altDate" onClick={() => setCal(oc)}><small>{f.calName(oc)}</small><b>{f.long(sel, oc)}</b></button>;
+  const events = (
+    <div className="card">
+      <div id="evList" ref={box}>
+        {!list.length ? (
+          <div className="evnone">{t.noUp}</div>
+        ) : (
+          list.map((it, i) => {
+            const n = core.daysBetween(sel, it.date);
+            const ev = it.kind === 'event' ? book.get(it.id) : undefined;
+            const title = f.itemTitle(it, ev);
+            const sub = [n ? f.dm(it.date, cal) + f.sep + f.wshort(it.date) + ' ' + f.dm(it.date, oc) : '', ev ? f.years(it.ordinal) : t.occn]
+              .filter(Boolean).join(f.sep);
+            const body = (
+              <>
+                <span className="dot" style={{ background: itemColor(it.kind) }} />
+                <span className="ut"><b>{title}</b><small>{sub}</small></span>
+                <Countdown n={n} relative={sel === today} />
+              </>
+            );
+            const key = it.date + it.id + i;
+            return ev ? (
+              <button key={key} className="ur" onClick={() => edit(ev)}>{body}</button>
+            ) : (
+              <div key={key} className="ur">{body}</div>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+  const sample = hasSamples && (
+    <p className="note">
+      {t.sample} <button className="link" style={{ padding: 4 }} onClick={removeSamples}>{t.rmSample}</button>
+    </p>
+  );
+  if (narrow) {
+    // One line under the month: the weekday and the other calendar's date, and Pin.
+    return (
+      <section id="conv">
+        <div className="lead">
+          <span className="line">
+            <span id="big">{f.wday(sel)}<span className="vh">{f.sep}{f.long(sel, cal)}</span></span>
+            <span aria-hidden="true">{f.sep}</span>
+            {alt}
+          </span>
+          {pin}
+        </div>
+        {events}
+        <div className="card acts">
+          <button className="rowBtn" id="expBtn" onClick={exportIcs}><IAddCal />{t.exp}</button>
+        </div>
+        {sample}
+      </section>
+    );
+  }
   return (
     <section id="conv">
-      <div className="lead">
-        <div id="big"><span className="w">{f.wday(sel)}</span> <b>{f.long(sel, cal)}</b></div>
-        <button className="pill" id="pinBtn" onClick={togglePin}><IPin />{pinned ? t.unpin : t.pin}</button>
+      <div className="sideTop">{top}</div>
+      <div className="lbl">{f.wday(sel)}</div>
+      <div className="card dayc">
+        <div id="big"><b>{f.long(sel, cal)}</b></div>
+        {alt}
+        {pin}
       </div>
-      {narrow && actions}
-      <div className="card">
-        <button className="alt" id="altDate" onClick={() => setCal(oc)}><small>{f.calName(oc)}</small><b>{f.long(sel, oc)}</b></button>
-        <div id="evList" ref={box}>
-          {!list.length ? (
-            <div className="evnone">{t.noUp}</div>
-          ) : (
-            list.map((it, i) => {
-              const n = core.daysBetween(sel, it.date);
-              const ev = it.kind === 'event' ? book.get(it.id) : undefined;
-              const title = f.itemTitle(it, ev);
-              const sub = [n ? f.dm(it.date, cal) + f.sep + f.wshort(it.date) + ' ' + f.dm(it.date, oc) : '', ev ? f.years(it.ordinal) : t.occn]
-                .filter(Boolean).join(f.sep);
-              const body = (
-                <>
-                  <Countdown n={n} relative={sel === today} />
-                  <span className="bar" style={{ background: itemColor(it.kind) }} />
-                  <span className="ut"><b>{title}</b><small>{sub}</small></span>
-                </>
-              );
-              const key = it.date + it.id + i;
-              return ev ? (
-                <button key={key} className="ur" onClick={() => edit(ev)}>{body}</button>
-              ) : (
-                <div key={key} className="ur">{body}</div>
-              );
-            })
-          )}
-        </div>
+      <div className="lbl">{t.coming}</div>
+      {events}
+      <span className="grow" />
+      <div className="card acts">
+        <button className="rowBtn" id="newBtn" onClick={newEvent}><IPlusSm />{t.newEv}</button>
+        <button className="rowBtn" id="expBtn" onClick={exportIcs}><IAddCal />{t.exp}</button>
       </div>
-      {!narrow && actions}
-      {hasSamples && (
-        <p className="note">
-          {t.sample} <button className="link" style={{ padding: 4 }} onClick={removeSamples}>{t.rmSample}</button>
-        </p>
-      )}
+      {sample}
     </section>
   );
 }
