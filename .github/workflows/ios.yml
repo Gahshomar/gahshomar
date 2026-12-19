@@ -71,6 +71,19 @@ jobs:
           xcodebuild test-without-building -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
             -destination "platform=iOS Simulator,id=$PAD" -derivedDataPath ios/DerivedData \
             -only-testing:GahshomarUITests/GahshomarUITests/testTablet -resultBundlePath ios/TabletResults.xcresult
+      - name: Layout checks (small iPhone, 11-inch iPad, Split View widths, large text)
+        if: success() || failure()
+        env:
+          TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots/layout
+          TEST_RUNNER_LAYOUT: "1"
+        run: |
+          xcrun simctl shutdown all || true
+          SMALL=$(ios/scripts/simulator.sh small)
+          PAD=$(ios/scripts/simulator.sh iPad11)
+          xcodebuild test-without-building -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
+            -destination "platform=iOS Simulator,id=$SMALL" -destination "platform=iOS Simulator,id=$PAD" \
+            -derivedDataPath ios/DerivedData -only-testing:GahshomarUITests/GahshomarUITests/testLayouts \
+            -resultBundlePath ios/LayoutResults.xcresult
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4

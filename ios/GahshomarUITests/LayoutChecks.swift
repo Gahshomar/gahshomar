@@ -1,0 +1,107 @@
+import GahshomarKit
+import XCTest
+
+/// Layout at every width the app can get: iPhone sizes, iPad portrait and landscape, and the
+/// Split View and Slide Over widths (the app laid out in a strip of that width with the size
+/// class iPadOS would give it), in Persian and English, at the default and larger text sizes.
+/// Fails when controls or texts overlap each other or reach past the window's edge, and saves a
+/// screenshot of each case for the visual review.
+extension GahshomarUITests {
+    func testLayouts() {
+        continueAfterFailure = true
+        let pad = UIDevice.current.userInterfaceIdiom == .pad
+        let big = "UICTContentSizeCategoryXXXL", huge = "UICTContentSizeCategoryAccessibilityL"
+        var cases: [(name: String, landscape: Bool, width: Double?, text: String?, sheets: Bool)] = []
+        if pad {
+            cases.append(("pad-portrait", false, nil, nil, true))
+            cases.append(("pad-landscape", true, nil, nil, false))
+            for w in [320.0, 375, 507, 590, 678, 744, 820] { cases.append(("split-\(Int(w))", false, w, nil, w == 375 || w == 678)) }
+            cases.append(("split-981", true, 981, nil, false))
+            cases.append(("pad-portrait-xxxl", false, nil, big, false))
+            cases.append(("split-678-xxxl", false, 678, big, false))
+            cases.append(("pad-portrait-ax", false, nil, huge, false))
+        } else {
+            cases.append(("phone", false, nil, nil, true))
+            cases.append(("phone-landscape", true, nil, nil, false))
+            cases.append(("phone-xxxl", false, nil, big, true))
+            cases.append(("phone-ax", false, nil, huge, false))
+        }
+        for c in cases {
+            for lang in AppLang.allCases {
+                XCUIDevice.shared.orientation = c.landscape ? .landscapeLeft : .portrait
+                launch(lang, width: c.width, textSize: c.text)
+                let tag = "\(c.name)-\(lang.rawValue)"
+                settle()
+                checkLayout("layout-\(tag)", width: c.width)
+                guard c.sheets else { continue }
+                if el("pinned").exists {
+                    tap("pinned")
+                    _ = el("done").waitForExistence(timeout: 3)
+                    settle()
+                    checkLayout("layout-\(tag)-pinned", width: nil)
+                    tap("done")
+                }
+                tap("newEvent")
+                _ = el("eventTitle").waitForExistence(timeout: 3)
+                settle()
+                checkLayout("layout-\(tag)-editor", width: nil)
+                tap("cancel")
+                _ = el("eventTitle").waitForNonExistence(timeout: 3)
+                sleep(1)
+                tap("settings")
+                _ = el("language").waitForExistence(timeout: 3)
+                settle()
+                checkLayout("layout-\(tag)-settings", width: nil)
+            }
+        }
+        XCUIDevice.shared.orientation = .portrait
+    }
+
+    /// Saves a screenshot and fails for every pair of controls or texts that overlap, and every one
+    /// that reaches past the edge of the app's area. Elements inside a scrolling list are compared
+    /// only with others in the same list (rows slide under the toolbars on purpose).
+    func checkLayout(_ name: String, width: Double?) {
+        snap(name)
+        guard let root = try? app.snapshot() else { return XCTFail("\(name): no snapshot") }
+        let window = app.windows.firstMatch.frame
+        let area = width.map { CGRect(x: window.minX, y: window.minY, width: $0, height: window.height) } ?? window
+        let kinds: Set<XCUIElement.ElementType> = [.button, .staticText, .textField, .switch, .slider, .image]
+        let scrollers: Set<XCUIElement.ElementType> = [.table, .collectionView, .scrollView]
+
+        struct Leaf { let label: String; let frame: CGRect; let scroller: Int }
+        var leaves: [Leaf] = []
+        var nextScroller = 0
+        func has(_ e: XCUIElementSnapshot) -> Bool { kinds.contains(e.elementType) || e.children.contains { has($0) } }
+        func walk(_ e: XCUIElementSnapshot, _ scroller: Int) {
+            var s = scroller
+            if scrollers.contains(e.elementType) { nextScroller += 1; s = nextScroller }
+            let interesting = e.children.contains { has($0) }
+            if kinds.contains(e.elementType) && !interesting {
+                let f = e.frame
+                if f.width > 1, f.height > 1, f.intersects(area.insetBy(dx: 0, dy: 1)) {
+                    let text = e.label.isEmpty ? e.identifier : e.label
+                    leaves.append(Leaf(label: "\(e.elementType.rawValue):\(text.prefix(40))", frame: f, scroller: s))
+                }
+            }
+            for c in e.children { walk(c, s) }
+        }
+        walk(root, 0)
+
+        var problems: [String] = []
+        for l in leaves where l.frame.minX < area.minX - 1 || l.frame.maxX > area.maxX + 1 {
+            problems.append("past the edge: \(l.label) \(l.frame)")
+        }
+        for i in leaves.indices {
+            for j in leaves.indices where j > i && leaves[i].scroller == leaves[j].scroller {
+                let a = leaves[i].frame, b = leaves[j].frame
+                let o = a.intersection(b)
+                guard !o.isNull, o.width > 2, o.height > 2 else { continue }
+                if a.contains(b) || b.contains(a) { continue } // a label inside its own control
+                problems.append("overlap: \(leaves[i].label) \(a) / \(leaves[j].label) \(b)")
+            }
+        }
+        if !problems.isEmpty {
+            XCTFail("\(name): \(problems.count) layout problems\n" + problems.prefix(12).joined(separator: "\n"))
+        }
+    }
+}

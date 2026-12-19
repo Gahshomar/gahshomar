@@ -9,7 +9,11 @@ final class GahshomarUITests: XCTestCase {
 
     override func setUpWithError() throws {
         continueAfterFailure = false
-        // The phone tests run on an iPhone simulator, testTablet on an iPad one.
+        // CI runs the layout checks on their own devices (LAYOUT=1), the other tests on an iPhone,
+        // and testTablet on an iPad.
+        let layoutRun = ProcessInfo.processInfo.environment["LAYOUT"] == "1"
+        try XCTSkipIf(name.contains("testLayouts") != layoutRun, "runs in the other CI step")
+        if layoutRun { return }
         let tablet = name.contains("testTablet")
         let isPad = UIDevice.current.userInterfaceIdiom == .pad
         try XCTSkipIf(tablet != isPad, "runs on the other device")
@@ -18,7 +22,8 @@ final class GahshomarUITests: XCTestCase {
     // MARK: helpers
 
     @discardableResult
-    func launch(_ lang: AppLang, dark: Bool = false, demo: Bool = true, tour: Bool = false, widgets: Bool = false) -> Strings {
+    func launch(_ lang: AppLang, dark: Bool = false, demo: Bool = true, tour: Bool = false, widgets: Bool = false,
+                width: Double? = nil, textSize: String? = nil) -> Strings {
         app = XCUIApplication()
         app.launchArguments = [
             "-GahshomarReset", "YES",
@@ -30,6 +35,8 @@ final class GahshomarUITests: XCTestCase {
         if demo { app.launchArguments += ["-GahshomarDemo", "YES"] }
         if !tour { app.launchArguments += ["-GahshomarNoTour", "YES"] }
         if widgets { app.launchArguments += ["-GahshomarWidgets", "YES"] }
+        if let width { app.launchArguments += ["-GahshomarWidth", String(width)] }
+        if let textSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize] }
         app.launch()
         XCTAssertTrue(el(widgets ? "widgetGallery" : "today").waitForExistence(timeout: 15))
         return lang.strings
