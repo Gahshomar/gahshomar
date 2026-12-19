@@ -101,7 +101,7 @@ public final class AppModel {
     public private(set) var revision = 0
     /// True on the very first launch (no saved data): the app then shows the tour.
     public let firstLaunch: Bool
-    public let book: EventBook
+    public private(set) var book: EventBook
 
     @ObservationIgnored let store: AppStore
     @ObservationIgnored let clock: () -> String
@@ -211,6 +211,23 @@ public final class AppModel {
             return PinnedRow(date: r.date, title: f.long(r.date, c), subtitle: f.weekday(r.date) + f.sep + f.long(r.date, c.other),
                              fromPrevious: r.fromPrevious.map { f.days(Int($0)) } ?? "", items: items)
         }
+    }
+
+    /// Reads the events, settings and pins again from the store, keeping the month and day on
+    /// screen (the Apple Watch app calls this when the iPhone sends new data).
+    public func reload() {
+        if let s = store.string(forKey: Keys.events), let b = try? EventBook.fromJson(json: s) { book = b }
+        if let s = store.string(forKey: Keys.prefs), let d = s.data(using: .utf8),
+           let saved = try? JSONDecoder().decode(Prefs.self, from: d) {
+            let calendarChanged = saved.cal != prefs.cal
+            prefs = saved
+            if calendarChanged, let m = try? monthOf(calendar: saved.cal, iso: selected) { month = m }
+        }
+        if let s = store.string(forKey: Keys.pins), let d = s.data(using: .utf8),
+           let saved = try? JSONDecoder().decode([String].self, from: d) {
+            pins = saved
+        }
+        revision += 1
     }
 
     // MARK: navigation

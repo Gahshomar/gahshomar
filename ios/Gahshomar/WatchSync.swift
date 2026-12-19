@@ -12,7 +12,7 @@ final class PhoneWatchSync: NSObject, WCSessionDelegate {
         WCSession.default.activate()
     }
 
-    func send(_ store: AppStore) {
+    func send(_ store: AppStore = DefaultsStore(Shared.defaults)) {
         guard WCSession.isSupported(), WCSession.default.activationState == .activated,
               WCSession.default.isPaired, WCSession.default.isWatchAppInstalled else { return }
         var context: [String: Any] = [:]
@@ -22,7 +22,12 @@ final class PhoneWatchSync: NSObject, WCSessionDelegate {
         try? WCSession.default.updateApplicationContext(context)
     }
 
-    func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {}
+    // Also send as soon as the session is up, and when the watch app gets installed, so the
+    // watch does not wait for the iPhone app's next trip to the background.
+    func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {
+        if state == .activated { send() }
+    }
+    func sessionWatchStateDidChange(_ session: WCSession) { send() }
     func sessionDidBecomeInactive(_ session: WCSession) {}
     func sessionDidDeactivate(_ session: WCSession) { WCSession.default.activate() }
 }

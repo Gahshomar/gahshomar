@@ -26,11 +26,14 @@ struct RootView: View {
     /// The tablet layout needs about 800 points: below that (iPad mini upright, half or a third
     /// of the screen in Split View, Slide Over) the phone layout fits better, at any size class.
     static let tabletMinWidth: CGFloat = 800
+    @State private var width: CGFloat = 0
+
+    private func isTablet(_ width: CGFloat) -> Bool { sizeClass == .regular && width >= Self.tabletMinWidth }
 
     var body: some View {
         GeometryReader { geo in
             Group {
-                if sizeClass == .regular && geo.size.width >= Self.tabletMinWidth {
+                if isTablet(geo.size.width) {
                     TabletView(sheet: $sheet)
                 } else {
                     phone(narrow: geo.size.width < 360)
@@ -45,6 +48,7 @@ struct RootView: View {
             case let .editor(e, isNew): EventEditor(event: e, isNew: isNew)
             }
         }
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
         .onReceive(NotificationCenter.default.publisher(for: QuickAction.notification)) { _ in runQuickAction() }
         .onAppear { runQuickAction() }
         .task {
@@ -64,7 +68,7 @@ struct RootView: View {
         case .today: withAnimation { model.goToday() }
         case .pinned:
             // The tablet layout shows the pinned dates under the month already.
-            if sizeClass != .regular { sheet = .pinned }
+            if !isTablet(width) { sheet = .pinned }
         }
     }
 

@@ -18,11 +18,11 @@ struct DayProvider: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<DayEntry>) -> Void) {
         let cal = Calendar.current
         let start = cal.startOfDay(for: Date())
-        var entries = [entry(Date())]
-        for i in 1...7 {
-            if let d = cal.date(byAdding: .day, value: i, to: start) { entries.append(entry(d)) }
-        }
-        completion(Timeline(entries: entries, policy: .atEnd))
+        // One entry for today and a new timeline at midnight, which is also when the Control
+        // Center control (which has no timeline of its own) is told to show the new day.
+        let midnight = cal.date(byAdding: .day, value: 1, to: start) ?? Date().addingTimeInterval(86_400)
+        if #available(iOS 18.0, *) { ControlCenter.shared.reloadAllControls() }
+        completion(Timeline(entries: [entry(Date())], policy: .after(midnight)))
     }
 
     func entry(_ d: Date) -> DayEntry {

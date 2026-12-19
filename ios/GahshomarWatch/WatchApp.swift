@@ -8,29 +8,33 @@ import WidgetKit
 @main
 struct GahshomarWatchApp: App {
     @State private var sync = WatchSync()
+    @State private var model = GahshomarWatchApp.makeModel()
+    @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
         WindowGroup {
             WatchRoot()
-                .id(sync.revision) // a new model after the iPhone sent new data
-                .environment(sync)
+                .environment(model)
+                // New data from the iPhone updates the screen in place, keeping the page and month.
+                .onChange(of: sync.revision) { _, _ in model.reload() }
         }
+        // A new day after midnight (the app can stay suspended overnight).
+        .onChange(of: phase) { _, p in if p == .active { model.refreshToday() } }
     }
-}
 
-struct WatchRoot: View {
-    @Environment(WatchSync.self) private var sync
-    @State private var model: AppModel
-
-    init() {
+    /// Launch arguments are for the UI tests and screenshots, read once at launch.
+    static func makeModel() -> AppModel {
         let d = UserDefaults.standard
         if d.bool(forKey: "GahshomarReset") { Shared.defaults.removePersistentDomain(forName: Shared.appGroup) }
         let store = DefaultsStore(Shared.defaults)
         if d.bool(forKey: "GahshomarDemo") { Demo.seed(store, lang: AppLang.detect(Locale.preferredLanguages).lang) }
         let today = d.string(forKey: "GahshomarToday")
-        let m = AppModel(store: store, languages: Locale.preferredLanguages, clock: today.map { t in { t } } ?? AppModel.localToday)
-        _model = State(initialValue: m)
+        return AppModel(store: store, languages: Locale.preferredLanguages, clock: today.map { t in { t } } ?? AppModel.localToday)
     }
+}
+
+struct WatchRoot: View {
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         let page = UserDefaults.standard.string(forKey: "GahshomarPage") // screenshots
@@ -49,13 +53,13 @@ struct WatchRoot: View {
                 .tabViewStyle(.verticalPage)
             }
         }
-        .environment(model)
         .environment(\.layoutDirection, model.prefs.lang.isRTL ? .rightToLeft : .leftToRight)
         .environment(\.locale, model.prefs.lang.locale)
     }
 }
 
 private func glance(_ model: AppModel) -> GlanceData {
+    _ = model.revision // redraw when the iPhone sends new data
     GlanceData(store: DefaultsStore(Shared.defaults), languages: Locale.preferredLanguages)
 }
 
