@@ -93,6 +93,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Watch definitions (from the devices job's cache)
+        id: devices
         uses: actions/cache/restore@v4
         with:
           # Only the watch definitions: the login token (sdkmanager-config.ini) is never cached.
@@ -102,25 +103,38 @@ jobs:
           key: garmin-devices-v1-${{ hashFiles('garmin/manifest.xml') }}-newest
           # The prefix picks the most recent save (the weekly refresh included).
           restore-keys: garmin-devices-v1-${{ hashFiles('garmin/manifest.xml') }}-
-          fail-on-cache-miss: true
+          # Pull requests only see caches saved on master: until master has one, they skip the build.
+          fail-on-cache-miss: ${{ github.event_name != 'pull_request' }}
+      - name: No watch definitions for pull requests yet
+        id: have
+        run: |
+          if [ -z "${{ steps.devices.outputs.cache-matched-key }}" ]; then
+            echo "::notice::No watch definitions cached on master yet: build skipped for this pull request (branch pushes build it)."
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Connect IQ SDK cache
+        if: steps.have.outputs.ok == 'true'
         id: sdk
         uses: actions/cache@v4
         with:
           path: ~/ciq-sdk
           key: ciq-sdk-${{ env.SDK_VERSION }}
       - name: Download the SDK (free, no login)
-        if: steps.sdk.outputs.cache-hit != 'true'
+        if: ${{ steps.have.outputs.ok == 'true' && (steps.sdk.outputs.cache-hit != 'true') }}
         run: |
           curl -fsSLo /tmp/sdk.zip "https://developer.garmin.com/downloads/connect-iq/sdks/$SDK_ZIP"
           unzip -q /tmp/sdk.zip -d ~/ciq-sdk
       - name: Simulator libraries
+        if: steps.have.outputs.ok == 'true'
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q xvfb libwebkit2gtk-4.1-0 libsecret-1-0 libsoup-3.0-0 > /dev/null
       - name: Throwaway signing key
+        if: steps.have.outputs.ok == 'true'
         run: openssl genrsa 4096 2>/dev/null | openssl pkcs8 -topk8 -inform PEM -outform DER -nocrypt -out /tmp/key.der
       - name: Build for every watch
+        if: steps.have.outputs.ok == 'true'
         run: |
           export PATH=~/ciq-sdk/bin:$PATH
           ls ~/.Garmin/ConnectIQ/Devices
@@ -130,23 +144,24 @@ jobs:
           mkdir -p out
           monkeyc -f garmin/monkey.jungle -e -r -w -y /tmp/key.der -o out/gahshomar.iq
       - name: Unit tests (simulator)
+        if: steps.have.outputs.ok == 'true'
         run: |
           export PATH=~/ciq-sdk/bin:$PATH
           xvfb-run -a garmin/tools/ci-test.sh fr965 /tmp/key.der
       - name: Screenshots (simulator)
-        if: ${{ !cancelled() }}
+        if: ${{ steps.have.outputs.ok == 'true' && (!cancelled()) }}
         run: |
           export PATH=~/ciq-sdk/bin:$PATH
           sudo apt-get install -y -q xdotool imagemagick ffmpeg > /dev/null
           xvfb-run -a -s "-screen 0 1600x1200x24" garmin/tools/ci-shots.sh /tmp/key.der shots fr965 venu3s fr255 instinct3solar45mm fenix9pro51mm
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
+        if: ${{ steps.have.outputs.ok == 'true' && (!cancelled()) }}
         with:
           name: garmin-screenshots
           path: shots/
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ steps.have.outputs.ok == 'true' && (always()) }}
         with:
           name: garmin-build
           path: out/
