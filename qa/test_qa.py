@@ -1,0 +1,111 @@
+"""Tests that the decision checks catch the mistakes they exist for.  python3 -m pytest qa"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+import numpy as np
+import pytest
+from PIL import Image, ImageDraw, ImageFont
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+
+import check  # noqa: E402
+import icons  # noqa: E402
+import media  # noqa: E402
+
+VAZIR = '/usr/share/fonts/truetype/vazirmatn/Vazirmatn-Medium.ttf'
+
+
+def letter_in_circle(path):
+    """The made-up watch icon that slipped through once: a letter in a ring."""
+    im = Image.new('RGB', (500, 500), 'black')
+    d = ImageDraw.Draw(im)
+    d.ellipse((30, 30, 470, 470), outline='white', width=24)
+    try:
+        f = ImageFont.truetype(VAZIR, 220)
+    except OSError:
+        f = ImageFont.load_default()
+    d.text((250, 260), 'ش', font=f, fill='white', anchor='mm')
+    im.save(path)
+
+
+def test_real_icons_pass():
+    files = [p for p in check.tracked() if p.startswith(('web/public/', 'ios/', 'fastlane/', 'android/'))]
+    assert icons.check_same(ROOT, files) == []
+
+
+def test_made_up_icon_fails(tmp_path):
+    os.makedirs(tmp_path / 'garmin/store')
+    letter_in_circle(tmp_path / 'garmin/store/icon.png')
+    os.makedirs(tmp_path / 'data/icons/hicolor/256x256/apps')
+    os.makedirs(tmp_path / 'data/icons/hicolor/scalable/apps')
+    shutil.copy(os.path.join(ROOT, icons.REF_PNG), tmp_path / icons.REF_PNG)
+    shutil.copy(os.path.join(ROOT, icons.REF_SVG), tmp_path / icons.REF_SVG)
+    out = icons.check_same(str(tmp_path), ['garmin/store/icon.png'])
+    assert out and 'not the Gahshomar icon' in out[0]
+
+
+def test_icon_with_margin_fails_full_bleed(tmp_path):
+    os.makedirs(tmp_path / 'web/public')
+    src = Image.open(os.path.join(ROOT, icons.REF_PNG)).convert('RGBA')
+    tile = Image.new('RGBA', (256, 256), 'white')
+    tile.alpha_composite(src)
+    tile.convert('RGB').save(tmp_path / 'web/public/apple-touch-icon.png')
+    out = icons.check_full_bleed(str(tmp_path), ['web/public/apple-touch-icon.png'])
+    assert out and 'corner' in out[0]
+
+
+def test_private_words_are_found_without_being_written_here():
+    hashes = check.private_hashes()
+    assert hashes
+    assert not check.private_hits("Sara's birthday, Yalda night", hashes)
+
+
+def test_every_rule_is_checked_or_reviewed():
+    for r in check.load_rules():
+        assert r.get('auto') or r.get('review'), r['id']
+        if r.get('auto'):
+            assert r['auto'] in check.CHECKS, r['id']
+
+
+needs_media = pytest.mark.skipif(not (shutil.which('ffmpeg') and shutil.which('tesseract') and os.path.exists(VAZIR)),
+                                 reason='needs ffmpeg, tesseract and fonts-vazirmatn')
+
+
+def make_video(path, seconds=24):
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', f'testsrc2=size=480x800:rate=10:duration={seconds}',
+                    '-pix_fmt', 'yuv420p', path], check=True)
+
+
+@needs_media
+def test_caption_band_roundtrip(tmp_path):
+    raw, steps = str(tmp_path / 'raw.mp4'), str(tmp_path / 'steps.json')
+    make_video(raw)
+    json.dump([{'t': 0, 'text': 'امروز در هر دو تقویم'}, {'t': 8, 'text': 'رفتن به ماه بعد'},
+               {'t': 16, 'text': 'سنجاق کردن یک روز'}], open(steps, 'w'), ensure_ascii=False)
+    out = str(tmp_path / 'flow-fa.mp4')
+    subprocess.run([sys.executable, os.path.join(HERE, 'caption_video.py'), raw, steps, out], check=True)
+    assert media.check_video(out) == []
+
+
+@needs_media
+def test_uncaptioned_video_fails(tmp_path):
+    raw = str(tmp_path / 'flow-en.mp4')
+    make_video(raw)
+    out = media.check_video(raw)
+    assert any('caption band' in o for o in out)
+
+
+@needs_media
+def test_english_captions_on_persian_video_fail(tmp_path):
+    raw, steps = str(tmp_path / 'raw.mp4'), str(tmp_path / 'steps.json')
+    make_video(raw)
+    json.dump([{'t': 0, 'text': 'Today in both calendars'}, {'t': 8, 'text': 'Next month'},
+               {'t': 16, 'text': 'Pin a day'}], open(steps, 'w'))
+    out = str(tmp_path / 'flow-fa.mp4')
+    subprocess.run([sys.executable, os.path.join(HERE, 'caption_video.py'), raw, steps, out, '--lang', 'en'], check=True)
+    assert any('English captions' in o for o in media.check_video(out))

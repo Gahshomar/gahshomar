@@ -14,7 +14,7 @@ import org.gahshomar.core.MonthNames
 const val TODAY = "2026-12-18"
 
 /** The web app's test events (web/e2e/app.spec.ts). */
-const val SAMPLES = """[{"id":"s1","title":"تولد سارا","titleEn":"Sara's birthday","cal":"persian","m":9,"d":28,"y":1371,"alarm":1,"note":"","sample":true},{"id":"s2","title":"سالگرد ازدواج","titleEn":"Wedding anniversary","cal":"persian","m":5,"d":12,"y":1395,"alarm":7,"note":"","sample":true},{"id":"s3","title":"سالگرد پدربزرگ","titleEn":"Baba Bozorg's memorial","cal":"persian","m":11,"d":3,"y":1380,"alarm":3,"note":"","sample":true},{"id":"s4","title":"تولد مامان","titleEn":"Maman's birthday","cal":"persian","m":12,"d":5,"y":1338,"alarm":3,"note":"","sample":true},{"id":"s5","title":"تولد رادوین","titleEn":"Radvin's birthday","cal":"persian","m":4,"d":2,"y":1400,"alarm":1,"note":"","sample":true}]"""
+const val SAMPLES = """[{"id":"s1","title":"تولد سارا","titleEn":"Sara's birthday","cal":"persian","m":9,"d":28,"y":1371,"alarm":1,"note":"","sample":true},{"id":"s2","title":"سالگرد ازدواج","titleEn":"Wedding anniversary","cal":"persian","m":5,"d":12,"y":1395,"alarm":7,"note":"","sample":true},{"id":"s3","title":"سالگرد پدربزرگ","titleEn":"Baba Bozorg's memorial","cal":"persian","m":11,"d":3,"y":1380,"alarm":3,"note":"","sample":true},{"id":"s4","title":"تولد مامان","titleEn":"Maman's birthday","cal":"persian","m":12,"d":5,"y":1338,"alarm":3,"note":"","sample":true},{"id":"s5","title":"تولد کیان","titleEn":"Kian's birthday","cal":"persian","m":4,"d":2,"y":1400,"alarm":1,"note":"","sample":true}]"""
 
 /** The test events fit for public pictures (the website): without the family sample s5. */
 val PUBLIC_SAMPLES = SAMPLES.replace(Regex(""",\{"id":"s5"[^}]*\}"""), "")
