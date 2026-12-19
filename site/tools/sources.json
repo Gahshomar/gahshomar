@@ -1,0 +1,156 @@
+{
+  "about": "Where each website picture comes from. CI (.github/workflows/site.yml) re-captures the web pictures from the current build and takes app pictures from each app's CI (artifact website-shots, PNGs named as below); check_sync.py fails when a picture is older than the app or design it shows. 'commit' = the master commit whose app the picture shows; 'canvas' = sha256 of the mockups canvas board the design picture was rendered from.",
+  "groups": {
+    "web": {
+      "from": "web app build, captured by capture-web.mjs in CI",
+      "shots": [
+        "web-fa-light",
+        "web-fa-dark",
+        "web-en-light",
+        "web-en-dark",
+        "wtab-fa",
+        "wtab-en",
+        "wphone-fa",
+        "wphone-en",
+        "export-fa",
+        "export-en"
+      ]
+    },
+    "ios": {
+      "from": "ios.yml artifact website-shots",
+      "workflow": "ios.yml",
+      "paths": [
+        "ios/Gahshomar",
+        "ios/GahshomarWidgets",
+        "ios/GahshomarKit/Sources"
+      ],
+      "commit": "5329326704c0abbfd587350cb4ece1697dc94153",
+      "shots": [
+        "iphone-fa",
+        "iphone-en",
+        "widgets-fa",
+        "widgets-en",
+        "ios-month-fa",
+        "ios-export-fa",
+        "ios-yalda-en",
+        "ios-year-en",
+        "ipad-en"
+      ]
+    },
+    "watch": {
+      "from": "ios.yml artifact website-shots",
+      "workflow": "ios.yml",
+      "paths": [
+        "ios/GahshomarWatch",
+        "ios/GahshomarWatchWidgets"
+      ],
+      "commit": "f10cd4ec85f174858683ef8235be968763661f4a",
+      "shots": [
+        "awatch-today-fa",
+        "awatch-today-en",
+        "awatch-month-fa",
+        "awatch-month-en"
+      ]
+    },
+    "android": {
+      "from": "android.yml artifact website-shots",
+      "workflow": "android.yml",
+      "paths": [
+        "android/app/src/main",
+        "android/core/src/main"
+      ],
+      "commit": "e7757ea9ba4562ab9e5bfe66ff141ad23e385e27",
+      "shots": [
+        "and-phone-fa",
+        "and-phone-en",
+        "tablet-fa",
+        "tablet-en",
+        "and-wmonth-fa",
+        "and-wmonth-en",
+        "and-coming-fa",
+        "and-coming-en",
+        "tile-fa",
+        "tile-en"
+      ]
+    },
+    "wear": {
+      "from": "android.yml artifact website-shots",
+      "workflow": "android.yml",
+      "paths": [
+        "android/wear/src/main"
+      ],
+      "commit": "e7757ea9ba4562ab9e5bfe66ff141ad23e385e27",
+      "shots": [
+        "wear-fa",
+        "wear-en",
+        "wear-month-fa",
+        "wear-month-en"
+      ]
+    },
+    "garmin": {
+      "from": "garmin.yml artifact website-shots (simulator window pictures, framed by frame.garmin)",
+      "workflow": "garmin.yml",
+      "paths": [
+        "garmin/source",
+        "garmin/resources"
+      ],
+      "commit": "301ecbc90fb9bb4c0493cc6823ccfc1d3d4e1887",
+      "shots": [
+        "garmin-fa",
+        "garmin-en",
+        "garmin-coming-fa",
+        "garmin-coming-en",
+        "garmin-month-fa",
+        "garmin-month-en",
+        "garmin-months-fa",
+        "garmin-months-en",
+        "garmin-fr965-fa",
+        "garmin-fr965-en"
+      ]
+    },
+    "design": {
+      "from": "mockups canvas boards, rendered by a Claude session (CI cannot open the canvas); checked by the scheduled sync audit",
+      "canvas": {
+        "Android-Foldables.dc.html": "fc5e62e706654d109724036935e7a3f296707ea85e78d6e06bcbc2bd43107ddb",
+        "Apple-Mac.dc.html": "51a012cb4118df318fb01e3393dcc3a58a055c3d78140227de0b95f9b929b324",
+        "Apple-Mac-Integrations.dc.html": "a76000c258551b061caef22882b204d974d91d7e4a4fc3138e3a3957217d8cb6",
+        "Windows-Desktop.dc.html": "111803677c5a02bb8d227f684589f3d850dc272f78a03f6a81de41228b64fed0",
+        "Windows-Integrations.dc.html": "e438de7e0d96cdadb8af813490ffb5d6ace54ea3c9c023dd99238ae7b4037d41",
+        "Linux-GNOME.dc.html": "6f97274ca1002c115a4ecdcb4b95a944611969ce223d00528b730c6a3ab9d36a",
+        "Linux-GNOME-Shell.dc.html": "6e1eb70daa8fd5c60e02605991bce7f54cc12fef8a867f14cbc23e6f3cf61095",
+        "Linux-KDE.dc.html": "6a3add1291dbd61343f7231128ee0da7b9d80373482c1c86b788addb85f35297",
+        "Linux-Desktops.dc.html": "8d5bfa638ec43dafebd90d2007afa882207c95ca5f170eae2a62798c7490322b"
+      },
+      "shots": [
+        "fold-open-fa",
+        "fold-open-en",
+        "mac-fa",
+        "mac-en",
+        "mac-bar-fa",
+        "mac-bar-en",
+        "win-fa",
+        "win-en",
+        "win-tray-fa",
+        "win-tray-en",
+        "gnome-fa",
+        "gnome-en",
+        "gshell-fa",
+        "gshell-en",
+        "kde-fa",
+        "kde-en",
+        "omarchy-fa",
+        "omarchy-en",
+        "xfce-fa",
+        "xfce-en"
+      ]
+    }
+  },
+  "webDesign": {
+    "about": "The canvas Web page the web app is built to. When these boards change, the web app (and the demo artifact) must follow before anything is reported.",
+    "canvas": {
+      "Web-Desktop.dc.html": "d4747b58764d46a5e3e101d90d80ecb57e8026209c3345a2614973fe0bb6fe97",
+      "Web-Phone.dc.html": "dcdba26c4ee88cd4ec433176cba1750bc67a716e284b45f2afee0d83e1f9de23"
+    },
+    "built_in": "PR #77"
+  }
+}

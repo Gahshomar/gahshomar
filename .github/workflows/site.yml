@@ -1,0 +1,149 @@
+# Keeps the website's pictures (site/) in step with the apps, so nobody has to check by hand.
+#
+# - Web pictures are captured afresh from the web app built from this commit (site/tools/capture-web.mjs).
+#   On a pull request that changes how the web app looks, the job fails and pushes the new pictures to
+#   site-shots/<branch>: look at them, and if right copy them into the pull request (as with the visual
+#   baselines). On master the new pictures are committed straight away.
+# - App pictures come from each app's own CI (artifact `website-shots` on master, see site/tools/app_shots.py):
+#   after an app's workflow succeeds on master, this one runs, frames them and commits them.
+# - The sync check (site/tools/check_sync.py) fails while any picture is older than the app it shows.
+# Design pictures from the mockups canvas and the demo artifact are outside GitHub's reach: a scheduled
+# Claude audit checks those (see site/tools/sources.json).
+name: Website pictures
+
+on:
+  push:
+    branches: [master]
+    paths: &paths ['core/**', 'wasm/**', 'web/src/**', 'web/public/**', 'web/index.html', 'web/package-lock.json', 'site/**', 'ios/**', 'android/**', 'garmin/**', '.github/workflows/site.yml']
+  pull_request:
+    paths: *paths
+  workflow_run:
+    workflows: ['iOS app', 'Android', 'Garmin']
+    types: [completed]
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-${{ github.event_name == 'pull_request' && github.ref || 'master' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  pictures:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: read
+    env:
+      CAPTURE: ${{ github.workspace }}/../capture
+      GARMIN_SHOTS: ${{ github.workspace }}/../capture/garmin
+      APPLE_BEZELS: ${{ github.workspace }}/../apple-bezels
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # master's newest commit for pushes and app runs, so a commit here lands on top of it
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || 'master' }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: false
+      - uses: ./.github/actions/wasm-tools
+      - run: wasm-pack build wasm --mode no-install --target web --profile wasm-release --out-dir pkg
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build the web app
+        working-directory: web
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+      - uses: ./.github/actions/playwright
+      - run: pip install --quiet pillow numpy
+      - name: Capture the web app
+        run: |
+          (cd web && npx vite preview --port 4173 --strictPort &)
+          for i in $(seq 30); do curl -sf -o /dev/null http://localhost:4173/ && break; sleep 1; done
+          node site/tools/capture-web.mjs http://localhost:4173/
+      - name: Take the apps' newest pictures
+        if: github.event_name != 'pull_request'
+        run: python3 site/tools/app_shots.py
+      - uses: actions/cache@v4
+        if: github.event_name != 'pull_request'
+        with:
+          path: ${{ env.APPLE_BEZELS }}
+          key: apple-bezels-v1
+      - name: Apple device pictures (not kept in the repository)
+        if: github.event_name != 'pull_request'
+        run: site/tools/fetch-apple-bezels.sh "$APPLE_BEZELS"
+      - name: Frame the pictures
+        run: |
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            python3 site/tools/run.py web wtab wphone export
+          else
+            python3 site/tools/run.py
+            python3 site/tools/wear.py
+          fi
+          python3 site/tools/keep_changed.py | tee "$RUNNER_TEMP/changed.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: website-pictures
+          path: site/shots
+          retention-days: 14
+      - name: Pull request - new pictures go to site-shots/<branch>
+        if: github.event_name == 'pull_request'
+        env:
+          BRANCH: ${{ github.head_ref }}
+          SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+        run: |
+          [ -s "$RUNNER_TEMP/changed.txt" ] || { echo "The website pictures match this build."; exit 0; }
+          if [ "$SAME_REPO" = true ]; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git checkout -B "site-shots/$BRANCH"
+            git add -A site/shots
+            git commit -qm "Website pictures rendered on GitHub for $BRANCH"
+            git push -qf origin "site-shots/$BRANCH"
+          fi
+          echo "::error::This change alters the website's pictures. Look at them (branch site-shots/$BRANCH or the website-pictures artifact) and copy them into the pull request: git checkout origin/site-shots/$BRANCH -- site/shots"
+          cat "$RUNNER_TEMP/changed.txt"
+          exit 1
+      - name: Master - commit the new pictures
+        if: github.event_name != 'pull_request'
+        run: |
+          git add -A site/shots site/tools/sources.json
+          git diff --cached --quiet && { echo "Nothing changed."; exit 0; }
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -qm "Website pictures from $(git rev-parse --short HEAD)" -m "$(cat "$RUNNER_TEMP/changed.txt")"
+          for i in 1 2 3; do git pull -q --rebase origin master && git push -q origin HEAD:master && exit 0; sleep 5; done
+          exit 1
+
+  sync:
+    needs: pictures
+    if: always() && needs.pictures.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || 'master' }}
+          fetch-depth: 0
+      # A pull request that changes an app is always newer than that app's pictures, which only the
+      # master run refreshes, so on pull requests stale pictures are a warning, on master a failure.
+      - name: Every website picture is as new as what it shows
+        env:
+          PR: ${{ github.event_name == 'pull_request' }}
+        run: |
+          python3 site/tools/check_sync.py && exit 0
+          [ "$PR" = true ] || exit 1
+          echo "::warning::Website pictures are older than their apps; the master run after merging refreshes them."
+
