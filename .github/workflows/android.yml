@@ -97,6 +97,13 @@ jobs:
           ./gradlew -q --console=plain :app:dependencies --configuration fossReleaseRuntimeClasspath > foss-deps.txt
           if grep -E 'com\.google\.android\.gms|com\.google\.firebase|com\.garmin' foss-deps.txt; then exit 1; fi
           grep -q 'play-services-wearable' <(./gradlew -q --console=plain :app:dependencies --configuration playReleaseRuntimeClasspath)
+      - name: No internet permission (gahshomar.org/privacy says so; source site/privacy)
+        run: |
+          for apk in out/*.apk; do
+            if "$ANDROID_HOME/build-tools/37.0.0/aapt2" dump permissions "$apk" | grep -q 'android.permission.INTERNET'; then
+              echo "::error::$apk asks for INTERNET: update site/privacy/index.html too"; exit 1
+            fi
+          done
       - uses: actions/upload-artifact@v4
         with: { name: apks, path: out/ }
       - uses: actions/upload-artifact@v4
