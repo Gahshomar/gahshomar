@@ -1,0 +1,190 @@
+use super::*;
+use serde_json::json;
+
+fn day(s: &str) -> Day {
+    Day::parse_iso(s).unwrap()
+}
+
+fn app(locale: &str) -> (App, std::path::PathBuf) {
+    let dir = std::env::temp_dir().join(format!("gks-{}-{}", std::process::id(), new_id()));
+    let a = App::open(Store::at(&dir), day("2026-12-18"), locale);
+    (a, dir)
+}
+
+#[test]
+fn first_run_persian() {
+    let (a, dir) = app("fa_IR.UTF-8");
+    let v = a.view();
+    assert_eq!(v["lang"], "fa");
+    assert_eq!(v["cal"], "persian");
+    assert_eq!(v["month"]["title"], "آذر ۱۴۰۵");
+    assert_eq!(v["sel"]["long"], "۲۷ آذر ۱۴۰۵");
+    assert_eq!(v["sel"]["otherName"], "میلادی");
+    // one example event, today, first in the list
+    assert_eq!(v["hasSamples"], true);
+    assert_eq!(v["list"][0]["when"], "امروز");
+    assert_eq!(v["list"][0]["event"], true);
+    // week starts on Saturday; a whole number of weeks
+    assert_eq!(v["weekdays"][0]["long"], "شنبه");
+    assert_eq!(v["days"].as_array().unwrap().len() % 7, 0);
+    let today = v["days"].as_array().unwrap().iter().find(|d| d["today"] == true).unwrap();
+    assert_eq!(today["n"], "۲۷");
+    assert_eq!(today["dot"], EVENT_COLOR);
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[test]
+fn navigation_and_calendar_switch() {
+    let (mut a, dir) = app("en_US.UTF-8");
+    assert_eq!(a.view()["month"]["title"], "December 2026");
+    a.act("next", &Value::Null);
+    assert_eq!(a.view()["month"]["title"], "January 2027");
+    a.act("setMonth", &json!(3));
+    a.act("setYear", &json!(2030));
+    assert_eq!(a.view()["month"]["title"], "March 2030");
+    a.act("today", &Value::Null);
+    a.act("setCal", &json!("persian"));
+    let v = a.view();
+    assert_eq!(v["month"]["title"], "Azar 1405");
+    assert_eq!(v["month"]["isToday"], true);
+    // the choice is saved
+    let b = App::open(Store::at(&dir), day("2026-12-18"), "en");
+    assert_eq!(b.view()["cal"], "persian");
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[test]
+fn coming_up_counts_from_selected_day() {
+    let (mut a, dir) = app("en");
+    a.act("select", &json!("2026-12-21")); // 30 Azar, Yalda
+    let v = a.view();
+    let l = v["list"].as_array().unwrap();
+    assert_eq!(l[0]["title"], "Yalda night");
+    assert_eq!(l[0]["when"], "This day");
+    assert_eq!(l[0]["sub"], "Occasion");
+    // each event or occasion once
+    let mut keys: Vec<_> = l.iter().map(|x| x["id"].as_str().unwrap().to_string()).collect();
+    let n = keys.len();
+    keys.sort();
+    keys.dedup();
+    assert_eq!(n, keys.len());
+    assert!(l.iter().any(|x| x["when"].as_str().unwrap().starts_with("in ")));
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[test]
+fn occasions_switch_hides_them() {
+    let (mut a, dir) = app("en");
+    a.act("setPref", &json!({"key": "occasions", "value": false}));
+    let v = a.view();
+    assert!(v["list"].as_array().unwrap().iter().all(|x| x["event"] == true));
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[test]
+fn pins_table() {
+    let (mut a, dir) = app("fa");
+    a.act("togglePin", &json!("2026-12-18"));
+    a.act("togglePin", &json!("2026-12-21"));
+    a.act("togglePin", &json!("2027-03-21"));
+    let v = a.view();
+    let p = v["pins"].as_array().unwrap();
+    assert_eq!(p.len(), 3);
+    assert_eq!(p[0]["main"], "۲۷ آذر ۱۴۰۵");
+    assert_eq!(p[0]["other"], "۱۸ دسامبر ۲۰۲۶");
+    assert_eq!(p[0]["gap"], "");
+    assert_eq!(p[1]["gap"], "۳ روز");
+    assert_eq!(p[2]["ev"], "نوروز");
+    // both calendars named in the merged header
+    assert_eq!(v["pinHead"]["both"], "شمسی، میلادی");
+    a.act("movePin", &json!({"from": 2, "to": 0}));
+    let v = a.view();
+    assert_eq!(v["pins"][1]["earlier"], true);
+    assert!(v["pins"][1]["gap"].as_str().unwrap().ends_with("پیش‌تر"));
+    a.act("unpin", &json!("2027-03-21"));
+    assert_eq!(a.view()["pins"].as_array().unwrap().len(), 2);
+    a.act("clearPins", &Value::Null);
+    assert_eq!(a.view()["pins"].as_array().unwrap().len(), 0);
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[test]
+fn editor_and_saving() {
+    let (mut a, dir) = app("en");
+    let e = a.editor("");
+    assert_eq!(e["isNew"], true);
+    assert_eq!((e["m"].as_u64(), e["d"].as_u64()), (Some(9), Some(27)));
+    let draft = json!({"id": "", "title": "Sara’s birthday", "cal": "persian", "m": 9, "d": 28, "y": "1371", "alarm": 1, "note": ""});
+    let c = a.editor_check(&draft);
+    assert_eq!(c["problem"], "");
+    assert_eq!(c["next"], "Next: Sat December 19, 2026 · 34 years (Tomorrow)");
+    let bad = a.editor_check(&json!({"title": "x", "m": 9, "d": 28, "y": "99999"}));
+    assert_eq!(bad["badYear"], true);
+    assert_eq!(a.act("saveEvent", &json!({"title": "  ", "m": 1, "d": 1}))["field"], "title");
+    let r = a.act("saveEvent", &draft);
+    assert_eq!(r["ok"], true, "{r}");
+    assert_eq!(a.book.events().len(), 2);
+    let saved = a.book.events().iter().find(|e| e.title == "Sara’s birthday").unwrap().clone();
+    assert_eq!(saved.year, Some(1371));
+    // Persian digits in the year field are fine
+    let r = a.act("saveEvent", &json!({"id": saved.id, "title": "Sara", "cal": "persian", "m": 9, "d": 28, "y": "۱۳۷۱", "alarm": 7}));
+    assert_eq!(r["ok"], true);
+    assert_eq!(a.book.get(&saved.id).unwrap().alarm, 7);
+    assert_eq!(a.act("deleteEvent", &json!(saved.id))["ok"], true);
+    assert_eq!(a.book.events().len(), 1);
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[test]
+fn sample_becomes_users_own() {
+    let (mut a, dir) = app("en");
+    let s = a.book.events()[0].clone();
+    let r = a.act("saveEvent", &json!({"id": s.id, "title": "Mine", "cal": "persian", "m": s.month, "d": s.day, "alarm": 1}));
+    assert_eq!(r["ok"], true);
+    assert!(!a.book.has_samples());
+    assert_ne!(a.book.events()[0].id, s.id);
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[test]
+fn export_and_backup() {
+    let (mut a, dir) = app("en");
+    let id = a.book.events()[0].id.clone();
+    assert_eq!(a.export_summary(&json!({"ids": []})), "Pick at least one event.");
+    let s = a.export_summary(&json!({"ids": [id], "years": 20, "reminders": true}));
+    assert!(s.starts_with("1 events, 21 dates, until "), "{s}");
+    let text = a.export_text(&json!({"ids": [id], "years": 5}), "20261218T120000Z").unwrap();
+    assert!(text.starts_with("BEGIN:VCALENDAR") && text.contains("VALARM"));
+    let backup = a.backup_text();
+    a.act("removeSamples", &Value::Null);
+    assert_eq!(a.book.events().len(), 0);
+    assert_eq!(a.restore(&backup)["msg"], "1 events added");
+    assert_eq!(a.restore("{}")["ok"], false);
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[test]
+fn new_day_and_outside_changes() {
+    let (mut a, dir) = app("en");
+    assert!(a.set_today(day("2026-12-19")));
+    assert_eq!(a.view()["sel"]["iso"], "2026-12-19");
+    assert!(!a.reload_if_changed());
+    // the GTK app changes the settings
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    let st = Store::at(&dir);
+    let mut p = a.prefs.clone();
+    p.lang = Lang::Fa;
+    st.save_prefs(&p).unwrap();
+    assert!(a.reload_if_changed());
+    assert_eq!(a.view()["lang"], "fa");
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[test]
+fn tour_has_every_step() {
+    let (a, dir) = app("fa");
+    let t = a.tour();
+    assert_eq!(t.as_array().unwrap().len(), strings::TOUR.len());
+    assert_eq!(t[0]["count"], "۱ از ۱۳");
+    std::fs::remove_dir_all(dir).ok();
+}
