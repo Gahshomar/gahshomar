@@ -45,7 +45,8 @@ public sealed class MonthGrid : UserControl
 
     public void Show(Core.MonthGrid data, string selectedIso, Fmt f)
     {
-        var focused = FocusManager.GetFocusedElement(XamlRoot) is Button { Tag: string fd } && grid.Children.Contains(FocusManager.GetFocusedElement(XamlRoot) as UIElement) ? fd : null;
+        // Keep keyboard focus on the same day after redrawing (only once the grid is on screen).
+        var focused = XamlRoot is { } root && FocusManager.GetFocusedElement(root) is Button { Tag: string fd } b && grid.Children.Contains(b) ? fd : null;
         selected = selectedIso;
         grid.Children.Clear();
         grid.RowDefinitions.Clear();

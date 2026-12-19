@@ -85,6 +85,13 @@ public sealed partial class MainWindow : Window
     /// <summary>Does what a start asked for (Jump List tasks, tray buttons, tests).</summary>
     public void Run(Options o)
     {
+        // Dialogs and the tour need the window on screen.
+        if (Root.XamlRoot is null)
+        {
+            void Loaded(object sender, RoutedEventArgs e) { Root.Loaded -= Loaded; Run(o); }
+            Root.Loaded += Loaded;
+            return;
+        }
         if (o.Select is { } d) { try { M.Select(d); } catch (Gahshomar.Core.CoreException) { } }
         if (o.GoToday) M.GoToday();
         if (o.Page == "settings") ShowPage(settings: true);
