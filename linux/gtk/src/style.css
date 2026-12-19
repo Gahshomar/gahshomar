@@ -19,3 +19,6 @@
 .gs-countdown.now { color: @accent_color; font-weight: bold; }
 .gs-pin-row.drop-target { background: alpha(@accent_bg_color, 0.15); }
 .gs-tour-text { min-width: 260px; }
+/* Short windows (a phone on its side): six weeks must fit without scrolling. */
+.gs-short .gs-num { min-width: 24px; min-height: 24px; }
+.gs-short .gs-grid .gs-wd { margin-bottom: 0; }

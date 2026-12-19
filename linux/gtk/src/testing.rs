@@ -358,7 +358,7 @@ async fn sweep(ui: &Rc<Ui>, run: &Run) {
                     margin(ui)
                 );
                 // Breakpoints are in sp, which grow with the text.
-                let (wf, narrow, three) = (*w as f64, 860.0 * scale, 1440.0 * scale);
+                let (wf, narrow, three) = (*w as f64, 640.0 * scale, 1440.0 * scale);
                 let want = if wf < narrow {
                     Mode::Narrow
                 } else if wf >= three {
