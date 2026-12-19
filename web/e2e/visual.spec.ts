@@ -5,7 +5,7 @@
 // artifact) so it can be looked at without opening the report.
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { TOUR } from '../src/tourSpec';
+import { stepsFor } from '../src/tourSpec';
 
 const TODAY = new Date('2026-12-18T10:00:00');
 const KEY = 'gahshomar.webapp.v1';
@@ -73,7 +73,7 @@ for (const [kind, width, height] of [['upright', 800, 1280], ['sideways', 1280, 
       await page.locator('#big').click({ trial: true });
       // pin a second date so the pinned dates show two rows
       await page.locator('#grid .day:not(.out)').nth(20).click();
-      await page.locator('.lead .pill').first().click();
+      await page.locator('#pinBtn').click();
       await page.locator('#grid .day.today').click();
       await page.evaluate(() => document.fonts.ready);
       await shot(page, info, `tablet-${kind}-${lang}`, false);
@@ -112,7 +112,7 @@ for (const lang of ['fa', 'en'] as const) {
     await expect(page.locator('.pop.open')).toBeVisible();
     await shot(page, info, `settings-${lang}`, false);
     await page.keyboard.press('Escape');
-    await page.locator('h1').click();
+    await page.keyboard.press('Escape');
     // the month and year pickers (3 × 4 grids), and the event editor's month picker
     await page.locator('#mBtn').click();
     await expect(page.locator('.dpop')).toBeVisible();
@@ -163,7 +163,7 @@ for (const lang of ['fa', 'en'] as const) {
     await page.goto('/');
     const pop = page.locator('.driver-popover');
     await page.evaluate(() => document.fonts.ready);
-    for (let i = 1; i <= TOUR.length; i++) {
+    for (let i = 1; i <= stepsFor(info.project.name === 'phone').length; i++) {
       await expect(pop).toBeVisible();
       await page.waitForTimeout(200);
       const file = `${info.project.name}-tour-${lang}-${i}.png`;

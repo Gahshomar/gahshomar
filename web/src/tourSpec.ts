@@ -3,9 +3,11 @@
 export const TOUR = [
   { id: 'calendar', target: '#calSeg' },
   { id: 'today', target: '#todayBtn' },
-  { id: 'month', target: '#monthNav' },
+  { id: 'month', target: '#mNav' },
+  { id: 'arrows', target: '#arrows' },
   { id: 'grid', target: '#grid' },
-  { id: 'day', target: '#big' },
+  // On phones the grid itself shows the picked day; the line under it names the other calendar.
+  { id: 'day', target: '#big', phone: null },
   { id: 'other', target: '#altDate' },
   { id: 'events', target: '#evList' },
   { id: 'new', target: '#newBtn' },
@@ -17,5 +19,7 @@ export const TOUR = [
 ] as const;
 
 /** The element a step spotlights, in the wide or the phone layout. */
-export const targetOf = (s: (typeof TOUR)[number], narrow: boolean): string => (narrow && 'phone' in s ? s.phone : s.target);
+export const targetOf = (s: (typeof TOUR)[number], narrow: boolean): string | null => (narrow && 'phone' in s ? s.phone : s.target);
+/** The steps shown in the wide or the phone layout. */
+export const stepsFor = (narrow: boolean) => TOUR.filter((s) => targetOf(s, narrow) !== null);
 export type TourStep = (typeof TOUR)[number]['id'];

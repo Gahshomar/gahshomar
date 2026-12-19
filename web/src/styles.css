@@ -1,124 +1,172 @@
+/* The look of a phone or tablet calendar app: system colours, grouped lists, segmented control, tinted buttons. */
 :root{color-scheme:light dark;
---bg:light-dark(#fafafb,#222226);--bar:light-dark(#ffffff,#2e2e32);--side:light-dark(#ebebed,#2a2a2e);--fg:light-dark(#2e2e33,#ffffff);--dim:light-dark(#6c6c72,#a8a8ad);--faint:light-dark(rgba(46,46,51,.32),rgba(255,255,255,.3));
---btn:light-dark(rgba(0,0,6,.07),rgba(255,255,255,.1));--btnh:light-dark(rgba(0,0,6,.12),rgba(255,255,255,.15));--card:light-dark(#ffffff,#37373b);--sh:light-dark(0 0 0 1px rgba(0,0,6,.03),0 0 0 1px rgba(0,0,6,.3)),light-dark(0 1px 3px 1px rgba(0,0,6,.07),0 1px 3px 1px rgba(0,0,6,.3));
---sep:light-dark(rgba(0,0,6,.08),rgba(0,0,6,.36));--acc:#3584e4;--acct:light-dark(#0461be,#81b8f4);--accs:light-dark(rgba(53,132,228,.12),rgba(53,132,228,.26));
---red:light-dark(#c01c28,#ff7b63);--field:light-dark(rgba(0,0,6,.06),rgba(255,255,255,.08))}
+--bg:light-dark(#ffffff,#000000);--grouped:light-dark(#f2f2f7,#000000);--side:light-dark(#f2f2f7,#1c1c1e);
+--card:light-dark(#ffffff,#1c1c1e);--card2:light-dark(#ffffff,#2c2c2e);
+--fg:light-dark(#000000,#ffffff);--dim:light-dark(rgba(60,60,67,.6),rgba(235,235,245,.6));--faint:light-dark(rgba(60,60,67,.3),rgba(235,235,245,.3));
+--sep:light-dark(rgba(60,60,67,.18),rgba(84,84,88,.6));--grid:light-dark(rgba(60,60,67,.14),rgba(84,84,88,.5));
+--acc:light-dark(#007aff,#0a84ff);--acct:var(--acc);--accs:light-dark(rgba(0,122,255,.12),rgba(10,132,255,.22));
+--fill:light-dark(rgba(118,118,128,.12),rgba(118,118,128,.24));--btn:var(--fill);--btnh:light-dark(rgba(118,118,128,.2),rgba(118,118,128,.34));--field:var(--fill);
+--segOn:light-dark(#ffffff,#636366);--selBg:light-dark(#000000,#ffffff);--selFg:light-dark(#ffffff,#000000);--selCell:light-dark(rgba(0,122,255,.08),rgba(10,132,255,.16));
+--pinTint:light-dark(rgba(0,122,255,.15),rgba(10,132,255,.32));--gray:light-dark(#8e8e93,#8e8e93);--rm:light-dark(#8e8e93,#8e8e93);
+--bar:light-dark(rgba(249,249,249,.94),rgba(22,22,22,.94));--pop:light-dark(#ffffff,#2c2c2e);
+--red:light-dark(#ff3b30,#ff453a);--sh:0 0 0 0 transparent}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 "Inter Variable",Inter,system-ui,sans-serif;overflow-x:clip}
-:lang(fa) body,body:lang(fa){font-family:"Vazirmatn Variable",Vazirmatn,"Inter Variable",sans-serif}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Inter Variable",Inter,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+:lang(fa) body,body:lang(fa){font-family:"Vazirmatn Variable",Vazirmatn,-apple-system,"Inter Variable",sans-serif}
 button,select,input,textarea{font:inherit;color:inherit}
-button{border:0;background:none;cursor:pointer;border-radius:6px}
+button{border:0;background:none;cursor:pointer;border-radius:8px}
 button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,label:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
-.ib{width:36px;height:34px;display:grid;place-items:center}
-header{position:sticky;top:0;z-index:5;height:47px;background:var(--bar);box-shadow:0 1px 0 var(--sep);display:flex;align-items:center;gap:6px;padding:0 6px}
-header h1{flex:1;margin:0;text-align:center;font-size:15px;font-weight:700}header .hp{width:90px;display:flex}header .hp.end{justify-content:flex-end}header .pill{height:34px;font-size:14px;width:auto}
-/* Wide windows: the month with the pinned dates under it, a line you can drag, and the side column. */
-main.wide{display:grid;grid-template-columns:minmax(0,1fr) 0 min(var(--side-w,420px),calc(100vw - 460px));min-height:calc(100vh - 47px)}
-#left{padding:16px 20px 20px;display:flex;flex-direction:column;gap:12px}
-#pick{display:flex;flex-direction:column;gap:12px}
-#conv{padding:16px 22px 20px;display:flex;flex-direction:column;gap:10px}
+.vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0}
+.ib{width:36px;height:36px;display:grid;place-items:center;border-radius:18px}.ib:hover{background:var(--fill)}.ib.acc{color:var(--acc)}
+.tint{height:36px;padding:0 14px;border-radius:18px;background:var(--accs);color:var(--acc);font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}.tint:hover{background:var(--pinTint)}
+.txt{height:36px;padding:0 6px;color:var(--acc);font-size:17px;white-space:nowrap}
+.rb{width:36px;height:36px;border-radius:18px;background:var(--accs);color:var(--acc);display:grid;place-items:center}.rb:hover{background:var(--pinTint)}
+
+/* Wide windows (a tablet's look): the month with the pinned dates under it, a line you can drag, and the side column. */
+main.wide{display:grid;grid-template-columns:minmax(0,1fr) 0 min(var(--side-w,420px),calc(100vw - 460px));height:100vh;height:100dvh}
+main.wide #left{overflow-y:auto;display:flex;flex-direction:column;background:var(--bg)}
+main.wide #conv{overflow-y:auto;background:var(--side);padding:8px 16px 16px;display:flex;flex-direction:column;gap:8px}
 #sideHandle{position:relative;z-index:2;width:0;border-inline-start:1px solid var(--sep);cursor:col-resize;touch-action:none}
 #sideHandle::before{content:"";position:absolute;inset-block:0;inset-inline-start:-6px;width:11px}
 #sideHandle:hover,#sideHandle:focus-visible,body.resizing #sideHandle{border-inline-start:3px solid var(--acc);outline:0}
 body.resizing,body.resizing *{cursor:col-resize!important;user-select:none}
+
 /* The quick controls: Persian | Gregorian, month, year, previous and next month, Today. */
-.ctrl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-#calSeg{display:flex;background:var(--btn);border-radius:18px;padding:2px;gap:2px;flex:none}#calSeg button{height:32px;padding:0 16px;border-radius:16px;font-weight:700;white-space:nowrap}#calSeg button:hover{background:var(--btnh)}#calSeg button[aria-pressed=true]{background:var(--acc);color:#fff}
-/* never squeezed: when the row is too narrow, month and year go to a row of their own */
-#monthNav{display:flex;align-items:center;gap:8px;flex:1 0 auto}.navRow{display:flex;align-items:center;gap:8px;flex:1 0 auto}#monthNav .sp{flex:1}.ctrl .rb{width:40px;height:40px;border-radius:20px}
+.ctrl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 16px}
+.navEnd{display:flex;align-items:center;gap:8px;flex:1 0 auto;justify-content:flex-end}
+#mNav,#arrows{display:flex;align-items:center;gap:8px;flex:none}
+#calSeg{display:flex;background:var(--fill);border-radius:9px;padding:2px;gap:0;flex:none}
+#calSeg button{height:32px;padding:0 14px;border-radius:7px;font-weight:500;font-size:14px;white-space:nowrap}
+#calSeg button[aria-pressed=true]{background:var(--segOn);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.15),0 0 0 .5px rgba(0,0,0,.04)}
 .drop{position:relative;display:inline-flex}
-.dbtn{height:40px;padding-inline:14px 10px;border-radius:10px;background:var(--btn);display:inline-flex;align-items:center;gap:6px;font-size:17px;font-weight:800;white-space:nowrap}.dbtn:hover,.dbtn[aria-expanded=true]{background:var(--btnh)}.dbtn svg{color:var(--dim)}
-.dpop{position:absolute;top:calc(100% + 6px);inset-inline-start:-6px;z-index:15;width:300px;max-width:calc(100vw - 24px);background:var(--bar);border-radius:12px;box-shadow:0 0 0 1px var(--sep),0 8px 28px rgba(0,0,0,.22);padding:10px}
-.g34{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}.g34 button{height:40px;border-radius:8px;font-weight:600;font-size:14px}.g34 button:hover{background:var(--btn)}.g34 button[aria-selected=true]{background:var(--acc);color:#fff}
-.ypick{display:flex;align-items:center;gap:4px;margin-bottom:8px}.ypick input{flex:1;min-width:0;height:36px;border:0;border-radius:8px;background:var(--field);text-align:center;font-size:16px;font-weight:700}
-.drow .drop{display:flex}.drow .dbtn.f,.drow .f .dbtn{width:100%;height:40px;border-radius:6px;background:var(--field);font-size:16px;font-weight:400;justify-content:space-between;padding:0 10px}
-.lead{display:flex;align-items:flex-end;gap:8px}#big{flex:1;display:flex;flex-direction:column;margin:2px 0;line-height:1.25}#big .w{font-size:15px;color:var(--dim)}#big b{font-size:28px;font-weight:800}.lead .pill{height:32px;font-size:13px;margin-bottom:4px}
-#pins{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--sep);padding-top:10px;margin-top:4px}
-/* Phones: one column; Calendar and Pinned are two views, switched by the tab bar at the bottom. */
-main.narrow{padding-bottom:72px}
-main.narrow #left{padding:12px 12px 0;gap:10px}main.narrow #pick{gap:10px}
-main.narrow .ctrl{flex-direction:column;align-items:stretch;gap:10px}main.narrow #calSeg{display:flex}main.narrow #calSeg button{flex:1;height:40px;border-radius:20px}main.narrow #calSeg{border-radius:22px}
-main.narrow .dbtn{height:44px}main.narrow .ctrl .rb{width:44px;height:44px;border-radius:22px}
-main.narrow #grid{gap:3px}main.narrow .day{height:42px}
-main.narrow #conv{margin-top:10px;padding:10px 12px 12px;border-top:1px solid var(--sep)}
-main.narrow .lead{align-items:center}main.narrow #big{flex-direction:row-reverse;justify-content:flex-end;align-items:baseline;gap:8px;white-space:nowrap;overflow:hidden}main.narrow #big b{font-size:22px}main.narrow #big .w{font-size:14px}main.narrow .lead .pill{height:36px;margin:0}
-main.narrow .acts{flex-wrap:nowrap}main.narrow .acts .pill{flex:1;height:44px;font-size:14px}
-main.narrow .alt{padding:10px 14px}main.narrow .alt small{width:70px}main.narrow .alt b{font-size:16px}
-main.narrow #pins{border-top:0;margin:0;padding:14px 12px 12px;gap:8px}
-#pins h2{margin:0;font-size:22px;font-weight:800;padding-inline-start:4px}#pins .clr{color:var(--acct);font-size:14px}
-#tabs{position:fixed;bottom:0;inset-inline:0;z-index:6;height:64px;padding:0 12px calc(env(safe-area-inset-bottom));background:var(--bar);box-shadow:0 -1px 0 var(--sep);display:flex;align-items:center;gap:8px}
-#tabs button{flex:1;height:52px;border-radius:12px;color:var(--dim);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:700}#tabs button[aria-current=page]{background:var(--accs);color:var(--acct)}
-#tabs .ic{position:relative;display:flex}#tabs .ic svg{width:20px;height:20px}#tabs .badge{position:absolute;top:-8px;inset-inline-start:15px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--acc);color:#fff;font-size:11px;font-weight:800;line-height:18px;text-align:center;box-shadow:0 0 0 2px var(--bar)}
-/* As a list, one column holds both dates, and its heading names both calendars. */
-#pins th .both{display:none}#pins.plist th .both{display:inline}
-/* The pinned dates as a list on phones: grip, the date and its weekday, the other calendar, the event, days from the previous row. */
-.plist .card{overflow:hidden}.plist table,.plist tbody,.plist thead{display:block;white-space:normal}
-.plist thead tr{display:grid;grid-template-columns:44px minmax(0,1fr) auto 44px}.plist th{border:0;padding:8px 0}.plist th.w,.plist th.o,.plist th.d,.plist thead th:first-child,.plist thead th:last-child{display:none}.plist th.f{grid-column:2}.plist th.p{grid-column:3}
-/* every row the same height (dragging moves rows by one row's height) */
-.plist tbody tr{display:grid;grid-template-columns:44px auto minmax(0,1fr) auto 44px;grid-template-rows:auto auto auto;align-items:center;height:88px;padding-block:8px;border-bottom:1px solid var(--sep)}.plist tbody tr:last-child{border-bottom:0}
-.plist td{border:0;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.plist td.g{grid-area:1/1/4/2;width:auto;display:flex;justify-content:center;align-self:stretch;align-items:center}
-.plist td.f{grid-area:1/2;font-size:16px}.plist td.w{grid-area:1/3;color:var(--dim);font-size:14px}
-.plist td.o{grid-area:2/2/3/4;color:var(--dim);font-size:14px}.plist td.d{grid-area:3/2/4/4;font-size:13px;min-height:18px}
-.plist td.p{grid-area:1/4/4/5;font-size:14px;font-weight:700;text-align:end;width:auto}
-.plist td.a{grid-area:1/5/4/6;width:auto;display:flex;justify-content:center}.plist td.a .ib{width:44px;height:44px}
-.plist .hint{font-size:13px;padding:2px 6px}
-.drow{display:grid;grid-template-columns:76px minmax(0,1fr) 110px;gap:6px}.ib:hover{background:var(--btnh)}
-.pill{height:36px;padding:0 14px;border-radius:18px;background:var(--btn);font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}.pill:hover{background:var(--btnh)}
-.sugg{background:var(--acc);color:#fff}.sugg:hover{background:#3d8fef}.danger{color:var(--red)}.pill:disabled{opacity:.5;cursor:default}
-svg{flex:none}
-#gNext{margin-inline-start:auto;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600}#gNext i{width:8px;height:8px;border-radius:4px;flex:none}
-#evList{display:flex;flex-direction:column}#evList{max-height:min(368px,60vh);overflow-y:auto;overscroll-behavior:contain}#evList .ur:last-child{border-bottom:0}
-[dir=rtl] .flipx{transform:scaleX(-1)}
-#grid{touch-action:pan-y;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center}
-.wd{font-size:12px;font-weight:700;color:var(--dim);line-height:24px}
-.day{position:relative;height:48px;border-radius:12px;font-size:17px;font-weight:500;display:grid;place-items:center}
-.day:hover{background:var(--btn)}.day.out{color:var(--faint)}
-.day.today{box-shadow:inset 0 0 0 2px var(--acc);font-weight:800}
-.day.sel{background:var(--acc);color:#fff;font-weight:800}
-.day .dots{position:absolute;bottom:6px;display:flex;gap:3px}.day i{width:5px;height:5px;border-radius:3px}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.seg{display:flex;background:var(--btn);border-radius:8px;padding:2px;gap:2px}.seg button{flex:1;height:32px;font-weight:600;padding:0 12px;white-space:nowrap}.seg button[aria-pressed=true]{background:var(--card);box-shadow:var(--sh)}
-.card{background:var(--card);border-radius:12px;box-shadow:var(--sh);overflow:hidden}
-.alt{display:flex;align-items:baseline;gap:12px;width:100%;padding:12px 14px;border-radius:0;text-align:start;border-bottom:1px solid var(--sep)}.alt:hover{background:var(--accs)}.alt small{font-size:12px;color:var(--dim);font-weight:700;width:80px;flex:none}.alt b{font-size:17px}
+.dbtn{height:36px;padding-inline:12px 10px;border-radius:18px;background:var(--accs);color:var(--acc);display:inline-flex;align-items:center;gap:6px;font-size:16px;font-weight:600;white-space:nowrap}.dbtn:hover,.dbtn[aria-expanded=true]{background:var(--pinTint)}
+.dpop{position:absolute;top:calc(100% + 6px);inset-inline-start:-6px;z-index:15;width:300px;max-width:calc(100vw - 24px);background:var(--pop);color:var(--fg);border-radius:14px;box-shadow:0 0 0 .5px var(--sep),0 10px 30px rgba(0,0,0,.22);padding:10px}
+.g34{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}.g34 button{height:40px;border-radius:10px;font-weight:500;font-size:15px}.g34 button:hover{background:var(--fill)}.g34 button[aria-selected=true]{background:var(--acc);color:#fff;font-weight:600}
+.ypick{display:flex;align-items:center;gap:4px;margin-bottom:8px}.ypick .ib{color:var(--acc)}.ypick input{flex:1;min-width:0;height:36px;border:0;border-radius:10px;background:var(--fill);text-align:center;font-size:16px;font-weight:600}
+
+/* The month. Wide: boxes with lines between them and the day's titles inside, a little smaller than the
+   window allows so the pinned dates fit under it. Phones: numbers in circles. */
+#grid{touch-action:pan-y;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center}
+.wd{font-size:12px;font-weight:500;color:var(--dim);line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.day{position:relative;display:flex;flex-direction:column;align-items:center;font-size:17px;border-radius:0;padding:0}
+.day .n{width:30px;height:30px;border-radius:15px;display:grid;place-items:center;flex:none}
+.day.out{color:var(--faint)}
+.day.today .n{background:var(--acc);color:#fff;font-weight:600}
+.day.sel .n{background:var(--selBg);color:var(--selFg);font-weight:600}.day.sel.today .n{background:var(--acc);color:#fff}
+main.wide #grid{border-top:1px solid var(--grid)}
+main.wide .wd{padding-bottom:4px}
+main.wide .day{height:clamp(64px,calc((100vh - 300px) / 6.5),104px);border-bottom:1px solid var(--grid);border-inline-start:1px solid var(--grid);padding:6px 4px 4px;gap:3px;font-size:15px}
+main.wide .day:nth-child(7n+1){border-inline-start:0}
+main.wide .day .n{width:26px;height:26px;border-radius:13px}
+main.wide .day:hover{background:var(--fill)}main.wide .day.sel{background:var(--selCell)}
+.labs{display:flex;flex-direction:column;gap:1px;width:100%;overflow:hidden}
+.lab{display:flex;align-items:center;gap:4px;font-size:11px;line-height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:start;color:var(--fg)}
+.lab i{width:6px;height:6px;border-radius:3px;flex:none}.lab.more{color:var(--dim);padding-inline-start:10px}
+.day .dots{position:absolute;bottom:2px;display:flex;gap:3px}.day .dots i{width:5px;height:5px;border-radius:3px}
+
+/* Pinned dates. Wide: a heading and a table in an inset card. */
+#pins{display:flex;flex-direction:column;gap:8px;padding:14px 16px 20px}
+#pins .ph{display:flex;align-items:center;gap:10px}#pins h2{margin:0;font-size:20px;font-weight:700}
+.link{color:var(--acc);font-size:15px;padding:6px 8px}.link:hover{text-decoration:underline}
+.card{background:var(--card);border-radius:12px;overflow:hidden}
+main.wide #pins .card{background:var(--card2);box-shadow:0 0 0 .5px var(--sep)}
 .scroll{overflow-x:auto}
-table{width:100%;border-collapse:collapse;font-size:14px;white-space:nowrap}
-th{font-size:12px;color:var(--dim);text-align:start;font-weight:700;padding:8px 12px;border-bottom:1px solid var(--sep)}
-td{padding:9px 12px;border-bottom:1px solid var(--sep)}tr:last-child td{border-bottom:0}
-.ev{display:flex;align-items:center;gap:12px;min-height:44px;padding-block:5px;padding-inline:0 14px;border-bottom:1px solid var(--sep);font-size:14px;width:100%;text-align:start;border-radius:0}.ev:last-child{border-bottom:0}
-button.ev:hover{background:var(--accs)}
-.bar{align-self:stretch;width:4px;border-radius:0 2px 2px 0;flex:none}[dir=rtl] .bar{border-radius:2px 0 0 2px}
-.et{flex:1;min-width:0;display:flex;flex-direction:column}.et b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.et small{font-size:12px;color:var(--dim)}
-.evnone{padding:12px 14px;color:var(--dim);font-size:14px}
-.uh{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.uh b{font-size:17px;flex:1}
-.ur{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding-block:6px;padding-inline:12px 14px;border-bottom:1px solid var(--sep);border-radius:0;text-align:start}.ur:last-child{border-bottom:0}.ur:hover{background:var(--accs)}
-.cd{width:58px;text-align:center;flex:none;display:flex;flex-direction:column;align-items:center;line-height:1.1}.cd b{font-size:22px;font-weight:800}.cd small{font-size:11px;color:var(--dim)}.cd.now b{font-size:13px;color:var(--acct)}
-.ur .bar{margin-block:4px;border-radius:2px}
-.ut{flex:1;display:flex;flex-direction:column}.ut b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ut small{font-size:12px;color:var(--dim)}
-.link{color:var(--acct);font-weight:700;font-size:13px;padding:8px 10px}
-.note{font-size:12px;color:var(--dim);margin:0}
-.ph{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.ph b{font-size:16px}.count{font-size:12px;font-weight:700;padding:1px 8px;border-radius:9px;background:var(--btn)}
-tbody tr[data-go]{cursor:grab}td.g{width:1%;color:var(--dim);padding-inline-end:0;touch-action:none}tbody tr{position:relative}tr.shift{transition:transform .18s cubic-bezier(.2,.7,.3,1)}tr.lift{z-index:3;box-shadow:0 10px 28px rgba(0,0,0,.22),0 0 0 1px var(--sep);border-radius:10px;transition:box-shadow .15s}tr.lift td{background:var(--card)!important;border-bottom-color:transparent}tr.lift.settle{transition:transform .17s cubic-bezier(.2,.7,.3,1),box-shadow .17s;box-shadow:none}td.g{cursor:grab}body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}tbody tr[data-go]:hover td{background:var(--accs)}td.f{font-weight:800}td.d{color:var(--dim)}td.a{text-align:end;width:1%}
-.empty{color:var(--dim);font-size:14px;padding:18px 14px}
+table{width:100%;border-collapse:collapse;font-size:15px;white-space:nowrap}
+th{font-size:12px;color:var(--dim);text-align:start;font-weight:500;padding:8px 12px;border-bottom:.5px solid var(--sep)}
+td{padding:9px 12px;border-bottom:.5px solid var(--sep)}tr:last-child td{border-bottom:0}
+td.f{font-weight:500}td.o{color:var(--dim)}td.d{color:var(--fg)}td.p{color:var(--dim)}td.a{text-align:end;width:1%}
+td.a .ib{color:var(--rm);width:36px;height:36px}td.a .ib:hover{background:none;color:var(--red)}
+#pins th .both{display:none}#pins.plist th .both{display:inline}
+tbody tr[data-go]{cursor:grab}td.g{width:1%;color:var(--gray);padding-inline-end:0;touch-action:none;cursor:grab}tbody tr{position:relative}
+tr.shift{transition:transform .18s cubic-bezier(.2,.7,.3,1)}tr.lift{z-index:3;box-shadow:0 10px 28px rgba(0,0,0,.22),0 0 0 .5px var(--sep);border-radius:10px;transition:box-shadow .15s}tr.lift td{background:var(--card2)!important;border-bottom-color:transparent}tr.lift.settle{transition:transform .17s cubic-bezier(.2,.7,.3,1),box-shadow .17s;box-shadow:none}
+body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}tbody tr[data-go]:hover td{background:var(--selCell)}
+.count{font-size:12px;font-weight:600;padding:1px 7px;border-radius:9px;background:var(--fill)}
 .sw{display:inline-block;width:10px;height:10px;border-radius:5px;flex:none}
-.pop{position:fixed;z-index:20;background:var(--bar);border-radius:12px;box-shadow:0 0 0 1px var(--sep),0 8px 28px rgba(0,0,0,.25);padding:12px 14px;width:340px;max-width:calc(100vw - 16px);max-height:calc(100vh - 64px);overflow:auto;display:none}.pop.open{display:block}
-label.h{display:block;font-size:12px;font-weight:700;color:var(--dim);margin:12px 0 5px}
+.empty{color:var(--dim);font-size:15px;padding:16px}
+/* As a list (phones, and a narrow month column), one column holds both dates, and its heading names both calendars:
+   remove, the date, its weekday and the other calendar, the event; days from the previous row; the grip. */
+.plist .card{overflow:hidden}.plist table,.plist tbody,.plist thead{display:block;white-space:normal}
+.plist thead tr{display:grid;grid-template-columns:52px minmax(0,1fr) auto 44px}.plist th{border:0;padding:8px 0;text-transform:uppercase;font-size:12px;letter-spacing:.02em}
+.plist th.w,.plist th.o,.plist th.d,.plist thead th:first-child,.plist thead th:last-child{display:none}.plist th.f{grid-column:2}.plist th.p{grid-column:3;text-align:end}
+/* every row the same height (dragging moves rows by one row's height) */
+.plist tbody tr{display:grid;grid-template-columns:52px auto minmax(0,1fr) auto 44px;grid-template-rows:auto auto auto;align-items:center;height:76px;padding-block:7px;border-bottom:.5px solid var(--sep)}.plist tbody tr:last-child{border-bottom:0}
+.plist td{border:0;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plist td.a{grid-area:1/1/4/2;width:auto;display:flex;justify-content:center}.plist td.a .ib{width:44px;height:44px}
+.plist td.f{grid-area:1/2/2/4;font-size:17px;font-weight:500}
+.plist td.w{grid-area:2/2;color:var(--dim);font-size:14px;padding-inline-end:0}.plist td.w::after{content:"\00a0·\00a0"}:lang(fa) .plist td.w::after{content:"،\00a0"}
+.plist td.o{grid-area:2/3;color:var(--dim);font-size:14px;padding-inline-start:0}.plist td.d{grid-area:3/2/4/4;font-size:13px;min-height:16px;display:flex;align-items:center}
+.plist td.p{grid-area:1/4/4/5;font-size:15px;text-align:end;width:auto;color:var(--dim);white-space:normal;max-width:84px}
+.plist td.g{grid-area:1/5/4/6;width:auto;display:flex;justify-content:center;align-self:stretch;align-items:center}
+
+/* The side column: the selected day, what is coming up, and the two actions. */
+.sideTop{display:flex;justify-content:flex-end;gap:4px;min-height:40px;align-items:center}
+.lbl{font-size:13px;color:var(--dim);padding:6px 16px 0}
+main.wide #conv .card{background:var(--card2)}main.wide #conv>*{flex:none}main.wide #conv>.grow{flex:1}
+.dayc #big{padding:12px 16px}.dayc #big b{font-size:20px;font-weight:700;line-height:1.3}
+.alt{display:flex;align-items:baseline;gap:12px;width:100%;padding:12px 16px;border-radius:0;text-align:start;border-top:.5px solid var(--sep)}.alt:hover{background:var(--fill)}
+.alt small{font-size:15px;color:var(--dim);flex:1}.alt b{font-size:15px;font-weight:400}
+.rowBtn{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:10px 16px;border-radius:0;text-align:start;color:var(--acc);font-size:15px;border-top:.5px solid var(--sep)}.rowBtn:hover{background:var(--fill)}
+.card .rowBtn:first-child{border-top:0}
+.grow{flex:1}
+#evList{display:flex;flex-direction:column}main.wide #evList{max-height:min(368px,50vh);overflow-y:auto;overscroll-behavior:contain}
+.ur{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;padding:7px 14px;border-bottom:.5px solid var(--sep);border-radius:0;text-align:start}.ur:last-child{border-bottom:0}button.ur:hover{background:var(--fill)}
+.ur .dot{width:9px;height:9px;border-radius:5px;flex:none}
+.ut{flex:1;display:flex;flex-direction:column}.ut b{font-size:15px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ut small{font-size:12px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cd{flex:none;font-size:13px;color:var(--dim);white-space:nowrap}.cd.now{color:var(--acc);font-weight:500}
+.evnone{padding:12px 16px;color:var(--dim);font-size:14px}
+.note{font-size:12px;color:var(--dim);margin:0;padding:0 8px}
+
+/* Phones (a phone's look): one column; Calendar and Pinned are two views, switched by the tab bar at the bottom. */
+main.narrow{padding-bottom:calc(72px + env(safe-area-inset-bottom));background:var(--grouped);min-height:100vh}
+main.narrow #left{background:var(--bg);border-bottom:.5px solid var(--sep)}
+main.narrow #left.stick{position:sticky;top:0;z-index:4}
+main.narrow .ctrl{flex-direction:column;align-items:stretch;gap:10px;padding:10px 12px 6px;position:relative}
+.topRow,.navRow{display:flex;align-items:center;gap:4px}.topRow .sp,.navRow .sp{flex:1}
+main.narrow #calSeg button{padding:0 14px}
+main.narrow .dbtn{font-size:17px}
+main.narrow #grid{padding:0 8px 6px}
+main.narrow .day{height:46px;justify-content:center;font-size:20px}
+main.narrow .day .n{width:38px;height:38px;border-radius:19px}
+main.narrow .day.pinned .n{background:var(--pinTint);color:var(--acc);font-weight:600}main.narrow .day.pinned.today .n{background:var(--acc);color:#fff}
+main.narrow .day .dots{bottom:0}
+.grab{display:block;width:100%;height:18px;border-radius:0;touch-action:none}.grab span{display:block;margin:2px auto 6px;width:36px;height:5px;border-radius:3px;background:var(--faint)}
+main.narrow #conv{padding:12px 16px 16px;display:flex;flex-direction:column;gap:12px}
+.lead{display:flex;align-items:center;gap:8px}
+.lead .line{flex:1;display:block;font-size:14px;color:var(--dim)}
+.lead .alt{display:inline;width:auto;padding:0;border:0;color:var(--dim);font-size:14px;white-space:nowrap}.lead .alt small,.lead .alt b{font-size:14px;color:inherit}.lead .alt small::after{content:" "}
+.lead .alt:hover{background:none;text-decoration:underline}
+.lead .tint{height:32px;font-size:14px;padding:0 12px;flex:none}
+main.narrow #pins{padding:14px 16px 16px;gap:6px}
+main.narrow #pins .clr{justify-content:center}
+#tabs{position:fixed;bottom:0;inset-inline:0;z-index:6;height:calc(56px + env(safe-area-inset-bottom));padding:0 8px env(safe-area-inset-bottom);background:var(--bar);-webkit-backdrop-filter:blur(20px) saturate(1.8);backdrop-filter:blur(20px) saturate(1.8);box-shadow:0 -.5px 0 var(--sep);display:flex;align-items:flex-start}
+#tabs button{flex:1;height:50px;padding-top:6px;border-radius:0;color:var(--gray);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;font-weight:500}#tabs button[aria-current=page]{color:var(--acc)}
+#tabs svg{width:24px;height:24px}
+
+/* Buttons and fields in Settings and the dialogs. */
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pill{height:36px;padding:0 14px;border-radius:18px;background:var(--fill);font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}.pill:hover{background:var(--btnh)}
+.sugg{background:var(--acc);color:#fff}.sugg:hover{background:var(--acc);filter:brightness(1.08)}.danger{color:var(--red)}.pill:disabled{opacity:.5;cursor:default}
+svg{flex:none}
+[dir=rtl] .flipx{transform:scaleX(-1)}
+.seg{display:flex;background:var(--fill);border-radius:9px;padding:2px;gap:0}.seg button{flex:1;height:32px;font-weight:500;padding:0 10px;white-space:nowrap;border-radius:7px;font-size:14px}.seg button[aria-pressed=true]{background:var(--segOn);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.15),0 0 0 .5px rgba(0,0,0,.04)}
+.pop{position:fixed;z-index:20;background:var(--pop);border-radius:14px;box-shadow:0 0 0 .5px var(--sep),0 10px 30px rgba(0,0,0,.25);padding:12px 14px;width:340px;max-width:calc(100vw - 16px);max-height:calc(100vh - 64px);overflow:auto;display:none}.pop.open{display:block}
+label.h{display:block;font-size:13px;font-weight:400;color:var(--dim);margin:12px 0 5px;text-transform:uppercase;letter-spacing:.02em}:lang(fa) label.h{text-transform:none}
 .clist{display:flex;flex-direction:column}
-.clist label{display:flex;align-items:center;gap:8px;min-height:34px;font-size:14px}.clist input{width:18px;height:18px;accent-color:var(--acc)}
-select.f,input.f,textarea.f{width:100%;height:40px;border:0;border-radius:6px;background:var(--field);padding:0 10px;font-size:16px}textarea.f{height:auto;padding:8px 10px;resize:vertical}
-dialog{border:0;border-radius:14px;padding:0;background:var(--bar);color:var(--fg);box-shadow:0 0 0 1px var(--sep),0 12px 40px rgba(0,0,0,.3);width:min(480px,calc(100vw - 16px));max-height:calc(100vh - 32px)}
+.clist label{display:flex;align-items:center;gap:8px;min-height:34px;font-size:15px}.clist input{width:18px;height:18px;accent-color:var(--acc)}
+select.f,input.f,textarea.f{width:100%;height:40px;border:0;border-radius:10px;background:var(--fill);padding:0 10px;font-size:16px}textarea.f{height:auto;padding:8px 10px;resize:vertical}
+.drow{display:grid;grid-template-columns:76px minmax(0,1fr) 110px;gap:6px}
+.drow .drop{display:flex}.drow .dbtn.f,.drow .f .dbtn{width:100%;height:40px;border-radius:10px;background:var(--fill);color:var(--fg);font-size:16px;font-weight:400;justify-content:space-between;padding:0 10px}
+dialog{border:0;border-radius:14px;padding:0;background:var(--pop);color:var(--fg);box-shadow:0 0 0 .5px var(--sep),0 12px 40px rgba(0,0,0,.3);width:min(480px,calc(100vw - 16px));max-height:calc(100vh - 32px)}
 dialog::backdrop{background:rgba(0,0,0,.35)}
 dialog form,dialog>div{padding:16px 18px 18px;display:flex;flex-direction:column}
-dialog h3{margin:0 0 4px;font-size:18px}
+dialog h3{margin:0 0 4px;font-size:18px;font-weight:600}
 .prev{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--accs);font-size:14px}.prev:empty{display:none}.prev b{display:block}.prev small{display:block;color:var(--dim);font-size:12px;margin-top:2px}
 .foot{display:flex;gap:8px;margin-top:16px;align-items:center}.foot .sp{flex:1}
 .err{color:var(--red);font-size:12px;margin-top:4px}.err:empty{display:none}
-.elist{max-height:190px;overflow:auto;border-radius:8px;background:var(--field);padding:2px 10px}
+.elist{max-height:190px;overflow:auto;border-radius:10px;background:var(--fill);padding:2px 10px}
 ol.steps{margin:10px 0 0;padding-inline-start:20px;font-size:13px;color:var(--dim)}ol.steps b{color:var(--fg)}
-#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#303034;color:#fff;padding:10px 18px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30;max-width:calc(100vw - 32px)}#toast.on{opacity:1}
-
-
+#toast{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);background:rgba(44,44,46,.94);color:#fff;padding:10px 18px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30;max-width:calc(100vw - 32px)}#toast.on{opacity:1}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 /* Guided tour (driver.js), in the app's own look and reading direction. The element a step talks
    about gets an accent ring, so it stands out in dark mode too, where the dimming alone is faint. */
@@ -140,9 +188,12 @@ ol.steps{margin:10px 0 0;padding-inline-start:20px;font-size:13px;color:var(--di
 .gs-tour .driver-popover-arrow-side-top.driver-popover-arrow{border-top-color:var(--bar)}
 .gs-tour .driver-popover-arrow-side-bottom.driver-popover-arrow{border-bottom-color:var(--bar)}
 /* On phones a picker opens across the full width under the controls, so it never runs off the screen. */
-main.narrow .ctrl{position:relative}main.narrow .ctrl .drop{position:static}main.narrow .ctrl .dpop{inset-inline:0;width:auto;max-width:none;top:calc(100% + 6px)}
+main.narrow .ctrl .drop{position:static}main.narrow .ctrl .dpop{inset-inline:12px;width:auto;max-width:none;top:calc(100% - 2px)}
 /* In the event editor the months open across the date row, inside the dialog. */
 .drow{position:relative}.drow .drop{position:static}.drow .dpop{inset-inline:0;width:auto;max-width:none}
 
-/* The smallest phones: tighter month and year buttons so the arrows still fit beside them. */
-@media(max-width:359px){main.narrow #monthNav{gap:4px}main.narrow .dbtn{font-size:15px;padding-inline:10px 6px;gap:4px}main.narrow .ctrl .rb{width:38px}main.narrow #calSeg button{padding:0 8px}}
+/* Narrow phones: the weekday and the other calendar's date get a line each, so neither date is ever cut. */
+@media(max-width:399px){.plist tbody tr{height:94px;grid-template-columns:44px auto minmax(0,1fr) auto 36px;grid-template-rows:auto auto auto auto}.plist thead tr{grid-template-columns:44px minmax(0,1fr) auto 36px}
+.plist td.w{grid-area:2/2/3/4}.plist td.w::after{content:none}.plist td.o{grid-area:3/2/4/4;padding-inline-start:4px}.plist td.d{grid-area:4/2/5/4}.plist td.a{grid-area:1/1/5/2}.plist td.p{grid-area:1/4/5/5;max-width:72px}.plist td.g{grid-area:1/5/5/6}}
+/* The smallest phones: tighter controls so everything still fits on one row. */
+@media(max-width:379px){main.narrow #calSeg button{padding:0 9px;font-size:13px}.topRow .ib{width:32px}.txt{font-size:16px;padding:0 4px}main.narrow .dbtn{font-size:15px;padding-inline:10px 7px}main.narrow #mNav{gap:6px}main.narrow .day{font-size:18px}main.narrow .day .n{width:34px;height:34px}}
