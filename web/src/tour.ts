@@ -4,7 +4,7 @@ import { driver, type DriveStep } from 'driver.js';
 import 'driver.js/dist/driver.css';
 import type { Strings } from './i18n';
 import { NARROW } from './layout';
-import { TOUR, targetOf } from './tourSpec';
+import { stepsFor, targetOf } from './tourSpec';
 
 const KEY = 'gahshomar.webapp.tour';
 
@@ -18,8 +18,8 @@ export function startTour(t: Strings, num: (n: number) => string) {
   if (running) return;
   running = true;
   const narrow = matchMedia(NARROW).matches;
-  const steps: DriveStep[] = TOUR.map((s) => ({
-    element: targetOf(s, narrow),
+  const steps: DriveStep[] = stepsFor(narrow).map((s) => ({
+    element: targetOf(s, narrow)!,
     popover: { title: t.tour[s.id][0], description: t.tour[s.id][1] },
   }));
   const d = driver({

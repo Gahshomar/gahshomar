@@ -230,3 +230,20 @@ struct AppModelTests {
         }
     }
 }
+
+@Test func widgetMonthSteps() {
+    let store = MemoryStore()
+    var w = WidgetMonth.load(store, today: "2026-12-18")
+    #expect(w.persian && w.year == 1405 && w.month == 9 && w.mode == .days)
+    w.step(1); #expect(w.month == 10)
+    w.step(-1); w.step(-1); #expect(w.month == 8)
+    w.setCalendar(persian: false); #expect(!w.persian && w.year == 2026 && w.month == 10)
+    w.showMonths(); w.step(1); #expect(w.mode == .months && w.year == 2027)
+    w.pick(3); #expect(w.mode == .days && w.month == 3 && w.year == 2027)
+    w.save(store)
+    #expect(WidgetMonth.load(store, today: "2026-12-18") == w)
+    // A new day starts again on today's Persian month.
+    #expect(WidgetMonth.load(store, today: "2026-12-19").month == 9)
+    w.goToday("2026-12-18"); #expect(!w.persian && w.month == 12 && w.year == 2026)
+    w.setCalendar(persian: true); w.goToday("2026-12-18"); #expect(w.persian && w.month == 9 && w.year == 1405)
+}

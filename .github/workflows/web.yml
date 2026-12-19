@@ -23,7 +23,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -56,6 +56,18 @@ jobs:
       - name: End-to-end tests (Playwright, Persian and English, desktop and phone)
         working-directory: web
         run: npm run e2e
+      # Videos of every main flow on a phone, a tablet and a desktop, in Persian and English, to
+      # watch before merging (screenshots do not show popovers opening, the tour, or dragging).
+      # Each walkthrough also checks that its steps worked.
+      - name: Interaction videos
+        working-directory: web
+        run: npm run videos
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: videos
+          path: web/videos
+          retention-days: 30
       # Pictures of every page, dialog, tour step and icon, to look at before merging.
       - uses: actions/upload-artifact@v4
         if: always()

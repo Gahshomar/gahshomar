@@ -151,10 +151,10 @@ struct EventEditor: View {
             if let first = occ.first {
                 let age = f.years(first.ordinal)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(t.next + ": " + g(first) + (age.isEmpty ? "" : " · " + age))
+                    Text(t.next + ": " + g(first) + (age.isEmpty ? "" : f.sep + age))
                         .font(.footnote.weight(.semibold))
                     if occ.count > 1 {
-                        Text(t.then + ": " + occ.dropFirst().map(g).joined(separator: " · "))
+                        Text(t.then + ": " + occ.dropFirst().map(g).joined(separator: f.sep))
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }

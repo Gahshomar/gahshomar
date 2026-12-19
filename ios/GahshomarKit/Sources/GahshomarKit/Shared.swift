@@ -37,6 +37,8 @@ public struct GlanceData {
         public let title: String
         /// "28 Azar · Tomorrow", "30 Azar · in 3 days" (Persian date only).
         public let when: String
+        /// Days from today.
+        public let days: Int
     }
 
     /// The next `count` events and occasions from `today`, each once.
@@ -51,7 +53,7 @@ public struct GlanceData {
             let n = Int((try? daysBetween(from: today, to: it.date)) ?? 0)
             let rel = n == 0 ? t.todayW : n == 1 ? t.tomorrow : t.inDays(fmt.days(n))
             let title = it.kind == .event ? (book.get(id: it.id).map(fmt.title) ?? "") : fmt.occasion(it.id)
-            out.append(Upcoming(id: key, kind: it.kind, title: title, when: fmt.dayMonth(it.date, .persian) + " · " + rel))
+            out.append(Upcoming(id: key, kind: it.kind, title: title, when: fmt.dayMonth(it.date, .persian) + fmt.sep + rel, days: n))
         }
         return out
     }
