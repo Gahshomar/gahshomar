@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Takes simulator screenshots of every screen for visual review (CI, under Xvfb).
+# Takes simulator screenshots of every screen, and a video per watch, for visual
+# review (CI, under Xvfb).
 #   tools/ci-shots.sh KEY.der OUTDIR DEVICE...
 # Each device: Today, Coming up, month, month picker, settings in English, then
 # the language is switched to Persian in settings and the same screens again.
@@ -44,6 +45,11 @@ for device in "$@"; do
   monkeyc -f "$here/monkey.jungle" -d "$device" -y "$key" -w -o "$prg" || continue
   run "$prg" "$device" || { echo "$device: simulator did not take the app"; continue; }
   sleep 10
+  # A video of the whole walk-through, cropped to the simulator window.
+  eval "$(xdotool getwindowgeometry --shell "$(win)")"
+  ffmpeg -loglevel error -y -f x11grab -framerate 15 -video_size "$((WIDTH / 2 * 2))x$((HEIGHT / 2 * 2))" \
+    -i "$DISPLAY+$X,$Y" -c:v libx264 -pix_fmt yuv420p -preset veryfast "$outdir/$device.mp4" &
+  rec=$!
   # Watches with glances start the app in its glance; Start opens the app.
   shot "$device-en-0-glance"
   press Return
@@ -65,5 +71,6 @@ for device in "$@"; do
   done
   press Escape
   shot "$device-fa-0-glance"
+  kill -INT $rec 2>/dev/null; wait $rec 2>/dev/null
 done
 ls "$outdir"
