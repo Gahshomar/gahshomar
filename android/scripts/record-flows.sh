@@ -59,43 +59,27 @@ record() {
   skip=$(awk -v a="$t0" -v b="${t1:-$t0}" 'BEGIN { s = b - a - 0.5; if (s < 0) s = 0; printf "%.2f", s }')
   : > "$out/parts/list.txt"
   for f in "$out"/parts/flow_*.mp4; do echo "file '$(basename "$f")'" >> "$out/parts/list.txt"; done
-  # Captions: each `GahshomarFlow: step: <text>` the test logs shows from that moment on.
-  local first w h vf
-  first=$(ls "$out"/parts/flow_*.mp4 | head -1)
-  w=$(ffprobe -v error -select_streams v:0 -show_entries stream=width -of csv=p=0 "$first")
-  h=$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "$first")
-  vf="scale=trunc(iw/2)*2:trunc(ih/2)*2"
-  if adb logcat -d -v epoch -s GahshomarFlow:I | grep -q "step: "; then
-    adb logcat -d -v epoch -s GahshomarFlow:I | awk -v t1="$t0" -v w="$w" -v h="$h" '
-      function ts(x,  hh, mm, ss) { if (x < 0) x = 0; hh = int(x / 3600); mm = int((x - hh * 3600) / 60); ss = x - hh * 3600 - mm * 60; return sprintf("%d:%02d:%05.2f", hh, mm, ss) }
-      BEGIN {
-        n = 0
-        fs = int((h < w * 1.6 ? h : w * 1.6) * 0.034); if (w < 600 && h < 600) fs = int(h * 0.055)
-        print "[Script Info]\nScriptType: v4.00+\nPlayResX: " w "\nPlayResY: " h "\nWrapStyle: 0\n"
-        print "[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV"
-        print "Style: Cap,DejaVu Sans," fs ",&H00FFFFFF,&HB0000000,&HB0000000,1,3," int(fs * 0.35) ",0,2," int(w * 0.12) "," int(w * 0.12) "," int(h * 0.1) "\n"
-        print "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"
-      }
-      / step: / { t[n] = $1 - t1; sub(/.* step: /, ""); c[n++] = $0 }
-      END { for (i = 0; i < n; i++) { e = (i + 1 < n) ? t[i + 1] : t[i] + 4; print "Dialogue: 0," ts(t[i]) "," ts(e) ",Cap,,0,0,0,," c[i] } }
-    ' > "$out/parts/captions.ass"
-    vf="$vf,ass=$out/parts/captions.ass"
-  fi
-  ffmpeg -loglevel error -y -f concat -safe 0 -i "$out/parts/list.txt" -ss "$skip" -c:v libx264 -preset veryfast -crf 26 -pix_fmt yuv420p -vf "$vf" -movflags +faststart "$out/$name.mp4"
-  # The captions must really be on the picture: the middle of the second caption, drawn with
-  # and without them, must differ (it once shipped without any). That frame is kept for review.
-  local cap_ok=0
-  if [ -s "$out/parts/captions.ass" ]; then
-    local mid
-    mid=$(awk -F, '/^Dialogue:/ { n++; if (n == 2) { split($2, a, ":"); s0 = a[1] * 3600 + a[2] * 60 + a[3]; split($3, b, ":"); s1 = b[1] * 3600 + b[2] * 60 + b[3]; printf "%.2f", (s0 + s1) / 2; exit } }' "$out/parts/captions.ass")
-    if [ -n "$mid" ]; then
-      ffmpeg -loglevel error -y -f concat -safe 0 -i "$out/parts/list.txt" -ss "$mid" -frames:v 1 -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" "$out/parts/plain.png"
-      ffmpeg -loglevel error -y -f concat -safe 0 -i "$out/parts/list.txt" -ss "$mid" -frames:v 1 -vf "$vf" "$out/$name-caption.png"
-      cmp -s "$out/parts/plain.png" "$out/$name-caption.png" || cap_ok=1
-    fi
-  fi
+  # Captions (rule videos-captioned, qa/caption_video.py): each `GahshomarFlow: step: <text>` the
+  # test logs names what happens from that moment on, in a dark band below the picture, in the
+  # video's language. qa/media.py (videos job) checks the result.
+  ffmpeg -loglevel error -y -f concat -safe 0 -i "$out/parts/list.txt" -ss "$skip" -c:v libx264 -preset veryfast -crf 20 -pix_fmt yuv420p \
+    -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" "$out/parts/raw.mp4"
+  adb logcat -d -v epoch -s GahshomarFlow:I | awk -v t0="$t0" -v skip="$skip" '
+    BEGIN { printf "["; n = 0 }
+    / step: / {
+      t = $1 - t0 - skip; if (t < 0) t = 0
+      sub(/.* step: /, ""); gsub(/\\/, "\\\\"); gsub(/"/, "\\\""); sub(/\r$/, "")
+      printf "%s{\"t\": %.2f, \"text\": \"%s\"}", (n++ ? ", " : ""), t, $0
+    }
+    END { print "]" }
+  ' > "$out/$name-steps.json"
+  local cap_ok=1
+  python3 ../qa/caption_video.py "$out/parts/raw.mp4" "$out/$name-steps.json" "$out/$name.mp4" --lang "$lang" || {
+    cap_ok=0; echo "NO CAPTIONS on $name.mp4 (the test logged no steps?)" | tee -a "$out/$name.txt"
+    mv "$out/parts/raw.mp4" "$out/$name.mp4"
+  }
   rm -rf "$out/parts"
-  [ "$cap_ok" = 1 ] || { echo "NO CAPTIONS on $name.mp4 (the test logged no steps, or they were not drawn)" | tee -a "$out/$name.txt"; return 1; }
+  [ "$cap_ok" = 1 ] || return 1
   grep -q "^OK (1 test)" "$out/$name.txt"
 }
 

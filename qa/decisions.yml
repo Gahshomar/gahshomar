@@ -268,3 +268,13 @@ rules:
       tray and widget that ships with it.
     applies: [all]
     review: If this release asks for a store publish, are there captioned, reviewed videos of every target desktop/device and every panel, extension, tray and widget in the package?
+
+  - id: android-play-and-fdroid
+    since: 2026-12-19
+    rule: >-
+      Android ships on Google Play (phone, tablet, Wear OS) and F-Droid. The F-Droid build
+      holds only free software (no Play services, no Garmin SDK) and is reproducible, so
+      F-Droid ships our signed APK; releases are signed with the project's release key, never
+      the committed test key (android.yml checks all three).
+    applies: [android, wear]
+    review: Does the release's foss APK carry no Google or Garmin code, and are the release APKs signed with the release key rather than the test key?
