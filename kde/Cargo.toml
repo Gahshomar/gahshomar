@@ -1,0 +1,15 @@
+# The KDE Plasma app, its KRunner runner and the shared model. A workspace of its own so the
+# root workspace (core, wasm, ffi) and its CI never need Qt.
+[workspace]
+resolver = "2"
+members = ["model", "app"]
+
+[workspace.package]
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/Gahshomar/gahshomar"
+rust-version = "1.85"
+
+[profile.release]
+lto = true
+codegen-units = 1

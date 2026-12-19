@@ -9,7 +9,7 @@ out = subprocess.run(['git', 'status', '--porcelain', '--untracked-files=all', '
 changed = []
 for line in out.splitlines():
     path = line[3:]
-    if not path.endswith('.webp'):
+    if not path.endswith(('.webp', '.png')):
         continue
     if line.startswith('??'):
         changed.append(path); continue

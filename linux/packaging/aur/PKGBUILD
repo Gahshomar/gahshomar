@@ -1,0 +1,45 @@
+# Gahshomar for Arch Linux (and Omarchy, Manjaro, EndeavourOS...): the GTK and Plasma
+# apps in one package; `gahshomar open` starts the one that fits the desktop.
+pkgname=gahshomar
+pkgver=6.0.0
+pkgrel=1
+pkgdesc="Persian and Gregorian dates, with your yearly events: app, top-bar extension, tray, panel text and Plasma widget"
+arch=('x86_64' 'aarch64')
+url="https://gahshomar.org"
+license=('MIT')
+depends=('gtk4' 'libadwaita' 'fontconfig' 'dbus'
+         'qt6-base' 'qt6-declarative' 'qt6-svg' 'kirigami' 'kirigami-addons' 'qqc2-desktop-style')
+makedepends=('cargo' 'clang' 'git')
+optdepends=('gnome-shell: the top-bar extension'
+            'plasma-workspace: the Plasma widget and KRunner search')
+source=("$pkgname-$pkgver.tar.gz::https://github.com/Gahshomar/gahshomar/archive/refs/tags/linux-v$pkgver.tar.gz")
+sha256sums=('SKIP')
+options=('!lto')
+
+_src() { echo "$srcdir/gahshomar-linux-v$pkgver"; }
+
+prepare() {
+  cd "$(_src)"
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+  (cd kde && cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')")
+}
+
+build() {
+  cd "$(_src)"
+  export RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR=target
+  cargo build --frozen --release -p gahshomar-cli -p gahshomar-gtk
+  (cd kde && CARGO_TARGET_DIR=target cargo build --frozen --release -p gahshomar-kde)
+}
+
+check() {
+  cd "$(_src)"
+  cargo test --frozen --release -p gahshomar-core -p gahshomar-linux -p gahshomar-cli
+}
+
+package() {
+  cd "$(_src)"
+  PREFIX=/usr DESTDIR="$pkgdir" linux/install.sh target/release
+  PREFIX=/usr DESTDIR="$pkgdir" kde/install.sh kde/target/release/gahshomar-kde
+  install -Dm644 linux/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

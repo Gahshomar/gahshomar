@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code signing policy | Gahshomar</title>
+<meta name="description" content="How Gahshomar's Windows releases are signed: free code signing by SignPath.io, certificate by SignPath Foundation.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:Inter;font-style:normal;font-display:swap;font-weight:100 900;src:url(../fonts/inter-latin-wght-normal.woff2) format("woff2-variations");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Vazirmatn;font-style:normal;font-display:swap;font-weight:100 900;src:url(../fonts/vazirmatn-arabic-wght-normal.woff2) format("woff2-variations");unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+:root{color-scheme:light dark;--bg:light-dark(#fafafb,#222226);--fg:light-dark(#2e2e33,#ffffff);--dim:light-dark(#6c6c72,#a8a8ad);--acc:light-dark(#1c71d8,#78aeed);--line:light-dark(#e2e2e5,#3a3a3f)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.65 Inter,system-ui,sans-serif}
+[lang=fa]{font-family:Vazirmatn,Inter,system-ui,sans-serif;line-height:1.85}
+a{color:var(--acc)}
+header,main,footer{max-width:46rem;margin-inline:auto;padding-inline:20px}
+header{padding-block:20px;display:flex;align-items:center;gap:10px}
+header a{display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none;font-weight:700}
+header img{width:32px;height:32px}
+section{padding-block:8px 32px}
+section+section{border-top:1px solid var(--line);padding-top:32px}
+h1{font-size:32px;line-height:1.25;margin:8px 0 4px}
+h2{font-size:19px;margin:24px 0 4px}
+p,li{margin:6px 0}
+.dim{color:var(--dim);font-size:15px}
+footer{padding-block:24px 40px;color:var(--dim);font-size:14px}
+</style>
+</head>
+<body>
+<header><a href="../"><img src="../icon.svg" alt=""><span>Gahshomar</span><span lang="fa">گاه‌شمار</span></a></header>
+<main>
+<section lang="en" dir="ltr">
+  <h1>Code signing policy</h1>
+  <p class="dim">For the Gahshomar Windows app. Last updated 19 December 2026.</p>
+  <p>Free code signing provided by <a href="https://about.signpath.io/">SignPath.io</a>, certificate by <a href="https://signpath.org/">SignPath Foundation</a>.</p>
+  <h2>What is signed</h2>
+  <p>Only release builds of Gahshomar made by GitHub Actions from the <a href="https://github.com/Gahshomar/gahshomar">Gahshomar/gahshomar</a> repository are signed. Nothing built anywhere else, and no program from another project, is signed with this certificate.</p>
+  <h2>Team roles</h2>
+  <ul>
+    <li>Committers and reviewers: <a href="https://github.com/183amir">Amir (183amir)</a></li>
+    <li>Approvers: <a href="https://github.com/183amir">Amir (183amir)</a></li>
+  </ul>
+  <h2>Privacy</h2>
+  <p>This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. Your events and settings stay on your own computer. See the <a href="../privacy/">privacy policy</a>.</p>
+  <h2>Questions</h2>
+  <p>Report a problem with a signed file on <a href="https://github.com/Gahshomar/gahshomar/issues">GitHub</a>.</p>
+</section>
+<section lang="fa" dir="rtl">
+  <h1>سیاست امضای کد</h1>
+  <p class="dim">برای برنامهٔ ویندوز گاه‌شمار. آخرین به‌روزرسانی: ۲۸ آذر ۱۴۰۵.</p>
+  <p>امضای رایگان کد را <a href="https://about.signpath.io/">SignPath.io</a> فراهم می‌کند و گواهی آن از <a href="https://signpath.org/">SignPath Foundation</a> است.</p>
+  <h2>چه چیزی امضا می‌شود</h2>
+  <p>فقط نسخه‌های انتشار گاه‌شمار که GitHub Actions از مخزن <a href="https://github.com/Gahshomar/gahshomar">Gahshomar/gahshomar</a> می‌سازد امضا می‌شوند. هیچ چیزی که جای دیگری ساخته شده باشد، و هیچ برنامه‌ای از پروژه‌ای دیگر، با این گواهی امضا نمی‌شود.</p>
+  <h2>نقش‌ها</h2>
+  <ul>
+    <li>مشارکت‌کنندگان و بازبینان: <a href="https://github.com/183amir">امیر (183amir)</a></li>
+    <li>تأییدکنندگان: <a href="https://github.com/183amir">امیر (183amir)</a></li>
+  </ul>
+  <h2>حریم خصوصی</h2>
+  <p>این برنامه هیچ اطلاعاتی به سیستم‌های دیگر در شبکه نمی‌فرستد، مگر اینکه کاربر یا کسی که آن را نصب یا اجرا می‌کند خودش آن را بخواهد. رویدادها و تنظیمات شما روی رایانهٔ خودتان می‌مانند. <a href="../privacy/">سیاست حریم خصوصی</a> را ببینید.</p>
+  <h2>پرسش‌ها</h2>
+  <p>اشکال در پرونده‌های امضاشده را در <a href="https://github.com/Gahshomar/gahshomar/issues">گیت‌هاب</a> گزارش کنید.</p>
+</section>
+</main>
+<footer><a href="../">gahshomar.org</a></footer>
+</body>
+</html>

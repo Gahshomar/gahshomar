@@ -94,6 +94,15 @@ jobs:
         with:
           name: videos-gtk
           path: ${{ runner.temp }}/gtk/gtk-flows.webm
+      - name: Pictures for the website and Flathub
+        run: |
+          mkdir -p "$RUNNER_TEMP/website-shots"
+          cp "$RUNNER_TEMP/gtk/sweep/sweep-desktop-en-1x.png" "$RUNNER_TEMP/website-shots/linux-desktop-en.png"
+          cp "$RUNNER_TEMP/gtk/sweep/sweep-phone-fa-1x.png" "$RUNNER_TEMP/website-shots/linux-phone-fa.png"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: website-shots
+          path: ${{ runner.temp }}/website-shots
 
   # The GNOME Shell top-bar extension: its date logic under gjs, then the extension
   # in a real, headless GNOME Shell, alone and with the app's service.
