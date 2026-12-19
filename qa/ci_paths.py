@@ -28,7 +28,7 @@ GARMIN_PROTOCOL = ['garmin/source/Store.mc', 'garmin/manifest.xml']
 
 # workflow file -> crates it builds (directories of their Cargo.toml) and other files it reads.
 WORKFLOWS = {
-    'core.yml': {'crates': ['core', 'wasm', 'ffi'], 'reads': ['rustfmt.toml']},
+    'core.yml': {'crates': ['core', 'wasm', 'ffi', 'mcp', 'linux/cli'], 'reads': ['rustfmt.toml']},
     'ics.yml': {'crates': ['core'], 'reads': []},
     'web.yml': {'crates': ['wasm'], 'reads': ['web/**']},
     'ios.yml': {'crates': ['ffi'], 'reads': ['ios/**'] + GARMIN_PROTOCOL},
@@ -201,10 +201,17 @@ def affected(name, base, head='HEAD'):
             return True, 'cargo tree failed, so running to be safe: ' + (e.stderr or '').strip()[-200:]
         if not same:
             return True, 'Cargo.lock changed what ' + ', '.join(sorted(roots)) + ' build with'
-    return False, 'only Cargo changes that none of its crates use'
+    return False, 'nothing it depends on changed'
 
 
 if __name__ == '__main__':
+    if sys.argv[1:2] == ['--list-affected']:
+        # python3 qa/ci_paths.py --list-affected BASE [HEAD]: every mapped workflow the change
+        # can break, one per line (qa/local-ci.sh runs their local checks).
+        for wf in sorted(WORKFLOWS):
+            run, why = affected(wf, *sys.argv[2:4])
+            print(f'{wf}\t{"run" if run else "skip"}\t{why}')
+        sys.exit(0)
     if sys.argv[1:2] == ['--affected']:
         # python3 qa/ci_paths.py --affected WORKFLOW BASE [HEAD]: prints run=true|false for
         # $GITHUB_OUTPUT, and why on stderr.

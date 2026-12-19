@@ -5,6 +5,20 @@ checked the real release against `qa/decisions.yml` and written a passing verdic
 (`qa/check.py`, `qa/media.py`, the platform test suites) catches what a script can see; the
 reviewer catches the rest: what the pictures and videos actually show.
 
+## 0. Before every push
+
+Every commit is checked before it is pushed, not after CI:
+
+1. Commit, then run `qa/local-ci.sh` (compares with `origin/master`). It runs every check the
+   change can break that runs on Linux, and lists those left to CI (macOS, Windows,
+   emulators, secrets). Fix anything FAILED before pushing.
+2. Run a fresh review agent on the commit's diff (correctness and `qa/decisions.yml`), and fix
+   what it finds before pushing.
+3. Push only when both are clean. Don't push to a pull request whose checks are running unless
+   the push fixes one of them: each push restarts its CI.
+
+A pull request merges as soon as the checks it needs (`qa/ci_paths.py`) have passed.
+
 ## 1. The builder prepares a review folder
 
 After CI is green, the builder puts everything the maintainer would see into one folder,

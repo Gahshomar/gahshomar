@@ -1,0 +1,155 @@
+#!/usr/bin/env bash
+# Runs, on this machine, the CI checks that the committed change can break, before you push.
+#
+#   qa/local-ci.sh             compare HEAD with origin/master
+#   qa/local-ci.sh BASE        compare HEAD with BASE
+#   qa/local-ci.sh --all       every check, whatever changed
+#
+# Which workflows a change affects comes from qa/ci_paths.py (the same map CI's path filters
+# are checked against). Each affected workflow's Linux-runnable commands are run here, the
+# same commands as in .github/workflows. A check that needs a tool this machine lacks (GTK,
+# Qt/KDE, Android SDK, gjs) is listed as SKIPPED with the reason, and checks that need macOS,
+# Windows, an emulator with KVM or CI secrets are listed as CI ONLY. Exit status 1 if any
+# check failed. Commit first: it checks HEAD, not uncommitted edits.
+set -uo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+BASE=origin/master
+ALL=0
+case "${1:-}" in
+  --all) ALL=1 ;;
+  '') ;;
+  *) BASE=$1 ;;
+esac
+if [ "$ALL" = 0 ] && [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+  echo "note: uncommitted changes are not part of the comparison (HEAD vs $BASE) but are in the files tested."
+fi
+
+OUT=$(mktemp -d /tmp/local-ci.XXXXXX)
+declare -a RESULTS=()
+FAILED=0
+
+have() { command -v "$1" >/dev/null 2>&1; }
+pass() { RESULTS+=("PASS      $1"); }
+skip() { RESULTS+=("SKIPPED   $1 ($2)"); }
+cionly() { RESULTS+=("CI ONLY   $1 ($2)"); }
+
+# check NAME COMMAND...: runs the command, log in $OUT/NAME.log
+check() {
+  local name=$1; shift
+  local log="$OUT/${name//[^A-Za-z0-9_.-]/_}.log"
+  printf '%-58s ' "$name"
+  if ( "$@" ) >"$log" 2>&1; then
+    echo ok; pass "$name"
+  else
+    echo "FAILED (log: $log)"; RESULTS+=("FAILED    $name  -> $log"); FAILED=1
+    tail -n 15 "$log" | sed 's/^/    /'
+  fi
+}
+
+if [ "$ALL" = 1 ]; then
+  AFFECTED=$(python3 -c 'import sys; sys.path.insert(0, "qa"); import ci_paths; print("\n".join(sorted(ci_paths.WORKFLOWS)))')
+else
+  git rev-parse -q --verify "$BASE" >/dev/null || { echo "unknown base $BASE (git fetch origin master?)"; exit 2; }
+  LIST=$(python3 qa/ci_paths.py --list-affected "$BASE" HEAD) || exit 2
+  echo "$LIST" | sed 's/^/  /'
+  AFFECTED=$(echo "$LIST" | awk -F'\t' '$2=="run"{print $1}')
+fi
+runs() { echo "$AFFECTED" | grep -qx "$1"; }
+echo
+
+# qa/check.py reads pictures for private names with tesseract and fails without it.
+if ! have tesseract && [ "$(id -u)" = 0 ] && have apt-get; then
+  echo "installing tesseract (needed by qa/check.py)..."
+  (apt-get update -qq && apt-get install -y -qq tesseract-ocr tesseract-ocr-fas) >/dev/null 2>&1 || true
+fi
+
+# ---- Decisions (every push and PR) ------------------------------------------------------
+check "decisions: pytest qa" python3 -m pytest qa -q
+check "decisions: qa/check.py" env GITHUB_EVENT_NAME=pull_request python3 qa/check.py
+check "decisions: CI path map" python3 qa/ci_paths.py
+
+# ---- Rust core (core.yml) ---------------------------------------------------------------
+if runs core.yml; then
+  check "core: cargo fmt" cargo fmt --all --check
+  check "core: clippy" cargo clippy --all-targets -- -D warnings
+  if rustup target list --installed 2>/dev/null | grep -q wasm32-unknown-unknown; then
+    check "core: clippy wasm32" cargo clippy -p gahshomar-wasm --target wasm32-unknown-unknown -- -D warnings
+  else skip "core: clippy wasm32" "rustup target add wasm32-unknown-unknown"; fi
+  check "core: cargo test" cargo test --workspace --exclude gahshomar-gtk
+  if [ -x mcp/tests/inspector/check.sh ] && have npx; then
+    check "core: MCP inspector" bash -c 'cargo build -q -p gahshomar-mcp -p gahshomar-cli && mcp/tests/inspector/check.sh target/debug/gahshomar-mcp && mcp/tests/inspector/check.sh target/debug/gahshomar mcp'
+  fi
+fi
+
+# ---- Calendar files (ics.yml) -----------------------------------------------------------
+if runs ics.yml; then
+  if have npm; then
+    check "ics: fixtures + parsers" bash -c 'd=$(mktemp -d) && cargo run -q -p gahshomar-core --example ics_fixtures -- "$d" && cd core/tests/ics && npm ci --silent && node check.mjs "$d" && pip install -q -r requirements.txt && python3 check.py "$d"'
+  else skip "ics: parsers" "needs node/npm"; fi
+fi
+
+# ---- Web app (web.yml) ------------------------------------------------------------------
+if runs web.yml; then
+  if have wasm-pack && have npm; then
+    check "web: wasm build" wasm-pack build wasm --mode no-install --target web --profile wasm-release --out-dir pkg
+    check "web: wasm smoke" node wasm/tests/smoke.mjs
+    check "web: npm ci" bash -c 'cd web && npm ci --silent'
+    check "web: typecheck" bash -c 'cd web && npm run -s typecheck'
+    check "web: vitest" bash -c 'cd web && npm test --silent'
+    check "web: build" bash -c 'cd web && npm run -s build'
+    check "web: Playwright e2e (incl. visual)" bash -c 'cd web && npm run -s e2e'
+  else skip "web: all" "needs wasm-pack and npm; see .github/actions/wasm-tools for the versions"; fi
+fi
+
+# ---- Linux (linux.yml) ------------------------------------------------------------------
+if runs linux.yml; then
+  check "linux: fmt/clippy/test cli" bash -c 'cargo fmt --check -p gahshomar-linux -p gahshomar-cli && cargo clippy -p gahshomar-linux -p gahshomar-cli --all-targets -- -D warnings && cargo test -p gahshomar-linux -p gahshomar-cli'
+  if have dbus-run-session; then
+    check "linux: D-Bus smoke" bash -c 'cargo build -q -p gahshomar-cli && dbus-run-session -- linux/tests/dbus-smoke.sh target/debug/gahshomar'
+  else skip "linux: D-Bus smoke" "needs dbus-run-session"; fi
+  check "linux: GNOME tables current" bash -c 'cargo run -q -p gahshomar-linux --example gnome_tables > "linux/gnome-shell/gahshomar@gahshomar.org/tables.js" && git diff --exit-code -- linux/gnome-shell'
+  if pkg-config --exists gtk4 libadwaita-1 2>/dev/null && have Xvfb; then
+    check "linux: GTK clippy + build" bash -c 'cargo clippy -p gahshomar-gtk --all-targets -- -D warnings && cargo build -p gahshomar-gtk'
+    check "linux: GTK width sweep" linux/tests/gtk.sh sweep "$OUT/gtk-sweep"
+  else skip "linux: GTK app + sweep" "needs gtk4/libadwaita dev files and Xvfb; CI uses a Fedora container"; fi
+  if have gjs; then check "linux: extension date logic" gjs -m linux/gnome-shell/tests/test-cal.js
+  else skip "linux: GNOME Shell extension" "needs gjs and gnome-shell"; fi
+fi
+
+# ---- KDE (kde.yml) ----------------------------------------------------------------------
+if runs kde.yml || runs linux-packages.yml; then
+  check "kde: flatpak cargo sources current" python3 kde/flatpak/cargo_sources.py --check
+  [ -f linux/packaging/flatpak/cargo_sources.py ] && check "linux packages: flatpak cargo sources current" python3 linux/packaging/flatpak/cargo_sources.py --check
+fi
+if runs kde.yml; then
+  if pkg-config --exists Qt6Core 2>/dev/null || have qmake6; then
+    check "kde: fmt/clippy/test" bash -c 'cd kde && cargo fmt --all --check && cargo clippy --all-targets -- -D warnings && cargo test --workspace'
+  else skip "kde: app build, UI sweep, applet" "needs Qt 6 + KDE Frameworks; CI uses an Arch container"; fi
+fi
+runs linux-packages.yml && cionly "linux packages: AUR + Flatpak build" "Arch and Flathub containers"
+
+# ---- Android (android.yml) --------------------------------------------------------------
+if runs android.yml; then
+  if [ -n "${ANDROID_HOME:-}" ] && [ -d "${ANDROID_HOME:-/nonexistent}/ndk" ]; then
+    check "android: unit + screenshot tests" bash -c 'cd android && ./gradlew --console=plain -PrustAbis=x86_64 :app:recordRoborazziPlayDebug :wear:recordRoborazziDebug'
+    check "android: assemble" bash -c 'cd android && ./gradlew --console=plain -PrustAbis=x86_64 :app:assemblePlayDebug :app:assembleFossRelease :wear:assembleRelease'
+  else skip "android: unit tests + build" "needs ANDROID_HOME with the NDK"; fi
+  cionly "android: emulator flows, videos, reproducible build" "KVM emulator / long build"
+fi
+
+# ---- Garmin (garmin.yml) ----------------------------------------------------------------
+if runs garmin.yml; then
+  check "garmin: generated tables current" bash -c 'cargo run -q -p gahshomar-core --example garmin_table > garmin/source/CoreTables.mc && cargo run -q -p gahshomar-core --example garmin_table golden > garmin/test/Golden.mc && git diff --exit-code -- garmin'
+  cionly "garmin: compile, simulator tests, screenshots" "watch definitions need the Garmin login secret"
+fi
+
+runs ios.yml && cionly "iOS: logic, UI, layout and watch tests" "macOS"
+runs windows.yml && cionly "Windows: build and UI tests" "Windows"
+runs site.yml && cionly "Website pictures" "uses other workflows' artifacts"
+[ -f .github/workflows/mac.yml ] && cionly "Mac app" "macOS (if your change touches ios/)"
+
+echo
+echo "== Summary (logs in $OUT)"
+printf '%s\n' "${RESULTS[@]}"
+exit $FAILED

@@ -287,3 +287,12 @@ rules:
       fails when a workflow's path filter would miss a dependency.
     applies: [all]
     auto: ci_runs_what_changed
+
+  - id: checked-before-push
+    since: 2026-12-19
+    rule: >-
+      Every commit is checked before it is pushed: qa/local-ci.sh passes (the Linux-runnable
+      checks of every affected workflow) and a fresh review agent has reviewed the diff. A
+      pull request merges as soon as the checks it needs pass.
+    applies: [all]
+    review: Was the last pushed commit checked with qa/local-ci.sh and reviewed before the push?
