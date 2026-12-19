@@ -58,7 +58,7 @@ struct WatchRoot: View {
     }
 }
 
-private func glance(_ model: AppModel) -> GlanceData {
+@MainActor private func glance(_ model: AppModel) -> GlanceData {
     _ = model.revision // redraw when the iPhone sends new data
     GlanceData(store: DefaultsStore(Shared.defaults), languages: Locale.preferredLanguages)
 }
