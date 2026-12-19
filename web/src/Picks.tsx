@@ -1,6 +1,6 @@
 // The quick month and year pickers: a button that opens a small popover with a 3×4 grid
 // (twelve months, or twelve years with arrows for earlier and later ones). Never a long list.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { core } from './core';
 import { useApp } from './ctx';
 import { IChevDown, INext, IPrev } from './icons';
@@ -11,6 +11,25 @@ function Drop({ id, label, aria, children, open, setOpen, className = '' }: {
 }) {
   const box = useRef<HTMLSpanElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
+  // Keep the popover inside the column that holds it: a column scrolls, so it would clip a
+  // popover that sticks out (the year popover in Persian on a tablet, under the side column).
+  useLayoutEffect(() => {
+    const el = pop.current;
+    if (!open || !el) return;
+    const fit = () => {
+      el.style.transform = '';
+      const col = el.parentElement?.closest<HTMLElement>('#left, #mid, #conv');
+      const c = col ? col.getBoundingClientRect() : { left: 0, right: window.innerWidth };
+      const r = el.getBoundingClientRect();
+      const lo = c.left + 8, hi = c.right - 8;
+      const dx = r.left < lo ? lo - r.left : r.right > hi ? Math.max(hi - r.right, lo - r.left) : 0;
+      if (dx) el.style.transform = `translateX(${dx}px)`;
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     box.current?.querySelector<HTMLElement>('[aria-selected=true]')?.focus();
@@ -26,7 +45,7 @@ function Drop({ id, label, aria, children, open, setOpen, className = '' }: {
         <span>{label}</span>
         <IChevDown />
       </button>
-      {open && <div className="dpop" role="dialog" aria-label={aria}>{children}</div>}
+      {open && <div className="dpop" ref={pop} role="dialog" aria-label={aria}>{children}</div>}
     </span>
   );
 }
