@@ -33,8 +33,8 @@ dir="gahshomar-${GITHUB_RUN_ID:-local}"
 for lang in ${LANGS:-fa}; do
   # shellcheck disable=SC2086
   gcloud firebase test android run --type instrumentation \
-    --app android/app/build/outputs/apk/debug/app-debug.apk \
-    --test android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk \
+    --app android/app/build/outputs/apk/play/debug/app-play-debug.apk \
+    --test android/app/build/outputs/apk/androidTest/play/debug/app-play-debug-androidTest.apk \
     --test-targets "class org.gahshomar.app.FlowsTest" \
     --environment-variables "lang=$lang" \
     $devices --record-video --timeout 15m --results-dir "$dir/$lang" --format=json \

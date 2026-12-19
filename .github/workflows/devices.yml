@@ -49,14 +49,14 @@ jobs:
           cache-read-only: true
       - name: Debug and test APKs (phone, tablet and watch; emulators and real arm64 devices)
         working-directory: android
-        run: ./gradlew --console=plain -PrustAbis=x86_64,arm64-v8a :app:assembleDebug :app:assembleDebugAndroidTest :wear:assembleDebug :wear:assembleDebugAndroidTest
+        run: ./gradlew --console=plain -PrustAbis=x86_64,arm64-v8a :app:assemblePlayDebug :app:assemblePlayDebugAndroidTest :wear:assembleDebug :wear:assembleDebugAndroidTest
       - uses: actions/upload-artifact@v4
         with:
           name: device-apks
           retention-days: 3
           path: |
-            android/app/build/outputs/apk/debug/
-            android/app/build/outputs/apk/androidTest/debug/
+            android/app/build/outputs/apk/play/debug/
+            android/app/build/outputs/apk/androidTest/play/debug/
             android/wear/build/outputs/apk/debug/
             android/wear/build/outputs/apk/androidTest/debug/
 
