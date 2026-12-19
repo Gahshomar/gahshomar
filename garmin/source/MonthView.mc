@@ -86,23 +86,40 @@ class MonthView extends WatchUi.View {
         var hS = Txt.height(dc, Txt.S);
         var gridW = w * 68 / 100;
         var cellW = gridW / 7;
+        // With a sub-window (Instinct) the title sits beside it, the grid fills
+        // the space below and the calendar switch stays on the Menu button.
+        var head = Sub.header();
+        var titleH = head == null ? hT : 0;
+        var switchH = head == null ? hS * 2 : 0;
         // Day numbers in the medium size when two digits fit a cell and the
         // month fits the screen, otherwise small (English system fonts run wide).
         var day = Txt.M;
-        var cellH = Txt.height(dc, day) + hS / 3;
-        var total = hT + hS + rows * cellH + hS * 2;
-        if (Txt.width(dc, day, Txt.num(28)) > cellW * 4 / 5 || total > (h - Sub.top()) * 86 / 100) {
+        var pad = hS / 3;
+        var cellH = Txt.height(dc, day) + pad;
+        var avail = (h - Sub.top()) * 86 / 100;
+        var total = titleH + hS + rows * cellH + switchH;
+        if (Txt.width(dc, day, Txt.num(28)) > cellW * 4 / 5 || total > avail) {
             day = Txt.S;
-            cellH = Txt.height(dc, day) + hS / 3;
-            total = hT + hS + rows * cellH + hS * 2;
+            cellH = Txt.height(dc, day) + pad;
+            total = titleH + hS + rows * cellH + switchH;
+        }
+        if (total > avail) {
+            cellH = Txt.height(dc, day);
+            total = titleH + hS + rows * cellH + switchH;
         }
         var y = Sub.center(h, total);
         var title = Words.monthName(cal, month) + " " + Txt.num(year);
         dc.setColor(Ui.FG, Graphics.COLOR_TRANSPARENT);
-        Txt.draw(dc, w / 2, y, Txt.L, title, Graphics.TEXT_JUSTIFY_CENTER);
-        var tw = Txt.width(dc, Txt.L, title);
-        titleBox = [w / 2 - tw / 2 - 10, y, w / 2 + tw / 2 + 10, y + hT];
-        y += hT;
+        if (head == null) {
+            Txt.draw(dc, w / 2, y, Txt.L, title, Graphics.TEXT_JUSTIFY_CENTER);
+            var tw = Txt.width(dc, Txt.L, title);
+            titleBox = [w / 2 - tw / 2 - 10, y, w / 2 + tw / 2 + 10, y + hT];
+            y += hT;
+        } else {
+            var hm = Txt.height(dc, Txt.M);
+            Txt.draw(dc, head[0], head[1], Txt.M, Txt.fit(dc, Txt.M, title, Sub.headerWidth()), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+            titleBox = [0, head[1] - hm / 2, head[0] * 2, head[1] + hm / 2];
+        }
         var x0 = (w - cellW * 7) / 2;
         // Week day initials, from the week's first day.
         var heads = fa ? ["ش", "ی", "د", "س", "چ", "پ", "ج"] : ["S", "S", "M", "T", "W", "T", "F"];
@@ -150,7 +167,9 @@ class MonthView extends WatchUi.View {
             }
         }
         y += rows * cellH + hS / 2;
-        drawSwitch(dc, w / 2, y, hS, fa);
+        if (head == null) {
+            drawSwitch(dc, w / 2, y, hS, fa);
+        }
         Hints.pages(dc, 2, 3);
         Hints.start(dc);
     }

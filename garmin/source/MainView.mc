@@ -31,21 +31,33 @@ class MainView extends WatchUi.View {
             return;
         }
         var hS = Txt.height(dc, Txt.M);
-        var hXL = Txt.height(dc, Txt.XL);
-        var hL = Txt.height(dc, Txt.L);
+        var big = Txt.XL;
+        var mid = Txt.L;
+        var head = Sub.header();
         var next = Store.upcoming(today, 1);
-        var total = hS + hXL + hL + (next.size() > 0 ? hS * 3 / 2 : 0);
+        var nextH = next.size() > 0 ? hS * 3 / 2 : 0;
+        var total = (head == null ? hS : 0) + Txt.height(dc, big) + Txt.height(dc, mid) + nextH;
+        if (total > (h - Sub.top()) * 9 / 10) {
+            // Small screens (Instinct below its sub-window): one size down.
+            big = Txt.L;
+            mid = Txt.M;
+            total = (head == null ? hS : 0) + Txt.height(dc, big) + Txt.height(dc, mid) + nextH;
+        }
         var y = Sub.center(h, total);
         var cx = w / 2;
         dc.setColor(Ui.DIM, Graphics.COLOR_TRANSPARENT);
-        Txt.draw(dc, cx, y, Txt.M, Words.weekday(today), Graphics.TEXT_JUSTIFY_CENTER);
-        y += hS;
+        if (head == null) {
+            Txt.draw(dc, cx, y, Txt.M, Words.weekday(today), Graphics.TEXT_JUSTIFY_CENTER);
+            y += hS;
+        } else {
+            Txt.draw(dc, head[0], head[1], Txt.M, Txt.fit(dc, Txt.M, Words.weekday(today), Sub.headerWidth()), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        }
         dc.setColor(Ui.FG, Graphics.COLOR_TRANSPARENT);
-        Txt.draw(dc, cx, y, Txt.XL, Txt.fit(dc, Txt.XL, Words.date(Cal.PERSIAN, today, false), w - 20), Graphics.TEXT_JUSTIFY_CENTER);
-        y += hXL;
+        Txt.draw(dc, cx, y, big, Txt.fit(dc, big, Words.date(Cal.PERSIAN, today, false), w - 20), Graphics.TEXT_JUSTIFY_CENTER);
+        y += Txt.height(dc, big);
         dc.setColor(Ui.DIM, Graphics.COLOR_TRANSPARENT);
-        Txt.draw(dc, cx, y, Txt.L, Txt.num(p[0]), Graphics.TEXT_JUSTIFY_CENTER);
-        y += hL + hS / 2;
+        Txt.draw(dc, cx, y, mid, Txt.num(p[0]), Graphics.TEXT_JUSTIFY_CENTER);
+        y += Txt.height(dc, mid) + hS / 2;
         if (next.size() > 0) {
             var it = next[0];
             var line = it[1] + (Store.isFa() ? "، " : " · ") + Words.until((it[0] as Number) - today);
@@ -70,13 +82,19 @@ class MainView extends WatchUi.View {
         var hM = Txt.height(dc, Txt.M);
         var rowH = hM + hS + hS / 2;
         var top = h / 12;
-        if (Sub.top() > top) {
-            top = Sub.top();
-        }
+        var head = Sub.header();
         dc.setColor(Ui.DIM, Graphics.COLOR_TRANSPARENT);
-        Txt.draw(dc, w / 2, top, Txt.S, Words.get(:upcoming), Graphics.TEXT_JUSTIFY_CENTER);
         var y = top + hS + hS / 3;
+        if (head == null) {
+            Txt.draw(dc, w / 2, top, Txt.S, Words.get(:upcoming), Graphics.TEXT_JUSTIFY_CENTER);
+        } else {
+            Txt.draw(dc, head[0], head[1], Txt.S, Txt.fit(dc, Txt.S, Words.get(:upcoming), Sub.headerWidth()), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+            y = Sub.top();
+        }
         var count = (h - y - h / 10) / rowH;
+        if (count < 1) {
+            count = 1;
+        }
         var items = Store.upcoming(today, count);
         if (items.size() == 0) {
             dc.setColor(Ui.FG, Graphics.COLOR_TRANSPARENT);

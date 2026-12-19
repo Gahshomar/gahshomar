@@ -37,25 +37,39 @@ class MonthPicker extends WatchUi.View {
         var gap = w / 60 + 2;
         var gridW = w * 76 / 100;
         var cellW = (gridW - gap * 2) / 3;
-        var total = hL + gap * 2 + 4 * cellH + 3 * gap + gap * 2 + cellH;
+        // With a sub-window (Instinct) the year sits beside it.
+        var head = Sub.header();
+        var yearH = head == null ? hL + gap * 2 : 0;
+        var total = yearH + 4 * cellH + 3 * gap + gap * 2 + cellH;
+        var avail = (h - Sub.top()) * 88 / 100;
+        if (total > avail) {
+            // Lower cells where the grid would run off the round screen.
+            cellH = hS + hS * 2 / 3;
+            gap = 2 + w / 120;
+            total = yearH + 4 * cellH + 3 * gap + gap * 2 + cellH;
+        }
         var y = Sub.center(h, total);
         // Year with chevrons: the one pointing back sits at the start side.
         var ys = Txt.num(year);
-        var yw = Txt.width(dc, Txt.L, ys);
+        var yearSize = head == null ? Txt.L : Txt.M;
+        var yw = Txt.width(dc, yearSize, ys);
+        var yh = Txt.height(dc, yearSize);
+        var ycx = head == null ? w / 2 : head[0];
+        var yTop = head == null ? y : head[1] - yh / 2;
         dc.setColor(Ui.FG, Graphics.COLOR_TRANSPARENT);
-        Txt.draw(dc, w / 2, y, Txt.L, ys, Graphics.TEXT_JUSTIFY_CENTER);
-        var ch = hL / 4;
-        var lx = w / 2 - yw / 2 - ch * 3;
-        var rx = w / 2 + yw / 2 + ch * 3;
-        var cy = y + hL / 2;
+        Txt.draw(dc, ycx, yTop, yearSize, ys, Graphics.TEXT_JUSTIFY_CENTER);
+        var ch = yh / 4;
+        var lx = ycx - yw / 2 - ch * 3;
+        var rx = ycx + yw / 2 + ch * 3;
+        var cy = yTop + yh / 2;
         dc.setPenWidth(w > 300 ? 3 : 2);
         drawChevron(dc, lx, cy, ch, true);
         drawChevron(dc, rx, cy, ch, false);
         var backX = fa ? rx : lx;
         var fwdX = fa ? lx : rx;
-        prevBox = [backX - ch * 3, y, backX + ch * 3, y + hL];
-        nextBox = [fwdX - ch * 3, y, fwdX + ch * 3, y + hL];
-        y += hL + gap * 2;
+        prevBox = [backX - ch * 3, yTop, backX + ch * 3, yTop + yh];
+        nextBox = [fwdX - ch * 3, yTop, fwdX + ch * 3, yTop + yh];
+        y += yearH;
         var x0 = (w - gridW) / 2;
         var current = Cal.toYmd(month.cal, Cal.today());
         cells = [] as Array<Array<Number> >;

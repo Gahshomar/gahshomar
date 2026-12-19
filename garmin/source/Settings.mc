@@ -66,7 +66,11 @@ class SettingsTitle extends WatchUi.Drawable {
 
     function draw(dc as Dc) as Void {
         dc.setColor(Ui.DIM, Graphics.COLOR_TRANSPARENT);
-        Txt.draw(dc, dc.getWidth() / 2, dc.getHeight() / 2, Txt.S, Words.get(:app), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        // Beside the sub-window on watches that have one.
+        var head = Sub.header();
+        var x = head == null ? dc.getWidth() / 2 : head[0];
+        var max = head == null ? dc.getWidth() * 6 / 10 : Sub.headerWidth();
+        Txt.draw(dc, x, dc.getHeight() / 2, Txt.S, Txt.fit(dc, Txt.S, Words.get(:app), max), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 }
 
@@ -86,6 +90,9 @@ class SettingsItem extends WatchUi.CustomMenuItem {
         var big = focus ? Txt.L : Txt.M;
         if (focus && Txt.width(dc, big, label) > max) {
             big = Txt.M;
+        }
+        if (Txt.width(dc, big, label) > max) {
+            big = Txt.S;
         }
         label = Txt.fit(dc, big, label, max);
         var hb = Txt.height(dc, big);
