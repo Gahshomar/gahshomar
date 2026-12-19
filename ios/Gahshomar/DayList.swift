@@ -16,6 +16,11 @@ struct DayList: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 10)
                 .padding(.bottom, 2)
+            // The other-calendar step's tip sits right under the dates, pointing up at the other
+            // date: as a popover on that line, iOS 18.5 never showed it and the tour stopped there.
+            InlineTourTip(step: .other, tour: tour, t: t)
+                .padding(.horizontal, 16)
+                .padding(.top, 4)
             ScrollViewReader { proxy in
                 List {
                     Section {
@@ -47,17 +52,12 @@ struct DayList: View {
 
     /// The selected date, the other calendar's date and Pin on one line; when they do not fit (large
     /// text, narrow windows) Pin moves under the dates and the dates wrap instead of being cut.
+    /// One copy of each view (a layout, not ViewThatFits): the tour's tips on them must have one
+    /// anchor, or iOS 18 may put a tip on the copy that is not on screen and show nothing.
     private func header(_ t: Strings, _ f: Fmt, _ sel: String, _ cal: CalendarKind) -> some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .center, spacing: 8) {
-                dates(t, f, sel, cal, oneLine: true)
-                Spacer(minLength: 4)
-                pin(t)
-            }
-            VStack(alignment: .leading, spacing: 6) {
-                dates(t, f, sel, cal, oneLine: false)
-                pin(t)
-            }
+        DayHeaderLayout {
+            dates(t, f, sel, cal, oneLine: false)
+            pin(t)
         }
     }
 
@@ -80,7 +80,6 @@ struct DayList: View {
             }
             .buttonStyle(.borderless)
             .accessibilityIdentifier("otherDate")
-            .tourTip(.other, tour, t)
         }
     }
 
@@ -146,5 +145,38 @@ struct SampleNote: View {
                 .buttonStyle(.borderless)
                 .accessibilityIdentifier("removeSample")
         }
+    }
+}
+
+/// Two subviews, the dates and Pin: side by side when the dates fit whole on the line beside Pin,
+/// else Pin under the dates (leading), the dates wrapping to the full width.
+private struct DayHeaderLayout: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        frames(proposal.width, subviews).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (view, r) in zip(subviews, frames(bounds.width, subviews).rects) {
+            view.place(at: CGPoint(x: bounds.minX + r.minX, y: bounds.minY + r.minY), proposal: ProposedViewSize(r.size))
+        }
+    }
+
+    private func frames(_ width: CGFloat?, _ s: Subviews) -> (size: CGSize, rects: [CGRect]) {
+        guard s.count == 2 else { return (.zero, []) }
+        let pin = s[1].sizeThatFits(.unspecified)
+        let ideal = s[0].sizeThatFits(.unspecified)
+        let w = width ?? (ideal.width + 12 + pin.width)
+        if ideal.width + 12 + pin.width <= w {
+            let h = max(ideal.height, pin.height)
+            return (CGSize(width: w, height: h), [
+                CGRect(x: 0, y: (h - ideal.height) / 2, width: ideal.width, height: ideal.height),
+                CGRect(x: w - pin.width, y: (h - pin.height) / 2, width: pin.width, height: pin.height),
+            ])
+        }
+        let d = s[0].sizeThatFits(ProposedViewSize(width: w, height: nil))
+        return (CGSize(width: w, height: d.height + 6 + pin.height), [
+            CGRect(x: 0, y: 0, width: w, height: d.height),
+            CGRect(x: 0, y: d.height + 6, width: pin.width, height: pin.height),
+        ])
     }
 }

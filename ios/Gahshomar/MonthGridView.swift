@@ -173,6 +173,10 @@ struct MonthGridView: View {
                 }
             }
             .accessibilityIdentifier("grid")
+            // The grid's tip sits right under the grid, pointing up at it. As a popover, iOS 18.5 on a
+            // 667-point iPhone never showed it (anchored to the grid, a strip under it or a day), so
+            // the tour stopped there.
+            InlineTourTip(step: .grid, tour: tour, t: model.t).padding(.top, 6)
         }
         .contentShape(Rectangle())
         .gesture(
@@ -183,7 +187,6 @@ struct MonthGridView: View {
                 withAnimation { towardsStart ? model.nextMonth() : model.previousMonth() }
             }
         )
-        .tourTip(.grid, tour, model.t)
     }
 }
 
@@ -261,3 +264,4 @@ struct WeekdayHeader: View {
         .frame(height: 18)
     }
 }
+
