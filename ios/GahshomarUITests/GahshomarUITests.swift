@@ -151,6 +151,11 @@ final class GahshomarUITests: XCTestCase {
         for (lang, dark) in [(AppLang.fa, false), (.en, true)] {
             XCUIDevice.shared.orientation = .landscapeLeft
             launch(lang, dark: dark)
+            settle()
+            if !el("day-2026-12-21").waitForExistence(timeout: 5) {
+                snap("FAILED-ipad-\(lang.rawValue)")
+                print(app.debugDescription)
+            }
             tap("day-2026-12-21")
             tap("pinButton")
             settle()
