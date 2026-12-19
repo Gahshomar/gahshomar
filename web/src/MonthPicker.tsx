@@ -184,7 +184,9 @@ export function MonthPicker({ view, sel, grid: mg, setCal, setView, select, narr
           if (!m) return;
           e.preventDefault();
           kbd.current = true;
-          select(core.addDays(sel, m));
+          // from the day that has the focus (the selected day, or the first day of the month on screen)
+          const from = (e.target as Element).closest<HTMLElement>('[data-d]')?.dataset.d ?? sel;
+          select(core.addDays(from, m));
         }}
       >
         {cells}
