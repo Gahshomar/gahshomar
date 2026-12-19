@@ -9,7 +9,7 @@ name: Windows app
 on:
   push:
     branches: [master]
-    paths: &paths ['core/**', 'ffi/**', 'windows/**', 'linux/cli/**', 'linux/common/**', 'mcp/**', 'qa/caption_video.py', 'Cargo.toml', 'Cargo.lock', '.github/workflows/windows.yml']
+    paths: &paths ['core/**', 'ffi/**', 'windows/**', 'linux/cli/**', 'linux/common/**', 'mcp/**', 'qa/caption_video.py', 'qa/media.py', 'Cargo.toml', 'Cargo.lock', '.github/workflows/windows.yml']
   pull_request:
     paths: *paths
   workflow_dispatch:
