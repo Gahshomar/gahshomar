@@ -16,6 +16,11 @@ struct DayList: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 10)
                 .padding(.bottom, 2)
+            // The other-calendar step's tip sits right under the dates, pointing up at the other
+            // date: as a popover on that line, iOS 18.5 never showed it and the tour stopped there.
+            InlineTourTip(step: .other, tour: tour, t: t)
+                .padding(.horizontal, 16)
+                .padding(.top, 4)
             ScrollViewReader { proxy in
                 List {
                     Section {
@@ -75,7 +80,6 @@ struct DayList: View {
             }
             .buttonStyle(.borderless)
             .accessibilityIdentifier("otherDate")
-            .tourTip(.other, tour, t)
         }
     }
 
