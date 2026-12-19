@@ -4,6 +4,7 @@
 // saved as videos/<size>-<lang>.webm. Screenshots catch
 // how things look; these catch how they move (popovers, the tour, dragging, the Pinned tab).
 import { devices, expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 
 const TODAY = new Date('2026-12-18T10:00:00');
 const PAUSE = 700;
@@ -12,8 +13,8 @@ test.skip(!process.env.RECORD, 'videos are made with RECORD=1 (npm run videos)')
 
 type Lang = 'fa' | 'en';
 const WORDS = {
-  en: { tour: 'Guided tour', cal: 'Switch Persian / Gregorian', month: 'Pick a month (3×4 grid)', year: 'Pick a year', typeYear: 'Type a year', arrows: 'Next and previous month', today: 'Back to today', day: 'Choose a day', pin: 'Pin dates', pinsTab: 'Pinned tab', reorder: 'Reorder pinned dates', unpin: 'Unpin', ev: 'New yearly event', exp: 'Add to my calendar', side: 'Resize the side column', menu: 'Settings', title: 'Mum’s birthday' },
-  fa: { tour: 'راهنمای آغاز', cal: 'شمسی / میلادی', month: 'انتخاب ماه (جدول ۳×۴)', year: 'انتخاب سال', typeYear: 'نوشتن سال', arrows: 'ماه بعد و قبل', today: 'بازگشت به امروز', day: 'انتخاب روز', pin: 'سنجاق کردن', pinsTab: 'زبانهٔ سنجاق‌شده', reorder: 'جابه‌جایی سنجاق‌ها', unpin: 'برداشتن سنجاق', ev: 'رویداد سالانهٔ تازه', exp: 'افزودن به تقویم خودم', side: 'پهنای ستون کناری', menu: 'تنظیمات', title: 'تولد مامان' },
+  en: { tour: 'Guided tour', cal: 'Switch Persian / Gregorian', month: 'Pick a month (3×4 grid)', year: 'Pick a year', typeYear: 'Type a year', arrows: 'Next and previous month', today: 'Back to today', day: 'Choose a day', pin: 'Pin dates', pinsTab: 'Pinned tab', reorder: 'Reorder pinned dates', unpin: 'Unpin', ev: 'New yearly event', exp: 'Add to my calendar', side: 'Resize the side column', menu: 'Settings', title: 'Mum’s birthday', sLang: 'Settings: language', sWeek: 'Settings: week starts on', sNames: 'Settings: Afghan month names', sOcc: 'Settings: cultural occasions off and on', sBackup: 'Settings: download a backup', sDel: 'Delete the event', sRestore: 'Settings: restore the backup', sTheme: 'Dark mode follows the system', sTour: 'Settings: show the tour again', yalda: 'Yalda night' },
+  fa: { tour: 'راهنمای آغاز', cal: 'شمسی / میلادی', month: 'انتخاب ماه (جدول ۳×۴)', year: 'انتخاب سال', typeYear: 'نوشتن سال', arrows: 'ماه بعد و قبل', today: 'بازگشت به امروز', day: 'انتخاب روز', pin: 'سنجاق کردن', pinsTab: 'زبانهٔ سنجاق‌شده', reorder: 'جابه‌جایی سنجاق‌ها', unpin: 'برداشتن سنجاق', ev: 'رویداد سالانهٔ تازه', exp: 'افزودن به تقویم خودم', side: 'پهنای ستون کناری', menu: 'تنظیمات', title: 'تولد مامان', sLang: 'تنظیمات: زبان', sWeek: 'تنظیمات: آغاز هفته', sNames: 'تنظیمات: نام ماه‌های افغانستان', sOcc: 'تنظیمات: مناسبت‌ها خاموش و روشن', sBackup: 'تنظیمات: دریافت پشتیبان', sDel: 'حذف رویداد', sRestore: 'تنظیمات: بازگردانی پشتیبان', sTheme: 'حالت تیره از سیستم پیروی می‌کند', sTour: 'تنظیمات: نمایش دوبارهٔ راهنما', yalda: 'شب یلدا' },
 };
 
 // A caption naming the step, and a ring wherever the pointer goes down: drawn by the page,
@@ -171,12 +172,103 @@ async function walkthrough(page: Page, lang: Lang, kind: 'phone' | 'tablet' | 'd
     }
   }
 
+  // Settings: every setting is changed on camera, its effect on the app is checked, then it is put back.
+  const sp = page.locator('.pop.open');
+  const openSettings = async () => {
+    if (await sp.isVisible()) return;
+    if (phone) await page.evaluate(() => scrollTo({ top: 0 }));
+    await tap(page, '#menuBtn');
+    await expect(sp).toBeVisible();
+  };
+  const seg = (i: number) => sp.locator('.seg').nth(i).locator('button');
+  // Change a setting, then close Settings and show the part of the app it changed.
+  const change = async (control: () => ReturnType<Page['locator']>, shows: string) => {
+    await openSettings();
+    await tap(page, control());
+    await page.keyboard.press('Escape');
+    await expect(sp).toHaveCount(0);
+    await page.locator(shows).first().scrollIntoViewIfNeeded();
+    await page.locator(shows).first().evaluate((el) => { el.style.outline = '3px solid #f80'; el.style.outlineOffset = '2px'; });
+    await page.waitForTimeout(PAUSE * 2);
+    await page.locator(shows).first().evaluate((el) => { el.style.outline = ''; el.style.outlineOffset = ''; });
+  };
   await say(page, w.menu);
-  if (phone) await page.evaluate(() => scrollTo({ top: 0 }));
-  await tap(page, '#menuBtn');
+  await openSettings();
   await page.waitForTimeout(PAUSE);
+
+  await say(page, w.sLang);
+  const other = lang === 'fa' ? 'en' : 'fa', html = page.locator('html');
+  await change(() => sp.locator(`.seg button[lang=${other}]`), 'header h1');
+  await expect(html).toHaveAttribute('dir', other === 'fa' ? 'rtl' : 'ltr');
+  await expect(page.locator('header h1')).toHaveText(other === 'fa' ? 'گاه‌شمار' : 'Gahshomar');
+  await change(() => sp.locator(`.seg button[lang=${lang}]`), 'header h1');
+  await expect(html).toHaveAttribute('dir', lang === 'fa' ? 'rtl' : 'ltr');
+
+  await say(page, w.sWeek);
+  const firstDay = page.locator('#grid .wd').first();
+  await openSettings();
+  const startWeek = await seg(1).evaluateAll((b) => b.findIndex((x) => x.getAttribute('aria-pressed') === 'true'));
+  const seen = new Set<string>();
+  for (const i of [0, 1, 2, startWeek]) {
+    await change(() => seg(1).nth(i), '#grid .wd');
+    seen.add((await firstDay.textContent())!);
+  }
+  expect(seen.size, 'each week start puts a different day first').toBe(3);
+
+  await say(page, w.sNames);
+  const persian = lang === 'fa' ? '#big' : '#altDate';
+  const iranian = await page.locator(persian).textContent();
+  await change(() => seg(2).nth(1), persian);
+  await expect(page.locator(persian)).not.toHaveText(iranian!);
+  await change(() => seg(2).nth(0), persian);
+  await expect(page.locator(persian)).toHaveText(iranian!);
+
+  await say(page, w.sOcc);
+  const box = () => sp.locator('.clist input[type=checkbox]');
+  await expect(page.locator('#evList')).toContainText(w.yalda);
+  await change(box, '#evList');
+  await expect(page.locator('#evList')).not.toContainText(w.yalda);
+  await change(box, '#evList');
+  await expect(page.locator('#evList')).toContainText(w.yalda);
+
+  await say(page, w.sBackup);
+  await openSettings();
+  const [dl] = await Promise.all([page.waitForEvent('download'), sp.locator('.row .pill').first().click()]);
+  await page.waitForTimeout(PAUSE);
+  const file = (await dl.path())!;
+  expect(readFileSync(file, 'utf8'), 'the backup holds the new event').toContain(w.title);
+
+  await say(page, w.sDel);
   await page.keyboard.press('Escape');
+  const mine = page.locator('#evList button.ur', { hasText: w.title });
+  await mine.scrollIntoViewIfNeeded();
+  await tap(page, mine);
+  await tap(page, page.locator('dialog[open] .pill.danger'));
+  await expect(page.locator('#evList')).not.toContainText(w.title);
+
+  await say(page, w.sRestore);
+  await openSettings();
+  await sp.locator('input[type=file]').setInputFiles(file);
+  await expect(page.locator('#evList')).toContainText(w.title);
+  await expect(page.locator('#toast')).toHaveClass(/on/);
   await page.waitForTimeout(PAUSE);
+
+  await say(page, w.sTheme);
+  const bg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const light = await bg();
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect.poll(bg).not.toBe(light);
+  await page.waitForTimeout(PAUSE * 2);
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect.poll(bg).toBe(light);
+
+  await say(page, w.sTour);
+  await openSettings();
+  await tap(page, '#tourBtn');
+  await expect(page.locator('.driver-popover')).toBeVisible();
+  await page.waitForTimeout(PAUSE);
+  await tap(page, '.driver-popover-close-btn');
+  await expect(page.locator('.driver-popover')).toHaveCount(0);
   await page.close();
   await page.video()!.saveAs(`videos/${kind}-${lang}.webm`);
 }
