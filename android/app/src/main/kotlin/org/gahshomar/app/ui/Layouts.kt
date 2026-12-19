@@ -99,6 +99,9 @@ fun GahshomarApp(s: AppState) {
             }
         }
     }
+    // Settings hides the snackbar host, which pauses a showing message's timer: drop it there,
+    // or it comes back every time Settings closes.
+    LaunchedEffect(s.settings) { if (s.settings) snack.currentSnackbarData?.dismiss() }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // The board needs room for a month column of MAIN_MIN and a side column of SIDE_MIN:
         // portrait tablets and foldables below that get the phone layout, never a squashed board.

@@ -30,4 +30,18 @@ class MessageTest {
         rule.onNodeWithText("Saved").assertExists()
         assertNull(s.message)
     }
+
+    @Test fun messageDoesNotComeBackAfterSettings() {
+        val s = testState(Lang.EN)
+        s.store.tourSeen = true
+        rule.setContent { GahshomarTheme(rtl = false, dark = false) { GahshomarApp(s) } }
+        rule.runOnIdle { s.message = "Saved" }
+        rule.waitForIdle()
+        rule.onNodeWithText("Saved").assertExists()
+        rule.runOnIdle { s.settings = true }
+        rule.waitForIdle()
+        rule.runOnIdle { s.settings = false }
+        rule.waitForIdle()
+        rule.onNodeWithText("Saved").assertDoesNotExist()
+    }
 }

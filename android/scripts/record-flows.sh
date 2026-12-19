@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Records the UI flow tests on a running emulator, one video per window size and language,
-# for the visual review. Usage: record-flows.sh phone|wear <out dir>
+# for the visual review. Usage: record-flows.sh phone|tablet|widgets|wear <out dir>
 set -euo pipefail
 kind=$1
 out=$2
@@ -32,7 +32,12 @@ record() {
   ) &
   local rec=$!
   sleep 2
-  adb shell am instrument -w -e lang "$lang" -e class "$cls" $runner | tee "$out/$name.txt"
+  # A stuck test must not use up the job: stop it after 6 minutes and keep what the screen showed.
+  timeout 360 adb shell am instrument -w -e lang "$lang" -e class "$cls" $runner | tee "$out/$name.txt" || {
+    echo "TIMED OUT after 6 minutes" | tee -a "$out/$name.txt"
+    adb exec-out screencap -p > "$out/$name-stuck.png" || true
+    adb shell am force-stop $pkg || true
+  }
   adb logcat -d > "$out/$name-logcat.txt" || true
   sleep 2
   rm -f "$out/.recording"
@@ -53,12 +58,17 @@ record() {
 }
 
 # size <name> <wm size> <density> <screenrecord size>: the same emulator as a phone or a tablet.
-if [ "$kind" = phone ]; then
+if [ "$kind" != wear ]; then
   adb shell settings put system accelerometer_rotation 0
   adb install -r app/build/outputs/apk/debug/app-debug.apk > /dev/null
   adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk > /dev/null
   status=0
-  for win in "phone 1080x2400 420 540x1200" "tablet-portrait 1600x2560 320 800x1280" "tablet-landscape 2560x1600 320 1280x800"; do
+  case $kind in
+    phone) wins=("phone 1080x2400 420 540x1200") ;;
+    tablet) wins=("tablet-portrait 1600x2560 320 800x1280" "tablet-landscape 2560x1600 320 1280x800") ;;
+    *) wins=() ;;
+  esac
+  for win in "${wins[@]}"; do
     set -- $win
     adb shell wm size "$2"
     adb shell wm density "$3"
@@ -67,12 +77,11 @@ if [ "$kind" = phone ]; then
       record "$1-$lang" $lang org.gahshomar.app.FlowsTest "$4" || status=1
     done
   done
-  adb shell wm size reset
-  adb shell wm density reset
-  sleep 3
-  for lang in fa en; do
-    record "widgets-tile-$lang" $lang org.gahshomar.app.WidgetFlowsTest 540x1200 || status=1
-  done
+  if [ "$kind" = widgets ]; then
+    for lang in fa en; do
+      record "widgets-tile-$lang" $lang org.gahshomar.app.WidgetFlowsTest 540x1200 || status=1
+    done
+  fi
   exit $status
 else
   adb install -r wear/build/outputs/apk/debug/wear-debug.apk > /dev/null

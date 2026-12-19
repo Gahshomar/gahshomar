@@ -216,6 +216,8 @@ jobs:
       matrix:
         include:
           - { kind: phone, api: 36, image: "37.0", target: google_apis, profile: pixel_7, module: app }
+          - { kind: tablet, api: 36, image: "37.0", target: google_apis, profile: pixel_7, module: app }
+          - { kind: widgets, api: 36, image: "37.0", target: google_apis, profile: pixel_7, module: app }
           - { kind: wear, api: 34, image: "34", target: android-wear, profile: wearos_large_round, module: wear }
     steps:
       - uses: actions/checkout@v4
