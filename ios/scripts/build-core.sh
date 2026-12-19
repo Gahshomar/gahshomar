@@ -41,10 +41,16 @@ for t in aarch64-apple-ios aarch64-apple-ios-sim; do
   IPHONEOS_DEPLOYMENT_TARGET=17.0 MACOSX_DEPLOYMENT_TARGET=14.0 \
     cargo build -p gahshomar-ffi $FLAG --target "$t" --lib
 done
+# Apple Watch (64-bit, Series 9 and later / Ultra 2; and its simulator).
+for t in aarch64-apple-watchos aarch64-apple-watchos-sim; do
+  WATCHOS_DEPLOYMENT_TARGET=10.0 cargo build -p gahshomar-ffi $FLAG --target "$t" --lib
+done
 rm -rf "$OUT/GahshomarFFI.xcframework"
 xcodebuild -create-xcframework \
   -library target/aarch64-apple-ios/$PROFILE/libgahshomar_ffi.a -headers "$INC" \
   -library target/aarch64-apple-ios-sim/$PROFILE/libgahshomar_ffi.a -headers "$INC" \
+  -library target/aarch64-apple-watchos/$PROFILE/libgahshomar_ffi.a -headers "$INC" \
+  -library target/aarch64-apple-watchos-sim/$PROFILE/libgahshomar_ffi.a -headers "$INC" \
   -library target/$PROFILE/libgahshomar_ffi.a -headers "$INC" \
   -output "$OUT/GahshomarFFI.xcframework"
 echo "Built $OUT/GahshomarFFI.xcframework"

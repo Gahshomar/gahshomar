@@ -45,12 +45,26 @@ struct RootView: View {
             case let .editor(e, isNew): EventEditor(event: e, isNew: isNew)
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: QuickAction.notification)) { _ in runQuickAction() }
+        .onAppear { runQuickAction() }
         .task {
             // The first launch shows the tour once, after the screen has settled.
             guard model.firstLaunch, !model.tourSeen else { return }
             try? await Task.sleep(for: .milliseconds(700))
             model.tourSeen = true
             tour.start()
+        }
+    }
+
+    private func runQuickAction() {
+        guard let a = QuickAction.pending else { return }
+        QuickAction.pending = nil
+        switch a {
+        case .newEvent: sheet = .editor(model.draftEvent(), isNew: true)
+        case .today: withAnimation { model.goToday() }
+        case .pinned:
+            // The tablet layout shows the pinned dates under the month already.
+            if sizeClass != .regular { sheet = .pinned }
         }
     }
 

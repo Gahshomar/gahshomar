@@ -23,7 +23,7 @@ final class GahshomarUITests: XCTestCase {
 
     @discardableResult
     func launch(_ lang: AppLang, dark: Bool = false, demo: Bool = true, tour: Bool = false, widgets: Bool = false,
-                width: Double? = nil, textSize: String? = nil) -> Strings {
+                width: Double? = nil, textSize: String? = nil, extra: [String] = []) -> Strings {
         app = XCUIApplication()
         app.launchArguments = [
             "-GahshomarReset", "YES",
@@ -37,6 +37,7 @@ final class GahshomarUITests: XCTestCase {
         if widgets { app.launchArguments += ["-GahshomarWidgets", "YES"] }
         if let width { app.launchArguments += ["-GahshomarWidth", String(width)] }
         if let textSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize] }
+        app.launchArguments += extra
         app.launch()
         XCTAssertTrue(el(widgets ? "widgetGallery" : "today").waitForExistence(timeout: 15))
         return lang.strings
@@ -216,6 +217,14 @@ final class GahshomarUITests: XCTestCase {
         tap("otherDate")
         XCTAssertTrue(app.segmentedControls["calendarSwitch"].buttons[t.gregorian].isSelected)
         XCTAssertTrue(el("monthButton").label.contains("December"))
+    }
+
+    /// Home Screen quick actions: New Yearly Event opens the editor, Pinned Dates the pinned list.
+    func testQuickActions() {
+        launch(.en, extra: ["-GahshomarQuickAction", "new"])
+        XCTAssertTrue(el("eventTitle").waitForExistence(timeout: 5))
+        let t = launch(.en, extra: ["-GahshomarQuickAction", "pinned"])
+        XCTAssertTrue(app.navigationBars[t.pinnedTitle].waitForExistence(timeout: 5))
     }
 
     func testSelectingADayConverts() {

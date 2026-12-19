@@ -5,6 +5,7 @@ import WidgetKit
 
 @main
 struct GahshomarApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var model: AppModel
     @State private var tour = Tour()
     @Environment(\.scenePhase) private var phase
@@ -30,8 +31,12 @@ struct GahshomarApp: App {
         _model = State(initialValue: m)
         appearance = args.appearance
         widgetGallery = args.widgets
+        if let qa = UserDefaults.standard.string(forKey: "GahshomarQuickAction") {
+            QuickAction.pending = QuickAction(rawValue: "org.gahshomar." + qa) // UI tests
+        }
         width = args.width
         try? Tips.configure([.displayFrequency(.immediate)])
+        PhoneWatchSync.shared.start()
     }
 
     var body: some Scene {
@@ -50,6 +55,8 @@ struct GahshomarApp: App {
             if p == .active { model.refreshToday() }
             // The widgets show the events and settings too.
             if p == .background {
+                QuickAction.update(model)
+                PhoneWatchSync.shared.send(DefaultsStore(Shared.defaults))
                 WidgetCenter.shared.reloadAllTimelines()
                 if #available(iOS 18.0, *) { ControlCenter.shared.reloadAllControls() }
             }
