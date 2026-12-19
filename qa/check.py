@@ -207,6 +207,9 @@ CHECKS = {f.__name__: f for f in [icons_match_canonical, masked_icons_full_bleed
 
 # Rules that need the full git history or a slow tool; CI runs them, `--quick` skips them.
 SLOW = {'site_pictures_current'}
+# Rules about master as a whole, not about one change: on a pull request they warn
+# (site.yml and the sync audit fix them on master); on master they fail.
+WARN_ON_PR = {'site_pictures_current'}
 
 
 def load_rules():
@@ -242,6 +245,10 @@ def main(argv):
         if quick and r['auto'] in SLOW:
             continue
         out = CHECKS[r['auto']](files)
+        if out and r['auto'] in WARN_ON_PR and os.environ.get('GITHUB_EVENT_NAME') == 'pull_request':
+            print(f'{r["id"]:32} WARN ({len(out)}): fails on master, not on this pull request')
+            print('\n'.join(f'  {o}' for o in out))
+            continue
         status = 'ok' if not out else f'FAIL ({len(out)})'
         print(f'{r["id"]:32} {status}', flush=True)
         problems += [f'[{r["id"]}] {o}' for o in out]

@@ -93,7 +93,7 @@ def orange_share(im):
     a = np.asarray(im).astype(int)
     r, g, b, al = a[..., 0], a[..., 1], a[..., 2], a[..., 3]
     orange = (al > 200) & (r > 190) & (g > 70) & (g < 160) & (b < 90)
-    return orange.mean()
+    return orange.sum() / max(int((al > 200).sum()), 1)  # of the opaque area (wide tiles are mostly transparent)
 
 
 def similarity(ref, path):
