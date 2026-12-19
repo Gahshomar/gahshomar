@@ -28,11 +28,22 @@ export GSK_RENDERER=${GSK_RENDERER:-cairo} GTK_A11Y=${GTK_A11Y:-none} NO_AT_BRID
 export LANG=C.UTF-8 LC_ALL=C.UTF-8
 DISP=:${DISPLAY_NUM:-77}
 Xvfb "$DISP" -screen 0 1920x1200x24 -nolisten tcp >/dev/null 2>&1 & XPID=$!
-trap 'kill $XPID 2>/dev/null || true; rm -rf "$HOME_DIR"' EXIT
+KEEP_PID=
+trap 'kill $XPID $KEEP_PID 2>/dev/null || true; rm -rf "$HOME_DIR"' EXIT
 for _ in $(seq 50); do [ -e "/tmp/.X11-unix/X${DISP#:}" ] && break; sleep 0.1; done
 export DISPLAY=$DISP
 FPID=
 if [ -n "$VIDEO" ]; then
+  # No window manager here, so GTK places a resized window wherever it likes,
+  # partly off screen at times; keep it in the top left corner for the film.
+  if command -v xdotool >/dev/null; then
+    ( while sleep 0.2; do
+        for w in $(xdotool search --onlyvisible --class gahshomar 2>/dev/null); do
+          eval "$(xdotool getwindowgeometry --shell "$w" 2>/dev/null)" || continue
+          if [ "${WIDTH:-0}" -gt 200 ] && { [ "$X" != 0 ] || [ "$Y" != 0 ]; }; then xdotool windowmove "$w" 0 0 2>/dev/null; fi
+        done
+      done ) & KEEP_PID=$!
+  fi
   case "$VIDEO" in
     *.webm) CODEC=(-c:v libvpx-vp9 -deadline realtime -cpu-used 8 -b:v 0 -crf 40) ;;
     *) CODEC=(-c:v libx264 -preset veryfast -crf 28) ;;

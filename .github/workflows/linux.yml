@@ -61,7 +61,7 @@ jobs:
         run: >
           dnf -y -q install gtk4-devel libadwaita-devel gcc git tar zstd
           rust cargo clippy rustfmt
-          xorg-x11-server-Xvfb ImageMagick ffmpeg-free
+          xorg-x11-server-Xvfb ImageMagick ffmpeg-free xdotool
           adwaita-sans-fonts adwaita-mono-fonts vazirmatn-fonts
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
