@@ -12,8 +12,8 @@ const WIDTHS = Array.from({ length: 33 }, (_, i) => 320 + i * 40); // 320 … 16
 // Groups of controls that sit side by side; within each, no two may overlap.
 const ROWS = ['header', '.ctrl', '.navRow', '#monthNav', '.lead', '.acts', '#tabs', '#pins .ph', '.alt'];
 
-async function problems(page: Page) {
-  return page.evaluate((rows) => {
+async function problems(page: Page, cals: string[]) {
+  return page.evaluate(([rows, cals]) => {
     const out: string[] = [];
     const W = document.documentElement.clientWidth;
     const name = (el: Element) => (el.id ? '#' + el.id : '') + ((el.textContent || el.getAttribute('aria-label') || el.tagName).trim().slice(0, 24));
@@ -40,11 +40,24 @@ async function problems(page: Page) {
     }
     const card = document.querySelector<HTMLElement>('#pins .card');
     if (card && seen(card) && card.scrollWidth > card.clientWidth + 1) out.push('pinned dates scroll sideways');
+    // Pinned dates always show both dates, and the headings name both calendars (Amir: that is
+    // the whole point of the table), however narrow the space.
+    const table = document.querySelector<HTMLElement>('#pins table');
+    if (table && seen(table)) {
+      const head = table.querySelector<HTMLElement>('thead')!.innerText;
+      for (const c of cals) if (!head.includes(c)) out.push(`pinned headings do not name ${c}`);
+      table.querySelectorAll('tbody tr').forEach((tr, i) => {
+        for (const k of ['f', 'o']) {
+          const td = tr.querySelector<HTMLElement>('td.' + k);
+          if (!td || !seen(td) || !td.innerText.trim() || td.scrollWidth > td.clientWidth + 1) out.push(`pinned row ${i + 1}: a date is hidden or cut off`);
+        }
+      });
+    }
     return out;
-  }, ROWS);
+  }, [ROWS, cals] as const);
 }
 
-for (const lang of ['fa', 'en'] as const) {
+for (const [lang, cals] of [['fa', ['شمسی', 'میلادی']], ['en', ['Persian', 'Gregorian']]] as const) {
   test(`everything fits at every width, ${lang}`, async ({ page }, info) => {
     test.skip(info.project.name !== 'desktop', 'the widths are set here, so one run is enough');
     test.setTimeout(120_000);
@@ -62,12 +75,12 @@ for (const lang of ['fa', 'en'] as const) {
     for (const w of WIDTHS) {
       await page.setViewportSize({ width: w, height: 1000 });
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-      for (const p of await problems(page)) bad.push(`${w}px: ${p}`);
+      for (const p of await problems(page, [...cals])) bad.push(`${w}px: ${p}`);
       // on phones the pinned dates are on their own tab
       const tab = page.locator('#pinsTab');
       if (await tab.isVisible()) {
         await tab.click();
-        for (const p of await problems(page)) bad.push(`${w}px Pinned tab: ${p}`);
+        for (const p of await problems(page, [...cals])) bad.push(`${w}px Pinned tab: ${p}`);
         await page.locator('#calTab').click();
       }
     }
