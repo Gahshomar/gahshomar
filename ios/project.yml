@@ -137,6 +137,18 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: org.gahshomar.GahshomarUITests
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: Gahshomar
+  GahshomarWatchUITests:
+    type: bundle.ui-testing
+    platform: watchOS
+    sources:
+      - path: GahshomarWatchUITests
+    dependencies:
+      - target: GahshomarWatch
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.gahshomar.GahshomarWatchUITests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: GahshomarWatch
 schemes:
   Gahshomar:
     build:
@@ -151,3 +163,8 @@ schemes:
     build:
       targets:
         GahshomarWatch: all
+        GahshomarWatchUITests: [test]
+    test:
+      targets:
+        - GahshomarWatchUITests
+      gatherCoverageData: false

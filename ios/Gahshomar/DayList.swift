@@ -35,6 +35,9 @@ struct DayList: View {
                     }
                 }
                 .listStyle(.insetGrouped)
+                // A new list after a language change: reused rows otherwise keep the old
+                // direction and draw mirrored text.
+                .id(model.prefs.lang)
                 .contentMargins(.top, 6, for: .scrollContent)
                 .onChange(of: sel) { _, _ in proxy.scrollTo("first", anchor: .top) }
                 .accessibilityIdentifier("dayList")

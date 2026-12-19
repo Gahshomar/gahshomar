@@ -227,6 +227,9 @@ struct PinnedTable: View {
                         }
                     }
                     .listStyle(.insetGrouped)
+                    // A new list after a language change: reused rows otherwise keep the old
+                    // direction and draw mirrored text.
+                    .id(model.prefs.lang)
                     .environment(\.editMode, .constant(.active))
                     .scrollContentBackground(.hidden)
                 }
@@ -331,6 +334,7 @@ struct SideColumn: View {
             }
         }
         .listStyle(.insetGrouped)
+        .id(model.prefs.lang) // see PinnedTable
     }
 }
 

@@ -90,24 +90,28 @@ jobs:
           TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots/layout
           TEST_RUNNER_LAYOUT: "1"
         run: |
-          SMALL=$(ios/scripts/simulator.sh small)
-          PAD=$(ios/scripts/simulator.sh iPad11)
-          xcodebuild test-without-building -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
-            -destination "platform=iOS Simulator,id=$SMALL" -destination "platform=iOS Simulator,id=$PAD" \
-            -derivedDataPath ios/DerivedData -only-testing:GahshomarUITests/GahshomarUITests/testLayouts \
-            -resultBundlePath ios/TestResults.xcresult
+          # One device after the other, so the log shows each failure (side by side it only names the test).
+          status=0
+          for kind in small iPad11; do
+            SIM=$(ios/scripts/simulator.sh $kind)
+            xcodebuild test-without-building -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
+              -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath ios/DerivedData \
+              -only-testing:GahshomarUITests/GahshomarUITests/testLayouts \
+              -resultBundlePath ios/LayoutResults-$kind.xcresult || status=1
+            xcrun simctl shutdown "$SIM" || true
+          done
+          exit $status
       - name: Layout problems found
         if: matrix.suite == 'layout' && failure()
         run: cat ios/screenshots/layout/problems.txt || true
-      - name: Apple Watch app (build, screenshots)
+      - name: Apple Watch app (build, screenshots, UI test)
         if: matrix.suite == 'watch'
         run: |
-          xcodebuild build -project ios/Gahshomar.xcodeproj -scheme GahshomarWatch \
+          xcodebuild build-for-testing -project ios/Gahshomar.xcodeproj -scheme GahshomarWatch \
             -destination "generic/platform=watchOS Simulator" -derivedDataPath ios/DerivedData -quiet ARCHS=arm64
           W=$(ios/scripts/simulator.sh watch)
           xcrun simctl install "$W" ios/DerivedData/Build/Products/Debug-watchsimulator/GahshomarWatch.app
           mkdir -p ios/screenshots/watch
-          ios/scripts/record.sh start "$W" ios/videos/watch-pages.mp4
           for lang in fa en; do
             locale=$([ $lang = fa ] && echo fa_IR || echo en_US)
             for page in today coming month months complications; do
@@ -118,8 +122,12 @@ jobs:
               xcrun simctl io "$W" screenshot "ios/screenshots/watch/watch-$page-$lang.png"
             done
           done
-          ios/scripts/record.sh stop
-          xcrun simctl shutdown "$W" || true
+          # Interactions (pages, Digital Crown, 12 months, Today, calendar switch), recorded.
+          ios/scripts/record.sh start "$W" ios/videos/watch-ui-tests.mp4
+          trap 'ios/scripts/record.sh stop' EXIT
+          xcodebuild test-without-building -project ios/Gahshomar.xcodeproj -scheme GahshomarWatch \
+            -destination "platform=watchOS Simulator,id=$W" -derivedDataPath ios/DerivedData \
+            -resultBundlePath ios/TestResults.xcresult
       - name: Upload videos
         if: always()
         uses: actions/upload-artifact@v4

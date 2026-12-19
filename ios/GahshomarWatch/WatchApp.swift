@@ -86,6 +86,7 @@ struct ComingUpPage: View {
     var body: some View {
         List(glance(model).upcoming(from: model.today, count: 12)) { WatchRow(item: $0) }
             .navigationTitle(model.prefs.lang == .fa ? "پیش رو" : "Coming up")
+            .accessibilityIdentifier("watchComing")
     }
 }
 
@@ -133,11 +134,13 @@ struct MonthPage: View {
             HStack {
                 Button(model.t.today) { withAnimation { model.goToday(); showMonths = false } }
                     .buttonStyle(.bordered).controlSize(.small)
+                    .accessibilityIdentifier("today")
                 Spacer(minLength: 4)
                 Button(model.cal == .persian ? model.t.gregorian : model.t.persian) {
                     withAnimation { model.setCalendar(model.cal == .persian ? .gregorian : .persian) }
                 }
                 .buttonStyle(.bordered).controlSize(.small)
+                .accessibilityIdentifier("calendarToggle")
             }
         }
         .focusable()
@@ -198,6 +201,7 @@ struct MonthPage: View {
                                 .background(Capsule().fill(n == Int(m.month) ? Color.accentColor : Color.white.opacity(0.15)))
                         }
                         .buttonStyle(.plain)
+                        .accessibilityIdentifier("month-\(n)")
                     }
                 }
             }
