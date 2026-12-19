@@ -23,7 +23,7 @@ for L in ['fa','en']:
     if want('wtab'): save(android('pixel_tablet',P(f'wtab-{L}'),1300),f'wtab-{L}')
     if want('wphone'): save(android('pixel_9',SB(P(f'wphone-{L}')),560),f'wphone-{L}')
     if want('export'): save(android('pixel_9',SB(P(f'export-{L}')),560),f'export-{L}')
-    if want('and-phone'): save(android('pixel_9',SB(S(f'and-phone-{L}'),50),560),f'and-phone-{L}')
+    if want('and-phone'): save(android('pixel_9',SB(S(f'and-phone-{L}'),140),560),f'and-phone-{L}')
     if want('fold'): save(android('pixel_10_pro_fold/default',S(f'fold-open-{L}'),1100),f'fold-open-{L}')
     if want('tablet'): save(android('pixel_tablet',S(f'tablet-{L}'),1300),f'tablet-{L}')
     for k in ['wear','wear-month']:
