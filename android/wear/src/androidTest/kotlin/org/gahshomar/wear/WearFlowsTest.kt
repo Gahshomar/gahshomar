@@ -40,6 +40,13 @@ class WearFlowsTest {
         Thread.sleep(ms)
     }
 
+    /** Logs a caption: the recording script writes it on the video from this moment on. */
+    private fun step(caption: String) = android.util.Log.i("GahshomarFlow", "step: $caption")
+
+    /** The month screen's title ("Month Year ⌄", or "Year ⌄" over the 12 months). */
+    private fun title(containing: String = "") =
+        node(hasText("⌄", substring = true).let { if (containing.isEmpty()) it else it.and(hasText(containing, substring = true)) })
+
     private fun node(m: SemanticsMatcher) = rule.onAllNodes(m, useUnmergedTree = true).onLast()
 
     private fun crown(px: Float) {
@@ -56,23 +63,43 @@ class WearFlowsTest {
         rule.waitUntil(20_000) { runCatching { rule.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false) }
         beat(2500)
 
-        // Today, then scroll through Coming up and back.
+        // Each step() is written on the video as a caption (scripts/record-flows.sh).
+        step("Today, then swipe up to Coming up")
         rule.onRoot().performTouchInput { swipeUp() }
         beat(1500)
         rule.onRoot().performTouchInput { swipeUp() }
         beat(1500)
+        step("Tap Month")
         node(hasText(f.t.widgetMonth)).performClick()
         beat(1800)
 
-        // The month: the crown turns months, the title opens the 12 months, the crown turns years.
-        crown(120f); beat(900); crown(120f); beat(900); crown(-120f); beat(900)
-        rule.onAllNodes(hasText("⌄", substring = true), useUnmergedTree = true).onLast().performClick()
-        beat(1500)
+        val cal = mainCalendar(lang)
+        val (y0, y1) = if (lang == Lang.EN) 2027 to 2028 else 1405 to 1406
+        step("Crown: next month"); crown(120f)
+        step("Crown: next month"); crown(120f)
+        step("Crown: back a month"); crown(-120f)
+        step("Tap the title: the year and its 12 months")
+        title().performClick()
+        beat(1800)
+        title(f.num(y0)).assertExists()
+        node(androidx.compose.ui.test.hasContentDescription(f.t.months)).assertExists()
+        step("Crown: next year (${y0} to ${y1})")
         crown(120f)
-        beat(1500)
-        node(hasText(f.monthName(mainCalendar(lang), 1).let { if (lang == Lang.EN) it.take(3) else it })).performClick()
-        beat(1500)
-        rule.onAllNodes(hasText("⌄", substring = true), useUnmergedTree = true).onLast().performClick()
+        beat(1200)
+        title(f.num(y1)).assertExists()
+        step("Crown: back a year")
+        crown(-120f)
+        beat(1200)
+        title(f.num(y0)).assertExists()
+        step("Crown: next year again")
+        crown(120f)
+        beat(1200)
+        step("Tap ${f.monthName(cal, 1)}")
+        node(hasText(f.monthName(cal, 1).let { if (lang == Lang.EN) it.take(3) else it })).performClick()
+        beat(1800)
+        title(f.monthName(cal, 1)).assertExists()
+        step("Tap the title, then Today")
+        title().performClick()
         beat(1200)
         node(hasText(f.t.today)).performClick()
         beat(2000)
