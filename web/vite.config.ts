@@ -2,7 +2,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-// Static site: everything runs in the browser, no server. Served from gahshomar.org (root path).
+// Static site: everything runs in the browser, no server. Served from gahshomar.org/app/ (relative paths, so any folder works).
 export default defineConfig({
   plugins: [react()],
   base: './',

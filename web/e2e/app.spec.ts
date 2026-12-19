@@ -57,7 +57,7 @@ async function open(page: Page, l: L, errors: string[]) {
       sessionStorage.setItem('seeded', '1');
     }
   }, [KEY, JSON.stringify(record)]);
-  await page.goto('/');
+  await page.goto('./');
   await expect(page.locator('h1')).toHaveText(l.title);
 }
 
@@ -289,7 +289,7 @@ for (const l of LANGS) {
   test.use({ locale: l.lang === 'fa' ? 'fa-IR' : 'en-US' });
   test(`${l.lang}: a first visit starts with one example event today`, async ({ page }) => {
     await page.clock.setFixedTime(TODAY);
-    await page.goto('/');
+    await page.goto('./');
     // the guided tour opens on a first visit; skip it
     await page.locator('.driver-popover-close-btn').click();
     await expect(page.locator('.driver-popover')).toHaveCount(0);
@@ -335,7 +335,7 @@ for (const [locale, want] of [
     test(`a first visit in ${locale} follows it, and a picked language is kept`, async ({ page }) => {
       await page.clock.setFixedTime(TODAY);
       await page.addInitScript(() => localStorage.setItem('gahshomar.webapp.tour', 'done'));
-      await page.goto('/');
+      await page.goto('./');
       await expect(page.locator('h1')).toHaveText(want.h1);
       await expect(page.locator('html')).toHaveAttribute('dir', want.dir);
       await expectTitle(page, want.month);
@@ -368,7 +368,7 @@ test('switches language and direction', async ({ page }) => {
 test('rolls over to the next day at midnight without a reload', async ({ page }, info) => {
   logicOnly(info);
   await page.clock.install({ time: new Date('2026-12-18T23:59:40') });
-  await page.goto('/');
+  await page.goto('./');
   await expect(page.locator('#grid .day.sel')).toHaveAttribute('data-d', '2026-12-18');
   await page.clock.runFor(60_000);
   await expect(page.locator('#grid .day.sel')).toHaveAttribute('data-d', '2026-12-19');
@@ -381,7 +381,7 @@ test('keeps a copy of saved data it cannot read, instead of overwriting it', asy
   await page.addInitScript(([k]) => {
     if (!sessionStorage.getItem('seeded')) { localStorage.setItem(k, '{"v":2,"events":'); sessionStorage.setItem('seeded', '1'); }
   }, [KEY]);
-  await page.goto('/');
+  await page.goto('./');
   await expect(page.locator('h1')).toBeVisible();
   const kept = await page.evaluate((k) => Object.keys(localStorage).filter((x) => x.startsWith(k + '.unreadable.')).map((x) => localStorage.getItem(x)), KEY);
   expect(kept).toEqual(['{"v":2,"events":']);
@@ -395,7 +395,7 @@ test('edits an event on a Gregorian date from a backup in its own calendar', asy
       sessionStorage.setItem('seeded', '1');
     }
   }, [KEY]);
-  await page.goto('/');
+  await page.goto('./');
   await page.locator('#evList .ur', { hasText: 'Feb thing' }).click();
   const dlg = page.locator('dialog[open]');
   // the month is a button that opens the twelve months (3 × 4), never a long list
@@ -420,7 +420,7 @@ test('edits an event on a Gregorian date from a backup in its own calendar', asy
 
 test('has the Gahshomar icon for tabs, home screens and installs', async ({ page, request }, info) => {
   logicOnly(info);
-  await page.goto('/');
+  await page.goto('./');
   for (const sel of ['link[rel=icon][href$=".ico"]', 'link[rel=icon][type="image/svg+xml"]', 'link[rel=apple-touch-icon]', 'link[rel=manifest]']) {
     const href = await page.locator(sel).getAttribute('href');
     expect(href, sel).toBeTruthy();
@@ -439,7 +439,7 @@ for (const [lang, locale] of [['fa', 'fa-IR'], ['en', 'en-US']] as const) {
     test(`${lang}: a first visit opens the guided tour once; each step rings what it names`, async ({ page, isMobile }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' }); // a fixed clock would freeze the tour's animation
       await page.clock.setFixedTime(TODAY);
-      await page.goto('/');
+      await page.goto('./');
       const pop = page.locator('.driver-popover');
       const steps = stepsFor(isMobile);
       const total = steps.length.toLocaleString(lang);
@@ -483,7 +483,7 @@ test('a returning visitor with saved events does not get the tour', async ({ pag
   logicOnly(info);
   await page.clock.setFixedTime(TODAY);
   await page.addInitScript(([k, r]) => localStorage.setItem(k, r), [KEY, JSON.stringify({ v: 2, events: SAMPLES, prefs: {} })]);
-  await page.goto('/');
+  await page.goto('./');
   await expect(page.locator('#grid .day.today')).toHaveCount(1);
   await page.waitForTimeout(300);
   await expect(page.locator('.driver-popover')).toHaveCount(0);
