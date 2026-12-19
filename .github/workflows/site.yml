@@ -137,5 +137,7 @@ jobs:
         with:
           ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || 'master' }}
           fetch-depth: 0
+      - name: The site builds (front page, a page per platform, fonts and pictures)
+        run: python3 site/tools/build_site.py "$RUNNER_TEMP/site"
       - name: Every website picture is as new as what it shows
         run: python3 site/tools/check_sync.py
