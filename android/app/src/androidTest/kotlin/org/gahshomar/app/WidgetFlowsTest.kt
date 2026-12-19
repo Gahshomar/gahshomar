@@ -1,0 +1,89 @@
+package org.gahshomar.app
+
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import org.gahshomar.app.glance.MonthWidgetReceiver
+import org.gahshomar.app.glance.TodayWidgetReceiver
+import org.gahshomar.core.CalendarKind
+import org.gahshomar.core.Lang
+import org.gahshomar.core.MonthNames
+import org.gahshomar.core.monthOf
+import org.gahshomar.shared.Fmt
+import org.gahshomar.shared.Prefs
+import org.gahshomar.shared.Store
+import org.gahshomar.shared.defaultWeek
+import org.gahshomar.shared.mainCalendar
+import org.gahshomar.shared.today
+import org.junit.Assert.assertNotNull
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.regex.Pattern
+
+/**
+ * The home screen widgets and the Quick Settings tile, driven like a person would, for the
+ * review videos (`-e lang fa|en`). Widgets are pinned through the launcher's own dialog.
+ */
+@RunWith(AndroidJUnit4::class)
+class WidgetFlowsTest {
+    private val lang = if (InstrumentationRegistry.getArguments().getString("lang") == "en") Lang.EN else Lang.FA
+    private val f = Fmt(lang, MonthNames.IRANIAN)
+    private val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+    private val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+
+    private fun beat(ms: Long = 1500) = Thread.sleep(ms)
+
+    private fun click(text: String, ms: Long = 1800) {
+        val o = device.wait(Until.findObject(By.text(text)), 8_000)
+        assertNotNull("No \"$text\" on screen", o)
+        o.click()
+        beat(ms)
+    }
+
+    private fun pin(receiver: Class<*>) {
+        AppWidgetManager.getInstance(ctx).requestPinAppWidget(ComponentName(ctx, receiver), null, null)
+        val add = device.wait(Until.findObject(By.text(Pattern.compile("(?i)(add( to home screen| automatically)?)")).clickable(true)), 10_000)
+        assertNotNull("The launcher did not offer to add the widget", add)
+        beat(1200)
+        add.click()
+        beat(2000)
+    }
+
+    @Test fun widgetsAndTile() {
+        val store = Store.get(ctx)
+        store.prefs = Prefs(lang, mainCalendar(lang), true, defaultWeek(lang), MonthNames.IRANIAN)
+        store.tourSeen = true
+        ActivityScenario.launch(MainActivity::class.java)
+        beat(2000)
+        pin(MonthWidgetReceiver::class.java)
+        pin(TodayWidgetReceiver::class.java)
+        device.pressHome()
+        beat(3000)
+
+        // The month widget: next month, the 12 months, pick one, Gregorian, back to Today.
+        click("›")
+        click("›")
+        val title = f.monthTitle(monthOf(CalendarKind.PERSIAN, today()))
+        val head = device.wait(Until.findObject(By.textContains("▾")), 8_000)
+        assertNotNull("No month title on the widget ($title)", head)
+        head.click()
+        beat(2000)
+        click(f.monthName(CalendarKind.PERSIAN, 1))
+        click(f.calName(CalendarKind.GREGORIAN), 2200)
+        click(f.calName(CalendarKind.PERSIAN))
+        click(f.t.today, 2500)
+
+        // The Quick Settings tile: added, then seen in the opened shade.
+        device.executeShellCommand("cmd statusbar add-tile " + ComponentName(ctx, TodayTileService::class.java).flattenToString())
+        beat(1500)
+        device.executeShellCommand("cmd statusbar expand-settings")
+        beat(5000)
+        device.executeShellCommand("cmd statusbar collapse")
+        beat(1500)
+    }
+}
