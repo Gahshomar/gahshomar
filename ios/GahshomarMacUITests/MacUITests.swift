@@ -1,0 +1,284 @@
+import GahshomarKit
+import XCTest
+
+/// The Mac app: behaviour in Persian and English, the screenshots for the visual review (written to
+/// $SCREENSHOT_DIR when set, and attached to the test results), and a layout sweep over window
+/// widths. The clock is fixed at 18 Dec 2026 (27 Azar 1405) so dates are predictable.
+final class MacUITests: XCTestCase {
+    var app: XCUIApplication!
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        // CI runs the layout sweep in a step of its own (LAYOUT=1) and the other tests in another.
+        let layoutRun = ProcessInfo.processInfo.environment["LAYOUT"] == "1"
+        try XCTSkipIf(name.contains("testLayouts") != layoutRun, "runs in the other CI step")
+    }
+
+    override func tearDown() {
+        app?.terminate()
+        super.tearDown()
+    }
+
+    // MARK: helpers
+
+    @discardableResult
+    func launch(_ lang: AppLang, dark: Bool = false, demo: Bool = true, tour: Bool = false, widgets: Bool = false,
+                months: Bool = false, size: String = "1180x680", extra: [String] = []) -> Strings {
+        app = XCUIApplication()
+        app.launchArguments = [
+            "-GahshomarReset", "YES",
+            "-GahshomarToday", "2026-12-18",
+            "-AppleLanguages", "(\(lang.rawValue))",
+            "-AppleLocale", lang == .fa ? "fa_IR" : "en_US",
+            "-GahshomarAppearance", dark ? "dark" : "light",
+            "-GahshomarWindow", size,
+            "-NSQuitAlwaysKeepsWindows", "NO",
+            "-ApplePersistenceIgnoreState", "YES",
+        ]
+        if demo { app.launchArguments += ["-GahshomarDemo", "YES"] }
+        if !tour { app.launchArguments += ["-GahshomarNoTour", "YES"] }
+        if widgets { app.launchArguments += ["-GahshomarWidgets", "YES"] }
+        if months { app.launchArguments += ["-GahshomarWidgetMonths", "YES"] }
+        app.launchArguments += extra
+        app.launch()
+        app.activate()
+        XCTAssertTrue(el(widgets ? "widgetGallery" : "grid").waitForExistence(timeout: 20), "the window did not open")
+        settle()
+        return lang.strings
+    }
+
+    func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+
+    var window: XCUIElement { app.windows.containing(.any, identifier: "grid").firstMatch }
+
+    func click(_ id: String) {
+        let e = el(id)
+        XCTAssertTrue(e.waitForExistence(timeout: 5), "no \(id)")
+        e.click()
+    }
+
+    func settle() { usleep(600_000) }
+
+    /// Saves a screenshot of `element` (the main window by default; the whole screen when nil).
+    func snap(_ name: String, of element: XCUIElement? = nil, screen: Bool = false) {
+        let shot: XCUIScreenshot = screen ? XCUIScreen.main.screenshot() : (element ?? window).screenshot()
+        let a = XCTAttachment(screenshot: shot)
+        a.name = name
+        a.lifetime = .keepAlways
+        add(a)
+        if let dir = ProcessInfo.processInfo.environment["SCREENSHOT_DIR"], !dir.isEmpty {
+            try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+            try? shot.pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent(name + ".png"))
+        }
+    }
+
+    func text(_ id: String) -> String {
+        let e = el(id)
+        _ = e.waitForExistence(timeout: 3)
+        return [e.label, e.value as? String ?? "", e.title].first { !$0.isEmpty } ?? ""
+    }
+
+    func pressEscape() { app.typeKey(.escape, modifierFlags: []) }
+
+    // MARK: screens for the visual review
+
+    /// Every screen, in Persian (light) and English (dark), like the mockups; the main window in the
+    /// other two combinations too, at the 2-pane and 3-pane widths.
+    func testScreens() {
+        for (lang, dark) in [(AppLang.fa, false), (.en, true), (.fa, true), (.en, false)] {
+            let tag = "\(lang.rawValue)-\(dark ? "dark" : "light")"
+            launch(lang, dark: dark)
+            // The mockup's selection: Yalda night.
+            click("day-2026-12-21")
+            settle()
+            snap("main-\(tag)")
+            app.terminate()
+            launch(lang, dark: dark, size: "1560x680")
+            click("day-2026-12-21")
+            settle()
+            snap("wide-\(tag)")
+            guard (lang == .fa) != dark else { continue }
+
+            click("monthButton")
+            XCTAssertTrue(el("month-12").waitForExistence(timeout: 3))
+            settle()
+            snap("months-\(tag)")
+            pressEscape()
+
+            click("newEvent")
+            XCTAssertTrue(el("eventTitle").waitForExistence(timeout: 3))
+            el("eventTitle").typeText(lang == .fa ? "تولد سارا" : "Sara’s birthday")
+            settle()
+            snap("editor-\(tag)")
+            click("cancel")
+
+            click("export")
+            XCTAssertTrue(el("exportSummary").waitForExistence(timeout: 3))
+            settle()
+            snap("export-\(tag)")
+            click("close")
+
+            app.typeKey(",", modifierFlags: .command)
+            XCTAssertTrue(el("language").waitForExistence(timeout: 5))
+            settle()
+            snap("settings-\(tag)", of: app.windows.containing(.any, identifier: "language").firstMatch)
+            app.typeKey("w", modifierFlags: .command)
+
+            openMenuBarPanel()
+            snap("menubar-\(tag)", screen: true)
+            pressEscape()
+            app.terminate()
+
+            launch(lang, dark: dark, tour: true)
+            XCTAssertTrue(app.buttons[lang.strings.tourNext].waitForExistence(timeout: 8), "no tour")
+            settle()
+            snap("tour-\(tag)")
+        }
+    }
+
+    /// The desktop widgets in both languages and appearances, the month and the 12 months.
+    func testWidgets() {
+        for (lang, dark) in [(AppLang.fa, false), (.en, true), (.fa, true), (.en, false)] {
+            let tag = "\(lang.rawValue)-\(dark ? "dark" : "light")"
+            launch(lang, dark: dark, widgets: true, size: "700x520")
+            XCTAssertTrue(app.staticTexts[lang == .fa ? "۲۷" : "27"].firstMatch.exists)
+            snap("widgets-\(tag)", of: app.windows.firstMatch)
+            app.terminate()
+            launch(lang, dark: dark, widgets: true, months: true, size: "700x520")
+            snap("widgets-months-\(tag)", of: app.windows.firstMatch)
+            app.terminate()
+        }
+    }
+
+    // MARK: behaviour
+
+    func openMenuBarPanel() {
+        let item = app.statusItems.firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 5), "no menu bar item")
+        item.click()
+        XCTAssertTrue(el("panelDate").waitForExistence(timeout: 5), "the menu bar panel did not open")
+        settle()
+    }
+
+    /// The menu bar item and its panel show only the Persian date; the panel browses on its own.
+    func testMenuBar() {
+        for lang in AppLang.allCases {
+            launch(lang)
+            let item = app.statusItems.firstMatch
+            XCTAssertTrue(item.waitForExistence(timeout: 5))
+            XCTAssertTrue(item.title.contains(lang == .fa ? "آذر" : "Azar") || item.label.contains(lang == .fa ? "آذر" : "Azar"),
+                          "menu bar item: \(item.title) / \(item.label)")
+            openMenuBarPanel()
+            XCTAssertEqual(text("panelDate"), lang == .fa ? "جمعه ۲۷ آذر ۱۴۰۵" : "Friday 27 Azar 1405")
+            click("panelDay-2026-12-21")
+            XCTAssertEqual(text("panelDate"), lang == .fa ? "دوشنبه ۳۰ آذر ۱۴۰۵" : "Monday 30 Azar 1405")
+            click("panelNext")
+            XCTAssertTrue(el("panelDay-2027-01-21").exists, "next month (Dey 1405) shown")
+            click("panelToday")
+            XCTAssertTrue(el("panelDay-2026-12-18").exists)
+            // The main window did not move.
+            XCTAssertEqual(text("selectedDay"), lang == .fa ? "۲۷ آذر ۱۴۰۵" : "December 18, 2026")
+            click("panelOpen")
+            app.terminate()
+        }
+    }
+
+    func testFirstLaunchFollowsLanguage() {
+        launch(.fa, demo: false)
+        XCTAssertEqual(text("selectedDay"), "۲۷ آذر ۱۴۰۵")
+        app.terminate()
+        launch(.en, demo: false)
+        XCTAssertEqual(text("selectedDay"), "December 18, 2026")
+    }
+
+    func testCalendarSwitchAndMonths() {
+        let t = launch(.en)
+        XCTAssertEqual(text("selectedDay"), "December 18, 2026")
+        app.radioButtons[t.persian].firstMatch.click()
+        XCTAssertEqual(text("selectedDay"), "27 Azar 1405")
+        click("monthButton")
+        click("month-1")
+        XCTAssertTrue(el("day-2026-03-21").waitForExistence(timeout: 3), "Farvardin 1405 shown")
+        click("nextMonth")
+        XCTAssertTrue(el("day-2026-04-21").waitForExistence(timeout: 3), "Ordibehesht shown")
+        click("today")
+        XCTAssertEqual(text("selectedDay"), "27 Azar 1405")
+        app.typeKey("2", modifierFlags: .command)
+        XCTAssertEqual(text("selectedDay"), "December 18, 2026")
+    }
+
+    func testSelectingADayConverts() {
+        launch(.en)
+        click("day-2026-12-21")
+        XCTAssertEqual(text("selectedDay"), "December 21, 2026")
+        XCTAssertTrue(text("otherDate").contains("30 Azar 1405"))
+        // The arrow keys move the selection.
+        app.typeKey(.rightArrow, modifierFlags: [])
+        XCTAssertEqual(text("selectedDay"), "December 22, 2026")
+        app.typeKey(.downArrow, modifierFlags: [])
+        XCTAssertEqual(text("selectedDay"), "December 29, 2026")
+        click("otherDate")
+        XCTAssertEqual(text("selectedDay"), "8 Dey 1405")
+    }
+
+    func testPins() {
+        launch(.en)
+        XCTAssertTrue(el("pin-2026-12-18").exists)
+        XCTAssertTrue(el("pin-2027-03-21").exists)
+        click("day-2026-12-21")
+        click("pinButton")
+        XCTAssertTrue(el("pin-2026-12-21").waitForExistence(timeout: 3))
+        let label = el("pin-2026-12-21").label
+        XCTAssertTrue(label.contains("December 21, 2026") && label.contains("30 Azar 1405"), label)
+        click("pinButton")
+        XCTAssertTrue(el("pin-2026-12-21").waitForNonExistence(timeout: 3))
+        click("clearAll")
+        XCTAssertTrue(el("noPins").waitForExistence(timeout: 3))
+    }
+
+    func testAddEditDeleteEvent() {
+        let t = launch(.en)
+        click("day-2026-12-24")
+        click("newEventSide")
+        el("eventTitle").typeText("Nima’s birthday")
+        el("eventYear").click()
+        el("eventYear").typeText("1380")
+        XCTAssertTrue(text("eventPreview").contains("December 24, 2026"), text("eventPreview"))
+        click("save")
+        XCTAssertTrue(el("eventTitle").waitForNonExistence(timeout: 3))
+        let row = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Nima’s birthday")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 3), "the new event is in the day's list")
+        row.click()
+        XCTAssertTrue(el("eventTitle").waitForExistence(timeout: 3))
+        XCTAssertEqual(el("eventTitle").value as? String, "Nima’s birthday")
+        click("deleteEvent")
+        app.buttons[t.delete].firstMatch.click()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 3))
+    }
+
+    func testExportSummary() {
+        launch(.en)
+        click("export")
+        XCTAssertTrue(text("exportSummary").contains("3 events, 60 dates"), text("exportSummary"))
+        click("exportEvent-demo-sara")
+        XCTAssertTrue(text("exportSummary").contains("2 events, 40 dates"), text("exportSummary"))
+        XCTAssertTrue(el("saveIcs").isEnabled)
+        click("close")
+    }
+
+    func testSettings() {
+        launch(.en)
+        app.typeKey(",", modifierFlags: .command)
+        XCTAssertTrue(el("language").waitForExistence(timeout: 5))
+        el("language").click()
+        app.menuItems["فارسی"].click()
+        XCTAssertTrue(el("selectedDay").label == "۲۷ آذر ۱۴۰۵" || text("selectedDay") == "۲۷ آذر ۱۴۰۵")
+        el("monthNames").click()
+        app.menuItems[AppLang.fa.strings.namesAfghan].firstMatch.click()
+        el("occasions").click()
+        app.typeKey("w", modifierFlags: .command)
+        click("day-2026-12-21")
+        XCTAssertFalse(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "یلدا")).firstMatch.exists,
+                       "occasions hidden")
+    }
+}

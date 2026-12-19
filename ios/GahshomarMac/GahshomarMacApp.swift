@@ -1,0 +1,189 @@
+import AppKit
+import GahshomarKit
+import SwiftUI
+import TipKit
+import WidgetKit
+
+/// The Mac app: one main window (month, pinned dates, selected day), a Settings window, a menu bar
+/// extra that shows today's Persian date, and a Dock tile with today's Persian day while it runs.
+@main
+struct GahshomarMacApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @State private var model: AppModel
+    @State private var tour = Tour()
+    @State private var ui = WindowState()
+    private let options = LaunchOptions()
+
+    init() {
+        let args = options
+        if args.reset {
+            UserDefaults.standard.removePersistentDomain(forName: Bundle.main.bundleIdentifier ?? "org.gahshomar.Gahshomar")
+            Shared.defaults.removePersistentDomain(forName: Shared.appGroup)
+            try? Tips.resetDatastore()
+        }
+        let store = DefaultsStore(Shared.defaults)
+        let languages = Locale.preferredLanguages
+        if args.demo { Demo.seed(store, lang: AppLang.detect(languages).lang) }
+        let clock: () -> String = args.today.map { d in { d } } ?? AppModel.localToday
+        let m = AppModel(store: store, languages: languages, clock: clock)
+        if args.noTour { m.tourSeen = true }
+        _model = State(initialValue: m)
+        try? Tips.configure([.displayFrequency(.immediate)])
+        AppDelegate.model = m
+    }
+
+    var body: some Scene {
+        let t = model.t
+        Window(t.app, id: "main") {
+            Group {
+                if options.widgets { WidgetGallery(today: model.today) } else { MainView() }
+            }
+            .modifier(AppEnvironment(model: model, tour: tour, ui: ui, appearance: options.appearance))
+            .background(WindowConfigurator(size: options.windowSize))
+        }
+        .defaultSize(width: 1180, height: 680)
+        .windowToolbarStyle(.unifiedCompact(showsTitle: false))
+        .commands { AppCommands(model: model, tour: tour, ui: ui) }
+
+        Settings {
+            SettingsView()
+                .modifier(AppEnvironment(model: model, tour: tour, ui: ui, appearance: options.appearance))
+        }
+
+        MenuBarExtra {
+            MenuBarPanel()
+                .modifier(AppEnvironment(model: model, tour: tour, ui: ui, appearance: options.appearance))
+        } label: {
+            MenuBarLabel(model: model)
+        }
+        .menuBarExtraStyle(.window)
+    }
+}
+
+/// What every window gets: the model, the language's direction and locale, light or dark (tests).
+struct AppEnvironment: ViewModifier {
+    let model: AppModel
+    let tour: Tour
+    let ui: WindowState
+    let appearance: ColorScheme?
+
+    func body(content: Content) -> some View {
+        content
+            .environment(model)
+            .environment(tour)
+            .environment(ui)
+            .environment(\.layoutDirection, model.prefs.lang.isRTL ? .rightToLeft : .leftToRight)
+            .environment(\.locale, model.prefs.lang.locale)
+            .preferredColorScheme(appearance)
+    }
+}
+
+/// Which sheet the main window shows (the menu bar panel and the menus open them too).
+@MainActor
+@Observable
+final class WindowState {
+    enum Sheet: Identifiable {
+        case editor(YearlyEvent, isNew: Bool)
+        case export
+
+        var id: String {
+            switch self {
+            case let .editor(e, _): "editor-\(e.id)"
+            case .export: "export"
+            }
+        }
+    }
+
+    var sheet: Sheet?
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    @MainActor static var model: AppModel?
+    private var timer: Timer?
+
+    @MainActor
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        refresh()
+        // A new day: at midnight, after sleep, and when the time zone or clock changes.
+        let nc = NotificationCenter.default, wnc = NSWorkspace.shared.notificationCenter
+        for name in [NSNotification.Name.NSCalendarDayChanged, .NSSystemTimeZoneDidChange, .NSSystemClockDidChange] {
+            nc.addObserver(forName: name, object: nil, queue: .main) { _ in Task { @MainActor in self.refresh() } }
+        }
+        wnc.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
+            Task { @MainActor in self.refresh() }
+        }
+        // A light check every minute too, in case a notification was missed.
+        timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { _ in Task { @MainActor in self.refresh() } }
+    }
+
+    @MainActor
+    func applicationDidBecomeActive(_ notification: Notification) { refresh() }
+
+    /// Closing the window leaves the menu bar extra running.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    @MainActor
+    func applicationWillResignActive(_ notification: Notification) {
+        guard let m = Self.model else { return }
+        // The widgets and Spotlight show the events and settings too.
+        WidgetCenter.shared.reloadAllTimelines()
+        Spotlight.index(m)
+    }
+
+    @MainActor
+    private func refresh() {
+        guard let m = Self.model else { return }
+        m.refreshToday()
+        DockTile.update(m)
+    }
+}
+
+/// Launch arguments for UI tests and screenshots (`-GahshomarToday 2026-12-18` and so on).
+/// None of them is set when a person opens the app.
+struct LaunchOptions {
+    let reset: Bool
+    let demo: Bool
+    let noTour: Bool
+    let today: String?
+    let appearance: ColorScheme?
+    let widgets: Bool
+    /// The main window's size, "1180x640" (layout tests and screenshots).
+    let windowSize: CGSize?
+
+    init(_ d: UserDefaults = .standard) {
+        reset = d.bool(forKey: "GahshomarReset")
+        demo = d.bool(forKey: "GahshomarDemo")
+        noTour = d.bool(forKey: "GahshomarNoTour")
+        today = d.string(forKey: "GahshomarToday")
+        widgets = d.bool(forKey: "GahshomarWidgets")
+        switch d.string(forKey: "GahshomarAppearance") {
+        case "dark": appearance = .dark
+        case "light": appearance = .light
+        default: appearance = nil
+        }
+        let parts = (d.string(forKey: "GahshomarWindow") ?? "").split(separator: "x").compactMap { Double($0) }
+        windowSize = parts.count == 2 ? CGSize(width: parts[0], height: parts[1]) : nil
+    }
+}
+
+/// Gives the main window its minimum size and, for tests, an exact size and place.
+struct WindowConfigurator: NSViewRepresentable {
+    let size: CGSize?
+
+    func makeNSView(context: Context) -> NSView {
+        let v = NSView()
+        DispatchQueue.main.async {
+            guard let w = v.window else { return }
+            w.minSize = NSSize(width: Layout.minWindowWidth, height: 560)
+            w.setFrameAutosaveName("main")
+            if let size {
+                let screen = w.screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1920, height: 1080)
+                let s = NSSize(width: min(size.width, screen.width), height: min(size.height, screen.height))
+                w.setFrame(NSRect(x: screen.minX, y: screen.maxY - s.height, width: s.width, height: s.height), display: true)
+            }
+        }
+        return v
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {}
+}
