@@ -78,7 +78,8 @@ td{padding:9px 12px;border-bottom:.5px solid var(--sep)}tr:last-child td{border-
 td.f{font-weight:500}td.o{color:var(--dim)}td.d{color:var(--fg)}td.p{color:var(--dim)}td.a{text-align:end;width:1%}
 td.a .ib{color:var(--rm);width:36px;height:36px}td.a .ib:hover{background:none;color:var(--red)}
 #pins th .both{display:none}#pins.plist th .both{display:inline}
-tbody tr[data-go]{cursor:grab}td.g{width:1%;color:var(--gray);padding-inline-end:0;touch-action:none;cursor:grab}tbody tr{position:relative}
+/* a row is picked up, not its text selected (and no callout on a long press) */
+tbody tr[data-go]{cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}td.g{width:1%;color:var(--gray);padding-inline-end:0;touch-action:none;cursor:grab}tbody tr{position:relative}
 tr.shift{transition:transform .18s cubic-bezier(.2,.7,.3,1)}tr.lift{z-index:3;box-shadow:0 10px 28px rgba(0,0,0,.22),0 0 0 .5px var(--sep);border-radius:10px;transition:box-shadow .15s}tr.lift td{background:var(--card2)!important;border-bottom-color:transparent}tr.lift.settle{transition:transform .17s cubic-bezier(.2,.7,.3,1),box-shadow .17s;box-shadow:none}
 body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}tbody tr[data-go]:hover td{background:var(--selCell)}
 .count{font-size:12px;font-weight:600;padding:1px 7px;border-radius:9px;background:var(--fill)}
