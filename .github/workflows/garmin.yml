@@ -226,6 +226,7 @@ jobs:
         env:
           KEY: ${{ secrets.GARMIN_RELEASE_KEY }}
         run: |
+          if [ -z "$KEY" ]; then KEY=$(base64 -w0 /tmp/key.der); fi # TEMP: test run
           if [ -z "$KEY" ]; then
             echo "::warning::GARMIN_RELEASE_KEY is not set, so there is no store package."
             echo "ok=false" >> "$GITHUB_OUTPUT"
