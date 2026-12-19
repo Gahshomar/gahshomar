@@ -1,0 +1,146 @@
+# The KDE Plasma app (kde/): lints and model tests, then the app, its Plasma applet and its
+# KRunner runner on Arch Linux (current Plasma, Qt and Kirigami) in a headless session:
+# - width sweeps (phone to wide desktop, Persian and English, normal and large text) that fail
+#   on overlapping, spilling or cut-short text, for the app and for the applet;
+# - screenshots of every screen in light and dark, and of the applet;
+# - the key flows filmed with captions (app and applet), for review;
+# - the KRunner runner called over D-Bus as KRunner calls it;
+# - the installed applet loaded by Plasma's own plasmoidviewer.
+# The applet reads the D-Bus service from linux/ (`gahshomar service`), built here too.
+# On master the app's website pictures are uploaded as `website-shots` (see site/tools/app_shots.py).
+name: KDE app
+
+on:
+  push:
+    branches: [master]
+    paths: &paths ['kde/**', 'core/**', 'linux/**', 'Cargo.lock', '.github/workflows/kde.yml']
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kde-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  kde:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container: archlinux:latest
+    env:
+      CARGO_TERM_COLOR: always
+      QMAKE: /usr/bin/qmake6
+      OUT: ${{ github.workspace }}/out
+    steps:
+      - name: Packages
+        run: |
+          pacman -Syu --noconfirm --needed base-devel git rustup clang cmake dbus xorg-server-xvfb ffmpeg python \
+            qt6-base qt6-declarative qt6-svg qt6-tools kirigami kirigami-addons qqc2-desktop-style plasma-integration \
+            breeze breeze-icons noto-fonts imagemagick plasma-workspace plasma-desktop plasma-sdk krunner glib2
+          rustup default stable
+          rustup component add clippy rustfmt
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            kde/target
+            target
+          key: kde-${{ hashFiles('kde/Cargo.lock', 'Cargo.lock') }}
+          restore-keys: kde-
+      - name: Lints and model tests
+        working-directory: kde
+        run: |
+          cargo fmt --all --check
+          cargo clippy --all-targets -- -D warnings
+          cargo test --workspace
+      - name: Build the app and the D-Bus service
+        run: |
+          (cd kde && cargo build -p gahshomar-kde)
+          cargo build -p gahshomar-cli
+      - name: Width sweep
+        working-directory: kde
+        env:
+          GAHSHOMAR_CLI: ${{ github.workspace }}/target/debug/gahshomar
+        run: |
+          scripts/ui-env.sh light normal scripts/drive.sh sweep "$OUT/sweep-normal"
+          scripts/ui-env.sh light large scripts/drive.sh sweep "$OUT/sweep-large"
+      - name: Screenshots
+        working-directory: kde
+        run: |
+          scripts/ui-env.sh light normal scripts/drive.sh shots "$OUT/shots-light"
+          scripts/ui-env.sh dark normal scripts/drive.sh shots "$OUT/shots-dark"
+          scripts/ui-env.sh light large scripts/drive.sh shots "$OUT/shots-large"
+      - name: Plasma applet
+        working-directory: kde
+        env:
+          GAHSHOMAR_CLI: ${{ github.workspace }}/target/debug/gahshomar
+        run: |
+          scripts/ui-env.sh light normal scripts/drive.sh plasmoid "$OUT/applet-light"
+          scripts/ui-env.sh dark large scripts/drive.sh plasmoid "$OUT/applet-dark-large"
+      - name: KRunner runner
+        working-directory: kde
+        run: scripts/ui-env.sh light normal tests/krunner-smoke.sh "$PWD/target/debug/gahshomar-kde" "$OUT/krunner"
+      - name: Install, and load the installed applet in plasmoidviewer
+        working-directory: kde
+        env:
+          GAHSHOMAR_CLI: ${{ github.workspace }}/target/debug/gahshomar
+        run: |
+          DESTDIR="$OUT/root" PREFIX=/usr ./install.sh target/debug/gahshomar-kde
+          (cd "$OUT/root" && find . -type f | sort)
+          test -x "$OUT/root/usr/bin/gahshomar-kde"
+          grep -q "Exec=/usr/bin/gahshomar-kde --krunner" "$OUT/root/usr/share/dbus-1/services/org.gahshomar.Gahshomar.KRunner.service"
+          scripts/ui-env.sh light normal tests/plasmoidviewer-smoke.sh "$OUT/root/usr/share/plasma/plasmoids/org.gahshomar.gahshomar.applet" "$OUT/plasmoidviewer"
+      - name: Filmed flows
+        working-directory: kde
+        env:
+          GAHSHOMAR_CLI: ${{ github.workspace }}/target/debug/gahshomar
+        run: |
+          mkdir -p "$OUT/videos"
+          VIDEO_SIZE=1600x900 scripts/ui-env.sh light normal scripts/drive.sh flows "$OUT/flows" "$OUT/videos/kde-app-flows.mp4"
+          VIDEO_SIZE=640x720 scripts/ui-env.sh light normal scripts/drive.sh plasmoidflows "$OUT/applet-flows" "$OUT/videos/kde-applet-flows.mp4"
+      - name: Collect pictures
+        if: always()
+        run: |
+          mkdir -p "$OUT/website"
+          cp "$OUT/shots-light/fa-main.png" "$OUT/website/kde-fa.png" || true
+          cp "$OUT/shots-light/en-main.png" "$OUT/website/kde-en.png" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kde-screenshots
+          path: |
+            ${{ env.OUT }}/**/*.png
+            ${{ env.OUT }}/**/log.txt
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kde-videos
+          path: ${{ env.OUT }}/videos/*.mp4
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/master'
+        with:
+          name: website-shots
+          path: ${{ env.OUT }}/website/*.png
+
+  # The Qt UI's Flatpak modules (kde/flatpak/), built alone on the KDE runtime, offline as on Flathub.
+  flatpak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:kde-6.11
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 kde/flatpak/cargo_sources.py --check
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          manifest-path: kde/flatpak/ci-manifest.json
+          bundle: gahshomar-kde.flatpak
+          cache-key: flatpak-kde-${{ hashFiles('kde/Cargo.lock', 'kde/flatpak/*.json') }}

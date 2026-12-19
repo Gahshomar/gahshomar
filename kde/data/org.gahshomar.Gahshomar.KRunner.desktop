@@ -1,0 +1,17 @@
+[Desktop Entry]
+Name=Gahshomar
+Name[fa]=گاه‌شمار
+Comment=Persian dates, your yearly events and cultural occasions
+Comment[fa]=تاریخ‌های شمسی، رویدادهای سالانهٔ شما و مناسبت‌های فرهنگی
+Type=Service
+Icon=org.gahshomar.Gahshomar
+X-KDE-ServiceTypes=Plasma/Runner
+X-KDE-PluginInfo-Name=org.gahshomar.Gahshomar.KRunner
+X-KDE-PluginInfo-Version=6.0.0
+X-KDE-PluginInfo-License=MIT
+X-KDE-PluginInfo-EnabledByDefault=true
+X-Plasma-API=DBus
+X-Plasma-DBusRunner-Service=org.gahshomar.Gahshomar.KRunner
+X-Plasma-DBusRunner-Path=/runner
+X-Plasma-Request-Actions-Once=true
+X-Plasma-Runner-Min-Letter-Count=2
