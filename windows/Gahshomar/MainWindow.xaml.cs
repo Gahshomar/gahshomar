@@ -28,7 +28,8 @@ public sealed partial class MainWindow : Window
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         if (AppWindow.Presenter is OverlappedPresenter p)
         {
-            p.PreferredMinimumWidth = 360;
+            // Room for the quick controls in two rows with Windows' text size at 130 %.
+            p.PreferredMinimumWidth = 400;
             p.PreferredMinimumHeight = 480;
         }
         var size = o.Size ?? LoadSize() ?? (1240, 760);

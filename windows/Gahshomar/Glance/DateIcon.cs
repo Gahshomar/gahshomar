@@ -92,16 +92,18 @@ public static class DateIcon
 
     static Font Fit(Graphics gr, string s, float w, float h, FontStyle style)
     {
+        // Persian digits keep their shape at icon sizes in Tahoma (in Segoe UI a small ۲ read as T).
+        var family = s.Any(c => c is >= '\u06F0' and <= '\u06F9') ? "Tahoma" : "Segoe UI";
         var px = h;
         while (px > 4)
         {
-            var f = new Font("Segoe UI", px, style, GraphicsUnit.Pixel);
+            var f = new Font(family, px, style, GraphicsUnit.Pixel);
             var m = gr.MeasureString(s, f, PointF.Empty, StringFormat.GenericTypographic);
             if (m.Width <= w && m.Height <= h * 1.25f) return f;
             f.Dispose();
             px -= 0.5f;
         }
-        return new Font("Segoe UI", 4, style, GraphicsUnit.Pixel);
+        return new Font(family, 4, style, GraphicsUnit.Pixel);
     }
 
     static GraphicsPath Rounded(RectangleF r, float rad)

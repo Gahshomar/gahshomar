@@ -12,7 +12,7 @@ public class LayoutSweep
     public static TheoryData<int, string, double> Cases()
     {
         var d = new TheoryData<int, string, double>();
-        foreach (var w in new[] { 360, 480, 600, 720, 839, 840, 1024, 1280, 1499, 1500, 1920 })
+        foreach (var w in new[] { 400, 480, 600, 720, 839, 840, 1024, 1280, 1499, 1500, 1920 })
             foreach (var lang in new[] { "fa", "en" })
                 foreach (var scale in new[] { 1.0, 1.3 })
                     d.Add(w, lang, scale);
@@ -39,7 +39,9 @@ public class LayoutSweep
         foreach (var id in new[] { "PersianItem", "GregorianItem", "MonthButton", "YearBox", "PrevMonth", "NextMonth", "TodayButton" })
         {
             var e = app.TryFind(id);
-            if (e is null || e.IsOffscreen || !win.Contains(e.BoundingRectangle))
+            // Inside the page's margin, not merely the window: a button clipped by its row still
+            // reports its whole width.
+            if (e is null || e.IsOffscreen || !Rectangle.Inflate(win, -10, 0).Contains(e.BoundingRectangle))
                 problems.Add($"quick control {id} is not visible");
         }
         // Large text really is large: the Today button grows with the text size.

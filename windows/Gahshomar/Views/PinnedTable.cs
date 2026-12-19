@@ -91,7 +91,7 @@ public sealed class PinnedTable : UserControl
     // column sets: grip, weekday, first date, second date, events, from previous, remove
     ColumnDefinition[] Columns() => wide
         ? [Px(32), Px(104), Star(1.1, 150), Star(1, 140), Star(1.2, 110), Px(116), Px(40)]
-        : [Px(28), Star(1, 100), Px(84), Px(36)];
+        : [Px(28), Star(1, 100), Px(96), Px(36)];
 
     static ColumnDefinition Px(double w) => new() { Width = new GridLength(w) };
     static ColumnDefinition Star(double s, double min) => new() { Width = new GridLength(s, GridUnitType.Star), MinWidth = min };
@@ -205,7 +205,11 @@ public sealed class PinnedTable : UserControl
             }
             Grid.SetColumn(stack, 1);
             g.Children.Add(stack);
-            Cell(r.FromPrevious, 2).TextWrapping = TextWrapping.WrapWholeWords;
+            // "12510 days" wraps onto two lines rather than ending in "…".
+            var from = Cell(r.FromPrevious, 2);
+            from.TextWrapping = TextWrapping.WrapWholeWords;
+            from.TextTrimming = TextTrimming.None;
+            from.MaxLines = 0;
         }
 
         var x = new Button
