@@ -16,7 +16,13 @@ trap 'kill $sim 2>/dev/null || true' EXIT
 sleep 8
 
 win() {
-  xdotool search --onlyvisible --name "CIQ Simulator" 2>/dev/null | head -n 1
+  local w=""
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    w=$(xdotool search --onlyvisible --name "CIQ Simulator" 2>/dev/null | head -n 1)
+    [ -n "$w" ] && break
+    sleep 1
+  done
+  echo "${w:-root}"
 }
 shot() {
   sleep 2.5
@@ -24,18 +30,20 @@ shot() {
 }
 press() {
   # A click on the plain background gives the simulator keyboard focus (no window manager here).
-  xdotool mousemove --window "$(win)" 6 60 click 1
+  local w
+  w=$(win)
+  [ "$w" = root ] || xdotool mousemove --window "$w" 6 60 click 1
   sleep 0.3
   xdotool key "$1"
   sleep 1
 }
 run() {
+  # monkeydo keeps running with the app, so it goes to the background.
   for _ in 1 2 3 4 5 6; do
-    if monkeydo "$1" "$2" 2>&1 | tee /tmp/monkeydo.log | grep -q "Unable to connect"; then
-      sleep 5
-    else
-      return 0
-    fi
+    pkill -f "monkeydo|shell --transport" 2>/dev/null || true
+    monkeydo "$1" "$2" >/tmp/monkeydo.log 2>&1 &
+    sleep 6
+    grep -q "Unable to connect" /tmp/monkeydo.log || return 0
   done
   return 1
 }
@@ -46,7 +54,9 @@ for device in "$@"; do
   run "$prg" "$device" || { echo "$device: simulator did not take the app"; continue; }
   sleep 10
   # A video of the whole walk-through, cropped to the simulator window.
-  eval "$(xdotool getwindowgeometry --shell "$(win)")"
+  X=0 Y=0 WIDTH=1600 HEIGHT=1200
+  w=$(win)
+  [ "$w" = root ] || eval "$(xdotool getwindowgeometry --shell "$w")"
   ffmpeg -loglevel error -y -f x11grab -framerate 15 -video_size "$((WIDTH / 2 * 2))x$((HEIGHT / 2 * 2))" \
     -i "$DISPLAY+$X,$Y" -c:v libx264 -pix_fmt yuv420p -preset veryfast "$outdir/$device.mp4" &
   rec=$!
