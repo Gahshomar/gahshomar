@@ -35,9 +35,9 @@ public sealed partial class SettingsPage : UserControl
         ShowHeader.Text = t.Show;
         OccasionsCard.Header = t.Occasions;
         OccasionsSwitch.IsOn = M.Prefs.Occasions;
-        // No "On"/"Off" text: the switch speaks for itself, in either language.
-        OccasionsSwitch.OnContent = OccasionsSwitch.OffContent = null;
-        StartupSwitch.OnContent = StartupSwitch.OffContent = null;
+        // The switches' On/Off in the app's language (WinUI's own follow the Windows language).
+        OccasionsSwitch.OnContent = StartupSwitch.OnContent = t.On;
+        OccasionsSwitch.OffContent = StartupSwitch.OffContent = t.Off;
         StartupCard.Header = t.StartWithWindows;
         StartupCard.Description = t.StartWithWindowsNote;
         EventsHeader.Text = t.YourEvents;

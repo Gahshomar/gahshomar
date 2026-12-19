@@ -73,7 +73,7 @@ public sealed class Strings
     public required string Language, WeekStartsOn;
     public required Dictionary<int, string> Weekdays;
     public required string MonthNames, NamesIranian, NamesAfghan;
-    public required string Show, Occasions, StartWithWindows, StartWithWindowsNote;
+    public required string Show, Occasions, StartWithWindows, StartWithWindowsNote, On, Off;
     public required string YourEvents, DownloadBackup, Restore, BackupNote, BackupFileType;
     public required Func<string, string> Restored;
     public required string NotBackup, Help, TourAgain;
@@ -126,6 +126,7 @@ public sealed class Strings
         Show = "Show", Occasions = "Cultural occasions",
         StartWithWindows = "Start with Windows",
         StartWithWindowsNote = "Keeps today’s Persian date in the notification area.",
+        On = "On", Off = "Off",
         YourEvents = "Your events", DownloadBackup = "Download backup", Restore = "Restore…",
         BackupNote = "Events stay on this PC only. Download a backup to move them to another device.",
         BackupFileType = "Gahshomar backup",
@@ -195,6 +196,7 @@ public sealed class Strings
         Show = "نمایش", Occasions = "مناسبت‌های فرهنگی",
         StartWithWindows = "اجرا با آغاز ویندوز",
         StartWithWindowsNote = "تاریخ شمسی امروز را در ناحیهٔ اعلان‌ها نگه می‌دارد.",
+        On = "روشن", Off = "خاموش",
         YourEvents = "رویدادهای شما", DownloadBackup = "دریافت پشتیبان", Restore = "بازگردانی…",
         BackupNote = "رویدادها فقط در همین رایانه می‌مانند. برای بردن به دستگاه دیگر، پشتیبان بگیرید.",
         BackupFileType = "پشتیبان گاه‌شمار",
