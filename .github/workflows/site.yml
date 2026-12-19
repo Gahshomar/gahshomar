@@ -139,5 +139,13 @@ jobs:
           fetch-depth: 0
       - name: The site builds (front page, a page per platform, fonts and pictures)
         run: python3 site/tools/build_site.py "$RUNNER_TEMP/site"
+      # A pull request that changes an app is always newer than that app's pictures, which only the
+      # master run refreshes, so on pull requests stale pictures are a warning, on master a failure.
       - name: Every website picture is as new as what it shows
-        run: python3 site/tools/check_sync.py
+        env:
+          PR: ${{ github.event_name == 'pull_request' }}
+        run: |
+          python3 site/tools/check_sync.py && exit 0
+          [ "$PR" = true ] || exit 1
+          echo "::warning::Website pictures are older than their apps; the master run after merging refreshes them."
+
