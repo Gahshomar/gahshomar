@@ -22,29 +22,6 @@ module Ui {
         dc.setColor(FG, BG);
         dc.clear();
     }
-
-    //! Today's Persian day number and month in a ring: the app's live icon.
-    function dayIcon(dc as Dc, cx as Number, cy as Number, r as Number, today as Number) as Void {
-        var p = Cal.toPersian(today);
-        if (p == null) {
-            return;
-        }
-        dc.setColor(FG, Graphics.COLOR_TRANSPARENT);
-        dc.setPenWidth(r > 24 ? 3 : 2);
-        dc.drawCircle(cx, cy, r);
-        var month = Words.monthName(Cal.PERSIAN, p[1]);
-        if (!Store.isFa()) {
-            month = month.substring(0, 3).toUpper();
-        }
-        var big = r > 30 ? Txt.M : Txt.S;
-        var hBig = Txt.height(dc, big);
-        var hSmall = Txt.height(dc, Txt.S);
-        var top = cy - (hBig + hSmall * 3 / 4) / 2;
-        Txt.draw(dc, cx, top, big, Txt.num(p[2]), Graphics.TEXT_JUSTIFY_CENTER);
-        if (r > 24) {
-            Txt.draw(dc, cx, top + hBig - hSmall / 4, Txt.S, month, Graphics.TEXT_JUSTIFY_CENTER);
-        }
-    }
 }
 
 //! Edge hints in Garmin's style, for full-screen views.

@@ -14,27 +14,39 @@ sim=$!
 trap 'kill $sim 2>/dev/null || true' EXIT
 sleep 8
 
-focus() {
-  local w
-  w=$(xdotool search --onlyvisible --name "Simulator" 2>/dev/null | head -n 1)
-  [ -n "$w" ] && xdotool windowfocus --sync "$w" 2>/dev/null
+win() {
+  xdotool search --onlyvisible --name "CIQ Simulator" 2>/dev/null | head -n 1
 }
 shot() {
-  sleep 1.5
-  import -window root "$outdir/$1.png"
+  sleep 2.5
+  import -window "$(win)" "$outdir/$1.png"
 }
 press() {
-  focus
+  # A click on the plain background gives the simulator keyboard focus (no window manager here).
+  xdotool mousemove --window "$(win)" 6 60 click 1
+  sleep 0.3
   xdotool key "$1"
-  sleep 0.8
+  sleep 1
+}
+run() {
+  for _ in 1 2 3 4 5 6; do
+    if monkeydo "$1" "$2" 2>&1 | tee /tmp/monkeydo.log | grep -q "Unable to connect"; then
+      sleep 5
+    else
+      return 0
+    fi
+  done
+  return 1
 }
 
 for device in "$@"; do
   prg=$(mktemp -d)/app.prg
   monkeyc -f "$here/monkey.jungle" -d "$device" -y "$key" -w -o "$prg" || continue
-  monkeydo "$prg" "$device" &
-  sleep 8
-  xdotool search --onlyvisible --name . getwindowname %@ 2>/dev/null | sort -u > "$outdir/$device-windows.txt"
+  run "$prg" "$device" || { echo "$device: simulator did not take the app"; continue; }
+  sleep 10
+  # Watches with glances start the app in its glance; Start opens the app.
+  shot "$device-en-0-glance"
+  press Return
   for lang in en fa; do
     shot "$device-$lang-1-today"
     press Down;   shot "$device-$lang-2-coming"
@@ -51,6 +63,7 @@ for device in "$@"; do
     press Escape
     press Up; press Up
   done
-  pkill -f "monkeydo" 2>/dev/null || true
+  press Escape
+  shot "$device-fa-0-glance"
 done
 ls "$outdir"
