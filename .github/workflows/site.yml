@@ -40,6 +40,7 @@ jobs:
       actions: read
     env:
       CAPTURE: ${{ github.workspace }}/../capture
+      GARMIN_SHOTS: ${{ github.workspace }}/../capture/garmin
       APPLE_BEZELS: ${{ github.workspace }}/../apple-bezels
       GH_TOKEN: ${{ github.token }}
     steps:
