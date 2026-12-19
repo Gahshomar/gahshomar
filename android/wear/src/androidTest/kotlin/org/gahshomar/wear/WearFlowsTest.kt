@@ -14,7 +14,6 @@ import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import org.gahshomar.core.CalendarKind
 import org.gahshomar.core.Lang
 import org.gahshomar.core.MonthNames
 import org.gahshomar.shared.Fmt
@@ -68,7 +67,7 @@ class WearFlowsTest {
         rule.onAllNodes(hasText("⌄", substring = true), useUnmergedTree = true).onLast().performClick()
         beat(1500)
         crown(120f)
-        node(hasText(f.monthName(CalendarKind.PERSIAN, 1).let { if (lang == Lang.EN) it.take(3) else it })).performClick()
+        node(hasText(f.monthName(mainCalendar(lang), 1).let { if (lang == Lang.EN) it.take(3) else it })).performClick()
         beat(1500)
         rule.onAllNodes(hasText("⌄", substring = true), useUnmergedTree = true).onLast().performClick()
         beat(1200)
