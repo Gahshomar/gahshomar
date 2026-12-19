@@ -123,7 +123,11 @@ rules:
       Every main view has, always visible and one tap each: the Persian/Gregorian switch,
       the month, the year, ‹ › arrows and Today. It is a date converter; it must be fast.
     exceptions: >-
-      Garmin watches have buttons, not a toolbar: the month view shows the Persian/Gregorian switch, and month, year, arrows and Today are one button press away in the month picker, as in the approved Garmin mockups (canvas page Garmin).
+      Watches have no room for a toolbar; each follows its approved board on the mockups
+      canvas. Apple Watch (page Apple) and Garmin (page Garmin): the month view shows the
+      Persian/Gregorian switch, and month, year, arrows and Today are one tap or button press
+      away (month picker, crown or buttons). Wear OS (page Android): the month view shows one
+      calendar, the main calendar of the UI language, with no switch.
     applies: [all]
     review: On every main-view picture (phone, tablet, desktop, both languages), are the switch, month, year, arrows and Today all visible without opening a menu?
 
@@ -164,6 +168,8 @@ rules:
     rule: >-
       No control overlaps, is clipped or leaves the window at any width from phone to large
       desktop, portrait and landscape, Persian and English, and with large text.
+    exceptions: >-
+      On round watch screens a list row may pass under the round edge while it scrolls; at rest (first screen of each view, nothing scrolled) nothing may be cut.
     applies: [all]
     review: In the width sweep pictures, is any control crushed, overlapping, clipped or cut off, especially at tablet-portrait widths?
 
@@ -211,6 +217,8 @@ rules:
     rule: >-
       The Persian UI always uses Persian digits (۰–۹) and the Persian comma "، " as a
       separator, never "·" (it reads as a Persian zero).
+    exceptions: >-
+      Only the app's own text counts: what the OS draws in a screenshot (status bar, system clock, notification shade) follows the OS language, not the app.
     applies: [all]
     review: In Persian pictures, are there Latin digits or "·" separators anywhere in the app's own text?
 
