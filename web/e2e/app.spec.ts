@@ -127,6 +127,16 @@ for (const l of LANGS) {
       await typed.pressSequentially(l.lang === 'fa' ? '۰' : '0');
       await expectTitle(page, l.lang === 'fa' ? 'آبان ۱۴۱۰' : 'November 2030');
       await expect(page.locator('.dpop')).toHaveCount(0);
+      if (l.lang === 'fa') {
+        // a year the calendar does not cover (Persian years start at 1178) keeps the popover open, marked
+        await page.locator('#yBtn').click();
+        await typed.pressSequentially('۱۰۰۰');
+        await expect(typed).toHaveAttribute('aria-invalid', 'true');
+        await expectTitle(page, 'آبان ۱۴۱۰');
+        await typed.fill('');
+        await expect(typed).not.toHaveAttribute('aria-invalid', 'true');
+        await page.keyboard.press('Escape');
+      }
       await page.locator('#yBtn').click();
       await expect(page.locator('.dpop [role=option]')).toHaveCount(12);
       await page.getByLabel('Later years').click();

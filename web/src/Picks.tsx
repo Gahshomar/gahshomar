@@ -1,6 +1,6 @@
 // The quick month and year pickers: a button that opens a small popover with a 3×4 grid
 // (twelve months, or twelve years with arrows for earlier and later ones). Never a long list.
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { core } from './core';
 import { useApp } from './ctx';
 import { IChevDown, INext, IPrev } from './icons';
@@ -88,32 +88,41 @@ function typedYear(text: string): number {
 }
 
 /** The year button: twelve years at a time, arrows for earlier and later ones, and a field to type any year. */
-export function YearDrop({ id, year, pick }: { id: string; year: number; pick(y: number): void }) {
+export function YearDrop({ id, year, pick }: { id: string; year: number; pick(y: number): boolean }) {
   const { f, rtl } = useApp();
   const [open, setOpen] = useState(false);
   const [start, setStart] = useState(year - 4);
   const [text, setText] = useState<string | null>(null);
-  useEffect(() => { if (open) { setStart(year - 4); setText(null); } }, [open, year]);
-  const done = (y: number) => { pick(y); setOpen(false); document.getElementById(id)?.focus(); };
+  const [bad, setBad] = useState(false);
+  // Opening starts afresh at once (an effect would run after the first keys typed and clear them).
+  const toggle = useCallback((o: boolean) => { if (o) { setStart(year - 4); setText(null); setBad(false); } setOpen(o); }, [year]);
+  // A year the calendar does not cover keeps the popover open, with the field marked.
+  const done = (y: number) => {
+    if (!pick(y)) return false;
+    setOpen(false); document.getElementById(id)?.focus();
+    return true;
+  };
+
   const years = Array.from({ length: 12 }, (_, i) => start + i).filter((y) => y > 0 && y < 10000);
   return (
-    <Drop id={id} label={f.num(year)} aria="Year" open={open} setOpen={setOpen}>
+    <Drop id={id} label={f.num(year)} aria="Year" open={open} setOpen={toggle}>
       <div className="ypick">
         <button type="button" className="ib" aria-label="Earlier years" onClick={() => setStart(start - 12)}><IPrev /></button>
         <input
           type="text" inputMode="numeric" aria-label="Type a year" placeholder={f.num(year)}
-          maxLength={4} autoComplete="off" value={text ?? ''}
+          maxLength={4} autoComplete="off" value={text ?? ''} aria-invalid={bad || undefined}
           onChange={(e) => {
             // The iPhone number pad has no Enter key, so a full four-digit year goes there at once.
             setText(e.target.value);
+            setBad(false);
             const y = typedYear(e.target.value);
-            if (y >= 1000) done(y);
+            if (y >= 1000) setBad(!done(y));
           }}
           onKeyDown={(e) => {
             if (e.key !== 'Enter') return;
             e.preventDefault();
             const y = typedYear(text || '');
-            if (y > 0) done(y);
+            setBad(!(y > 0 && done(y)));
           }}
         />
         <button type="button" className="ib" aria-label="Later years" onClick={() => setStart(start + 12)}><INext /></button>
