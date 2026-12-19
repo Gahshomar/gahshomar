@@ -5,11 +5,13 @@ import WidgetKit
 
 @main
 struct GahshomarApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var model: AppModel
     @State private var tour = Tour()
     @Environment(\.scenePhase) private var phase
     private let appearance: ColorScheme?
     private let widgetGallery: Bool
+    private let width: Double?
 
     init() {
         let args = LaunchOptions()
@@ -29,7 +31,12 @@ struct GahshomarApp: App {
         _model = State(initialValue: m)
         appearance = args.appearance
         widgetGallery = args.widgets
+        if let qa = UserDefaults.standard.string(forKey: "GahshomarQuickAction") {
+            QuickAction.pending = QuickAction(rawValue: "org.gahshomar." + qa) // UI tests
+        }
+        width = args.width
         try? Tips.configure([.displayFrequency(.immediate)])
+        PhoneWatchSync.shared.start()
     }
 
     var body: some Scene {
@@ -42,11 +49,17 @@ struct GahshomarApp: App {
                 .environment(\.layoutDirection, model.prefs.lang.isRTL ? .rightToLeft : .leftToRight)
                 .environment(\.locale, model.prefs.lang.locale)
                 .preferredColorScheme(appearance)
+                .modifier(TestWidth(width: width))
         }
         .onChange(of: phase) { _, p in
             if p == .active { model.refreshToday() }
             // The widgets show the events and settings too.
-            if p == .background { WidgetCenter.shared.reloadAllTimelines() }
+            if p == .background {
+                QuickAction.update(model)
+                PhoneWatchSync.shared.send(DefaultsStore(Shared.defaults))
+                WidgetCenter.shared.reloadAllTimelines()
+                if #available(iOS 18.0, *) { ControlCenter.shared.reloadAllControls() }
+            }
         }
     }
 }
@@ -60,6 +73,9 @@ struct LaunchOptions {
     let today: String?
     let appearance: ColorScheme?
     let widgets: Bool
+    /// Lays the app out in a strip this many points wide at the window's left edge, with the size
+    /// class iPadOS gives a Split View or Slide Over window of that width (layout tests).
+    let width: Double?
 
     init(_ d: UserDefaults = .standard) {
         reset = d.bool(forKey: "GahshomarReset")
@@ -67,10 +83,32 @@ struct LaunchOptions {
         noTour = d.bool(forKey: "GahshomarNoTour")
         today = d.string(forKey: "GahshomarToday")
         widgets = d.bool(forKey: "GahshomarWidgets")
+        width = d.double(forKey: "GahshomarWidth") > 0 ? d.double(forKey: "GahshomarWidth") : nil
         switch d.string(forKey: "GahshomarAppearance") {
         case "dark": appearance = .dark
         case "light": appearance = .light
         default: appearance = nil
+        }
+    }
+}
+
+/// See `LaunchOptions.width`. iPadOS gives the regular width class from about 678 points (half of
+/// a 13-inch iPad in landscape) and the compact one below (Slide Over, a third, half of an 11-inch).
+struct TestWidth: ViewModifier {
+    let width: Double?
+
+    func body(content: Content) -> some View {
+        if let w = width {
+            HStack(spacing: 0) {
+                content
+                    .frame(width: w)
+                    .environment(\.horizontalSizeClass, w >= 678 ? .regular : .compact)
+                    .clipped()
+                Rectangle().fill(Color(.systemGray3)).ignoresSafeArea()
+            }
+            .environment(\.layoutDirection, .leftToRight)
+        } else {
+            content
         }
     }
 }

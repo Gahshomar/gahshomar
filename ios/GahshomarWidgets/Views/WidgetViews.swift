@@ -1,5 +1,6 @@
 import GahshomarKit
 import SwiftUI
+import AppIntents
 import WidgetKit
 
 // The widgets' views, also compiled into the app for its widget gallery (UI test screenshots).
@@ -17,11 +18,11 @@ struct DayProvider: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<DayEntry>) -> Void) {
         let cal = Calendar.current
         let start = cal.startOfDay(for: Date())
-        var entries = [entry(Date())]
-        for i in 1...7 {
-            if let d = cal.date(byAdding: .day, value: i, to: start) { entries.append(entry(d)) }
-        }
-        completion(Timeline(entries: entries, policy: .atEnd))
+        // One entry for today and a new timeline at midnight, which is also when the Control
+        // Center control (which has no timeline of its own) is told to show the new day.
+        let midnight = cal.date(byAdding: .day, value: 1, to: start) ?? Date().addingTimeInterval(86_400)
+        if #available(iOS 18.0, *) { ControlCenter.shared.reloadAllControls() }
+        completion(Timeline(entries: [entry(Date())], policy: .after(midnight)))
     }
 
     func entry(_ d: Date) -> DayEntry {
@@ -45,6 +46,7 @@ struct BigDate: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(f.weekday(iso)).font(.caption.weight(.semibold)).foregroundStyle(Color.accentColor)
                 .textCase(data.lang == .en ? .uppercase : nil)
+                .widgetAccentable() // the accent part in the Tinted and Clear appearances
             Text(f.num(Int(p.day))).font(.system(size: size, weight: .regular)).minimumScaleFactor(0.6).lineLimit(1)
             Text(f.monthName(.persian, Int(p.month)) + " " + f.num(Int(p.year)))
                 .font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
@@ -114,49 +116,127 @@ struct MonthView: View {
     let entry: DayEntry
 
     var body: some View {
-        let data = GlanceData(), f = data.fmt
-        let m = try? monthOf(calendar: .persian, iso: entry.iso)
-        let g = m.flatMap { try? data.book.monthGrid(month: $0, weekStart: data.weekStart, today: entry.iso, occasions: data.occasions) }
+        let data = GlanceData(), f = data.fmt, t = data.lang.strings
+        let state = WidgetMonth.load(DefaultsStore(Shared.defaults), today: entry.iso)
+        let m = state.value
         VStack(alignment: .leading, spacing: 6) {
-            if let m, let g {
-                HStack {
-                    Text(f.monthTitle(m)).font(.headline).foregroundStyle(Color.accentColor)
-                    Spacer()
-                    Text(f.weekday(entry.iso) + " " + f.long(entry.iso, .persian)).font(.caption).foregroundStyle(.secondary)
-                }
-                Grid(horizontalSpacing: 0, verticalSpacing: 2) {
-                    GridRow {
-                        ForEach(Array(g.weekdays.enumerated()), id: \.offset) { _, d in
-                            Text(f.weekdayName(d, short: true)).font(.system(size: 10, weight: .semibold))
-                                .foregroundStyle(.secondary).frame(maxWidth: .infinity)
-                        }
+            if let m {
+                HStack(spacing: 6) {
+                    let title = HStack(spacing: 4) {
+                        Text(state.mode == .days ? f.monthTitle(m) : f.num(Int(m.year)))
+                        Image(systemName: state.mode == .days ? "chevron.down" : "chevron.up").font(.caption.weight(.bold))
                     }
-                    ForEach(0..<(g.days.count / 7), id: \.self) { r in
-                        GridRow {
-                            ForEach(g.days[(r * 7)..<(r * 7 + 7)], id: \.date) { d in
-                                VStack(spacing: 1) {
-                                    Text(f.num(Int(d.dayOfMonth)))
-                                        .font(.system(size: 13, weight: d.isToday ? .bold : .regular))
-                                        .foregroundStyle(d.isToday ? Color.white : (d.inMonth ? Color.primary : Color.secondary.opacity(0.5)))
-                                        .frame(width: 24, height: 24)
-                                        .background { if d.isToday { Circle().fill(Color.accentColor) } }
-                                    HStack(spacing: 2) {
-                                        if d.hasEvents && d.inMonth { Circle().fill(.orange).frame(width: 3, height: 3) }
-                                        if d.hasOccasions && d.inMonth { Circle().fill(.purple).frame(width: 3, height: 3) }
-                                    }
-                                    .frame(height: 3)
-                                }
-                                .frame(maxWidth: .infinity)
-                            }
-                        }
+                    .font(.headline).foregroundStyle(Color.accentColor).lineLimit(1)
+                    // The title shows the 12 months; tapped again, it goes back to the month.
+                    if state.mode == .days {
+                        Button(intent: WidgetMonthsIntent()) { title }.buttonStyle(.plain)
+                    } else {
+                        Button(intent: WidgetPickMonthIntent(Int(m.month))) { title }.buttonStyle(.plain)
                     }
+                    Spacer(minLength: 4)
+                    round("chevron.backward", WidgetStepIntent(-1))
+                    round("chevron.forward", WidgetStepIntent(1))
+                    Button(intent: WidgetTodayIntent()) {
+                        Text(t.today).font(.caption.weight(.semibold)).padding(.horizontal, 10).frame(height: 26)
+                            .background(Capsule().fill(Color.accentColor.opacity(0.15)))
+                    }
+                    .buttonStyle(.plain).foregroundStyle(Color.accentColor)
                 }
+                HStack(spacing: 8) {
+                    Text(f.weekday(entry.iso) + " " + f.long(entry.iso, .persian))
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Spacer(minLength: 4)
+                    HStack(spacing: 2) {
+                        calButton(t.persian, persian: true, on: state.persian)
+                        calButton(t.gregorian, persian: false, on: !state.persian)
+                    }
+                    .padding(2)
+                    .background(Capsule().fill(Color.secondary.opacity(0.15)))
+                }
+                Group {
+                    if state.mode == .days { days(data, m) } else { months(data, m) }
+                }
+                .frame(height: 160, alignment: .top)
                 Divider()
                 UpcomingList(items: data.upcoming(from: entry.iso, count: 3), compact: true)
                 Spacer(minLength: 0)
             }
         }
         .environment(\.layoutDirection, data.lang.isRTL ? .rightToLeft : .leftToRight)
+    }
+
+    private func round(_ symbol: String, _ intent: some AppIntent) -> some View {
+        Button(intent: intent) {
+            Image(systemName: symbol).font(.caption.weight(.bold)).frame(width: 26, height: 26)
+                .background(Circle().fill(Color.accentColor.opacity(0.15)))
+        }
+        .buttonStyle(.plain).foregroundStyle(Color.accentColor)
+    }
+
+    private func calButton(_ title: String, persian: Bool, on: Bool) -> some View {
+        Button(intent: WidgetCalendarIntent(persian: persian)) {
+            Text(title).font(.system(size: 11, weight: .semibold)).lineLimit(1)
+                .padding(.horizontal, 8).frame(height: 18)
+                .background(Capsule().fill(on ? Color.accentColor : Color.clear))
+                .foregroundStyle(on ? Color.white : Color.primary)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func days(_ data: GlanceData, _ m: Month) -> some View {
+        let f = data.fmt
+        let g = try? data.book.monthGrid(month: m, weekStart: data.weekStart, today: entry.iso, occasions: data.occasions)
+        return Grid(horizontalSpacing: 0, verticalSpacing: 1) {
+            if let g {
+                GridRow {
+                    ForEach(Array(g.weekdays.enumerated()), id: \.offset) { _, d in
+                        Text(f.weekdayName(d, short: true)).font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.secondary).frame(maxWidth: .infinity)
+                    }
+                }
+                ForEach(0..<(g.days.count / 7), id: \.self) { r in
+                    GridRow {
+                        ForEach(g.days[(r * 7)..<(r * 7 + 7)], id: \.date) { d in
+                            ZStack(alignment: .bottom) {
+                                Text(f.num(Int(d.dayOfMonth)))
+                                    .font(.system(size: 13, weight: d.isToday ? .bold : .regular))
+                                    .foregroundStyle(d.isToday ? Color.white : (d.inMonth ? Color.primary : Color.secondary.opacity(0.5)))
+                                    .frame(width: 22, height: 22)
+                                    .background { if d.isToday { Circle().fill(Color.accentColor) } }
+                                    .frame(maxHeight: .infinity, alignment: .top)
+                                HStack(spacing: 2) {
+                                    if d.hasEvents && d.inMonth { Circle().fill(.orange).frame(width: 3, height: 3) }
+                                    if d.hasOccasions && d.inMonth { Circle().fill(.purple).frame(width: 3, height: 3) }
+                                }
+                            }
+                            .frame(maxWidth: .infinity)
+                            .frame(height: g.days.count > 35 ? 21 : 25)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func months(_ data: GlanceData, _ m: Month) -> some View {
+        let f = data.fmt
+        return Grid(horizontalSpacing: 6, verticalSpacing: 6) {
+            ForEach(0..<4, id: \.self) { row in
+                GridRow {
+                    ForEach(1...3, id: \.self) { col in
+                        let n = row * 3 + col
+                        Button(intent: WidgetPickMonthIntent(n)) {
+                            Text(f.monthName(m.calendar, n)).font(.system(size: 13, weight: n == Int(m.month) ? .semibold : .regular))
+                                .lineLimit(1).minimumScaleFactor(0.7)
+                                .frame(maxWidth: .infinity).frame(height: 34)
+                                .background(Capsule().fill(n == Int(m.month) ? Color.accentColor : Color.secondary.opacity(0.15)))
+                                .foregroundStyle(n == Int(m.month) ? Color.white : Color.primary)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -185,13 +265,44 @@ struct LockView: View {
                     .padding(4)
                 }
             default:
+                // "Friday 27 Azar", then what comes next: "In 3 days: Yalda night".
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(f.weekday(entry.iso) + " " + f.long(entry.iso, .persian)).font(.headline).widgetAccentable()
+                    Text(f.weekday(entry.iso) + " " + f.dayMonth(entry.iso, .persian)).font(.headline).widgetAccentable()
                     ForEach(data.upcoming(from: entry.iso, count: 2)) { u in
-                        Text("• " + u.title + " · " + u.when).font(.caption).lineLimit(1)
+                        Text(relative(u, data) + ": " + u.title).font(.caption).lineLimit(1)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .environment(\.layoutDirection, data.lang.isRTL ? .rightToLeft : .leftToRight)
+    }
+}
+
+private func relative(_ u: GlanceData.Upcoming, _ data: GlanceData) -> String {
+    let t = data.lang.strings
+    let s = u.days == 0 ? t.todayW : u.days == 1 ? t.tomorrow : t.inDays(data.fmt.days(u.days))
+    return s.prefix(1).uppercased() + s.dropFirst()
+}
+
+/// Lock Screen circle: days until the next event or occasion ("3 days to Yalda").
+struct CountdownView: View {
+    let entry: DayEntry
+
+    var body: some View {
+        let data = GlanceData(), f = data.fmt
+        ZStack {
+            AccessoryWidgetBackground()
+            if let u = data.upcoming(from: entry.iso, count: 1).first {
+                VStack(spacing: -1) {
+                    Text(u.title).font(.system(size: 9, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
+                        .textCase(data.lang == .en ? .uppercase : nil)
+                    Text(f.num(u.days)).font(.title3.weight(.bold)).widgetAccentable()
+                    Text(data.lang == .fa ? "روز" : (u.days == 1 ? "DAY" : "DAYS")).font(.system(size: 9, weight: .medium))
+                }
+                .padding(5)
+            } else {
+                Image(systemName: "calendar")
             }
         }
         .environment(\.layoutDirection, data.lang.isRTL ? .rightToLeft : .leftToRight)

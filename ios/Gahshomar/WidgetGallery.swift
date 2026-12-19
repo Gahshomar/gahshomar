@@ -14,7 +14,10 @@ struct WidgetGallery: View {
                 HStack(spacing: 18) {
                     tile(170, 170) { TodayView(entry: e, family: .systemSmall) }
                     VStack(spacing: 10) {
-                        lock(76, 76) { LockView(entry: e, family: .accessoryCircular) }
+                        HStack(spacing: 10) {
+                            lock(76, 76) { LockView(entry: e, family: .accessoryCircular) }
+                            lock(76, 76) { CountdownView(entry: e) }
+                        }
                         lock(170, 30) { LockView(entry: e, family: .accessoryInline) }
                     }
                 }
