@@ -1,6 +1,11 @@
 [bindings.kotlin]
 package_name = "org.gahshomar.core"
 cdylib_name = "gahshomar_ffi"
+# The Android app supports Android 8 (API 26), but the default bindings call
+# java.lang.ref.Reference.reachabilityFence and java.lang.ref.Cleaner, which Android only has
+# from API 33: the app crashed at start on Android 8 to 12. Java 8 mode uses a volatile write and
+# JNA's cleaner instead.
+java_8_compatible = true
 
 [bindings.swift]
 # The generated Swift goes into the GahshomarCore target of ios/GahshomarKit; the C side

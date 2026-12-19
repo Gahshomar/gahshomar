@@ -10,31 +10,48 @@ kind=$1
 out=$2
 mkdir -p "$out"
 pkg=org.gahshomar.gahshomar
+# Keep the screen on and unlocked: a watch dims within seconds, and an app opened then
+# shows Wear's "Starting…" screen and no app.
+adb shell svc power stayon true
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard || true
 runner=$pkg.test/androidx.test.runner.AndroidJUnitRunner
 
 # record <name> <lang> <test class> [screenrecord size]
 record() {
   local name=$1 lang=$2 cls=$3 size=${4:-}
   adb shell pm clear $pkg > /dev/null
-  adb shell rm -f /sdcard/flow.mp4
+  adb shell 'rm -f /sdcard/flow_*.mp4'
   adb logcat -c
   local t0
   t0=$(adb shell date +%s.%N | tr -d '\r')
-  adb shell screenrecord --bit-rate 6000000 ${size:+--size $size} --time-limit 170 /sdcard/flow.mp4 &
+  # screenrecord stops at 3 minutes: record back-to-back parts until the test ends.
+  touch "$out/.recording"
+  (
+    i=0
+    while [ -e "$out/.recording" ]; do
+      adb shell screenrecord --bit-rate 6000000 ${size:+--size $size} --time-limit 170 "/sdcard/flow_$(printf %02d $i).mp4" || true
+      i=$((i + 1))
+    done
+  ) &
   local rec=$!
   sleep 2
   adb shell am instrument -w -e lang "$lang" -e class "$cls" $runner | tee "$out/$name.txt"
   sleep 2
+  rm -f "$out/.recording"
   adb shell pkill -INT screenrecord || true
   wait $rec || true
   sleep 2
-  adb pull /sdcard/flow.mp4 "$out/raw.mp4" > /dev/null
+  rm -rf "$out/parts" && mkdir -p "$out/parts"
+  for f in $(adb shell 'ls /sdcard/flow_*.mp4' | tr -d '\r'); do adb pull "$f" "$out/parts/" > /dev/null; done
   # Cut the seconds the test runner takes to start: the video begins just before the app opens.
   local t1 skip
   t1=$(adb logcat -d -v epoch -s GahshomarFlow:I | awk '/start/ {print $1; exit}')
   skip=$(awk -v a="$t0" -v b="${t1:-$t0}" 'BEGIN { s = b - a - 0.5; if (s < 0) s = 0; printf "%.2f", s }')
-  ffmpeg -loglevel error -y -ss "$skip" -i "$out/raw.mp4" -c:v libx264 -preset veryfast -crf 26 -pix_fmt yuv420p -movflags +faststart "$out/$name.mp4"
-  rm "$out/raw.mp4"
+  : > "$out/parts/list.txt"
+  for f in "$out"/parts/flow_*.mp4; do echo "file '$(basename "$f")'" >> "$out/parts/list.txt"; done
+  ffmpeg -loglevel error -y -f concat -safe 0 -i "$out/parts/list.txt" -ss "$skip" -c:v libx264 -preset veryfast -crf 26 -pix_fmt yuv420p -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -movflags +faststart "$out/$name.mp4"
+  rm -rf "$out/parts"
   grep -q "^OK (1 test)" "$out/$name.txt"
 }
 
@@ -89,12 +106,14 @@ elif [ "$kind" = device ]; then
 else
   adb install -r wear/build/outputs/apk/debug/wear-debug.apk > /dev/null
   adb install -r wear/build/outputs/apk/androidTest/debug/wear-debug-androidTest.apk > /dev/null
-  # A fresh watch spends its first minutes on "Starting…": wait until the app can come to front.
+  # A fresh watch spends its first minutes on "Starting…" (its own set-up), and the app opened
+  # then is sent back to the watch face: wait until the app is really in front, then a bit more.
   for i in $(seq 1 40); do
     adb shell am start -W -n $pkg/org.gahshomar.wear.WearActivity > /dev/null 2>&1 || true
     sleep 5
-    if adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" | grep -q "$pkg"; then break; fi
+    if adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | grep -q "WearActivity"; then break; fi
   done
+  sleep 20
   adb shell am force-stop $pkg
   status=0
   for lang in fa en; do
