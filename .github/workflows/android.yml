@@ -107,7 +107,7 @@ jobs:
           # The runner action installs platforms;android-<api-level>, which exists for 36 only,
           # so the API 37 image is named on its own.
           api-level: 36
-          system-image-api-level: 37.0
+          system-image-api-level: '37.0'
           arch: x86_64
           target: google_apis
           disable-animations: true
