@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The WinUI 3 app (Windows 11), packaged as MSIX: window, tray icon and flyout, Widgets board
+       provider, Jump List and taskbar overlay. All logic is in GahshomarKit and the Rust core. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.22000.0</TargetPlatformMinVersion>
+    <SupportedOSPlatformVersion>10.0.22000.0</SupportedOSPlatformVersion>
+    <RootNamespace>Gahshomar</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Platforms>x64;ARM64</Platforms>
+    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+    <UseWinUI>true</UseWinUI>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <WindowsPackageType>MSIX</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <DefaultLanguage>en-US</DefaultLanguage>
+    <AppxPackageSigningEnabled>false</AppxPackageSigningEnabled>
+    <GenerateAppInstallerFile>false</GenerateAppInstallerFile>
+    <AppxBundle>Never</AppxBundle>
+    <AppxSymbolPackageEnabled>false</AppxSymbolPackageEnabled>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <!-- Main is in Program.cs: one instance, and the Widgets board starts it as a COM server. -->
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <PublishTrimmed>false</PublishTrimmed>
+    <!-- Version of the package: Major.Minor.Build.0 (the Store needs the last part to be 0). -->
+    <ApplicationDisplayVersion>6.0.0</ApplicationDisplayVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260921001" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
+    <PackageReference Include="H.NotifyIcon.WinUI" Version="2.4.1" />
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.Sizers" Version="8.3.261208" />
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" Version="8.3.261208" />
+    <!-- Draws the tray, overlay and Jump List day icons. -->
+    <PackageReference Include="System.Drawing.Common" Version="10.0.16" />
+    <Manifest Include="$(ApplicationManifest)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GahshomarKit\GahshomarKit.csproj" />
+  </ItemGroup>
+
+  <!-- The Rust core for this CPU (windows/scripts/build-core.sh ... win-x64 win-arm64). -->
+  <ItemGroup>
+    <Content Include="..\native\$(RuntimeIdentifier)\gahshomar_ffi.dll" Link="gahshomar_ffi.dll" CopyToOutputDirectory="PreserveNewest" Condition="'$(RuntimeIdentifier)' != ''" />
+    <Content Include="..\native\win-x64\gahshomar_ffi.dll" Link="gahshomar_ffi.dll" CopyToOutputDirectory="PreserveNewest" Condition="'$(RuntimeIdentifier)' == ''" />
+    <Content Include="Assets\**" />
+  </ItemGroup>
+</Project>

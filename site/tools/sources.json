@@ -124,12 +124,24 @@
         "mac-bar-en"
       ]
     },
+    "windows": {
+      "from": "windows.yml artifact website-shots (tray picture composed by windows/scripts/compose-tray.py)",
+      "workflow": "windows.yml",
+      "paths": [
+        "windows/Gahshomar",
+        "windows/GahshomarKit"
+      ],
+      "shots": [
+        "win-fa",
+        "win-en",
+        "win-tray-fa",
+        "win-tray-en"
+      ]
+    },
     "design": {
       "from": "mockups canvas boards, rendered by a Claude session (CI cannot open the canvas); checked by the scheduled sync audit",
       "canvas": {
         "Android-Foldables.dc.html": "fc5e62e706654d109724036935e7a3f296707ea85e78d6e06bcbc2bd43107ddb",
-        "Windows-Desktop.dc.html": "111803677c5a02bb8d227f684589f3d850dc272f78a03f6a81de41228b64fed0",
-        "Windows-Integrations.dc.html": "e438de7e0d96cdadb8af813490ffb5d6ace54ea3c9c023dd99238ae7b4037d41",
         "Linux-GNOME.dc.html": "6f97274ca1002c115a4ecdcb4b95a944611969ce223d00528b730c6a3ab9d36a",
         "Linux-GNOME-Shell.dc.html": "6e1eb70daa8fd5c60e02605991bce7f54cc12fef8a867f14cbc23e6f3cf61095",
         "Linux-Desktops.dc.html": "8d5bfa638ec43dafebd90d2007afa882207c95ca5f170eae2a62798c7490322b"
@@ -137,10 +149,6 @@
       "shots": [
         "fold-open-fa",
         "fold-open-en",
-        "win-fa",
-        "win-en",
-        "win-tray-fa",
-        "win-tray-en",
         "gnome-fa",
         "gnome-en",
         "gshell-fa",
