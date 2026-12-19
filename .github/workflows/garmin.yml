@@ -149,7 +149,7 @@ jobs:
         run: |
           export PATH=~/ciq-sdk/bin:$PATH
           sudo apt-get install -y -q xdotool imagemagick ffmpeg > /dev/null
-          xvfb-run -a -s "-screen 0 1600x1200x24" garmin/tools/ci-shots.sh /tmp/key.der shots fr965 venu3s fr255 instinct3solar45mm fenix9pro51mm
+          xvfb-run -a -s "-screen 0 1600x1200x24" garmin/tools/ci-shots.sh /tmp/key.der shots fr965 venu3s fr255 instinct3amoled45mm fenix9pro51mm
       - name: Unit tests (simulator)
         if: steps.have.outputs.ok == 'true'
         run: |

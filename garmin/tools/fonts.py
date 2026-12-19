@@ -21,7 +21,7 @@ from PIL import Image, ImageDraw, ImageFont, features
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Screen widths of the round watches in the manifest (see manifest.xml).
-WIDTHS = [176, 218, 240, 260, 280, 360, 390, 416, 454, 466]
+WIDTHS = [218, 240, 260, 280, 360, 390, 416, 454, 466]
 # name: (fraction of the screen width, minimum px, weight)
 SIZES = {
     "xl": (0.18, 30, "Bold"),
@@ -122,6 +122,8 @@ def main():
     items, table, lamalef, digit0, comma = glyph_list()
     to_render = [(cp, t, "rtl") for cp, t in items]
     to_render += [(c, chr(c), "ltr") for c in range(0x20, 0x7F)]
+    # Ellipsis for text cut to fit (Txt.fit) and the middle dot of English lines.
+    to_render += [(c, chr(c), "ltr") for c in (0x2026, 0xB7)]
     # The base folder serves round screens without a folder of their own.
     for w, folder in [(260, "resources")] + [(w, f"resources-round-{w}x{w}") for w in WIDTHS]:
         d = os.path.join(ROOT, folder, "fonts")

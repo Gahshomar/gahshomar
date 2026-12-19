@@ -63,7 +63,7 @@ sed 's/type="widget"/type="watch-app"/' "$here/manifest.xml" > "$here/shots-mani
 printf 'project.manifest = shots-manifest.xml\nbase.sourcePath = source\nbase.excludeAnnotations = withGlance;defaultFa\n' > "$here/shots.jungle"
 # The Persian walk-through: the same build, Persian until the phone says otherwise.
 printf 'project.manifest = shots-manifest.xml\nbase.sourcePath = source\nbase.excludeAnnotations = withGlance;defaultEn\n' > "$here/shots-fa.jungle"
-printf 'project.manifest = manifest.xml\nbase.sourcePath = source\nbase.excludeAnnotations = defaultEn\ninstinct3solar45mm.excludeAnnotations = defaultEn;withGlance\n' > "$here/glance-fa.jungle"
+printf 'project.manifest = manifest.xml\nbase.sourcePath = source\nbase.excludeAnnotations = defaultEn\n' > "$here/glance-fa.jungle"
 trap 'kill $sim 2>/dev/null || true; rm -f "$here/shots-manifest.xml" "$here"/*shots*.jungle "$here/glance-fa.jungle"' EXIT
 
 record() {

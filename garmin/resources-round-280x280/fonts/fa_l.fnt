@@ -1,7 +1,7 @@
 info face="Vazirmatn" size=23 bold=0 italic=0 charset="" unicode=1 stretchH=100 smooth=1 aa=1 padding=0,0,0,0 spacing=1,1
 common lineHeight=37 base=24 scaleW=512 scaleH=243 pages=1 packed=0
 page id=0 file="fa_l.png"
-chars count=245
+chars count=247
 char id=57344 x=0 y=0 width=12 height=13 xoffset=-1 yoffset=13 xadvance=10 page=0 chnl=15
 char id=57345 x=13 y=0 width=12 height=21 xoffset=-3 yoffset=4 xadvance=6 page=0 chnl=15
 char id=57346 x=26 y=0 width=11 height=21 xoffset=-2 yoffset=4 xadvance=6 page=0 chnl=15
@@ -247,3 +247,5 @@ char id=123 x=46 y=215 width=10 height=27 xoffset=-1 yoffset=3 xadvance=8 page=0
 char id=124 x=57 y=215 width=8 height=22 xoffset=-1 yoffset=6 xadvance=6 page=0 chnl=15
 char id=125 x=66 y=215 width=10 height=27 xoffset=-1 yoffset=3 xadvance=8 page=0 chnl=15
 char id=126 x=77 y=215 width=17 height=11 xoffset=-1 yoffset=14 xadvance=15 page=0 chnl=15
+char id=8230 x=95 y=215 width=19 height=6 xoffset=-1 yoffset=19 xadvance=17 page=0 chnl=15
+char id=183 x=115 y=215 width=9 height=12 xoffset=-1 yoffset=13 xadvance=7 page=0 chnl=15

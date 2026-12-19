@@ -1,6 +1,0 @@
-<fonts>
-    <font id="FaXL" filename="fa_xl.fnt" antialias="true" scope="glance" />
-    <font id="FaL" filename="fa_l.fnt" antialias="true" scope="glance" />
-    <font id="FaM" filename="fa_m.fnt" antialias="true" scope="glance" />
-    <font id="FaS" filename="fa_s.fnt" antialias="true" scope="glance" />
-</fonts>

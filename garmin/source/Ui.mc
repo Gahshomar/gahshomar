@@ -51,7 +51,8 @@ module Hints {
     }
 }
 
-//! Instinct-style sub-window: the round window in the top-right corner shows
+//! Instinct 3 Solar sub-window (that watch is not in the manifest yet: its
+//! screens still overlap there). The round window in the top-right corner shows
 //! today's Persian day and month, and the app's screens start below it.
 module Sub {
     //! [x, y, width, height] of the sub-window, or null on watches without one.
