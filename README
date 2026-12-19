@@ -16,6 +16,7 @@ Version 6 is one Rust core with a native app for each platform:
 | `web/` | The web app (React, TypeScript) |
 | `ios/` | iPhone, iPad, Apple Watch and Mac apps (SwiftUI) |
 | `android/` | Android phone, tablet and Wear OS apps (Jetpack Compose) |
+| `windows/` | Windows 11 app (WinUI 3) |
 | `linux/`, `kde/` | GNOME (GTK 4) and KDE Plasma apps, panels and the `gahshomar` command |
 | `garmin/` | Garmin watch app (Connect IQ) |
 | `site/` | The gahshomar.org website |
