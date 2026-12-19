@@ -59,12 +59,14 @@ if [ "$kind" = phone ]; then
 else
   adb install -r wear/build/outputs/apk/debug/wear-debug.apk > /dev/null
   adb install -r wear/build/outputs/apk/androidTest/debug/wear-debug-androidTest.apk > /dev/null
-  # A fresh watch spends its first minutes on "Starting…": wait until the app can come to front.
+  # A fresh watch spends its first minutes on "Starting…" (its own set-up), and the app opened
+  # then is sent back to the watch face: wait until the app is really in front, then a bit more.
   for i in $(seq 1 40); do
     adb shell am start -W -n $pkg/org.gahshomar.wear.WearActivity > /dev/null 2>&1 || true
     sleep 5
-    if adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" | grep -q "$pkg"; then break; fi
+    if adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | grep -q "WearActivity"; then break; fi
   done
+  sleep 20
   adb shell am force-stop $pkg
   status=0
   for lang in fa en; do
