@@ -1,0 +1,12 @@
+Device pictures used to frame the website's screenshots.
+
+pixel_9, pixel_tablet, pixel_10_pro_fold, wearos_large_round, watch_round:
+  Android Studio device-art-resources (plugins/android/resources/device-art-resources),
+  Copyright The Android Open Source Project, Apache License 2.0
+  (https://www.apache.org/licenses/LICENSE-2.0).
+pixelbook_go:
+  Android device art generator, https://developer.android.com/distribute/marketing-tools/device-art-generator
+  (content on developer.android.com is licensed under the Apache License 2.0 / CC BY 4.0).
+
+Apple device bezels are not stored here: site/tools/fetch-apple-bezels.sh downloads them from
+Apple Design Resources, whose licence allows them only around apps for Apple devices.

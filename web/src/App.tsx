@@ -8,11 +8,11 @@ import { ExportDialog } from './ExportDialog';
 import { makeFmt } from './format';
 import { LANGS } from './i18n';
 import { ICal, IMore, IPin, IPlus } from './icons';
-import { SideHandle, useNarrow } from './layout';
+import { SideHandle, THREE, threeWidths, useMedia, useNarrow, useWinWidth } from './layout';
 import { MonthPicker } from './MonthPicker';
 import { Pins } from './Pins';
 import { Settings } from './Settings';
-import { loadSaved, saveState, type Prefs } from './storage';
+import { loadSaved, MONTH3, saveState, SIDE3, type Prefs } from './storage';
 import { startTour, tourSeen } from './tour';
 
 export function App() {
@@ -35,6 +35,8 @@ export function App() {
   const [exporting, setExporting] = useState(false);
   const [menu, setMenu] = useState<HTMLElement | null>(null);
   const narrow = useNarrow();
+  const three = useMedia(THREE) && !narrow;
+  const win = useWinWidth();
   const [tab, setTab] = useState<'cal' | 'pins'>('cal');
   const [toastMsg, setToastMsg] = useState({ m: '', on: false });
   const toastTimer = useRef(0);
@@ -123,11 +125,24 @@ export function App() {
     />
   );
   // Choosing a pinned date selects it and shows its month; on a phone it stays in the Pinned view.
-  const pinsView = <Pins pins={pins} setPins={setPins} itemsOn={itemsOn} select={select} narrow={narrow} />;
+  const pinsView = <Pins pins={pins} setPins={setPins} itemsOn={itemsOn} select={select} narrow={narrow} pane={three} />;
+  const w3 = threeWidths(win, prefs.month, prefs.side3);
+  const dayPanel = (
+    <DayPanel
+      sel={sel} pinned={pins.includes(sel)} list={upcoming} hasSamples={book.hasSamples()} narrow={false}
+      togglePin={() => togglePin(sel)} setCal={setCal}
+      edit={(ev) => setEditing({ ev, isNew: false })} newEvent={newEvent}
+      exportIcs={() => setExporting(true)} removeSamples={() => { book.removeSamples(); changed(); }}
+      top={<><button className="ib acc" aria-label={f.t.add} onClick={newEvent}><IPlus /></button>{moreBtn}</>}
+    />
+  );
+  const mainStyle = three
+    ? { ['--side-w' as string]: w3.side + 'px', ['--month-w' as string]: w3.cal + 'px' }
+    : { ['--side-w' as string]: prefs.side + 'px' };
   return (
     <Ctx.Provider value={ctx}>
       <h1 className="vh">{f.t.app}</h1>
-      <main className={narrow ? 'narrow' : 'wide'} style={{ ['--side-w' as string]: prefs.side + 'px' }}>
+      <main className={narrow ? 'narrow' : three ? 'wide three' : 'wide'} style={mainStyle}>
         {narrow ? (
           tab === 'cal' ? (
             <>
@@ -145,6 +160,17 @@ export function App() {
               {pinsView}
             </>
           )
+        ) : three ? (
+          <>
+            <div id="left">{picker(false)}</div>
+            <SideHandle
+              id="monthHandle" from="start" min={MONTH3.min} max={w3.calMax} def={MONTH3.def} cssVar="--month-w"
+              width={w3.cal} setWidth={(w) => setPrefs((p) => ({ ...p, month: w }))} label={f.t.resizeMonth}
+            />
+            <div id="mid">{pinsView}</div>
+            <SideHandle width={w3.side} max={w3.sideMax} def={SIDE3.def} setWidth={(w) => setPrefs((p) => ({ ...p, side3: w }))} label={f.t.resize} />
+            {dayPanel}
+          </>
         ) : (
           <>
             <div id="left">
@@ -152,13 +178,7 @@ export function App() {
               {pinsView}
             </div>
             <SideHandle width={prefs.side} setWidth={(w) => setPrefs((p) => ({ ...p, side: w }))} label={f.t.resize} />
-            <DayPanel
-              sel={sel} pinned={pins.includes(sel)} list={upcoming} hasSamples={book.hasSamples()} narrow={false}
-              togglePin={() => togglePin(sel)} setCal={setCal}
-              edit={(ev) => setEditing({ ev, isNew: false })} newEvent={newEvent}
-              exportIcs={() => setExporting(true)} removeSamples={() => { book.removeSamples(); changed(); }}
-              top={<><button className="ib acc" aria-label={f.t.add} onClick={newEvent}><IPlus /></button>{moreBtn}</>}
-            />
+            {dayPanel}
           </>
         )}
       </main>

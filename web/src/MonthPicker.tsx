@@ -148,10 +148,12 @@ export function MonthPicker({ view, sel, grid: mg, setCal, setView, select, narr
       <YearDrop id="yBtn" year={view.year} pick={jumpYear} />
     </div>
   );
+  // Wide windows put Today between the arrows, as a tablet's calendar does.
   const arrows = (
     <div id="arrows">
-      <button className="rb" aria-label="Previous month" onClick={() => stepMonth(-1)}><IPrev /></button>
-      <button className="rb" aria-label="Next month" onClick={() => stepMonth(1)}><INext /></button>
+      <button className="rb" id="prevBtn" aria-label="Previous month" onClick={() => stepMonth(-1)}><IPrev /></button>
+      {!narrow && <button className="tint" id="todayBtn" onClick={() => select(today)}>{t.today}</button>}
+      <button className="rb" id="nextBtn" aria-label="Next month" onClick={() => stepMonth(1)}><INext /></button>
     </div>
   );
 
@@ -168,7 +170,7 @@ export function MonthPicker({ view, sel, grid: mg, setCal, setView, select, narr
         <div className="ctrl">
           {calSeg}
           {mNav}
-          <div className="navEnd">{arrows}<button className="tint" id="todayBtn" onClick={() => select(today)}>{t.today}</button></div>
+          <div className="navEnd">{arrows}</div>
         </div>
       )}
       <div

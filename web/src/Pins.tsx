@@ -11,6 +11,8 @@ interface Props {
   select(iso: string): void;
   /** Phone layout: the table is drawn as a list on its own view. */
   narrow: boolean;
+  /** Three panes: the pinned dates are a pane of their own, with a large title. */
+  pane?: boolean;
 }
 
 interface Drag {
@@ -20,7 +22,7 @@ interface Drag {
 
 // Pinned dates in the user's own order, with the days from the row before.
 // Reorder by dragging a row (mouse: anywhere on it; touch: the grip, or press and hold), or Alt+Up/Down.
-export function Pins({ pins, setPins, itemsOn, select, narrow }: Props) {
+export function Pins({ pins, setPins, itemsOn, select, narrow, pane }: Props) {
   const { f, cal, book } = useApp();
   const t = f.t, oc = other(cal);
   const box = useRef<HTMLDivElement>(null);
@@ -148,8 +150,15 @@ export function Pins({ pins, setPins, itemsOn, select, narrow }: Props) {
   const list = narrow || !roomy;
 
   return (
-    <section id="pins" className={list ? 'plist' : ''}>
-      {!narrow && (
+    <section id="pins" className={[list && 'plist', pane && 'pane'].filter(Boolean).join(' ')}>
+      {pane && (
+        <div className="ph">
+          <span style={{ flex: 1 }} />
+          {pins.length > 0 && <button className="link" id="clrPins" onClick={() => setPins([])}>{t.clear}</button>}
+        </div>
+      )}
+      {pane && <h2 className="big">{t.pins}</h2>}
+      {!narrow && !pane && (
         <div className="ph">
           <h2>{t.pins}</h2>
           <span style={{ flex: 1 }} />

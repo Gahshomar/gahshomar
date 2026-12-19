@@ -1,0 +1,39 @@
+parts {
+    portrait {
+        background {
+            image   device_bezel.png
+        }
+        foreground {
+            mask    device_mask.png
+        }
+    }
+
+    device {
+        display {
+            width   454
+            height  454
+            x       0
+            y       0
+            corner_radius 200
+        }
+    }
+}
+
+layouts {
+    portrait {
+        width     500
+        height    500
+
+        part1 {
+            name    portrait
+            x       0
+            y       0
+        }
+
+        part2 {
+            name    device
+            x       23
+            y       23
+        }
+    }
+}
