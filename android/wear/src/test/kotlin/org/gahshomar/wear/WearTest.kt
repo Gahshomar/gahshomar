@@ -82,6 +82,19 @@ class WearScreenshots {
     @Test fun siteMonthFa() = site("wear-month-fa", Lang.FA, "month")
     @Test fun siteMonthEn() = site("wear-month-en", Lang.EN, "month")
 
+    // The store listing's watch screenshots (fastlane layout; android.yml uploads them to Play).
+    private fun store(lang: Lang, n: Int, start: String) {
+        val s = testStore(lang)
+        rule.setContent { WearApp(s, TODAY, start = start) }
+        rule.waitForIdle()
+        val loc = if (lang == Lang.FA) "fa-IR" else "en-US"
+        rule.onRoot().captureRoboImage("build/store-shots/$loc/images/wearScreenshots/$n.png")
+    }
+    @Test fun storeTodayFa() = store(Lang.FA, 1, "today")
+    @Test fun storeTodayEn() = store(Lang.EN, 1, "today")
+    @Test fun storeMonthFa() = store(Lang.FA, 2, "month")
+    @Test fun storeMonthEn() = store(Lang.EN, 2, "month")
+
     @Test fun monthsFa() {
         val s = testStore(Lang.FA)
         val f = Fmt(Lang.FA, MonthNames.IRANIAN)

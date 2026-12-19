@@ -3,6 +3,7 @@
 // Run: `node android/icons/build.mjs` (needs Playwright's Chromium). Writes 432 px layers
 // (108 dp at xxxhdpi) into app/src/main/res/mipmap-xxxhdpi and wear/src/main/res/mipmap-xxxhdpi.
 // Android cuts the shape itself; only the middle 72 dp of the 108 dp layers is ever visible.
+// Also writes the store icon and feature graphic into fastlane/metadata/android/en-US/images.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
@@ -45,5 +46,25 @@ for (const app of ['app', 'wear']) {
   mkdirSync(dir, { recursive: true });
   for (const [name, svg] of Object.entries(out)) writeFileSync(new URL(name + '.png', dir), await png(svg));
 }
+
+// Store listing art (fastlane/metadata/android, read by Google Play and F-Droid): the 512 px icon
+// is the visible square of the layers (Play rounds the corners itself); the 1024x500 feature
+// graphic is the same page, band and handwriting, made wide.
+const inner = (svg) => svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
+const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${V0} ${V0} ${V} ${V}">${inner(background)}${inner(foreground)}</svg>`;
+const fw = 108 * 1024 / 500;
+const feature = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${fw} 108" preserveAspectRatio="none">
+  <svg x="0" y="0" width="${fw}" height="108" viewBox="0 0 108 108" preserveAspectRatio="none">${inner(background)}</svg>
+  <svg x="${(fw - 108) / 2}" y="0" width="108" height="108" viewBox="0 0 108 108">${inner(writing(V * 0.95, pageMid + 4))}</svg></svg>`;
+async function shot(svg, w, h) {
+  await page.setViewportSize({ width: w, height: h });
+  await page.setContent(`<style>html,body{margin:0}</style><img src="data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}" width="${w}" height="${h}" style="display:block">`);
+  await page.waitForFunction(() => document.images[0].complete);
+  return page.screenshot({ type: 'png' });
+}
+const store = new URL('../../fastlane/metadata/android/en-US/images/', here);
+mkdirSync(store, { recursive: true });
+writeFileSync(new URL('icon.png', store), await shot(icon, 512, 512));
+writeFileSync(new URL('featureGraphic.png', store), await shot(feature, 1024, 500));
 await browser.close();
 console.log('icons written');

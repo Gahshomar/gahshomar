@@ -1,5 +1,10 @@
 package org.gahshomar.app.ui
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.FlowRow
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
@@ -85,6 +90,11 @@ import org.gahshomar.shared.other
 val MAIN_MIN = 460.dp
 val SIDE_MIN = 280.dp
 val BOARD_MIN = 840.dp
+/** Three panes from this window width: month, pinned dates and the selected day each get room. */
+val THREE_MIN = 1440.dp
+val MONTH3_MIN = 360.dp
+val PINS_MIN = 480.dp
+val SIDE3_MIN = 320.dp
 
 @Composable
 fun GahshomarApp(s: AppState) {
@@ -224,8 +234,6 @@ private fun Phone(s: AppState, snack: SnackbarHostState) {
 @Composable
 private fun Board(s: AppState, snack: SnackbarHostState) {
     val f = s.fmt
-    val density = LocalDensity.current
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Scaffold(snackbarHost = { SnackbarHost(snack) }) { pad ->
         Row(Modifier.fillMaxSize().padding(pad)) {
             NavigationRail(
@@ -241,57 +249,117 @@ private fun Board(s: AppState, snack: SnackbarHostState) {
             }
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val total = maxWidth
-                var side by remember { mutableFloatStateOf(s.store.sideWidth.takeIf { it > 0f } ?: 360f) }
-                val sideMax = (total - MAIN_MIN - 16.dp).value.coerceAtLeast(SIDE_MIN.value)
-                val sideDp = side.coerceIn(SIDE_MIN.value, sideMax)
-                Row(Modifier.fillMaxSize()) {
-                    Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = 8.dp, end = 8.dp, top = 8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            CalendarSwitch(s, Modifier.width(320.dp))
-                        }
-                        QuickNav(s) { Spacer(Modifier.width(8.dp)); TodayButton(s) }
-                        MonthGridView(s, cellHeight = 52.dp)
-                        Spacer(Modifier.height(12.dp))
-                        Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().tourTarget(s, TourStep.Pins)) {
-                            Column(Modifier.padding(8.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Outlined.PushPin, null, Modifier.padding(start = 8.dp).size(18.dp), tint = MaterialTheme.colorScheme.primary)
-                                    Text(f.t.pins, Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.titleSmall)
-                                    if (s.pins.isNotEmpty()) Badge(containerColor = MaterialTheme.colorScheme.secondaryContainer) { Text(f.num(s.pins.size)) }
-                                    Spacer(Modifier.weight(1f))
-                                    if (s.pins.isNotEmpty()) TextButton(onClick = { s.setPinOrder(emptyList()) }) { Text(f.t.clearAll) }
-                                }
-                                // The table needs its columns' room; narrower, the pins are a list.
-                                BoxWithConstraints { PinnedList(s, table = maxWidth >= 520.dp) }
-                            }
-                        }
-                        Spacer(Modifier.height(16.dp))
-                    }
-                    // The divider: drag (or use the keyboard's arrows on it) to resize the side column.
-                    Box(
-                        Modifier.fillMaxHeight().width(16.dp).testTag("divider")
-                            .semantics { contentDescription = "↔" }
-                            .draggable(
-                                rememberDraggableState { d ->
-                                    val dp = with(density) { d.toDp().value }
-                                    side = (sideDp + if (rtl) dp else -dp).coerceIn(SIDE_MIN.value, sideMax)
-                                },
-                                Orientation.Horizontal,
-                                onDragStopped = { s.store.sideWidth = side },
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Box(Modifier.width(4.dp).height(48.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.outlineVariant))
-                    }
-                    SideColumn(s, Modifier.width(sideDp.dp).fillMaxHeight().padding(end = 12.dp, top = 8.dp, bottom = 12.dp))
-                }
+                if (total >= THREE_MIN - RAIL) ThreePanes(s, total) else TwoPanes(s, total)
             }
         }
     }
 }
 
+/** The navigation rail's width, which the panes' window widths leave out. */
+private val RAIL = 80.dp
+
+/** Medium and large windows: month and pinned dates | the selected day. */
 @Composable
-private fun SideColumn(s: AppState, modifier: Modifier) {
+private fun TwoPanes(s: AppState, total: Dp) {
+    val density = LocalDensity.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    var side by remember { mutableFloatStateOf(s.store.sideWidth.takeIf { it > 0f } ?: 360f) }
+    val sideMax = (total - MAIN_MIN - 16.dp).value.coerceAtLeast(SIDE_MIN.value)
+    val sideDp = side.coerceIn(SIDE_MIN.value, sideMax)
+    Row(Modifier.fillMaxSize()) {
+        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = 8.dp, end = 8.dp, top = 8.dp)) {
+            MonthControls(s)
+            // A bit smaller than on phones, so more pinned dates fit under it.
+            MonthGridView(s, cellHeight = 44.dp)
+            Spacer(Modifier.height(12.dp))
+            PinsCard(s, Modifier.fillMaxWidth()) { BoxWithConstraints { PinnedList(s, table = maxWidth >= 520.dp) } }
+            Spacer(Modifier.height(16.dp))
+        }
+        PaneHandle("divider") { d ->
+            side = (sideDp + with(density) { d.toDp().value } * if (rtl) 1 else -1).coerceIn(SIDE_MIN.value, sideMax)
+            if (d == 0f) s.store.sideWidth = side
+        }
+        SideColumn(s, Modifier.width(sideDp.dp).fillMaxHeight().padding(end = 12.dp, top = 8.dp, bottom = 12.dp))
+    }
+}
+
+/** Very wide windows: month | pinned dates, full height | the selected day. Both handles resize. */
+@Composable
+private fun ThreePanes(s: AppState, total: Dp) {
+    val density = LocalDensity.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    var month by remember { mutableFloatStateOf(s.store.monthWidth.takeIf { it > 0f } ?: 416f) }
+    var side by remember { mutableFloatStateOf(s.store.sideWidth.takeIf { it > 0f } ?: 376f) }
+    // The pinned table keeps at least PINS_MIN; the two handles share what is left.
+    val room = (total - PINS_MIN - 32.dp - 12.dp).value
+    val monthDp = month.coerceIn(MONTH3_MIN.value, (room - SIDE3_MIN.value).coerceAtLeast(MONTH3_MIN.value))
+    val sideDp = side.coerceIn(SIDE3_MIN.value, (room - monthDp).coerceAtLeast(SIDE3_MIN.value))
+    val sign = if (rtl) -1 else 1
+    Row(Modifier.fillMaxSize().testTag("three-panes")) {
+        Column(Modifier.width(monthDp.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = 8.dp, top = 8.dp)) {
+            MonthControls(s, narrow = true)
+            MonthGridView(s, cellHeight = 44.dp)
+        }
+        PaneHandle("divider-month") { d ->
+            month = (monthDp + with(density) { d.toDp().value } * sign).coerceIn(MONTH3_MIN.value, room - SIDE3_MIN.value)
+            if (d == 0f) s.store.monthWidth = month
+        }
+        PinsCard(s, Modifier.weight(1f).fillMaxHeight().padding(vertical = 12.dp), big = true) {
+            PinnedList(s, table = true, split = true, modifier = Modifier.verticalScroll(rememberScrollState()))
+        }
+        PaneHandle("divider") { d ->
+            side = (sideDp - with(density) { d.toDp().value } * sign).coerceIn(SIDE3_MIN.value, room - monthDp)
+            if (d == 0f) s.store.sideWidth = side
+        }
+        SideColumn(s, Modifier.width(sideDp.dp).fillMaxHeight().padding(end = 12.dp, top = 12.dp, bottom = 12.dp), threePanes = true)
+    }
+}
+
+/** The calendar switch, then month, year, arrows and Today. A narrow pane (three panes) puts
+ *  Today beside the switch, so month, year and the arrows stay on one row. */
+@Composable
+private fun MonthControls(s: AppState, narrow: Boolean = false) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        CalendarSwitch(s, if (narrow) Modifier.weight(1f) else Modifier.widthIn(max = 320.dp).fillMaxWidth())
+        if (narrow) { Spacer(Modifier.width(8.dp)); TodayButton(s); Spacer(Modifier.width(4.dp)) }
+    }
+    if (narrow) QuickNav(s) else QuickNav(s) { Spacer(Modifier.width(8.dp)); TodayButton(s) }
+}
+
+/** The pinned dates' card: title, count and Clear all over the list. */
+@Composable
+private fun PinsCard(s: AppState, modifier: Modifier, big: Boolean = false, content: @Composable () -> Unit) {
+    val f = s.fmt
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(if (big) 24.dp else 16.dp), modifier = modifier.tourTarget(s, TourStep.Pins)) {
+        Column(Modifier.padding(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.PushPin, null, Modifier.padding(start = 8.dp).size(if (big) 20.dp else 18.dp), tint = MaterialTheme.colorScheme.primary)
+                Text(f.t.pins, Modifier.padding(horizontal = 8.dp), style = if (big) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall)
+                if (s.pins.isNotEmpty()) Badge(containerColor = MaterialTheme.colorScheme.secondaryContainer) { Text(f.num(s.pins.size)) }
+                Spacer(Modifier.weight(1f))
+                if (s.pins.isNotEmpty()) TextButton(onClick = { s.setPinOrder(emptyList()) }) { Text(f.t.clearAll) }
+            }
+            content()
+        }
+    }
+}
+
+/** A pane divider: drag it (or use the keyboard's arrows on it) to resize. [onDrag] gets the
+ *  movement in pixels, then 0 when the drag ends, to save the width. */
+@Composable
+private fun PaneHandle(tag: String, onDrag: (Float) -> Unit) {
+    Box(
+        Modifier.fillMaxHeight().width(16.dp).testTag(tag)
+            .semantics { contentDescription = "↔" }
+            .draggable(rememberDraggableState { onDrag(it) }, Orientation.Horizontal, onDragStopped = { onDrag(0f) }),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.width(4.dp).height(48.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.outlineVariant))
+    }
+}
+
+@Composable
+private fun SideColumn(s: AppState, modifier: Modifier, threePanes: Boolean = false) {
     val f = s.fmt
     val list = s.list()
     val pinned = s.sel in s.pins
@@ -322,18 +390,35 @@ private fun SideColumn(s: AppState, modifier: Modifier) {
                 style = MaterialTheme.typography.headlineMedium,
             )
             TextButton(onClick = { s.setCalendar(oc) }, modifier = Modifier.padding(start = 8.dp).tourTarget(s, TourStep.Other)) {
-                Text(f.calName(oc) + " · " + f.long(s.sel, oc), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(f.calName(oc) + f.sep + f.long(s.sel, oc), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            SectionHeader(f.t.comingUp, Modifier.padding(start = 4.dp))
+            // Three panes: the day's own events first, then what comes after it.
+            val onDay = if (threePanes) list.filter { it.date == s.sel } else emptyList()
+            val later = if (threePanes) list.filter { it.date != s.sel } else list
             LazyColumn(Modifier.weight(1f).tourTarget(s, TourStep.Events)) {
+                if (onDay.isNotEmpty()) {
+                    item { SectionHeader(f.t.onThisDay, Modifier.padding(start = 4.dp)) }
+                    items(onDay, key = { "d" + it.kind.name + it.id + it.date }) { ItemRow(s, it, compact = true) }
+                    item { HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }
+                }
+                item { SectionHeader(f.t.comingUp, Modifier.padding(start = 4.dp)) }
                 if (list.isEmpty()) item { NothingComingUp(s) }
-                items(list, key = { it.kind.name + it.id + it.date }) { ItemRow(s, it, compact = true) }
+                items(later, key = { it.kind.name + it.id + it.date }) { ItemRow(s, it, compact = true) }
                 item { SampleNote(s, Modifier.padding(12.dp)) }
             }
-            TextButton(onClick = { s.exporting = true }, modifier = Modifier.padding(12.dp).tourTarget(s, TourStep.Export)) {
-                Icon(Icons.Outlined.EventAvailable, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(f.t.addToCalendar)
+            FlowRow(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (threePanes) {
+                    FilledTonalButton(onClick = { s.newEvent() }) {
+                        Icon(Icons.Filled.Add, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(f.t.editorNew, maxLines = 1)
+                    }
+                }
+                TextButton(onClick = { s.exporting = true }, modifier = Modifier.tourTarget(s, TourStep.Export)) {
+                    Icon(Icons.Outlined.EventAvailable, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(f.t.addToCalendar)
+                }
             }
         }
       }

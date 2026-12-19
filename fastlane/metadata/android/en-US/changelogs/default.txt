@@ -1,0 +1,1 @@
+Gahshomar 6, rebuilt from the ground up: one month grid for Persian and Gregorian, yearly events on Persian dates, pinned dates, widgets and a Quick Settings tile.

@@ -1,0 +1,22 @@
+[package]
+name = "gahshomar-gtk"
+version = "6.0.0"
+description = "Gahshomar for GNOME and other GTK desktops: the Persian (شمسی) and Gregorian month, pinned dates, yearly events on Persian dates and .ics export"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[[bin]]
+name = "gahshomar-gtk"
+path = "src/main.rs"
+
+[dependencies]
+gahshomar-core = { path = "../../core" }
+gahshomar-linux = { path = "../common" }
+# Built against GTK 4.14 and libadwaita 1.5 (Ubuntu 24.04, Debian 13 and newer); newer
+# libraries are used when present, so Flatpak builds get the current look.
+gtk = { package = "gtk4", version = "0.11", features = ["v4_14"] }
+adw = { package = "libadwaita", version = "0.9", features = ["v1_5"] }
+serde_json = "1"

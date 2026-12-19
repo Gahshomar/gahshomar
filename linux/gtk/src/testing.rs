@@ -1,0 +1,646 @@
+//! Test runs, driven from inside the app when `GAHSHOMAR_TEST` is set
+//! (linux/tests/gtk.sh runs them under Xvfb in CI):
+//!
+//! - `sweep`: every window size from phone to desktop, portrait and landscape,
+//!   Persian and English, normal and large text, light and dark. Each layout is
+//!   checked for parts that overlap, stick out of the window, scroll sideways or
+//!   cut text short, and for pinned dates missing either calendar. One picture each.
+//! - `flows`: the main things people do, one after the other at a watchable pace
+//!   (CI films it), each checked against the app's state. Pictures of each step,
+//!   and of each tour step.
+//!
+//! Pictures go to `GAHSHOMAR_TEST_OUT` (default `test-out`), drawn at
+//! `GAHSHOMAR_TEST_SCALE` (default 1). Problems are printed as `FAIL ...` lines
+//! and make the app exit with status 1.
+
+use std::cell::RefCell;
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::time::Duration;
+
+use adw::prelude::*;
+use gahshomar_core::{CalendarKind, Day, Lang};
+use gtk::{glib, graphene};
+
+use crate::ui::{t, Mode, Ui};
+
+/// Window sizes for the sweep: (name, width, height).
+pub const SIZES: &[(&str, i32, i32)] = &[
+    ("phone", 360, 740),
+    ("phone-wide", 412, 915),
+    ("phone-landscape", 740, 360),
+    ("fold-inner", 884, 1104),
+    ("tablet-portrait", 800, 1280),
+    ("small-tablet", 600, 960),
+    ("tablet-landscape", 1280, 800),
+    ("netbook", 1024, 600),
+    ("laptop", 1366, 768),
+    ("desktop-3pane", 1440, 900),
+    ("desktop", 1920, 1080),
+];
+
+struct Run {
+    out: PathBuf,
+    scale: f64,
+    fails: RefCell<Vec<String>>,
+}
+
+impl Run {
+    fn fail(&self, what: String) {
+        println!("FAIL {what}");
+        self.fails.borrow_mut().push(what);
+    }
+    fn check(&self, ok: bool, what: impl FnOnce() -> String) {
+        if !ok {
+            self.fail(what());
+        }
+    }
+}
+
+/// Runs the test named in `GAHSHOMAR_TEST`, if any. Returns whether one runs.
+pub fn run_if_asked(ui: &Rc<Ui>) -> bool {
+    let Ok(what) = std::env::var("GAHSHOMAR_TEST") else { return false };
+    let out = PathBuf::from(std::env::var("GAHSHOMAR_TEST_OUT").unwrap_or_else(|_| "test-out".into()));
+    let _ = std::fs::create_dir_all(&out);
+    let scale = std::env::var("GAHSHOMAR_TEST_SCALE").ok().and_then(|s| s.parse().ok()).unwrap_or(1.0);
+    let run = Rc::new(Run { out, scale, fails: RefCell::new(vec![]) });
+    let ui = ui.clone();
+    glib::MainContext::default().spawn_local(async move {
+        wait(800).await;
+        match what.as_str() {
+            "sweep" => sweep(&ui, &run).await,
+            "flows" => {
+                flows(&ui, &run).await;
+                tour(&ui, &run).await;
+            }
+            "tour" => tour(&ui, &run).await,
+            other => run.fail(format!("unknown test {other}")),
+        }
+        let n = run.fails.borrow().len();
+        println!("{} problem(s)", n);
+        std::process::exit(if n == 0 { 0 } else { 1 });
+    });
+    true
+}
+
+async fn wait(ms: u64) {
+    glib::timeout_future(Duration::from_millis(ms)).await;
+}
+
+/// Resizes the window and waits for the layout to settle.
+/// The size is the window's content; the default size also counts the shadow around it.
+async fn resize(ui: &Ui, w: i32, h: i32) {
+    let m = margin(ui);
+    ui.win.set_default_size(w + 2 * m, h + 2 * m);
+    for _ in 0..60 {
+        wait(50).await;
+        if ui.win.width() == w && ui.win.height() == h {
+            break;
+        }
+    }
+    // Breakpoints rebuild on idle; give the new layout a few frames.
+    wait(500).await;
+}
+
+/// The shadow and resize border around the window's content.
+fn margin(ui: &Ui) -> i32 {
+    let win: gtk::Widget = ui.win.clone().upcast();
+    rect(&win, &win).map(|r| (-r.x()).round() as i32).unwrap_or(0).max(0)
+}
+
+fn set_text_scale(s: f64) {
+    if let Some(set) = gtk::Settings::default() {
+        set.set_gtk_xft_dpi((96.0 * 1024.0 * s) as i32);
+    }
+}
+
+fn set_dark(dark: bool) {
+    adw::StyleManager::default().set_color_scheme(if dark {
+        adw::ColorScheme::ForceDark
+    } else {
+        adw::ColorScheme::ForceLight
+    });
+}
+
+/// Saves a picture of the window, as drawn, to `<out>/<name>.png`.
+fn shot(ui: &Ui, run: &Run, name: &str) {
+    let w = &ui.win;
+    let (cw, ch) = (w.width() as f32, w.height() as f32);
+    let p = gtk::WidgetPaintable::new(Some(w));
+    let snap = gtk::Snapshot::new();
+    snap.scale(run.scale as f32, run.scale as f32);
+    p.snapshot(&snap, w.width() as f64, w.height() as f64);
+    let Some(node) = snap.to_node() else { return run.fail(format!("{name}: nothing drawn")) };
+    let Some(r) = w.renderer() else { return };
+    let tex =
+        r.render_texture(&node, Some(&graphene::Rect::new(0.0, 0.0, cw * run.scale as f32, ch * run.scale as f32)));
+    let path = run.out.join(format!("{name}.png"));
+    if let Err(e) = tex.save_to_png(&path) {
+        run.fail(format!("{name}: could not save {}: {e}", path.display()));
+    }
+}
+
+/// A picture of the whole X screen, popovers included (the tour), when `import` is there.
+fn screen_shot(ui: &Ui, run: &Run, name: &str) {
+    let path = run.out.join(format!("{name}.png"));
+    let m = margin(ui);
+    let geom = format!("{}x{}+{m}+{m}", ui.win.width(), ui.win.height());
+    let ok = std::process::Command::new("import")
+        .args(["-window", "root", "-crop", &geom])
+        .arg(&path)
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false);
+    if !ok {
+        shot(ui, run, name);
+    }
+}
+
+// ---- looking at the widget tree ----
+
+fn children(w: &gtk::Widget) -> Vec<gtk::Widget> {
+    let mut v = vec![];
+    let mut c = w.first_child();
+    while let Some(x) = c {
+        c = x.next_sibling();
+        v.push(x);
+    }
+    v
+}
+
+fn showing(w: &gtk::Widget) -> bool {
+    w.is_mapped() && w.width() > 0 && w.height() > 0
+}
+
+/// Every showing widget under `root` (popovers and dialogs that live in their own
+/// surface are left out unless `root` is one).
+fn all(root: &gtk::Widget) -> Vec<gtk::Widget> {
+    let mut v = vec![];
+    fn go(w: &gtk::Widget, v: &mut Vec<gtk::Widget>, root: &gtk::Widget) {
+        if !showing(w) {
+            return;
+        }
+        if w != root && w.is::<gtk::Popover>() {
+            return;
+        }
+        v.push(w.clone());
+        for c in children(w) {
+            go(&c, v, root);
+        }
+    }
+    go(root, &mut v, root);
+    v
+}
+
+fn find(root: &gtk::Widget, f: impl Fn(&gtk::Widget) -> bool) -> Option<gtk::Widget> {
+    all(root).into_iter().find(|w| f(w))
+}
+
+fn button_labelled(root: &gtk::Widget, text: &str) -> Option<gtk::Button> {
+    find(root, |w| w.downcast_ref::<gtk::Button>().and_then(|b| b.label()).is_some_and(|l| l == text)).and_downcast()
+}
+
+fn texts(root: &gtk::Widget) -> String {
+    all(root)
+        .iter()
+        .filter_map(|w| w.downcast_ref::<gtk::Label>().map(|l| l.text().to_string()))
+        .collect::<Vec<_>>()
+        .join(" | ")
+}
+
+fn rect(w: &gtk::Widget, to: &gtk::Widget) -> Option<graphene::Rect> {
+    w.compute_bounds(to)
+}
+
+fn what(w: &gtk::Widget) -> String {
+    let mut s = w.type_().name().to_string();
+    if let Some(l) = w.downcast_ref::<gtk::Label>() {
+        s.push_str(&format!(" '{}'", l.text()));
+    } else if let Some(b) = w.downcast_ref::<gtk::Button>().and_then(|b| b.label()) {
+        s.push_str(&format!(" '{b}'"));
+    } else if !w.widget_name().starts_with("Gtk") && !w.widget_name().starts_with("Adw") {
+        s.push_str(&format!(" #{}", w.widget_name()));
+    }
+    s
+}
+
+/// The chain of widgets that sets the content's minimum width.
+fn widest(w: &gtk::Widget) -> String {
+    let mut out = vec![];
+    let mut cur = Some(w.clone());
+    while let Some(c) = cur {
+        let (min, _, _, _) = c.measure(gtk::Orientation::Horizontal, -1);
+        out.push(format!("{}={min}", what(&c)));
+        cur = children(&c).into_iter().filter(showing).max_by_key(|k| k.measure(gtk::Orientation::Horizontal, -1).0);
+    }
+    out.join(" > ")
+}
+
+/// Checks the layout on screen. `at` names it in the messages.
+fn check_layout(ui: &Ui, run: &Run, at: &str) {
+    let win: gtk::Widget = ui.win.clone().upcast();
+    let (ww, wh) = (win.width() as f32, win.height() as f32);
+    // When the content is wider than the window, say which part asks for the width.
+    if ui.toasts.width() > win.width() {
+        run.fail(format!(
+            "{at}: content needs {} px, window is {}: {}",
+            ui.toasts.width(),
+            win.width(),
+            widest(&ui.toasts.clone().upcast())
+        ));
+        return;
+    }
+    let tol = 1.0;
+    for w in all(&win) {
+        // The window itself, and overlay scrollbars (drawn over the edge on purpose).
+        if w == win || w.is::<gtk::Scrollbar>() || w.ancestor(gtk::Scrollbar::static_type()).is_some() {
+            continue;
+        }
+        // Nothing sticks out of the window, or sideways out of a scrolled area.
+        if let Some(r) = rect(&w, &win) {
+            let scroller = w.ancestor(gtk::ScrolledWindow::static_type());
+            let (x0, x1, y0, y1) = match scroller.as_ref().and_then(|s| rect(s, &win)) {
+                Some(s) => (s.x(), s.x() + s.width(), f32::MIN, f32::MAX),
+                None => (0.0, ww, 0.0, wh),
+            };
+            if r.x() < x0 - tol || r.x() + r.width() > x1 + tol || r.y() < y0 - tol || r.y() + r.height() > y1 + tol {
+                run.fail(format!(
+                    "{at}: {} sticks out ({:.0},{:.0} {:.0}x{:.0})",
+                    what(&w),
+                    r.x(),
+                    r.y(),
+                    r.width(),
+                    r.height()
+                ));
+            }
+        }
+        // No sideways scrolling.
+        if let Some(s) = w.downcast_ref::<gtk::ScrolledWindow>() {
+            let a = s.hadjustment();
+            if a.upper() > a.page_size() + 1.0 {
+                run.fail(format!("{at}: scrolls sideways ({:.0} > {:.0})", a.upper(), a.page_size()));
+            }
+        }
+        // No text cut short, except event titles in the pinned table.
+        if let Some(l) = w.downcast_ref::<gtk::Label>() {
+            if l.layout().is_ellipsized() && !l.has_css_class("gs-may-cut") {
+                run.fail(format!("{at}: text cut short: '{}'", l.text()));
+            }
+        }
+        // Siblings in boxes and grids never overlap.
+        let packs = w.is::<gtk::Box>()
+            || w.is::<gtk::Grid>()
+            || w.is::<gtk::FlowBox>()
+            || w.is::<gtk::CenterBox>()
+            || w.is::<gtk::ListBox>();
+        if packs {
+            let kids: Vec<_> = children(&w).into_iter().filter(showing).filter(|c| !c.is::<gtk::Popover>()).collect();
+            let rs: Vec<_> = kids.iter().filter_map(|c| rect(c, &win).map(|r| (c, r))).collect();
+            for i in 0..rs.len() {
+                for j in i + 1..rs.len() {
+                    if let Some(x) = rs[i].1.intersection(&rs[j].1) {
+                        if x.width() > tol && x.height() > tol {
+                            run.fail(format!("{at}: {} overlaps {}", what(rs[i].0), what(rs[j].0)));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // Every pinned date shows its Persian and its Gregorian year.
+    let st = ui.st.borrow();
+    let ctx = st.ctx();
+    for d in &st.pins {
+        let Some(row) = find(&win, |w| w.is::<gtk::ListBoxRow>() && w.widget_name() == d.to_iso()) else { continue };
+        let tx = texts(&row);
+        let py = ctx.num(d.persian().year as i64);
+        let gy = ctx.num(d.ymd(CalendarKind::Gregorian).year as i64);
+        run.check(tx.contains(&py) && tx.contains(&gy), || {
+            format!("{at}: pinned {} lacks a calendar: {tx}", d.to_iso())
+        });
+    }
+}
+
+// ---- the sweep ----
+
+async fn sweep(ui: &Rc<Ui>, run: &Run) {
+    // A few more pins than the default two, so the table shows real rows.
+    ui.act(|st| {
+        let t = st.today;
+        for n in [-400, 40, 95] {
+            st.pins.push(t.add_days(n));
+        }
+    });
+    if std::env::var("GAHSHOMAR_TEST_QUICK").is_ok() {
+        for (name, w, h) in SIZES.iter().take(3) {
+            resize(ui, *w, *h).await;
+            println!("SWEEP {name} {w}x{h} window={}x{} margin={}", ui.win.width(), ui.win.height(), margin(ui));
+            check_layout(ui, run, name);
+            shot(ui, run, name);
+        }
+        return;
+    }
+    let only_dark = std::env::var("GAHSHOMAR_TEST_DARK").is_ok();
+    for (lang, ln) in [(Lang::Fa, "fa"), (Lang::En, "en")] {
+        ui.set_lang(lang);
+        // GNOME's Large Text is 1.25.
+        for (scale, sn) in [(1.0, "1x"), (1.25, "large")] {
+            set_text_scale(scale);
+            for (name, w, h) in SIZES {
+                set_dark(only_dark);
+                resize(ui, *w, *h).await;
+                let at = format!("{name}-{ln}-{sn}");
+                println!(
+                    "SWEEP {at} {w}x{h} mode={:?} window={}x{} margin={}",
+                    ui.mode.get(),
+                    ui.win.width(),
+                    ui.win.height(),
+                    margin(ui)
+                );
+                // Breakpoints are in sp, which grow with the text.
+                let (wf, narrow, three) = (*w as f64, 860.0 * scale, 1440.0 * scale);
+                let want = if wf < narrow {
+                    Mode::Narrow
+                } else if wf >= three {
+                    Mode::Three
+                } else {
+                    Mode::Two
+                };
+                run.check(ui.mode.get() == want, || format!("{at}: layout {:?}, expected {want:?}", ui.mode.get()));
+                check_layout(ui, run, &at);
+                shot(ui, run, &format!("sweep-{at}"));
+                // The phone's Pinned view too.
+                if ui.mode.get() == Mode::Narrow {
+                    let stack = ui.parts.borrow().as_ref().and_then(|p| p.stack.clone());
+                    if let Some(s) = stack {
+                        s.set_visible_child_name("pinned");
+                        wait(300).await;
+                        check_layout(ui, run, &format!("{at}-pinned"));
+                        shot(ui, run, &format!("sweep-{at}-pinned"));
+                        s.set_visible_child_name("calendar");
+                    }
+                }
+            }
+        }
+    }
+    set_text_scale(1.0);
+    // Dark pictures of the main layouts.
+    set_dark(true);
+    for (lang, ln) in [(Lang::Fa, "fa"), (Lang::En, "en")] {
+        ui.set_lang(lang);
+        for (name, w, h) in [("phone", 360, 740), ("tablet-landscape", 1280, 800), ("desktop-3pane", 1600, 900)] {
+            resize(ui, w, h).await;
+            let at = format!("{name}-{ln}-dark");
+            check_layout(ui, run, &at);
+            shot(ui, run, &format!("sweep-{at}"));
+        }
+    }
+}
+
+// ---- the flows ----
+
+/// One step of a flow: says what it does, waits so a viewer can follow, then checks.
+async fn step(ui: &Ui, run: &Run, n: &mut u32, name: &str, pause: u64) {
+    *n += 1;
+    println!("STEP {n:02} {name}");
+    // Dialogs slide in: wait for that even in fast runs.
+    wait(pause.max(600)).await;
+    check_layout(ui, run, &format!("flow {name}"));
+    shot(ui, run, &format!("flow-{n:02}-{name}"));
+}
+
+fn win(ui: &Ui) -> gtk::Widget {
+    ui.win.clone().upcast()
+}
+
+fn click_day(ui: &Ui, run: &Run, d: Day) {
+    match find(&win(ui), |w| w.is::<gtk::Button>() && w.widget_name() == d.to_iso()) {
+        Some(b) => b.downcast::<gtk::Button>().unwrap().emit_clicked(),
+        None => run.fail(format!("no day button for {}", d.to_iso())),
+    }
+}
+
+fn act(ui: &Ui, name: &str) {
+    if let Some(app) = ui.win.application() {
+        app.activate_action(name, None);
+    }
+}
+
+/// The dialog on screen, if any.
+fn dialog(ui: &Ui) -> Option<adw::Dialog> {
+    ui.win.visible_dialog()
+}
+
+fn dialog_button(ui: &Ui, run: &Run, label: &str) -> Option<gtk::Button> {
+    let d = dialog(ui)?;
+    let b = button_labelled(&d.upcast(), label);
+    if b.is_none() {
+        run.fail(format!("no '{label}' button in the dialog"));
+    }
+    b
+}
+
+async fn flows(ui: &Rc<Ui>, run: &Run) {
+    let mut n = 0;
+    let today = ui.st.borrow().today;
+    let slow = std::env::var("GAHSHOMAR_TEST_FAST").is_err();
+    let p = if slow { 1100 } else { 250 };
+    for (lang, ln) in [(Lang::En, "en"), (Lang::Fa, "fa")] {
+        ui.set_lang(lang);
+        set_dark(false);
+        resize(ui, 1280, 800).await;
+        let tt = t(&ui.st.borrow());
+        step(ui, run, &mut n, &format!("{ln}-start"), p).await;
+
+        // Pick a day: the side column follows.
+        let d = today.add_days(5);
+        click_day(ui, run, d);
+        run.check(ui.st.borrow().sel == d, || "clicking a day did not select it".into());
+        step(ui, run, &mut n, &format!("{ln}-pick-day"), p).await;
+
+        // Next month, previous month, Today.
+        let m0 = ui.st.borrow().view;
+        act(ui, "next-month");
+        run.check(ui.st.borrow().view == m0.next().unwrap(), || "next month did not move".into());
+        step(ui, run, &mut n, &format!("{ln}-next-month"), p).await;
+        act(ui, "prev-month");
+        act(ui, "prev-month");
+        step(ui, run, &mut n, &format!("{ln}-prev-month"), p).await;
+        act(ui, "today");
+        run.check(ui.st.borrow().sel == today, || "Today did not go back".into());
+
+        // Month from the 3x4 grid.
+        let c =
+            ui.parts.borrow().as_ref().map(|p| {
+                (p.controls[0].month_btn.clone(), p.controls[0].gregorian.clone(), p.controls[0].persian.clone())
+            });
+        let Some((month_btn, greg, pers)) = c else { return run.fail("no controls".into()) };
+        month_btn.popup();
+        step(ui, run, &mut n, &format!("{ln}-month-grid"), p).await;
+        let pop = month_btn.popover().unwrap();
+        let target = {
+            let st = ui.st.borrow();
+            st.ctx().month_name(st.view.calendar, 1).to_string()
+        };
+        match button_labelled(&pop.clone().upcast(), &target) {
+            Some(b) => b.emit_clicked(),
+            None => run.fail(format!("month grid lacks {target}")),
+        }
+        run.check(ui.st.borrow().view.month == 1, || "month grid did not pick the month".into());
+        screen_shot(ui, run, &format!("flow-{n:02}-{ln}-month-picked"));
+        wait(p).await;
+
+        // Gregorian and back.
+        greg.set_active(true);
+        run.check(ui.st.borrow().cal() == CalendarKind::Gregorian, || "Gregorian switch did nothing".into());
+        step(ui, run, &mut n, &format!("{ln}-gregorian"), p).await;
+        pers.set_active(true);
+        act(ui, "today");
+
+        // Pin the selected day and one more.
+        let d = today.add_days(12);
+        ui.select(d);
+        let was = ui.st.borrow().pins.contains(&d);
+        act(ui, "pin");
+        run.check(ui.st.borrow().pins.contains(&d) != was, || "Pin did not pin or unpin the day".into());
+        step(ui, run, &mut n, &format!("{ln}-pinned"), p).await;
+
+        // A new yearly event.
+        act(ui, "new-event");
+        wait(p / 2).await;
+        let title = if lang == Lang::Fa { "تولد مادر" } else { "Mum's birthday" };
+        match dialog(ui).and_then(|d| find(&d.upcast(), |w| w.is::<adw::EntryRow>())) {
+            Some(e) => e.downcast::<adw::EntryRow>().unwrap().set_text(title),
+            None => run.fail("no title field in the editor".into()),
+        }
+        step(ui, run, &mut n, &format!("{ln}-new-event"), p).await;
+        if let Some(b) = dialog_button(ui, run, tt.save) {
+            b.emit_clicked();
+        }
+        wait(300).await;
+        let id = ui.st.borrow().book.events().iter().find(|e| e.title == title).map(|e| e.id.clone());
+        run.check(id.is_some(), || "saved event is not in the book".into());
+        run.check(dialog(ui).is_none(), || "editor stayed open".into());
+        step(ui, run, &mut n, &format!("{ln}-event-saved"), p).await;
+
+        // Open it again from the day's list, then delete it.
+        if let Some(id) = id {
+            match find(&win(ui), |w| w.is::<gtk::ListBoxRow>() && w.widget_name() == format!("event:{id}")) {
+                Some(r) => {
+                    r.downcast::<gtk::ListBoxRow>().unwrap().emit_activate();
+                    wait(p).await;
+                    run.check(dialog(ui).is_some(), || "event row did not open the editor".into());
+                    step(ui, run, &mut n, &format!("{ln}-edit-event"), p / 2).await;
+                    if let Some(b) = dialog_button(ui, run, tt.del) {
+                        b.emit_clicked();
+                    }
+                    wait(300).await;
+                    run.check(!ui.st.borrow().book.events().iter().any(|e| e.id == id), || {
+                        "delete did not remove the event".into()
+                    });
+                }
+                None => run.fail("the new event is not in the day's list".into()),
+            }
+        }
+
+        // Add to My Calendar (the export), then close it.
+        act(ui, "export");
+        step(ui, run, &mut n, &format!("{ln}-export"), p).await;
+        run.check(dialog(ui).is_some(), || "export did not open".into());
+        if let Some(d) = dialog(ui) {
+            d.close();
+        }
+        wait(300).await;
+
+        // Settings: occasions off and on again, then the panel style.
+        act(ui, "preferences");
+        step(ui, run, &mut n, &format!("{ln}-settings"), p).await;
+        let occ = dialog(ui).and_then(|d| find(&d.upcast(), |w| w.downcast_ref::<adw::SwitchRow>().is_some()));
+        match occ.and_downcast::<adw::SwitchRow>() {
+            Some(s) => {
+                s.set_active(false);
+                wait(300).await;
+                run.check(!ui.st.borrow().prefs.occasions, || "occasions switch did nothing".into());
+                s.set_active(true);
+            }
+            None => run.fail("no occasions switch".into()),
+        }
+        if let Some(d) = dialog(ui) {
+            d.close();
+        }
+        wait(300).await;
+    }
+
+    // Wide window: three panes. Narrow: Calendar and Pinned views.
+    resize(ui, 1600, 900).await;
+    run.check(ui.mode.get() == Mode::Three, || "1600 px is not three panes".into());
+    step(ui, run, &mut n, "fa-three-panes", p).await;
+    resize(ui, 360, 740).await;
+    run.check(ui.mode.get() == Mode::Narrow, || "360 px is not the phone layout".into());
+    step(ui, run, &mut n, "fa-phone", p).await;
+    let stack = ui.parts.borrow().as_ref().and_then(|p| p.stack.clone());
+    if let Some(s) = stack {
+        s.set_visible_child_name("pinned");
+        step(ui, run, &mut n, "fa-phone-pinned", p).await;
+        let pins0 = ui.st.borrow().pins.len();
+        let d = today.add_days(3);
+        click_day(ui, run, d);
+        run.check(ui.st.borrow().pins.len() != pins0, || "tapping a day in Pinned did not pin it".into());
+        step(ui, run, &mut n, "fa-phone-tap-to-pin", p).await;
+        s.set_visible_child_name("calendar");
+    }
+}
+
+/// The tour, step by step, in English on a laptop window and Persian on a phone.
+async fn tour(ui: &Rc<Ui>, run: &Run) {
+    let p = if std::env::var("GAHSHOMAR_TEST_FAST").is_err() { 1100 } else { 250 };
+    for (lang, ln, w, h) in [(Lang::En, "en", 1280, 800), (Lang::Fa, "fa", 360, 740)] {
+        ui.set_lang(lang);
+        resize(ui, w, h).await;
+        println!("TOUR {ln} start");
+        crate::tour::start(ui);
+        let tt = t(&ui.st.borrow());
+        let mut shown = 0;
+        for i in 0..20 {
+            wait(p).await;
+            let Some(pop) = tour_popover(ui) else { break };
+            shown += 1;
+            let id = pop.widget_name().trim_start_matches("tour-").to_string();
+            let anchor = pop.parent();
+            run.check(anchor.as_ref().is_some_and(|a| a.is_mapped()), || {
+                format!("tour step {id} points at nothing on screen")
+            });
+            run.check(anchor == crate::tour::target(ui, &id), || format!("tour step {id} points at the wrong control"));
+            let on_screen = anchor
+                .as_ref()
+                .and_then(|a| rect(a, &win(ui)))
+                .is_some_and(|r| r.y() >= -1.0 && r.y() + r.height().min(40.0) <= ui.win.height() as f32 + 1.0);
+            run.check(on_screen, || format!("{ln}: tour step {id} points at a control scrolled out of sight"));
+            screen_shot(ui, run, &format!("tour-{ln}-{:02}-{id}", i + 1));
+            let next = button_labelled(&pop.clone().upcast(), tt.tour_next)
+                .or_else(|| button_labelled(&pop.clone().upcast(), tt.tour_done));
+            match next {
+                Some(b) => b.emit_clicked(),
+                None => {
+                    run.fail(format!("tour step {id} has no Next"));
+                    break;
+                }
+            }
+        }
+        let want = tt.tour.iter().filter(|(id, _, _)| !(ui.mode.get() == Mode::Narrow && *id == "day")).count();
+        run.check(shown == want, || format!("{ln}: tour showed {shown} of {want} steps"));
+        run.check(ui.st.borrow().prefs.tour_seen, || "finishing the tour did not mark it seen".into());
+    }
+}
+
+fn tour_popover(ui: &Ui) -> Option<gtk::Popover> {
+    fn go(w: &gtk::Widget) -> Option<gtk::Popover> {
+        if let Some(p) = w.downcast_ref::<gtk::Popover>() {
+            if p.is_visible() && p.widget_name().starts_with("tour-") {
+                return Some(p.clone());
+            }
+        }
+        children(w).iter().find_map(go)
+    }
+    go(&ui.win.clone().upcast())
+}
