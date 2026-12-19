@@ -73,3 +73,21 @@ jobs:
           test "$(cat /tmp/p)" = "27 Azar 1405"
           for b in gahshomar gahshomar-gtk gahshomar-kde; do flatpak run --command=sh org.gahshomar.Gahshomar -c "test -x /app/bin/$b"; done
           flatpak run --command=sh org.gahshomar.Gahshomar -c "ldd /app/bin/gahshomar-gtk | grep -v 'not found' >/dev/null && ! ldd /app/bin/gahshomar-gtk | grep 'not found'"
+      - name: Flathub's checks (manifest, app info, built repo)
+        run: |
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive flathub org.flatpak.Builder
+          lint() { flatpak run --command=flatpak-builder-lint org.flatpak.Builder "$@"; }
+          mkdir -p lint
+          ok=0
+          lint --exceptions manifest linux/packaging/flatpak/org.gahshomar.Gahshomar.json 2>&1 | tee lint/manifest.txt || ok=1
+          lint appstream linux/data/org.gahshomar.Gahshomar.metainfo.xml 2>&1 | tee lint/appstream.txt || ok=1
+          flatpak run --command=appstreamcli org.flatpak.Builder validate --pedantic --explain \
+            linux/data/org.gahshomar.Gahshomar.metainfo.xml 2>&1 | tee lint/appstreamcli.txt || ok=1
+          lint --exceptions repo repo 2>&1 | tee lint/repo.txt || ok=1
+          exit $ok
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: flathub-lint
+          path: lint/
