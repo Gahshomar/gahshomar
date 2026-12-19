@@ -8,7 +8,6 @@
         }
     },
     "build-commands": [
-        "command -v qmake6 qmake qtpaths6 qtpaths || true",
         "cd kde && cargo --offline build --release -p gahshomar-kde",
         "install -Dm755 kde/target/release/gahshomar-kde /app/bin/gahshomar-kde"
     ],
