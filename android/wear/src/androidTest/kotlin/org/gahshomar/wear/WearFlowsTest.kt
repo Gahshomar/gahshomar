@@ -53,6 +53,7 @@ class WearFlowsTest {
         store.prefs = Prefs(lang, mainCalendar(lang), true, defaultWeek(lang), MonthNames.IRANIAN)
         android.util.Log.i("GahshomarFlow", "start")
         ActivityScenario.launch(WearActivity::class.java)
+        rule.waitUntil(20_000) { runCatching { rule.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false) }
         beat(2500)
 
         // Today, then scroll through Coming up and back.

@@ -6,6 +6,11 @@ kind=$1
 out=$2
 mkdir -p "$out"
 pkg=org.gahshomar.gahshomar
+# Keep the screen on and unlocked: a watch dims within seconds, and an app opened then
+# shows Wear's "Starting…" screen and no app.
+adb shell svc power stayon true
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard || true
 runner=$pkg.test/androidx.test.runner.AndroidJUnitRunner
 
 # record <name> <lang> <test class> [screenrecord size]
