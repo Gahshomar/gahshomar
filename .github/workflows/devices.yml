@@ -8,9 +8,9 @@ name: Device matrix
 on:
   push:
     branches: [master]
-    paths: ['android/**', 'core/**', 'ffi/**', 'Cargo.lock', '.github/workflows/devices.yml', '.github/scripts/contact-sheet.sh']
+    paths: ['android/**', 'ios/**', 'core/**', 'ffi/**', 'Cargo.lock', '.github/workflows/devices.yml', '.github/scripts/**']
   pull_request:
-    paths: ['.github/workflows/devices.yml', '.github/scripts/contact-sheet.sh', 'android/scripts/record-flows.sh']
+    paths: ['.github/workflows/devices.yml', '.github/scripts/**', 'android/scripts/record-flows.sh']
   schedule:
     - cron: '17 3 * * 1'
   workflow_dispatch:
@@ -109,4 +109,83 @@ jobs:
         with:
           name: devices-android-${{ matrix.name }}
           path: videos/
+          if-no-files-found: ignore
+
+  ios-build:
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      CARGO_PROFILE_RELEASE_LTO: "false"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-apple-watchos,aarch64-apple-watchos-sim
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ios
+          save-if: false
+      - name: Build the core (xcframework + Swift bindings)
+        run: ios/scripts/build-core.sh release
+      - name: Build the app and its UI tests for the simulator
+        run: |
+          brew install xcodegen
+          (cd ios && xcodegen generate)
+          xcodebuild build-for-testing -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath ios/DerivedData -quiet ARCHS=arm64
+          tar -C ios/DerivedData/Build -czf products.tgz Products
+      - uses: actions/upload-artifact@v4
+        with: { name: device-ios-products, path: products.tgz, retention-days: 3 }
+
+  ios:
+    name: ${{ matrix.name }}
+    needs: ios-build
+    runs-on: macos-15
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # model: the simulator names to try, in order; runtime: the oldest or newest iOS installed.
+          - { name: iphone-se-oldest-ios, model: 'iPhone SE', runtime: oldest }
+          - { name: iphone-standard-newest-ios, model: 'iPhone 16,iPhone 17', runtime: newest }
+          - { name: iphone-pro-max-newest-ios, model: 'Pro Max', runtime: newest }
+          - { name: ipad-mini-newest-ios, model: 'iPad mini', runtime: newest }
+          - { name: ipad-air-11-oldest-ios, model: 'iPad Air 11,iPad Air', runtime: oldest }
+          - { name: ipad-pro-13-newest-ios, model: 'iPad Pro 13,iPad Pro', runtime: newest }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: device-ios-products }
+      - name: Simulator
+        run: |
+          mkdir -p ios/DerivedData/Build && tar -C ios/DerivedData/Build -xzf products.tgz
+          SIM=$(.github/scripts/ios-simulator.py "${{ matrix.model }}" ${{ matrix.runtime }})
+          echo "SIM=$SIM" >> "$GITHUB_ENV"
+          xcrun simctl boot "$SIM" || true
+          xcrun simctl bootstatus "$SIM" -b > /dev/null
+          xcrun simctl status_bar "$SIM" override --time "9:41" --batteryState charged --batteryLevel 100 || true
+      - name: UI tests on this device (recorded)
+        env:
+          TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/out/screenshots
+        run: |
+          mkdir -p out
+          xcrun simctl io "$SIM" recordVideo --codec=h264 --force out/ui-tests.mp4 > /dev/null 2>&1 &
+          rec=$!
+          trap 'kill -INT $rec; wait $rec || true' EXIT
+          sleep 2
+          xcodebuild test-without-building -xctestrun "$(ls ios/DerivedData/Build/Products/*.xctestrun | head -1)" \
+            -destination "platform=iOS Simulator,id=$SIM" -resultBundlePath out/results.xcresult
+      - name: Contact sheets
+        if: always()
+        run: |
+          command -v ffmpeg || brew install ffmpeg
+          .github/scripts/contact-sheet.sh out
+          rm -rf out/results.xcresult
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: devices-ios-${{ matrix.name }}
+          path: out/
           if-no-files-found: ignore
