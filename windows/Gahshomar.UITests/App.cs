@@ -56,8 +56,29 @@ public sealed class App : IDisposable
         Window = Retry.WhileNull(() => Process.GetMainWindow(Automation, TimeSpan.FromSeconds(2)),
             TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(500), throwOnTimeout: true).Result!;
         Window.SetForeground();
-        Find("CalendarSwitch");
+        try { Find("TodayButton", 20); }
+        catch (Exception) { Dump("start"); throw; }
         Wait.UntilInputIsProcessed(TimeSpan.FromMilliseconds(400));
+    }
+
+    /// <summary>On a failure: a picture of the whole screen and the app's UI Automation tree, in
+    /// screenshots/failures.</summary>
+    public void Dump(string what)
+    {
+        var dir = Path.Combine(Shots, "failures");
+        Directory.CreateDirectory(dir);
+        var name = $"{what}-{DateTime.Now:HHmmss}";
+        try { Capture.Screen().ToFile(Path.Combine(dir, name + ".png")); } catch (Exception) { }
+        var lines = new List<string>();
+        void Walk(AutomationElement e, int depth)
+        {
+            if (depth > 25 || lines.Count > 4000) return;
+            try { lines.Add($"{new string(' ', depth * 2)}{e.ControlType} id='{e.Properties.AutomationId.ValueOrDefault}' name='{e.Properties.Name.ValueOrDefault}' class='{e.Properties.ClassName.ValueOrDefault}' rect={e.BoundingRectangle} off={e.Properties.IsOffscreen.ValueOrDefault}"); }
+            catch (Exception x) { lines.Add(x.Message); return; }
+            foreach (var c in e.FindAllChildren()) Walk(c, depth + 1);
+        }
+        try { foreach (var w in Process.GetAllTopLevelWindows(Automation)) Walk(w, 0); } catch (Exception x) { lines.Add(x.ToString()); }
+        File.WriteAllLines(Path.Combine(dir, name + ".txt"), lines);
     }
 
     public static void KillAll()

@@ -87,7 +87,8 @@ jobs:
           GAHSHOMAR_WEBSITE: ${{ github.workspace }}/windows/website-shots
         run: |
           mkdir -p screenshots videos
-          dotnet test --project Gahshomar.UITests
+          # Stops after 10 failures: one start-up fault fails every test, slowly.
+          dotnet test --project Gahshomar.UITests --maximum-failed-tests 10
       - name: Crash log
         if: failure()
         shell: pwsh
