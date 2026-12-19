@@ -71,6 +71,20 @@ public class ScreenTests
         App.ShotOf(flyout, $"tray-months-{lang}-{theme}");
     }
 
+    /// <summary>The website's Windows pictures (site/tools/sources.json, group windows): the
+    /// canvas's main board state, Yalda selected, at the board's size.</summary>
+    [Theory, InlineData("fa"), InlineData("en")]
+    public void Website(string lang)
+    {
+        var dir = Environment.GetEnvironmentVariable("GAHSHOMAR_WEBSITE");
+        if (dir is null) return;
+        Directory.CreateDirectory(dir);
+        using var app = new App(lang, "light", 1400, 750, pins: "2026-12-18,2026-12-21,2027-03-21", extra: "--select=2026-12-21");
+        Assert.Contains(lang == "fa" ? "۳۰" : "30", app.Text("DayTitle"));
+        App.Settle(600);
+        FlaUI.Core.Capturing.Capture.Rectangle(app.Window.BoundingRectangle).ToFile(Path.Combine(dir, $"win-{lang}.png"));
+    }
+
     [Fact]
     public void FirstRun()
     {

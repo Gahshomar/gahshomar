@@ -84,6 +84,7 @@ jobs:
         env:
           GAHSHOMAR_SHOTS: ${{ github.workspace }}/windows/screenshots
           GAHSHOMAR_VIDEOS: ${{ github.workspace }}/windows/videos
+          GAHSHOMAR_WEBSITE: ${{ github.workspace }}/windows/website-shots
         run: |
           mkdir -p screenshots videos
           dotnet test --project Gahshomar.UITests
@@ -103,6 +104,12 @@ jobs:
           name: windows-videos
           path: windows/videos
           if-no-files-found: ignore
+      # The website's Windows pictures (site/tools/sources.json), taken by site.yml from master runs.
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/master'
+        with:
+          name: website-shots
+          path: windows/website-shots/*.png
       - uses: actions/upload-artifact@v4
         if: success() || failure()
         with:
