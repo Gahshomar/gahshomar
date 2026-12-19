@@ -34,6 +34,15 @@ public sealed class AppHost
         Clock = o.Today is { } t ? () => t : AppModel.LocalToday;
         Model = new AppModel(Store, Languages, Clock);
         if (o.NoTour) Model.TourSeen = true;
+        if (o.Pins is { } pins)
+        {
+            foreach (var d in pins)
+            {
+                Model.Select(d);
+                if (!Model.IsPinned) Model.TogglePin();
+            }
+            Model.GoToday();
+        }
         Model.Changed += () => { if (!reloading) Changed?.Invoke(); };
 
         // A new day (midnight, after sleep, a time-zone change): checked every 20 seconds, which

@@ -12,3 +12,5 @@ node_modules/
 /windows/**/obj
 /windows/**/AppPackages
 /windows/**/TestResults
+/windows/screenshots
+/windows/videos

@@ -49,13 +49,60 @@ jobs:
       - name: Logic tests (GahshomarKit)
         working-directory: windows
         run: dotnet test --project GahshomarKit.Tests
+      - name: Test signing certificate (throwaway, made for this run)
+        shell: pwsh
+        run: |
+          $cert = New-SelfSignedCertificate -Type Custom -Subject "CN=Gahshomar" -KeyUsage DigitalSignature `
+            -FriendlyName "Gahshomar CI" -CertStoreLocation Cert:\CurrentUser\My `
+            -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
+          $pw = ConvertTo-SecureString -String "ci" -Force -AsPlainText
+          Export-PfxCertificate -Cert $cert -FilePath "$env:RUNNER_TEMP\ci.pfx" -Password $pw | Out-Null
+          Import-PfxCertificate -FilePath "$env:RUNNER_TEMP\ci.pfx" -CertStoreLocation Cert:\LocalMachine\TrustedPeople -Password $pw | Out-Null
       - name: Build the app (x64 MSIX)
         working-directory: windows
         run: |
           dotnet publish Gahshomar/Gahshomar.csproj -c Release -r win-x64 -p:Platform=x64 \
             -p:GenerateAppxPackageOnBuild=true -p:AppxPackageDir="$PWD/AppPackages/" \
-            -clp:ErrorsOnly -nologo
+            -p:AppxPackageSigningEnabled=true -p:PackageCertificateKeyFile="$RUNNER_TEMP/ci.pfx" \
+            -p:PackageCertificatePassword=ci -clp:ErrorsOnly -nologo
           find AppPackages -name '*.msix'
+      - name: Build the app (ARM64, compile only)
+        working-directory: windows
+        run: dotnet build Gahshomar/Gahshomar.csproj -c Release -r win-arm64 -p:Platform=ARM64 -clp:ErrorsOnly -nologo
+      - name: Install the app, screen 1920x1080, ffmpeg
+        shell: pwsh
+        run: |
+          Get-ChildItem windows/AppPackages -Recurse -Filter *.msix | Select-Object -First 1 | ForEach-Object { Add-AppxPackage -Path $_.FullName }
+          $pkg = Get-AppxPackage -Name Gahshomar
+          "GAHSHOMAR_AUMID=$($pkg.PackageFamilyName)!App" | Out-File -Append $env:GITHUB_ENV
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "resolution: $_" }
+          Add-Type -AssemblyName System.Windows.Forms
+          [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          choco install ffmpeg -y --no-progress | Out-Null
+      - name: UI tests, screenshots and videos
+        working-directory: windows
+        env:
+          GAHSHOMAR_SHOTS: ${{ github.workspace }}/windows/screenshots
+          GAHSHOMAR_VIDEOS: ${{ github.workspace }}/windows/videos
+        run: |
+          mkdir -p screenshots videos
+          dotnet test --project Gahshomar.UITests
+      - name: Crash log
+        if: failure()
+        shell: pwsh
+        run: Get-ChildItem "$env:LOCALAPPDATA\Packages\Gahshomar_*\LocalState\crash.log" -ErrorAction SilentlyContinue | Get-Content
+      - uses: actions/upload-artifact@v4
+        if: success() || failure()
+        with:
+          name: windows-screenshots
+          path: windows/screenshots
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: success() || failure()
+        with:
+          name: windows-videos
+          path: windows/videos
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         if: success() || failure()
         with:

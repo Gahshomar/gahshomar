@@ -1,0 +1,96 @@
+using FlaUI.Core.AutomationElements;
+
+namespace Gahshomar.UITests;
+
+/// <summary>Every screen of the app in Persian and English, light and dark, for the visual review
+/// against the Windows boards of the design canvas.</summary>
+public class ScreenTests
+{
+    // Today, Yalda, Nowruz 1406 and Sara's birthday (28 Azar 1371): as on the canvas.
+    public const string Pins = "2026-12-18,2026-12-21,2027-03-21,1992-12-19";
+
+    public static TheoryData<string, string> Looks => new() { { "fa", "light" }, { "en", "light" }, { "fa", "dark" }, { "en", "dark" } };
+
+    [Theory, MemberData(nameof(Looks))]
+    public void Main(string lang, string theme)
+    {
+        using var app = new App(lang, theme, pins: Pins);
+        Assert.NotEmpty(app.Text("DayTitle"));
+        Assert.NotNull(app.Find("pin-2027-03-21"));
+        app.Shot($"main-{lang}-{theme}");
+
+        app.Click("MonthButton");
+        Assert.NotNull(app.Find("Month12"));
+        app.Shot($"month-picker-{lang}-{theme}");
+        app.Click("Month10");
+        Assert.Contains(lang == "fa" ? "دی" : "Dey", app.Text("MonthButton"));
+        app.Click("TodayButton");
+
+        app.Click("NewEvent");
+        app.Find("EventDialog");
+        app.Shot($"event-editor-{lang}-{theme}");
+        Escape(app);
+
+        app.Click("Export");
+        app.Find("ExportDialog");
+        app.Shot($"export-{lang}-{theme}");
+        Escape(app);
+
+        app.Click("NavSettings");
+        app.Find("LanguageBox");
+        app.Shot($"settings-{lang}-{theme}");
+    }
+
+    [Theory, MemberData(nameof(Looks))]
+    public void Sizes(string lang, string theme)
+    {
+        // Three panes from 1500 epx, two from 840, one below.
+        using (var app = new App(lang, theme, 1680, 900, pins: Pins))
+        {
+            AssertSideBySide(app, "CalendarPart", "PinnedPart");
+            AssertSideBySide(app, "PinnedPart", "DayPart");
+            app.Shot($"wide-{lang}-{theme}");
+        }
+        using (var app = new App(lang, theme, 420, 860, pins: Pins))
+        {
+            var cal = app.Rect("CalendarSwitch");
+            var day = app.Rect("DayTitle");
+            Assert.True(day.Top > cal.Bottom, "one pane: the day comes under the calendar");
+            app.Shot($"narrow-{lang}-{theme}");
+        }
+    }
+
+    [Theory, MemberData(nameof(Looks))]
+    public void Tray(string lang, string theme)
+    {
+        using var app = new App(lang, theme, pins: Pins, extra: "--tray");
+        var flyout = app.Find("TrayFlyout");
+        Assert.Contains(lang == "fa" ? "۱۴۰۵" : "1405", app.Text("TrayDate"));
+        App.ShotOf(flyout, $"tray-flyout-{lang}-{theme}");
+        app.Click("TrayMonthButton");
+        App.ShotOf(flyout, $"tray-months-{lang}-{theme}");
+    }
+
+    [Fact]
+    public void FirstRun()
+    {
+        // No demo events: the one sample event dated today, and the tour.
+        using var app = new App("en", demo: false, tour: true);
+        Assert.NotNull(app.Find("SampleInfo"));
+        app.Find("Tour");
+        app.Shot("first-run-en");
+    }
+
+    static void AssertSideBySide(App app, string first, string second)
+    {
+        var a = app.Rect(first);
+        var b = app.Rect(second);
+        Assert.True(a.Right <= b.Left + 2 || b.Right <= a.Left + 2, $"{first} {a} and {second} {b} should be side by side");
+    }
+
+    internal static void Escape(App app)
+    {
+        FlaUI.Core.Input.Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.ESCAPE);
+        App.Settle(500);
+    }
+}

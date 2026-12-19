@@ -1,0 +1,193 @@
+using System.Diagnostics;
+using System.Drawing;
+using FlaUI.Core;
+using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Capturing;
+using FlaUI.Core.Definitions;
+using FlaUI.Core.Input;
+using FlaUI.Core.Tools;
+using FlaUI.UIA3;
+
+
+namespace Gahshomar.UITests;
+
+/// <summary>One run of the installed app in a known state: its own empty data folder, a fixed day
+/// (Thursday 27 Azar 1405 = 18 December 2026, as on the design canvas), and the given language,
+/// theme and window size.</summary>
+public sealed class App : IDisposable
+{
+    public const string Today = "2026-12-18";
+    static readonly string Aumid = Environment.GetEnvironmentVariable("GAHSHOMAR_AUMID")
+        ?? throw new InvalidOperationException("GAHSHOMAR_AUMID is not set (the installed app's AppUserModelId)");
+    public static readonly string Shots = Dir("GAHSHOMAR_SHOTS", "screenshots");
+    public static readonly string Videos = Dir("GAHSHOMAR_VIDEOS", "videos");
+
+    public UIA3Automation Automation { get; } = new();
+    public Application Process { get; }
+    public Window Window { get; private set; }
+    public string Lang { get; }
+    public string DataDir { get; }
+    Recorder? recorder;
+
+    static string Dir(string env, string fallback)
+    {
+        var d = Environment.GetEnvironmentVariable(env) ?? Path.Combine(AppContext.BaseDirectory, fallback);
+        Directory.CreateDirectory(d);
+        return d;
+    }
+
+    /// <param name="video">Name of a screen recording of this run (GAHSHOMAR_VIDEOS), or null.</param>
+    public App(string lang = "en", string theme = "light", int width = 1240, int height = 760,
+        bool tour = false, bool demo = true, string? pins = null, double textScale = 1, string? extra = null, string? video = null)
+    {
+        Lang = lang;
+        KillAll();
+        DataDir = Path.Combine(Path.GetTempPath(), "gahshomar-ui", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(DataDir);
+        var args = new List<string> { "--reset", $"--data=\"{DataDir}\"", $"--today={Today}", $"--lang={lang}",
+            $"--theme={theme}", $"--size={width}x{height}" };
+        if (!tour) args.Add("--no-tour");
+        if (demo) args.Add("--demo");
+        if (pins is not null) args.Add($"--pins={pins}");
+        if (textScale != 1) args.Add(FormattableString.Invariant($"--text-scale={textScale}"));
+        if (extra is not null) args.Add(extra);
+        if (video is not null) recorder = new Recorder(Path.Combine(Videos, video + ".mp4"));
+        Process = Application.LaunchStoreApp(Aumid, string.Join(' ', args));
+        Window = Retry.WhileNull(() => Process.GetMainWindow(Automation, TimeSpan.FromSeconds(2)),
+            TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(500), throwOnTimeout: true).Result!;
+        Window.SetForeground();
+        Find("CalendarSwitch");
+        Wait.UntilInputIsProcessed(TimeSpan.FromMilliseconds(400));
+    }
+
+    public static void KillAll()
+    {
+        foreach (var p in System.Diagnostics.Process.GetProcessesByName("Gahshomar"))
+        {
+            try { p.Kill(); p.WaitForExit(5000); } catch (Exception) { }
+        }
+    }
+
+    /// <summary>An element by AutomationId in any of the app's windows (flyouts and the tray
+    /// flyout are windows of their own).</summary>
+    public AutomationElement Find(string id, double seconds = 10) =>
+        Retry.WhileNull(() => TryFind(id), TimeSpan.FromSeconds(seconds), TimeSpan.FromMilliseconds(200),
+            throwOnTimeout: true, timeoutMessage: $"no element {id}").Result!;
+
+    public AutomationElement? TryFind(string id)
+    {
+        var e = Window.FindFirstDescendant(cf => cf.ByAutomationId(id));
+        if (e is not null) return e;
+        foreach (var w in Process.GetAllTopLevelWindows(Automation))
+        {
+            if (w.Properties.AutomationId.ValueOrDefault == id) return w;
+            e = w.FindFirstDescendant(cf => cf.ByAutomationId(id));
+            if (e is not null) return e;
+        }
+        return Automation.GetDesktop().FindFirstChild(cf => cf.ByProcessId(Process.ProcessId).And(cf.ByAutomationId(id)));
+    }
+
+    public AutomationElement? ByName(string name) =>
+        Window.FindFirstDescendant(cf => cf.ByName(name))
+        ?? Process.GetAllTopLevelWindows(Automation).Select(w => w.FindFirstDescendant(cf => cf.ByName(name))).FirstOrDefault(e => e is not null);
+
+    public void Click(string id)
+    {
+        var e = Find(id);
+        if (e.Patterns.Invoke.IsSupported) e.Patterns.Invoke.Pattern.Invoke();
+        else if (e.Patterns.Toggle.IsSupported) e.Patterns.Toggle.Pattern.Toggle();
+        else if (e.Patterns.SelectionItem.IsSupported) e.Patterns.SelectionItem.Pattern.Select();
+        else if (e.Patterns.ExpandCollapse.IsSupported) e.Patterns.ExpandCollapse.Pattern.Expand();
+        else e.Click();
+        Settle();
+    }
+
+    /// <summary>A real mouse click, so the video shows the pointer moving.</summary>
+    public void Mouse(string id)
+    {
+        Find(id).Click(moveMouse: true);
+        Settle();
+    }
+
+    public static void Settle(int ms = 350)
+    {
+        Wait.UntilInputIsProcessed(TimeSpan.FromMilliseconds(ms));
+        Thread.Sleep(ms);
+    }
+
+    public string Text(string id) => Find(id).Name;
+
+    /// <summary>Picks an item of a ComboBox by its position.</summary>
+    public void Choose(string id, int index)
+    {
+        var box = Find(id).AsComboBox();
+        box.Expand();
+        Settle();
+        box.Select(index);
+        Settle();
+        if (box.ExpandCollapseState == ExpandCollapseState.Expanded) box.Collapse();
+        Settle();
+    }
+
+    /// <summary>Saves a picture of the window (and its open flyouts, which draw inside it) as
+    /// screenshots/&lt;name&gt;.png.</summary>
+    public string Shot(string name)
+    {
+        Settle(500);
+        var path = Path.Combine(Shots, name + ".png");
+        Capture.Rectangle(Window.BoundingRectangle).ToFile(path);
+        return path;
+    }
+
+    public static string ShotOf(AutomationElement e, string name)
+    {
+        Settle(500);
+        var path = Path.Combine(Shots, name + ".png");
+        Capture.Rectangle(e.BoundingRectangle).ToFile(path);
+        return path;
+    }
+
+    public Rectangle Rect(string id) => Find(id).BoundingRectangle;
+
+    public void Dispose()
+    {
+        try { Process.Kill(); } catch (Exception) { }
+        Process.Dispose();
+        Automation.Dispose();
+        recorder?.Dispose();
+        try { Directory.Delete(DataDir, true); } catch (Exception) { }
+    }
+}
+
+/// <summary>Records the screen with ffmpeg (gdigrab) while a flow runs, when GAHSHOMAR_VIDEOS is set.</summary>
+public sealed class Recorder : IDisposable
+{
+    readonly Process? ffmpeg;
+
+    public Recorder(string path)
+    {
+        if (Environment.GetEnvironmentVariable("GAHSHOMAR_VIDEOS") is null) return;
+        ffmpeg = System.Diagnostics.Process.Start(new ProcessStartInfo("ffmpeg",
+            $"-hide_banner -loglevel error -y -f gdigrab -framerate 15 -draw_mouse 1 -i desktop -c:v libx264 -preset veryfast -pix_fmt yuv420p -crf 28 \"{path}\"")
+        {
+            RedirectStandardInput = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        });
+        Thread.Sleep(800);
+    }
+
+    public void Dispose()
+    {
+        if (ffmpeg is null) return;
+        Thread.Sleep(600);
+        try
+        {
+            ffmpeg.StandardInput.Write('q');
+            ffmpeg.StandardInput.Flush();
+            if (!ffmpeg.WaitForExit(15000)) ffmpeg.Kill();
+        }
+        catch (Exception) { }
+        ffmpeg.Dispose();
+    }
+}
