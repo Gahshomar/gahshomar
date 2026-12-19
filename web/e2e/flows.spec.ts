@@ -132,6 +132,10 @@ async function walkthrough(page: Page, lang: Lang, kind: 'phone' | 'tablet' | 'd
     await expect(page.locator('#grid .day')).not.toHaveCount(7);
     await tap(page, '#pick .grab');
     await expect(page.locator('#grid .day')).toHaveCount(7);
+    // tapping a pinned date shows its week and stays in the Pinned tab
+    await tap(page, page.locator('#pins tbody tr').first().locator('td.f'));
+    await expect(page.locator('#pinsTab')).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('#grid [data-d="' + (await page.locator('#pins tbody tr').first().getAttribute('data-go')) + '"]')).toBeVisible();
     await page.locator('#pins').evaluate((el) => el.scrollIntoView({ block: 'end' }));
   } else {
     await page.locator('#pins').scrollIntoViewIfNeeded();

@@ -124,8 +124,8 @@ export function App() {
       )}
     />
   );
-  // Choosing a pinned date on a phone shows it on the calendar.
-  const pinsView = <Pins pins={pins} setPins={setPins} itemsOn={itemsOn} select={(iso) => { select(iso); setTab('cal'); }} narrow={narrow} pane={three} />;
+  // Choosing a pinned date selects it and shows its month; on a phone it stays in the Pinned view.
+  const pinsView = <Pins pins={pins} setPins={setPins} itemsOn={itemsOn} select={select} narrow={narrow} pane={three} />;
   const w3 = threeWidths(win, prefs.month, prefs.side3);
   const dayPanel = (
     <DayPanel

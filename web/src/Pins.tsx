@@ -93,12 +93,16 @@ export function Pins({ pins, setPins, itemsOn, select, narrow, pane }: Props) {
         requestAnimationFrame(() => el.querySelector<HTMLElement>(`tr[data-go="${m}"]`)?.focus({ preventScroll: true }));
       }, 170);
     };
+    // a long press on a row picks it up; it opens no menu
+    const menu = (e: Event) => { if ((e.target as Element).closest('tr[data-go]')) e.preventDefault(); };
+    el.addEventListener('contextmenu', menu);
     el.addEventListener('pointerdown', down);
     addEventListener('pointermove', pmove, { passive: false });
     addEventListener('touchmove', tmove, { passive: false });
     addEventListener('pointerup', end);
     addEventListener('pointercancel', end);
     return () => {
+      el.removeEventListener('contextmenu', menu);
       el.removeEventListener('pointerdown', down);
       removeEventListener('pointermove', pmove);
       removeEventListener('touchmove', tmove);

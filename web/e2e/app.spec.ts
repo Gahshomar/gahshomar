@@ -261,6 +261,7 @@ for (const l of LANGS) {
       await page.mouse.up();
       await expect(rows.first()).toHaveAttribute('data-go', '2027-03-21');
       await expect(rows.nth(1)).toContainText(l.lang === 'fa' ? '۹۳ روز پیش‌تر' : '93 days earlier');
+      expect(await page.evaluate(() => String(getSelection())), 'dragging a row selects no text').toBe('');
     });
 
     test('settings change names, week start and what is shown, and are kept', async ({ page }) => {
@@ -612,9 +613,13 @@ for (const l of LANGS) {
     const rows = page.locator('#pins tbody tr');
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(1)).toContainText(l.lang === 'fa' ? '۱ فروردین ۱۴۰۶' : 'March 21, 2027');
-    // choosing a pinned date shows it on the calendar
+    // choosing a pinned date shows its month, and stays in the Pinned view (Amir)
     await rows.nth(1).locator('td.f').click();
-    await expect(page.locator('#calTab')).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('#pinsTab')).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('#grid [data-d="2027-03-21"]')).toHaveClass(/pinned/);
+    // holding a row to drag it selects no text
+    await expect(rows.first()).toHaveCSS('user-select', 'none');
+    await page.locator('#calTab').click();
     await expect(page.locator('#grid .day.sel')).toHaveAttribute('data-d', '2027-03-21');
     // Today in the header goes back to today
     await page.locator('#todayBtn').click();
