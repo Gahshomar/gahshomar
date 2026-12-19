@@ -189,7 +189,8 @@ jobs:
           working-directory: android
           script: |
             adb install -r app/build/outputs/apk/release/app-release.apk
-            adb logcat -c
+            # Clearing the log can fail on old Android; the crash check reads it all anyway.
+            adb logcat -c || true
             adb shell am start -W -n org.gahshomar.gahshomar/org.gahshomar.app.MainActivity
             sleep 10
             adb shell screencap -p /sdcard/oldest.png && adb pull /sdcard/oldest.png ../emulator-oldest.png
