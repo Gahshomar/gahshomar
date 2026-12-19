@@ -1,0 +1,3 @@
+project.manifest = manifest.xml
+base.sourcePath = source;test
+base.excludeAnnotations = defaultFa

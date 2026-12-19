@@ -1,0 +1,38 @@
+name: Connect IQ simulator
+description: >
+  Watch definitions from the devices job's cache, the Connect IQ SDK, the
+  simulator's libraries and a throwaway signing key (/tmp/key.der).
+  Needs SDK_VERSION and SDK_ZIP in the environment.
+runs:
+  using: composite
+  steps:
+    - name: Watch definitions (from the devices job's cache)
+      uses: actions/cache/restore@v4
+      with:
+        path: |
+          ~/.Garmin/ConnectIQ/Devices
+          ~/.Garmin/ConnectIQ/Fonts
+        key: garmin-devices-v1-${{ hashFiles('garmin/manifest.xml') }}-newest
+        restore-keys: garmin-devices-v1-${{ hashFiles('garmin/manifest.xml') }}-
+        fail-on-cache-miss: true
+    - name: Connect IQ SDK cache
+      id: sdk
+      uses: actions/cache@v4
+      with:
+        path: ~/ciq-sdk
+        key: ciq-sdk-${{ env.SDK_VERSION }}
+    - name: Download the SDK (free, no login)
+      if: steps.sdk.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        curl -fsSLo /tmp/sdk.zip "https://developer.garmin.com/downloads/connect-iq/sdks/$SDK_ZIP"
+        unzip -q /tmp/sdk.zip -d ~/ciq-sdk
+    - name: Simulator libraries and recording tools
+      shell: bash
+      run: |
+        sudo apt-get update -q
+        sudo apt-get install -y -q xvfb libwebkit2gtk-4.1-0 libsecret-1-0 libsoup-3.0-0 xdotool imagemagick ffmpeg > /dev/null
+        echo "$HOME/ciq-sdk/bin" >> "$GITHUB_PATH"
+    - name: Throwaway signing key
+      shell: bash
+      run: openssl genrsa 4096 2>/dev/null | openssl pkcs8 -topk8 -inform PEM -outform DER -nocrypt -out /tmp/key.der

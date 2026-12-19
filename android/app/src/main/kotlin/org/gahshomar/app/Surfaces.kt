@@ -52,8 +52,8 @@ object Surfaces {
         syncWatch(ctx)
     }
 
-    /** Sends the events and preferences to a paired watch (Wear OS Data Layer). Without Google
-     *  Play services or a watch this does nothing. */
+    /** Sends the events and preferences to a paired watch: Wear OS (Data Layer) and Garmin
+     *  (Connect IQ). Without the watch or its phone companion this does nothing. */
     fun syncWatch(context: Context) {
         val store = Store.get(context)
         val p = store.prefs
@@ -67,6 +67,7 @@ object Surfaces {
             }.asPutDataRequest().setUrgent()
             Wearable.getDataClient(context).putDataItem(req)
         }
+        GarminSync.send(context)
     }
 
     /** The launcher's "today" shortcut: today's Persian date as its label, the day number on its icon. */
