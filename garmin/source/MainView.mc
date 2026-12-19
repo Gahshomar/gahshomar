@@ -1,0 +1,148 @@
+import Toybox.Graphics;
+import Toybox.Lang;
+import Toybox.WatchUi;
+
+//! The app's two first pages: Today and Coming up. Down from Coming up opens the month.
+class MainView extends WatchUi.View {
+    var page as Number = 0;
+
+    function initialize() {
+        View.initialize();
+    }
+
+    function onUpdate(dc as Dc) as Void {
+        Ui.clear(dc);
+        if (page == 0) {
+            drawToday(dc);
+        } else {
+            drawUpcoming(dc);
+        }
+        Hints.pages(dc, page, 3);
+        Hints.start(dc);
+    }
+
+    function drawToday(dc as Dc) as Void {
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        var today = Cal.today();
+        var p = Cal.toPersian(today);
+        if (p == null) {
+            return;
+        }
+        var hS = Txt.height(dc, Txt.M);
+        var hXL = Txt.height(dc, Txt.XL);
+        var hL = Txt.height(dc, Txt.L);
+        var next = Store.upcoming(today, 1);
+        var total = hS + hXL + hL + (next.size() > 0 ? hS * 3 / 2 : 0);
+        var y = (h - total) / 2;
+        var cx = w / 2;
+        dc.setColor(Ui.DIM, Graphics.COLOR_TRANSPARENT);
+        Txt.draw(dc, cx, y, Txt.M, Words.weekday(today), Graphics.TEXT_JUSTIFY_CENTER);
+        y += hS;
+        dc.setColor(Ui.FG, Graphics.COLOR_TRANSPARENT);
+        Txt.draw(dc, cx, y, Txt.XL, Txt.fit(dc, Txt.XL, Words.date(Cal.PERSIAN, today, false), w - 20), Graphics.TEXT_JUSTIFY_CENTER);
+        y += hXL;
+        dc.setColor(Ui.DIM, Graphics.COLOR_TRANSPARENT);
+        Txt.draw(dc, cx, y, Txt.L, Txt.num(p[0]), Graphics.TEXT_JUSTIFY_CENTER);
+        y += hL + hS / 2;
+        if (next.size() > 0) {
+            var it = next[0];
+            var line = it[1] + (Store.isFa() ? "، " : " · ") + Words.until((it[0] as Number) - today);
+            line = Txt.fit(dc, Txt.M, line, w * 7 / 10);
+            var tw = Txt.width(dc, Txt.M, line);
+            var dot = hS / 5;
+            var startX = cx - (tw + dot * 3) / 2;
+            var fa = Store.isFa();
+            dc.setColor(Ui.kindColor(it[2] as Number), Graphics.COLOR_TRANSPARENT);
+            dc.fillCircle(fa ? startX + tw + dot * 2 : startX + dot, y + hS / 2, dot);
+            dc.setColor(Ui.FG, Graphics.COLOR_TRANSPARENT);
+            Txt.draw(dc, fa ? startX : startX + dot * 3, y, Txt.M, line, Graphics.TEXT_JUSTIFY_LEFT);
+        }
+    }
+
+    function drawUpcoming(dc as Dc) as Void {
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        var today = Cal.today();
+        var fa = Store.isFa();
+        var hS = Txt.height(dc, Txt.S);
+        var hM = Txt.height(dc, Txt.M);
+        var rowH = hM + hS + hS / 2;
+        var top = h / 12;
+        dc.setColor(Ui.DIM, Graphics.COLOR_TRANSPARENT);
+        Txt.draw(dc, w / 2, top, Txt.S, Words.get(:upcoming), Graphics.TEXT_JUSTIFY_CENTER);
+        var y = top + hS + hS / 3;
+        var count = (h - y - h / 10) / rowH;
+        var items = Store.upcoming(today, count);
+        if (items.size() == 0) {
+            dc.setColor(Ui.FG, Graphics.COLOR_TRANSPARENT);
+            Txt.draw(dc, w / 2, h / 2 - hM, Txt.M, Words.get(:nothing), Graphics.TEXT_JUSTIFY_CENTER);
+            dc.setColor(Ui.DIM, Graphics.COLOR_TRANSPARENT);
+            Txt.draw(dc, w / 2, h / 2, Txt.S, Words.get(:syncHint), Graphics.TEXT_JUSTIFY_CENTER);
+            return;
+        }
+        var left = w * 3 / 20;
+        var right = w - left;
+        for (var i = 0; i < items.size(); i++) {
+            var it = items[i];
+            var z = it[0] as Number;
+            var rel = Words.until(z - today);
+            var relW = Txt.width(dc, Txt.M, rel);
+            var dot = hM / 6;
+            var titleMax = right - left - relW - dot * 4;
+            var cy = y + rowH / 2;
+            // Dot at the start side, countdown at the end side.
+            dc.setColor(Ui.kindColor(it[2] as Number), Graphics.COLOR_TRANSPARENT);
+            dc.fillCircle(fa ? right - dot : left + dot, cy, dot);
+            var tx = fa ? right - dot * 3 : left + dot * 3;
+            dc.setColor(Ui.FG, Graphics.COLOR_TRANSPARENT);
+            Txt.draw(dc, tx, cy - (hM + hS) / 2, Txt.M, Txt.fit(dc, Txt.M, it[1] as String, titleMax), Txt.start());
+            dc.setColor(Ui.DIM, Graphics.COLOR_TRANSPARENT);
+            Txt.draw(dc, tx, cy - (hM + hS) / 2 + hM, Txt.S, Words.date(Cal.PERSIAN, z, false), Txt.start());
+            dc.setColor(Ui.FG, Graphics.COLOR_TRANSPARENT);
+            Txt.draw(dc, fa ? left : right, cy - hM / 2, Txt.M, rel, fa ? Graphics.TEXT_JUSTIFY_LEFT : Graphics.TEXT_JUSTIFY_RIGHT);
+            y += rowH;
+            dc.setColor(Ui.FAINT, Graphics.COLOR_TRANSPARENT);
+            dc.setPenWidth(1);
+            dc.drawLine(left, y, right, y);
+        }
+    }
+}
+
+class MainDelegate extends WatchUi.BehaviorDelegate {
+    var view as MainView;
+
+    function initialize(v as MainView) {
+        BehaviorDelegate.initialize();
+        view = v;
+    }
+
+    function onNextPage() as Boolean {
+        if (view.page == 0) {
+            view.page = 1;
+            WatchUi.requestUpdate();
+        } else {
+            MonthView.open(WatchUi.SLIDE_UP);
+        }
+        return true;
+    }
+
+    function onPreviousPage() as Boolean {
+        if (view.page == 1) {
+            view.page = 0;
+            WatchUi.requestUpdate();
+            return true;
+        }
+        return false;
+    }
+
+    function onSelect() as Boolean {
+        MonthView.open(WatchUi.SLIDE_LEFT);
+        return true;
+    }
+
+    function onMenu() as Boolean {
+        Settings.open();
+        return true;
+    }
+}
