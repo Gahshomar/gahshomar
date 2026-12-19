@@ -76,6 +76,7 @@ public struct Strings: Sendable {
     public let yourEvents: String, downloadBackup: String, restore: String, backupNote: String
     public let restored: @Sendable (String) -> String
     public let notBackup: String, help: String, tourAgain: String
+    public let garmin: String, chooseGarmin: String, garminNote: String
     public let tourNext: String, tourDone: String, tourSkip: String
     public let tour: [TourStep: TourText]
     public let saved: String, deleted: String
@@ -129,6 +130,8 @@ extension Strings {
         backupNote: "Events stay on this device only. Download a backup to move them to another device.",
         restored: { "\($0) events added" },
         notBackup: "That file is not a Gahshomar backup.", help: "Help", tourAgain: "Show the tour again",
+        garmin: "Garmin watch", chooseGarmin: "Choose Garmin watches…",
+        garminNote: "Gahshomar on your Garmin watch gets your events and settings from this iPhone. The Garmin Connect app asks which watches to use.",
         tourNext: "Next", tourDone: "Done", tourSkip: "Skip the tour",
         tour: [
             .calendar: TourText(title: "Persian or Gregorian", body: "Show the month in the Persian or the Gregorian calendar."),
@@ -192,6 +195,8 @@ extension Strings {
         backupNote: "رویدادها فقط در همین دستگاه می‌مانند. برای بردن به دستگاه دیگر، پشتیبان بگیرید.",
         restored: { "\($0) رویداد افزوده شد" },
         notBackup: "این فایل پشتیبان گاه‌شمار نیست.", help: "راهنما", tourAgain: "دیدن دوبارهٔ راهنما",
+        garmin: "ساعت گارمین", chooseGarmin: "انتخاب ساعت‌های گارمین…",
+        garminNote: "گاه‌شمار روی ساعت گارمین، رویدادها و تنظیمات را از همین آیفون می‌گیرد. برنامهٔ Garmin Connect می‌پرسد کدام ساعت‌ها.",
         tourNext: "بعدی", tourDone: "تمام", tourSkip: "رد کردن راهنما",
         tour: [
             .calendar: TourText(title: "شمسی یا میلادی", body: "ماه را به تقویم شمسی یا میلادی ببینید."),

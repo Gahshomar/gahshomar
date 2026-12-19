@@ -1,0 +1,60 @@
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<!-- Generated from linux/cli/src/service.rs (gdbus introspect); CI checks it is current. Every method returns JSON: see linux/common/src/view.rs. -->
+<node name="/org/gahshomar/Gahshomar/Service">
+  <interface name="org.gahshomar.Gahshomar.Service1">
+    <!--
+     Today: {iso, persian, gregorian, text (the panel label), weekday, long, other}.
+     -->
+    <method name="Today">
+      <arg name="lang" type="s" direction="in"/>
+      <arg type="s" direction="out"/>
+    </method>
+    <!--
+     A month of `calendar` ("persian" or "gregorian"), laid out in weeks.
+     -->
+    <method name="MonthGrid">
+      <arg name="calendar" type="s" direction="in"/>
+      <arg name="year" type="i" direction="in"/>
+      <arg name="month" type="y" direction="in"/>
+      <arg name="lang" type="s" direction="in"/>
+      <arg type="s" direction="out"/>
+    </method>
+    <!--
+     One day (YYYY-MM-DD), its dates and items, in `calendar`'s wording.
+     -->
+    <method name="Day">
+      <arg name="iso" type="s" direction="in"/>
+      <arg name="calendar" type="s" direction="in"/>
+      <arg name="lang" type="s" direction="in"/>
+      <arg type="s" direction="out"/>
+    </method>
+    <!--
+     What comes from today within `days` days (at most 366), each item once.
+     -->
+    <method name="ComingUp">
+      <arg name="days" type="u" direction="in"/>
+      <arg name="lang" type="s" direction="in"/>
+      <arg type="s" direction="out"/>
+    </method>
+    <!--
+     Opens the app, on a day when `iso` is a date.
+     -->
+    <method name="OpenApp">
+      <arg name="iso" type="s" direction="in"/>
+    </method>
+    <signal name="DayChanged">
+      <arg name="iso" type="s"/>
+    </signal>
+    <signal name="EventsChanged">
+    </signal>
+    <!--
+     The saved language ("fa" or "en").
+     -->
+    <property name="Lang" type="s" access="read"/>
+    <!--
+     Today's date, ISO.
+     -->
+    <property name="TodayIso" type="s" access="read"/>
+  </interface>
+</node>

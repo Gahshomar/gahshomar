@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Gahshomar tray icon
+Name[fa]=نماد سینی گاه‌شمار
+Comment=Today's Persian date in the system tray
+Comment[fa]=تاریخ امروز در سینی سیستم
+Exec=gahshomar tray
+Icon=org.gahshomar.Gahshomar
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+OnlyShowIn=XFCE;LXQt;X-Cinnamon;MATE;Budgie;

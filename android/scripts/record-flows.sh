@@ -89,8 +89,8 @@ record() {
 # size <name> <wm size> <density> <screenrecord size>: the same emulator as a phone or a tablet.
 if [ "$kind" != wear ]; then
   adb shell settings put system accelerometer_rotation 0
-  adb install -r app/build/outputs/apk/debug/app-debug.apk > /dev/null
-  adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk > /dev/null
+  adb install -r app/build/outputs/apk/play/debug/app-play-debug.apk > /dev/null
+  adb install -r app/build/outputs/apk/androidTest/play/debug/app-play-debug-androidTest.apk > /dev/null
   # Open the app once first: on a just-booted emulator its first start can take over 30 s
   # (Play services is still settling) and Android kills it mid-test as "failed to complete startup".
   timeout 90 adb shell am start -W -n $pkg/org.gahshomar.app.MainActivity > /dev/null 2>&1 || true
@@ -99,7 +99,7 @@ if [ "$kind" != wear ]; then
   status=0
   case $kind in
     phone) wins=("phone 1080x2400 420 540x1200") ;;
-    tablet) wins=("tablet-portrait 1600x2560 320 800x1280" "tablet-landscape 2560x1600 320 1280x800") ;;
+    tablet) wins=("tablet-portrait 1600x2560 320 800x1280" "tablet-landscape 2560x1600 320 1280x800" "tablet-wide 3200x2000 320 1600x1000") ;;
     *) wins=() ;;
   esac
   for win in "${wins[@]}"; do
@@ -120,6 +120,12 @@ if [ "$kind" != wear ]; then
 else
   adb install -r wear/build/outputs/apk/debug/wear-debug.apk > /dev/null
   adb install -r wear/build/outputs/apk/androidTest/debug/wear-debug-androidTest.apk > /dev/null
+  # The watch shows a full-screen charging card when the emulator's charger state changes, and
+  # that once covered the app mid-recording ("No compose hierarchies"): run on battery, with a
+  # long screen timeout so it stays awake without the charger.
+  adb shell dumpsys battery unplug
+  adb shell dumpsys battery set level 100
+  adb shell settings put system screen_off_timeout 600000
   # A fresh watch spends its first minutes on "Starting…" (its own set-up), and the app opened
   # then is sent back to the watch face: wait until the app is really in front, then a bit more.
   for i in $(seq 1 40); do

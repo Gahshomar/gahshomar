@@ -1,6 +1,8 @@
 # Android: phone/tablet app (android/app), Wear OS app (android/wear), both on the Rust core
 # through UniFFI (ffi/). Builds signed APKs, runs unit and Robolectric screenshot tests, an
 # emulator smoke test, and on master (or an android-v* tag) publishes the APKs as a GitHub pre-release.
+# Store flavours of the phone app: play (Google Play, GitHub; watch sync) and foss (F-Droid, only
+# free software). An android-v* tag also uploads to Google Play's closed test (job play).
 name: Android
 
 on:
@@ -21,17 +23,28 @@ concurrency:
 
 env:
   NDK: 29.0.14206865
+  # Release builds pin Rust so F-Droid can rebuild them byte for byte (job reproducible).
+  # Keep in step with android/fdroid/org.gahshomar.gahshomar.yml.
+  RUST: 1.97.0
 
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      # The release key (Play upload key and GitHub/F-Droid signing key). Without these secrets
+      # release builds are signed with the committed test key.
+      KEYSTORE_BASE64: ${{ github.event_name == 'push' && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: ${{ env.RUST }}
           targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
       - uses: Swatinem/rust-cache@v2
         with:
@@ -46,22 +59,62 @@ jobs:
           cache-read-only: ${{ github.ref != 'refs/heads/master' }}
       - name: Version
         run: |
-          code=$((1000 + GITHUB_RUN_NUMBER))
-          name="6.0.0-dev.$GITHUB_RUN_NUMBER"
-          case "$GITHUB_REF" in refs/tags/android-v*) name="${GITHUB_REF#refs/tags/android-v}";; esac
-          echo "VERSION_ARGS=-PversionCode=$code -PversionName=$name" >> "$GITHUB_ENV"
+          name=$(sed -n 's/^versionName=//p' android/version.properties)
+          case "$GITHUB_REF" in
+            # A release: android/version.properties gives the version; the tag must match it.
+            refs/tags/android-v*)
+              [ "${GITHUB_REF#refs/tags/android-v}" = "$name" ] || { echo "::error::Tag $GITHUB_REF_NAME, but android/version.properties says $name"; exit 1; }
+              echo "VERSION_ARGS=" >> "$GITHUB_ENV" ;;
+            *) echo "VERSION_ARGS=-PversionCode=$((1000 + GITHUB_RUN_NUMBER)) -PversionName=$name-dev.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV" ;;
+          esac
+      - name: Release key
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            # A release must never go out with the public test key.
+            case "$GITHUB_REF" in refs/tags/android-v*) echo "::error::No ANDROID_KEYSTORE_BASE64 secret: a release can't be signed."; exit 1;; esac
+            echo "No release key secret here: release builds use the test key."; exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "ANDROID_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
       - name: Unit and screenshot tests
         working-directory: android
-        run: ./gradlew --console=plain $VERSION_ARGS -PrustAbis=x86_64 :app:recordRoborazziDebug :wear:recordRoborazziDebug
-      - name: Release APKs (all ABIs)
+        run: ./gradlew --console=plain $VERSION_ARGS -PrustAbis=x86_64 :app:recordRoborazziPlayDebug :wear:recordRoborazziDebug
+      - name: Release APKs and bundles (all ABIs)
         working-directory: android
         run: |
-          ./gradlew --console=plain $VERSION_ARGS :app:assembleRelease :wear:assembleRelease
-          mkdir -p ../out
-          cp app/build/outputs/apk/release/app-release.apk ../out/gahshomar-android.apk
+          ./gradlew --console=plain $VERSION_ARGS :app:assemblePlayRelease :app:assembleFossRelease :app:bundlePlayRelease :wear:assembleRelease :wear:bundleRelease
+          mkdir -p ../out ../bundles
+          cp app/build/outputs/apk/play/release/app-play-release.apk ../out/gahshomar-android.apk
+          cp app/build/outputs/apk/foss/release/app-foss-release.apk ../out/gahshomar-android-foss.apk
           cp wear/build/outputs/apk/release/wear-release.apk ../out/gahshomar-wear-os.apk
+          cp app/build/outputs/bundle/playRelease/app-play-release.aab ../bundles/gahshomar-android.aab
+          cp wear/build/outputs/bundle/release/wear-release.aab ../bundles/gahshomar-wear-os.aab
+          # F-Droid pins this certificate (AllowedAPKSigningKeys).
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs ../out/gahshomar-android-foss.apk | grep SHA-256
+      - name: The F-Droid build depends on no Google Play services or Garmin code
+        working-directory: android
+        run: |
+          ./gradlew -q --console=plain :app:dependencies --configuration fossReleaseRuntimeClasspath > foss-deps.txt
+          if grep -E 'com\.google\.android\.gms|com\.google\.firebase|com\.garmin' foss-deps.txt; then exit 1; fi
+          grep -q 'play-services-wearable' <(./gradlew -q --console=plain :app:dependencies --configuration playReleaseRuntimeClasspath)
+      - name: No internet permission (gahshomar.org/privacy says so; source site/privacy)
+        run: |
+          for apk in out/*.apk; do
+            if "$ANDROID_HOME/build-tools/37.0.0/aapt2" dump permissions "$apk" | grep -q 'android.permission.INTERNET'; then
+              echo "::error::$apk asks for INTERNET: update site/privacy/index.html too"; exit 1
+            fi
+          done
       - uses: actions/upload-artifact@v4
         with: { name: apks, path: out/ }
+      - uses: actions/upload-artifact@v4
+        with: { name: bundles, path: bundles/ }
+      # The store listing's screenshots (fastlane layout), taken with the screenshot tests above.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: store-shots
+          path: |
+            android/app/build/store-shots/
+            android/wear/build/store-shots/
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -104,7 +157,7 @@ jobs:
           cache-read-only: ${{ github.ref != 'refs/heads/master' }}
       - name: Build test APKs
         working-directory: android
-        run: ./gradlew --console=plain -PrustAbis=x86_64 :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease :wear:assembleRelease
+        run: ./gradlew --console=plain -PrustAbis=x86_64 :app:assemblePlayDebug :app:assemblePlayDebugAndroidTest :app:assemblePlayRelease :wear:assembleRelease
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           # AppFunctions came in Android 16, but its `cmd app_function` shell (used below to
@@ -119,8 +172,8 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           working-directory: android
           script: |
-            ./gradlew --console=plain -PrustAbis=x86_64 :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=org.gahshomar.app.SmokeTest
-            adb install -r app/build/outputs/apk/release/app-release.apk
+            ./gradlew --console=plain -PrustAbis=x86_64 :app:connectedPlayDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=org.gahshomar.app.SmokeTest
+            adb install -r app/build/outputs/apk/play/release/app-play-release.apk
             adb logcat -c
             adb shell am start -W -n org.gahshomar.gahshomar/org.gahshomar.app.MainActivity
             sleep 8
@@ -156,7 +209,8 @@ jobs:
             android/app/build/reports/androidTests/
 
   # The oldest Android the phone app supports (minSdk 26): it must start without crashing.
-  # (It once crashed at start below Android 13: UniFFI used an API 33 method.)
+  # (It once crashed at start below Android 13: UniFFI used an API 33 method.) This runs the
+  # F-Droid build (the emulator job above runs the Play build).
   oldest:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -183,7 +237,7 @@ jobs:
           cache-read-only: true
       - name: Build the release APK
         working-directory: android
-        run: ./gradlew --console=plain -PrustAbis=x86_64 :app:assembleRelease
+        run: ./gradlew --console=plain -PrustAbis=x86_64 :app:assembleFossRelease
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 26
@@ -193,7 +247,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           working-directory: android
           script: |
-            adb install -r app/build/outputs/apk/release/app-release.apk
+            adb install -r app/build/outputs/apk/foss/release/app-foss-release.apk
             # Clearing the log can fail on old Android; the crash check reads it all anyway.
             adb logcat -c || true
             # -W waits forever when the app dies at start on old Android: bound it.
@@ -220,10 +274,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: phone, api: 36, image: "37.0", target: google_apis, profile: pixel_7, module: app }
-          - { kind: tablet, api: 36, image: "37.0", target: google_apis, profile: pixel_7, module: app }
-          - { kind: widgets, api: 36, image: "37.0", target: google_apis, profile: pixel_7, module: app }
-          - { kind: wear, api: 34, image: "34", target: android-wear, profile: wearos_large_round, module: wear }
+          - { kind: phone, variant: PlayDebug, api: 36, image: "37.0", target: google_apis, profile: pixel_7, module: app }
+          - { kind: tablet, variant: PlayDebug, api: 36, image: "37.0", target: google_apis, profile: pixel_7, module: app }
+          - { kind: widgets, variant: PlayDebug, api: 36, image: "37.0", target: google_apis, profile: pixel_7, module: app }
+          - { kind: wear, variant: Debug, api: 34, image: "34", target: android-wear, profile: wearos_large_round, module: wear }
     steps:
       - uses: actions/checkout@v4
       - name: KVM
@@ -249,7 +303,7 @@ jobs:
         run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
       - name: Build debug and test APKs
         working-directory: android
-        run: ./gradlew --console=plain -PrustAbis=x86_64 :${{ matrix.module }}:assembleDebug :${{ matrix.module }}:assembleDebugAndroidTest
+        run: ./gradlew --console=plain -PrustAbis=x86_64 :${{ matrix.module }}:assemble${{ matrix.variant }} :${{ matrix.module }}:assemble${{ matrix.variant }}AndroidTest
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}
@@ -293,6 +347,93 @@ jobs:
           prerelease: true
           files: out/*.apk
           body: |
-            Test build for sideloading. Install `gahshomar-android.apk` on a phone or tablet and
-            `gahshomar-wear-os.apk` on a Wear OS watch (for example with `adb install`).
-            Both are signed with the project's public test key, not a store key.
+            Install `gahshomar-android.apk` on a phone or tablet and `gahshomar-wear-os.apk` on a
+            Wear OS watch (for example with `adb install`). `gahshomar-android-foss.apk` is the
+            F-Droid build (no watch sync), the file F-Droid checks its own build against.
+            Signed with the release key, or with the project's public test key while that
+            key's secret is not set.
+
+  # F-Droid rebuilds the app from source and ships our signed APK only if its build is the same,
+  # byte for byte (AllowedAPKSigningKeys in android/fdroid/). Build the F-Droid flavour twice, in
+  # two folders and without Gradle's build cache, and compare.
+  reproducible:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: one }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST }}
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - uses: taiki-e/install-action@v2
+        with: { tool: cargo-ndk@4.1.2 }
+      - name: Android SDK parts
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" "ndk;$NDK" > /dev/null
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+      - name: Build twice
+        run: |
+          cp -a one "$RUNNER_TEMP/two"
+          for dir in one "$RUNNER_TEMP/two"; do
+            (cd "$dir/android" && ./gradlew --console=plain --no-build-cache --no-configuration-cache :app:assembleFossRelease)
+          done
+          mkdir -p repro
+          cp one/android/app/build/outputs/apk/foss/release/app-foss-release.apk repro/one.apk
+          cp "$RUNNER_TEMP/two/android/app/build/outputs/apk/foss/release/app-foss-release.apk" repro/two.apk
+      - name: Same bytes
+        run: |
+          cd repro
+          sha256sum one.apk two.apk
+          cmp -s one.apk two.apk && exit 0
+          mkdir a b && (cd a && unzip -q ../one.apk) && (cd b && unzip -q ../two.apk)
+          echo "::error::The two builds differ in:"
+          diff -rq a b || true
+          exit 1
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: reproducible, path: repro/*.apk }
+
+  # An android-v* tag goes to Google Play's closed test: phone and tablet bundle, Wear OS bundle,
+  # store listing (fastlane/metadata/android, screenshots from the build job). Needs the secret
+  # PLAY_SERVICE_ACCOUNT_JSON; the app's first upload is made by hand in Play Console.
+  play:
+    if: startsWith(github.ref, 'refs/tags/android-v')
+    needs: [build, emulator, oldest, reproducible]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+    steps:
+      - name: Play access
+        run: |
+          if [ -z "$PLAY_JSON" ]; then echo "::warning::No PLAY_SERVICE_ACCOUNT_JSON secret: nothing uploaded to Google Play."; fi
+      - uses: actions/checkout@v4
+        if: env.PLAY_JSON != ''
+      - uses: actions/download-artifact@v4
+        if: env.PLAY_JSON != ''
+        with: { name: bundles, path: bundles }
+      - uses: actions/download-artifact@v4
+        if: env.PLAY_JSON != ''
+        with: { name: store-shots, path: store-shots }
+      - uses: ruby/setup-ruby@v1
+        if: env.PLAY_JSON != ''
+        with: { ruby-version: '3.4' }
+      - name: Upload
+        if: env.PLAY_JSON != ''
+        run: |
+          gem install fastlane --no-document -v '~> 2.230' > /dev/null
+          # The screenshots join the texts and art committed in fastlane/metadata/android.
+          cp -r store-shots/app/build/store-shots/. fastlane/metadata/android/
+          cp -r store-shots/wear/build/store-shots/. fastlane/metadata/android/
+          find fastlane/metadata/android -name '*.png' | sort
+          up() {
+            # A Play app that was never published takes only draft releases; publish one by hand first.
+            fastlane supply --package_name org.gahshomar.gahshomar --json_key_data "$PLAY_JSON" "$@" --release_status completed \
+              || fastlane supply --package_name org.gahshomar.gahshomar --json_key_data "$PLAY_JSON" "$@" --release_status draft
+          }
+          up --aab bundles/gahshomar-android.aab --track alpha --metadata_path fastlane/metadata/android --sync_image_upload true
+          up --aab bundles/gahshomar-wear-os.aab --track wear:alpha --skip_upload_metadata true --skip_upload_images true --skip_upload_screenshots true --skip_upload_changelogs true

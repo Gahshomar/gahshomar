@@ -51,9 +51,10 @@ import org.gahshomar.shared.other
  * The pinned dates in the user's order, each in both calendars with its events and the days
  * from the row above. Drag a row's handle, or press and hold the row, to move it.
  * `table` adds an Events column (big screens); phones put the events under the dates.
+ * `split` (three panes) gives each calendar's date its own column.
  */
 @Composable
-fun PinnedList(s: AppState, table: Boolean, modifier: Modifier = Modifier) {
+fun PinnedList(s: AppState, table: Boolean, modifier: Modifier = Modifier, split: Boolean = false) {
     val f = s.fmt
     val pins = s.pins
     if (pins.isEmpty()) {
@@ -72,7 +73,7 @@ fun PinnedList(s: AppState, table: Boolean, modifier: Modifier = Modifier) {
     }
     fun drop() { if (dragging >= 0) { dragging = -1; offset = 0f; s.setPinOrder(order) } }
     Column(modifier.testTag("pins")) {
-        if (table) PinHeader(s)
+        if (table) PinHeader(s, split)
         val shown = if (dragging >= 0) pinRows(order) else rows
         shown.forEachIndexed { i, r ->
             val lifted = i == dragging
@@ -117,11 +118,11 @@ fun PinnedList(s: AppState, table: Boolean, modifier: Modifier = Modifier) {
                     Box(Modifier.size(48.dp).then(dragMod), contentAlignment = Alignment.Center) {
                         Icon(Icons.Filled.DragIndicator, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Column(Modifier.weight(if (table) 1.3f else 1f)) {
+                    Column(Modifier.weight(if (split) 1.2f else if (table) 1.3f else 1f)) {
                         // Both dates always show in full: the point of pinning is to see them side by side.
                         Text(f.long(r.date, s.cal), style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            f.wday(r.date) + " · " + f.long(r.date, s.cal.other()),
+                            if (split) f.wday(r.date) else f.wday(r.date) + f.sep + f.long(r.date, s.cal.other()),
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         if (!table) {
@@ -138,8 +139,9 @@ fun PinnedList(s: AppState, table: Boolean, modifier: Modifier = Modifier) {
                             }
                         }
                     }
+                    if (split) Text(f.long(r.date, s.cal.other()), Modifier.weight(1f).padding(end = 8.dp), style = MaterialTheme.typography.bodyLarge)
                     if (table) {
-                        Column(Modifier.weight(1f)) {
+                        Column(Modifier.weight(if (split) 1.2f else 1f)) {
                             items.take(2).forEach { it ->
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Box(Modifier.size(8.dp).background(dotColor(it.kind), CircleShape))
@@ -164,15 +166,20 @@ fun PinnedList(s: AppState, table: Boolean, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun PinHeader(s: AppState) {
+private fun PinHeader(s: AppState, split: Boolean) {
     val f = s.fmt
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Spacer(Modifier.width(48.dp))
         val st = MaterialTheme.typography.labelMedium
         val c = MaterialTheme.colorScheme.onSurfaceVariant
         // The date column holds both calendars' dates, so its header names both.
-        Text(f.calName(s.cal) + " · " + f.calName(s.cal.other()), Modifier.weight(1.3f), style = st, color = c)
-        Text(f.t.events, Modifier.weight(1f), style = st, color = c)
+        if (split) {
+            Text(f.calName(s.cal), Modifier.weight(1.2f), style = st, color = c)
+            Text(f.calName(s.cal.other()), Modifier.weight(1f), style = st, color = c)
+        } else {
+            Text(f.calName(s.cal) + " / " + f.calName(s.cal.other()), Modifier.weight(1.3f), style = st, color = c)
+        }
+        Text(f.t.events, Modifier.weight(if (split) 1.2f else 1f), style = st, color = c)
         Text(f.t.fromPrevious, Modifier.weight(0.8f).padding(horizontal = 8.dp), style = st, color = c, textAlign = androidx.compose.ui.text.style.TextAlign.End)
         Spacer(Modifier.width(48.dp))
     }
