@@ -1,2 +1,3 @@
 shots-manifest.xml
-shots.jungle
+*.jungle
+!monkey.jungle

@@ -23,7 +23,22 @@ module Store {
             return own;
         }
         var phone = _get("lang");
-        return (phone instanceof String && phone.equals("fa")) ? "fa" : "en";
+        if (phone instanceof String && (phone.equals("fa") || phone.equals("en"))) {
+            return phone;
+        }
+        return defaultLang();
+    }
+
+    //! Before the phone app has said: English. The Persian screenshot build
+    //! (tools/ci-shots.sh) swaps this for "fa".
+    (:defaultEn)
+    function defaultLang() as String {
+        return "en";
+    }
+
+    (:defaultFa)
+    function defaultLang() as String {
+        return "fa";
     }
 
     function isFa() as Boolean {

@@ -1,5 +1,6 @@
 project.manifest = manifest.xml
 base.sourcePath = source;test
+base.excludeAnnotations = defaultFa
 # Instinct 3 Solar has 32 KB for glances, too little for the Persian glance:
 # it gets the watch's standard glance (app name), the app itself is the same.
-instinct3solar45mm.excludeAnnotations = withGlance
+instinct3solar45mm.excludeAnnotations = defaultFa;withGlance
