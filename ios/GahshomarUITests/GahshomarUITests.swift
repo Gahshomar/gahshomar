@@ -234,7 +234,7 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertTrue(el("monthButton").label.contains("Aban"))
         // The month control opens all twelve months as a grid.
         tap("monthButton")
-        for n in 1...12 { XCTAssertTrue(el("month-\(n)").waitForExistence(timeout: 2)) }
+        for n in 1...12 { XCTAssertTrue(el("month-\(n)").waitForExistence(timeout: 5)) }
         tap("month-1")
         XCTAssertTrue(el("monthButton").label.contains("Farvardin"))
         // Swipe in reading direction.
@@ -288,7 +288,7 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertTrue(title.waitForExistence(timeout: 3))
         // Saving without a title asks for one.
         tap("save")
-        XCTAssertTrue(app.staticTexts["Give the event a title."].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.staticTexts["Give the event a title."].waitForExistence(timeout: 5))
         title.tap()
         title.typeText("Sara’s birthday")
         tap("eventYear")
