@@ -77,6 +77,12 @@ check "Today goes back" "$X._m === 12 && $X._y === 2026"
 shot en-gregorian
 ev "$X._nextBtn.emit('clicked', 1); 'ok'" >/dev/null
 check "next month" "$X._m === 1 && $X._y === 2027"
+ev "$X._yearBtn.emit('clicked', 1); for (let i = 0; i < 20; i++) $X._nextBtn.emit('clicked', 1); 'ok'" >/dev/null
+check "years past the tables cannot be picked" "$X._grid.get_children().every(b => !b.reactive)"
+ev "$X._grid.get_children()[0].emit('clicked', 1); 'ok'" >/dev/null
+check "picking one changes nothing" "$X._y === 2027 && $X._mode === 'years'"
+ev "$X._yearBtn.emit('clicked', 1); 'ok'" >/dev/null
+check "back to the month" "$X._mode === 'days' && $X._grid.get_n_children() > 30"
 ev "$X.menu.close(); 'ok'" >/dev/null
 
 # Persian, through the app's settings file.

@@ -261,7 +261,7 @@ class GahshomarIndicator extends PanelMenu.Button {
         };
         add(this._s('openApp'), () => this._openApp());
         add(this._s('newEvent'), () => this._appAction('new-event'));
-        add(this._s('settings'), () => this._appAction('preferences'));
+        add(this._s('settings'), () => this._appAction('settings'));
 
         // Right to left in Persian.
         this._dir = rtl ? Clutter.TextDirection.RTL : Clutter.TextDirection.LTR;
@@ -390,19 +390,22 @@ class GahshomarIndicator extends PanelMenu.Button {
                 const isMonths = this._mode === 'months';
                 const text = isMonths ? C.monthName(this._cal, m, lang, names) : C.digits(y, lang);
                 const on = isMonths ? m === this._m : y === this._y;
+                // The month this cell would show; years past the tables cannot be picked.
+                const [ny, nm] = isMonths ? [this._y, m] : [y, this._m];
+                const ok = C.inRange(C.fromYmd(this._cal, ny, nm, 1));
                 const b = this._button(text, `gahshomar-cell${on ? ' gahshomar-on' : ''}`, () => {
-                    if (isMonths)
-                        this._m = m;
-                    else
-                        this._y = y;
-                    const len = C.monthLength(this._cal, this._y, this._m);
-                    if (!C.inRange(C.fromYmd(this._cal, this._y, this._m, 1)))
+                    if (!ok)
                         return;
-                    this._m = Math.min(this._m, 12);
-                    this._sel = C.fromYmd(this._cal, this._y, this._m, Math.min(C.ymd(this._sel, this._cal).d, len));
+                    this._y = ny;
+                    this._m = nm;
+                    const len = C.monthLength(this._cal, ny, nm);
+                    this._sel = C.fromYmd(this._cal, ny, nm, Math.min(C.ymd(this._sel, this._cal).d, len));
                     this._mode = 'days';
                     this._refresh();
                 });
+                b.reactive = ok;
+                if (!ok)
+                    b.opacity = 90;
                 grid.attach(b, rtl ? 2 - i % 3 : i % 3, Math.floor(i / 3), 1, 1);
             }
             this._renderComing();
@@ -492,14 +495,9 @@ class GahshomarIndicator extends PanelMenu.Button {
     }
 
     _appAction(name) {
-        Gio.DBus.session.call(APP_ID, `/${APP_ID.replaceAll('.', '/')}`, 'org.freedesktop.Application', 'ActivateAction',
-            new GLib.Variant('(sava{sv})', [name, [], {}]), null, Gio.DBusCallFlags.NONE, 5000, null, (conn, res) => {
-                try {
-                    conn.call_finish(res);
-                } catch (e) {
-                    this._app?.activate();
-                }
-            });
+        // The launcher's actions (gahshomar open --new / --settings): they start
+        // the app when it is closed and reach the open window when it is not.
+        this._app?.launch_action(name, global.get_current_time(), -1);
     }
 });
 

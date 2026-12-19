@@ -97,7 +97,15 @@ enum Cmd {
         output: Option<std::path::PathBuf>,
     },
     /// Open the app (on a day, YYYY-MM-DD): the Plasma app on KDE, the GTK app elsewhere
-    Open { date: Option<String> },
+    Open {
+        date: Option<String>,
+        /// Open the new yearly event dialog
+        #[arg(long)]
+        new: bool,
+        /// Open the settings
+        #[arg(long)]
+        settings: bool,
+    },
     /// Run the D-Bus service (started on demand by D-Bus; not for direct use)
     Service,
     /// Show today's date in the system tray (KDE, Waybar, Xfce, LXQt, Cinnamon...)
@@ -124,7 +132,10 @@ fn main() {
     let code = match cli.cmd.unwrap_or(Cmd::Today) {
         Cmd::Service => service::run(),
         Cmd::Tray => tray::run(),
-        Cmd::Open { date } => open(date.as_deref()),
+        Cmd::Open { date, new, settings } => {
+            let flags = [new.then_some("--new"), settings.then_some("--settings")];
+            open(date.as_deref(), &flags.into_iter().flatten().collect::<Vec<_>>())
+        }
         cmd => {
             let store = Store::new();
             let today = clock::today();
@@ -275,7 +286,7 @@ fn ui_binary() -> &'static str {
     }
 }
 
-fn open(date: Option<&str>) -> i32 {
+fn open(date: Option<&str>, flags: &[&str]) -> i32 {
     let bin = ui_binary();
     // Look next to this program first (Flatpak, AUR, a build folder), then on PATH.
     let local = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join(bin))).filter(|p| p.exists());
@@ -286,6 +297,7 @@ fn open(date: Option<&str>) -> i32 {
         if let Some(d) = date {
             c.arg(d);
         }
+        c.args(flags);
         match c.spawn() {
             Ok(_) => return 0,
             Err(_) => tried.push(cand),
