@@ -101,6 +101,8 @@ jobs:
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           working-directory: android
+          # The AVD's own hardware settings, for when a profile (the foldable) misbehaves.
+          pre-emulator-launch-script: grep -E 'hw\.(lcd|sensor\.hinge|displayRegion|sensor\.posture)' ~/.android/avd/test.avd/config.ini || true
           script: bash scripts/record-flows.sh ${{ matrix.kind }} ../videos "${{ matrix.postures }}"
       - name: Contact sheets
         if: always()

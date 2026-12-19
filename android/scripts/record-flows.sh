@@ -90,7 +90,10 @@ if [ "$kind" != wear ]; then
     fold_to() {
       local id
       id=$(adb shell cmd device_state print-states | tr -d '\r' | grep "name='$1'" | grep -o 'identifier=[0-9]*' | head -1 | cut -d= -f2)
-      if [ -n "$id" ]; then adb shell cmd device_state state "$id"; else echo "no device state $1:"; adb shell cmd device_state print-states || true; fi
+      # Turn the hinge too: the emulator folds its screen from the hinge angle.
+      case $1 in CLOSED) adb emu sensor set hinge-angle0 0 || true ;; OPENED) adb emu sensor set hinge-angle0 180 || true ;; esac
+      sleep 2
+      if [ -n "$id" ]; then adb shell cmd device_state state "$id"; adb shell cmd device_state print-state || true; else echo "no device state $1:"; adb shell cmd device_state print-states || true; fi
     }
     for posture in ${3:-portrait}; do
       case $posture in
@@ -104,6 +107,7 @@ if [ "$kind" != wear ]; then
       # refuse sizes past 1920 pixels.
       size=$(adb shell dumpsys window displays | tr -d '\r' | grep -o 'cur=[0-9]*x[0-9]*' | head -1 | cut -d= -f2)
       echo "$posture: screen $size"
+      adb shell wm size || true
       rec=$(( ${size%x*} / 4 * 2 ))x$(( ${size#*x} / 4 * 2 ))
       for pass in fa en fa-large; do
         [ "$pass" = fa-large ] && adb shell settings put system font_scale 1.3
