@@ -20,20 +20,23 @@ class DateGlance extends WatchUi.GlanceView {
         // lines are right-aligned within the width of the longer one.
         var maxW = w * 3 / 4;
         var title = Txt.fit(dc, Txt.S, Words.get(:app), maxW);
-        var date = Txt.fit(dc, Txt.M, Words.date(Cal.PERSIAN, Cal.today(), true), maxW);
+        // The date drops to the small size before it is ever cut short.
+        var date = Words.date(Cal.PERSIAN, Cal.today(), true);
+        var f = Txt.width(dc, Txt.M, date) <= maxW ? Txt.M : Txt.S;
+        date = Txt.fit(dc, f, date, maxW);
         var textX = 2;
         if (Store.isFa()) {
-            var bw = Txt.width(dc, Txt.M, date);
+            var bw = Txt.width(dc, f, date);
             var tw = Txt.width(dc, Txt.S, title);
             textX = 2 + (bw > tw ? bw : tw);
         }
         var just = Txt.start() | Graphics.TEXT_JUSTIFY_VCENTER;
         var hS = Txt.height(dc, Txt.S);
-        var hM = Txt.height(dc, Txt.M);
+        var hM = Txt.height(dc, f);
         var y = h / 2 - (hS + hM) / 2;
         dc.setColor(Ui.DIM, Graphics.COLOR_TRANSPARENT);
         Txt.draw(dc, textX, y + hS / 2, Txt.S, title, just);
         dc.setColor(Ui.FG, Graphics.COLOR_TRANSPARENT);
-        Txt.draw(dc, textX, y + hS + hM / 2, Txt.M, date, just);
+        Txt.draw(dc, textX, y + hS + hM / 2, f, date, just);
     }
 }
