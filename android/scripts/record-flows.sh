@@ -62,6 +62,11 @@ if [ "$kind" != wear ]; then
   adb shell settings put system accelerometer_rotation 0
   adb install -r app/build/outputs/apk/debug/app-debug.apk > /dev/null
   adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk > /dev/null
+  # Open the app once first: on a just-booted emulator its first start can take over 30 s
+  # (Play services is still settling) and Android kills it mid-test as "failed to complete startup".
+  timeout 90 adb shell am start -W -n $pkg/org.gahshomar.app.MainActivity > /dev/null 2>&1 || true
+  sleep 15
+  adb shell am force-stop $pkg
   status=0
   case $kind in
     phone) wins=("phone 1080x2400 420 540x1200") ;;
