@@ -92,9 +92,10 @@ module Tests {
         var up = Store.upcoming(today, 3);
         ok = eq(logger, "first", up[0][1], "Sara") && ok;
         ok = eq(logger, "first day", Cal.toGregorian(up[0][0] as Number), [2026, 12, 19]) && ok;
-        // 30 Esfand in a common year falls on 29 Esfand.
-        ok = eq(logger, "leap clamp", Cal.toPersian(up[1][0] as Number), [1405, 12, 29]) && ok;
-        ok = eq(logger, "feb 29 clamp", Cal.toGregorian(up[2][0] as Number), [2027, 2, 28]) && ok;
+        // 29 February falls on the 28th in a common year (2027-02-28 = 9 Esfand 1405) ...
+        ok = eq(logger, "feb 29 clamp", Cal.toGregorian(up[1][0] as Number), [2027, 2, 28]) && ok;
+        // ... and 30 Esfand on 29 Esfand.
+        ok = eq(logger, "leap clamp", Cal.toPersian(up[2][0] as Number), [1405, 12, 29]) && ok;
         // Before its start year an event does not happen.
         var early = Store.between(Cal.fromPersian(1379, 1, 1), Cal.fromPersian(1379, 12, 29));
         var sara = false;

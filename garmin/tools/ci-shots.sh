@@ -49,6 +49,15 @@ run() {
 }
 
 for device in "$@"; do
+  # Where the simulator draws this watch's buttons (to learn how to press them).
+  python3 - "$HOME/.Garmin/ConnectIQ/Devices/$device/simulator.json" <<'PY' || true
+import json, sys
+j = json.load(open(sys.argv[1]))
+print({k: (v if not isinstance(v, (list, dict)) else "...") for k, v in j.items()})
+print("display", j.get("display"))
+for k in j.get("keys", []):
+    print("key", k)
+PY
   prg=$(mktemp -d)/app.prg
   monkeyc -f "$here/monkey.jungle" -d "$device" -y "$key" -w -o "$prg" || continue
   run "$prg" "$device" || { echo "$device: simulator did not take the app"; continue; }
@@ -62,7 +71,9 @@ for device in "$@"; do
   rec=$!
   # Watches with glances start the app in its glance; Start opens the app.
   shot "$device-en-0-glance"
-  press Return
+  press Return; shot "$device-probe-return"
+  press KP_Enter; shot "$device-probe-kpenter"
+  press space; shot "$device-probe-space"
   for lang in en fa; do
     shot "$device-$lang-1-today"
     press Down;   shot "$device-$lang-2-coming"
