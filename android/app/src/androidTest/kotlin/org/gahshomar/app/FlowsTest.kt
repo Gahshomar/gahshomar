@@ -194,10 +194,17 @@ class FlowsTest {
         assertTrue(count(hasContentDescription(t.nextMonth)) > 0)
 
         // Dark theme follows the system: switched on the device, the app follows; then light.
-        device.executeShellCommand("cmd uimode night yes")
-        beat(3000)
-        device.executeShellCommand("cmd uimode night no")
-        beat(2000)
+        // The activity is rebuilt on each switch, and waitForIdle can then hang: wait for the
+        // month controls to come back instead.
+        for ((cmd, night) in listOf("yes" to true, "no" to false)) {
+            device.executeShellCommand("cmd uimode night $cmd")
+            Thread.sleep(1500)
+            rule.waitUntil(15_000) { runCatching { count(hasContentDescription(t.nextMonth)) > 0 }.getOrDefault(false) }
+            val mode = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+                .resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
+            assertTrue(mode == if (night) android.content.res.Configuration.UI_MODE_NIGHT_YES else android.content.res.Configuration.UI_MODE_NIGHT_NO)
+            Thread.sleep(if (night) 2500 else 1500)
+        }
 
         // Show the tour again from Settings.
         openSettings()

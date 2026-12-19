@@ -70,6 +70,18 @@ class WearScreenshots {
         shot("wear-month-fa")
     }
 
+    // gahshomar.org's pictures (CI artifact `website-shots`; names are the site's contract).
+    private fun site(name: String, lang: Lang, start: String) {
+        val s = testStore(lang)
+        rule.setContent { WearApp(s, TODAY, start = start) }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("build/website-shots/$name.png")
+    }
+    @Test fun siteTodayFa() = site("wear-fa", Lang.FA, "today")
+    @Test fun siteTodayEn() = site("wear-en", Lang.EN, "today")
+    @Test fun siteMonthFa() = site("wear-month-fa", Lang.FA, "month")
+    @Test fun siteMonthEn() = site("wear-month-en", Lang.EN, "month")
+
     @Test fun monthsFa() {
         val s = testStore(Lang.FA)
         val f = Fmt(Lang.FA, MonthNames.IRANIAN)
