@@ -60,8 +60,12 @@ public sealed class App : IDisposable
         {
             Window = Retry.WhileNull(() => Process.GetMainWindow(Automation, TimeSpan.FromSeconds(2)),
                 TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(500), throwOnTimeout: true).Result!;
-            Window.SetForeground();
-            Find("TodayButton", 20);
+            if (extra?.Contains("--tray") == true) Find("TrayFlyout", 20);
+            else
+            {
+                Window.SetForeground();
+                Find("TodayButton", 20);
+            }
         }
         catch (Exception)
         {
@@ -148,7 +152,17 @@ public sealed class App : IDisposable
         Thread.Sleep(ms);
     }
 
-    public string Text(string id) => Find(id).Name;
+    /// <summary>The Settings item at the foot of the navigation pane.</summary>
+    public void OpenSettings()
+    {
+        var item = TryFind("NavSettings") ?? ByName(Lang == "fa" ? Gahshomar.Kit.Strings.Fa.Settings : Gahshomar.Kit.Strings.En.Settings);
+        Assert.NotNull(item);
+        item!.Click(moveMouse: true);
+        Settle();
+        Find("LanguageBox");
+    }
+
+    public string Text(string id) => Find(id).N();
 
     /// <summary>Picks an item of a ComboBox by its position.</summary>
     public void Choose(string id, int index)
@@ -180,7 +194,17 @@ public sealed class App : IDisposable
         return path;
     }
 
-    public Rectangle Rect(string id) => Find(id).BoundingRectangle;
+    /// <summary>Where a control is. Panels have no UI Automation element, so two names stand for
+    /// groups: "CalendarSwitch" (its two items) and "Days" (every day of the month grid).</summary>
+    public Rectangle Rect(string id) => id switch
+    {
+        "CalendarSwitch" => Rectangle.Union(Find("PersianItem").BoundingRectangle, Find("GregorianItem").BoundingRectangle),
+        "Days" => Window.FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
+            .Where(e => e.Properties.AutomationId.ValueOrDefault?.StartsWith("day-") == true)
+            .Select(e => e.BoundingRectangle).Aggregate(Rectangle.Union),
+        "NavSettings" => (TryFind("NavSettings") ?? ByName(Lang == "fa" ? Gahshomar.Kit.Strings.Fa.Settings : Gahshomar.Kit.Strings.En.Settings))!.BoundingRectangle,
+        _ => Find(id).BoundingRectangle,
+    };
 
     public void Dispose()
     {
@@ -223,4 +247,11 @@ public sealed class Recorder : IDisposable
         catch (Exception) { }
         ffmpeg.Dispose();
     }
+}
+
+public static class ElementExtensions
+{
+    /// <summary>The element's name, or "" when it has none (WinUI leaves it unset on some elements,
+    /// and FlaUI throws on reading it then).</summary>
+    public static string N(this AutomationElement e) => e.Properties.Name.ValueOrDefault ?? "";
 }

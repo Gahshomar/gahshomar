@@ -8,8 +8,8 @@ public class TourTests
 {
     static readonly string[] Targets =
     [
-        "CalendarSwitch", "TodayButton", "MonthButton", "MonthGrid", "DayTitle", "OtherCalendar",
-        "ComingUp", "NewEvent", "Export", "PinButton", "PinnedPart", "NavSettings",
+        "CalendarSwitch", "TodayButton", "MonthButton", "Days", "DayTitle", "OtherCalendar",
+        "ComingUp", "NewEvent", "Export", "PinButton", "PinnedList", "NavSettings",
     ];
 
     [Theory]
@@ -28,8 +28,8 @@ public class TourTests
         {
             var count = app.Find("TourCount");
             var expected = lang == "fa" ? $"{Digits(i + 1)} از ۱۲" : $"{i + 1} of 12";
-            Assert.Equal(expected, count.Name);
-            var target = app.Find(Targets[i]).BoundingRectangle;
+            Assert.Equal(expected, count.N());
+            var target = app.Rect(Targets[i]);
             var button = app.ByName(i == Targets.Length - 1 ? done : next)!;
             var tip = Rectangle.Union(count.BoundingRectangle, button.BoundingRectangle);
             var gap = Gap(tip, target);
@@ -41,7 +41,7 @@ public class TourTests
             button.Click();
             App.Settle(500);
         }
-        Assert.Null(app.TryFind("TourCount") is { IsOffscreen: false } c && !string.IsNullOrEmpty(c.Name) ? c : null);
+        Assert.Null(app.TryFind("TourCount") is { IsOffscreen: false } c && !string.IsNullOrEmpty(c.N()) ? c : null);
         Assert.Empty(problems);
     }
 

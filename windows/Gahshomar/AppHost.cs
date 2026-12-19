@@ -36,6 +36,7 @@ public sealed class AppHost
         if (o.NoTour) Model.TourSeen = true;
         if (o.Pins is { } pins)
         {
+            Model.ClearPins();
             foreach (var d in pins)
             {
                 Model.Select(d);

@@ -4,8 +4,8 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:toolkit="using:CommunityToolkit.WinUI.Controls">
-    <ScrollViewer Padding="28,8,28,24" AutomationProperties.AutomationId="SettingsScroll">
-        <StackPanel Spacing="4" MaxWidth="1000" HorizontalAlignment="Stretch">
+    <ScrollViewer Padding="28,8,28,24" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled" AutomationProperties.AutomationId="SettingsScroll">
+        <StackPanel Spacing="4" HorizontalAlignment="Stretch">
             <toolkit:SettingsCard x:Name="LanguageCard" AutomationProperties.AutomationId="LanguageCard">
                 <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xF2B7;" /></toolkit:SettingsCard.HeaderIcon>
                 <ComboBox x:Name="LanguageBox" MinWidth="160" SelectionChanged="Language_Changed" AutomationProperties.AutomationId="LanguageBox" />

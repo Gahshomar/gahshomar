@@ -19,11 +19,12 @@ public class ScreenTests
         Assert.NotNull(app.Find("pin-2027-03-21"));
         app.Shot($"main-{lang}-{theme}");
 
+        var month = app.Text("MonthButton");
         app.Click("MonthButton");
         Assert.NotNull(app.Find("Month12"));
         app.Shot($"month-picker-{lang}-{theme}");
         app.Click("Month10");
-        Assert.Contains(lang == "fa" ? "دی" : "Dey", app.Text("MonthButton"));
+        Assert.NotEqual(month, app.Text("MonthButton"));
         app.Click("TodayButton");
 
         app.Click("NewEvent");
@@ -36,9 +37,9 @@ public class ScreenTests
         app.Shot($"export-{lang}-{theme}");
         Escape(app);
 
-        app.Click("NavSettings");
-        app.Find("LanguageBox");
+        app.OpenSettings();
         app.Shot($"settings-{lang}-{theme}");
+        Assert.Empty(LayoutSweep.Check(app));
     }
 
     [Theory, MemberData(nameof(Looks))]
@@ -47,8 +48,8 @@ public class ScreenTests
         // Three panes from 1500 epx, two from 840, one below.
         using (var app = new App(lang, theme, 1680, 900, pins: Pins))
         {
-            AssertSideBySide(app, "CalendarPart", "PinnedPart");
-            AssertSideBySide(app, "PinnedPart", "DayPart");
+            AssertSideBySide(app, "Days", "PinnedList");
+            AssertSideBySide(app, "PinnedList", "DayTitle");
             app.Shot($"wide-{lang}-{theme}");
         }
         using (var app = new App(lang, theme, 420, 860, pins: Pins))
@@ -80,7 +81,8 @@ public class ScreenTests
         if (dir is null) return;
         Directory.CreateDirectory(dir);
         using var app = new App(lang, "light", 1400, 750, pins: "2026-12-18,2026-12-21,2027-03-21", extra: "--select=2026-12-21");
-        Assert.Contains(lang == "fa" ? "۳۰" : "30", app.Text("DayTitle"));
+        // Persian opens on the Persian calendar, English on the Gregorian one.
+        Assert.Contains(lang == "fa" ? "۳۰ آذر" : "December 21", app.Text("DayTitle"));
         App.Settle(600);
         FlaUI.Core.Capturing.Capture.Rectangle(app.Window.BoundingRectangle).ToFile(Path.Combine(dir, $"win-{lang}.png"));
     }

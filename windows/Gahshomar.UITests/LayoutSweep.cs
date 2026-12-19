@@ -37,7 +37,7 @@ public class LayoutSweep
         {
             var row = app.TryFind("pin-" + d);
             if (row is null || row.IsOffscreen) continue;
-            var text = string.Join(" ", row.FindAllDescendants().Select(e => e.Name));
+            var text = string.Join(" ", row.FindAllDescendants().Select(e => e.N()));
             if (!text.Contains(lang == "fa" ? "۱۴" : "14") || !(text.Contains(lang == "fa" ? "۲۰" : "20") || text.Contains(lang == "fa" ? "۱۹" : "19")))
                 problems.Add($"pinned row {d} misses a calendar: {text}");
         }
@@ -87,10 +87,10 @@ public class LayoutSweep
             if (off || r.Width <= 1 || r.Height <= 1) continue;
             // Scrolled lists clip their rows themselves; the title bar's caption buttons are the system's.
             if (type == ControlType.TitleBar) continue;
-            if (Leaves.Contains(type) && (type != ControlType.Text || !string.IsNullOrWhiteSpace(c.Name)))
+            if (Leaves.Contains(type) && (type != ControlType.Text || !string.IsNullOrWhiteSpace(c.N())))
             {
                 var id = c.Properties.AutomationId.ValueOrDefault;
-                into.Add((c, Clip(r, e), $"{type} '{(string.IsNullOrEmpty(id) ? c.Name : id)}'"));
+                into.Add((c, Clip(r, e), $"{type} '{(string.IsNullOrEmpty(id) ? c.N() : id)}'"));
                 if (type == ControlType.Button || type == ControlType.ComboBox) continue;
             }
             Collect(c, into, depth + 1);

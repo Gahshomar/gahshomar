@@ -27,7 +27,7 @@ public sealed class TrayFlyout : Window
     readonly Button today = new(), prev = new(), next = new(), openApp = new(), newEvent = new();
     readonly DropDownButton month = new() { MinWidth = 110 };
     readonly ComboBox year = new() { MinWidth = 88, MaxDropDownHeight = 280 };
-    readonly Views.MonthGrid grid = new() { Compact = true, RowHeight = 32 };
+    readonly Views.MonthGrid grid = new() { Compact = true, RowHeight = 36 };
     readonly StackPanel coming = new() { Spacing = 4 };
     readonly TextBlock comingTitle = new();
     readonly Grid monthPicker = new() { ColumnSpacing = 4, RowSpacing = 4 };

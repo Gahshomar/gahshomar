@@ -34,6 +34,11 @@ public sealed partial class MainWindow : Window
         CalendarView.Attach(host, this);
         SettingsView.Attach(host, this);
         Nav.SelectedItem = NavCalendar;
+        // The Settings item comes from the NavigationView's template: name it once it exists.
+        Nav.Loaded += (_, _) =>
+        {
+            if (Nav.SettingsItem is NavigationViewItem s) Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(s, "NavSettings");
+        };
         host.Changed += Refresh;
         AppWindow.Closing += (_, e) =>
         {
@@ -111,9 +116,11 @@ public sealed partial class MainWindow : Window
         Title = t.App;
         AppTitleBar.Title = t.App;
         NavCalendar.Content = t.Calendar;
+        ToolTipService.SetToolTip(NavCalendar, t.Calendar);
         if (Nav.SettingsItem is NavigationViewItem s)
         {
             s.Content = t.Settings;
+            ToolTipService.SetToolTip(s, t.Settings);
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(s, "NavSettings");
         }
         Nav.Header = SettingsView.Visibility == Visibility.Visible ? t.Settings : t.Calendar;

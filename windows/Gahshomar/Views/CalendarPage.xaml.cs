@@ -41,7 +41,12 @@ public sealed partial class CalendarPage : UserControl
 
     // layout
 
-    void Host_SizeChanged(object sender, SizeChangedEventArgs e) => Layout(e.NewSize.Width);
+    void Host_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        Layout(e.NewSize.Width);
+        // The big date gets smaller on narrow windows so a whole date fits on one line.
+        DayTitle.FontSize = e.NewSize.Width < 520 ? 22 : 28;
+    }
 
     void Layout(double width)
     {
@@ -100,7 +105,7 @@ public sealed partial class CalendarPage : UserControl
                 break;
         }
         ArrangeControls();
-        Month.RowHeight = mode == Mode.Three ? 52 : 38;
+        Month.RowHeight = mode == Mode.Three ? 52 : 44;
         Pinned.Layout(mode == Mode.Three);
         FitButtons();
     }

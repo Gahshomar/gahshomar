@@ -33,8 +33,9 @@ public partial class App : Application
         tray = new TrayIcon(Host);
         Glances.Start(Host);
         var startup = AppInstance.GetCurrent().GetActivatedEventArgs().Kind == ExtendedActivationKind.StartupTask;
-        if (!Options.ComServer && !Options.Background && !startup) Show(Options);
+        // --tray: just the flyout, as a click on the icon gives (the tray icon's own tests).
         if (Options.Tray) tray.ShowFlyout();
+        else if (!Options.ComServer && !Options.Background && !startup) Show(Options);
     }
 
     /// <summary>A second start was handed to this one (Jump List, Start menu, a terminal).</summary>

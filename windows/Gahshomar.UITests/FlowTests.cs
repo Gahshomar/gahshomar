@@ -15,8 +15,9 @@ public class FlowTests
         using var app = new App(lang, video: $"pin-{lang}");
         // Yalda: 30 Azar 1405 = 21 December 2026.
         app.Mouse("day-2026-12-21");
-        Assert.Contains(lang == "fa" ? "۳۰" : "30", app.Text("DayTitle"));
-        Assert.Contains(lang == "fa" ? "۲۰۲۶" : "2026", app.Find("OtherCalendar").Name);
+        // Persian opens on the Persian calendar, English on the Gregorian one: the other is a link.
+        Assert.Contains(lang == "fa" ? "۳۰ آذر" : "December 21", app.Text("DayTitle"));
+        Assert.Contains(lang == "fa" ? "۲۱ دسامبر" : "30 Azar", app.Find("OtherCalendar").N());
         app.Mouse("PinButton");
         app.Mouse("NextMonth");
         app.Mouse("NextMonth");
@@ -25,7 +26,7 @@ public class FlowTests
         foreach (var d in new[] { "2026-12-21", "2027-02-13" })
         {
             var row = app.Find("pin-" + d);
-            var text = string.Join(" ", row.FindAllDescendants().Select(e => e.Name));
+            var text = string.Join(" ", row.FindAllDescendants().Select(e => e.N()));
             // Both calendars, always.
             Assert.Contains(lang == "fa" ? "۱۴۰۵" : "1405", text);
             Assert.Contains(lang == "fa" ? "۲۰۲" : "202", text);
@@ -56,7 +57,7 @@ public class FlowTests
         app.Shot($"event-filled-{lang}");
         app.ByName(T(lang).Save)!.Click();
         App.Settle(700);
-        var coming = string.Join(" ", app.Find("ComingUp").FindAllDescendants().Select(e => e.Name));
+        var coming = string.Join(" ", app.Find("ComingUp").FindAllDescendants().Select(e => e.N()));
         Assert.Contains(lang == "fa" ? "سالگرد ازدواج" : "Wedding anniversary", coming);
 
         // The example event goes with one click.
@@ -87,7 +88,7 @@ public class FlowTests
     public void EverySetting()
     {
         using var app = new App("en", pins: ScreenTests.Pins, video: "settings");
-        app.Mouse("NavSettings");
+        app.OpenSettings();
 
         // Week start: Monday puts Monday in the first column.
         app.Choose("WeekBox", 1);
@@ -97,15 +98,16 @@ public class FlowTests
         app.Click("OccasionsSwitch");
         app.Shot("settings-changed-en");
         app.Mouse("NavCalendar");
+        app.Mouse("PersianItem");
         Assert.Contains("Qaws", app.Text("MonthButton"));
-        var coming = string.Join(" ", app.Find("ComingUp").FindAllDescendants().Select(e => e.Name));
+        var coming = string.Join(" ", app.Find("ComingUp").FindAllDescendants().Select(e => e.N()));
         Assert.DoesNotContain("Yalda", coming);
         app.Shot("settings-effect-en");
 
         // Language: Persian, right to left.
-        app.Mouse("NavSettings");
+        app.OpenSettings();
         app.Choose("LanguageBox", 0);
-        Assert.Equal("تنظیمات", app.Find("PageTitle").Name);
+        Assert.Equal("تنظیمات", app.Find("PageTitle").N());
         var lang = app.Rect("LanguageBox");
         Assert.True(lang.Left < app.Window.BoundingRectangle.Left + app.Window.BoundingRectangle.Width / 2, "right to left: the box is on the left");
         app.Shot("settings-fa-after-switch");

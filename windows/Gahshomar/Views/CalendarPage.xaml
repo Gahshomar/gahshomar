@@ -51,8 +51,8 @@
                         <SelectorBarItem x:Name="PersianItem" AutomationProperties.AutomationId="PersianItem" />
                         <SelectorBarItem x:Name="GregorianItem" AutomationProperties.AutomationId="GregorianItem" />
                     </SelectorBar>
-                    <StackPanel x:Name="MonthControls" Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                        <DropDownButton x:Name="MonthButton" MinWidth="120" AutomationProperties.AutomationId="MonthButton">
+                    <StackPanel x:Name="MonthControls" Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <DropDownButton x:Name="MonthButton" MinWidth="104" AutomationProperties.AutomationId="MonthButton">
                             <DropDownButton.Flyout>
                                 <Flyout x:Name="MonthFlyout" Placement="Bottom" Opening="MonthFlyout_Opening">
                                     <Grid x:Name="MonthPicker" ColumnSpacing="4" RowSpacing="4" AutomationProperties.AutomationId="MonthPicker">
@@ -66,11 +66,11 @@
                                 </Flyout>
                             </DropDownButton.Flyout>
                         </DropDownButton>
-                        <ComboBox x:Name="YearBox" MinWidth="92" MaxDropDownHeight="320" SelectionChanged="YearBox_Changed" AutomationProperties.AutomationId="YearBox" />
-                        <Button x:Name="PrevButton" Click="Prev_Click" Style="{StaticResource SubtleButtonStyle}" Padding="8" AutomationProperties.AutomationId="PrevMonth">
+                        <ComboBox x:Name="YearBox" MinWidth="84" MaxDropDownHeight="320" SelectionChanged="YearBox_Changed" AutomationProperties.AutomationId="YearBox" />
+                        <Button x:Name="PrevButton" Click="Prev_Click" Style="{StaticResource SubtleButtonStyle}" Padding="6" AutomationProperties.AutomationId="PrevMonth">
                             <FontIcon Glyph="&#xE76B;" FontSize="14" MirroredWhenRightToLeft="True" />
                         </Button>
-                        <Button x:Name="NextButton" Click="Next_Click" Style="{StaticResource SubtleButtonStyle}" Padding="8" AutomationProperties.AutomationId="NextMonth">
+                        <Button x:Name="NextButton" Click="Next_Click" Style="{StaticResource SubtleButtonStyle}" Padding="6" AutomationProperties.AutomationId="NextMonth">
                             <FontIcon Glyph="&#xE76C;" FontSize="14" MirroredWhenRightToLeft="True" />
                         </Button>
                     </StackPanel>
