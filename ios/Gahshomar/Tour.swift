@@ -12,17 +12,32 @@ final class Tour {
     /// A new run gets new tip ids, so tips TipKit already closed can show again.
     private(set) var run = 0
 
+    /// Set by end(), so a step still on its way does not open after the tour was skipped.
+    private var ended = false
+
     func start() {
         run += 1
+        ended = false
         step = TourStep.allCases.first
     }
 
+    /// Closes this step's tip, then opens the next one once the closing popover is gone: iOS 18
+    /// silently drops a popover presented while another is still going away, and the tour stopped.
     func next() {
         guard let s = step else { return }
-        step = TourStep(rawValue: s.rawValue + 1)
+        step = nil
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(500))
+            // Skipped or restarted meanwhile: leave it.
+            guard step == nil, !ended else { return }
+            step = TourStep(rawValue: s.rawValue + 1)
+        }
     }
 
-    func end() { step = nil }
+    func end() {
+        ended = true
+        step = nil
+    }
 
     /// The tip to show on the control for `s`, or nil while another step is showing.
     func tip(_ s: TourStep, _ t: Strings) -> TourTip? {
