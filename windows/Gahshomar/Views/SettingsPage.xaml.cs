@@ -12,7 +12,7 @@ public sealed partial class SettingsPage : UserControl
     MainWindow window = null!;
     AppModel M => host.Model;
     bool refreshing;
-    static readonly int[] WeekStarts = [6, 1, 0];
+    static readonly int[] WeekStarts = [6, 0, 1];
 
     public SettingsPage() => InitializeComponent();
 

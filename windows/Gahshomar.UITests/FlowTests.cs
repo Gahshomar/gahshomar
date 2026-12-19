@@ -94,7 +94,7 @@ public class FlowTests
         using var app = new App("en", pins: ScreenTests.Pins, video: "settings");
         app.OpenSettings();
 
-        // Week start: Monday puts Monday in the first column.
+        // Week start: Sunday puts Sunday in the first column.
         app.Choose("WeekBox", 1);
         // Afghan month names.
         app.Choose("NamesBox", 1);

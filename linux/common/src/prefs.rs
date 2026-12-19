@@ -17,7 +17,7 @@ pub struct Prefs {
     /// The calendar the month opens in.
     #[serde(rename = "calendar")]
     pub cal: CalendarKind,
-    /// First day of the week: Saturday, Monday or Sunday (stored as "saturday"...).
+    /// First day of the week: Saturday, Sunday or Monday (stored as "saturday"...).
     pub week_start: Weekday,
     pub month_names: MonthNames,
     /// Show the built-in cultural occasions.
@@ -34,7 +34,7 @@ pub struct Prefs {
 }
 
 /// The first days of the week offered, in the order of the settings menu.
-pub const WEEK_STARTS: [Weekday; 3] = [Weekday::Saturday, Weekday::Monday, Weekday::Sunday];
+pub const WEEK_STARTS: [Weekday; 3] = [Weekday::Saturday, Weekday::Sunday, Weekday::Monday];
 
 /// Limits of the resizable widths.
 pub const SIDE: (i32, i32, i32) = (300, 720, 380);

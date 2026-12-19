@@ -392,7 +392,7 @@ fun SettingsScreen(s: AppState) {
             if (l != p.lang) s.updatePrefs(p.copy(lang = l, calendar = mainCalendar(l), week = defaultWeek(l)))
         }
         "week" -> ChoiceDialog(t.weekStart, t.weekDays, weekIndex(p.week), { choose = null }) { i ->
-            s.updatePrefs(p.copy(week = listOf(Weekday.SATURDAY, Weekday.MONDAY, Weekday.SUNDAY)[i]))
+            s.updatePrefs(p.copy(week = listOf(Weekday.SATURDAY, Weekday.SUNDAY, Weekday.MONDAY)[i]))
         }
         "names" -> ChoiceDialog(t.monthNames, listOf(t.namesIranian, t.namesAfghan), if (p.names == MonthNames.AFGHAN) 1 else 0, { choose = null }) { i ->
             s.updatePrefs(p.copy(names = if (i == 1) MonthNames.AFGHAN else MonthNames.IRANIAN))
@@ -400,7 +400,7 @@ fun SettingsScreen(s: AppState) {
     }
 }
 
-private fun weekIndex(w: Weekday) = when (w) { Weekday.SATURDAY -> 0; Weekday.MONDAY -> 1; else -> 2 }
+private fun weekIndex(w: Weekday) = when (w) { Weekday.SATURDAY -> 0; Weekday.SUNDAY -> 1; else -> 2 }
 
 private fun appVersion(ctx: android.content.Context) =
     runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: ""

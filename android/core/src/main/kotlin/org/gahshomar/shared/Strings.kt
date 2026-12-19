@@ -24,7 +24,7 @@ open class Strings {
     open fun earlier(s: String) = "$s earlier"
     open val language = "Language"
     open val weekStart = "Week starts on"
-    open val weekDays = listOf("Saturday", "Monday", "Sunday")
+    open val weekDays = listOf("Saturday", "Sunday", "Monday")
     open val monthNames = "Persian month names"
     open val namesIranian = "Farvardin…"
     open val namesAfghan = "Hamal… (Afghan)"
@@ -150,7 +150,7 @@ object Fa : Strings() {
     override fun earlier(s: String) = "$s پیش‌تر"
     override val language = "زبان"
     override val weekStart = "آغاز هفته"
-    override val weekDays = listOf("شنبه", "دوشنبه", "یکشنبه")
+    override val weekDays = listOf("شنبه", "یکشنبه", "دوشنبه")
     override val monthNames = "نام ماه‌های شمسی"
     override val namesIranian = "فروردین…"
     override val namesAfghan = "حمل… (افغانستان)"

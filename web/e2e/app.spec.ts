@@ -268,6 +268,9 @@ for (const l of LANGS) {
       await page.locator('#menuBtn').click();
       const pop = page.locator('.pop');
       await pop.getByRole('button', { name: l.lang === 'fa' ? 'حمل… (افغانستان)' : 'Hamal… (Afghan)' }).click();
+      // week-start choices follow the order of the week: Saturday, Sunday, Monday
+      const week = l.lang === 'fa' ? ['شنبه', 'یکشنبه', 'دوشنبه'] : ['Saturday', 'Sunday', 'Monday'];
+      await expect(pop.locator('.seg').filter({ hasText: week[2] }).locator('button')).toHaveText(week);
       await pop.getByRole('button', { name: l.lang === 'fa' ? 'یکشنبه' : 'Sunday' }).click();
       await expect(pop.locator('.clist input')).toHaveCount(1); // only cultural occasions can be hidden
       await pop.locator('.clist input').uncheck();

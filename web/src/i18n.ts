@@ -27,7 +27,7 @@ export function detectLang(tags: readonly string[]): { lang: Lang; afghan: boole
 const fa = (n: number | string) => Number(n).toLocaleString('fa', { useGrouping: false });
 const en_fa = {
   en: { app: 'Gahshomar', today: 'Today', tabCal: 'Calendar', tabPin: 'Pinned', pinHint: 'To reorder, drag the grip or press and hold a row.', resize: 'Width of the side column', resizeMonth: 'Width of the month column', pin: 'Pin', unpin: 'Unpin', pins: 'Pinned Dates', clear: 'Clear All', coming: 'Coming up', inN: (s: string) => 'in ' + s, tapPin: 'Tap a day above to pin it, and tap it again to unpin it.', grab: 'Show the whole month', wdCol: 'Weekday', evCol: 'Events', gap: 'From previous', remove: 'Remove', none: 'No pinned dates yet. Select a day and press “Pin” to compare dates and count the days between them.',
-    lang: 'Language', week: 'Week starts on', wk: ['Saturday', 'Monday', 'Sunday'], names: 'Persian month names', nIr: 'Farvardin…', nAf: 'Hamal… (Afghan)', show: 'Show', occasions: 'Cultural occasions',
+    lang: 'Language', week: 'Week starts on', wk: ['Saturday', 'Sunday', 'Monday'], names: 'Persian month names', nIr: 'Farvardin…', nAf: 'Hamal… (Afghan)', show: 'Show', occasions: 'Cultural occasions',
     newEv: 'New Yearly Event', exp: 'Add to My Calendar…', more: 'Settings', add: 'New yearly event',
     sample: 'This is an example event: open it to see how events work, or press “New Yearly Event” to add your own.', rmSample: 'Remove the example', noUp: 'Nothing coming up.',
     days: (n: number): string => n === 1 ? 'day' : 'days', earlier: (s: string) => s + ' earlier', reorder: 'Drag rows to reorder. Alt+Up or Alt+Down moves the focused row.', todayW: 'Today', thisDay: 'This day', tomorrow: 'Tomorrow', next: 'Next', then: 'Then',
@@ -56,7 +56,7 @@ const en_fa = {
     } as Record<TourStep, [string, string]>,
   },
   fa: { app: 'گاه‌شمار', today: 'امروز', tabCal: 'تقویم', tabPin: 'سنجاق‌شده', pinHint: 'برای جابه‌جایی، دستگیره را بکشید یا ردیفی را لمس کنید و نگه دارید.', resize: 'پهنای ستون کناری', resizeMonth: 'پهنای ستون ماه', pin: 'سنجاق', unpin: 'برداشتن سنجاق', pins: 'تاریخ‌های سنجاق‌شده', clear: 'پاک کردن همه', coming: 'پیش رو', inN: (s: string) => s + ' دیگر', tapPin: 'روزی را در بالا بزنید تا سنجاق شود؛ دوباره بزنید تا سنجاقش برداشته شود.', grab: 'نمایش همهٔ ماه', wdCol: 'روز هفته', evCol: 'رویدادها', gap: 'از ردیف قبل', remove: 'برداشتن', none: 'هنوز تاریخی سنجاق نشده. روزی را برگزینید و «سنجاق» را بزنید تا تاریخ‌ها را کنار هم ببینید و روزهای میانشان را بشمارید.',
-    lang: 'زبان', week: 'آغاز هفته', wk: ['شنبه', 'دوشنبه', 'یکشنبه'], names: 'نام ماه‌های شمسی', nIr: 'فروردین…', nAf: 'حمل… (افغانستان)', show: 'نمایش', occasions: 'مناسبت‌های فرهنگی',
+    lang: 'زبان', week: 'آغاز هفته', wk: ['شنبه', 'یکشنبه', 'دوشنبه'], names: 'نام ماه‌های شمسی', nIr: 'فروردین…', nAf: 'حمل… (افغانستان)', show: 'نمایش', occasions: 'مناسبت‌های فرهنگی',
     newEv: 'رویداد سالانهٔ تازه', exp: 'افزودن به تقویم خودم…', more: 'تنظیمات', add: 'رویداد سالانهٔ تازه',
     sample: 'این یک رویداد نمونه است: بازش کنید تا ببینید رویدادها چگونه کار می‌کنند، یا با «رویداد سالانهٔ تازه» رویداد خودتان را بیفزایید.', rmSample: 'برداشتن نمونه', noUp: 'چیزی در پیش نیست.',
     days: () => 'روز', earlier: (s: string) => s + ' پیش‌تر', reorder: 'برای جابه‌جایی، ردیف‌ها را بکشید. Alt+بالا یا Alt+پایین ردیف برگزیده را جابه‌جا می‌کند.', todayW: 'امروز', thisDay: 'همین روز', tomorrow: 'فردا', next: 'بعدی', then: 'سپس',
