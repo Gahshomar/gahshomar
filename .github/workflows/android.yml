@@ -11,6 +11,8 @@ on:
     tags: ['android-v*']
     paths: &paths ['android/**', 'core/**', 'ffi/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/android.yml']
   pull_request:
+    # ready_for_review: draft PRs skip `videos`; leaving draft runs them.
+    types: [opened, synchronize, reopened, ready_for_review]
     paths: *paths
   workflow_dispatch:
 
@@ -267,7 +269,9 @@ jobs:
 
   # Videos of the main flows (UI tests at a watchable pace, screen recorded) for the visual
   # review: phone, tablet portrait and landscape, widgets and Quick Settings tile, the watch.
+  # Skipped on draft PRs to save runners; runs once the PR is ready for review, and on master.
   videos:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:

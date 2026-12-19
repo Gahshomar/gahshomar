@@ -268,3 +268,12 @@ rules:
       tray and widget that ships with it.
     applies: [all]
     review: If this release asks for a store publish, are there captioned, reviewed videos of every target desktop/device and every panel, extension, tray and widget in the package?
+
+  - id: heavy-ci-on-ready-prs
+    since: 2026-12-19
+    rule: >-
+      Slow Mac and emulator checks (iOS layout and watch, Mac UI, Android videos) run only on
+      pull requests that are ready for review, and on master. Builds and unit tests run on
+      every push. A PR is merged only after its full set has passed while ready for review.
+    applies: [all]
+    review: Did the full check set (not the draft subset) pass on the PR's last commit before it merged?

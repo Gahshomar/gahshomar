@@ -35,6 +35,11 @@ the v5 app runs none of these.
   the Rust code without packaging it.
 - **One run per change:** workflows run on pull requests and on pushes to master, not on
   every branch push as well; a new push to a pull request cancels its older run.
+- **Heavy jobs wait for ready PRs:** the account gets 20 runners at once, only 5 of them Macs.
+  On a draft pull request, `ios.yml` runs only `ui` and `android.yml` skips `videos`; the
+  iOS `layout` and `watch` jobs and the Android videos run when the PR is marked ready for
+  review, and on master. Keep a PR in draft while iterating; mark it ready to get the full set
+  before merging.
 - **Playwright uses every core** of the runner (4 workers instead of the default 2).
 
 ## Keeping the suite lean

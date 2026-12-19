@@ -11,6 +11,8 @@ on:
     branches: [master]
     paths: &paths ['core/**', 'ffi/**', 'ios/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/ios.yml']
   pull_request:
+    # ready_for_review: a draft PR runs only `ui`; leaving draft runs the full set.
+    types: [opened, synchronize, reopened, ready_for_review]
     paths: *paths
   workflow_dispatch:
 
@@ -35,7 +37,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [ui, layout, watch]
+        # Mac runners are the scarcest CI resource (5 at a time for the whole account), so a
+        # draft PR runs only `ui`; `layout` and `watch` run once it is ready for review, and on master.
+        suite: ${{ fromJSON(github.event.pull_request.draft && '["ui"]' || '["ui","layout","watch"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
