@@ -3,7 +3,7 @@ import type { Fmt } from './format';
 import type { Cal, EventBook, ItemKind } from './core';
 
 // There is one calendar of the user's own events, plus the cultural occasions.
-export const EVENT_COLOR = '#3584e4';
+export const EVENT_COLOR = '#e66100';
 export const OCCASION_COLOR = '#9141ac';
 export const itemColor = (k: ItemKind) => (k === 'occasion' ? OCCASION_COLOR : EVENT_COLOR);
 

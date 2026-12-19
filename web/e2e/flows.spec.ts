@@ -13,8 +13,8 @@ test.skip(!process.env.RECORD, 'videos are made with RECORD=1 (npm run videos)')
 
 type Lang = 'fa' | 'en';
 const WORDS = {
-  en: { tour: 'Guided tour', cal: 'Switch Persian / Gregorian', month: 'Pick a month (3×4 grid)', year: 'Pick a year', typeYear: 'Type a year', arrows: 'Next and previous month', today: 'Back to today', day: 'Choose a day', pin: 'Pin dates', pinsTab: 'Pinned tab', reorder: 'Reorder pinned dates', unpin: 'Unpin', ev: 'New yearly event', exp: 'Add to my calendar', side: 'Resize the side column', menu: 'Settings', title: 'Mum’s birthday', sLang: 'Settings: language', sWeek: 'Settings: week starts on', sNames: 'Settings: Afghan month names', sOcc: 'Settings: cultural occasions off and on', sBackup: 'Settings: download a backup', sDel: 'Delete the event', sRestore: 'Settings: restore the backup', sTheme: 'Dark mode follows the system', sTour: 'Settings: show the tour again', yalda: 'Yalda night' },
-  fa: { tour: 'راهنمای آغاز', cal: 'شمسی / میلادی', month: 'انتخاب ماه (جدول ۳×۴)', year: 'انتخاب سال', typeYear: 'نوشتن سال', arrows: 'ماه بعد و قبل', today: 'بازگشت به امروز', day: 'انتخاب روز', pin: 'سنجاق کردن', pinsTab: 'زبانهٔ سنجاق‌شده', reorder: 'جابه‌جایی سنجاق‌ها', unpin: 'برداشتن سنجاق', ev: 'رویداد سالانهٔ تازه', exp: 'افزودن به تقویم خودم', side: 'پهنای ستون کناری', menu: 'تنظیمات', title: 'تولد مامان', sLang: 'تنظیمات: زبان', sWeek: 'تنظیمات: آغاز هفته', sNames: 'تنظیمات: نام ماه‌های افغانستان', sOcc: 'تنظیمات: مناسبت‌ها خاموش و روشن', sBackup: 'تنظیمات: دریافت پشتیبان', sDel: 'حذف رویداد', sRestore: 'تنظیمات: بازگردانی پشتیبان', sTheme: 'حالت تیره از سیستم پیروی می‌کند', sTour: 'تنظیمات: نمایش دوبارهٔ راهنما', yalda: 'شب یلدا' },
+  en: { tour: 'Guided tour', cal: 'Switch Persian / Gregorian', month: 'Pick a month (3×4 grid)', year: 'Pick a year', typeYear: 'Type a year', arrows: 'Next and previous month', today: 'Back to today', day: 'Choose a day', pin: 'Pin dates', pinsTab: 'Pinned tab', tapPin: 'Pinned tab: tap days to pin them', fold: 'Many pins: the month folds to one week; pull it open', reorder: 'Reorder pinned dates', unpin: 'Unpin', ev: 'New yearly event', exp: 'Add to my calendar', side: 'Resize the side column', menu: 'Settings', title: 'Mum’s birthday', sLang: 'Settings: language', sWeek: 'Settings: week starts on', sNames: 'Settings: Afghan month names', sOcc: 'Settings: cultural occasions off and on', sBackup: 'Settings: download a backup', sDel: 'Delete the event', sRestore: 'Settings: restore the backup', sTheme: 'Dark mode follows the system', sTour: 'Settings: show the tour again', yalda: 'Yalda night' },
+  fa: { tour: 'راهنمای آغاز', cal: 'شمسی / میلادی', month: 'انتخاب ماه (جدول ۳×۴)', year: 'انتخاب سال', typeYear: 'نوشتن سال', arrows: 'ماه بعد و قبل', today: 'بازگشت به امروز', day: 'انتخاب روز', pin: 'سنجاق کردن', pinsTab: 'زبانهٔ سنجاق‌شده', tapPin: 'زبانهٔ سنجاق‌شده: روزها را بزنید تا سنجاق شوند', fold: 'سنجاق‌های زیاد: ماه به یک هفته جمع می‌شود؛ بکشید تا باز شود', reorder: 'جابه‌جایی سنجاق‌ها', unpin: 'برداشتن سنجاق', ev: 'رویداد سالانهٔ تازه', exp: 'افزودن به تقویم خودم', side: 'پهنای ستون کناری', menu: 'تنظیمات', title: 'تولد مامان', sLang: 'تنظیمات: زبان', sWeek: 'تنظیمات: آغاز هفته', sNames: 'تنظیمات: نام ماه‌های افغانستان', sOcc: 'تنظیمات: مناسبت‌ها خاموش و روشن', sBackup: 'تنظیمات: دریافت پشتیبان', sDel: 'حذف رویداد', sRestore: 'تنظیمات: بازگردانی پشتیبان', sTheme: 'حالت تیره از سیستم پیروی می‌کند', sTour: 'تنظیمات: نمایش دوبارهٔ راهنما', yalda: 'شب یلدا' },
 };
 
 // A caption naming the step, and a ring wherever the pointer goes down: drawn by the page,
@@ -109,9 +109,30 @@ async function walkthrough(page: Page, lang: Lang, kind: 'phone' | 'tablet' | 'd
   if (phone) await page.evaluate(() => scrollTo({ top: 0 }));
   await tap(page, page.locator('#grid .day:not(.out)').nth(5));
   await tap(page, '#pinBtn');
+  let extra = 0;
   if (phone) {
     await say(page, w.pinsTab);
     await tap(page, '#pinsTab');
+    // In the Pinned tab the month stays on top: tapping a day pins it (and tapping it again unpins it).
+    await say(page, w.tapPin);
+    const free = page.locator('#grid .day:not(.out):not(.pinned)');
+    await tap(page, free.nth(12));
+    await tap(page, free.nth(1)); // the month has folded to that day's week by now
+    extra = 2;
+    await expect(pinRows).toHaveCount(pinned + 4);
+    // six pins: the month folds to the week of the last tapped day; the handle pulls it open and shut
+    await say(page, w.fold);
+    await expect(page.locator('#grid .day')).toHaveCount(7);
+    const g = (await page.locator('#pick .grab').boundingBox())!;
+    await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(g.x + g.width / 2, g.y + 120, { steps: 12 });
+    await page.mouse.up();
+    await page.waitForTimeout(PAUSE);
+    await expect(page.locator('#grid .day')).not.toHaveCount(7);
+    await tap(page, '#pick .grab');
+    await expect(page.locator('#grid .day')).toHaveCount(7);
+    await page.locator('#pins').evaluate((el) => el.scrollIntoView({ block: 'end' }));
   } else {
     await page.locator('#pins').scrollIntoViewIfNeeded();
   }
@@ -131,10 +152,10 @@ async function walkthrough(page: Page, lang: Lang, kind: 'phone' | 'tablet' | 'd
     }
   }
 
-  await expect(pinRows).toHaveCount(pinned + 2);
+  await expect(pinRows).toHaveCount(pinned + 2 + extra);
   await say(page, w.unpin);
   await tap(page, page.locator('#pins [data-rm]').last());
-  await expect(pinRows).toHaveCount(pinned + 1);
+  await expect(pinRows).toHaveCount(pinned + 1 + extra);
   if (phone) await tap(page, '#calTab');
 
   await say(page, w.ev);
@@ -198,10 +219,10 @@ async function walkthrough(page: Page, lang: Lang, kind: 'phone' | 'tablet' | 'd
 
   await say(page, w.sLang);
   const other = lang === 'fa' ? 'en' : 'fa', html = page.locator('html');
-  await change(() => sp.locator(`.seg button[lang=${other}]`), 'header h1');
+  await change(() => sp.locator(`.seg button[lang=${other}]`), '#calSeg');
   await expect(html).toHaveAttribute('dir', other === 'fa' ? 'rtl' : 'ltr');
-  await expect(page.locator('header h1')).toHaveText(other === 'fa' ? 'گاه‌شمار' : 'Gahshomar');
-  await change(() => sp.locator(`.seg button[lang=${lang}]`), 'header h1');
+  await expect(page.locator('h1')).toHaveText(other === 'fa' ? 'گاه‌شمار' : 'Gahshomar');
+  await change(() => sp.locator(`.seg button[lang=${lang}]`), '#calSeg');
   await expect(html).toHaveAttribute('dir', lang === 'fa' ? 'rtl' : 'ltr');
 
   await say(page, w.sWeek);
@@ -211,7 +232,7 @@ async function walkthrough(page: Page, lang: Lang, kind: 'phone' | 'tablet' | 'd
   const seen = new Set<string>();
   for (const i of [0, 1, 2, startWeek]) {
     await change(() => seg(1).nth(i), '#grid .wd');
-    seen.add((await firstDay.textContent())!);
+    seen.add((await firstDay.getAttribute('title'))!); // phones show one letter, which can repeat (S, S)
   }
   expect(seen.size, 'each week start puts a different day first').toBe(3);
 

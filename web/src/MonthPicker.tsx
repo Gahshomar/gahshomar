@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { core, type Cal, type Month, type MonthGrid } from './core';
 import { useApp, EVENT_COLOR, OCCASION_COLOR } from './ctx';
 import { INext, IPrev } from './icons';
@@ -11,12 +11,20 @@ interface Props {
   setCal(c: Cal): void;
   setView(m: Month): void;
   select(iso: string): void;
-  /** Phone layout: Today sits in the header, the calendar switch spans the width. */
+  /** Phone layout: the calendar switch shares its row with `top` (Today, new event, settings). */
   narrow: boolean;
+  top?: ReactNode;
+  /** Wide layout: the titles shown inside each day box. */
+  labels?(iso: string): { title: string; color: string }[];
+  /** The Pinned view on a phone: tapping a day pins or unpins it, and pinned days are tinted. */
+  pins?: { list: string[]; toggle(iso: string): void };
 }
 
+/** With this many pins or more, the Pinned view shows one week of the month until it is pulled open. */
+export const COLLAPSE_AT = 5;
+
 // The quick controls (Persian | Gregorian, month, year, previous and next month, Today) and the month grid.
-export function MonthPicker({ view, sel, grid: mg, setCal, setView, select, narrow }: Props) {
+export function MonthPicker({ view, sel, grid: mg, setCal, setView, select, narrow, top, labels, pins }: Props) {
   const { f, cal, today, rtl } = useApp();
   const t = f.t;
   const grid = useRef<HTMLDivElement>(null);
@@ -26,9 +34,12 @@ export function MonthPicker({ view, sel, grid: mg, setCal, setView, select, narr
   useLayoutEffect(() => {
     if (!kbd.current) return;
     kbd.current = false;
-    grid.current?.querySelector<HTMLElement>('.sel')?.focus();
+    grid.current?.querySelector<HTMLElement>('[data-d][tabindex="0"]')?.focus();
   }, [sel]);
   const swiped = useRef(false);
+  const [open, setOpen] = useState(false);
+  const collapsible = !!pins && pins.list.length >= COLLAPSE_AT;
+  const collapsed = collapsible && !open;
 
   const stepMonth = (n: number) => setView(n < 0 ? core.prevMonth(view) : core.nextMonth(view));
   const jumpYear = (y: number) => { try { setView(core.monthWithYear(view, y)); } catch { /* outside the supported range */ } };
@@ -81,51 +92,92 @@ export function MonthPicker({ view, sel, grid: mg, setCal, setView, select, narr
     };
   }, []);
 
-  const cells = mg.weekdays.map((w) => (
-    <div key={w} className="wd" role="columnheader">{core.weekdayName(w, f.lang, true)}</div>
-  ));
-  for (const day of mg.days) {
-    const isSel = day.date === sel;
-    const cls = ['day', !day.inMonth && 'out', day.isToday && 'today', isSel && 'sel'].filter(Boolean).join(' ');
+  const cells = mg.weekdays.map((w) => {
+    const short = core.weekdayName(w, f.lang, true);
+    // Phones show one letter, as a phone calendar does; the full name is still read out.
+    const shown = narrow ? Array.from(core.weekdayName(w, f.lang, false))[0] : short;
+    return <div key={w} className="wd" role="columnheader" title={short} aria-label={core.weekdayName(w, f.lang, false)}>{shown}</div>;
+  });
+  // In the Pinned view, one week when collapsed: the one with the selected day, else the last pinned day, else today.
+  let days = mg.days;
+  if (collapsed) {
+    const at = (iso: string) => days.findIndex((d) => d.date === iso && d.inMonth);
+    const pinIn = [...pins!.list].reverse().map(at).find((i) => i >= 0);
+    const i = [at(sel), pinIn ?? -1, at(today), days.findIndex((d) => d.inMonth)].find((x) => x >= 0)!;
+    days = days.slice(i - (i % 7), i - (i % 7) + 7);
+  }
+  const focusDay = days.some((d) => d.date === sel) ? sel : days.find((d) => d.inMonth)?.date;
+  for (const day of days) {
+    const isSel = !pins && day.date === sel;
+    const pinned = !!pins && pins.list.includes(day.date);
+    const cls = ['day', !day.inMonth && 'out', day.isToday && 'today', isSel && 'sel', pinned && 'pinned'].filter(Boolean).join(' ');
+    const labs = labels && (day.hasEvents || day.hasOccasions) ? labels(day.date) : [];
     cells.push(
-      <button key={day.date} className={cls} data-d={day.date} role="gridcell" tabIndex={isSel ? 0 : -1} aria-selected={isSel} aria-label={f.long(day.date, cal)}>
-        {f.num(day.dayOfMonth)}
-        {(day.hasEvents || day.hasOccasions) && (
+      <button
+        key={day.date} className={cls} data-d={day.date} role="gridcell" tabIndex={day.date === focusDay ? 0 : -1}
+        aria-selected={pins ? pinned : isSel} aria-label={f.long(day.date, cal)}
+      >
+        <span className="n">{f.num(day.dayOfMonth)}</span>
+        {labels ? (
+          labs.length > 0 && (
+            <span className="labs">
+              {labs.slice(0, labs.length > 2 ? 1 : 2).map((l, i) => <span className="lab" key={i}><i style={{ background: l.color }} />{l.title}</span>)}
+              {labs.length > 2 && <span className="lab more">+{f.num(labs.length - 1)}</span>}
+            </span>
+          )
+        ) : (day.hasEvents || day.hasOccasions) && (
           <span className="dots">
-            {day.hasEvents && <i style={{ background: isSel ? '#fff' : EVENT_COLOR }} />}
-            {day.hasOccasions && <i style={{ background: isSel ? '#fff' : OCCASION_COLOR }} />}
+            {day.hasEvents && <i style={{ background: EVENT_COLOR }} />}
+            {day.hasOccasions && <i style={{ background: OCCASION_COLOR }} />}
           </span>
         )}
       </button>,
     );
   }
 
+  const calSeg = (
+    <div id="calSeg" role="group" aria-label="Calendar">
+      {(['persian', 'gregorian'] as Cal[]).map((k) => (
+        <button key={k} aria-pressed={cal === k} onClick={() => setCal(k)}>{f.calName(k)}</button>
+      ))}
+    </div>
+  );
+  const mNav = (
+    <div id="mNav">
+      <MonthDrop id="mBtn" cal={cal} month={view.month} pick={(m) => setView(core.monthsOfYear(cal, view.year)[m - 1])} />
+      <YearDrop id="yBtn" year={view.year} pick={jumpYear} />
+    </div>
+  );
+  const arrows = (
+    <div id="arrows">
+      <button className="rb" aria-label="Previous month" onClick={() => stepMonth(-1)}><IPrev /></button>
+      <button className="rb" aria-label="Next month" onClick={() => stepMonth(1)}><INext /></button>
+    </div>
+  );
+
+  // The grabber under a collapsed (or collapsible) month: tap it, or pull it down or up.
+  const grab = useRef<{ y: number; id: number } | null>(null);
   return (
-    <section id="pick">
-      <div className="ctrl">
-        <div id="calSeg" role="group" aria-label="Calendar">
-          {(['persian', 'gregorian'] as Cal[]).map((k) => (
-            <button key={k} aria-pressed={cal === k} onClick={() => setCal(k)}>{f.calName(k)}</button>
-          ))}
+    <section id="pick" className={pins ? 'pinMode' : ''}>
+      {narrow ? (
+        <div className="ctrl">
+          <div className="topRow">{calSeg}<span className="sp" />{top}</div>
+          <div className="navRow">{mNav}<span className="sp" />{arrows}</div>
         </div>
-        {/* month, year and the arrows, then Today: one group that moves to its own row as a whole, the same way in both languages */}
-        <div className="navRow">
-          <div id="monthNav">
-            <MonthDrop id="mBtn" cal={cal} month={view.month} pick={(m) => setView(core.monthsOfYear(cal, view.year)[m - 1])} />
-            <YearDrop id="yBtn" year={view.year} pick={jumpYear} />
-            <span className="sp" />
-            <button className="ib rb" aria-label="Previous month" onClick={() => stepMonth(-1)}><IPrev /></button>
-            <button className="ib rb" aria-label="Next month" onClick={() => stepMonth(1)}><INext /></button>
-          </div>
-          {!narrow && <button className="pill" id="todayBtn" onClick={() => select(today)}>{t.today}</button>}
+      ) : (
+        <div className="ctrl">
+          {calSeg}
+          {mNav}
+          <div className="navEnd">{arrows}<button className="tint" id="todayBtn" onClick={() => select(today)}>{t.today}</button></div>
         </div>
-      </div>
+      )}
       <div
-        id="grid" ref={grid} role="grid"
+        id="grid" ref={grid} role="grid" className={collapsed ? 'week' : ''}
         onClick={(e) => {
           if (swiped.current) return;
           const b = (e.target as Element).closest<HTMLElement>('[data-d]');
-          if (b) select(b.dataset.d!);
+          if (!b) return;
+          if (pins) { pins.toggle(b.dataset.d!); select(b.dataset.d!); } else select(b.dataset.d!);
         }}
         onKeyDown={(e) => {
           const m = ({ ArrowLeft: rtl ? 1 : -1, ArrowRight: rtl ? -1 : 1, ArrowUp: -7, ArrowDown: 7 } as Record<string, number>)[e.key];
@@ -137,6 +189,19 @@ export function MonthPicker({ view, sel, grid: mg, setCal, setView, select, narr
       >
         {cells}
       </div>
+      {collapsible && (
+        <button
+          className="grab" aria-label={t.grab} aria-expanded={open}
+          onPointerDown={(e) => { grab.current = { y: e.clientY, id: e.pointerId }; e.currentTarget.setPointerCapture(e.pointerId); }}
+          onPointerUp={(e) => {
+            const g = grab.current; grab.current = null;
+            if (!g || g.id !== e.pointerId) return;
+            const dy = e.clientY - g.y;
+            if (Math.abs(dy) > 20) { setOpen(dy > 0); e.preventDefault(); swiped.current = true; setTimeout(() => (swiped.current = false), 0); }
+          }}
+          onClick={() => { if (!swiped.current) setOpen(!open); }}
+        ><span /></button>
+      )}
     </section>
   );
 }

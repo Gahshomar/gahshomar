@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { core, type Item } from './core';
 import { useApp, itemColor } from './ctx';
 import { other } from './format';
-import { IGrip, IPin, IX } from './icons';
+import { ILines, IMinus } from './icons';
 
 interface Props {
   pins: string[];
@@ -145,11 +145,13 @@ export function Pins({ pins, setPins, itemsOn, select, narrow }: Props) {
 
   return (
     <section id="pins" className={list ? 'plist' : ''}>
-      <div className="ph">
-        {narrow ? <h2>{t.pins}</h2> : <><IPin /><b>{t.pins}</b><span className="count">{f.num(pins.length)}</span></>}
-        <span style={{ flex: 1 }} />
-        {pins.length > 0 && <button className={narrow ? 'pill clr' : 'link'} onClick={() => setPins([])}>{t.clear}</button>}
-      </div>
+      {!narrow && (
+        <div className="ph">
+          <h2>{t.pins}</h2>
+          <span style={{ flex: 1 }} />
+          {pins.length > 0 && <button className="link" id="clrPins" onClick={() => setPins([])}>{t.clear}</button>}
+        </div>
+      )}
       <div className={'card scroll' + (list && !narrow ? ' asList' : '')} ref={box} onKeyDown={onKey}>
         {pins.length ? (
           <table>
@@ -166,7 +168,7 @@ export function Pins({ pins, setPins, itemsOn, select, narrow }: Props) {
                     key={p} data-go={p} tabIndex={0} aria-description={t.reorder}
                     onClick={() => { if (!justEnded.current) select(p); }}
                   >
-                    <td className="g"><IGrip /></td>
+                    <td className="g"><ILines /></td>
                     <td className="w">{f.wday(p)}</td>
                     <td className="f">{f.long(p, cal)}</td>
                     <td className="o">{f.long(p, oc)}</td>
@@ -185,7 +187,7 @@ export function Pins({ pins, setPins, itemsOn, select, narrow }: Props) {
                         className="ib" data-rm={p} aria-label={t.remove}
                         onClick={(e) => { e.stopPropagation(); setPins(pinsRef.current.filter((x) => x !== p)); }}
                       >
-                        <IX />
+                        <IMinus />
                       </button>
                     </td>
                   </tr>
@@ -194,10 +196,12 @@ export function Pins({ pins, setPins, itemsOn, select, narrow }: Props) {
             </tbody>
           </table>
         ) : (
-          <div className="empty">{t.none}</div>
+          <div className="empty">{narrow ? t.tapPin : t.none}</div>
         )}
       </div>
-      {narrow && pins.length > 1 && <p className="note hint">{t.pinHint}</p>}
+      {narrow && pins.length > 0 && (
+        <div className="card acts"><button className="rowBtn clr" id="clrPins" onClick={() => setPins([])}>{t.clear}</button></div>
+      )}
     </section>
   );
 }

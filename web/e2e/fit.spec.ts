@@ -10,14 +10,15 @@ const KEY = 'gahshomar.webapp.v1';
 const WIDTHS = Array.from({ length: 33 }, (_, i) => 320 + i * 40); // 320 … 1600
 
 // Groups of controls that sit side by side; within each, no two may overlap.
-const ROWS = ['header', '.ctrl', '.navRow', '#monthNav', '.lead', '.acts', '#tabs', '#pins .ph', '.alt'];
+const ROWS = ['.ctrl', '.topRow', '.navRow', '.navEnd', '#mNav', '#arrows', '.sideTop', '.lead', '.acts', '#tabs', '#pins .ph', '.alt'];
 
 async function problems(page: Page, cals: string[]) {
   return page.evaluate(([rows, cals]) => {
     const out: string[] = [];
     const W = document.documentElement.clientWidth;
     const name = (el: Element) => (el.id ? '#' + el.id : '') + ((el.textContent || el.getAttribute('aria-label') || el.tagName).trim().slice(0, 24));
-    const seen = (el: Element) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
+    // (text kept for screen readers only, such as the page's heading, is not on screen)
+    const seen = (el: Element) => { const r = el.getBoundingClientRect(); return r.width > 1 && r.height > 1 && getComputedStyle(el).visibility !== 'hidden' && !el.closest('.vh'); };
     if (document.documentElement.scrollWidth > W + 1) out.push(`page scrolls sideways (${document.documentElement.scrollWidth} > ${W})`);
     for (const sel of rows) {
       for (const row of document.querySelectorAll(sel)) {
@@ -44,8 +45,8 @@ async function problems(page: Page, cals: string[]) {
     // the whole point of the table), however narrow the space.
     const table = document.querySelector<HTMLElement>('#pins table');
     if (table && seen(table)) {
-      const head = table.querySelector<HTMLElement>('thead')!.innerText;
-      for (const c of cals) if (!head.includes(c)) out.push(`pinned headings do not name ${c}`);
+      const head = table.querySelector<HTMLElement>('thead')!.innerText.toLowerCase(); // headings may be drawn in capitals
+      for (const c of cals) if (!head.includes(c.toLowerCase())) out.push(`pinned headings do not name ${c}`);
       table.querySelectorAll('tbody tr').forEach((tr, i) => {
         for (const k of ['f', 'o']) {
           const td = tr.querySelector<HTMLElement>('td.' + k);

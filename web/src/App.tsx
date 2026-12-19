@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { core, type Cal, type Filter, type Month, type MonthNames, type YearlyEvent } from './core';
-import { Ctx, type AppCtx } from './ctx';
+import { Ctx, itemColor, type AppCtx } from './ctx';
 import { DayPanel } from './DayPanel';
 import { saveFile } from './download';
 import { EventEditor } from './EventEditor';
 import { ExportDialog } from './ExportDialog';
 import { makeFmt } from './format';
 import { LANGS } from './i18n';
-import { ICal, IMenu, IPin } from './icons';
+import { ICal, IMore, IPin, IPlus } from './icons';
 import { SideHandle, useNarrow } from './layout';
 import { MonthPicker } from './MonthPicker';
 import { Pins } from './Pins';
@@ -100,41 +100,73 @@ export function App() {
   };
 
   const ctx: AppCtx = { f, cal, today, rtl: lg.dir === 'rtl', book, toast };
+  const togglePin = (iso: string) => setPins((ps) => (ps.includes(iso) ? ps.filter((p) => p !== iso) : [...ps, iso]));
+  // Wide windows: the titles inside each day box of the month.
+  const labels = useCallback((iso: string) => itemsOn(iso).map((it) => ({
+    title: f.itemTitle(it, it.kind === 'event' ? book.get(it.id) : undefined), color: itemColor(it.kind),
+  })), [itemsOn, f, book]);
+  const moreBtn = (
+    <button className="ib acc" id="menuBtn" aria-label={f.t.more} aria-expanded={!!menu} onClick={(e) => setMenu(menu ? null : e.currentTarget)}><IMore /></button>
+  );
+  const picker = (pinMode: boolean) => (
+    <MonthPicker
+      view={view} sel={sel} grid={grid} setCal={setCal} setView={setView} select={select} narrow={narrow}
+      labels={narrow ? undefined : labels}
+      pins={pinMode ? { list: pins, toggle: togglePin } : undefined}
+      top={narrow && (
+        <>
+          <button className="txt" id="todayBtn" onClick={() => select(today)}>{f.t.today}</button>
+          <button className="ib acc" id={pinMode ? undefined : 'newBtn'} aria-label={f.t.add} onClick={newEvent}><IPlus /></button>
+          {moreBtn}
+        </>
+      )}
+    />
+  );
   // Choosing a pinned date on a phone shows it on the calendar.
   const pinsView = <Pins pins={pins} setPins={setPins} itemsOn={itemsOn} select={(iso) => { select(iso); setTab('cal'); }} narrow={narrow} />;
   return (
     <Ctx.Provider value={ctx}>
-      <header>
-        {narrow ? <button className="pill hp" id="todayBtn" onClick={() => { select(today); setTab('cal'); }}>{f.t.today}</button> : <span className="hp" />}
-        <h1>{f.t.app}</h1>
-        <span className="hp end"><button className="ib" id="menuBtn" aria-label="Settings" aria-expanded={!!menu} onClick={(e) => setMenu(menu ? null : e.currentTarget)}><IMenu /></button></span>
-      </header>
+      <h1 className="vh">{f.t.app}</h1>
       <main className={narrow ? 'narrow' : 'wide'} style={{ ['--side-w' as string]: prefs.side + 'px' }}>
-        {(!narrow || tab === 'cal') && (
-          <div id="left">
-            <MonthPicker view={view} sel={sel} grid={grid} setCal={setCal} setView={setView} select={select} narrow={narrow} />
-            {!narrow && pinsView}
-          </div>
+        {narrow ? (
+          tab === 'cal' ? (
+            <>
+              <div id="left">{picker(false)}</div>
+              <DayPanel
+                sel={sel} pinned={pins.includes(sel)} list={upcoming} hasSamples={book.hasSamples()} narrow
+                togglePin={() => togglePin(sel)} setCal={setCal}
+                edit={(ev) => setEditing({ ev, isNew: false })} newEvent={newEvent}
+                exportIcs={() => setExporting(true)} removeSamples={() => { book.removeSamples(); changed(); }}
+              />
+            </>
+          ) : (
+            <>
+              <div id="left" className="stick">{picker(true)}</div>
+              {pinsView}
+            </>
+          )
+        ) : (
+          <>
+            <div id="left">
+              {picker(false)}
+              {pinsView}
+            </div>
+            <SideHandle width={prefs.side} setWidth={(w) => setPrefs((p) => ({ ...p, side: w }))} label={f.t.resize} />
+            <DayPanel
+              sel={sel} pinned={pins.includes(sel)} list={upcoming} hasSamples={book.hasSamples()} narrow={false}
+              togglePin={() => togglePin(sel)} setCal={setCal}
+              edit={(ev) => setEditing({ ev, isNew: false })} newEvent={newEvent}
+              exportIcs={() => setExporting(true)} removeSamples={() => { book.removeSamples(); changed(); }}
+              top={<><button className="ib acc" aria-label={f.t.add} onClick={newEvent}><IPlus /></button>{moreBtn}</>}
+            />
+          </>
         )}
-        {!narrow && <SideHandle width={prefs.side} setWidth={(w) => setPrefs((p) => ({ ...p, side: w }))} label={f.t.resize} />}
-        {(!narrow || tab === 'cal') && (
-          <DayPanel
-            sel={sel} pinned={pins.includes(sel)} list={upcoming} hasSamples={book.hasSamples()} narrow={narrow}
-            togglePin={() => setPins(pins.includes(sel) ? pins.filter((p) => p !== sel) : [...pins, sel])}
-            setCal={setCal}
-            edit={(ev) => setEditing({ ev, isNew: false })}
-            newEvent={newEvent}
-            exportIcs={() => setExporting(true)}
-            removeSamples={() => { book.removeSamples(); changed(); }}
-          />
-        )}
-        {narrow && tab === 'pins' && pinsView}
       </main>
       {narrow && (
         <nav id="tabs" aria-label={f.t.app}>
           <button id="calTab" aria-current={tab === 'cal' ? 'page' : undefined} onClick={() => setTab('cal')}><ICal /><span>{f.t.tabCal}</span></button>
-          <button id="pinsTab" aria-current={tab === 'pins' ? 'page' : undefined} onClick={() => setTab('pins')}>
-            <span className="ic"><IPin />{pins.length > 0 && <span className="badge">{f.num(pins.length)}</span>}</span><span>{f.t.tabPin}</span>
+          <button id="pinsTab" aria-current={tab === 'pins' ? 'page' : undefined} aria-label={f.t.tabPin + ' (' + f.num(pins.length) + ')'} onClick={() => setTab('pins')}>
+            <IPin /><span>{f.t.tabPin}</span>
           </button>
         </nav>
       )}
