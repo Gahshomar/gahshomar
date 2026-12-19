@@ -37,6 +37,7 @@ for L in ['fa','en']:
     if want('garmin') and os.path.isdir(GM):
         for k,f in [('garmin','fenix847mm-%s-1-today'),('garmin-coming','fenix847mm-%s-2-coming'),('garmin-month','fenix847mm-%s-3-month'),('garmin-months','fenix847mm-%s-4-picker'),('garmin-fr965','fr965-%s-1-today')]:
             save(garmin(GM+(f%L)+'.png',480),f'{k}-{L}')
+    if want('mac-bar'): S(f'mac-bar-{L}')  # a whole Mac screen: shown as it is, no frame
     if want('mac'): save(macbook(S(f'mac-{L}'),1400),f'mac-{L}')
     for k in ['win','gnome','kde']:
         if want(k): save(pixelbook(S(f'{k}-{L}'),1400,wall=True),f'{k}-{L}')

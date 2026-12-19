@@ -18,7 +18,7 @@ on:
   pull_request:
     paths: *paths
   workflow_run:
-    workflows: ['iOS app', 'Android', 'Garmin']
+    workflows: ['iOS app', 'Android', 'Garmin', 'Mac app']
     types: [completed]
     branches: [master]
   workflow_dispatch:
