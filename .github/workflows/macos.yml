@@ -11,6 +11,7 @@ on:
     branches: [master]
     paths: &paths ['core/**', 'ffi/**', 'ios/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/macos.yml']
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths: *paths
   workflow_dispatch:
 
@@ -28,6 +29,8 @@ env:
 jobs:
   mac:
     name: ${{ matrix.suite }}
+    # Heavy: only on pull requests that are ready for review (drafts iterate without it).
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: macos-15
     timeout-minutes: 45
     strategy:
