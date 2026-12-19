@@ -61,6 +61,13 @@ export function MonthDrop({ id, cal, month, pick, className }: { id: string; cal
   );
 }
 
+// The year in a typed text (Persian or Latin digits), or 0 when it is not one.
+function typedYear(text: string): number {
+  const t = core.normalizeDigits(text).trim();
+  if (!/^[0-9]{1,4}$/.test(t)) return 0;
+  return parseInt(t, 10);
+}
+
 /** The year button: twelve years at a time, arrows for earlier and later ones, and a field to type any year. */
 export function YearDrop({ id, year, pick }: { id: string; year: number; pick(y: number): void }) {
   const { f, rtl } = useApp();
@@ -76,12 +83,18 @@ export function YearDrop({ id, year, pick }: { id: string; year: number; pick(y:
         <button type="button" className="ib" aria-label="Earlier years" onClick={() => setStart(start - 12)}><IPrev /></button>
         <input
           type="text" inputMode="numeric" aria-label="Type a year" placeholder={f.num(year)}
-          value={text ?? ''} onChange={(e) => setText(e.target.value)}
+          maxLength={4} autoComplete="off" value={text ?? ''}
+          onChange={(e) => {
+            // The iPhone number pad has no Enter key, so a full four-digit year goes there at once.
+            setText(e.target.value);
+            const y = typedYear(e.target.value);
+            if (y >= 1000) done(y);
+          }}
           onKeyDown={(e) => {
             if (e.key !== 'Enter') return;
             e.preventDefault();
-            const y = parseInt(core.normalizeDigits(text || ''), 10);
-            if (y > 0 && y < 10000) done(y);
+            const y = typedYear(text || '');
+            if (y > 0) done(y);
           }}
         />
         <button type="button" className="ib" aria-label="Later years" onClick={() => setStart(start + 12)}><INext /></button>

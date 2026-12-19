@@ -120,8 +120,11 @@ for (const l of LANGS) {
       // the year button: type any year, or pick one of twelve (arrows for earlier and later ones)
       await page.locator('#yBtn').click();
       const typed = page.getByLabel('Type a year');
-      await typed.fill(l.lang === 'fa' ? '۱۴۱۰' : '2030');
-      await typed.press('Enter');
+      // digit by digit and with no Enter, as on the iPhone number pad (it has no Enter key):
+      // the grid stays open until the fourth digit, then goes straight to that year
+      await typed.pressSequentially(l.lang === 'fa' ? '۱۴۱' : '203');
+      await expect(page.locator('.dpop')).toHaveCount(1);
+      await typed.pressSequentially(l.lang === 'fa' ? '۰' : '0');
       await expectTitle(page, l.lang === 'fa' ? 'آبان ۱۴۱۰' : 'November 2030');
       await expect(page.locator('.dpop')).toHaveCount(0);
       await page.locator('#yBtn').click();
