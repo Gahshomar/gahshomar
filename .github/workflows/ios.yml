@@ -141,6 +141,18 @@ jobs:
           xcodebuild test-without-building -project ios/Gahshomar.xcodeproj -scheme GahshomarWatch \
             -destination "platform=watchOS Simulator,id=$W" -derivedDataPath ios/DerivedData \
             -resultBundlePath ios/TestResults.xcresult
+          ios/scripts/record.sh stop
+          xcrun simctl shutdown "$W" || true
+      - name: Apple Watch UI test on the smallest watch (40 mm)
+        if: matrix.suite == 'watch' && (success() || failure())
+        run: |
+          W=$(ios/scripts/simulator.sh watch-small)
+          xcrun simctl list devices | grep "$W"
+          ios/scripts/record.sh start "$W" ios/videos/watch-40mm-ui-tests.mp4
+          trap 'ios/scripts/record.sh stop' EXIT
+          xcodebuild test-without-building -project ios/Gahshomar.xcodeproj -scheme GahshomarWatch \
+            -destination "platform=watchOS Simulator,id=$W" -derivedDataPath ios/DerivedData \
+            -resultBundlePath ios/WatchSmallResults.xcresult
       - name: Upload videos
         if: always()
         uses: actions/upload-artifact@v4
