@@ -1,0 +1,53 @@
+# gahshomar-mcp
+
+Gahshomar's local [Model Context Protocol](https://modelcontextprotocol.io) server, on
+standard input and output. It gives AI assistants on the user's own computer (Claude
+Desktop, Claude Code, editors, Linux desktops) the same date operations as the OS
+assistants, all from the shared core ([`../core`](../core)) and all offline. Licence: MIT.
+
+Run it as `gahshomar mcp` (the Linux command) or as the `gahshomar-mcp` binary:
+
+```sh
+cargo build --release -p gahshomar-mcp      # target/release/gahshomar-mcp
+claude mcp add gahshomar -- /path/to/gahshomar-mcp
+```
+
+or in a client's JSON configuration:
+
+```json
+{ "mcpServers": { "gahshomar": { "command": "/path/to/gahshomar-mcp" } } }
+```
+
+## Tools
+
+| Tool | What it does |
+|---|---|
+| `today_date` | Today in both calendars, with the weekday (computer's time zone) |
+| `convert_date` | A Persian or Gregorian date in both calendars, in English and Persian |
+| `days_between` | Days from one date to another (either calendar; today when left out) |
+| `add_days` | A date plus or minus some days |
+| `next_occurrence` | The next returns of a yearly date (birthday, anniversary, memorial), with "N years" |
+| `occasions` | Cultural occasions (Nowruz, Yalda, Chaharshanbe Suri...) of a Persian year or a date range |
+| `upcoming` | The user's own yearly events and the occasions in the next days |
+| `export_ics` | An .ics file of yearly events, one dated entry per year with reminders; text or a file |
+
+Dates are `year-month-day` (`1405-09-28`, `2026-12-19`; Persian digits and `/` work too).
+Without a `calendar`, a year up to 1600 is read as Persian, a later one as Gregorian, and
+every answer says which it used. Answers are structured (each tool has an output schema)
+and give every day in both calendars. Bad input is a tool error the model can read.
+
+The user's events come from `--events FILE` (a Gahshomar backup or event list), or else
+from the Linux app's `$XDG_DATA_HOME/gahshomar/events.json` when it exists. The file is
+read on every call and never written. `--month-names afghan` uses the Afghan month names.
+
+Tool schemas are kept portable (single types, no integer formats), so clients that map
+them onto a narrower dialect, such as Gemini's, accept them.
+
+## Tests
+
+- `cargo test -p gahshomar-mcp`: each tool against known dates, and the real binary
+  spoken to over stdio by rmcp's client (`tests/stdio.rs`).
+- `tests/inspector/check.sh target/debug/gahshomar-mcp`: the official MCP Inspector (the
+  TypeScript SDK) as a second, independent client, with `--strict` schema portability.
+
+`GAHSHOMAR_TODAY=2026-12-19` fixes "today" for tests and demos.

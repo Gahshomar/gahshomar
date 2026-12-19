@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["core", "wasm", "ffi"]
+members = ["core", "wasm", "ffi", "mcp"]
 
 [workspace.package]
 edition = "2021"
