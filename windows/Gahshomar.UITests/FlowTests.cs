@@ -94,8 +94,8 @@ public class FlowTests
         using var app = new App("en", pins: ScreenTests.Pins, video: "settings");
         app.OpenSettings();
 
-        // Week start: the choices open in week order (Saturday, Sunday, Monday); Sunday puts
-        // Sunday in the first column.
+        // Week start: the choices open in the order of the week. Then the second one, Sunday,
+        // puts Sunday in the first column.
         var week = app.Find("WeekBox").AsComboBox();
         week.Expand();
         App.Settle(600);
