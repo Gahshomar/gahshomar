@@ -48,6 +48,7 @@ class LayoutSweepTest {
     data class Win(val name: String, val w: Int, val h: Int)
 
     private val windows = listOf(
+        Win("phone-compact", 360, 640),
         Win("phone-small", 360, 740),
         Win("phone", 411, 915),
         Win("phone-land", 915, 411),
@@ -138,6 +139,12 @@ class LayoutSweepTest {
                         }
                     }
                     val last = r.lineCount - 1
+                    // Cut off without an ellipsis ("Gregoria"): the text is wider than its box.
+                    val widest = (0 until r.lineCount).maxOfOrNull { r.getLineRight(it) - r.getLineLeft(it) } ?: 0f
+                    val cutLines = last >= 0 && r.getLineEnd(last) < t.trimEnd().length
+                    if ((widest > r.size.width + 2f || cutLines) && (0 until r.lineCount).none { r.isLineEllipsized(it) }) {
+                        out += "text clipped: \"${t.take(40)}\""
+                    }
                     if (last >= 0 && r.isLineEllipsized(last)) {
                         val shown = r.getLineEnd(last, visibleEnd = true) - r.getLineStart(last)
                         if (shown < 6 && t.length > shown) out += "text cut to $shown letters: \"${t.take(40)}\""

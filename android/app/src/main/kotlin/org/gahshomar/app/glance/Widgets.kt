@@ -113,31 +113,38 @@ private fun DateBlock(d: Data, bigSize: Int, compact: Boolean) {
 class TodayWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        provideContent {
-            // Read inside the composition: an update of a running session recomposes it.
-            val d = Data(context)
-            GlanceTheme {
-                Column(
-                    GlanceModifier.fillMaxSize().background(GlanceTheme.colors.widgetBackground).cornerRadius(24.dp).padding(16.dp)
-                        .clickable(actionStartActivity(openIntent(context, MainActivity.ACTION_TODAY)))
-                        .semantics { contentDescription = d.f.wday(d.today) + " " + d.f.persianLong(d.today) },
-                ) {
-                    DateBlock(d, 44, compact = true)
-                    Spacer(GlanceModifier.defaultWeight())
-                    d.up.firstOrNull()?.let { it ->
-                        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Dot(it)
-                            Spacer(GlanceModifier.width(6.dp))
-                            Text(d.title(it), GlanceModifier.defaultWeight(), maxLines = 1, style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Medium))
-                            // Persian text is taller: its countdown shares the title's line.
-                            if (d.f.rtl) {
-                                Spacer(GlanceModifier.width(4.dp))
-                                Text(d.f.countdownShort(d.today, it.date), style = TextStyle(color = dim, fontSize = 12.sp))
-                            }
-                        }
-                        if (!d.f.rtl) Text(d.f.countdown(d.today, it.date, true), modifier = GlanceModifier.padding(start = 14.dp), style = TextStyle(color = dim, fontSize = 12.sp))
+        provideContent { TodayUi(context) }
+    }
+
+    override suspend fun providePreview(context: Context, widgetCategory: Int) {
+        provideContent { TodayUi(context) }
+    }
+}
+
+@Composable
+private fun TodayUi(context: Context) {
+    // Read inside the composition: an update of a running session recomposes it.
+    val d = Data(context)
+    GlanceTheme {
+        Column(
+            GlanceModifier.fillMaxSize().background(GlanceTheme.colors.widgetBackground).cornerRadius(24.dp).padding(16.dp)
+                .clickable(actionStartActivity(openIntent(context, MainActivity.ACTION_TODAY)))
+                .semantics { contentDescription = d.f.wday(d.today) + " " + d.f.persianLong(d.today) },
+        ) {
+            DateBlock(d, 44, compact = true)
+            Spacer(GlanceModifier.defaultWeight())
+            d.up.firstOrNull()?.let { it ->
+                Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Dot(it)
+                    Spacer(GlanceModifier.width(6.dp))
+                    Text(d.title(it), GlanceModifier.defaultWeight(), maxLines = 1, style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Medium))
+                    // Persian text is taller: its countdown shares the title's line.
+                    if (d.f.rtl) {
+                        Spacer(GlanceModifier.width(4.dp))
+                        Text(d.f.countdownShort(d.today, it.date), style = TextStyle(color = dim, fontSize = 12.sp))
                     }
                 }
+                if (!d.f.rtl) Text(d.f.countdown(d.today, it.date, true), modifier = GlanceModifier.padding(start = 14.dp), style = TextStyle(color = dim, fontSize = 12.sp))
             }
         }
     }
@@ -147,32 +154,39 @@ class TodayWidget : GlanceAppWidget() {
 class ComingUpWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        provideContent {
-            // Read inside the composition: an update of a running session recomposes it.
-            val d = Data(context)
-            GlanceTheme {
-                val h = LocalSize.current.height
-                val rows = (((h.value - 72) / 38).toInt()).coerceIn(1, 6)
-                Row(
-                    GlanceModifier.fillMaxSize().background(GlanceTheme.colors.widgetBackground).cornerRadius(24.dp).padding(16.dp)
-                        .clickable(actionStartActivity(openIntent(context, MainActivity.ACTION_TODAY))),
-                ) {
-                    DateBlock(d, 44, compact = false)
-                    Spacer(GlanceModifier.width(16.dp))
-                    Column(GlanceModifier.defaultWeight()) {
-                        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(d.f.t.widgetComingUp, GlanceModifier.defaultWeight(), style = TextStyle(color = GlanceTheme.colors.primary, fontSize = 14.sp, fontWeight = FontWeight.Medium))
-                            CircleIconButton(
-                                imageProvider = ImageProvider(R.drawable.ic_shortcut_add), contentDescription = d.f.t.editorNew,
-                                onClick = actionStartActivity(openIntent(context, MainActivity.ACTION_NEW_EVENT)),
-                                modifier = GlanceModifier.size(32.dp),
-                            )
-                        }
-                        Spacer(GlanceModifier.height(6.dp))
-                        if (d.up.isEmpty()) Text(d.f.t.nothingComingUp, style = TextStyle(color = dim, fontSize = 13.sp))
-                        d.up.take(rows).forEach { it -> ItemChip(d, it, context) }
-                    }
+        provideContent { ComingUpUi(context) }
+    }
+
+    override suspend fun providePreview(context: Context, widgetCategory: Int) {
+        provideContent { ComingUpUi(context) }
+    }
+}
+
+@Composable
+private fun ComingUpUi(context: Context) {
+    // Read inside the composition: an update of a running session recomposes it.
+    val d = Data(context)
+    GlanceTheme {
+        val h = LocalSize.current.height
+        val rows = (((h.value - 72) / 38).toInt()).coerceIn(1, 6)
+        Row(
+            GlanceModifier.fillMaxSize().background(GlanceTheme.colors.widgetBackground).cornerRadius(24.dp).padding(16.dp)
+                .clickable(actionStartActivity(openIntent(context, MainActivity.ACTION_TODAY))),
+        ) {
+            DateBlock(d, 44, compact = false)
+            Spacer(GlanceModifier.width(16.dp))
+            Column(GlanceModifier.defaultWeight()) {
+                Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(d.f.t.widgetComingUp, GlanceModifier.defaultWeight(), style = TextStyle(color = GlanceTheme.colors.primary, fontSize = 14.sp, fontWeight = FontWeight.Medium))
+                    CircleIconButton(
+                        imageProvider = ImageProvider(R.drawable.ic_shortcut_add), contentDescription = d.f.t.editorNew,
+                        onClick = actionStartActivity(openIntent(context, MainActivity.ACTION_NEW_EVENT)),
+                        modifier = GlanceModifier.size(32.dp),
+                    )
                 }
+                Spacer(GlanceModifier.height(6.dp))
+                if (d.up.isEmpty()) Text(d.f.t.nothingComingUp, style = TextStyle(color = dim, fontSize = 13.sp))
+                d.up.take(rows).forEach { it -> ItemChip(d, it, context) }
             }
         }
     }
@@ -217,6 +231,12 @@ class MonthWidget : GlanceAppWidget() {
             GlanceTheme { MonthContent(context, currentState()) }
         }
     }
+
+    override suspend fun providePreview(context: Context, widgetCategory: Int) {
+        provideContent {
+            GlanceTheme { MonthContent(context, androidx.datastore.preferences.core.emptyPreferences()) }
+        }
+    }
 }
 
 @Composable
@@ -254,7 +274,9 @@ private fun MonthContent(context: Context, saved: Preferences) {
         }
         Spacer(GlanceModifier.height(4.dp))
         val listRows = if (size.height.value > 380) 2 else if (size.height.value > 300) 1 else 0
-        val gridH = size.height.value - 24 - 44 - 46 - listRows * 38
+        // The list costs its "Coming up" heading (22dp) as well as 38dp per row.
+        // Persian lines are taller: the header and the heading take about 16dp more.
+        val gridH = size.height.value - 24 - 44 - 46 - listRows * 38 - (if (listRows > 0) 22 else 0) - (if (f.rtl) 16 else 0)
         if (months) {
             val rowH = (gridH / 4).coerceAtMost(48f)
             for (r in 0 until 4) {
@@ -280,6 +302,9 @@ private fun MonthContent(context: Context, saved: Preferences) {
             val grid = d.store.book.monthGrid(month, d.prefs.week, d.today, d.prefs.occasions)
             val weeks = grid.days.chunked(7)
             val cellH = ((gridH - 18) / weeks.size).coerceIn(20f, 44f)
+            // Its own column: a Glance column keeps at most 10 children, and a 6-week month
+            // with its header rows went past that, dropping the last week (30 Azar, Yalda).
+            Column(GlanceModifier.fillMaxWidth()) {
             Row(GlanceModifier.fillMaxWidth()) {
                 grid.weekdays.forEach { w ->
                     Text(weekdayName(w, f.lang, true).take(1), GlanceModifier.defaultWeight(), style = TextStyle(color = dim, fontSize = 11.sp, textAlign = androidx.glance.text.TextAlign.Center))
@@ -318,6 +343,7 @@ private fun MonthContent(context: Context, saved: Preferences) {
                         }
                     }
                 }
+            }
             }
         }
         if (listRows > 0) {
