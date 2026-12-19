@@ -7,7 +7,7 @@ name: Command line (macOS)
 on:
   push:
     branches: [master]
-    paths: &paths ['core/**', 'linux/cli/**', 'linux/common/**', 'HomebrewFormula/**', 'qa/caption_video.py', 'Cargo.toml', 'Cargo.lock', '.github/workflows/cli.yml']
+    paths: &paths ['core/**', 'mcp/**', 'linux/cli/**', 'linux/common/**', 'HomebrewFormula/**', 'qa/caption_video.py', 'Cargo.toml', 'Cargo.lock', '.github/workflows/cli.yml']
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths: *paths
@@ -73,18 +73,27 @@ jobs:
           $g --lang en export --years 1 | grep -q "SUMMARY:Sara’s birthday"
       - name: Homebrew formula, installed from this commit
         run: |
+          # A local branch at the commit being checked (pull requests check out a detached merge).
+          git -C "$GITHUB_WORKSPACE" checkout -B ci-head
           brew tap-new --no-git gahshomar/local
           tap="$(brew --repository)/Library/Taps/gahshomar/homebrew-local"
-          sed "s|head \"https://github.com/Gahshomar/gahshomar.git\", branch: \"master\"|head \"file://$GITHUB_WORKSPACE\", using: :git|" \
+          sed "s|head \"https://github.com/Gahshomar/gahshomar.git\", branch: \"master\"|head \"file://$GITHUB_WORKSPACE\", branch: \"ci-head\"|" \
             HomebrewFormula/gahshomar.rb > "$tap/Formula/gahshomar.rb"
-          grep -n head "$tap/Formula/gahshomar.rb"
-          HOMEBREW_NO_INSTALL_FROM_API=1 HOMEBREW_NO_AUTO_UPDATE=1 brew install --HEAD gahshomar/local/gahshomar
+          grep -q 'branch: "ci-head"' "$tap/Formula/gahshomar.rb"
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install --HEAD gahshomar/local/gahshomar
           brew test gahshomar/local/gahshomar
           GAHSHOMAR_TODAY=2026-12-18 "$(brew --prefix)/bin/gahshomar" --lang en upcoming | grep -q "Sara’s birthday"
       - name: Film it in Terminal
         run: |
           brew list ffmpeg > /dev/null 2>&1 || brew install ffmpeg
-          for lang in en fa; do python3 linux/cli/tests/terminal_demo.py dist/gahshomar $lang "films/cli-mac-$lang.mp4"; done
+          domain="$HOME/Library/Group Containers/group.org.gahshomar.Gahshomar/Library/Preferences/group.org.gahshomar.Gahshomar"
+          # The app's example events, titled in the film's language (as the app saves them).
+          ev() { echo "[{\"id\":\"demo-sara\",\"title\":\"$1\",\"cal\":\"persian\",\"m\":9,\"d\":28,\"y\":1371,\"alarm\":1,\"note\":\"\"},{\"id\":\"demo-baba\",\"title\":\"$2\",\"cal\":\"persian\",\"m\":11,\"d\":3,\"y\":1380,\"alarm\":1,\"note\":\"\"},{\"id\":\"demo-maman\",\"title\":\"$3\",\"cal\":\"persian\",\"m\":12,\"d\":5,\"y\":1338,\"alarm\":1,\"note\":\"\"}]"; }
+          defaults write "$domain" events.v2 -string "$(ev 'Sara’s birthday' 'Baba Bozorg’s memorial' 'Maman’s birthday')"
+          python3 linux/cli/tests/terminal_demo.py dist/gahshomar en films/cli-mac-en.mp4
+          defaults write "$domain" events.v2 -string "$(ev 'تولد سارا' 'سالگرد پدربزرگ' 'تولد مامان')"
+          dist/gahshomar --lang fa upcoming | grep -q "تولد سارا"
+          python3 linux/cli/tests/terminal_demo.py dist/gahshomar fa films/cli-mac-fa.mp4
       - uses: actions/upload-artifact@v4
         with:
           name: mac-cli-binary

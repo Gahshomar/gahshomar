@@ -26,6 +26,8 @@ public class CliTests
         var stdout = p.StandardOutput.ReadToEndAsync();
         var stderr = p.StandardError.ReadToEndAsync();
         Assert.True(p.WaitForExit(30000), $"gahshomar {args} did not finish");
+        // A program it started must not keep the pipes open (gahshomar open).
+        Assert.True(Task.WaitAll([stdout, stderr], 10000), $"gahshomar {args} left its output open");
         return (p.ExitCode, stdout.Result.TrimEnd(), stderr.Result.TrimEnd());
     }
 
@@ -74,5 +76,41 @@ public class CliTests
         Thread.Sleep(5000);
         Assert.NotEmpty(Process.GetProcessesByName("Gahshomar"));
         App.KillAll();
+        Assert.Equal(2, Run("open 2026-13-40").Code);
+    }
+
+    /// <summary>linux/cli/tests/terminal_demo.py, found from the test's folder up to the repository.</summary>
+    static string Script()
+    {
+        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
+        {
+            var f = Path.Combine(d.FullName, "linux", "cli", "tests", "terminal_demo.py");
+            if (File.Exists(f)) return f;
+        }
+        throw new FileNotFoundException("terminal_demo.py not found above " + AppContext.BaseDirectory);
+    }
+
+    /// <summary>Films the command in a terminal for the visual review (GAHSHOMAR_CLI_FILMS), after the
+    /// app saved its example events in each language. Raw: the captions are added on Linux.</summary>
+    [Theory, InlineData("en"), InlineData("fa")]
+    public void Film(string lang)
+    {
+        var dir = Environment.GetEnvironmentVariable("GAHSHOMAR_CLI_FILMS");
+        if (dir is null) return;
+        App.KillAll();
+        using (new App(lang, ownData: true, demo: true)) { }
+        App.KillAll();
+        var script = Script();
+        var psi = new ProcessStartInfo("python", $"\"{script}\" \"{Alias}\" {lang} \"{Path.Combine(dir, $"cli-windows-{lang}.mp4")}\"")
+        {
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        using var p = Process.Start(psi)!;
+        var output = p.StandardOutput.ReadToEndAsync();
+        var errors = p.StandardError.ReadToEndAsync();
+        Assert.True(p.WaitForExit(180000), "the film did not finish");
+        Assert.True(p.ExitCode == 0, $"the film failed: {output.Result} {errors.Result}");
     }
 }

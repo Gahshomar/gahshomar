@@ -16,6 +16,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 TODAY = '2026-12-18'
@@ -49,7 +50,10 @@ def main():
         with open(script, 'w', encoding='utf-8') as f:
             f.write('\r\n'.join(lines) + '\r\n')
         grab = ['-f', 'gdigrab', '-framerate', '10', '-i', 'desktop']
-        start_terminal = lambda: subprocess.Popen(['conhost.exe', 'cmd.exe', '/c', script])
+        # Windows Terminal where there is one (as on Windows 11), else the console host.
+        wt = shutil.which('wt')
+        start_terminal = (lambda: subprocess.Popen([wt, '-w', 'new', 'cmd.exe', '/c', script])) if wt \
+            else (lambda: subprocess.Popen(['conhost.exe', 'cmd.exe', '/c', script]))
     elif system == 'Darwin':
         script = os.path.join(work, 'demo.command')
         lines = ['#!/bin/bash', f'export GAHSHOMAR_TODAY={TODAY}', 'clear', 'sleep 2']
@@ -69,11 +73,25 @@ def main():
     else:
         raise SystemExit('terminal films are made on macOS and Windows (Linux: linux/tests)')
 
-    rec = subprocess.Popen(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', *grab,
+    rec = subprocess.Popen(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-nostats', '-progress', 'pipe:1', '-y', *grab,
                             '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:v', 'libx264', '-preset', 'veryfast',
-                            '-pix_fmt', 'yuv420p', '-crf', '28', raw], stdin=subprocess.PIPE)
-    time.sleep(2)
-    t0 = time.time()
+                            '-pix_fmt', 'yuv420p', '-crf', '28', raw], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    # When the recording's first frame was taken: from ffmpeg's progress (frames so far at 10 a second).
+    first = {}
+
+    def watch():
+        for line in rec.stdout:
+            if line.startswith('frame=') and 'at' not in first:
+                n = int(line.split('=')[1] or 0)
+                if n > 0:
+                    first['at'] = time.time() - n / 10.0
+    threading.Thread(target=watch, daemon=True).start()
+    while 'at' not in first and rec.poll() is None:
+        time.sleep(0.1)
+    if 'at' not in first:
+        raise SystemExit('the screen recording did not start')
+    time.sleep(1.5)
+    rec_start = first['at']
     start_terminal()
     deadline = time.time() + 120
     while not os.path.exists(done) and time.time() < deadline:
@@ -92,13 +110,14 @@ def main():
         def secs(s):
             h, m, rest = s.replace(',', '.').split(':')
             return int(h) * 3600 + int(m) * 60 + float(rest)
-        lt = time.localtime(t0)
-        base = lt.tm_hour * 3600 + lt.tm_min * 60 + lt.tm_sec + (t0 % 1)
+        lt = time.localtime(rec_start)
+        base = lt.tm_hour * 3600 + lt.tm_min * 60 + lt.tm_sec + (rec_start % 1)
         times = [secs(m) - base for m in marks]
     else:
-        times = [float(m) - t0 for m in marks]
-    # The recording started 2 s before t0.
-    steps = [{'t': max(0.0, t + 2.0), 'text': (fa if lang == 'fa' else en)} for t, (_, en, fa) in zip(times, STEPS)]
+        times = [float(m) - rec_start for m in marks]
+    if len(times) != len(STEPS):
+        raise SystemExit(f'{len(times)} of {len(STEPS)} commands ran')
+    steps = [{'t': max(0.0, t), 'text': (fa if lang == 'fa' else en)} for t, (_, en, fa) in zip(times, STEPS)]
     os.makedirs(os.path.dirname(out), exist_ok=True)
     shutil.copy(raw, out)
     with open(out[:-4] + '.steps.json', 'w', encoding='utf-8') as f:

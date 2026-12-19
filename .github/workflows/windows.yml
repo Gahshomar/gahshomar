@@ -9,7 +9,7 @@ name: Windows app
 on:
   push:
     branches: [master]
-    paths: &paths ['core/**', 'ffi/**', 'windows/**', 'linux/cli/**', 'linux/common/**', 'qa/caption_video.py', 'Cargo.toml', 'Cargo.lock', '.github/workflows/windows.yml']
+    paths: &paths ['core/**', 'ffi/**', 'windows/**', 'linux/cli/**', 'linux/common/**', 'mcp/**', 'qa/caption_video.py', 'Cargo.toml', 'Cargo.lock', '.github/workflows/windows.yml']
   pull_request:
     paths: *paths
   workflow_dispatch:
@@ -99,15 +99,11 @@ jobs:
           GAHSHOMAR_SHOTS: ${{ github.workspace }}/windows/screenshots
           GAHSHOMAR_VIDEOS: ${{ github.workspace }}/windows/videos
           GAHSHOMAR_WEBSITE: ${{ github.workspace }}/windows/website-shots
+          # CliTests.Film: the gahshomar command in a terminal (raw; captioned in job cli-films).
+          GAHSHOMAR_CLI_FILMS: ${{ github.workspace }}/windows/cli-films
         run: |
-          mkdir -p screenshots videos
+          mkdir -p screenshots videos cli-films
           dotnet test --project Gahshomar.UITests
-      # After CliTests the app's own folder holds its example events, as a user's would.
-      - name: Film the gahshomar command in the Windows console
-        shell: bash
-        run: |
-          bin="$LOCALAPPDATA/Microsoft/WindowsApps/gahshomar.exe"
-          for lang in en fa; do python linux/cli/tests/terminal_demo.py "$bin" $lang "windows/cli-films/cli-windows-$lang.mp4"; done
       - name: Website tray picture (flyouts beside the widgets)
         shell: bash
         run: |

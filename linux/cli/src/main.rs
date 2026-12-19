@@ -12,6 +12,8 @@ mod tray;
 
 use std::io::IsTerminal;
 use std::process::Command;
+#[cfg(any(target_os = "linux", windows))]
+use std::process::Stdio;
 
 use clap::{Parser, Subcommand, ValueEnum};
 use gahshomar_core::ics::{export_ics, IcsOptions, DEFAULT_EXPORT_YEARS};
@@ -111,6 +113,12 @@ enum Cmd {
         #[arg(long)]
         settings: bool,
     },
+    /// Run the local MCP server on standard input and output, for AI assistants on this computer
+    Mcp {
+        /// Read the yearly events from this Gahshomar backup instead of the app's own events
+        #[arg(long)]
+        events: Option<std::path::PathBuf>,
+    },
     /// Run the D-Bus service (started on demand by D-Bus; not for direct use)
     #[cfg(target_os = "linux")]
     Service,
@@ -141,6 +149,29 @@ fn main() {
         Cmd::Service => service::run(),
         #[cfg(target_os = "linux")]
         Cmd::Tray => tray::run(),
+        Cmd::Mcp { events } => {
+            // the app's events are the server's default; month names follow the app's setting
+            let store = Store::new();
+            let (prefs, _) = store.load_prefs();
+            let served = match events {
+                Some(file) => gahshomar_mcp::serve_stdio(Some(file), prefs.month_names),
+                // macOS and Windows: what the Mac or Windows app saved, read on every call.
+                None if store.native => gahshomar_mcp::serve_stdio_with(
+                    Some(gahshomar_mcp::Events::Load(std::sync::Arc::new(move || {
+                        Ok(store.load_book(clock::today(), false))
+                    }))),
+                    prefs.month_names,
+                ),
+                None => gahshomar_mcp::serve_stdio(None, prefs.month_names),
+            };
+            match served {
+                Ok(()) => 0,
+                Err(e) => {
+                    eprintln!("gahshomar mcp: {e}");
+                    1
+                }
+            }
+        }
         Cmd::Open { date, new, settings } => {
             let flags = [new.then_some("--new"), settings.then_some("--settings")];
             open(date.as_deref(), &flags.into_iter().flatten().collect::<Vec<_>>())
@@ -150,6 +181,11 @@ fn main() {
             let today = clock::today();
             let (prefs, _) = store.load_prefs();
             let book = store.load_book(today, false);
+            if store.native {
+                if let Some(hint) = gahshomar_linux::native::access_hint() {
+                    eprintln!("{hint}");
+                }
+            }
             let ctx = Ctx::new(&prefs).with_lang(lang);
             run(cmd, &ctx, lang, &book, today, &store)
         }
@@ -159,7 +195,7 @@ fn main() {
 
 /// `lang`: the language asked for with --lang, if any.
 fn run(cmd: Cmd, ctx: &Ctx, lang: Option<Lang>, book: &gahshomar_core::EventBook, today: Day, store: &Store) -> i32 {
-    let tty = std::io::stdout().is_terminal();
+    let tty = std::io::stdout().is_terminal() && console_colours();
     let bold = |s: &str| if tty { format!("\x1b[1m{s}\x1b[0m") } else { s.to_string() };
     match cmd {
         Cmd::Today => {
@@ -270,8 +306,28 @@ fn run(cmd: Cmd, ctx: &Ctx, lang: Option<Lang>, book: &gahshomar_core::EventBook
         }
         #[cfg(target_os = "linux")]
         Cmd::Service | Cmd::Tray => unreachable!(),
-        Cmd::Open { .. } => unreachable!(),
+        Cmd::Open { .. } | Cmd::Mcp { .. } => unreachable!(),
     }
+}
+
+/// Whether bold and reverse (ANSI escapes) show in this terminal. On Windows the
+/// console must be asked to read them; where it cannot, the text goes plain.
+#[cfg(windows)]
+fn console_colours() -> bool {
+    use windows_sys::Win32::System::Console::{
+        GetConsoleMode, GetStdHandle, SetConsoleMode, ENABLE_VIRTUAL_TERMINAL_PROCESSING, STD_OUTPUT_HANDLE,
+    };
+    // SAFETY: plain calls on this process's own console handle.
+    unsafe {
+        let h = GetStdHandle(STD_OUTPUT_HANDLE);
+        let mut mode = 0;
+        GetConsoleMode(h, &mut mode) != 0 && SetConsoleMode(h, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0
+    }
+}
+
+#[cfg(not(windows))]
+fn console_colours() -> bool {
+    true
 }
 
 /// YYYY-MM-DD in Persian or Gregorian digits; years before 1700 are Persian unless `from` says.
@@ -311,6 +367,8 @@ fn open(date: Option<&str>, flags: &[&str]) -> i32 {
             c.arg(d);
         }
         c.args(flags);
+        // The app outlives this command: it must not hold a pipe the caller reads to its end.
+        c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
         match c.spawn() {
             Ok(_) => return 0,
             Err(_) => tried.push(cand),
@@ -343,8 +401,18 @@ fn open(date: Option<&str>, flags: &[&str]) -> i32 {
         std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join("Gahshomar.exe"))).filter(|p| p.exists());
     if let Some(app) = app {
         let mut c = Command::new(app);
-        if let Some(d) = date.and_then(|d| parse_date(d, None)) {
-            c.arg(format!("--select={}", d.to_iso()));
+        // The app outlives this command: it must not hold a pipe the caller reads to its end.
+        c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+        if let Some(d) = date {
+            match parse_date(d, None) {
+                Some(d) => {
+                    c.arg(format!("--select={}", d.to_iso()));
+                }
+                None => {
+                    eprintln!("gahshomar: not a date: {d} (use YYYY-MM-DD)");
+                    return 2;
+                }
+            }
         }
         for f in flags {
             c.arg(match *f {
@@ -357,7 +425,7 @@ fn open(date: Option<&str>, flags: &[&str]) -> i32 {
             return 0;
         }
     }
-    let target = format!("shell:AppsFolder\\{}!App", gahshomar_linux::native::WINDOWS_FAMILY);
+    let target = format!("shell:AppsFolder\\{}!App", gahshomar_linux::native::windows_family());
     match Command::new("explorer.exe").arg(target).spawn() {
         Ok(_) => 0,
         Err(_) => {

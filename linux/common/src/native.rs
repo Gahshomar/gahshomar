@@ -2,7 +2,7 @@
 //! `gahshomar` command shows the same events there as the app does.
 //!
 //! Both apps keep a few string values under the same keys (`events.v2` holds the
-//! core's backup JSON, `prefs.v1` the settings as JSON):
+//! events as the core's JSON list, `prefs.v1` the settings as JSON):
 //!
 //! - Mac: the app's shared defaults, a property list in its App Group container
 //!   (`~/Library/Group Containers/group.org.gahshomar.Gahshomar/...`). Builds
@@ -50,20 +50,55 @@ impl Saved {
 }
 
 /// Where the Mac app may keep its defaults, most likely first: the App Group
-/// (the App Store and signed builds), the sandbox container of a build without
-/// the group, and the plain user defaults of an unsandboxed build.
+/// (the App Store and signed builds); the group's suite kept inside the app's
+/// sandbox container (a build not entitled to the group, such as an ad hoc
+/// signed one); and the app's own defaults, in its container and unsandboxed.
 pub fn mac_candidates(home: &Path) -> Vec<PathBuf> {
     let lib = home.join("Library");
+    let container = lib.join("Containers").join(MAC_BUNDLE).join("Data/Library/Preferences");
     vec![
         lib.join("Group Containers").join(MAC_GROUP).join("Library/Preferences").join(format!("{MAC_GROUP}.plist")),
-        lib.join("Containers").join(MAC_BUNDLE).join("Data/Library/Preferences").join(format!("{MAC_BUNDLE}.plist")),
+        container.join(format!("{MAC_GROUP}.plist")),
+        container.join(format!("{MAC_BUNDLE}.plist")),
         lib.join("Preferences").join(format!("{MAC_BUNDLE}.plist")),
     ]
+}
+
+/// The first of the Mac app's places that exists but this program may not read
+/// (macOS asks before a program reads another app's data; it was refused).
+pub fn mac_blocked(home: &Path) -> Option<PathBuf> {
+    mac_candidates(home)
+        .into_iter()
+        .find(|p| matches!(std::fs::File::open(p), Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied))
+}
+
+/// When nothing of the app's could be read and macOS refused access: what to tell the user.
+pub fn access_hint() -> Option<String> {
+    if !cfg!(target_os = "macos") || read_installed_app().is_some() {
+        return None;
+    }
+    let p = mac_blocked(&PathBuf::from(std::env::var_os("HOME")?))?;
+    Some(format!(
+        "gahshomar: macOS did not let this terminal read the Gahshomar app's events ({}). \
+         Allow it in System Settings > Privacy & Security, then run the command again.",
+        p.display()
+    ))
 }
 
 /// Where the Windows app of package family `family` keeps its values, from `%LOCALAPPDATA%`.
 pub fn windows_path(local_app_data: &Path, family: &str) -> PathBuf {
     local_app_data.join("Packages").join(family).join("LocalState").join("gahshomar.json")
+}
+
+/// The Windows app's package family: this program's own package (the command
+/// ships inside it), else the Store app's.
+pub fn windows_family() -> String {
+    own_package_family().unwrap_or_else(|| WINDOWS_FAMILY.to_string())
+}
+
+#[cfg(not(windows))]
+fn own_package_family() -> Option<String> {
+    None
 }
 
 /// The package family of this program, when Windows started it from an app package.
@@ -159,8 +194,7 @@ pub fn read_installed_app() -> Option<Saved> {
 #[cfg(windows)]
 fn read_windows_app() -> Option<Saved> {
     let base = PathBuf::from(std::env::var_os("LOCALAPPDATA")?);
-    let family = own_package_family().unwrap_or_else(|| WINDOWS_FAMILY.to_string());
-    read_windows(&windows_path(&base, &family))
+    read_windows(&windows_path(&base, &windows_family()))
 }
 
 #[cfg(not(windows))]
@@ -179,12 +213,12 @@ mod tests {
     fn mac_plist_binary_and_xml() {
         let dir = tempfile::tempdir().unwrap();
         let home = dir.path();
-        // Only the third place (an unsandboxed build) holds anything: it is found.
+        // Only the last place (an unsandboxed build) holds anything: it is found.
         let mut d = plist::Dictionary::new();
         d.insert(EVENTS_KEY.into(), EVENTS.into());
         d.insert(PREFS_KEY.into(), PREFS.into());
         d.insert("tourSeen.v1".into(), true.into());
-        let third = &mac_candidates(home)[2];
+        let third = &mac_candidates(home)[3];
         std::fs::create_dir_all(third.parent().unwrap()).unwrap();
         plist::Value::Dictionary(d.clone()).to_file_binary(third).unwrap();
         let s = read_mac(home).unwrap();
@@ -209,6 +243,22 @@ mod tests {
         std::fs::create_dir_all(p.parent().unwrap()).unwrap();
         plist::Value::Dictionary(plist::Dictionary::new()).to_file_xml(p).unwrap();
         assert_eq!(read_mac(dir.path()), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn mac_refused_is_noticed() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let p = &mac_candidates(dir.path())[0];
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, "x").unwrap();
+        assert_eq!(mac_blocked(dir.path()), None);
+        std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o000)).unwrap();
+        // root reads anything: nothing to check then.
+        if std::fs::File::open(p).is_err() {
+            assert_eq!(mac_blocked(dir.path()).as_ref(), Some(p));
+        }
     }
 
     #[test]
