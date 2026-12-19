@@ -1,0 +1,203 @@
+// Videos of the app in use, for people (and Claude) to watch before a release: every main flow
+// on a phone, a tablet and a desktop, in Persian and English. A caption at the top names each
+// step and a ring shows each tap. Runs only with RECORD=1 (`npm run videos`); each video is
+// saved as videos/<size>-<lang>.webm. Screenshots catch
+// how things look; these catch how they move (popovers, the tour, dragging, the Pinned tab).
+import { devices, expect, test, type Page } from '@playwright/test';
+
+const TODAY = new Date('2026-12-18T10:00:00');
+const PAUSE = 700;
+
+test.skip(!process.env.RECORD, 'videos are made with RECORD=1 (npm run videos)');
+
+type Lang = 'fa' | 'en';
+const WORDS = {
+  en: { tour: 'Guided tour', cal: 'Switch Persian / Gregorian', month: 'Pick a month (3×4 grid)', year: 'Pick a year', typeYear: 'Type a year', arrows: 'Next and previous month', today: 'Back to today', day: 'Choose a day', pin: 'Pin dates', pinsTab: 'Pinned tab', reorder: 'Reorder pinned dates', unpin: 'Unpin', ev: 'New yearly event', exp: 'Add to my calendar', side: 'Resize the side column', menu: 'Settings', title: 'Mum’s birthday' },
+  fa: { tour: 'راهنمای آغاز', cal: 'شمسی / میلادی', month: 'انتخاب ماه (جدول ۳×۴)', year: 'انتخاب سال', typeYear: 'نوشتن سال', arrows: 'ماه بعد و قبل', today: 'بازگشت به امروز', day: 'انتخاب روز', pin: 'سنجاق کردن', pinsTab: 'زبانهٔ سنجاق‌شده', reorder: 'جابه‌جایی سنجاق‌ها', unpin: 'برداشتن سنجاق', ev: 'رویداد سالانهٔ تازه', exp: 'افزودن به تقویم خودم', side: 'پهنای ستون کناری', menu: 'تنظیمات', title: 'تولد مامان' },
+};
+
+// A caption naming the step, and a ring wherever the pointer goes down: drawn by the page,
+// ignored by clicks, so they show in the video without changing the app.
+async function overlay(page: Page) {
+  await page.addInitScript(() => {
+    addEventListener('DOMContentLoaded', () => {
+      const cap = document.createElement('div');
+      cap.id = 'rec-cap';
+      cap.style.cssText = 'position:fixed;z-index:2147483647;top:6px;left:50%;transform:translateX(-50%);padding:4px 12px;border-radius:12px;background:#000c;color:#fff;font:600 13px system-ui,sans-serif;pointer-events:none;white-space:nowrap';
+      cap.hidden = true;
+      document.body.append(cap);
+      addEventListener('pointerdown', (e) => {
+        const r = document.createElement('div');
+        r.style.cssText = `position:fixed;z-index:2147483647;left:${e.clientX - 18}px;top:${e.clientY - 18}px;width:36px;height:36px;border-radius:50%;border:3px solid #f80;background:#f803;pointer-events:none;transition:opacity .6s;`;
+        document.body.append(r);
+        setTimeout(() => (r.style.opacity = '0'), 400);
+        setTimeout(() => r.remove(), 1100);
+      }, true);
+    });
+  });
+}
+
+async function say(page: Page, text: string) {
+  await page.evaluate((t) => { const c = document.getElementById('rec-cap')!; c.textContent = t; c.hidden = false; }, text);
+  await page.waitForTimeout(PAUSE);
+}
+const tap = async (page: Page, sel: string | ReturnType<Page['locator']>) => {
+  const l = typeof sel === 'string' ? page.locator(sel).first() : sel;
+  await l.click();
+  await page.waitForTimeout(PAUSE);
+};
+
+async function walkthrough(page: Page, lang: Lang, kind: 'phone' | 'tablet' | 'desktop') {
+  const w = WORDS[lang];
+  const phone = kind === 'phone';
+  // the clock starts at 18 December 2026 and runs, so animations play as they do for people
+  await page.clock.install({ time: TODAY });
+  await overlay(page);
+  await page.goto('/');
+  await expect(page.locator('#grid .day.today')).toHaveCount(1);
+  await page.evaluate(() => document.fonts.ready);
+
+  // The tour a first-time visitor sees, every step.
+  const pop = page.locator('.driver-popover');
+  await expect(pop).toBeVisible();
+  for (let i = 1; await pop.isVisible(); i++) {
+    await say(page, `${w.tour} ${i}`);
+    await page.waitForTimeout(PAUSE);
+    await pop.locator('.driver-popover-next-btn').click();
+    await page.waitForTimeout(400);
+  }
+
+  await say(page, w.cal);
+  await tap(page, page.locator('#calSeg button[aria-pressed=false]'));
+  await tap(page, page.locator('#calSeg button[aria-pressed=false]'));
+
+  await say(page, w.month);
+  await tap(page, '#mBtn');
+  await tap(page, page.locator('.dpop [role=option]').nth(2));
+
+  await say(page, w.year);
+  await tap(page, '#yBtn');
+  await tap(page, page.locator('.dpop .ypick .ib').last());
+  await tap(page, page.locator('.dpop [role=option]').nth(1));
+  await say(page, w.typeYear);
+  await tap(page, '#yBtn');
+  const yearNow = lang === 'fa' ? '۱۴۰۴' : '2025';
+  await page.locator('.dpop input').pressSequentially(yearNow, { delay: 120 });
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(PAUSE);
+
+  await say(page, w.arrows);
+  const next = page.getByRole('button', { name: 'Next month' }), prev = page.getByRole('button', { name: 'Previous month' });
+  await tap(page, next);
+  await tap(page, next);
+  await tap(page, prev);
+
+  await say(page, w.today);
+  await tap(page, '#todayBtn');
+
+  await say(page, w.day);
+  await tap(page, page.locator('#grid .day:not(.out)').nth(20));
+  if (phone) await page.locator('#conv').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(PAUSE);
+
+  await say(page, w.pin);
+  // the walkthrough is also a test: each step must do what the caption says
+  const pinRows = page.locator('#pins tbody tr');
+  const pinned = phone ? 2 : await pinRows.count();
+  await tap(page, '#pinBtn');
+  if (phone) await page.evaluate(() => scrollTo({ top: 0 }));
+  await tap(page, page.locator('#grid .day:not(.out)').nth(5));
+  await tap(page, '#pinBtn');
+  if (phone) {
+    await say(page, w.pinsTab);
+    await tap(page, '#pinsTab');
+  } else {
+    await page.locator('#pins').scrollIntoViewIfNeeded();
+  }
+  await page.waitForTimeout(PAUSE);
+
+  // Drag the last pinned date to the top by its grip (mouse; touch dragging is checked in app.spec).
+  if (!phone) {
+    await say(page, w.reorder);
+    const rows = page.locator('#pins tbody tr');
+    const from = await rows.last().locator('td.g').boundingBox(), to = await rows.first().boundingBox();
+    if (from && to) {
+      await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(from.x + from.width / 2, to.y + 4, { steps: 20 });
+      await page.mouse.up();
+      await page.waitForTimeout(PAUSE);
+    }
+  }
+
+  await expect(pinRows).toHaveCount(pinned + 2);
+  await say(page, w.unpin);
+  await tap(page, page.locator('#pins [data-rm]').last());
+  await expect(pinRows).toHaveCount(pinned + 1);
+  if (phone) await tap(page, '#calTab');
+
+  await say(page, w.ev);
+  await page.locator('#newBtn').scrollIntoViewIfNeeded();
+  await tap(page, '#newBtn');
+  await page.locator('#eT').pressSequentially(w.title, { delay: 80 });
+  await tap(page, '#eM');
+  await tap(page, page.locator('dialog[open] .dpop [role=option]').nth(11));
+  await page.waitForTimeout(PAUSE);
+  await tap(page, page.locator('dialog[open] .pill.sugg'));
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await expect(page.locator('#evList')).toContainText(w.title);
+  await page.waitForTimeout(PAUSE);
+
+  await say(page, w.exp);
+  await page.locator('#expBtn').scrollIntoViewIfNeeded();
+  await tap(page, '#expBtn');
+  await page.waitForTimeout(PAUSE);
+  await tap(page, page.locator('dialog[open] .pill:not(.sugg)').last());
+
+  if (!phone) {
+    await say(page, w.side);
+    const h = await page.locator('#sideHandle').boundingBox();
+    const side = (await page.locator('#conv').boundingBox())!.width;
+    if (h) {
+      // towards the side column first (narrower), then part of the way back
+      const x = h.x + h.width / 2, y = h.y + 300, dir = lang === 'fa' ? -1 : 1;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + dir * 120, y, { steps: 20 });
+      await page.mouse.move(x + dir * 40, y, { steps: 15 });
+      await page.mouse.up();
+      await page.waitForTimeout(PAUSE);
+      expect((await page.locator('#conv').boundingBox())!.width, 'the side column got narrower').toBeLessThan(side - 20);
+    }
+  }
+
+  await say(page, w.menu);
+  if (phone) await page.evaluate(() => scrollTo({ top: 0 }));
+  await tap(page, '#menuBtn');
+  await page.waitForTimeout(PAUSE);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(PAUSE);
+  await page.close();
+  await page.video()!.saveAs(`videos/${kind}-${lang}.webm`);
+}
+
+// Each video gets its own browser context, so its size is the screen's size (not the default 800 px).
+const SIZES = {
+  desktop: { viewport: { width: 1280, height: 800 } },
+  tablet: { viewport: { width: 800, height: 1280 }, hasTouch: true },
+  phone: devices['Pixel 7'],
+};
+for (const kind of ['desktop', 'tablet', 'phone'] as const) {
+  for (const lang of ['fa', 'en'] as const) {
+    test(`${kind} ${lang}`, async ({ browser }, info) => {
+      test.skip(info.project.name !== 'desktop', 'every size is set here, so one run is enough');
+      test.setTimeout(180_000);
+      const size = SIZES[kind].viewport!;
+      const ctx = await browser.newContext({ ...SIZES[kind], baseURL: info.project.use.baseURL, recordVideo: { dir: 'test-results/videos', size },
+        // a first visit: the language follows the browser's, and the tour opens
+        locale: lang === 'fa' ? 'fa-IR' : 'en-US' });
+      await walkthrough(await ctx.newPage(), lang, kind);
+      await ctx.close();
+    });
+  }
+}

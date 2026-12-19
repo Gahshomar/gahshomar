@@ -8,7 +8,8 @@
     "preview": "vite preview",
     "typecheck": "tsc -p .",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "videos": "RECORD=1 playwright test e2e/flows.spec.ts"
   },
   "license": "MIT",
   "dependencies": {
