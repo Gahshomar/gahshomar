@@ -121,7 +121,7 @@ struct DaysUntilEventIntent: AppIntent {
         let t = g.lang.strings
         let when = n == 0 ? t.todayW : n == 1 ? t.tomorrow : t.inDays(f.days(n))
         let age = f.years(next.ordinal)
-        let text = f.title(e) + ": " + when + ", " + dateText(g, next.date, first: .persian) + (age.isEmpty ? "" : " · " + age)
+        let text = f.title(e) + ": " + when + ", " + dateText(g, next.date, first: .persian) + (age.isEmpty ? "" : f.sep + age)
         return .result(value: n, dialog: IntentDialog(stringLiteral: text))
     }
 }

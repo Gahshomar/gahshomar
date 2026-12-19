@@ -14,6 +14,10 @@ public struct Fmt: Sendable {
         self.names = names
     }
 
+    /// Joins parts of a line. In Persian a middle dot reads as the digit zero (۰), so it is the
+    /// Persian comma there.
+    public var sep: String { lang == .fa ? "، " : " · " }
+
     public func num(_ n: Int) -> String { formatNumber(n: Int64(n), lang: l) }
     public func long(_ iso: String, _ cal: CalendarKind) -> String { date(iso, cal, .long) }
     public func dayMonth(_ iso: String, _ cal: CalendarKind) -> String { date(iso, cal, .dayMonth) }

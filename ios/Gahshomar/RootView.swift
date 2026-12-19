@@ -23,9 +23,22 @@ struct RootView: View {
         }
     }
 
+    /// The tablet layout needs about 800 points: below that (iPad mini upright, half or a third
+    /// of the screen in Split View, Slide Over) the phone layout fits better, at any size class.
+    static let tabletMinWidth: CGFloat = 800
+    @State private var width: CGFloat = 0
+
+    private func isTablet(_ width: CGFloat) -> Bool { sizeClass == .regular && width >= Self.tabletMinWidth }
+
     var body: some View {
-        Group {
-            if sizeClass == .regular { TabletView(sheet: $sheet) } else { phone }
+        GeometryReader { geo in
+            Group {
+                if isTablet(geo.size.width) {
+                    TabletView(sheet: $sheet)
+                } else {
+                    phone(narrow: geo.size.width < 360)
+                }
+            }
         }
         .sheet(item: $sheet) { s in
             switch s {
@@ -35,6 +48,9 @@ struct RootView: View {
             case let .editor(e, isNew): EventEditor(event: e, isNew: isNew)
             }
         }
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
+        .onReceive(NotificationCenter.default.publisher(for: QuickAction.notification)) { _ in runQuickAction() }
+        .onAppear { runQuickAction() }
         .task {
             // The first launch shows the tour once, after the screen has settled.
             guard model.firstLaunch, !model.tourSeen else { return }
@@ -44,7 +60,19 @@ struct RootView: View {
         }
     }
 
-    private var phone: some View {
+    private func runQuickAction() {
+        guard let a = QuickAction.pending else { return }
+        QuickAction.pending = nil
+        switch a {
+        case .newEvent: sheet = .editor(model.draftEvent(), isNew: true)
+        case .today: withAnimation { model.goToday() }
+        case .pinned:
+            // The tablet layout shows the pinned dates under the month already.
+            if !isTablet(width) { sheet = .pinned }
+        }
+    }
+
+    private func phone(narrow: Bool) -> some View {
         let t = model.t
         return NavigationStack {
             VStack(spacing: 0) {
@@ -59,14 +87,14 @@ struct RootView: View {
             }
             .background(Color(.systemGroupedBackground))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { toolbar(t) }
+            .toolbar { toolbar(t, narrow: narrow) }
         }
     }
 
     @ToolbarContentBuilder
-    private func toolbar(_ t: Strings) -> some ToolbarContent {
+    private func toolbar(_ t: Strings, narrow: Bool) -> some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
-            CalendarSwitch()
+            CalendarSwitch(width: narrow ? 170 : 210)
                 .tourTip(.calendar, tour, t)
         }
         ToolbarItemGroup(placement: .topBarTrailing) {
@@ -118,6 +146,7 @@ struct RootView: View {
 /// Persian | Gregorian: one tap switches the month grid's calendar.
 struct CalendarSwitch: View {
     @Environment(AppModel.self) private var model
+    var width: CGFloat = 210
 
     var body: some View {
         let t = model.t
@@ -129,7 +158,8 @@ struct CalendarSwitch: View {
             Text(t.gregorian).tag(CalendarKind.gregorian)
         }
         .pickerStyle(.segmented)
-        .frame(width: 210)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .frame(width: width)
         .accessibilityIdentifier("calendarSwitch")
     }
 }

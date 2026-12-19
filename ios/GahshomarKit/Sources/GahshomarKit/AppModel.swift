@@ -101,7 +101,7 @@ public final class AppModel {
     public private(set) var revision = 0
     /// True on the very first launch (no saved data): the app then shows the tour.
     public let firstLaunch: Bool
-    public let book: EventBook
+    public private(set) var book: EventBook
 
     @ObservationIgnored let store: AppStore
     @ObservationIgnored let clock: () -> String
@@ -186,7 +186,7 @@ public final class AppModel {
             let ev = it.kind == .event ? book.get(id: it.id) : nil
             let title = it.kind == .event ? (ev.map(f.title) ?? "") : f.occasion(it.id)
             var sub: [String] = []
-            if n != 0 { sub.append(f.dayMonth(it.date, c) + " · " + f.weekday(it.date, short: true) + " " + f.dayMonth(it.date, c.other)) }
+            if n != 0 { sub.append(f.dayMonth(it.date, c) + f.sep + f.weekday(it.date, short: true) + " " + f.dayMonth(it.date, c.other)) }
             sub.append(ev != nil ? f.years(it.ordinal) : t.occasion)
             let relative = selected == today
             let countdown: String
@@ -195,7 +195,7 @@ public final class AppModel {
             else if n == 1 && relative { countdown = t.tomorrow; soon = true }
             else { countdown = t.inDays(f.days(n)); soon = false }
             rows.append(DayRow(id: "\(key)@\(it.date)#\(i)", date: it.date, kind: it.kind, eventId: ev?.id, title: title,
-                               subtitle: sub.filter { !$0.isEmpty }.joined(separator: " · "), countdown: countdown, soon: soon))
+                               subtitle: sub.filter { !$0.isEmpty }.joined(separator: f.sep), countdown: countdown, soon: soon))
         }
         return rows
     }
@@ -208,9 +208,26 @@ public final class AppModel {
             let items = ((try? book.itemsOn(iso: r.date, occasions: prefs.occasions)) ?? []).map { it in
                 (kind: it.kind, title: it.kind == .event ? (book.get(id: it.id).map(f.title) ?? "") : f.occasion(it.id))
             }
-            return PinnedRow(date: r.date, title: f.long(r.date, c), subtitle: f.weekday(r.date) + " · " + f.long(r.date, c.other),
+            return PinnedRow(date: r.date, title: f.long(r.date, c), subtitle: f.weekday(r.date) + f.sep + f.long(r.date, c.other),
                              fromPrevious: r.fromPrevious.map { f.days(Int($0)) } ?? "", items: items)
         }
+    }
+
+    /// Reads the events, settings and pins again from the store, keeping the month and day on
+    /// screen (the Apple Watch app calls this when the iPhone sends new data).
+    public func reload() {
+        if let s = store.string(forKey: Keys.events), let b = try? EventBook.fromJson(json: s) { book = b }
+        if let s = store.string(forKey: Keys.prefs), let d = s.data(using: .utf8),
+           let saved = try? JSONDecoder().decode(Prefs.self, from: d) {
+            let calendarChanged = saved.cal != prefs.cal
+            prefs = saved
+            if calendarChanged, let m = try? monthOf(calendar: saved.cal, iso: selected) { month = m }
+        }
+        if let s = store.string(forKey: Keys.pins), let d = s.data(using: .utf8),
+           let saved = try? JSONDecoder().decode([String].self, from: d) {
+            pins = saved
+        }
+        revision += 1
     }
 
     // MARK: navigation

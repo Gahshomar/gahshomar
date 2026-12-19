@@ -1,7 +1,9 @@
 # Checks the iPhone app: builds the Rust core for iOS (UniFFI Swift bindings), runs the logic
 # tests of ios/GahshomarKit on the Mac, then the UI tests in the iOS Simulator in Persian and
 # English, light and dark, which also take the screenshots for the visual review (uploaded as the
-# `ios-screenshots` artifact). Simulator only: nothing is signed or uploaded to Apple. See TESTING.md.
+# `ios-screenshots-*` artifacts). Three jobs run side by side, each building the app: `ui` (phone
+# and iPad UI tests), `layout` (width and text-size sweep that fails on overlapping or clipped
+# controls) and `watch` (Apple Watch app). Simulator only: nothing is signed or uploaded to Apple. See TESTING.md.
 name: iOS app
 
 on:
@@ -27,61 +29,135 @@ env:
 
 jobs:
   ios:
+    name: ${{ matrix.suite }}
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [ui, layout, watch]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-apple-watchos,aarch64-apple-watchos-sim
       - uses: Swatinem/rust-cache@v2
         with:
           key: ios
-          save-if: ${{ github.ref == 'refs/heads/master' }}
-      - name: Build the core for iOS (xcframework + Swift bindings)
+          save-if: ${{ github.ref == 'refs/heads/master' && matrix.suite == 'ui' }}
+      - name: Build the core for iOS and watchOS (xcframework + Swift bindings)
         run: ios/scripts/build-core.sh release
       - name: Logic tests (GahshomarKit, on the Mac)
+        if: matrix.suite == 'ui'
         working-directory: ios/GahshomarKit
         run: swift test
       - name: Generate the Xcode project
         run: |
           brew install xcodegen
           cd ios && xcodegen generate
-      - name: Boot a simulator
+      - name: Build
+        if: matrix.suite != 'watch'
         run: |
           xcodebuild -version
-          ID=$(ios/scripts/simulator.sh)
-          echo "SIM=$ID" >> "$GITHUB_ENV"
-      - name: Build
-        run: |
           xcodebuild build-for-testing -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
             -destination "generic/platform=iOS Simulator" -derivedDataPath ios/DerivedData -quiet ARCHS=arm64
       - name: UI tests and screenshots
+        if: matrix.suite == 'ui'
         env:
           TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots
         run: |
+          SIM=$(ios/scripts/simulator.sh)
+          ios/scripts/record.sh start "$SIM" ios/videos/iphone-ui-tests.mp4
+          trap 'ios/scripts/record.sh stop' EXIT
           xcodebuild test-without-building -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
             -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath ios/DerivedData \
             -resultBundlePath ios/TestResults.xcresult
       - name: iPad screenshots
+        if: matrix.suite == 'ui' && (success() || failure())
         env:
           TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots
         run: |
+          xcrun simctl shutdown all || true
           PAD=$(ios/scripts/simulator.sh iPad)
+          ios/scripts/record.sh start "$PAD" ios/videos/ipad-ui-tests.mp4
+          trap 'ios/scripts/record.sh stop' EXIT
           xcodebuild test-without-building -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
             -destination "platform=iOS Simulator,id=$PAD" -derivedDataPath ios/DerivedData \
             -only-testing:GahshomarUITests/GahshomarUITests/testTablet -resultBundlePath ios/TabletResults.xcresult
+      - name: Layout checks (small iPhone, 11-inch iPad, Split View widths, large text)
+        if: matrix.suite == 'layout'
+        env:
+          TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots/layout
+          TEST_RUNNER_LAYOUT: "1"
+        run: |
+          # One device after the other, so the log shows each failure (side by side it only names the test).
+          status=0
+          for kind in small iPad11; do
+            SIM=$(ios/scripts/simulator.sh $kind)
+            xcodebuild test-without-building -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
+              -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath ios/DerivedData \
+              -only-testing:GahshomarUITests/GahshomarUITests/testLayouts \
+              -resultBundlePath ios/LayoutResults-$kind.xcresult || status=1
+            xcrun simctl shutdown "$SIM" || true
+          done
+          exit $status
+      - name: UI tests on the small iPhone (iPhone SE, 667 pt tall)
+        if: matrix.suite == 'layout' && (success() || failure())
+        env:
+          TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots/iphone-se
+        run: |
+          SIM=$(ios/scripts/simulator.sh small)
+          ios/scripts/record.sh start "$SIM" ios/videos/iphone-se-ui-tests.mp4
+          trap 'ios/scripts/record.sh stop' EXIT
+          xcodebuild test-without-building -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
+            -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath ios/DerivedData \
+            -skip-testing:GahshomarUITests/GahshomarUITests/testLayouts \
+            -resultBundlePath ios/SEResults.xcresult
+      - name: Layout problems found
+        if: matrix.suite == 'layout' && failure()
+        run: cat ios/screenshots/layout/problems.txt || true
+      - name: Apple Watch app (build, screenshots, UI test)
+        if: matrix.suite == 'watch'
+        run: |
+          xcodebuild build-for-testing -project ios/Gahshomar.xcodeproj -scheme GahshomarWatch \
+            -destination "generic/platform=watchOS Simulator" -derivedDataPath ios/DerivedData -quiet ARCHS=arm64
+          W=$(ios/scripts/simulator.sh watch)
+          xcrun simctl install "$W" ios/DerivedData/Build/Products/Debug-watchsimulator/GahshomarWatch.app
+          mkdir -p ios/screenshots/watch
+          for lang in fa en; do
+            locale=$([ $lang = fa ] && echo fa_IR || echo en_US)
+            for page in today coming month months complications; do
+              xcrun simctl launch --terminate-running-process "$W" org.gahshomar.Gahshomar.watchkitapp \
+                -AppleLanguages "($lang)" -AppleLocale $locale -GahshomarReset YES -GahshomarDemo YES \
+                -GahshomarToday 2026-12-18 -GahshomarPage $page
+              sleep 5
+              xcrun simctl io "$W" screenshot "ios/screenshots/watch/watch-$page-$lang.png"
+            done
+          done
+          # Interactions (pages, Digital Crown, 12 months, Today, calendar switch), recorded.
+          ios/scripts/record.sh start "$W" ios/videos/watch-ui-tests.mp4
+          trap 'ios/scripts/record.sh stop' EXIT
+          xcodebuild test-without-building -project ios/Gahshomar.xcodeproj -scheme GahshomarWatch \
+            -destination "platform=watchOS Simulator,id=$W" -derivedDataPath ios/DerivedData \
+            -resultBundlePath ios/TestResults.xcresult
+      - name: Upload videos
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-videos-${{ matrix.suite }}
+          path: ios/videos
+          if-no-files-found: ignore
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ios-screenshots
+          name: ios-screenshots-${{ matrix.suite }}
           path: ios/screenshots
           if-no-files-found: ignore
       - name: Upload test results
-        if: failure()
+        if: failure() && matrix.suite == 'ui'
         uses: actions/upload-artifact@v4
         with:
-          name: ios-test-results
+          name: ios-test-results-${{ matrix.suite }}
           path: ios/TestResults.xcresult
           if-no-files-found: ignore
