@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Records the UI flow tests on a running emulator, one video per window size and language,
-# for the visual review. Usage: record-flows.sh phone|wear <out dir>
+# for the visual review. Usage: record-flows.sh phone|wear|device <out dir> [postures]
+#   phone   one emulator resized as a phone and a tablet, plus widgets and the Quick Settings tile
+#   wear    the watch app
+#   device  the emulator's own screen (device matrix: one emulator model per CI job), in each
+#           posture given: portrait, landscape, folded, unfolded; fa, en and fa at the largest text
 set -euo pipefail
 kind=$1
 out=$2
@@ -54,6 +58,32 @@ if [ "$kind" = phone ]; then
   sleep 3
   for lang in fa en; do
     record "widgets-tile-$lang" $lang org.gahshomar.app.WidgetFlowsTest 540x1200 || status=1
+  done
+  exit $status
+elif [ "$kind" = device ]; then
+  adb install -r app/build/outputs/apk/debug/app-debug.apk > /dev/null
+  adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk > /dev/null
+  adb shell settings put system accelerometer_rotation 0
+  status=0
+  for posture in ${3:-portrait}; do
+    case $posture in
+      folded) adb emu fold ;;
+      unfolded) adb emu unfold ;;
+      landscape) adb shell settings put system user_rotation 1 ;;
+      *) adb shell settings put system user_rotation 0 ;;
+    esac
+    sleep 4
+    # Record at half the screen's size, turned the way the screen is: encoders on the emulator
+    # refuse sizes past 1920 pixels.
+    size=$(adb shell dumpsys window displays | tr -d '\r' | grep -o 'cur=[0-9]*x[0-9]*' | head -1 | cut -d= -f2)
+    w=${size%x*}; h=${size#*x}
+    rec=$(( w / 4 * 2 ))x$(( h / 4 * 2 ))
+    for pass in fa en fa-large; do
+      lang=${pass%-large}
+      [ "$pass" = fa-large ] && adb shell settings put system font_scale 1.3
+      record "$posture-$pass" "$lang" org.gahshomar.app.FlowsTest "$rec" || status=1
+      adb shell settings put system font_scale 1.0
+    done
   done
   exit $status
 else

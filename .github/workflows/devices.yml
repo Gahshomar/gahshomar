@@ -1,0 +1,112 @@
+# Device matrix: the apps on many emulated and simulated devices that nobody on the team owns
+# (small and large phones, foldables, tablets, watches, oldest and newest OS), each recorded
+# while the flow tests drive it. Every job uploads its videos and a contact sheet per video
+# (`devices-*` artifacts) for the visual review. Per-PR checks stay in each platform's own
+# workflow; this runs the full matrix on master, weekly (OS images change), and by hand.
+name: Device matrix
+
+on:
+  push:
+    branches: [master]
+    paths: ['android/**', 'core/**', 'ffi/**', 'Cargo.lock', '.github/workflows/devices.yml', '.github/scripts/contact-sheet.sh']
+  pull_request:
+    paths: ['.github/workflows/devices.yml', '.github/scripts/contact-sheet.sh', 'android/scripts/record-flows.sh']
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: devices-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NDK: 29.0.14206865
+
+jobs:
+  android-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: x86_64-linux-android }
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: android-emu
+          save-if: false
+      - uses: taiki-e/install-action@v2
+        with: { tool: cargo-ndk@4.1.2 }
+      - name: Android SDK parts
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" "ndk;$NDK" > /dev/null
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+      - name: Debug and test APKs (phone, tablet and watch)
+        working-directory: android
+        run: ./gradlew --console=plain -PrustAbis=x86_64 :app:assembleDebug :app:assembleDebugAndroidTest :wear:assembleDebug :wear:assembleDebugAndroidTest
+      - uses: actions/upload-artifact@v4
+        with:
+          name: device-apks
+          retention-days: 3
+          path: |
+            android/app/build/outputs/apk/debug/
+            android/app/build/outputs/apk/androidTest/debug/
+            android/wear/build/outputs/apk/debug/
+            android/wear/build/outputs/apk/androidTest/debug/
+
+  android:
+    name: ${{ matrix.name }}
+    needs: android-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Phones, tablets and foldables (the phone app). Oldest supported Android is 8.0 (API 26).
+          - { name: small-phone-android8, kind: device, api: 26, image: '26', target: google_apis, profile: small_phone, postures: portrait }
+          - { name: medium-phone-android11, kind: device, api: 30, image: '30', target: google_apis, profile: medium_phone, postures: portrait }
+          - { name: large-phone-android16, kind: device, api: 36, image: '36', target: google_apis, profile: pixel_9_pro_xl, postures: portrait }
+          - { name: foldable-android16, kind: device, api: 36, image: '36', target: google_apis, profile: pixel_9_pro_fold, postures: folded unfolded }
+          - { name: tablet-android16, kind: device, api: 36, image: '36', target: google_apis, profile: pixel_tablet, postures: landscape portrait }
+          - { name: small-tablet-android14, kind: device, api: 34, image: '34', target: google_apis, profile: medium_tablet, postures: portrait landscape }
+          # Watches (the Wear OS app). Oldest supported is Wear OS 3 (API 30), whose emulator has no
+          # 64-bit image, so Wear OS 4 is the oldest here.
+          - { name: wear-small-round-wearos4, kind: wear, api: 33, image: '33', target: android-wear, profile: wearos_small_round }
+          - { name: wear-large-round-wearos5, kind: wear, api: 34, image: '34', target: android-wear, profile: wearos_large_round }
+          - { name: wear-square-wearos5, kind: wear, api: 34, image: '34', target: android-wear, profile: wearos_square }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: device-apks, path: android }
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: ffmpeg
+        run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          system-image-api-level: ${{ matrix.image }}
+          arch: x86_64
+          target: ${{ matrix.target }}
+          profile: ${{ matrix.profile }}
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          working-directory: android
+          script: bash scripts/record-flows.sh ${{ matrix.kind }} ../videos "${{ matrix.postures }}"
+      - name: Contact sheets
+        if: always()
+        run: .github/scripts/contact-sheet.sh videos
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: devices-android-${{ matrix.name }}
+          path: videos/
+          if-no-files-found: ignore
