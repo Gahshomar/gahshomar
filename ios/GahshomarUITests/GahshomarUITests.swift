@@ -47,8 +47,20 @@ final class GahshomarUITests: XCTestCase {
 
     func tap(_ id: String) {
         let e = el(id)
-        XCTAssertTrue(e.waitForExistence(timeout: 5), "no \(id)")
+        XCTAssertTrue(reveal(e), "no \(id)")
         e.tap()
+    }
+
+    /// Waits for an element, scrolling down when it is below the fold (forms and lists only
+    /// create their rows as they come into view, so on a small iPhone they may not exist yet).
+    @discardableResult
+    func reveal(_ e: XCUIElement) -> Bool {
+        if e.waitForExistence(timeout: 3) { return true }
+        for _ in 0..<4 {
+            app.swipeUp()
+            if e.waitForExistence(timeout: 1) { return true }
+        }
+        return e.exists
     }
 
     func snap(_ name: String) {
@@ -128,7 +140,7 @@ final class GahshomarUITests: XCTestCase {
 
             tap("day-2026-12-19") // Sara's birthday, so her row is first in the list
             tap("row-demo-sara")
-            XCTAssertTrue(el("eventPreview").waitForExistence(timeout: 3))
+            XCTAssertTrue(reveal(el("eventPreview")))
             XCTAssertEqual(el("eventYear").value as? String, lang == .fa ? "۱۳۷۱" : "1371")
             settle()
             snap("editor-edit-\(tag)")
@@ -274,6 +286,7 @@ final class GahshomarUITests: XCTestCase {
         title.typeText("Sara’s birthday")
         tap("eventYear")
         el("eventYear").typeText("1371")
+        XCTAssertTrue(reveal(el("eventPreview")))
         XCTAssertTrue(el("eventPreview").label.contains("34 years"))
         tap("save")
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Sara’s birthday'")).firstMatch

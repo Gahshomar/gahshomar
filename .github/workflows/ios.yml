@@ -101,6 +101,18 @@ jobs:
             xcrun simctl shutdown "$SIM" || true
           done
           exit $status
+      - name: UI tests on the small iPhone (iPhone SE, 667 pt tall)
+        if: matrix.suite == 'layout' && (success() || failure())
+        env:
+          TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots/iphone-se
+        run: |
+          SIM=$(ios/scripts/simulator.sh small)
+          ios/scripts/record.sh start "$SIM" ios/videos/iphone-se-ui-tests.mp4
+          trap 'ios/scripts/record.sh stop' EXIT
+          xcodebuild test-without-building -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
+            -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath ios/DerivedData \
+            -skip-testing:GahshomarUITests/GahshomarUITests/testLayouts \
+            -resultBundlePath ios/SEResults.xcresult
       - name: Layout problems found
         if: matrix.suite == 'layout' && failure()
         run: cat ios/screenshots/layout/problems.txt || true
