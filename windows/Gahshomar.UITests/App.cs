@@ -24,10 +24,11 @@ public sealed class App : IDisposable
 
     public UIA3Automation Automation { get; } = new();
     public Application Process { get; }
-    public Window Window { get; private set; }
+    public Window Window { get; private set; } = null!;
     public string Lang { get; }
     public string DataDir { get; }
     Recorder? recorder;
+    static int startFailures;
 
     static string Dir(string env, string fallback)
     {
@@ -41,6 +42,8 @@ public sealed class App : IDisposable
         bool tour = false, bool demo = true, string? pins = null, double textScale = 1, string? extra = null, string? video = null)
     {
         Lang = lang;
+        // One start-up fault fails every test, each after a long wait: give up after three.
+        if (startFailures >= 3) throw new InvalidOperationException("the app did not come up three times; not trying again");
         KillAll();
         DataDir = Path.Combine(Path.GetTempPath(), "gahshomar-ui", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(DataDir);
@@ -53,11 +56,20 @@ public sealed class App : IDisposable
         if (extra is not null) args.Add(extra);
         if (video is not null) recorder = new Recorder(Path.Combine(Videos, video + ".mp4"));
         Process = Application.LaunchStoreApp(Aumid, string.Join(' ', args));
-        Window = Retry.WhileNull(() => Process.GetMainWindow(Automation, TimeSpan.FromSeconds(2)),
-            TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(500), throwOnTimeout: true).Result!;
-        Window.SetForeground();
-        try { Find("TodayButton", 20); }
-        catch (Exception) { Dump("start"); throw; }
+        try
+        {
+            Window = Retry.WhileNull(() => Process.GetMainWindow(Automation, TimeSpan.FromSeconds(2)),
+                TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(500), throwOnTimeout: true).Result!;
+            Window.SetForeground();
+            Find("TodayButton", 20);
+        }
+        catch (Exception)
+        {
+            startFailures++;
+            try { Dump("start"); } catch (Exception) { }
+            Dispose();
+            throw;
+        }
         Wait.UntilInputIsProcessed(TimeSpan.FromMilliseconds(400));
     }
 
