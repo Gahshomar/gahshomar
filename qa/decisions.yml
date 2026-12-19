@@ -18,6 +18,8 @@ rules:
       Every app, store listing, watch and website uses the one Gahshomar icon: the orange
       header band over a light page with the handwritten wordmark, as in data/icons. No
       platform draws its own logo, letter or glyph instead.
+    exceptions: >-
+      A complication or tile icon that the OS draws in one colour may be a monochrome silhouette of the Gahshomar icon; a different glyph (letter, plain calendar sign) is never allowed.
     applies: [all]
     auto: icons_match_canonical
     review: Is the icon in every launcher, store, watch list and website picture the Gahshomar icon (orange band, handwritten wordmark), not a letter or invented glyph?
@@ -38,6 +40,8 @@ rules:
       Gahshomar has no colour, font or brand look of its own inside the apps. Each native app
       uses stock controls, the system accent and system fonts, as if the OS vendor built it.
       The icon is the only shared mark.
+    exceptions: >-
+      Garmin has no system accent colour: the colours of the approved Garmin mockups are used (white text on black, occasion dots as in the other apps).
     applies: [ios, mac, watch, android, wear, windows, gnome, kde, garmin]
     review: Does any app screen use a custom accent colour, custom font (other than a Persian fallback where the OS has none) or custom-drawn controls where a stock one exists?
 
@@ -118,6 +122,8 @@ rules:
     rule: >-
       Every main view has, always visible and one tap each: the Persian/Gregorian switch,
       the month, the year, ‹ › arrows and Today. It is a date converter; it must be fast.
+    exceptions: >-
+      Garmin watches have buttons, not a toolbar: the month view shows the Persian/Gregorian switch, and month, year, arrows and Today are one button press away in the month picker, as in the approved Garmin mockups (canvas page Garmin).
     applies: [all]
     review: On every main-view picture (phone, tablet, desktop, both languages), are the switch, month, year, arrows and Today all visible without opening a menu?
 
@@ -211,6 +217,8 @@ rules:
   - id: system-light-dark
     since: 2026-12-17
     rule: Apps follow the system light/dark setting; no theme switch button in the main UI.
+    exceptions: >-
+      Watches (Apple Watch, Wear OS, Garmin) are dark only, as their own apps are.
     applies: [all]
     review: Do both light and dark pictures exist for each surface, and is there a theme button in the main UI?
 
