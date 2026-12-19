@@ -38,6 +38,9 @@ final class GahshomarUITests: XCTestCase {
         if let width { app.launchArguments += ["-GahshomarWidth", String(width)] }
         if let textSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize] }
         app.launchArguments += extra
+        self.lang = lang
+        step("Open Gahshomar in " + (lang == .fa ? "Persian" : "English") + (dark ? ", dark mode" : ""),
+             "باز کردن گاهشمار به " + (lang == .fa ? "فارسی" : "انگلیسی") + (dark ? "، حالت تیره" : ""))
         app.launch()
         XCTAssertTrue(el(widgets ? "widgetGallery" : "today").waitForExistence(timeout: 15))
         return lang.strings
@@ -48,7 +51,69 @@ final class GahshomarUITests: XCTestCase {
     func tap(_ id: String) {
         let e = el(id)
         XCTAssertTrue(reveal(e), "no \(id)")
+        if let (en, fa) = Self.labels(id) { step(en, fa) }
         e.tap()
+    }
+
+    // MARK: captions for the recordings
+
+    /// The language the app was last launched in: captions are written in it.
+    var lang: AppLang = .en
+
+    /// Names the next action for the recording's caption band (ios/scripts/caption_recordings.py
+    /// cuts the recording per test and language and captions each clip with these lines).
+    func step(_ en: String, _ fa: String) {
+        guard let file = ProcessInfo.processInfo.environment["STEPS_FILE"], !file.isEmpty else { return }
+        let test = name.split(separator: " ").last.map { String($0.dropLast()) } ?? name
+        let line: [String: Any] = ["wall": Date().timeIntervalSince1970, "test": test, "lang": lang.rawValue,
+                                   "text": lang == .fa ? fa : en]
+        guard var data = try? JSONSerialization.data(withJSONObject: line) else { return }
+        data.append(0x0A)
+        if let h = FileHandle(forWritingAtPath: file) {
+            h.seekToEndOfFile()
+            h.write(data)
+            h.closeFile()
+        } else {
+            FileManager.default.createFile(atPath: file, contents: data)
+        }
+    }
+
+    static func faDigits(_ n: Int) -> String {
+        String(String(n).map { c in c.wholeNumberValue.map { Character(UnicodeScalar(0x06F0 + $0)!) } ?? c })
+    }
+
+    /// What tapping a control does, in English and Persian.
+    static func labels(_ id: String) -> (String, String)? {
+        if id.hasPrefix("day-") { return ("Pick a day", "برگزیدن یک روز") }
+        if id.hasPrefix("month-") { return ("Pick a month", "برگزیدن یک ماه") }
+        if id.hasPrefix("row-") { return ("Open the event", "باز کردن رویداد") }
+        if id.hasPrefix("exportEvent-") { return ("Leave an event out of the export", "کنار گذاشتن یک رویداد از خروجی") }
+        let known: [String: (String, String)] = [
+            "today": ("Back to today", "بازگشت به امروز"),
+            "monthButton": ("Open the month picker", "باز کردن انتخاب ماه"),
+            "yearButton": ("Open the year picker", "باز کردن انتخاب سال"),
+            "previousMonth": ("Previous month", "ماه پیش"),
+            "nextMonth": ("Next month", "ماه بعد"),
+            "pinned": ("Open the pinned dates", "باز کردن تاریخ‌های سنجاق‌شده"),
+            "pinButton": ("Pin or unpin the day", "سنجاق کردن یا برداشتن سنجاق روز"),
+            "clearAll": ("Clear all pinned dates", "پاک کردن همه سنجاق‌ها"),
+            "otherDate": ("Switch to the other calendar", "رفتن به تقویم دیگر"),
+            "newEvent": ("New yearly event", "رویداد سالانه تازه"),
+            "eventMonth": ("Pick the event's month", "برگزیدن ماه رویداد"),
+            "eventYear": ("Type the year it began", "نوشتن سال آغاز"),
+            "save": ("Save", "ذخیره"),
+            "cancel": ("Cancel", "انصراف"),
+            "deleteEvent": ("Delete the event", "پاک کردن رویداد"),
+            "export": ("Add to my calendar", "افزودن به تقویم من"),
+            "close": ("Close", "بستن"),
+            "settings": ("Open Settings", "باز کردن تنظیمات"),
+            "done": ("Close Settings", "بستن"),
+            "weekStart": ("Week starts on", "آغاز هفته"),
+            "monthNames": ("Persian month names", "نام ماه‌های شمسی"),
+            "language": ("Language", "زبان"),
+            "tourAgain": ("Show the tour again", "نمایش دوباره راهنما"),
+        ]
+        return known[id]
     }
 
     /// Waits for an element, scrolling down when it is below the fold (forms and lists only
@@ -325,6 +390,7 @@ final class GahshomarUITests: XCTestCase {
             tap(picker)
             let item = app.buttons[option].firstMatch
             XCTAssertTrue(item.waitForExistence(timeout: 3), "no option \(option)")
+            step("Choose \(option)", "انتخاب \(option)")
             item.tap()
             sleep(1)
             tap("done")
@@ -335,12 +401,14 @@ final class GahshomarUITests: XCTestCase {
             tap("settings")
             let toggle = app.switches["occasions"]
             XCTAssertTrue(toggle.waitForExistence(timeout: 3))
+            step("Turn cultural occasions off or on", "روشن یا خاموش کردن مناسبت‌ها")
             toggle.switches.firstMatch.tap()
             sleep(1)
             tap("done")
             _ = el("done").waitForNonExistence(timeout: 3)
             sleep(1)
         }
+        step("Show the Persian calendar", "نمایش تقویم شمسی")
         app.buttons["Persian"].firstMatch.tap()
         sleep(1)
         XCTAssertTrue(el("monthButton").label.contains("Azar"))
@@ -348,6 +416,7 @@ final class GahshomarUITests: XCTestCase {
         // Week start: the grid's first column follows it.
         XCTAssertTrue(el("weekdays").label.hasPrefix("Mon"), el("weekdays").label)
         change("weekStart", to: "Saturday")
+        step("The week now starts on Saturday", "هفته اکنون از شنبه آغاز می‌شود")
         XCTAssertTrue(el("weekdays").label.hasPrefix("Sat"), el("weekdays").label)
         snap("settings-effect-week-saturday")
         change("weekStart", to: "Monday")
@@ -357,12 +426,14 @@ final class GahshomarUITests: XCTestCase {
         change("monthNames", to: "Hamal… (Afghan)")
         XCTAssertTrue(el("monthButton").label.contains("Qaws"), el("monthButton").label)
         XCTAssertTrue(el("selectedDay").label.contains("27 Qaws 1405"), el("selectedDay").label)
+        step("Afghan month names: Azar is now Qaws", "نام‌های افغانی: آذر اکنون قوس است")
         snap("settings-effect-afghan-names")
 
         // Language: the whole app turns Persian (and right to left), Afghan names included.
         change("language", to: "فارسی")
         XCTAssertTrue(el("today").label.contains("امروز"), el("today").label)
         XCTAssertTrue(el("monthButton").label.contains("قوس"), el("monthButton").label)
+        step("The whole app is now Persian, right to left", "همه برنامه اکنون فارسی و راست به چپ است")
         snap("settings-effect-persian")
         change("language", to: "English")
         XCTAssertTrue(el("today").label.contains("Today"))
@@ -375,6 +446,7 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Yalda night"].exists)
         toggleOccasions()
         XCTAssertFalse(app.staticTexts["Yalda night"].exists)
+        step("Yalda night is gone from the day's list", "شب یلدا از فهرست روز رفته است")
         snap("settings-effect-no-occasions")
         toggleOccasions()
         XCTAssertTrue(app.staticTexts["Yalda night"].waitForExistence(timeout: 3))
@@ -383,6 +455,7 @@ final class GahshomarUITests: XCTestCase {
         tap("settings")
         tap("tourAgain")
         XCTAssertTrue(app.staticTexts[AppLang.en.strings.tour(.calendar).title].firstMatch.waitForExistence(timeout: 8))
+        step("The tour starts again", "راهنما دوباره آغاز می‌شود")
         snap("settings-effect-tour")
         sleep(1)
     }
@@ -401,6 +474,8 @@ final class GahshomarUITests: XCTestCase {
             for step in TourStep.allCases {
                 let title = app.staticTexts[t.tour(step).title].firstMatch
                 XCTAssertTrue(title.waitForExistence(timeout: 8), "\(lang) step \(step) did not show")
+                self.step("Tour step \(step.rawValue + 1): \(t.tour(step).title)",
+                          "گام \(Self.faDigits(step.rawValue + 1)) راهنما: \(t.tour(step).title)")
                 XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", t.tour(step).body)).firstMatch.exists, "\(lang) step \(step) body")
                 // The tip sits next to its control, not somewhere else on the screen.
                 let target = el(targets[step]!)

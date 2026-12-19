@@ -1,6 +1,6 @@
 #!/bin/bash
 # Screen recording of a simulator while UI tests drive it, for the visual review.
-#   record.sh start <simulator id> <file.mp4>   starts recording in the background
+#   record.sh start <simulator id> <file.mp4>   starts recording in the background (and notes when)
 #   record.sh stop                               finishes the file (recordVideo needs SIGINT)
 set -euo pipefail
 pidfile="${RUNNER_TEMP:-/tmp}/gahshomar-record.pid"
@@ -9,6 +9,9 @@ case "$1" in
     mkdir -p "$(dirname "$3")"
     xcrun simctl io "$2" recordVideo --codec=h264 --force "$3" > /dev/null 2>&1 &
     echo $! > "$pidfile"
+    # When the recording started (seconds since 1970): ios/scripts/caption_recordings.py lines up
+    # the tests' steps (<file>.steps.jsonl, written by the UI tests) with the video by it.
+    python3 -c 'import time; print(time.time())' > "${3%.mp4}.start"
     sleep 2
     ;;
   stop)
