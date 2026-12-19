@@ -1,4 +1,4 @@
-# Linux: the shared library, the `gahshomar` command line and its D-Bus service.
+# Linux: the shared library, the `gahshomar` command line and its D-Bus service, and the GTK app.
 # See TESTING.md.
 name: Linux
 
@@ -45,3 +45,57 @@ jobs:
           target/debug/gahshomar upcoming
       - name: D-Bus service
         run: dbus-run-session -- linux/tests/dbus-smoke.sh target/debug/gahshomar
+
+  # The GTK app on the current GNOME libraries (Fedora): lints, then its own tests
+  # under a virtual X screen. `sweep` tries every window size from phone to desktop
+  # in Persian and English, normal and large text, and fails on overlap, clipping,
+  # sideways scrolling or cut text; `flows` does the main tasks and the tour, checking
+  # each step, and is filmed. Pictures and the film are uploaded for review.
+  gtk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    container: fedora:latest
+    steps:
+      - name: Libraries, fonts and tools
+        run: >
+          dnf -y -q install gtk4-devel libadwaita-devel gcc git tar zstd
+          rust cargo clippy rustfmt
+          xorg-x11-server-Xvfb ImageMagick ffmpeg-free
+          adwaita-sans-fonts adwaita-mono-fonts vazirmatn-fonts
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+      - run: cargo fmt --check -p gahshomar-gtk
+      - run: cargo clippy -p gahshomar-gtk --all-targets -- -D warnings
+      - run: cargo build -p gahshomar-gtk
+      - name: Width sweep
+        run: linux/tests/gtk.sh sweep "$RUNNER_TEMP/gtk/sweep"
+      - name: Flows and tour (filmed)
+        if: ${{ !cancelled() }}
+        run: linux/tests/gtk.sh flows "$RUNNER_TEMP/gtk/flows" "$RUNNER_TEMP/gtk/gtk-flows.webm"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: gtk-screenshots
+          path: |
+            ${{ runner.temp }}/gtk/sweep
+            ${{ runner.temp }}/gtk/flows
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: videos-gtk
+          path: ${{ runner.temp }}/gtk/gtk-flows.webm
+
+  # The oldest libraries the app is built for: GTK 4.14 and libadwaita 1.5 (Ubuntu 24.04).
+  gtk-oldest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends libgtk-4-dev libadwaita-1-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+      - run: cargo build -p gahshomar-gtk

@@ -1,0 +1,21 @@
+/* Only what stock libadwaita has no class for. Colours come from the system
+   accent and GNOME's palette; no fonts or colours of Gahshomar's own. */
+.gs-grid .gs-wd { font-size: 0.85em; font-weight: bold; margin-bottom: 4px; }
+.gs-grid button.gs-day { padding: 2px 0; min-height: 0; border-radius: 9999px; }
+.gs-grid button.gs-day:hover { background: none; }
+.gs-grid button.gs-day:hover .gs-num:not(.today) { background: alpha(currentColor, 0.07); }
+.gs-num { min-width: 30px; min-height: 30px; border-radius: 9999px; font-feature-settings: "tnum"; }
+.gs-num.today, .gs-num.today-selected { background: @accent_bg_color; color: @accent_fg_color; font-weight: bold; }
+.gs-num.today-selected { box-shadow: 0 0 0 2px alpha(@accent_bg_color, 0.35); }
+.gs-num.selected { background: alpha(@accent_bg_color, 0.18); color: @accent_color; font-weight: bold; }
+.gs-dots { min-height: 5px; }
+.gs-dot { min-width: 5px; min-height: 5px; border-radius: 9999px; }
+.gs-dot.event { background: #e66100; }
+.gs-dot.occasion { background: #9141ac; }
+.gs-dot.big { min-width: 9px; min-height: 9px; }
+.gs-side { background: @sidebar_bg_color; }
+.gs-count { background: alpha(currentColor, 0.1); border-radius: 9999px; padding: 0 7px; font-size: 0.85em; font-weight: bold; min-width: 8px; }
+.gs-colhead { font-size: 0.85em; font-weight: bold; }
+.gs-countdown.now { color: @accent_color; font-weight: bold; }
+.gs-pin-row.drop-target { background: alpha(@accent_bg_color, 0.15); }
+.gs-tour-text { min-width: 260px; }

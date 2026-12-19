@@ -1,0 +1,333 @@
+//! The quick date controls (Persian/Gregorian, month as a 3x4 grid, year,
+//! previous and next, Today) and the month grid.
+
+use std::rc::Weak;
+
+use adw::prelude::*;
+use gahshomar_core::{CalendarKind, Day, Month};
+use gahshomar_linux::view::month_view;
+
+use crate::app::St;
+use crate::ui::{t, Ui};
+
+/// How wide the year list reaches around the year on screen.
+const YEARS_AROUND: i32 = 120;
+
+pub struct Controls {
+    /// The linked Persian | Gregorian switch.
+    pub cal_box: gtk::Box,
+    pub persian: gtk::ToggleButton,
+    pub gregorian: gtk::ToggleButton,
+    /// Month and year, side by side.
+    pub nav_box: gtk::Box,
+    pub month_btn: gtk::MenuButton,
+    month_grid: gtk::Grid,
+    pub year_dd: gtk::DropDown,
+    years: gtk::StringList,
+    year0: std::cell::Cell<i32>,
+    /// Linked previous and next.
+    pub arrows: gtk::Box,
+    pub today_btn: gtk::Button,
+    ui: Weak<Ui>,
+}
+
+fn with_ui(w: &Weak<Ui>, f: impl FnOnce(&Ui)) {
+    if let Some(ui) = w.upgrade() {
+        if !ui.filling.get() {
+            f(&ui);
+        }
+    }
+}
+
+impl Controls {
+    pub fn new(ui: &Ui, st: &St, _narrow: bool) -> Controls {
+        let tt = t(st);
+        let w = ui.me.borrow().clone();
+        let cal_box = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        cal_box.add_css_class("linked");
+        let ctx = st.ctx();
+        let persian = gtk::ToggleButton::with_label(ctx.cal_name(CalendarKind::Persian));
+        let gregorian = gtk::ToggleButton::with_label(ctx.cal_name(CalendarKind::Gregorian));
+        gregorian.set_group(Some(&persian));
+        cal_box.append(&persian);
+        cal_box.append(&gregorian);
+        cal_box.update_property(&[gtk::accessible::Property::Label(tt.calendar)]);
+        for (b, c) in [(&persian, CalendarKind::Persian), (&gregorian, CalendarKind::Gregorian)] {
+            let w = w.clone();
+            b.connect_toggled(move |b| {
+                if b.is_active() {
+                    with_ui(&w, |ui| ui.set_cal(c));
+                }
+            });
+        }
+        // Month: a menu button whose popover is a 3x4 grid of month names (never a long list).
+        let month_grid = gtk::Grid::builder()
+            .row_spacing(4)
+            .column_spacing(4)
+            .column_homogeneous(true)
+            .margin_start(6)
+            .margin_end(6)
+            .margin_top(6)
+            .margin_bottom(6)
+            .build();
+        let pop = gtk::Popover::builder().child(&month_grid).build();
+        let month_btn = gtk::MenuButton::builder().popover(&pop).always_show_arrow(true).tooltip_text(tt.month).build();
+        month_btn.add_css_class("gs-month-btn");
+        let years = gtk::StringList::new(&[]);
+        let year_dd = gtk::DropDown::builder().model(&years).enable_search(false).tooltip_text(tt.year).build();
+        year_dd.add_css_class("gs-year-btn");
+        let nav_box = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        nav_box.append(&month_btn);
+        nav_box.append(&year_dd);
+        let arrows = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        arrows.add_css_class("linked");
+        let prev = gtk::Button::builder()
+            .icon_name("go-previous-symbolic")
+            .tooltip_text(tt.prev_month)
+            .action_name("app.prev-month")
+            .build();
+        let next = gtk::Button::builder()
+            .icon_name("go-next-symbolic")
+            .tooltip_text(tt.next_month)
+            .action_name("app.next-month")
+            .build();
+        prev.update_property(&[gtk::accessible::Property::Label(tt.prev_month)]);
+        next.update_property(&[gtk::accessible::Property::Label(tt.next_month)]);
+        arrows.append(&prev);
+        arrows.append(&next);
+        let today_btn = gtk::Button::builder().label(tt.today).action_name("app.today").build();
+        let c = Controls {
+            cal_box,
+            persian,
+            gregorian,
+            nav_box,
+            month_btn,
+            month_grid,
+            year_dd,
+            years,
+            year0: std::cell::Cell::new(0),
+            arrows,
+            today_btn,
+            ui: w.clone(),
+        };
+        let dd_w = w.clone();
+        c.year_dd.connect_selected_notify(move |dd| {
+            let sel = dd.selected();
+            with_ui(&dd_w, |ui| {
+                let (view, first) = {
+                    let st = ui.st.borrow();
+                    let ys = st.view.year - YEARS_AROUND;
+                    (st.view, ys)
+                };
+                if sel == gtk::INVALID_LIST_POSITION {
+                    return;
+                }
+                if let Ok(m) = view.with_year(first + sel as i32) {
+                    ui.show_month(m);
+                }
+            });
+        });
+        c
+    }
+
+    pub fn refresh(&self, st: &St) {
+        let ctx = st.ctx();
+        let v = st.view;
+        self.persian.set_active(st.cal() == CalendarKind::Persian);
+        self.gregorian.set_active(st.cal() == CalendarKind::Gregorian);
+        self.month_btn.set_label(ctx.month_name(v.calendar, v.month));
+        // 3x4 months.
+        while let Some(c) = self.month_grid.first_child() {
+            self.month_grid.remove(&c);
+        }
+        for m in 1..=12u8 {
+            let b = gtk::Button::builder().label(ctx.month_name(v.calendar, m)).build();
+            b.add_css_class(if m == v.month { "suggested-action" } else { "flat" });
+            b.set_width_request(96);
+            let w = self.ui.clone();
+            let pop = self.month_btn.popover();
+            b.connect_clicked(move |_| {
+                if let Some(p) = &pop {
+                    p.popdown();
+                }
+                with_ui(&w, |ui| {
+                    let view = ui.st.borrow().view;
+                    if let Ok(n) = Month::new(view.calendar, view.year, m) {
+                        ui.show_month(n);
+                    }
+                });
+            });
+            let i = (m - 1) as i32;
+            self.month_grid.attach(&b, i % 3, i / 3, 1, 1);
+        }
+        // Years around the one on screen, in the language's digits.
+        let first = v.year - YEARS_AROUND;
+        if self.year0.get() != first || self.years.n_items() == 0 {
+            let labels: Vec<String> = (first..=v.year + YEARS_AROUND).map(|y| ctx.num(y as i64)).collect();
+            let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
+            self.years.splice(0, self.years.n_items(), &refs);
+            self.year0.set(first);
+        }
+        self.year_dd.set_selected((v.year - first) as u32);
+    }
+}
+
+/// What a click on a day does.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum GridMode {
+    Select,
+    /// The phone's Pinned view: a click pins or unpins the day.
+    Pin,
+}
+
+pub struct MonthGrid {
+    pub root: gtk::Grid,
+    mode: GridMode,
+    narrow: bool,
+    ui: Weak<Ui>,
+}
+
+impl MonthGrid {
+    pub fn new(ui: &Ui, _st: &St, mode: GridMode, narrow: bool) -> MonthGrid {
+        let root =
+            gtk::Grid::builder().column_homogeneous(true).row_spacing(if narrow { 2 } else { 0 }).hexpand(true).build();
+        root.add_css_class("gs-grid");
+        let w = ui.me.borrow().clone();
+        // Arrow keys move the selection (mirrored right to left), Home goes to today.
+        let keys = gtk::EventControllerKey::new();
+        let kw = w.clone();
+        keys.connect_key_pressed(move |_, key, _, _| {
+            use gtk::gdk::Key;
+            let Some(ui) = kw.upgrade() else { return gtk::glib::Propagation::Proceed };
+            let rtl = ui.st.borrow().prefs.rtl();
+            let step = match key {
+                Key::Left => Some(if rtl { 1 } else { -1 }),
+                Key::Right => Some(if rtl { -1 } else { 1 }),
+                Key::Up => Some(-7),
+                Key::Down => Some(7),
+                _ => None,
+            };
+            let Some(n) = step else { return gtk::glib::Propagation::Proceed };
+            if mode == GridMode::Pin {
+                return gtk::glib::Propagation::Proceed;
+            }
+            let d = ui.st.borrow().sel.add_days(n);
+            ui.select(d);
+            if let Some(p) = ui.parts.borrow().as_ref() {
+                for g in &p.grids {
+                    g.focus_day(d);
+                }
+            }
+            gtk::glib::Propagation::Stop
+        });
+        root.add_controller(keys);
+        MonthGrid { root, mode, narrow, ui: w }
+    }
+
+    /// Moves keyboard focus to a day's button.
+    pub fn focus_day(&self, d: Day) {
+        let name = d.to_iso();
+        let mut c = self.root.first_child();
+        while let Some(w) = c {
+            if w.widget_name() == name {
+                w.grab_focus();
+            }
+            c = w.next_sibling();
+        }
+    }
+
+    pub fn refresh(&self, st: &St) {
+        let ctx = st.ctx();
+        let v = month_view(&ctx, &st.book, st.view, st.today);
+        let focused = self.root.focus_child().map(|f| f.widget_name().to_string());
+        while let Some(c) = self.root.first_child() {
+            self.root.remove(&c);
+        }
+        for (i, w) in v.weekdays.iter().enumerate() {
+            let l = gtk::Label::new(Some(if self.narrow { &v.weekdays_narrow[i] } else { w }));
+            l.add_css_class("gs-wd");
+            l.add_css_class("dim-label");
+            self.root.attach(&l, i as i32, 0, 1, 1);
+        }
+        let other = st.cal().other();
+        for (i, c) in v.days.iter().enumerate() {
+            let d = Day::parse_iso(&c.iso).unwrap();
+            let num = gtk::Label::new(Some(&c.label));
+            num.add_css_class("gs-num");
+            num.set_halign(gtk::Align::Center);
+            let pinned = st.pins.contains(&d);
+            if c.today {
+                num.add_css_class("today");
+            }
+            let selected = match self.mode {
+                GridMode::Select => d == st.sel,
+                GridMode::Pin => pinned,
+            };
+            if selected && !c.today {
+                num.add_css_class("selected");
+            }
+            if selected && c.today {
+                num.add_css_class("today-selected");
+            }
+            if !c.in_month {
+                num.add_css_class("dim-label");
+                num.add_css_class("out");
+            }
+            let dots = gtk::Box::new(gtk::Orientation::Horizontal, 3);
+            dots.set_halign(gtk::Align::Center);
+            dots.add_css_class("gs-dots");
+            if c.events > 0 {
+                let dot = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+                dot.add_css_class("gs-dot");
+                dot.add_css_class("event");
+                dots.append(&dot);
+            }
+            if c.occasions > 0 {
+                let dot = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+                dot.add_css_class("gs-dot");
+                dot.add_css_class("occasion");
+                dots.append(&dot);
+            }
+            let inner = gtk::Box::new(gtk::Orientation::Vertical, 1);
+            inner.append(&num);
+            inner.append(&dots);
+            let b = gtk::Button::builder().child(&inner).build();
+            b.add_css_class("flat");
+            b.add_css_class("gs-day");
+            b.set_widget_name(&c.iso);
+            // Screen readers hear the full date in both calendars.
+            let label = format!(
+                "{} {}{}{}",
+                ctx.weekday(d),
+                ctx.long(d, st.cal()),
+                gahshomar_linux::i18n::strings(ctx.lang).sep(),
+                ctx.long(d, other)
+            );
+            b.update_property(&[gtk::accessible::Property::Label(&label)]);
+            b.set_tooltip_text(Some(&ctx.long(d, other)));
+            if self.mode == GridMode::Pin {
+                b.update_state(&[gtk::accessible::State::Pressed(if pinned {
+                    gtk::AccessibleTristate::True
+                } else {
+                    gtk::AccessibleTristate::False
+                })]);
+            }
+            let w = self.ui.clone();
+            let mode = self.mode;
+            b.connect_clicked(move |_| {
+                with_ui(&w, |ui| match mode {
+                    GridMode::Select => ui.select(d),
+                    GridMode::Pin => ui.toggle_pin(d),
+                });
+            });
+            let r = i / 7 + 1;
+            self.root.attach(&b, (i % 7) as i32, r as i32, 1, 1);
+        }
+        if let Some(f) = focused {
+            if let Ok(d) = Day::parse_iso(&f) {
+                let target = if self.mode == GridMode::Select { st.sel } else { d };
+                self.focus_day(target);
+            }
+        }
+    }
+}

@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Runs the GTK app's own tests under a virtual X screen:
+#   linux/tests/gtk.sh sweep|flows|tour OUT_DIR [video.mp4|video.webm]
+# sweep: every window size x fa/en x normal/large text (+ dark), checked for
+#        overlap, clipping, sideways scrolling and cut text; a picture of each.
+# flows: the main tasks, then the tour, checked step by step; filmed when a
+#        video path is given (needs ffmpeg).
+# Fails on any FAIL line, on a crash, and on GTK warnings or criticals.
+set -euo pipefail
+WHAT=${1:?sweep or flows}
+OUT=$(realpath -m "${2:?output dir}")
+VIDEO=${3:-}
+BIN=${GAHSHOMAR_GTK:-$(dirname "$0")/../../target/debug/gahshomar-gtk}
+mkdir -p "$OUT"
+HOME_DIR=$(mktemp -d)
+trap 'rm -rf "$HOME_DIR"' EXIT
+cat > "$HOME_DIR/events.json" <<'JSON'
+{"app":"gahshomar","v":2,"events":[
+ {"id":"sara","title":"تولد سارا","cal":"persian","m":10,"d":2,"y":1371,"alarm":1,"note":""},
+ {"id":"wed","title":"Wedding anniversary","cal":"persian","m":10,"d":14,"y":1398,"alarm":3,"note":""},
+ {"id":"dad","title":"Dad's birthday","cal":"persian","m":11,"d":20,"y":1340,"alarm":1,"note":""}
+]}
+JSON
+echo '{"lang":"en","tourSeen":true}' > "$HOME_DIR/prefs.json"
+export GAHSHOMAR_HOME=$HOME_DIR GAHSHOMAR_TODAY=${GAHSHOMAR_TODAY:-2026-12-19}
+export GAHSHOMAR_TEST=$WHAT GAHSHOMAR_TEST_OUT=$OUT
+export GSK_RENDERER=${GSK_RENDERER:-cairo} GTK_A11Y=${GTK_A11Y:-none} NO_AT_BRIDGE=1 GDK_BACKEND=x11
+export LANG=C.UTF-8 LC_ALL=C.UTF-8
+DISP=:${DISPLAY_NUM:-77}
+Xvfb "$DISP" -screen 0 1920x1200x24 -nolisten tcp >/dev/null 2>&1 & XPID=$!
+trap 'kill $XPID 2>/dev/null || true; rm -rf "$HOME_DIR"' EXIT
+for _ in $(seq 50); do [ -e "/tmp/.X11-unix/X${DISP#:}" ] && break; sleep 0.1; done
+export DISPLAY=$DISP
+FPID=
+if [ -n "$VIDEO" ]; then
+  case "$VIDEO" in
+    *.webm) CODEC=(-c:v libvpx-vp9 -deadline realtime -cpu-used 8 -b:v 0 -crf 40) ;;
+    *) CODEC=(-c:v libx264 -preset veryfast -crf 28) ;;
+  esac
+  ffmpeg -loglevel error -y -f x11grab -draw_mouse 0 -framerate 15 -video_size 1600x900 -i "$DISP" \
+    "${CODEC[@]}" -pix_fmt yuv420p "$VIDEO" & FPID=$!
+fi
+set +e
+timeout 900 "$BIN" > "$OUT/$WHAT.log" 2>&1
+CODE=$?
+set -e
+if [ -n "$FPID" ]; then kill -INT "$FPID"; wait "$FPID" || true; fi
+cat "$OUT/$WHAT.log"
+if grep -E "Gtk-(WARNING|CRITICAL)|Adwaita-(WARNING|CRITICAL)|GLib-(GObject-)?CRITICAL" "$OUT/$WHAT.log"; then
+  echo "GTK warnings above"; exit 1
+fi
+[ "$CODE" = 0 ] || { echo "$WHAT failed ($CODE)"; exit 1; }
+echo "$WHAT passed"

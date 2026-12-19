@@ -1,6 +1,9 @@
 [workspace]
 resolver = "2"
-members = ["core", "wasm", "ffi", "linux/common", "linux/cli"]
+members = ["core", "wasm", "ffi", "linux/common", "linux/cli", "linux/gtk"]
+# The GTK app needs the GTK 4 and libadwaita development files; plain `cargo build`,
+# `cargo clippy` and `cargo test` leave it out (linux.yml builds it).
+default-members = ["core", "wasm", "ffi", "linux/common", "linux/cli"]
 
 [workspace.package]
 edition = "2021"

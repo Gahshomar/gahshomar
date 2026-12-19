@@ -100,6 +100,8 @@ pub struct Strings {
     pub tray: &'static str,
     pub tray_sub: &'static str,
     pub main_menu: &'static str,
+    pub panel_style: &'static str,
+    pub panel_style_sub: &'static str,
     /// Tour steps: (id, title, text), in order. Ids match web/src/tourSpec.ts.
     pub tour: [(&'static str, &'static str, &'static str); 13],
 }
@@ -266,6 +268,8 @@ pub static EN: Strings = Strings {
     tray: "Date in the system tray",
     tray_sub: "For desktops with a tray: Xfce, Cinnamon, MATE, Budgie, Plasma",
     main_menu: "Main Menu",
+    panel_style: "Date in panels",
+    panel_style_sub: "The top bar, the tray and bars such as Waybar",
     tour: [
         ("calendar", "Persian or Gregorian", "Show the month in the Persian or the Gregorian calendar."),
         ("today", "Today", "Go back to today, wherever you are in the calendar."),
@@ -378,6 +382,8 @@ pub static FA: Strings = Strings {
     tray: "تاریخ در سینی سیستم",
     tray_sub: "برای میزکارهای دارای سینی: Xfce، سینامون، MATE، باجی، پلاسما",
     main_menu: "فهرست اصلی",
+    panel_style: "تاریخ در پنل‌ها",
+    panel_style_sub: "نوار بالا، سینی سیستم و نوارهایی مانند Waybar",
     tour: [
         ("calendar", "شمسی یا میلادی", "ماه را به تقویم شمسی یا میلادی ببینید."),
         ("today", "امروز", "از هر جای تقویم به امروز برگردید."),
