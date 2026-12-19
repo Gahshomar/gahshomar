@@ -1,0 +1,93 @@
+# Builds the Windows app for the Microsoft Store (x64 + ARM64 bundle) and, when the Partner Center
+# secrets exist, submits it. winget picks the Store app up by itself (`winget install` with the
+# msstore source), so nothing else is published here.
+#
+# Needs (Settings, Secrets and variables, Actions):
+#   variables STORE_IDENTITY_NAME, STORE_PUBLISHER, STORE_PUBLISHER_DISPLAY_NAME, STORE_PRODUCT_ID
+#     (Partner Center, the app, Product identity: Package/Identity/Name, Package/Identity/Publisher,
+#     Package/Properties/PublisherDisplayName, Store ID)
+#   secrets PARTNER_CENTER_TENANT_ID, PARTNER_CENTER_SELLER_ID, PARTNER_CENTER_CLIENT_ID,
+#     PARTNER_CENTER_CLIENT_SECRET (a Microsoft Entra app added under Partner Center, Account
+#     settings, User management, Microsoft Entra applications, role Manager)
+# Without the secrets it only builds the bundle (artifact windows-store); the very first
+# submission is made by hand in Partner Center with that bundle.
+name: Windows release
+
+on:
+  push:
+    tags: ['windows-v*']
+  workflow_dispatch:
+    inputs:
+      submit:
+        description: Submit to the Store (needs the secrets)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+jobs:
+  store:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc,aarch64-pc-windows-msvc
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: windows/global.json
+      - name: Version and Store identity
+        env:
+          NAME: ${{ vars.STORE_IDENTITY_NAME }}
+          PUBLISHER: ${{ vars.STORE_PUBLISHER }}
+          DISPLAY: ${{ vars.STORE_PUBLISHER_DISPLAY_NAME }}
+        run: |
+          # The Store wants Major.Minor.Build.0.
+          case "$GITHUB_REF" in
+            refs/tags/windows-v*) v="${GITHUB_REF#refs/tags/windows-v}"; v="${v%%-*}" ;;
+            *) v="6.0.$GITHUB_RUN_NUMBER" ;;
+          esac
+          echo "VERSION=$v.0" >> "$GITHUB_ENV"
+          windows/scripts/store-identity.sh windows/Gahshomar/Package.appxmanifest "$v.0" "$NAME" "$PUBLISHER" "$DISPLAY"
+      - name: Build the core (x64, ARM64) and the C# bindings
+        run: windows/scripts/build-core.sh release win-x64 win-arm64
+      - name: Build the packages and the bundle
+        working-directory: windows
+        run: |
+          for p in x64 ARM64; do
+            rid=win-$(echo $p | tr A-Z a-z)
+            dotnet publish Gahshomar/Gahshomar.csproj -c Release -r $rid -p:Platform=$p \
+              -p:GenerateAppxPackageOnBuild=true -p:AppxPackageDir="$PWD/AppPackages/$p/" -clp:ErrorsOnly -nologo
+          done
+          mkdir -p store/in
+          find AppPackages -name '*.msix' -exec cp {} store/in/ \;
+          ls store/in
+          MAKEAPPX=$(ls "/c/Program Files (x86)/Windows Kits/10/bin/"10.*/x64/makeappx.exe | sort -V | tail -1)
+          "$MAKEAPPX" bundle -o -d store/in -p "store/Gahshomar_${VERSION}.msixbundle" -bv "$VERSION"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-store
+          path: windows/store/*.msixbundle
+      - name: Install the Store CLI
+        if: (startsWith(github.ref, 'refs/tags/windows-v') || inputs.submit) && vars.STORE_PRODUCT_ID != ''
+        uses: microsoft/setup-msstore-cli@v1
+      - name: Submit to the Store
+        if: (startsWith(github.ref, 'refs/tags/windows-v') || inputs.submit) && vars.STORE_PRODUCT_ID != ''
+        env:
+          TENANT: ${{ secrets.PARTNER_CENTER_TENANT_ID }}
+          SELLER: ${{ secrets.PARTNER_CENTER_SELLER_ID }}
+          CLIENT: ${{ secrets.PARTNER_CENTER_CLIENT_ID }}
+          SECRET: ${{ secrets.PARTNER_CENTER_CLIENT_SECRET }}
+          PRODUCT: ${{ vars.STORE_PRODUCT_ID }}
+        run: |
+          msstore reconfigure --tenantId "$TENANT" --sellerId "$SELLER" --clientId "$CLIENT" --clientSecret "$SECRET"
+          msstore publish windows/store/*.msixbundle -id "$PRODUCT" -v

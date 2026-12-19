@@ -27,7 +27,7 @@ public static class Program
             }
             main.Activated += (_, e) => App.Current?.OnRedirected(e);
         }
-        Application.Start(_ =>
+        Application.Start(p =>
         {
             SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
             _ = new App(args);

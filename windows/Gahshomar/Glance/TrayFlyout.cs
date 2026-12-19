@@ -6,6 +6,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using Windows.Graphics;
 
@@ -26,7 +27,7 @@ public sealed class TrayFlyout : Window
     readonly Button today = new(), prev = new(), next = new(), openApp = new(), newEvent = new();
     readonly DropDownButton month = new() { MinWidth = 110 };
     readonly ComboBox year = new() { MinWidth = 88, MaxDropDownHeight = 280 };
-    readonly MonthGrid grid = new() { Compact = true, RowHeight = 32 };
+    readonly Views.MonthGrid grid = new() { Compact = true, RowHeight = 32 };
     readonly StackPanel coming = new() { Spacing = 4 };
     readonly TextBlock comingTitle = new();
     readonly Grid monthPicker = new() { ColumnSpacing = 4, RowSpacing = 4 };

@@ -39,7 +39,7 @@ public static class Glances
         {
             var glyph = DayGlyph.For(m.Today, m.Prefs.Lang, m.Prefs.Names);
             var today = $"today-{m.Today}-{(light ? "l" : "d")}.png";
-            if (Directory.Exists(Dir)) foreach (var f in Directory.GetFiles(Dir, "today-*.png")) if (Path.GetFileName(f) != today) File.Delete(f);
+            if (Directory.Exists(Dir)) foreach (var old in Directory.GetFiles(Dir, "today-*.png")) if (Path.GetFileName(old) != today) File.Delete(old);
             using (var b = DateIcon.Draw(glyph, 32, light, withMonth: false)) DateIcon.SavePng(b, Path.Combine(Dir, today));
             SaveGlyph("\uE710", $"new-{(light ? "l" : "d")}.png", light);
             SaveGlyph("\uE718", $"pin-{(light ? "l" : "d")}.png", light);

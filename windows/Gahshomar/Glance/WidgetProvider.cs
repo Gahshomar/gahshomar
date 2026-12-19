@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Gahshomar.Kit;
 
+using Microsoft.Windows.Widgets;
 using Microsoft.Windows.Widgets.Providers;
 
 namespace Gahshomar.Glance;
