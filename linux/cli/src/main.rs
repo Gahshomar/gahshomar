@@ -3,6 +3,7 @@
 //! Shell extension and the Plasma applet; and the launcher of the app.
 
 mod service;
+mod tray;
 
 use std::io::IsTerminal;
 use std::process::Command;
@@ -99,6 +100,8 @@ enum Cmd {
     Open { date: Option<String> },
     /// Run the D-Bus service (started on demand by D-Bus; not for direct use)
     Service,
+    /// Show today's date in the system tray (KDE, Waybar, Xfce, LXQt, Cinnamon...)
+    Tray,
 }
 
 fn lang_of(a: Option<LangArg>) -> Option<Lang> {
@@ -120,6 +123,7 @@ fn main() {
     let lang = lang_of(cli.lang);
     let code = match cli.cmd.unwrap_or(Cmd::Today) {
         Cmd::Service => service::run(),
+        Cmd::Tray => tray::run(),
         Cmd::Open { date } => open(date.as_deref()),
         cmd => {
             let store = Store::new();
@@ -244,7 +248,7 @@ fn run(cmd: Cmd, ctx: &Ctx, lang: Option<Lang>, book: &gahshomar_core::EventBook
                 }
             }
         }
-        Cmd::Open { .. } | Cmd::Service => unreachable!(),
+        Cmd::Open { .. } | Cmd::Service | Cmd::Tray => unreachable!(),
     }
 }
 

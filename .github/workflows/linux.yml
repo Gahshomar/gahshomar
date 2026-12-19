@@ -46,6 +46,13 @@ jobs:
           target/debug/gahshomar upcoming
       - name: D-Bus service
         run: dbus-run-session -- linux/tests/dbus-smoke.sh target/debug/gahshomar
+      - name: Tray icon
+        run: linux/tests/tray-smoke.sh target/debug/gahshomar "$RUNNER_TEMP/tray"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: tray-icons
+          path: ${{ runner.temp }}/tray
 
   # The GTK app on the current GNOME libraries (Fedora): lints, then its own tests
   # under a virtual X screen. `sweep` tries every window size from phone to desktop
