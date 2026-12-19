@@ -65,10 +65,11 @@ class WearFlowsTest {
         beat(1800)
 
         // The month: the crown turns months, the title opens the 12 months, the crown turns years.
-        crown(120f); crown(120f); crown(-120f)
+        crown(120f); beat(900); crown(120f); beat(900); crown(-120f); beat(900)
         rule.onAllNodes(hasText("⌄", substring = true), useUnmergedTree = true).onLast().performClick()
         beat(1500)
         crown(120f)
+        beat(1500)
         node(hasText(f.monthName(mainCalendar(lang), 1).let { if (lang == Lang.EN) it.take(3) else it })).performClick()
         beat(1500)
         rule.onAllNodes(hasText("⌄", substring = true), useUnmergedTree = true).onLast().performClick()

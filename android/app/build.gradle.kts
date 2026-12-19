@@ -68,6 +68,8 @@ dependencies {
     implementation(libs.glance.appwidget)
     implementation(libs.glance.material3)
     implementation(libs.play.wearable)
+    // Garmin watches: Connect IQ Mobile SDK (talks to Garmin Connect on the phone).
+    implementation(libs.connect.iq) { artifact { type = "aar" } }
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
 

@@ -191,7 +191,8 @@ jobs:
             adb install -r app/build/outputs/apk/release/app-release.apk
             # Clearing the log can fail on old Android; the crash check reads it all anyway.
             adb logcat -c || true
-            adb shell am start -W -n org.gahshomar.gahshomar/org.gahshomar.app.MainActivity
+            # -W waits forever when the app dies at start on old Android: bound it.
+            timeout 60 adb shell am start -W -n org.gahshomar.gahshomar/org.gahshomar.app.MainActivity || true
             sleep 10
             adb shell screencap -p /sdcard/oldest.png && adb pull /sdcard/oldest.png ../emulator-oldest.png
             adb logcat -d > ../logcat-oldest.txt || true
@@ -215,6 +216,8 @@ jobs:
       matrix:
         include:
           - { kind: phone, api: 36, image: "37.0", target: google_apis, profile: pixel_7, module: app }
+          - { kind: tablet, api: 36, image: "37.0", target: google_apis, profile: pixel_7, module: app }
+          - { kind: widgets, api: 36, image: "37.0", target: google_apis, profile: pixel_7, module: app }
           - { kind: wear, api: 34, image: "34", target: android-wear, profile: wearos_large_round, module: wear }
     steps:
       - uses: actions/checkout@v4

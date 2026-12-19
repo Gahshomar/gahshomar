@@ -1,0 +1,6 @@
+<complications>
+    <!-- Keep the id stable: watch faces store it. -->
+    <complication id="0" access="public" longLabel="@Strings.DateLong" shortLabel="@Strings.DateShort" icon="@Drawables.DateIcon" glancePreview="true">
+        <faceIt defaultText="@Strings.DateLong" />
+    </complication>
+</complications>

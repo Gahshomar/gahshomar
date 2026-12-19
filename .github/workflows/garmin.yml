@@ -1,0 +1,196 @@
+# The Garmin (Connect IQ) watch app in garmin/: generated tables, build for
+# every watch in the manifest, and unit tests in the simulator.
+#
+# Garmin serves the watch definitions the compiler needs only to a logged-in
+# account. The `devices` job logs in with GARMIN_USERNAME / GARMIN_PASSWORD and
+# caches the definitions; it never runs on pull requests, so code from forks
+# never runs next to the secrets. Everything else only reads that cache.
+name: Garmin
+
+on:
+  push:
+    branches: [master, 'claude/**']
+    paths: &paths ['garmin/**', 'core/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/garmin.yml']
+  pull_request:
+    paths: *paths
+  schedule:
+    - cron: '17 4 * * 1' # weekly: refresh the watch definitions
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: garmin-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SDK_VERSION: 9.3.1
+  SDK_ZIP: connectiq-sdk-lin-9.3.1-2026-12-07-7ab200325.zip
+  SDK_MANAGER: github.com/lindell/connect-iq-sdk-manager-cli@v0.8.4
+
+jobs:
+  tables:
+    name: Generated files are up to date
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+      - run: cargo run -q -p gahshomar-core --example garmin_table > garmin/source/CoreTables.mc
+      - run: cargo run -q -p gahshomar-core --example garmin_table golden > garmin/test/Golden.mc
+      - run: git diff --exit-code -- garmin
+
+  devices:
+    name: Watch definitions (Garmin login)
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: garmin
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: garmin/manifest.xml
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          # Only the watch definitions: the login token (sdkmanager-config.ini) is never cached.
+          path: |
+            ~/.Garmin/ConnectIQ/Devices
+            ~/.Garmin/ConnectIQ/Fonts
+          key: garmin-devices-v1-${{ hashFiles('garmin/manifest.xml') }}-${{ github.event_name == 'schedule' && github.run_id || 'keep' }}
+          restore-keys: garmin-devices-v1-${{ hashFiles('garmin/manifest.xml') }}-
+          lookup-only: ${{ github.event_name != 'schedule' }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+      - name: Download the watch definitions
+        if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          GARMIN_USERNAME: ${{ secrets.GARMIN_USERNAME }}
+          GARMIN_PASSWORD: ${{ secrets.GARMIN_PASSWORD }}
+        run: |
+          go install "$SDK_MANAGER"
+          m=$(go env GOPATH)/bin/connect-iq-sdk-manager-cli
+          $m agreement view | tail -n 3
+          $m agreement accept
+          $m login
+          $m device download --manifest=garmin/manifest.xml --include-fonts
+          rm -f ~/.Garmin/ConnectIQ/sdkmanager-config.ini
+          ls ~/.Garmin/ConnectIQ/Devices
+
+  build:
+    name: Build and unit tests
+    needs: devices
+    if: ${{ !cancelled() && (needs.devices.result == 'success' || needs.devices.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Watch definitions (from the devices job's cache)
+        id: devices
+        uses: actions/cache/restore@v4
+        with:
+          # Only the watch definitions: the login token (sdkmanager-config.ini) is never cached.
+          path: |
+            ~/.Garmin/ConnectIQ/Devices
+            ~/.Garmin/ConnectIQ/Fonts
+          key: garmin-devices-v1-${{ hashFiles('garmin/manifest.xml') }}-newest
+          # The prefix picks the most recent save (the weekly refresh included).
+          restore-keys: garmin-devices-v1-${{ hashFiles('garmin/manifest.xml') }}-
+          # Pull requests only see caches saved on master: until master has one, they skip the build.
+          fail-on-cache-miss: ${{ github.event_name != 'pull_request' }}
+      - name: No watch definitions for pull requests yet
+        id: have
+        run: |
+          if [ -z "${{ steps.devices.outputs.cache-matched-key }}" ]; then
+            echo "::notice::No watch definitions cached on master yet: build skipped for this pull request (branch pushes build it)."
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Connect IQ SDK cache
+        if: steps.have.outputs.ok == 'true'
+        id: sdk
+        uses: actions/cache@v4
+        with:
+          path: ~/ciq-sdk
+          key: ciq-sdk-${{ env.SDK_VERSION }}
+      - name: Download the SDK (free, no login)
+        if: ${{ steps.have.outputs.ok == 'true' && (steps.sdk.outputs.cache-hit != 'true') }}
+        run: |
+          curl -fsSLo /tmp/sdk.zip "https://developer.garmin.com/downloads/connect-iq/sdks/$SDK_ZIP"
+          unzip -q /tmp/sdk.zip -d ~/ciq-sdk
+      - name: Simulator libraries
+        if: steps.have.outputs.ok == 'true'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb libwebkit2gtk-4.1-0 libsecret-1-0 libsoup-3.0-0 > /dev/null
+      - name: Throwaway signing key
+        if: steps.have.outputs.ok == 'true'
+        run: openssl genrsa 4096 2>/dev/null | openssl pkcs8 -topk8 -inform PEM -outform DER -nocrypt -out /tmp/key.der
+      - name: Build for every watch
+        if: steps.have.outputs.ok == 'true'
+        run: |
+          export PATH=~/ciq-sdk/bin:$PATH
+          ls ~/.Garmin/ConnectIQ/Devices
+          for d in $(grep -oP 'product id="\K[^"]+' garmin/manifest.xml); do
+            python3 -c "import json,sys;j=json.load(open(sys.argv[1]));r=j['resolution'];m={a.get('type'):a.get('memoryLimit') for a in j.get('appTypes',[])};print(sys.argv[2], j.get('displayType'), r['width'], 'x', r['height'], j.get('bitsPerPixel'), 'memory', m)" ~/.Garmin/ConnectIQ/Devices/$d/compiler.json $d 2>/dev/null || echo "$d: no compiler.json"
+          done
+          mkdir -p out
+          monkeyc -f garmin/monkey.jungle -e -r -w -y /tmp/key.der -o out/gahshomar.iq
+      # Screenshots run first, on a simulator the unit tests have not written to.
+      - name: Screenshots (simulator)
+        if: ${{ steps.have.outputs.ok == 'true' && (!cancelled()) }}
+        run: |
+          export PATH=~/ciq-sdk/bin:$PATH
+          sudo apt-get install -y -q xdotool imagemagick ffmpeg > /dev/null
+          xvfb-run -a -s "-screen 0 1600x1200x24" garmin/tools/ci-shots.sh /tmp/key.der shots fr965 venu3s fr255 instinct3amoled45mm fenix9pro51mm
+      - name: Unit tests (simulator)
+        if: steps.have.outputs.ok == 'true'
+        run: |
+          export PATH=~/ciq-sdk/bin:$PATH
+          xvfb-run -a garmin/tools/ci-test.sh fr965 /tmp/key.der
+      - uses: actions/upload-artifact@v4
+        if: ${{ steps.have.outputs.ok == 'true' && (!cancelled()) }}
+        with:
+          name: garmin-screenshots
+          path: shots/
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: ${{ steps.have.outputs.ok == 'true' && (always()) }}
+        with:
+          name: garmin-build
+          path: out/
+          if-no-files-found: ignore
+
+  all-models:
+    # Every watch in the manifest, each screen in English and Persian plus a
+    # video, for visual review across models. Weekly and on demand (it takes a while).
+    name: Screenshots of every watch (${{ matrix.shard }}/5)
+    needs: devices
+    if: ${{ !cancelled() && needs.devices.result != 'failure' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/garmin-sim
+      - name: Screenshots
+        run: |
+          devices=$(grep -oP 'product id="\K[^"]+' garmin/manifest.xml | awk -v s=${{ matrix.shard }} '(NR - 1) % 5 == s')
+          echo $devices
+          xvfb-run -a -s "-screen 0 1600x1200x24" garmin/tools/ci-shots.sh /tmp/key.der shots $devices
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: garmin-all-models-${{ matrix.shard }}
+          path: shots/
+          if-no-files-found: ignore

@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
 # Records the UI flow tests on a running emulator, one video per window size and language,
-# for the visual review. Usage: record-flows.sh phone|wear|device <out dir> [postures]
-#   phone   one emulator resized as a phone and a tablet, plus widgets and the Quick Settings tile
-#   wear    the watch app
-#   device  the emulator's own screen (device matrix: one emulator model per CI job), in each
-#           posture given: portrait, landscape, folded, unfolded; fa, en and fa at the largest text
+# for the visual review. Usage: record-flows.sh phone|tablet|widgets|wear|device <out dir> [postures]
+#   device  the emulator's own screen as it is (device matrix: one emulator model per CI job), in
+#           each posture given (portrait, landscape, folded, unfolded); fa, en and fa at text 1.3
 set -euo pipefail
 kind=$1
 out=$2
@@ -36,9 +34,12 @@ record() {
   ) &
   local rec=$!
   sleep 2
-  # A test that hangs (it happened on the foldable) would hold the job until CI kills it with
-  # nothing saved: give up after 12 minutes and keep the video and logcat of what happened.
-  timeout 720 adb shell am instrument -w -e lang "$lang" -e class "$cls" $runner | tee "$out/$name.txt" || true
+  # A stuck test must not use up the job: stop it after 6 minutes and keep what the screen showed.
+  timeout 360 adb shell am instrument -w -e lang "$lang" -e class "$cls" $runner | tee "$out/$name.txt" || {
+    echo "TIMED OUT after 6 minutes" | tee -a "$out/$name.txt"
+    adb exec-out screencap -p > "$out/$name-stuck.png" || true
+    adb shell am force-stop $pkg || true
+  }
   adb logcat -d > "$out/$name-logcat.txt" || true
   sleep 2
   rm -f "$out/.recording"
@@ -59,12 +60,22 @@ record() {
 }
 
 # size <name> <wm size> <density> <screenrecord size>: the same emulator as a phone or a tablet.
-if [ "$kind" = phone ]; then
+if [ "$kind" != wear ]; then
   adb shell settings put system accelerometer_rotation 0
   adb install -r app/build/outputs/apk/debug/app-debug.apk > /dev/null
   adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk > /dev/null
+  # Open the app once first: on a just-booted emulator its first start can take over 30 s
+  # (Play services is still settling) and Android kills it mid-test as "failed to complete startup".
+  timeout 90 adb shell am start -W -n $pkg/org.gahshomar.app.MainActivity > /dev/null 2>&1 || true
+  sleep 15
+  adb shell am force-stop $pkg
   status=0
-  for win in "phone 1080x2400 420 540x1200" "tablet-portrait 1600x2560 320 800x1280" "tablet-landscape 2560x1600 320 1280x800"; do
+  case $kind in
+    phone) wins=("phone 1080x2400 420 540x1200") ;;
+    tablet) wins=("tablet-portrait 1600x2560 320 800x1280" "tablet-landscape 2560x1600 320 1280x800") ;;
+    *) wins=() ;;
+  esac
+  for win in "${wins[@]}"; do
     set -- $win
     adb shell wm size "$2"
     adb shell wm density "$3"
@@ -73,43 +84,31 @@ if [ "$kind" = phone ]; then
       record "$1-$lang" $lang org.gahshomar.app.FlowsTest "$4" || status=1
     done
   done
-  adb shell wm size reset
-  adb shell wm density reset
-  sleep 3
-  for lang in fa en; do
-    record "widgets-tile-$lang" $lang org.gahshomar.app.WidgetFlowsTest 540x1200 || status=1
-  done
-  exit $status
-elif [ "$kind" = device ]; then
-  adb install -r app/build/outputs/apk/debug/app-debug.apk > /dev/null
-  adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk > /dev/null
-  adb shell settings put system accelerometer_rotation 0
-  # A fresh emulator is still settling (launcher, first-boot jobs) and can kill the first test
-  # process: open the app once and let it all calm down before recording.
-  adb shell am start -W -n $pkg/org.gahshomar.app.MainActivity > /dev/null || true
-  sleep 15
-  adb shell am force-stop $pkg
-  status=0
-  for posture in ${3:-portrait}; do
-    case $posture in
-      folded) adb emu fold ;;
-      unfolded) adb emu unfold ;;
-      landscape) adb shell settings put system user_rotation 1 ;;
-      *) adb shell settings put system user_rotation 0 ;;
-    esac
-    sleep 4
-    # Record at half the screen's size, turned the way the screen is: encoders on the emulator
-    # refuse sizes past 1920 pixels.
-    size=$(adb shell dumpsys window displays | tr -d '\r' | grep -o 'cur=[0-9]*x[0-9]*' | head -1 | cut -d= -f2)
-    w=${size%x*}; h=${size#*x}
-    rec=$(( w / 4 * 2 ))x$(( h / 4 * 2 ))
-    for pass in fa en fa-large; do
-      lang=${pass%-large}
-      [ "$pass" = fa-large ] && adb shell settings put system font_scale 1.3
-      record "$posture-$pass" "$lang" org.gahshomar.app.FlowsTest "$rec" || status=1
-      adb shell settings put system font_scale 1.0
+  if [ "$kind" = device ]; then
+    for posture in ${3:-portrait}; do
+      case $posture in
+        folded) adb emu fold ;;
+        unfolded) adb emu unfold ;;
+        landscape) adb shell settings put system user_rotation 1 ;;
+        *) adb shell settings put system user_rotation 0 ;;
+      esac
+      sleep 4
+      # Record at half the screen's size, turned the way the screen is: encoders on the emulator
+      # refuse sizes past 1920 pixels.
+      size=$(adb shell dumpsys window displays | tr -d '\r' | grep -o 'cur=[0-9]*x[0-9]*' | head -1 | cut -d= -f2)
+      rec=$(( ${size%x*} / 4 * 2 ))x$(( ${size#*x} / 4 * 2 ))
+      for pass in fa en fa-large; do
+        [ "$pass" = fa-large ] && adb shell settings put system font_scale 1.3
+        record "$posture-$pass" "${pass%-large}" org.gahshomar.app.FlowsTest "$rec" || status=1
+        adb shell settings put system font_scale 1.0
+      done
     done
-  done
+  fi
+  if [ "$kind" = widgets ]; then
+    for lang in fa en; do
+      record "widgets-tile-$lang" $lang org.gahshomar.app.WidgetFlowsTest 540x1200 || status=1
+    done
+  fi
   exit $status
 else
   adb install -r wear/build/outputs/apk/debug/wear-debug.apk > /dev/null
