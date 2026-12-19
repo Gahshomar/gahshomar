@@ -153,6 +153,20 @@
         "xfce-fa",
         "xfce-en"
       ]
+    },
+    "linux": {
+      "from": "linux.yml (gtk job) artifact website-shots; also read as PNG by the Flathub metainfo",
+      "workflow": "linux.yml",
+      "paths": [
+        "linux/gtk",
+        "linux/common",
+        "linux/data"
+      ],
+      "commit": null,
+      "shots": [
+        "linux-desktop-en",
+        "linux-phone-fa"
+      ]
     }
   },
   "webDesign": {
