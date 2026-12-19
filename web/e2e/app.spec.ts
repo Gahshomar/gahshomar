@@ -399,6 +399,9 @@ test('edits an event on a Gregorian date from a backup in its own calendar', asy
     }
   }, [KEY]);
   await page.goto('./');
+  // 28 February is 72 days away, past Coming up's 60: pick a day in February to list it.
+  for (let i = 0; i < 3 && !(await page.locator('#grid [data-d="2027-02-01"]').count()); i++) await page.getByLabel('Next month').click();
+  await pickDay(page, '2027-02-01');
   await page.locator('#evList .ur', { hasText: 'Feb thing' }).click();
   const dlg = page.locator('dialog[open]');
   // the month is a button that opens the twelve months (3 × 4), never a long list
