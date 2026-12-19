@@ -61,7 +61,9 @@ extension View {
                 // ends the tour.
                 let shown = Binding(get: { tip != nil }, set: { if !$0, tour.step == step { tour.end() } })
                 popover(isPresented: shown, arrowEdge: arrow) {
-                    if let tip { TipView(tip).frame(width: 320).presentationCompactAdaptation(.popover) }
+                    // The adaptation sits outside the `if`: inside it, iOS showed the tip as a sheet.
+                    Group { if let tip { TipView(tip).frame(width: 320) } }
+                        .presentationCompactAdaptation(.popover)
                 }
             }
         }
