@@ -114,7 +114,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           working-directory: android
           script: |
-            ./gradlew --console=plain -PrustAbis=x86_64 :app:connectedDebugAndroidTest
+            ./gradlew --console=plain -PrustAbis=x86_64 :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=org.gahshomar.app.SmokeTest
             adb install -r app/build/outputs/apk/release/app-release.apk
             adb logcat -c
             adb shell am start -W -n org.gahshomar.gahshomar/org.gahshomar.app.MainActivity
@@ -149,6 +149,60 @@ jobs:
             logcat*.txt
             appfunction*.txt
             android/app/build/reports/androidTests/
+
+  # Videos of the main flows (UI tests at a watchable pace, screen recorded) for the visual
+  # review: phone, tablet portrait and landscape, widgets and Quick Settings tile, the watch.
+  videos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { kind: phone, api: 36, image: "37.0", target: google_apis, profile: pixel_7, module: app }
+          - { kind: wear, api: 34, image: "34", target: android-wear, profile: wearos_large_round, module: wear }
+    steps:
+      - uses: actions/checkout@v4
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: x86_64-linux-android }
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: android-emu
+          save-if: false
+      - uses: taiki-e/install-action@v2
+        with: { tool: cargo-ndk@4.1.2 }
+      - name: Android SDK parts
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" "ndk;$NDK" > /dev/null
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+      - name: ffmpeg (trims the videos)
+        run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - name: Build debug and test APKs
+        working-directory: android
+        run: ./gradlew --console=plain -PrustAbis=x86_64 :${{ matrix.module }}:assembleDebug :${{ matrix.module }}:assembleDebugAndroidTest
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          system-image-api-level: ${{ matrix.image }}
+          arch: x86_64
+          target: ${{ matrix.target }}
+          profile: ${{ matrix.profile }}
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          working-directory: android
+          script: bash scripts/record-flows.sh ${{ matrix.kind }} ../videos
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: videos-${{ matrix.kind }}
+          path: videos/
 
   # Every Android change on master (and every android-v* tag) becomes a GitHub pre-release
   # with both APKs, for sideloading test builds (Amir chose this, 2026-12-19).

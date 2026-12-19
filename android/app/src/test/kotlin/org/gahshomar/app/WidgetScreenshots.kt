@@ -30,7 +30,11 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35], qualifiers = PHONE)
 @OptIn(ExperimentalGlanceRemoteViewsApi::class)
 class WidgetScreenshots {
-    private fun shot(name: String, lang: Lang, w: GlanceAppWidget, size: DpSize) {
+    private fun texts(v: android.view.View): List<String> =
+        if (v is android.view.ViewGroup) (0 until v.childCount).flatMap { texts(v.getChildAt(it)) }
+        else listOfNotNull((v as? android.widget.TextView)?.text?.toString())
+
+    private fun shot(name: String, lang: Lang, w: GlanceAppWidget, size: DpSize): List<String> {
         clock = { TODAY }
         testState(lang)
         val ctx = ApplicationProvider.getApplicationContext<Context>()
@@ -45,12 +49,26 @@ class WidgetScreenshots {
         frame.addView(v, FrameLayout.LayoutParams((size.width.value * d).toInt(), (size.height.value * d).toInt()))
         activity.setContentView(frame, FrameLayout.LayoutParams((size.width.value * d).toInt() + 2 * pad, (size.height.value * d).toInt() + 2 * pad))
         frame.captureRoboImage("build/screenshots/$name.png")
+        return texts(frame)
     }
 
-    @Test fun todayFa() = shot("widget-today-fa", Lang.FA, TodayWidget(), DpSize(170.dp, 170.dp))
-    @Test fun todayEn() = shot("widget-today-en", Lang.EN, TodayWidget(), DpSize(170.dp, 170.dp))
-    @Test fun comingUpEn() = shot("widget-coming-en", Lang.EN, ComingUpWidget(), DpSize(360.dp, 170.dp))
-    @Test fun comingUpFa() = shot("widget-coming-fa", Lang.FA, ComingUpWidget(), DpSize(360.dp, 170.dp))
-    @Test fun monthEn() = shot("widget-month-en", Lang.EN, MonthWidget(), DpSize(360.dp, 380.dp))
-    @Test fun monthFa() = shot("widget-month-fa", Lang.FA, MonthWidget(), DpSize(360.dp, 380.dp))
+    @Test fun todayFa() { shot("widget-today-fa", Lang.FA, TodayWidget(), DpSize(170.dp, 170.dp)) }
+    @Test fun todayEn() { shot("widget-today-en", Lang.EN, TodayWidget(), DpSize(170.dp, 170.dp)) }
+    @Test fun comingUpEn() { shot("widget-coming-en", Lang.EN, ComingUpWidget(), DpSize(360.dp, 170.dp)) }
+    @Test fun comingUpFa() { shot("widget-coming-fa", Lang.FA, ComingUpWidget(), DpSize(360.dp, 170.dp)) }
+    // Azar 1405 spans six weeks: its last day (30, Yalda) must be in the grid.
+    @Test fun monthEn() {
+        val t = shot("widget-month-en", Lang.EN, MonthWidget(), DpSize(360.dp, 380.dp))
+        org.junit.Assert.assertTrue(t.toString(), t.any { it.startsWith("30") && !it.contains(" ") })
+    }
+
+    @Test fun monthFa() {
+        val t = shot("widget-month-fa", Lang.FA, MonthWidget(), DpSize(360.dp, 380.dp))
+        org.junit.Assert.assertTrue(t.toString(), t.any { it.startsWith("۳۰") && !it.contains(" ") })
+    }
+
+    @Test fun monthTallEn() {
+        val t = shot("widget-month-tall-en", Lang.EN, MonthWidget(), DpSize(360.dp, 500.dp))
+        org.junit.Assert.assertTrue(t.toString(), t.any { it.startsWith("30") && !it.contains(" ") })
+    }
 }

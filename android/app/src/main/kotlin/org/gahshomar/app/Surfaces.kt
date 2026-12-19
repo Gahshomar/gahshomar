@@ -43,6 +43,13 @@ object Surfaces {
                 runCatching { TodayWidget().updateAll(ctx) }
                 runCatching { ComingUpWidget().updateAll(ctx) }
                 runCatching { MonthWidget().updateAll(ctx) }
+                // The widget picker and the pin dialog show the real widgets (Android 15+).
+                if (android.os.Build.VERSION.SDK_INT >= 35) {
+                    val m = androidx.glance.appwidget.GlanceAppWidgetManager(ctx)
+                    runCatching { m.setWidgetPreviews(org.gahshomar.app.glance.TodayWidgetReceiver::class) }
+                    runCatching { m.setWidgetPreviews(org.gahshomar.app.glance.ComingUpWidgetReceiver::class) }
+                    runCatching { m.setWidgetPreviews(org.gahshomar.app.glance.MonthWidgetReceiver::class) }
+                }
             } finally {
                 done()
             }
