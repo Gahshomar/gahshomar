@@ -1,8 +1,13 @@
 //! `gahshomar`: today's Persian date, the month and what is coming up in a
 //! terminal; the date for panels and bars; the D-Bus service behind the GNOME
 //! Shell extension and the Plasma applet; and the launcher of the app.
+//!
+//! The same command runs on macOS and Windows, where it reads the events saved
+//! in the Mac or Windows app. The service and the tray icon are Linux only.
 
+#[cfg(target_os = "linux")]
 mod service;
+#[cfg(target_os = "linux")]
 mod tray;
 
 use std::io::IsTerminal;
@@ -96,7 +101,7 @@ enum Cmd {
         #[arg(short, long)]
         output: Option<std::path::PathBuf>,
     },
-    /// Open the app (on a day, YYYY-MM-DD): the Plasma app on KDE, the GTK app elsewhere
+    /// Open the app (on a day, YYYY-MM-DD). On Linux: the Plasma app on KDE, the GTK app elsewhere
     Open {
         date: Option<String>,
         /// Open the new yearly event dialog
@@ -107,8 +112,10 @@ enum Cmd {
         settings: bool,
     },
     /// Run the D-Bus service (started on demand by D-Bus; not for direct use)
+    #[cfg(target_os = "linux")]
     Service,
     /// Show today's date in the system tray (KDE, Waybar, Xfce, LXQt, Cinnamon...)
+    #[cfg(target_os = "linux")]
     Tray,
 }
 
@@ -130,7 +137,9 @@ fn main() {
     let cli = Cli::parse();
     let lang = lang_of(cli.lang);
     let code = match cli.cmd.unwrap_or(Cmd::Today) {
+        #[cfg(target_os = "linux")]
         Cmd::Service => service::run(),
+        #[cfg(target_os = "linux")]
         Cmd::Tray => tray::run(),
         Cmd::Open { date, new, settings } => {
             let flags = [new.then_some("--new"), settings.then_some("--settings")];
@@ -259,7 +268,9 @@ fn run(cmd: Cmd, ctx: &Ctx, lang: Option<Lang>, book: &gahshomar_core::EventBook
                 }
             }
         }
-        Cmd::Open { .. } | Cmd::Service | Cmd::Tray => unreachable!(),
+        #[cfg(target_os = "linux")]
+        Cmd::Service | Cmd::Tray => unreachable!(),
+        Cmd::Open { .. } => unreachable!(),
     }
 }
 
@@ -273,6 +284,7 @@ fn parse_date(s: &str, from: Option<CalendarKind>) -> Option<Day> {
     Day::from_ymd(cal, y, m, d).ok()
 }
 
+#[cfg(target_os = "linux")]
 /// Which app `open` starts: the Plasma (Qt) app on KDE, the GTK app elsewhere.
 /// `GAHSHOMAR_UI=qt` or `gtk` decides instead.
 fn ui_binary() -> &'static str {
@@ -286,6 +298,7 @@ fn ui_binary() -> &'static str {
     }
 }
 
+#[cfg(target_os = "linux")]
 fn open(date: Option<&str>, flags: &[&str]) -> i32 {
     let bin = ui_binary();
     // Look next to this program first (Flatpak, AUR, a build folder), then on PATH.
@@ -304,6 +317,59 @@ fn open(date: Option<&str>, flags: &[&str]) -> i32 {
         }
     }
     eprintln!("gahshomar: could not start the app (tried {tried:?})");
+    1
+}
+
+/// The Mac app, by its bundle id (it opens on today; a day or a page is not passed on).
+#[cfg(target_os = "macos")]
+fn open(date: Option<&str>, flags: &[&str]) -> i32 {
+    if date.is_some() || !flags.is_empty() {
+        eprintln!("gahshomar: the Mac app opens on today");
+    }
+    match Command::new("open").args(["-b", gahshomar_linux::native::MAC_BUNDLE]).status() {
+        Ok(s) if s.success() => 0,
+        _ => {
+            eprintln!("gahshomar: could not start the Gahshomar app; is it installed?");
+            1
+        }
+    }
+}
+
+/// The Windows app: `Gahshomar.exe` next to this command (both are in the Store package),
+/// with the day or page to open; the Start menu entry when it is not there.
+#[cfg(windows)]
+fn open(date: Option<&str>, flags: &[&str]) -> i32 {
+    let app =
+        std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join("Gahshomar.exe"))).filter(|p| p.exists());
+    if let Some(app) = app {
+        let mut c = Command::new(app);
+        if let Some(d) = date.and_then(|d| parse_date(d, None)) {
+            c.arg(format!("--select={}", d.to_iso()));
+        }
+        for f in flags {
+            c.arg(match *f {
+                "--new" => "--new-event",
+                "--settings" => "--page=settings",
+                other => other,
+            });
+        }
+        if c.spawn().is_ok() {
+            return 0;
+        }
+    }
+    let target = format!("shell:AppsFolder\\{}!App", gahshomar_linux::native::WINDOWS_FAMILY);
+    match Command::new("explorer.exe").arg(target).spawn() {
+        Ok(_) => 0,
+        Err(_) => {
+            eprintln!("gahshomar: could not start the Gahshomar app; is it installed?");
+            1
+        }
+    }
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
+fn open(_date: Option<&str>, _flags: &[&str]) -> i32 {
+    eprintln!("gahshomar: no app to open on this system");
     1
 }
 

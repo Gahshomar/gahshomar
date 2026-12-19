@@ -1,0 +1,125 @@
+# The `gahshomar` command on macOS (linux/cli; Linux is checked in linux.yml, Windows inside the
+# Store package in windows.yml): unit tests on a Mac, a universal binary, reading what the Mac app
+# saved in its App Group, the Homebrew formula installed from this commit, and films of it in
+# Terminal for the visual review.
+name: Command line (macOS)
+
+on:
+  push:
+    branches: [master]
+    paths: &paths ['core/**', 'linux/cli/**', 'linux/common/**', 'HomebrewFormula/**', 'qa/caption_video.py', 'Cargo.toml', 'Cargo.lock', '.github/workflows/cli.yml']
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cli-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_PROFILE_RELEASE_LTO: "false"
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+
+jobs:
+  mac:
+    # Mac runners are scarce: draft pull requests wait until they are marked ready.
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: cli-mac
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+      - run: cargo clippy -p gahshomar-linux -p gahshomar-cli --all-targets -- -D warnings
+      - run: cargo test -p gahshomar-linux -p gahshomar-cli
+      - name: Universal binary (Apple silicon and Intel)
+        run: |
+          for t in aarch64-apple-darwin x86_64-apple-darwin; do cargo build --release -p gahshomar-cli --target $t; done
+          mkdir -p dist
+          lipo -create -output dist/gahshomar target/aarch64-apple-darwin/release/gahshomar target/x86_64-apple-darwin/release/gahshomar
+          lipo -info dist/gahshomar
+      - name: Reads what the Mac app saved
+        run: |
+          set -x
+          g=dist/gahshomar
+          export GAHSHOMAR_TODAY=2026-12-18
+          test "$($g --lang en panel)" = "27 Azar 1405"
+          test "$($g --lang fa panel --style numeric)" = "۱۴۰۵/۰۹/۲۷"
+          $g --lang en convert 1405-01-01 | grep -q "March 21, 2026"
+          # Nothing saved yet: no events.
+          if $g --lang en upcoming | grep -q Sara; then exit 1; fi
+          # What the Mac app writes (its App Group's defaults, through cfprefsd as the app does).
+          domain="$HOME/Library/Group Containers/group.org.gahshomar.Gahshomar/Library/Preferences/group.org.gahshomar.Gahshomar"
+          mkdir -p "$(dirname "$domain")"
+          defaults write "$domain" events.v2 -string '[{"id":"demo-sara","title":"Sara’s birthday","cal":"persian","m":9,"d":28,"y":1371,"alarm":1,"note":""},{"id":"demo-baba","title":"Baba Bozorg’s memorial","cal":"persian","m":11,"d":3,"y":1380,"alarm":1,"note":""},{"id":"demo-maman","title":"Maman’s birthday","cal":"persian","m":12,"d":5,"y":1338,"alarm":1,"note":""}]'
+          defaults write "$domain" prefs.v1 -string '{"lang":"fa","calendar":"persian","occasions":true,"week":6,"afghanNames":false}'
+          ls -la "$(dirname "$domain")"
+          out=$($g --lang en upcoming); echo "$out"
+          echo "$out" | grep -q "Sara’s birthday"
+          echo "$out" | grep -q "Baba Bozorg’s memorial"
+          if echo "$out" | grep -q "Maman"; then exit 1; fi
+          # The language saved in the app: Persian.
+          test "$($g panel --style numeric)" = "۱۴۰۵/۰۹/۲۷"
+          $g --lang en export --years 1 | grep -q "SUMMARY:Sara’s birthday"
+      - name: Homebrew formula, installed from this commit
+        run: |
+          brew tap-new --no-git gahshomar/local
+          tap="$(brew --repository)/Library/Taps/gahshomar/homebrew-local"
+          sed "s|head \"https://github.com/Gahshomar/gahshomar.git\", branch: \"master\"|head \"file://$GITHUB_WORKSPACE\", using: :git|" \
+            HomebrewFormula/gahshomar.rb > "$tap/Formula/gahshomar.rb"
+          grep -n head "$tap/Formula/gahshomar.rb"
+          HOMEBREW_NO_INSTALL_FROM_API=1 HOMEBREW_NO_AUTO_UPDATE=1 brew install --HEAD gahshomar/local/gahshomar
+          brew test gahshomar/local/gahshomar
+          GAHSHOMAR_TODAY=2026-12-18 "$(brew --prefix)/bin/gahshomar" --lang en upcoming | grep -q "Sara’s birthday"
+      - name: Film it in Terminal
+        run: |
+          brew list ffmpeg > /dev/null 2>&1 || brew install ffmpeg
+          for lang in en fa; do python3 linux/cli/tests/terminal_demo.py dist/gahshomar $lang "films/cli-mac-$lang.mp4"; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-cli-binary
+          path: dist/gahshomar
+      - uses: actions/upload-artifact@v4
+        if: success() || failure()
+        with:
+          name: mac-cli-raw
+          path: films
+          if-no-files-found: ignore
+
+  # The films with their captions (Persian needs Vazirmatn and raqm, as on Linux).
+  films:
+    needs: mac
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: mac-cli-raw
+          path: raw
+      - name: Tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ffmpeg fonts-vazirmatn libraqm0 tesseract-ocr tesseract-ocr-fas
+          pip install --quiet pyyaml numpy pillow
+      - name: Caption
+        run: |
+          mkdir -p films
+          for f in raw/*.mp4; do
+            n=$(basename "$f" .mp4); lang=${n##*-}
+            python3 qa/caption_video.py "$f" "raw/$n.steps.json" "films/$n.mp4" --lang "$lang"
+          done
+          python3 qa/media.py videos films
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-cli-videos
+          path: films

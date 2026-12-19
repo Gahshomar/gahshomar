@@ -11,6 +11,18 @@ Panels show the Persian date only; the Gregorian date, the month and what is
 coming up are in the tooltip or menu. Everything follows the app's settings
 (language, month names, panel style); `--lang` and `--style` override them.
 
+## macOS and Windows
+
+The same `gahshomar` command (`today`, `month`, `upcoming`, `convert`, `panel`,
+`export`, `open`) runs on macOS and Windows and shows the events saved in the
+Mac or Windows app (it only reads them; `native.rs` in `common/`). The tray icon
+and the D-Bus service are Linux only.
+
+- macOS: `brew tap gahshomar/gahshomar https://github.com/Gahshomar/gahshomar`,
+  then `brew install --HEAD gahshomar` (`HomebrewFormula/gahshomar.rb`).
+- Windows: it comes with the app from the Microsoft Store; type `gahshomar` in
+  any terminal (an App Execution Alias of the package).
+
 ## Tray icon (KDE, Xfce, LXQt, Cinnamon, MATE, Budgie, Waybar, GNOME with AppIndicator)
 
 ```sh

@@ -1,13 +1,15 @@
 # Checks the Windows 11 app (windows/): builds the Rust core for x64 and ARM64 with its C#
 # bindings, runs the logic tests of GahshomarKit, builds the WinUI 3 app as an MSIX, installs it
 # with a throwaway test certificate and drives it with UI tests that take the screenshots and
-# videos for the visual review. Nothing is signed for release or uploaded to the Store here.
+# videos for the visual review. The package also carries the `gahshomar` command (linux/cli):
+# CliTests runs it through its App Execution Alias, and it is filmed in the Windows console.
+# Nothing is signed for release or uploaded to the Store here.
 name: Windows app
 
 on:
   push:
     branches: [master]
-    paths: &paths ['core/**', 'ffi/**', 'windows/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/windows.yml']
+    paths: &paths ['core/**', 'ffi/**', 'windows/**', 'linux/cli/**', 'linux/common/**', 'qa/caption_video.py', 'Cargo.toml', 'Cargo.lock', '.github/workflows/windows.yml']
   pull_request:
     paths: *paths
   workflow_dispatch:
@@ -100,6 +102,12 @@ jobs:
         run: |
           mkdir -p screenshots videos
           dotnet test --project Gahshomar.UITests
+      # After CliTests the app's own folder holds its example events, as a user's would.
+      - name: Film the gahshomar command in the Windows console
+        shell: bash
+        run: |
+          bin="$LOCALAPPDATA/Microsoft/WindowsApps/gahshomar.exe"
+          for lang in en fa; do python linux/cli/tests/terminal_demo.py "$bin" $lang "windows/cli-films/cli-windows-$lang.mp4"; done
       - name: Website tray picture (flyouts beside the widgets)
         shell: bash
         run: |
@@ -126,9 +134,44 @@ jobs:
         with:
           name: website-shots
           path: windows/website-shots/*.png
+      # Raw: the caption band is added on Linux (job cli-films).
+      - uses: actions/upload-artifact@v4
+        if: success() || failure()
+        with:
+          name: windows-cli-raw
+          path: windows/cli-films
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         if: success() || failure()
         with:
           name: windows-msix
           path: windows/AppPackages/**/*.msix
           if-no-files-found: ignore
+
+  # The console films with their captions (Persian needs Vazirmatn and raqm, as on Linux).
+  cli-films:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-cli-raw
+          path: raw
+      - name: Tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ffmpeg fonts-vazirmatn libraqm0 tesseract-ocr tesseract-ocr-fas
+          pip install --quiet pyyaml numpy pillow
+      - name: Caption
+        run: |
+          mkdir -p films
+          for f in raw/*.mp4; do
+            n=$(basename "$f" .mp4); lang=${n##*-}
+            python3 qa/caption_video.py "$f" "raw/$n.steps.json" "films/$n.mp4" --lang "$lang"
+          done
+          python3 qa/media.py videos films
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-cli-videos
+          path: films

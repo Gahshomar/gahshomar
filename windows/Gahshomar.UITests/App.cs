@@ -38,8 +38,11 @@ public sealed class App : IDisposable
     }
 
     /// <param name="video">Name of a screen recording of this run (GAHSHOMAR_VIDEOS), or null.</param>
+    /// <param name="ownData">Keep the data in the app's own folder (LocalState), as for a user, instead of a
+    /// test folder: what the `gahshomar` command reads.</param>
     public App(string lang = "en", string theme = "light", int width = 1240, int height = 760,
-        bool tour = false, bool demo = true, string? pins = null, double textScale = 1, string? extra = null, string? video = null)
+        bool tour = false, bool demo = true, string? pins = null, double textScale = 1, string? extra = null, string? video = null,
+        bool ownData = false)
     {
         Lang = lang;
         // One start-up fault fails every test, each after a long wait: give up after three.
@@ -47,8 +50,8 @@ public sealed class App : IDisposable
         KillAll();
         DataDir = Path.Combine(Path.GetTempPath(), "gahshomar-ui", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(DataDir);
-        var args = new List<string> { "--reset", $"--data=\"{DataDir}\"", $"--today={Today}", $"--lang={lang}",
-            $"--theme={theme}", $"--size={width}x{height}" };
+        var args = new List<string> { "--reset", $"--today={Today}", $"--lang={lang}", $"--theme={theme}", $"--size={width}x{height}" };
+        if (!ownData) args.Insert(1, $"--data=\"{DataDir}\"");
         if (!tour) args.Add("--no-tour");
         if (demo) args.Add("--demo");
         if (pins is not null) args.Add($"--pins={pins}");

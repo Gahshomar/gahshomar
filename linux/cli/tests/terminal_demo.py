@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""Films the `gahshomar` command in a real terminal window, for the visual review.
+
+  python3 linux/cli/tests/terminal_demo.py BIN LANG OUT.mp4
+
+Opens the system's own terminal (Terminal on macOS, the Windows console on Windows), runs a few
+commands in it one after another while ffmpeg records the screen, and writes the recording
+(OUT.mp4) and its captions, one per command in LANG (fa or en), as OUT.steps.json. The caption
+band is added on Linux (qa/caption_video.py, which needs Vazirmatn and raqm). The date is pinned to
+Thursday 27 Azar 1405 (18 December 2026) with GAHSHOMAR_TODAY, as in the other apps' films.
+"""
+import json
+import os
+import platform
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+TODAY = '2026-12-18'
+# (command after `gahshomar`, caption in English, caption in Persian)
+STEPS = [
+    ('today', "Today's date in both calendars", 'تاریخ امروز به شمسی و میلادی'),
+    ('month', 'This month in the Persian calendar, today marked', 'این ماه در گاه‌شمار شمسی، امروز نشان‌دار'),
+    ('upcoming', 'Your yearly events and occasions in the next 60 days', 'رویدادهای سالانه و مناسبت‌های ۶۰ روز آینده'),
+    ('convert 1405-01-01', 'A Persian date in the Gregorian calendar', 'تبدیل تاریخ شمسی به میلادی'),
+    ('panel --style numeric', 'The date for a menu bar or status line', 'تاریخ برای نوار منو یا خط وضعیت'),
+]
+PAUSE = 4.0
+
+
+def main():
+    binary, lang, out = os.path.abspath(sys.argv[1]), sys.argv[2], os.path.abspath(sys.argv[3])
+    work = tempfile.mkdtemp(prefix='gahshomar-term-')
+    stamps = os.path.join(work, 'stamps.txt')
+    done = os.path.join(work, 'done')
+    raw = os.path.join(work, 'raw.mp4')
+    system = platform.system()
+
+    if system == 'Windows':
+        script = os.path.join(work, 'demo.cmd')
+        lines = ['@echo off', 'chcp 65001 > nul', 'mode con: cols=96 lines=34', f'set GAHSHOMAR_TODAY={TODAY}', 'cls',
+                 'ping -n 3 127.0.0.1 > nul']
+        for cmd, _, _ in STEPS:
+            lines += [f'echo %TIME%>> "{stamps}"', f'echo ^> gahshomar --lang {lang} {cmd}',
+                      f'"{binary}" --lang {lang} {cmd}', 'echo.', f'ping -n {int(PAUSE) + 1} 127.0.0.1 > nul']
+        lines += [f'echo done> "{done}"', 'ping -n 3 127.0.0.1 > nul']
+        with open(script, 'w', encoding='utf-8') as f:
+            f.write('\r\n'.join(lines) + '\r\n')
+        grab = ['-f', 'gdigrab', '-framerate', '10', '-i', 'desktop']
+        start_terminal = lambda: subprocess.Popen(['conhost.exe', 'cmd.exe', '/c', script])
+    elif system == 'Darwin':
+        script = os.path.join(work, 'demo.command')
+        lines = ['#!/bin/bash', f'export GAHSHOMAR_TODAY={TODAY}', 'clear', 'sleep 2']
+        for cmd, _, _ in STEPS:
+            lines += [f'python3 -c "import time; print(time.time())" >> "{stamps}"',
+                      f'printf "\\033[1m$ gahshomar --lang {lang} {cmd}\\033[0m\\n"',
+                      f'"{binary}" --lang {lang} {cmd}', 'echo', f'sleep {PAUSE}']
+        lines += [f'touch "{done}"', 'sleep 2', 'exit']
+        with open(script, 'w', encoding='utf-8') as f:
+            f.write('\n'.join(lines) + '\n')
+        os.chmod(script, 0o755)
+        screen = subprocess.run(['ffmpeg', '-f', 'avfoundation', '-list_devices', 'true', '-i', ''],
+                                capture_output=True, text=True).stderr
+        idx = next((l.split('[')[2].split(']')[0] for l in screen.splitlines() if 'Capture screen 0' in l), '1')
+        grab = ['-f', 'avfoundation', '-framerate', '10', '-capture_cursor', '0', '-i', f'{idx}:none']
+        start_terminal = lambda: subprocess.Popen(['open', '-a', 'Terminal', script])
+    else:
+        raise SystemExit('terminal films are made on macOS and Windows (Linux: linux/tests)')
+
+    rec = subprocess.Popen(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', *grab,
+                            '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:v', 'libx264', '-preset', 'veryfast',
+                            '-pix_fmt', 'yuv420p', '-crf', '28', raw], stdin=subprocess.PIPE)
+    time.sleep(2)
+    t0 = time.time()
+    start_terminal()
+    deadline = time.time() + 120
+    while not os.path.exists(done) and time.time() < deadline:
+        time.sleep(0.5)
+    time.sleep(1.5)
+    rec.stdin.write(b'q')
+    rec.stdin.flush()
+    rec.wait(30)
+    if not os.path.exists(done):
+        raise SystemExit('the terminal did not finish the commands')
+
+    with open(stamps, encoding='utf-8') as f:
+        marks = [l.strip() for l in f if l.strip()]
+    if system == 'Windows':
+        # %TIME% is the local clock (H:MM:SS.cc); make it seconds since the recording started.
+        def secs(s):
+            h, m, rest = s.replace(',', '.').split(':')
+            return int(h) * 3600 + int(m) * 60 + float(rest)
+        lt = time.localtime(t0)
+        base = lt.tm_hour * 3600 + lt.tm_min * 60 + lt.tm_sec + (t0 % 1)
+        times = [secs(m) - base for m in marks]
+    else:
+        times = [float(m) - t0 for m in marks]
+    # The recording started 2 s before t0.
+    steps = [{'t': max(0.0, t + 2.0), 'text': (fa if lang == 'fa' else en)} for t, (_, en, fa) in zip(times, STEPS)]
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    shutil.copy(raw, out)
+    with open(out[:-4] + '.steps.json', 'w', encoding='utf-8') as f:
+        json.dump(steps, f, ensure_ascii=False)
+    print(f'{out}: {len(steps)} commands')
+
+
+if __name__ == '__main__':
+    main()

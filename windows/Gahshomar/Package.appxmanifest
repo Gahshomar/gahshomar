@@ -6,9 +6,10 @@
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
   xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
   xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+  xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
   xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-  IgnorableNamespaces="uap uap3 uap5 com rescap">
+  IgnorableNamespaces="uap uap3 uap5 desktop4 com rescap">
 
   <Identity Name="Gahshomar" Publisher="CN=Gahshomar" Version="6.0.0.0" />
 
@@ -38,12 +39,6 @@
         <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
       </uap:VisualElements>
       <Extensions>
-        <!-- "gahshomar" in a terminal or Run starts the app (and lets tests pass options). -->
-        <uap5:Extension Category="windows.appExecutionAlias">
-          <uap5:AppExecutionAlias>
-            <uap5:ExecutionAlias Alias="gahshomar.exe" />
-          </uap5:AppExecutionAlias>
-        </uap5:Extension>
         <!-- Start with Windows (off until the user turns it on in Settings): keeps the date in the
              notification area. -->
         <uap5:Extension Category="windows.startupTask">
@@ -96,6 +91,24 @@
             </uap3:Properties>
           </uap3:AppExtension>
         </uap3:Extension>
+      </Extensions>
+    </Application>
+    <!-- The `gahshomar` command for terminals (today, month, upcoming, convert, export, open):
+         the Rust command line, reading the events this app saved. No Start menu entry. -->
+    <Application Id="Cli" Executable="gahshomar-cli.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="Gahshomar command line"
+        Description="Persian dates and your yearly events in a terminal"
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png"
+        AppListEntry="none" />
+      <Extensions>
+        <uap5:Extension Category="windows.appExecutionAlias" Executable="gahshomar-cli.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap5:AppExecutionAlias desktop4:Subsystem="console">
+            <uap5:ExecutionAlias Alias="gahshomar.exe" />
+          </uap5:AppExecutionAlias>
+        </uap5:Extension>
       </Extensions>
     </Application>
   </Applications>
