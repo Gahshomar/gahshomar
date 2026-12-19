@@ -63,13 +63,13 @@ struct PinnedTable: View {
 
     private func header(_ t: Strings, _ f: Fmt, wide: Bool, first: CalendarKind, second: CalendarKind) -> some View {
         HStack(spacing: 10) {
-            Color.clear.frame(width: 14)
+            Color.clear.frame(width: 14, height: 1)
             if wide { Text(t.weekdayColumn).frame(width: 84, alignment: .leading) }
             Text(f.calName(first)).frame(maxWidth: .infinity, alignment: .leading)
             Text(f.calName(second)).frame(maxWidth: .infinity, alignment: .leading)
             if wide { Text(t.events).frame(maxWidth: .infinity, alignment: .leading) }
             Text(t.fromPrevious).lineLimit(1).frame(width: 96, alignment: .leading)
-            Color.clear.frame(width: 18)
+            Color.clear.frame(width: 18, height: 1)
         }
         .font(.caption.weight(.semibold))
         .foregroundStyle(.secondary)

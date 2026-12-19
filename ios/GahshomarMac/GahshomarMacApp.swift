@@ -23,6 +23,10 @@ struct GahshomarMacApp: App {
         }
         let store = DefaultsStore(Shared.defaults)
         let languages = Locale.preferredLanguages
+        if (Self.savedLanguage(store) ?? AppLang.detect(languages).lang) == .fa {
+            // Persian lays the whole window out right to left, the window buttons and toolbar too.
+            UserDefaults.standard.register(defaults: ["NSForceRightToLeftWritingDirection": true, "AppleTextDirection": true])
+        }
         if args.demo { Demo.seed(store, lang: AppLang.detect(languages).lang) }
         let clock: () -> String = args.today.map { d in { d } } ?? AppModel.localToday
         let m = AppModel(store: store, languages: languages, clock: clock)
@@ -30,6 +34,13 @@ struct GahshomarMacApp: App {
         _model = State(initialValue: m)
         try? Tips.configure([.displayFrequency(.immediate)])
         AppDelegate.model = m
+    }
+
+    /// The language chosen in Settings, if any (read before the model exists).
+    private static func savedLanguage(_ store: AppStore) -> AppLang? {
+        guard let s = store.string(forKey: AppModel.Keys.prefs), let d = s.data(using: .utf8),
+              let p = try? JSONDecoder().decode(Prefs.self, from: d) else { return nil }
+        return p.lang
     }
 
     var body: some Scene {
@@ -177,9 +188,10 @@ struct WindowConfigurator: NSViewRepresentable {
             w.minSize = NSSize(width: Layout.minWindowWidth, height: 560)
             w.setFrameAutosaveName("main")
             if let size {
+                // Exactly this size, even past a small screen's edge (CI's display is small); a
+                // window set in code is not pulled back onto the screen.
                 let screen = w.screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1920, height: 1080)
-                let s = NSSize(width: min(size.width, screen.width), height: min(size.height, screen.height))
-                w.setFrame(NSRect(x: screen.minX, y: screen.maxY - s.height, width: s.width, height: s.height), display: true)
+                w.setFrame(NSRect(x: screen.minX, y: screen.maxY - size.height, width: size.width, height: size.height), display: true)
             }
         }
         return v

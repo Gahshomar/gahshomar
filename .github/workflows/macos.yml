@@ -54,8 +54,8 @@ jobs:
           xcodebuild -version
           xcodebuild build-for-testing -project ios/GahshomarMac.xcodeproj -scheme GahshomarMac \
             -destination "platform=macOS" -derivedDataPath ios/DerivedData -quiet
-      - name: Screen
-        run: system_profiler SPDisplaysDataType | grep -E "Resolution|Display Type" || true
+      - name: Screen (as large as the runner allows)
+        run: ios/scripts/mac-display.sh
       - name: UI tests and screenshots
         if: matrix.suite == 'ui'
         env:
@@ -76,9 +76,11 @@ jobs:
           xcodebuild test-without-building -project ios/GahshomarMac.xcodeproj -scheme GahshomarMac \
             -destination "platform=macOS" -derivedDataPath ios/DerivedData \
             -only-testing:GahshomarMacUITests/MacUITests/testLayouts -resultBundlePath ios/MacLayout.xcresult
-      - name: Layout problems found
-        if: matrix.suite == 'layout' && failure()
-        run: cat ios/screenshots/mac-layout/problems.txt || true
+      - name: Screenshots from the test results
+        if: always()
+        run: |
+          ios/scripts/xcresult-shots.py ios/MacResults.xcresult ios/screenshots/mac
+          ios/scripts/xcresult-shots.py ios/MacLayout.xcresult ios/screenshots/mac-layout
       - name: Website pictures
         if: matrix.suite == 'ui' && github.ref == 'refs/heads/master'
         run: |
