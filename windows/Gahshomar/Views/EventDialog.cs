@@ -132,7 +132,19 @@ public static class EventDialog
             then.Text = occ.Count > 1 ? $"{t.Then}: " + string.Join(f.Sep, occ.Skip(1).Select(o => f.Weekday(o.Date, true) + " " + f.Long(o.Date, CalendarKind.Gregorian))) : "";
         }
         title.TextChanged += (_, _) => { touched = true; Update(); };
-        year.TextChanged += (_, _) => Update();
+        year.TextChanged += (_, _) =>
+        {
+            // Digits typed on a Latin keyboard show in the interface's digits (Persian ۱۳۹۸).
+            var shown = f.Digits(year.Text);
+            if (shown != year.Text)
+            {
+                var at = year.SelectionStart;
+                year.Text = shown;
+                year.SelectionStart = Math.Min(at, shown.Length);
+                return; // the change above raises TextChanged again
+            }
+            Update();
+        };
         day.SelectionChanged += (_, _) => Update();
         month.SelectionChanged += (_, _) => Update();
         Update();

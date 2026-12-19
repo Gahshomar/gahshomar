@@ -39,7 +39,7 @@ public static class DateIcon
             gr.ResetClip();
         }
         gr.DrawPath(pen, path);
-        var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap };
+        var sf = Centered();
         if (month)
         {
             using var mf = Fit(gr, g.Month, rect.Width * 0.9f, strip * 0.78f, FontStyle.Bold);
@@ -50,6 +50,42 @@ public static class DateIcon
         using var df = Fit(gr, g.Day, body.Width * 0.92f, body.Height * 0.92f, FontStyle.Bold);
         using var db = new SolidBrush(fg);
         gr.DrawString(g.Day, df, db, new RectangleF(body.X, body.Y + size * 0.02f, body.Width, body.Height), sf);
+        return bmp;
+    }
+
+    /// <summary>Centred text measured the way Fit measures it (typographic, no padding): with the
+    /// default format a fitted "27" lost a digit to trimming at 16 px.</summary>
+    static StringFormat Centered()
+    {
+        var sf = (StringFormat)StringFormat.GenericTypographic.Clone();
+        sf.Alignment = StringAlignment.Center;
+        sf.LineAlignment = StringAlignment.Center;
+        sf.FormatFlags |= StringFormatFlags.NoWrap | StringFormatFlags.NoClip;
+        sf.Trimming = StringTrimming.None;
+        return sf;
+    }
+
+    /// <summary>The taskbar button's overlay: today's Persian day in white on a dark rounded
+    /// square, which reads on top of the app's icon in light and dark taskbars alike.</summary>
+    public static Bitmap Badge(DayGlyph g, int size)
+    {
+        var bmp = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+        using var gr = Graphics.FromImage(bmp);
+        gr.SmoothingMode = SmoothingMode.AntiAlias;
+        gr.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+        gr.Clear(Color.Transparent);
+        var rect = new RectangleF(0, 0, size, size);
+        using (var path = Rounded(new RectangleF(0.5f, 0.5f, size - 1, size - 1), size * 0.28f))
+        using (var fill = new SolidBrush(Color.FromArgb(255, 32, 32, 32)))
+        using (var edge = new Pen(Color.FromArgb(255, 250, 250, 250), Math.Max(1f, size / 16f)))
+        {
+            gr.FillPath(fill, path);
+            gr.DrawPath(edge, path);
+        }
+        using var f = Fit(gr, g.Day, size * 0.86f, size * 0.8f, FontStyle.Bold);
+        using var b = new SolidBrush(Color.White);
+        using var sf = Centered();
+        gr.DrawString(g.Day, f, b, new RectangleF(0, size * 0.04f, size, size), sf);
         return bmp;
     }
 

@@ -44,7 +44,6 @@ public sealed partial class CalendarPage : UserControl
     void Host_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         Layout(e.NewSize.Width);
-        ArrangeControls(e.NewSize.Width);
         // The big date gets smaller on narrow windows so a whole date fits on one line.
         DayTitle.FontSize = e.NewSize.Width < 520 ? 22 : 28;
     }
@@ -58,6 +57,8 @@ public sealed partial class CalendarPage : UserControl
         Parts.Children.Clear();
         LeftStack.Children.Clear();
         SingleStack.Children.Clear();
+        SingleTop.Child = null;
+        CalendarPart.Children.Remove(Controls);
         Panes.Children.Remove(DayPart);
         Panes.Children.Remove(PinnedPart);
 
@@ -67,6 +68,8 @@ public sealed partial class CalendarPage : UserControl
         switch (mode)
         {
             case Mode.One:
+                // The quick controls stay visible while the rest scrolls (a date converter).
+                SingleTop.Child = Controls;
                 SingleStack.Children.Add(CalendarPart);
                 SingleStack.Children.Add(DayPart);
                 SingleStack.Children.Add(PinnedPart);
@@ -105,23 +108,51 @@ public sealed partial class CalendarPage : UserControl
                 Pinned.Scrolls = true;
                 break;
         }
-        ArrangeControls(width);
+        if (mode != Mode.One) CalendarPart.Children.Insert(0, Controls);
+        ArrangeControls();
         Month.RowHeight = mode == Mode.Three ? 52 : 44;
         Pinned.Layout(mode == Mode.Three);
         FitButtons();
     }
 
-    /// <summary>Quick controls: one row when there is room (Persian | Gregorian, month, year, ‹ ›,
-    /// Today); two rows in the narrow calendar column of three panes and on narrow windows.</summary>
-    /// <summary>The month controls go under the calendar switch in three panes and on narrow
-    /// single-pane windows; checked on every resize, not only when the pane count changes.</summary>
-    void ArrangeControls(double width)
+    /// <summary>Quick controls: one row when they fit (Persian | Gregorian, month, year, ‹ ›,
+    /// Today), else the month controls go to a second row; always two rows in the narrow calendar
+    /// column of three panes. Measured on every resize, in the controls' own width.</summary>
+    void ArrangeControls()
     {
-        var twoRows = Current == Mode.Three || (Current == Mode.One && width < 640);
+        var avail = Controls.ActualWidth;
+        if (avail <= 0) return;
+        var inf = new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity);
+        CalSwitch.Measure(inf); MonthControls.Measure(inf); TodayButton.Measure(inf);
+        var need = CalSwitch.DesiredSize.Width + MonthControls.DesiredSize.Width + TodayButton.DesiredSize.Width + 3 * Controls.ColumnSpacing;
+        var twoRows = Current == Mode.Three || need > avail;
+        if (Grid.GetRow(MonthControls) == (twoRows ? 1 : 0)) return;
         Grid.SetRow(MonthControls, twoRows ? 1 : 0);
         Grid.SetColumn(MonthControls, twoRows ? 0 : 1);
         Grid.SetColumnSpan(MonthControls, twoRows ? 4 : 1);
     }
+
+    void Controls_SizeChanged(object sender, SizeChangedEventArgs e) => ArrangeControls();
+
+    /// <summary>"Clear all" keeps only its icon (name and tooltip stay) when the pinned dates'
+    /// title would not leave room for its words.</summary>
+    void FitClearAll()
+    {
+        var avail = PinnedHeader.ActualWidth;
+        if (avail <= 0) return;
+        var inf = new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity);
+        ClearAllText.Visibility = Visibility.Visible;
+        double need = 4 * PinnedHeader.ColumnSpacing;
+        foreach (var c in PinnedHeader.Children.OfType<FrameworkElement>())
+        {
+            if (c.Visibility != Visibility.Visible) continue;
+            c.Measure(inf);
+            need += c.DesiredSize.Width;
+        }
+        ClearAllText.Visibility = need > avail ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    void PinnedHeader_SizeChanged(object sender, SizeChangedEventArgs e) => FitClearAll();
 
     void FitButtons()
     {
@@ -215,7 +246,11 @@ public sealed partial class CalendarPage : UserControl
             NewText.Text = t.NewEvent;
             ExportText.Text = t.AddToCalendar;
             ExportButton.IsEnabled = M.Events.Length > 0;
+            AutomationProperties.SetName(ClearAllButton, t.ClearAll);
+            ToolTipService.SetToolTip(ClearAllButton, t.ClearAll);
             FitButtons();
+            ArrangeControls();
+            FitClearAll();
         }
         finally { refreshing = false; }
     }

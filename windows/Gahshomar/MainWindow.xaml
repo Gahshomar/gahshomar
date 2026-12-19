@@ -44,6 +44,19 @@
                 <views:SettingsPage x:Name="SettingsView" Visibility="Collapsed" />
             </Grid>
         </NavigationView>
+        <!-- The tour's spotlight: the page dimmed except the control the step names, ringed in
+             the accent colour. Placed by MainWindow.PlaceSpotlight(). -->
+        <Canvas x:Name="SpotlightLayer" Grid.RowSpan="2" IsHitTestVisible="False" Visibility="Collapsed">
+            <Path x:Name="SpotlightDim" Fill="#59000000">
+                <Path.Data>
+                    <GeometryGroup FillRule="EvenOdd">
+                        <RectangleGeometry x:Name="DimAll" />
+                        <RectangleGeometry x:Name="DimHole" />
+                    </GeometryGroup>
+                </Path.Data>
+            </Path>
+            <Border x:Name="SpotlightRing" BorderThickness="2" CornerRadius="6" BorderBrush="{ThemeResource AccentFillColorDefaultBrush}" />
+        </Canvas>
         <TeachingTip
             x:Name="Tour"
             Grid.Row="1"
@@ -51,7 +64,7 @@
             ActionButtonClick="Tour_Next"
             CloseButtonClick="Tour_Skip"
             PreferredPlacement="Auto"
-            ShouldConstrainToRootBounds="False"
+            ShouldConstrainToRootBounds="True"
             IsLightDismissEnabled="False">
             <TextBlock x:Name="TourCount" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AutomationId="TourCount" />
         </TeachingTip>

@@ -33,12 +33,25 @@ public class LayoutSweep
         var name = $"sweep/{width}-{lang}-{scale:0.0}";
         Directory.CreateDirectory(Path.Combine(App.Shots, "sweep"));
         var problems = Check(app);
+        // The picture shows the top of the page: the quick controls must be there at every width.
+        app.Shot(name);
+        var win = app.Window.BoundingRectangle;
+        foreach (var id in new[] { "PersianItem", "GregorianItem", "MonthButton", "YearBox", "PrevMonth", "NextMonth", "TodayButton" })
+        {
+            var e = app.TryFind(id);
+            if (e is null || e.IsOffscreen || !win.Contains(e.BoundingRectangle))
+                problems.Add($"quick control {id} is not visible");
+        }
+        // Large text really is large: the Today button grows with the text size.
+        var todayHeight = app.Rect("TodayButton").Height;
+        if (scale > 1 && todayHeight < 36) problems.Add($"text size {scale} not applied (Today button {todayHeight} px high)");
+        var scrolled = false;
         foreach (var d in ScreenTests.Pins.Split(','))
         {
             var row = app.TryFind("pin-" + d);
             if (row is null) continue;
             // Narrow windows: the table is further down the page.
-            if (row.IsOffscreen && row.Patterns.ScrollItem.IsSupported) { row.Patterns.ScrollItem.Pattern.ScrollIntoView(); App.Settle(); }
+            if (row.IsOffscreen && row.Patterns.ScrollItem.IsSupported) { row.Patterns.ScrollItem.Pattern.ScrollIntoView(); App.Settle(); scrolled = true; }
             var text = string.Join(" ", row.FindAllDescendants().Select(e => e.N()));
             // Both calendars' years: the Gregorian one and the Persian one (621 or 622 less).
             var g = int.Parse(d[..4]);
@@ -46,7 +59,8 @@ public class LayoutSweep
             if (!text.Contains(Y(g)) || !(text.Contains(Y(g - 621)) || text.Contains(Y(g - 622))))
                 problems.Add($"pinned row {d} misses a calendar: {text}");
         }
-        app.Shot(name);
+        // Narrow windows: also a picture of the pinned dates, scrolled into view.
+        if (scrolled) app.Shot(name + "-pinned");
         if (problems.Count > 0)
             File.AppendAllLines(Path.Combine(App.Shots, "sweep", "problems.txt"), problems.Select(p => $"{name}: {p}"));
         Assert.Empty(problems);
@@ -63,6 +77,30 @@ public class LayoutSweep
         {
             if (r.Left < win.Left - 1 || r.Right > win.Right + 1)
                 problems.Add($"{label} {r} is cut off by the window {win}");
+        }
+        // Nothing under a pane divider (a Today button cut to "Too" by it once).
+        foreach (var id in new[] { "Split0", "Split1" })
+        {
+            var split = app.TryFind(id);
+            if (split is null || split.IsOffscreen) continue;
+            var sr = split.BoundingRectangle;
+            foreach (var (e, r, label) in leaves)
+            {
+                var x = Rectangle.Intersect(sr, r);
+                if (x.Width > 2 && x.Height > 2) problems.Add($"{label} {r} is under the divider {id} {sr}");
+            }
+        }
+        // A button's own words fit inside it.
+        foreach (var button in app.Window.FindAllDescendants(cf => cf.ByControlType(ControlType.Button)))
+        {
+            if (button.IsOffscreen) continue;
+            var br = button.BoundingRectangle;
+            foreach (var text in button.FindAllDescendants(cf => cf.ByControlType(ControlType.Text)))
+            {
+                var tr = text.BoundingRectangle;
+                if (tr.Width > 0 && (tr.Left < br.Left - 1 || tr.Right > br.Right + 1))
+                    problems.Add($"the words of button {button.N()} {br} are cut: {text.N()} {tr}");
+            }
         }
         for (var i = 0; i < leaves.Count; i++)
             for (var j = i + 1; j < leaves.Count; j++)

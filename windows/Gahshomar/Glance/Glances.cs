@@ -109,7 +109,7 @@ public static class Glances
         {
             taskbar ??= (ITaskbarList3)new TaskbarList();
             taskbar.HrInit();
-            using var b = DateIcon.Draw(glyph, DateIcon.TraySize(), light, withMonth: false);
+            using var b = DateIcon.Badge(glyph, DateIcon.TraySize());
             var h = b.GetHicon();
             taskbar.SetOverlayIcon(hwnd, h, host.Glance().PersianDate(m.Today));
             if (overlay != IntPtr.Zero) DestroyIcon(overlay);

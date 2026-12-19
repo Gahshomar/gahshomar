@@ -52,9 +52,9 @@ public sealed class App : IDisposable
         if (!tour) args.Add("--no-tour");
         if (demo) args.Add("--demo");
         if (pins is not null) args.Add($"--pins={pins}");
-        if (textScale != 1) args.Add(FormattableString.Invariant($"--text-scale={textScale}"));
+        // Large text as a user sets it (Settings, Accessibility, Text size): apps read it at start.
+        TextScale(textScale);
         if (extra is not null) args.Add(extra);
-        if (video is not null) recorder = new Recorder(Path.Combine(Videos, video + ".mp4"));
         Process = Application.LaunchStoreApp(Aumid, string.Join(' ', args));
         try
         {
@@ -67,6 +67,12 @@ public sealed class App : IDisposable
                 if (Window.Patterns.Transform.IsSupported) Window.Patterns.Transform.Pattern.Move(0, 0);
                 Window.SetForeground();
                 Find("TodayButton", 20);
+            }
+            // The video shows the app's window only, from when it is drawn.
+            if (video is not null)
+            {
+                Settle(800);
+                recorder = new Recorder(Path.Combine(Videos, video + ".mp4"), Window.BoundingRectangle);
             }
         }
         catch (Exception)
@@ -211,12 +217,26 @@ public sealed class App : IDisposable
         _ => Find(id).BoundingRectangle,
     };
 
+    /// <summary>Names the step that starts now, for the video's caption band (in the app's
+    /// language, from the start of the recording).</summary>
+    public void Step(string en, string fa) => recorder?.Step(Lang == "fa" ? fa : en);
+
+    /// <summary>Windows' text size (100 = default), which WinUI applies to every text.</summary>
+    static void TextScale(double scale)
+    {
+        using var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Accessibility");
+        if (scale == 1) k.DeleteValue("TextScaleFactor", throwOnMissingValue: false);
+        else k.SetValue("TextScaleFactor", (int)Math.Round(scale * 100), Microsoft.Win32.RegistryValueKind.DWord);
+    }
+
     public void Dispose()
     {
+        // The video ends on the app, before it is closed.
+        recorder?.Dispose();
+        TextScale(1);
         try { Process.Kill(); } catch (Exception) { }
         Process.Dispose();
         Automation.Dispose();
-        recorder?.Dispose();
         try { Directory.Delete(DataDir, true); } catch (Exception) { }
     }
 }
@@ -225,24 +245,38 @@ public sealed class App : IDisposable
 public sealed class Recorder : IDisposable
 {
     readonly Process? ffmpeg;
+    readonly string path;
+    readonly Stopwatch clock = new();
+    readonly List<(double T, string Text)> steps = [];
 
-    public Recorder(string path)
+    /// <param name="area">The part of the screen to record (the app's window).</param>
+    public Recorder(string path, Rectangle area)
     {
+        this.path = path;
         if (Environment.GetEnvironmentVariable("GAHSHOMAR_VIDEOS") is null) return;
+        // x264 wants even sizes.
+        var w = area.Width & ~1; var h = area.Height & ~1;
         ffmpeg = System.Diagnostics.Process.Start(new ProcessStartInfo("ffmpeg",
-            $"-hide_banner -loglevel error -y -f gdigrab -framerate 15 -draw_mouse 1 -i desktop -c:v libx264 -preset veryfast -pix_fmt yuv420p -crf 28 \"{path}\"")
+            $"-hide_banner -loglevel error -y -f gdigrab -framerate 15 -draw_mouse 1 -offset_x {area.Left} -offset_y {area.Top} -video_size {w}x{h} -i desktop -c:v libx264 -preset veryfast -pix_fmt yuv420p -crf 26 \"{path}\"")
         {
             RedirectStandardInput = true,
             UseShellExecute = false,
             CreateNoWindow = true,
         });
-        Thread.Sleep(800);
+        clock.Start();
+        Thread.Sleep(600);
+    }
+
+    public void Step(string text)
+    {
+        if (ffmpeg is null) return;
+        steps.Add((clock.Elapsed.TotalSeconds, text));
     }
 
     public void Dispose()
     {
         if (ffmpeg is null) return;
-        Thread.Sleep(600);
+        Thread.Sleep(900);
         try
         {
             ffmpeg.StandardInput.Write('q');
@@ -251,6 +285,13 @@ public sealed class Recorder : IDisposable
         }
         catch (Exception) { }
         ffmpeg.Dispose();
+        // The captions (qa/caption_video.py): each step from its time until the next.
+        var json = new System.Text.Json.Nodes.JsonArray(steps.Select(s => (System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject
+        {
+            ["t"] = Math.Round(s.T, 2),
+            ["text"] = s.Text,
+        }).ToArray());
+        File.WriteAllText(Path.ChangeExtension(path, ".steps.json"), json.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
     }
 }
 

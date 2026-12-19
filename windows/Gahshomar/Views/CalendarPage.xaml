@@ -27,16 +27,23 @@
             <toolkit:GridSplitter x:Name="Split0" Grid.Column="1" ResizeBehavior="PreviousAndNext" ResizeDirection="Columns" AutomationProperties.AutomationId="Split0" ManipulationCompleted="Splitter_Done" />
             <toolkit:GridSplitter x:Name="Split1" Grid.Column="3" ResizeBehavior="PreviousAndNext" ResizeDirection="Columns" AutomationProperties.AutomationId="Split1" Visibility="Collapsed" ManipulationCompleted="Splitter_Done" />
         </Grid>
-        <!-- One column (narrow windows): everything scrolls. -->
-        <ScrollViewer x:Name="Single" Visibility="Collapsed" Padding="16,8,16,20" AutomationProperties.AutomationId="SingleScroll">
-            <StackPanel x:Name="SingleStack" Spacing="16" />
-        </ScrollViewer>
+        <!-- One column (narrow windows): the quick controls stay on top, the rest scrolls. -->
+        <Grid x:Name="Single" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Border x:Name="SingleTop" Padding="16,8,16,8" />
+            <ScrollViewer Grid.Row="1" Padding="16,4,16,20" AutomationProperties.AutomationId="SingleScroll">
+                <StackPanel x:Name="SingleStack" Spacing="16" />
+            </ScrollViewer>
+        </Grid>
 
         <!-- The parts. Layout() moves them between the containers above. -->
         <Grid x:Name="Parts" Visibility="Collapsed">
             <!-- 1. quick controls + month grid -->
             <StackPanel x:Name="CalendarPart" Spacing="12" AutomationProperties.AutomationId="CalendarPart">
-                <Grid x:Name="Controls" ColumnSpacing="8" RowSpacing="8">
+                <Grid x:Name="Controls" ColumnSpacing="8" RowSpacing="8" SizeChanged="Controls_SizeChanged">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
@@ -92,7 +99,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <Grid ColumnSpacing="8">
+                <Grid x:Name="PinnedHeader" ColumnSpacing="8" SizeChanged="PinnedHeader_SizeChanged">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
