@@ -12,4 +12,5 @@
     <string name="widget_coming_desc">Today’s Persian date and your next events</string>
     <string name="widget_month">Month</string>
     <string name="widget_month_desc">The month in the Persian or Gregorian calendar, and what is coming</string>
+    <string name="assistant_description">Convert dates between the Persian and Gregorian calendars and keep yearly events on Persian dates</string>
 </resources>

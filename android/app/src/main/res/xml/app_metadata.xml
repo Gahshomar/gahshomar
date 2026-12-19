@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What assistants are told about Gahshomar's app functions (AppFunctions, Android 16+). -->
+<AppFunctionAppMetadata xmlns:appfn="http://schemas.android.com/apk/res-auto"
+    appfn:displayDescription="@string/assistant_description"
+    appfn:instructions="Gahshomar is a Persian (Solar Hijri, shamsi) and Gregorian calendar. Use convertDate for any question that converts a date between the two calendars, today for today's date in both, nextOccurrence and comingUp for the user's yearly events (birthdays, anniversaries, memorials kept on Persian dates) and Persian cultural occasions such as Nowruz and Yalda, and addYearlyEvent only when the user asks to add an event." />

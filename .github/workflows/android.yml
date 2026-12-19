@@ -102,7 +102,12 @@ jobs:
         run: ./gradlew --console=plain -PrustAbis=x86_64 :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease :wear:assembleRelease
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          # AppFunctions came in Android 16, but its `cmd app_function` shell (used below to
+          # list and run the assistant functions) is missing from the API 36 image.
+          # The runner action installs platforms;android-<api-level>, which exists for 36 only,
+          # so the API 37 image is named on its own.
+          api-level: 36
+          system-image-api-level: '37.0'
           arch: x86_64
           target: google_apis
           disable-animations: true
@@ -118,6 +123,13 @@ jobs:
             adb logcat -d > ../logcat.txt || true
             if grep -q "FATAL EXCEPTION" ../logcat.txt; then grep -A30 "FATAL EXCEPTION" ../logcat.txt; exit 1; fi
             adb shell pidof org.gahshomar.gahshomar
+            # Assistant hooks (AppFunctions): indexed, and a conversion answers correctly.
+            sleep 5
+            adb shell cmd app_function list-app-functions --package org.gahshomar.gahshomar > ../appfunctions.txt || true
+            cat ../appfunctions.txt | head -40
+            grep -q "AssistantService#convertDate" ../appfunctions.txt
+            adb shell "cmd app_function execute-app-function --package org.gahshomar.gahshomar --function 'org.gahshomar.app.assistant.AssistantService#convertDate' --parameters '{\"year\": 1405, \"month\": 1, \"day\": 1, \"calendar\": \"persian\"}'" | tee ../appfunction-run.txt
+            grep -q "2026-03-21" ../appfunction-run.txt
             # The minified watch app on the same emulator: it must start without crashing too.
             adb uninstall org.gahshomar.gahshomar
             adb install wear/build/outputs/apk/release/wear-release.apk
@@ -135,6 +147,7 @@ jobs:
           path: |
             emulator-*.png
             logcat*.txt
+            appfunction*.txt
             android/app/build/reports/androidTests/
 
   # Every Android change on master (and every android-v* tag) becomes a GitHub pre-release

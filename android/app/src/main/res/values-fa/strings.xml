@@ -10,4 +10,5 @@
     <string name="widget_coming_desc">تاریخ شمسی امروز و رویدادهای پیش رو</string>
     <string name="widget_month">ماه</string>
     <string name="widget_month_desc">ماه به تقویم شمسی یا میلادی، و آنچه در پیش است</string>
+    <string name="assistant_description">تبدیل تاریخ میان تقویم شمسی و میلادی و نگه‌داشتن رویدادهای سالانه بر پایهٔ تاریخ شمسی</string>
 </resources>
