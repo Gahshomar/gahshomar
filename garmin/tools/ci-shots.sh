@@ -29,12 +29,19 @@ shot() {
   import -window "$(win)" "$outdir/$1.png"
 }
 press() {
-  # A click on the plain background gives the simulator keyboard focus (no window manager here).
-  local w
+  # Presses a watch button by clicking it on the simulator's watch image
+  # (key presses do not reach the simulator without a window manager).
+  local w how x y arg
   w=$(win)
-  [ "$w" = root ] || xdotool mousemove --window "$w" 6 60 click 1
-  sleep 0.3
-  xdotool key "$1"
+  read -r how x y arg < <(python3 "$here/tools/sim-button.py" "$device" "$1") || return 0
+  xdotool mousemove --window "$w" "$x" "$y"
+  if [ "$how" = swipe ]; then
+    xdotool mousedown 1 mousemove_relative --sync -- 0 "$((arg / 2))" mousemove_relative --sync -- 0 "$((arg / 2))" mouseup 1
+  elif [ "$arg" = 1 ]; then
+    xdotool mousedown 1; sleep 1.5; xdotool mouseup 1
+  else
+    xdotool click 1
+  fi
   sleep 1
 }
 run() {
@@ -49,15 +56,6 @@ run() {
 }
 
 for device in "$@"; do
-  # Where the simulator draws this watch's buttons (to learn how to press them).
-  python3 - "$HOME/.Garmin/ConnectIQ/Devices/$device/simulator.json" <<'PY' || true
-import json, sys
-j = json.load(open(sys.argv[1]))
-print({k: (v if not isinstance(v, (list, dict)) else "...") for k, v in j.items()})
-print("display", j.get("display"))
-for k in j.get("keys", []):
-    print("key", k)
-PY
   prg=$(mktemp -d)/app.prg
   monkeyc -f "$here/monkey.jungle" -d "$device" -y "$key" -w -o "$prg" || continue
   run "$prg" "$device" || { echo "$device: simulator did not take the app"; continue; }
@@ -71,26 +69,24 @@ PY
   rec=$!
   # Watches with glances start the app in its glance; Start opens the app.
   shot "$device-en-0-glance"
-  press Return; shot "$device-probe-return"
-  press KP_Enter; shot "$device-probe-kpenter"
-  press space; shot "$device-probe-space"
+  press enter
   for lang in en fa; do
     shot "$device-$lang-1-today"
-    press Down;   shot "$device-$lang-2-coming"
-    press Down;   shot "$device-$lang-3-month"
-    press Return; shot "$device-$lang-4-picker"
-    press Escape
-    press Escape
-    press m;      shot "$device-$lang-5-settings"
+    press down;   shot "$device-$lang-2-coming"
+    press down;   shot "$device-$lang-3-month"
+    press enter; shot "$device-$lang-4-picker"
+    press esc
+    press esc
+    press menu;      shot "$device-$lang-5-settings"
     if [ $lang = en ]; then
       # Language is the fourth item; one press: same as phone -> Persian.
-      press Down; press Down; press Down; press Return
+      press down; press down; press down; press enter
       shot "$device-$lang-6-language"
     fi
-    press Escape
-    press Up; press Up
+    press esc
+    press up; press up
   done
-  press Escape
+  press esc
   shot "$device-fa-0-glance"
   kill -INT $rec 2>/dev/null; wait $rec 2>/dev/null
 done

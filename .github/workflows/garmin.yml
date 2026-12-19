@@ -143,17 +143,18 @@ jobs:
           done
           mkdir -p out
           monkeyc -f garmin/monkey.jungle -e -r -w -y /tmp/key.der -o out/gahshomar.iq
-      - name: Unit tests (simulator)
-        if: steps.have.outputs.ok == 'true'
-        run: |
-          export PATH=~/ciq-sdk/bin:$PATH
-          xvfb-run -a garmin/tools/ci-test.sh fr965 /tmp/key.der
+      # Screenshots run first, on a simulator the unit tests have not written to.
       - name: Screenshots (simulator)
         if: ${{ steps.have.outputs.ok == 'true' && (!cancelled()) }}
         run: |
           export PATH=~/ciq-sdk/bin:$PATH
           sudo apt-get install -y -q xdotool imagemagick ffmpeg > /dev/null
           xvfb-run -a -s "-screen 0 1600x1200x24" garmin/tools/ci-shots.sh /tmp/key.der shots fr965 venu3s fr255 instinct3solar45mm fenix9pro51mm
+      - name: Unit tests (simulator)
+        if: steps.have.outputs.ok == 'true'
+        run: |
+          export PATH=~/ciq-sdk/bin:$PATH
+          xvfb-run -a garmin/tools/ci-test.sh fr965 /tmp/key.der
       - uses: actions/upload-artifact@v4
         if: ${{ steps.have.outputs.ok == 'true' && (!cancelled()) }}
         with:
