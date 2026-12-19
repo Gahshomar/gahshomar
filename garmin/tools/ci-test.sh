@@ -12,5 +12,9 @@ sim=$!
 trap 'kill $sim 2>/dev/null || true' EXIT
 sleep 8
 log=$out/test.log
-timeout 600 monkeydo "$out/test.prg" "$device" -t | tee "$log"
+for _ in 1 2 3 4 5 6; do
+  timeout 600 monkeydo "$out/test.prg" "$device" -t 2>&1 | tee "$log"
+  grep -q "Unable to connect" "$log" || break
+  sleep 5
+done
 grep -q "PASSED" "$log" && ! grep -qE "FAILED|ERROR" "$log"
