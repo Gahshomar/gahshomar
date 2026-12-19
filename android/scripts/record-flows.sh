@@ -99,7 +99,7 @@ if [ "$kind" != wear ]; then
   status=0
   case $kind in
     phone) wins=("phone 1080x2400 420 540x1200") ;;
-    tablet) wins=("tablet-portrait 1600x2560 320 800x1280" "tablet-landscape 2560x1600 320 1280x800") ;;
+    tablet) wins=("tablet-portrait 1600x2560 320 800x1280" "tablet-landscape 2560x1600 320 1280x800" "tablet-wide 3200x2000 320 1600x1000") ;;
     *) wins=() ;;
   esac
   for win in "${wins[@]}"; do
