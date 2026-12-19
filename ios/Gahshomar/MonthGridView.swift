@@ -170,6 +170,10 @@ struct MonthGridView: View {
                         .accessibilityLabel(f.long(d.date, g.month.calendar))
                         .accessibilityAddTraits(d.date == model.selected ? [.isButton, .isSelected] : .isButton)
                         .accessibilityIdentifier("day-\(d.date)")
+                        // The grid's tip points at the selected day (today on the first run): anchored
+                        // to the whole grid, iOS 18 on a 667-point iPhone finds no room for the popover
+                        // and never shows it, so the tour stops there.
+                        .modifier(GridTip(on: d.date == model.selected))
                 }
             }
             .accessibilityIdentifier("grid")
@@ -183,13 +187,6 @@ struct MonthGridView: View {
                 withAnimation { towardsStart ? model.nextMonth() : model.previousMonth() }
             }
         )
-        // The tip hangs from a thin strip under the grid rather than from the whole grid: anchored
-        // to the grid itself, iOS 18 on a 667-point iPhone finds no room for the popover and never
-        // shows it, and the tour stops there. Below the grid it also leaves the grid in view.
-        // TipKit's popover on iOS 18.5 does not show on this strip either, so it is a plain popover.
-        .overlay(alignment: .bottom) {
-            Color.clear.frame(height: 1).frame(maxWidth: .infinity).tourTip(.grid, tour, model.t, plain: true)
-        }
     }
 }
 
@@ -265,5 +262,15 @@ struct WeekdayHeader: View {
             }
         }
         .frame(height: 18)
+    }
+}
+
+private struct GridTip: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Environment(Tour.self) private var tour
+    let on: Bool
+
+    func body(content: Content) -> some View {
+        if on { content.tourTip(.grid, tour, model.t) } else { content }
     }
 }

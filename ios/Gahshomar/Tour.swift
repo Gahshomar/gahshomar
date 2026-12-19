@@ -49,16 +49,15 @@ struct TourTip: Tip {
 }
 
 extension View {
-    /// Shows the tour's tip for `step` on this view while that step is current. `plain` always
-    /// uses a plain popover holding the tip instead of TipKit's own popover.
+    /// Shows the tour's tip for `step` on this view while that step is current.
     @ViewBuilder
-    func tourTip(_ step: TourStep, _ tour: Tour, _ t: Strings, arrow: Edge = .top, plain: Bool = false) -> some View {
+    func tourTip(_ step: TourStep, _ tour: Tour, _ t: Strings, arrow: Edge = .top) -> some View {
         let tip = tour.tip(step, t)
         Group {
-            if #available(iOS 18.4, *), !plain {
+            if #available(iOS 18.4, *) {
                 popoverTip(tip, arrowEdge: arrow)
             } else {
-                // Before iOS 18.4, or when asked: the same tip in a plain popover. Closing it (tapping outside)
+                // Before iOS 18.4: the same tip in a plain popover. Closing it (tapping outside)
                 // ends the tour.
                 let shown = Binding(get: { tip != nil }, set: { if !$0, tour.step == step { tour.end() } })
                 popover(isPresented: shown, arrowEdge: arrow) {
