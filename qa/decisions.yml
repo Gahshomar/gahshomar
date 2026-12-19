@@ -4,8 +4,8 @@
 # "does it work" (the unit, e2e and device tests). Two things read it:
 #   - qa/check.py runs every rule whose `auto` names a check, on every push and PR
 #     (.github/workflows/decisions.yml), and fails when a rule has neither `auto` nor `review`.
-#   - The release reviewer (qa/review.md) walks every `review` question against the real
-#     screenshots, videos and store packages of a release, and signs off or blocks it.
+#   - The reviewer (qa/review.md) walks every `review` question against the real
+#     screenshots, videos and store packages of each commit, and signs off or blocks it.
 #
 # When a new decision is made, add it here in the same change that builds it.
 # Fields: id, since (date decided), rule, applies (surfaces), and auto and/or review.
@@ -256,7 +256,7 @@ rules:
     rule: >-
       Nothing reaches the maintainer untested: CI green, visual review of every touched
       surface (fa/en, light/dark, phone/tablet/desktop, icons on OS masks), videos watched,
-      live deploys verified by the post-deploy check, and the release reviewer's sign-off.
+      live deploys verified by the post-deploy check, and the reviewer's sign-off.
     applies: [all]
     review: Is there a passing review verdict for this release, written by someone other than the builder?
 
@@ -292,7 +292,8 @@ rules:
     since: 2026-12-19
     rule: >-
       Every commit is checked before it is pushed: qa/local-ci.sh passes (the Linux-runnable
-      checks of every affected workflow) and a fresh review agent has reviewed the diff. A
-      pull request merges as soon as the checks it needs pass.
+      checks of every affected workflow) and a fresh reviewer has passed it (qa/review.md). A
+      pull request merges as soon as the checks it needs (qa/ci_paths.py) pass and its last
+      commit has a passing verdict; a cancelled or skipped check it does not need never blocks it.
     applies: [all]
     review: Was the last pushed commit checked with qa/local-ci.sh and reviewed before the push?
