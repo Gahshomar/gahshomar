@@ -163,7 +163,7 @@ impl Store {
 
     /// The events as they are on disk, without touching the file: `Ok(None)` when there is
     /// none, `Err` when it does not read. For readers that must not move it (KRunner, reloads).
-    pub fn read_events(&self) -> Result<Option<EventBook>, ()> {
+    pub(crate) fn read_events(&self) -> Result<Option<EventBook>, ()> {
         match fs::read_to_string(&self.events) {
             Ok(text) => EventBook::from_json(&text).map(Some).map_err(|_| ()),
             Err(_) => Ok(None),
