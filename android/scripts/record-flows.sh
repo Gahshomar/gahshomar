@@ -17,25 +17,37 @@ runner=$pkg.test/androidx.test.runner.AndroidJUnitRunner
 record() {
   local name=$1 lang=$2 cls=$3 size=${4:-}
   adb shell pm clear $pkg > /dev/null
-  adb shell rm -f /sdcard/flow.mp4
+  adb shell 'rm -f /sdcard/flow_*.mp4'
   adb logcat -c
   local t0
   t0=$(adb shell date +%s.%N | tr -d '\r')
-  adb shell screenrecord --bit-rate 6000000 ${size:+--size $size} --time-limit 170 /sdcard/flow.mp4 &
+  # screenrecord stops at 3 minutes: record back-to-back parts until the test ends.
+  touch "$out/.recording"
+  (
+    i=0
+    while [ -e "$out/.recording" ]; do
+      adb shell screenrecord --bit-rate 6000000 ${size:+--size $size} --time-limit 170 "/sdcard/flow_$(printf %02d $i).mp4" || true
+      i=$((i + 1))
+    done
+  ) &
   local rec=$!
   sleep 2
   adb shell am instrument -w -e lang "$lang" -e class "$cls" $runner | tee "$out/$name.txt"
   sleep 2
+  rm -f "$out/.recording"
   adb shell pkill -INT screenrecord || true
   wait $rec || true
   sleep 2
-  adb pull /sdcard/flow.mp4 "$out/raw.mp4" > /dev/null
+  rm -rf "$out/parts" && mkdir -p "$out/parts"
+  for f in $(adb shell 'ls /sdcard/flow_*.mp4' | tr -d '\r'); do adb pull "$f" "$out/parts/" > /dev/null; done
   # Cut the seconds the test runner takes to start: the video begins just before the app opens.
   local t1 skip
   t1=$(adb logcat -d -v epoch -s GahshomarFlow:I | awk '/start/ {print $1; exit}')
   skip=$(awk -v a="$t0" -v b="${t1:-$t0}" 'BEGIN { s = b - a - 0.5; if (s < 0) s = 0; printf "%.2f", s }')
-  ffmpeg -loglevel error -y -ss "$skip" -i "$out/raw.mp4" -c:v libx264 -preset veryfast -crf 26 -pix_fmt yuv420p -movflags +faststart "$out/$name.mp4"
-  rm "$out/raw.mp4"
+  : > "$out/parts/list.txt"
+  for f in "$out"/parts/flow_*.mp4; do echo "file '$(basename "$f")'" >> "$out/parts/list.txt"; done
+  ffmpeg -loglevel error -y -f concat -safe 0 -i "$out/parts/list.txt" -ss "$skip" -c:v libx264 -preset veryfast -crf 26 -pix_fmt yuv420p -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -movflags +faststart "$out/$name.mp4"
+  rm -rf "$out/parts"
   grep -q "^OK (1 test)" "$out/$name.txt"
 }
 
