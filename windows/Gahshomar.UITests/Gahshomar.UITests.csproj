@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- UI tests of the installed MSIX app (FlaUI over UI Automation). They take the screenshots for
+       the visual review (GAHSHOMAR_SHOTS) and fail on overlapping or clipped controls. Windows only:
+       .github/workflows/windows.yml installs the app first. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <PackageReference Include="FlaUI.UIA3" Version="5.0.0" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- One app at a time: tests run one after another. -->
+    <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Only for the app's words (Strings); the core is not loaded. -->
+    <ProjectReference Include="..\GahshomarKit\GahshomarKit.csproj" />
+  </ItemGroup>
+</Project>
