@@ -150,6 +150,60 @@ jobs:
             appfunction*.txt
             android/app/build/reports/androidTests/
 
+  # The oldest Android the phone app supports (minSdk 26): it must start without crashing.
+  # (It once crashed at start below Android 13: UniFFI used an API 33 method.)
+  oldest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: x86_64-linux-android }
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: android-emu
+          save-if: false
+      - uses: taiki-e/install-action@v2
+        with: { tool: cargo-ndk@4.1.2 }
+      - name: Android SDK parts
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" "ndk;$NDK" > /dev/null
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+      - name: Build the release APK
+        working-directory: android
+        run: ./gradlew --console=plain -PrustAbis=x86_64 :app:assembleRelease
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 26
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          working-directory: android
+          script: |
+            adb install -r app/build/outputs/apk/release/app-release.apk
+            adb logcat -c
+            adb shell am start -W -n org.gahshomar.gahshomar/org.gahshomar.app.MainActivity
+            sleep 10
+            adb shell screencap -p /sdcard/oldest.png && adb pull /sdcard/oldest.png ../emulator-oldest.png
+            adb logcat -d > ../logcat-oldest.txt || true
+            if grep -q "FATAL EXCEPTION" ../logcat-oldest.txt; then grep -A30 "FATAL EXCEPTION" ../logcat-oldest.txt; exit 1; fi
+            adb shell pidof org.gahshomar.gahshomar
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oldest
+          path: |
+            emulator-oldest.png
+            logcat-oldest.txt
+
   # Videos of the main flows (UI tests at a watchable pace, screen recorded) for the visual
   # review: phone, tablet portrait and landscape, widgets and Quick Settings tile, the watch.
   videos:
@@ -208,7 +262,7 @@ jobs:
   # with both APKs, for sideloading test builds (Amir chose this, 2026-12-19).
   release:
     if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/android-v'))
-    needs: [build, emulator]
+    needs: [build, emulator, oldest]
     runs-on: ubuntu-latest
     permissions:
       contents: write
