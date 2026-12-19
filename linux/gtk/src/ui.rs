@@ -46,6 +46,8 @@ pub struct Ui {
     pub st: Rc<RefCell<St>>,
     pub win: adw::ApplicationWindow,
     pub toasts: adw::ToastOverlay,
+    /// Over the whole window: the guided tour draws its spotlight and card here.
+    pub layer: gtk::Overlay,
     pub parts: RefCell<Option<Parts>>,
     pub mode: Cell<Mode>,
     pub me: RefCell<Weak<Ui>>,
@@ -111,7 +113,8 @@ impl Ui {
             pages.add_named(&gtk::Box::new(gtk::Orientation::Vertical, 0), Some(name));
         }
         pages.set_visible_child_name("two");
-        toasts.set_child(Some(&pages));
+        let layer = gtk::Overlay::builder().child(&pages).build();
+        toasts.set_child(Some(&layer));
         // Only one breakpoint applies at a time (the last that matches), so the short
         // ones also carry the layout their width calls for.
         let short_two = format!("min-width: 640sp and {SHORT_MAX}");
@@ -148,6 +151,7 @@ impl Ui {
             st,
             win,
             toasts,
+            layer,
             parts: RefCell::new(None),
             mode: Cell::new(Mode::Two),
             me: RefCell::new(Weak::new()),
