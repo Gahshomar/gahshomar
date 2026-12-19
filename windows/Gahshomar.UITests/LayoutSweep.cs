@@ -36,9 +36,14 @@ public class LayoutSweep
         foreach (var d in ScreenTests.Pins.Split(','))
         {
             var row = app.TryFind("pin-" + d);
-            if (row is null || row.IsOffscreen) continue;
+            if (row is null) continue;
+            // Narrow windows: the table is further down the page.
+            if (row.IsOffscreen && row.Patterns.ScrollItem.IsSupported) { row.Patterns.ScrollItem.Pattern.ScrollIntoView(); App.Settle(); }
             var text = string.Join(" ", row.FindAllDescendants().Select(e => e.N()));
-            if (!text.Contains(lang == "fa" ? "۱۴" : "14") || !(text.Contains(lang == "fa" ? "۲۰" : "20") || text.Contains(lang == "fa" ? "۱۹" : "19")))
+            // Both calendars' years: the Gregorian one and the Persian one (621 or 622 less).
+            var g = int.Parse(d[..4]);
+            string Y(int y) => lang == "fa" ? string.Concat(y.ToString().Select(c => (char)('۰' + (c - '0')))) : y.ToString();
+            if (!text.Contains(Y(g)) || !(text.Contains(Y(g - 621)) || text.Contains(Y(g - 622))))
                 problems.Add($"pinned row {d} misses a calendar: {text}");
         }
         app.Shot(name);

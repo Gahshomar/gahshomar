@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using Gahshomar.Kit;
 using Gahshomar.Views;
 using Microsoft.UI;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -161,14 +162,30 @@ public sealed partial class MainWindow : Window
         ShowTourStep();
     }
 
+    DispatcherQueueTimer? tourTimer;
+
     void ShowTourStep()
     {
         var step = TourSteps[tourIndex];
-        var t = M.T;
         FrameworkElement? target = step == TourStep.Settings ? Nav.SettingsItem as FrameworkElement : CalendarView.TourTarget(step);
         target?.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false });
+        // A teaching tip keeps its old place if it is moved while open: close it, let the scroll
+        // and the close finish, then open it at the new target.
         Tour.IsOpen = false;
-        Tour.Target = target;
+        tourTimer ??= DispatcherQueue.CreateTimer();
+        tourTimer.Interval = TimeSpan.FromMilliseconds(180);
+        tourTimer.IsRepeating = false;
+        tourTimer.Tick -= OpenTourStep;
+        tourTimer.Tick += OpenTourStep;
+        tourTimer.Start();
+    }
+
+    void OpenTourStep(DispatcherQueueTimer sender, object args)
+    {
+        if (tourIndex < 0) return;
+        var step = TourSteps[tourIndex];
+        var t = M.T;
+        Tour.Target = step == TourStep.Settings ? Nav.SettingsItem as FrameworkElement : CalendarView.TourTarget(step);
         Tour.Title = t.Tour[step].Title;
         Tour.Subtitle = t.Tour[step].Body;
         TourCount.Text = t.TourCount(M.Fmt.Num(tourIndex + 1), M.Fmt.Num(TourSteps.Length));

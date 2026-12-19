@@ -65,7 +65,8 @@ public class ScreenTests
     public void Tray(string lang, string theme)
     {
         using var app = new App(lang, theme, pins: Pins, extra: "--tray");
-        var flyout = app.Find("TrayFlyout");
+        // The flyout is the only window open.
+        var flyout = app.Window;
         Assert.Contains(lang == "fa" ? "۱۴۰۵" : "1405", app.Text("TrayDate"));
         App.ShotOf(flyout, $"tray-flyout-{lang}-{theme}");
         app.Click("TrayMonthButton");

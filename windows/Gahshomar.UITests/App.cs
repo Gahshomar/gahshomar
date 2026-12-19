@@ -60,7 +60,7 @@ public sealed class App : IDisposable
         {
             Window = Retry.WhileNull(() => Process.GetMainWindow(Automation, TimeSpan.FromSeconds(2)),
                 TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(500), throwOnTimeout: true).Result!;
-            if (extra?.Contains("--tray") == true) Find("TrayFlyout", 20);
+            if (extra?.Contains("--tray") == true) Find("TrayDate", 20);
             else
             {
                 Window.SetForeground();
@@ -142,8 +142,10 @@ public sealed class App : IDisposable
     /// <summary>A real mouse click, so the video shows the pointer moving.</summary>
     public void Mouse(string id)
     {
-        Find(id).Click(moveMouse: true);
-        Settle();
+        var e = Find(id);
+        if (e.Patterns.ScrollItem.IsSupported) e.Patterns.ScrollItem.Pattern.ScrollIntoView();
+        try { e.Click(moveMouse: true); Settle(); }
+        catch (FlaUI.Core.Exceptions.NoClickablePointException) { Click(id); }
     }
 
     public static void Settle(int ms = 350)
