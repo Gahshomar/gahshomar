@@ -106,6 +106,8 @@ for device in "$@"; do
     monkeyc -f "$app" -d "$device" -y "$key" -w -o "$dir/app-$lang.prg" || continue 2
     run "$dir/glance-$lang.prg" "$device" "glance-$lang" || { echo "$device: simulator did not take the app"; continue 2; }
     sleep 10
+    # The glance list opens with ours at the top; one step brings it to the middle.
+    press down
     shot "$device-$lang-0-glance"
     run "$dir/app-$lang.prg" "$device" "app-$lang" || continue 2
     sleep 8
