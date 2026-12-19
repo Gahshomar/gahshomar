@@ -68,7 +68,7 @@ final class GarminSync: NSObject, IQDeviceEventDelegate {
     private func deliver(to device: IQDevice) {
         guard waiting.remove(device.uuid) != nil, let id = UUID(uuidString: Garmin.appId) else { return }
         // The store id only matters for opening the store page, which the app never does.
-        let app = IQApp(uuid: id, storeUuid: id, device: device)
+        let app = IQApp(uuid: id, store: id, device: device)
         ConnectIQ.sharedInstance().sendMessage(message, to: app, progress: nil) { _ in }
     }
 
