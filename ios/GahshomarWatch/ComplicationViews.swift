@@ -50,7 +50,8 @@ struct CountdownComplicationView: View {
 
     var body: some View {
         let data = glanceData(), f = data.fmt
-        let next = data.upcoming(from: iso, count: 1).first
+        // A countdown to the next one however far (up to a year), not only Coming up's 60 days.
+        let next = data.upcoming(from: iso, count: 1, days: 366).first
         let unit = data.lang == .fa ? "روز" : "DAYS"
         Group {
             if let u = next {

@@ -47,7 +47,8 @@ class Glance(context: Context, val day: String = today()) {
     val fmt = Fmt(store.prefs.lang, store.prefs.names)
     val ymd = ymdOf(day, CalendarKind.PERSIAN)
     val items = store.book.comingUp(day, store.prefs.occasions)
-    val nextOccasion = store.book.comingUp(day, true).firstOrNull { it.kind == ItemKind.OCCASION }
+    // The occasion countdown shows the next one however far (up to a year), not only Coming up's 60 days.
+    val nextOccasion = store.book.comingUp(day, true, 366).firstOrNull { it.kind == ItemKind.OCCASION }
     fun title(i: org.gahshomar.core.Item) = fmt.itemTitle(i, store.book)
 }
 

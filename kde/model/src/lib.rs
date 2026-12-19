@@ -120,8 +120,14 @@ impl Fmt {
 
 /// The next [`COMING_UP_DAYS`] days from `from`, each event or occasion once, in date order.
 pub fn coming_up(book: &EventBook, from: Day, filter: &Filter) -> Vec<Item> {
+    coming_within(book, from, COMING_UP_DAYS, filter)
+}
+
+/// The next `days` days from `from`, each event or occasion once (a window longer than a
+/// year can hold the same date twice), in date order.
+pub fn coming_within(book: &EventBook, from: Day, days: u32, filter: &Filter) -> Vec<Item> {
     let mut seen = std::collections::HashSet::new();
-    book.upcoming(from, COMING_UP_DAYS, filter)
+    book.upcoming(from, days, filter)
         .into_iter()
         .filter(|it| seen.insert((it.kind == ItemKind::Event, it.id.clone())))
         .collect()
