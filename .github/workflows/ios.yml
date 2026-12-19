@@ -9,7 +9,7 @@ name: iOS app
 on:
   push:
     branches: [master]
-    paths: &paths ['core/**', 'ffi/**', 'ios/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/ios.yml']
+    paths: &paths ['core/**', 'ffi/**', 'ios/**', 'garmin/source/Store.mc', 'garmin/manifest.xml', 'Cargo.toml', 'Cargo.lock', '.github/workflows/ios.yml']
   pull_request:
     # ready_for_review: a draft PR runs only `ui`; leaving draft runs the full set.
     types: [opened, synchronize, reopened, ready_for_review]

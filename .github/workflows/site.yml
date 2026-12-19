@@ -14,7 +14,7 @@ name: Website pictures
 on:
   push:
     branches: [master]
-    paths: &paths ['core/**', 'wasm/**', 'web/src/**', 'web/public/**', 'web/index.html', 'web/package-lock.json', 'site/**', 'ios/**', 'android/**', 'garmin/**', '.github/workflows/site.yml']
+    paths: &paths ['core/**', 'wasm/**', 'web/src/**', 'web/public/**', 'web/index.html', 'web/package.json', 'web/package-lock.json', 'web/vite.config.ts', 'web/tsconfig.json', 'site/**', 'ios/**', 'android/**', 'garmin/**', 'Cargo.toml', 'Cargo.lock', '.github/actions/wasm-tools/**', '.github/actions/playwright/**', '.github/workflows/site.yml']
   pull_request:
     paths: *paths
   workflow_run:

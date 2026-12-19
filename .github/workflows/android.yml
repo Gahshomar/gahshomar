@@ -9,7 +9,7 @@ on:
   push:
     branches: [master]
     tags: ['android-v*']
-    paths: &paths ['android/**', 'core/**', 'ffi/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/android.yml']
+    paths: &paths ['android/**', 'core/**', 'ffi/**', 'garmin/source/Store.mc', 'garmin/manifest.xml', 'Cargo.toml', 'Cargo.lock', '.github/workflows/android.yml']
   pull_request:
     # ready_for_review: draft PRs skip `videos`; leaving draft runs them.
     types: [opened, synchronize, reopened, ready_for_review]

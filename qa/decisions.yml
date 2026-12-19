@@ -277,3 +277,13 @@ rules:
       every push. A PR is merged only after its full set has passed while ready for review.
     applies: [all]
     review: Did the full check set (not the draft subset) pass on the PR's last commit before it merged?
+
+  - id: ci-runs-what-changed
+    since: 2026-12-19
+    rule: >-
+      CI is monorepo-aware: each workflow runs only when a file it depends on changes,
+      including through dependencies between projects (the Rust crates it uses, the Garmin
+      message the phone apps send, shared CI actions). qa/ci_paths.py is the map, and the check
+      fails when a workflow's path filter would miss a dependency.
+    applies: [all]
+    auto: ci_runs_what_changed

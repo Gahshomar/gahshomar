@@ -35,6 +35,10 @@ the v5 app runs none of these.
   the Rust code without packaging it.
 - **One run per change:** workflows run on pull requests and on pushes to master, not on
   every branch push as well; a new push to a pull request cancels its older run.
+- **Only what a change can break runs:** each workflow has `paths:` filters. `qa/ci_paths.py`
+  is the dependency map (Rust crates from `cargo metadata`, local actions and scripts, and
+  other cross-project files such as the Garmin message the phone apps send); the Decisions
+  check fails when a filter would miss one. Add a new workflow or cross-project file there.
 - **Heavy jobs wait for ready PRs:** the account gets 20 runners at once, only 5 of them Macs.
   On a draft pull request, `ios.yml` runs only `ui` and `android.yml` skips `videos`; the
   iOS `layout` and `watch` jobs and the Android videos run when the PR is marked ready for
