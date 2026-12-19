@@ -10,7 +10,7 @@ const KEY = 'gahshomar.webapp.v1';
 const WIDTHS = Array.from({ length: 33 }, (_, i) => 320 + i * 40); // 320 … 1600
 
 // Groups of controls that sit side by side; within each, no two may overlap.
-const ROWS = ['header', '.ctrl', '#monthNav', '.lead', '.acts', '#tabs', '#pins .ph', '.alt'];
+const ROWS = ['header', '.ctrl', '.navRow', '#monthNav', '.lead', '.acts', '#tabs', '#pins .ph', '.alt'];
 
 async function problems(page: Page) {
   return page.evaluate((rows) => {

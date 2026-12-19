@@ -26,7 +26,7 @@ body.resizing,body.resizing *{cursor:col-resize!important;user-select:none}
 .ctrl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #calSeg{display:flex;background:var(--btn);border-radius:18px;padding:2px;gap:2px;flex:none}#calSeg button{height:32px;padding:0 16px;border-radius:16px;font-weight:700;white-space:nowrap}#calSeg button:hover{background:var(--btnh)}#calSeg button[aria-pressed=true]{background:var(--acc);color:#fff}
 /* never squeezed: when the row is too narrow, month and year go to a row of their own */
-#monthNav{display:flex;align-items:center;gap:8px;flex:1 0 auto}#monthNav .sp{flex:1}.ctrl .rb{width:40px;height:40px;border-radius:20px}
+#monthNav{display:flex;align-items:center;gap:8px;flex:1 0 auto}.navRow{display:flex;align-items:center;gap:8px;flex:1 0 auto}#monthNav .sp{flex:1}.ctrl .rb{width:40px;height:40px;border-radius:20px}
 .drop{position:relative;display:inline-flex}
 .dbtn{height:40px;padding-inline:14px 10px;border-radius:10px;background:var(--btn);display:inline-flex;align-items:center;gap:6px;font-size:17px;font-weight:800;white-space:nowrap}.dbtn:hover,.dbtn[aria-expanded=true]{background:var(--btnh)}.dbtn svg{color:var(--dim)}
 .dpop{position:absolute;top:calc(100% + 6px);inset-inline-start:-6px;z-index:15;width:300px;max-width:calc(100vw - 24px);background:var(--bar);border-radius:12px;box-shadow:0 0 0 1px var(--sep),0 8px 28px rgba(0,0,0,.22);padding:10px}
