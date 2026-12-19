@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Starts `gahshomar service` on a private session bus and checks every method,
+# both signals and the published introspection XML. Run: dbus-run-session -- linux/tests/dbus-smoke.sh [path/to/gahshomar]
+set -euo pipefail
+export LC_ALL=C.UTF-8
+BIN=${1:-target/debug/gahshomar}
+HERE=$(cd "$(dirname "$0")" && pwd)
+export GAHSHOMAR_HOME=$(mktemp -d) GAHSHOMAR_TODAY=2026-12-18
+cat > "$GAHSHOMAR_HOME/events.json" <<'JSON'
+{"app":"gahshomar","v":2,"events":[{"id":"sara","title":"Sara's birthday","cal":"persian","m":9,"d":28,"y":1371,"alarm":1,"note":""}]}
+JSON
+"$BIN" service & PID=$!
+trap 'kill $PID 2>/dev/null || true' EXIT
+for _ in $(seq 50); do gdbus introspect --session -d org.gahshomar.Gahshomar.Service -o /org/gahshomar/Gahshomar/Service >/dev/null 2>&1 && break; sleep 0.1; done
+call() { gdbus call --session -d org.gahshomar.Gahshomar.Service -o /org/gahshomar/Gahshomar/Service -m "org.gahshomar.Gahshomar.Service1.$1" "${@:2}"; }
+# gdbus prints ('json',): take the string out with Python's literal parser.
+json() { python3 -c 'import ast,sys,json; print(json.dumps(json.loads(ast.literal_eval(sys.stdin.read())[0])))'; }
+check() { python3 -c "import json,sys; d=json.loads(sys.stdin.read()); assert $1, d; print('ok:', '''$1''')"; }
+
+call Today en | json | check 'd["text"] == "27 Azar 1405" and d["other"] == "December 18, 2026"'
+call Today fa | json | check 'd["text"] == "۲۷ آذر ۱۴۰۵"'
+call MonthGrid persian 1405 9 en | json | check 'd["title"] == "Azar 1405" and len(d["days"]) % 7 == 0 and [c for c in d["days"] if c["today"]][0]["label"] == "27" and [c for c in d["days"] if c["iso"] == "2026-12-19"][0]["events"] == 1'
+call Day 2026-12-21 gregorian en | json | check 'd["other"] == "30 Azar 1405" and d["items"][0]["title"] == "Yalda night"'
+call ComingUp 30 en | json | check 'd[0]["title"] == "Sara'"'"'s birthday" and d[0]["inText"] == "Tomorrow" and d[0]["yearsText"] == "34 years"'
+if call MonthGrid persian 1405 13 en 2>/dev/null; then echo "month 13 should fail"; exit 1; fi
+echo ok: bad month refused
+
+# Signals: changing the settings file emits EventsChanged and Lang changes.
+timeout 8 gdbus monitor --session -d org.gahshomar.Gahshomar.Service > "$GAHSHOMAR_HOME/mon.txt" & MON=$!
+sleep 1
+echo '{"lang":"fa"}' > "$GAHSHOMAR_HOME/prefs.json"
+for _ in $(seq 60); do grep -q EventsChanged "$GAHSHOMAR_HOME/mon.txt" && break; sleep 0.1; done
+kill $MON 2>/dev/null || true
+grep -q EventsChanged "$GAHSHOMAR_HOME/mon.txt" && echo ok: EventsChanged
+gdbus call --session -d org.gahshomar.Gahshomar.Service -o /org/gahshomar/Gahshomar/Service -m org.freedesktop.DBus.Properties.Get org.gahshomar.Gahshomar.Service1 Lang | grep -q "'fa'" && echo ok: Lang property
+
+# The published interface matches the service.
+gdbus introspect --session -d org.gahshomar.Gahshomar.Service -o /org/gahshomar/Gahshomar/Service --xml > "$GAHSHOMAR_HOME/intro.xml"
+python3 - "$GAHSHOMAR_HOME/intro.xml" "$HERE/../dbus/org.gahshomar.Gahshomar.Service1.xml" <<'PY'
+import re, sys
+grab = lambda p: re.search(r'<interface name="org.gahshomar.Gahshomar.Service1">.*?</interface>', open(p).read(), re.S).group(0)
+a, b = grab(sys.argv[1]), grab(sys.argv[2])
+if a.split() != b.split():
+    sys.exit("linux/dbus/org.gahshomar.Gahshomar.Service1.xml is out of date: regenerate it from gdbus introspect")
+print("ok: introspection XML is current")
+PY

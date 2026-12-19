@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["core", "wasm", "ffi"]
+members = ["core", "wasm", "ffi", "linux/common", "linux/cli"]
 
 [workspace.package]
 edition = "2021"

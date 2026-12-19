@@ -1,0 +1,47 @@
+# Linux: the shared library, the `gahshomar` command line and its D-Bus service.
+# See TESTING.md.
+name: Linux
+
+on:
+  push:
+    branches: [master]
+    paths: &paths ['core/**', 'linux/**', 'Cargo.toml', 'Cargo.lock', 'rustfmt.toml', '.github/workflows/linux.yml']
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  cli:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+      - run: cargo fmt --check -p gahshomar-linux -p gahshomar-cli
+      - run: cargo clippy -p gahshomar-linux -p gahshomar-cli --all-targets -- -D warnings
+      - run: cargo test -p gahshomar-linux -p gahshomar-cli
+      - run: cargo build -p gahshomar-cli
+      - name: Command line
+        env: { GAHSHOMAR_TODAY: '2026-12-18', GAHSHOMAR_HOME: '/tmp/gh-empty' }
+        run: |
+          set -x
+          test "$(target/debug/gahshomar panel)" = "27 Azar 1405"
+          test "$(target/debug/gahshomar --lang fa panel --style numeric)" = "۱۴۰۵/۰۹/۲۷"
+          target/debug/gahshomar panel --format waybar | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["text"]=="27 Azar 1405" and "Yalda night" in d["tooltip"]'
+          target/debug/gahshomar month
+          target/debug/gahshomar --lang fa month
+          target/debug/gahshomar convert 1405-01-01 | grep -q "March 21, 2026"
+          target/debug/gahshomar upcoming
+      - name: D-Bus service
+        run: dbus-run-session -- linux/tests/dbus-smoke.sh target/debug/gahshomar
