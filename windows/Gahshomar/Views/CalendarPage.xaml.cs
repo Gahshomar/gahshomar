@@ -129,6 +129,9 @@ public sealed partial class CalendarPage : UserControl
         var inf = new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity);
         CalSwitch.Measure(inf); MonthControls.Measure(inf); TodayButton.Measure(inf);
         var need = CalSwitch.DesiredSize.Width + MonthControls.DesiredSize.Width + TodayButton.DesiredSize.Width + 3 * Controls.ColumnSpacing;
+        // Measured without limit only to learn their widths: the next layout pass measures them
+        // again in the room they really have.
+        CalSwitch.InvalidateMeasure(); MonthControls.InvalidateMeasure(); TodayButton.InvalidateMeasure();
         var twoRows = Current == Mode.Three || need > avail;
         if (Grid.GetRow(MonthControls) == (twoRows ? 1 : 0)) return;
         Grid.SetRow(MonthControls, twoRows ? 1 : 0);
@@ -158,6 +161,7 @@ public sealed partial class CalendarPage : UserControl
             if (c.Visibility != Visibility.Visible) continue;
             c.Measure(inf);
             need += c.DesiredSize.Width;
+            c.InvalidateMeasure();
         }
         ClearAllText.Visibility = need > avail ? Visibility.Collapsed : Visibility.Visible;
     }

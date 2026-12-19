@@ -76,6 +76,8 @@ jobs:
       - name: Build the app (x64 MSIX)
         working-directory: windows
         run: |
+          # Each test build is a newer version of the same package, so one installs over another.
+          scripts/store-version.sh Gahshomar/Package.appxmanifest "6.0.${{ github.run_number }}.0"
           dotnet publish Gahshomar/Gahshomar.csproj -c Release -r win-x64 -p:Platform=x64 \
             -p:GenerateAppxPackageOnBuild=true -p:AppxPackageDir="$PWD/AppPackages/" \
             -p:AppxPackageSigningEnabled=true -p:PackageCertificateKeyFile="$RUNNER_TEMP/ci.pfx" \

@@ -2,7 +2,7 @@
 # Puts the Store version into the app manifest:
 #   windows/scripts/store-version.sh <Package.appxmanifest> <version a.b.c.0>
 set -euo pipefail
-python3 - "$1" "$2" <<'PY'
+"$(command -v python3 || command -v python)" - "$1" "$2" <<'PY'
 import re, sys
 path, version = sys.argv[1:]
 s = open(path, encoding='utf-8').read()

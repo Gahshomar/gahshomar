@@ -25,7 +25,7 @@ public class ShellTests
 
         // The taskbar button, its badge drawn over the app icon, four times as big.
         var button = Retry.WhileNull(() => bar.FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
-            .FirstOrDefault(b => b.N().StartsWith("Gahshomar")), TimeSpan.FromSeconds(10)).Result;
+            .FirstOrDefault(b => b.N().StartsWith("Gahshomar") || b.N().StartsWith(name)), TimeSpan.FromSeconds(10)).Result;
         Assert.True(button is not null, "no taskbar button for the app");
         var around = Rectangle.Inflate(button!.BoundingRectangle, 12, 0);
         Zoomed(around, 4, Path.Combine(App.Shots, $"shell-taskbar-{lang}.png"));
