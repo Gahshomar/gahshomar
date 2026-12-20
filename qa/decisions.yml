@@ -321,6 +321,7 @@ rules:
       Every commit is checked before it is pushed: qa/local-ci.sh passes (the Linux-runnable
       checks of every affected workflow) and a fresh reviewer has passed it (qa/review.md). A
       pull request merges as soon as the checks it needs (qa/ci_paths.py) pass and its last
-      commit has a passing verdict; a cancelled or skipped check it does not need never blocks it.
+      commit has a passing verdict with nothing left pending (CI-only pictures, videos and
+      packages reviewed after CI, qa/review.md section 4); a cancelled or skipped check it does not need never blocks it.
     applies: [all]
     review: Was the last pushed commit checked with qa/local-ci.sh and reviewed before the push?

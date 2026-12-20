@@ -94,7 +94,7 @@
         "garmin/source",
         "garmin/resources"
       ],
-      "commit": "74fe55eabd91de733bc62889d94a684ac5a105a5",
+      "commit": "a24b50d0cfd9b967bb707e4a2f7014ea4ccb94b7",
       "shots": [
         "garmin-fa",
         "garmin-en",
@@ -137,7 +137,7 @@
         "win-tray-fa",
         "win-tray-en"
       ],
-      "commit": "74fe55eabd91de733bc62889d94a684ac5a105a5"
+      "commit": "a24b50d0cfd9b967bb707e4a2f7014ea4ccb94b7"
     },
     "design": {
       "from": "mockups canvas boards, rendered by a Claude session (CI cannot open the canvas); checked by the scheduled sync audit",
@@ -182,7 +182,7 @@
         "kde/model",
         "kde/data"
       ],
-      "commit": "74fe55eabd91de733bc62889d94a684ac5a105a5",
+      "commit": "a24b50d0cfd9b967bb707e4a2f7014ea4ccb94b7",
       "shots": [
         "kde-fa",
         "kde-en"
