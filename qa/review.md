@@ -13,8 +13,10 @@ reviewer catches the rest: what the change and its pictures and videos actually 
 After committing and before `git push`, the builder runs the fast checks and produces the
 evidence locally:
 
-- `python3 qa/check.py --quick` and, for any recorded video, `python3 qa/media.py videos DIR`
-  (seconds; fix what fails before going on).
+- `qa/local-ci.sh`: the Linux-runnable checks of every CI workflow the commit can break
+  (picked by `qa/ci_paths.py`, same commands as CI; it lists what only CI can run), and, for
+  any recorded video, `python3 qa/media.py videos DIR`. Fix what fails before going on.
+  Don't push to a pull request whose checks are running unless the push fixes one of them.
 - The pictures and videos of every surface the commit touches, made on this machine with the
   platform's own tools: the web e2e/flows (`npm run e2e`, `npm run videos`), Robolectric
   screenshot tests on Android, the Linux and KDE headless UI tests, the Garmin simulator script,
