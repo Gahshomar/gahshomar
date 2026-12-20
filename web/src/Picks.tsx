@@ -1,6 +1,6 @@
 // The quick month and year pickers: a button that opens a small popover with a 3×4 grid
 // (twelve months, or twelve years with arrows for earlier and later ones). Never a long list.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { core } from './core';
 import { useApp } from './ctx';
 import { IChevDown, INext, IPrev } from './icons';
@@ -11,6 +11,25 @@ function Drop({ id, label, aria, children, open, setOpen, className = '' }: {
 }) {
   const box = useRef<HTMLSpanElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
+  // Keep the popover inside the column that holds it: a column scrolls, so it would clip a
+  // popover that sticks out (the year popover in Persian on a tablet, under the side column).
+  useLayoutEffect(() => {
+    const el = pop.current;
+    if (!open || !el) return;
+    const fit = () => {
+      el.style.transform = '';
+      const col = el.parentElement?.closest<HTMLElement>('#left, #mid, #conv');
+      const c = col ? col.getBoundingClientRect() : { left: 0, right: window.innerWidth };
+      const r = el.getBoundingClientRect();
+      const lo = c.left + 8, hi = c.right - 8;
+      const dx = r.left < lo ? lo - r.left : r.right > hi ? Math.max(hi - r.right, lo - r.left) : 0;
+      if (dx) el.style.transform = `translateX(${dx}px)`;
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     box.current?.querySelector<HTMLElement>('[aria-selected=true]')?.focus();
@@ -26,7 +45,7 @@ function Drop({ id, label, aria, children, open, setOpen, className = '' }: {
         <span>{label}</span>
         <IChevDown />
       </button>
-      {open && <div className="dpop" role="dialog" aria-label={aria}>{children}</div>}
+      {open && <div className="dpop" ref={pop} role="dialog" aria-label={aria}>{children}</div>}
     </span>
   );
 }
@@ -61,27 +80,49 @@ export function MonthDrop({ id, cal, month, pick, className }: { id: string; cal
   );
 }
 
+// The year in a typed text (Persian or Latin digits), or 0 when it is not one.
+function typedYear(text: string): number {
+  const t = core.normalizeDigits(text).trim();
+  if (!/^[0-9]{1,4}$/.test(t)) return 0;
+  return parseInt(t, 10);
+}
+
 /** The year button: twelve years at a time, arrows for earlier and later ones, and a field to type any year. */
-export function YearDrop({ id, year, pick }: { id: string; year: number; pick(y: number): void }) {
+export function YearDrop({ id, year, pick }: { id: string; year: number; pick(y: number): boolean }) {
   const { f, rtl } = useApp();
   const [open, setOpen] = useState(false);
   const [start, setStart] = useState(year - 4);
   const [text, setText] = useState<string | null>(null);
-  useEffect(() => { if (open) { setStart(year - 4); setText(null); } }, [open, year]);
-  const done = (y: number) => { pick(y); setOpen(false); document.getElementById(id)?.focus(); };
+  const [bad, setBad] = useState(false);
+  // Opening starts afresh at once (an effect would run after the first keys typed and clear them).
+  const toggle = useCallback((o: boolean) => { if (o) { setStart(year - 4); setText(null); setBad(false); } setOpen(o); }, [year]);
+  // A year the calendar does not cover keeps the popover open, with the field marked.
+  const done = (y: number) => {
+    if (!pick(y)) return false;
+    setOpen(false); document.getElementById(id)?.focus();
+    return true;
+  };
+
   const years = Array.from({ length: 12 }, (_, i) => start + i).filter((y) => y > 0 && y < 10000);
   return (
-    <Drop id={id} label={f.num(year)} aria="Year" open={open} setOpen={setOpen}>
+    <Drop id={id} label={f.num(year)} aria="Year" open={open} setOpen={toggle}>
       <div className="ypick">
         <button type="button" className="ib" aria-label="Earlier years" onClick={() => setStart(start - 12)}><IPrev /></button>
         <input
           type="text" inputMode="numeric" aria-label="Type a year" placeholder={f.num(year)}
-          value={text ?? ''} onChange={(e) => setText(e.target.value)}
+          maxLength={4} autoComplete="off" value={text ?? ''} aria-invalid={bad || undefined}
+          onChange={(e) => {
+            // The iPhone number pad has no Enter key, so a full four-digit year goes there at once.
+            setText(e.target.value);
+            setBad(false);
+            const y = typedYear(e.target.value);
+            if (y >= 1000) setBad(!done(y));
+          }}
           onKeyDown={(e) => {
             if (e.key !== 'Enter') return;
             e.preventDefault();
-            const y = parseInt(core.normalizeDigits(text || ''), 10);
-            if (y > 0 && y < 10000) done(y);
+            const y = typedYear(text || '');
+            setBad(!(y > 0 && done(y)));
           }}
         />
         <button type="button" className="ib" aria-label="Later years" onClick={() => setStart(start + 12)}><INext /></button>

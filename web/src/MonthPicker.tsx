@@ -42,7 +42,7 @@ export function MonthPicker({ view, sel, grid: mg, setCal, setView, select, narr
   const collapsed = collapsible && !open;
 
   const stepMonth = (n: number) => setView(n < 0 ? core.prevMonth(view) : core.nextMonth(view));
-  const jumpYear = (y: number) => { try { setView(core.monthWithYear(view, y)); } catch { /* outside the supported range */ } };
+  const jumpYear = (y: number) => { try { setView(core.monthWithYear(view, y)); return true; } catch { return false; /* outside the supported range */ } };
 
   // Swipe the grid sideways to change month (towards the reading direction = next month),
   // and a horizontal two-finger swipe on a trackpad does the same.
