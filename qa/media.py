@@ -153,6 +153,9 @@ def check_video(path):
         if not (ARABIC.search(text) or LATIN_WORD.search(text)):
             # Tesseract's results differ between CPUs (SIMD paths); read once more as one line
             text = ocr(crop, langs, psm=7)
+        if not (ARABIC.search(text) or LATIN_WORD.search(text)):
+            # and once more as a raw line: it can find no line at all in a clear, long caption
+            text = ocr(crop, langs, psm=13)
         texts.append((t, text))
     unread = [f'{t:.0f}s' for t, s in texts if not (ARABIC.search(s) or LATIN_WORD.search(s))]
     if len(unread) > len(texts) // 4:
