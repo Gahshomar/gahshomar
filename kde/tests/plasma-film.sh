@@ -34,7 +34,7 @@ film_start "$out"
 gdbus call --session -d org.freedesktop.DBus -o /org/freedesktop/DBus -m org.freedesktop.DBus.UpdateActivationEnvironment "{'GAHSHOMAR_TODAY': ''}" >/dev/null
 
 # 1. The applet, filmed by the app's test driver (its own captions).
-GAHSHOMAR_DRIVE="plasmoidflows$(t '' -en):$out/applet:$here/plasmoid" QT_FORCE_STDERR_LOGGING=1 timeout 300 "$app" 2> >(log) & applet=$!
+GAHSHOMAR_DRIVE="plasmoidhandover$(t '' -en):$out/applet:$here/plasmoid" QT_FORCE_STDERR_LOGGING=1 timeout 300 "$app" 2> >(log) & applet=$!
 
 # 2. KRunner, called up over the applet as it finishes: a query, then opening the app from the result.
 until grep -q '\[drive\] handover' "$out/log.txt"; do kill -0 "$applet" 2>/dev/null || break; sleep 0.1; done

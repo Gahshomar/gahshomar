@@ -22,7 +22,7 @@ Item {
     property int failures: 0
     property var scope: null      // where find() looks first (the applet harness)
     property string appletDir: ""
-    property bool slow: script.startsWith("flows") || script.startsWith("plasmoidflows")
+    property bool slow: script.startsWith("flows") || script.startsWith("plasmoidflows") || script.startsWith("plasmoidhandover")
     parent: QQC2.Overlay.overlay
     anchors.fill: parent
     z: 2000
@@ -45,6 +45,8 @@ Item {
         else if (script === "flows-fa" || script === "flows-en") flows(script.slice(6))
         else if (script === "plasmoid") plasmoid(false)
         else if (script === "plasmoidflows" || script === "plasmoidflows-en") plasmoid(true, script.endsWith("-en") ? "en" : "fa")
+        // tests/plasma-film.sh: the applet film, then a pause in which KRunner is called up over it
+        else if (script === "plasmoidhandover" || script === "plasmoidhandover-en") plasmoid(true, script.endsWith("-en") ? "en" : "fa", true)
         else { fail("unknown script " + script) }
         then(() => { log("done, failures: " + failures); Qt.exit(failures ? 1 : 0) })
         next()
@@ -339,6 +341,11 @@ Item {
                 resize(w, h)
                 then(() => check(lang + " " + w + "x" + h), 50)
                 grab("sweep-" + lang + "-" + w + "x" + h)
+                // where the pinned table is below the fold, scroll to it and check and picture it too
+                then(() => { pinsScrolled = scrollToPins() }, 50)
+                then(() => { if (pinsScrolled) check(lang + " " + w + "x" + h + " pinned rows") }, 300)
+                then(() => { if (pinsScrolled) grabNow("sweep-" + lang + "-" + w + "x" + h + "-pins") }, 50)
+                then(() => scrollBack(), 50)
             }
             // the dialogs, at a phone and a desktop size
             for (const [w, h] of [[360, 740], [1280, 800]]) {
@@ -355,6 +362,27 @@ Item {
                 then(() => exportDialog.close(), 300)
             }
         }
+    }
+
+    // The scrolling page the pinned table sits in on narrow windows, if any.
+    property bool pinsScrolled: false
+    property var pinsFlick: null
+    function scrollToPins() {
+        const t = root.targets.pins
+        if (!t || !t.visible) return false
+        for (let p = t.parent; p; p = p.parent) {
+            if (p.contentY !== undefined && p.contentHeight > p.height + 1) {
+                const y = t.mapToItem(p.contentItem, 0, 0).y
+                p.contentY = Math.max(0, Math.min(p.contentHeight - p.height, y))
+                pinsFlick = p
+                return true
+            }
+        }
+        return false
+    }
+    function scrollBack() { if (pinsFlick) pinsFlick.contentY = 0; pinsFlick = null }
+    function grabNow(name) {
+        QQC2.Overlay.overlay.parent.grabToImage(r => { if (!r.saveToFile(drv.out + "/" + name + ".png")) drv.fail("could not save " + name) })
     }
 
     // Names the step about to happen, in the video's language, for its caption (drive.sh).
@@ -514,7 +542,7 @@ Item {
                 lang + ": the applet shows today, the month and what is coming up")
     }
     // `filmed`: at human speed for the video, in one language (filmLang) and without the width checks.
-    function plasmoid(filmed, filmLang) {
+    function plasmoid(filmed, filmLang, handover) {
         then(() => {
             const c = Qt.createComponent("file://" + appletDir + "/tests/Harness.qml")
             if (c.status !== Component.Ready) { fail("applet harness: " + c.errorString()); return }
@@ -626,7 +654,7 @@ Item {
         then(() => settingsDialog.configViewItem.close(), 600)
         // tests/plasma-film.sh opens KRunner on "handover", over the applet (lowered so KRunner
         // shows on top), so no frame is empty.
-        if (filmed) { then(() => { log("handover"); root.lower() }, 300); hold(8000) }
+        if (handover) { then(() => { log("handover"); root.lower() }, 300); hold(8000) }
     }
 
     // Types into a field one letter at a time, for the video.
