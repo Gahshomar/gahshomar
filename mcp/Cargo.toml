@@ -1,0 +1,31 @@
+[package]
+name = "gahshomar-mcp"
+version = "0.1.0"
+description = "Gahshomar's local MCP server (stdio): Persian and Gregorian date conversion, date maths, yearly dates, occasions and .ics export for AI assistants"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+# rmcp needs 1.88.
+rust-version = "1.88"
+publish = false
+
+[lib]
+name = "gahshomar_mcp"
+
+# Stand-alone server, for tests and until `gahshomar mcp` (the Linux CLI) calls serve_stdio.
+[[bin]]
+name = "gahshomar-mcp"
+path = "src/main.rs"
+
+[dependencies]
+gahshomar-core = { path = "../core" }
+# chrono stays out (see rmcp's README); jiff reads the local date and the time zone.
+rmcp = { version = "3.16", default-features = false, features = ["macros", "server", "transport-io"] }
+jiff = "1.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt", "io-std"] }
+
+[dev-dependencies]
+rmcp = { version = "3.16", default-features = false, features = ["client", "transport-child-process"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "process"] }
