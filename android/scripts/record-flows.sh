@@ -13,6 +13,9 @@ adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard || true
 # Every tap shows as a dot on the video.
 adb shell settings put system show_touches 1 || true
+# A slow emulator can raise "System UI isn't responding" over the launcher's add-widget sheet:
+# hide such dialogs so they never cover a flow (the tests also tap Wait if one shows).
+adb shell settings put global hide_error_dialogs 1 || true
 runner=$pkg.test/androidx.test.runner.AndroidJUnitRunner
 
 # record <name> <lang> <test class> [screenrecord size]

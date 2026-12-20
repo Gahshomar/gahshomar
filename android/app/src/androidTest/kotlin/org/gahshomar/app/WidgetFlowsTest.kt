@@ -52,10 +52,17 @@ class WidgetFlowsTest {
         AppWidgetManager.getInstance(ctx).requestPinAppWidget(ComponentName(ctx, receiver), null, null)
         // On a fresh emulator the launcher's dialog shows only Cancel for ~10 s, until it has
         // drawn the widget preview: Add comes after.
-        val add = device.wait(Until.findObject(By.text(Pattern.compile("(?i)add( to home screen| automatically)?"))), 30_000)
+        val addText = By.text(Pattern.compile("(?i)add( to home screen| automatically)?"))
+        // A slow emulator can show "System UI isn't responding" over the sheet: wait it out.
+        var add: androidx.test.uiautomator.UiObject2? = null
+        val until = System.currentTimeMillis() + 45_000
+        while (add == null && System.currentTimeMillis() < until) {
+            device.findObject(By.text("Wait"))?.click()
+            add = device.wait(Until.findObject(addText), 3_000)
+        }
         assertNotNull("The launcher did not offer to add the widget", add)
         beat(1200)
-        add.click()
+        add!!.click()
         beat(2000)
     }
 
@@ -82,8 +89,15 @@ class WidgetFlowsTest {
         assertNotNull("No month title on the widget ($title)", head)
         step("Tap the title: the 12 months; pick Farvardin", "زدن روی عنوان: ۱۲ ماه؛ انتخاب فروردین")
         head.click()
-        beat(2000)
-        click(f.monthName(CalendarKind.PERSIAN, 1))
+        // A tap can be lost while the launcher redraws the widget after the arrows: tap again
+        // until the 12 months show.
+        val farvardin = f.monthName(CalendarKind.PERSIAN, 1)
+        var tries = 0
+        while (device.wait(Until.findObject(By.text(farvardin)), 4_000) == null && tries++ < 3) {
+            device.wait(Until.findObject(By.textContains("▾")), 4_000)?.click()
+        }
+        beat(1500)
+        click(farvardin)
         step("Switch to Gregorian and back, then Today", "رفتن به میلادی و بازگشت، سپس امروز")
         click(f.calName(CalendarKind.GREGORIAN), 2200)
         click(f.calName(CalendarKind.PERSIAN))

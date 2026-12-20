@@ -11,6 +11,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -381,25 +382,31 @@ fun ItemRow(s: AppState, it: Item, compact: Boolean = false) {
         if (ev != null) f.years(it.ordinal) else f.t.occasion,
     ).filter { x -> x.isNotEmpty() }.joinToString(f.sep)
     val cd = f.countdown(s.sel, it.date, s.sel == s.today)
-    Row(
-        Modifier.fillMaxWidth().then(if (ev != null) Modifier.clickable(role = Role.Button) { s.edit(ev) } else Modifier)
-            .heightIn(min = if (compact) 52.dp else 64.dp).padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(10.dp).background(dotColor(it.kind), CircleShape))
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
-            Text(f.itemTitle(it, book), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (sub.isNotEmpty()) {
-                // Both dates, always in full: it wraps rather than cuts.
-                Text(sub, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    // In a narrow column (the side column of a portrait tablet) the count goes under the dates,
+    // so the name keeps the row's width and wraps between words, never cut with "…".
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val narrow = maxWidth < 320.dp
+        val countColor = if (n <= 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+        Row(
+            Modifier.fillMaxWidth().then(if (ev != null) Modifier.clickable(role = Role.Button) { s.edit(ev) } else Modifier)
+                .heightIn(min = if (compact) 52.dp else 64.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(10.dp).background(dotColor(it.kind), CircleShape))
+            Spacer(Modifier.width(if (narrow) 12.dp else 16.dp))
+            Column(Modifier.weight(1f)) {
+                Text(f.itemTitle(it, book), style = MaterialTheme.typography.bodyLarge)
+                if (sub.isNotEmpty()) {
+                    // Both dates, always in full: it wraps rather than cuts.
+                    Text(sub, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (narrow) Text(cd, style = MaterialTheme.typography.labelMedium, color = countColor)
+            }
+            if (!narrow) {
+                Spacer(Modifier.width(12.dp))
+                Text(cd, style = MaterialTheme.typography.labelMedium, color = countColor)
             }
         }
-        Spacer(Modifier.width(12.dp))
-        Text(
-            cd, style = MaterialTheme.typography.labelMedium,
-            color = if (n <= 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 
