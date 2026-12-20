@@ -52,10 +52,17 @@ class WidgetFlowsTest {
         AppWidgetManager.getInstance(ctx).requestPinAppWidget(ComponentName(ctx, receiver), null, null)
         // On a fresh emulator the launcher's dialog shows only Cancel for ~10 s, until it has
         // drawn the widget preview: Add comes after.
-        val add = device.wait(Until.findObject(By.text(Pattern.compile("(?i)add( to home screen| automatically)?"))), 30_000)
+        val addText = By.text(Pattern.compile("(?i)add( to home screen| automatically)?"))
+        // A slow emulator can show "System UI isn't responding" over the sheet: wait it out.
+        var add: androidx.test.uiautomator.UiObject2? = null
+        val until = System.currentTimeMillis() + 45_000
+        while (add == null && System.currentTimeMillis() < until) {
+            device.findObject(By.text("Wait"))?.click()
+            add = device.wait(Until.findObject(addText), 3_000)
+        }
         assertNotNull("The launcher did not offer to add the widget", add)
         beat(1200)
-        add.click()
+        add!!.click()
         beat(2000)
     }
 
