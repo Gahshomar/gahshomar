@@ -78,18 +78,27 @@ class WearScreenshots {
             if (b.top < -1f || b.bottom > size.height + 1f || out) label else null
         }
         org.junit.Assert.assertTrue("Text cut by the round edge at rest: $bad", bad.isEmpty())
+        // Names and dates wrap, never shortened with "…".
+        val short = all(root).filter { it.config.contains(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) }.flatMap { n ->
+            val rs = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            n.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(rs)
+            rs.filter { r -> (0 until r.lineCount).any { r.isLineEllipsized(it) } }.map { it.layoutInput.text.text }
+        }
+        org.junit.Assert.assertTrue("Text shortened with an ellipsis: $short", short.isEmpty())
     }
 
     @Test fun monthEn() {
         val s = testStore(Lang.EN)
         rule.setContent { WearApp(s, TODAY, start = "month") }
         shot("wear-month-en")
+        assertNothingCutAtRest()
     }
 
     @Test fun monthFa() {
         val s = testStore(Lang.FA)
         rule.setContent { WearApp(s, TODAY, start = "month") }
         shot("wear-month-fa")
+        assertNothingCutAtRest()
     }
 
     // gahshomar.org's pictures (CI artifact `website-shots`; names are the site's contract).
@@ -137,6 +146,7 @@ class WearScreenshots {
         val f = Fmt(Lang.FA, MonthNames.IRANIAN)
         rule.setContent { WearTheme(true) { androidx.wear.compose.material3.AppScaffold(timeText = { WearTimeText(f) }) { MonthScreen(s, f, TODAY, CalendarKind.PERSIAN, 0, startInMonths = true) } } }
         shot("wear-months-fa")
+        assertNothingCutAtRest()
     }
 }
 

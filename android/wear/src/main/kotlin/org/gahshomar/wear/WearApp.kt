@@ -163,9 +163,10 @@ fun TodayScreen(store: Store, fmt: Fmt, day: String, rev: Int, openMonth: () -> 
                         colors = ButtonDefaults.filledTonalButtonColors(),
                         icon = { Box(Modifier.size(8.dp).clip(CircleShape).background(Color(itemColor(i.kind)))) },
                         secondaryLabel = {
-                            Text(fmt.dm(i.date, CalendarKind.PERSIAN) + fmt.sep + fmt.countdownShort(day, i.date), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(fmt.dm(i.date, CalendarKind.PERSIAN) + fmt.sep + fmt.countdownShort(day, i.date))
                         },
-                        label = { Text(fmt.itemTitle(i, store.book), maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                        // Names and dates wrap, never cut with "…" (rule no-overlap-any-width).
+                        label = { Text(fmt.itemTitle(i, store.book)) },
                     )
                 }
             }
