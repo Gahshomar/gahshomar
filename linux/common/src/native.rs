@@ -139,7 +139,38 @@ pub fn read_windows(path: &Path) -> Option<Saved> {
 
 /// The first of the Mac app's places that holds anything.
 pub fn read_mac(home: &Path) -> Option<Saved> {
-    mac_candidates(home).iter().find_map(|p| read_plist(p))
+    mac_candidates(home).iter().find_map(|p| {
+        #[cfg(target_os = "macos")]
+        if let Some(saved) = read_defaults(p) {
+            return Some(saved);
+        }
+        read_plist(p)
+    })
+}
+
+/// The values of a preferences file as the system has them now. The app writes through
+/// cfprefsd, which writes the file to disk only later, so the file alone can be out of date;
+/// `defaults export` asks cfprefsd.
+#[cfg(target_os = "macos")]
+fn read_defaults(path: &Path) -> Option<Saved> {
+    if !path.is_file() {
+        return None;
+    }
+    let domain = path.with_extension("");
+    let out = std::process::Command::new("/usr/bin/defaults")
+        .arg("export")
+        .arg(&domain)
+        .arg("-")
+        .stderr(std::process::Stdio::null())
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let v = plist::Value::from_reader(std::io::Cursor::new(out.stdout)).ok()?;
+    let dict = v.as_dictionary()?;
+    let saved = Saved::from_lookup(|k| dict.get(k).and_then(|x| x.as_string()).map(str::to_string));
+    (!saved.is_empty()).then_some(saved)
 }
 
 /// The Mac and Windows apps' settings (`prefs.v1`):
