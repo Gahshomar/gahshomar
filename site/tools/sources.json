@@ -24,7 +24,7 @@
         "ios/GahshomarWidgets",
         "ios/GahshomarKit/Sources"
       ],
-      "commit": "a24b50d0cfd9b967bb707e4a2f7014ea4ccb94b7",
+      "commit": "12d19318440f3ea301d71848e4a52315cea65c9a",
       "shots": [
         "iphone-fa",
         "iphone-en",
@@ -44,7 +44,7 @@
         "ios/GahshomarWatch",
         "ios/GahshomarWatchWidgets"
       ],
-      "commit": "a24b50d0cfd9b967bb707e4a2f7014ea4ccb94b7",
+      "commit": "12d19318440f3ea301d71848e4a52315cea65c9a",
       "shots": [
         "awatch-today-fa",
         "awatch-today-en",
@@ -137,7 +137,7 @@
         "win-tray-fa",
         "win-tray-en"
       ],
-      "commit": "a24b50d0cfd9b967bb707e4a2f7014ea4ccb94b7"
+      "commit": "a36cb129c27e520b2bcb082e3df0dd33a681c79a"
     },
     "design": {
       "from": "mockups canvas boards, rendered by a Claude session (CI cannot open the canvas); checked by the scheduled sync audit",
