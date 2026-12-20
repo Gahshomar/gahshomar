@@ -145,7 +145,12 @@ fn popover_inside(ui: &Ui, run: &Run, pop: &gtk::Popover, what: &str) {
     let win: gtk::Widget = ui.win.clone().upcast();
     match pop.compute_bounds(&win) {
         Some(r) => run.check(r.x() >= -1.0 && r.x() + r.width() <= win.width() as f32 + 1.0, || {
-            format!("{what}: popover from x {} to {} leaves the window (width {})", r.x(), r.x() + r.width(), win.width())
+            format!(
+                "{what}: popover from x {} to {} leaves the window (width {})",
+                r.x(),
+                r.x() + r.width(),
+                win.width()
+            )
         }),
         None => run.fail(format!("{what}: popover not shown")),
     }
@@ -167,11 +172,7 @@ fn window_origin() -> Option<(i32, i32)> {
             "X" => cur.0 = v,
             "Y" => cur.1 = v,
             "WIDTH" => cur.2 = v,
-            "SCREEN" => {
-                if cur.2 > 200 && best.map_or(true, |(_, _, w)| cur.2 > w) {
-                    best = Some(cur);
-                }
-            }
+            "SCREEN" if cur.2 > 200 && best.is_none_or(|(_, _, w)| cur.2 > w) => best = Some(cur),
             _ => {}
         }
     }
@@ -419,7 +420,10 @@ async fn sweep(ui: &Rc<Ui>, run: &Run) {
                     let stack = ui.parts.borrow().as_ref().and_then(|p| p.stack.clone());
                     if let Some(s) = stack {
                         // Scrolled to the end, the day's buttons are whole, above the tab bar.
-                        let page = s.visible_child().and_then(|c| find(&c, |w| w.is::<gtk::ScrolledWindow>())).and_downcast::<gtk::ScrolledWindow>();
+                        let page = s
+                            .visible_child()
+                            .and_then(|c| find(&c, |w| w.is::<gtk::ScrolledWindow>()))
+                            .and_downcast::<gtk::ScrolledWindow>();
                         if let Some(page) = page {
                             let adj = page.vadjustment();
                             adj.set_value(adj.upper() - adj.page_size());
