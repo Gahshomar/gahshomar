@@ -71,6 +71,8 @@ impl SideView {
         }
         let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).build();
         list.add_css_class("boxed-list");
+        // The card wraps its rows; it does not stretch down the column.
+        list.set_valign(gtk::Align::Start);
         list.set_widget_name("evList");
         list.update_property(&[gtk::accessible::Property::Label(tt.coming)]);
         let lw = w.clone();
