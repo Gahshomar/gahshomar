@@ -50,10 +50,10 @@ class PinnedTabTest {
 class PhoneLandscapeScreenshots {
     @get:Rule val rule = createComposeRule()
 
-    private fun shot(name: String, lang: Lang, setup: (org.gahshomar.app.ui.AppState) -> Unit) {
+    private fun shot(name: String, lang: Lang, dark: Boolean = false, setup: (org.gahshomar.app.ui.AppState) -> Unit) {
         val s = testState(lang)
         setup(s)
-        rule.setContent { GahshomarTheme(rtl = lang == Lang.FA, dark = false) { GahshomarApp(s) } }
+        rule.setContent { GahshomarTheme(rtl = lang == Lang.FA, dark = dark) { GahshomarApp(s) } }
         rule.waitForIdle()
         rule.onRoot().captureRoboImage("build/screenshots/$name.png")
         if (lang == Lang.FA) assertPersianDigits(rule)
@@ -63,4 +63,8 @@ class PhoneLandscapeScreenshots {
     @Test fun tourNewEn() = shot("phone-land-tour-new-en", Lang.EN) { it.tour = TourStep.New }
     @Test fun calendarFa() = shot("phone-land-calendar-fa", Lang.FA) {}
     @Test fun pinnedEn() = shot("phone-land-pinned-en", Lang.EN) { it.tab = Tab.Pinned }
+    @Test fun calendarFaDark() = shot("phone-land-calendar-fa-dark", Lang.FA, dark = true) {}
+    @Test fun calendarEnDark() = shot("phone-land-calendar-en-dark", Lang.EN, dark = true) {}
+    @Test fun pinnedFaDark() = shot("phone-land-pinned-fa-dark", Lang.FA, dark = true) { it.tab = Tab.Pinned }
+    @Test fun pinnedEnDark() = shot("phone-land-pinned-en-dark", Lang.EN, dark = true) { it.tab = Tab.Pinned }
 }
