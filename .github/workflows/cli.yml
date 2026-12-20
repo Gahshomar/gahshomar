@@ -106,7 +106,9 @@ jobs:
           defaults write com.apple.dock autohide -bool true && killall Dock && sleep 2
           python3 linux/cli/tests/terminal_demo.py dist/gahshomar en films/cli-mac-en.mp4
           defaults write "$domain" events.v2 -string "$(ev 'تولد سارا' 'سالگرد پدربزرگ' 'تولد مامان')"
-          dist/gahshomar --lang fa upcoming | grep -q "تولد سارا"
+          # On the films' day (the step itself runs on the real date).
+          out=$(GAHSHOMAR_TODAY=2026-12-18 dist/gahshomar --lang fa upcoming); echo "$out"
+          echo "$out" | grep -q "تولد سارا"
           python3 linux/cli/tests/terminal_demo.py dist/gahshomar fa films/cli-mac-fa.mp4
       - uses: actions/upload-artifact@v4
         with:
