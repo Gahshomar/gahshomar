@@ -287,6 +287,8 @@ impl PinsView {
                     let e = lab(&ev_text);
                     e.add_css_class("dim-label");
                     e.set_ellipsize(gtk::pango::EllipsizeMode::End);
+                    // Short names (Nowruz, Yalda) are never cut; long lists of events may be.
+                    e.set_width_chars(ev_text.chars().count().min(10) as i32);
                     e.add_css_class("gs-may-cut");
                     eb.append(&e);
                     v.append(&eb);

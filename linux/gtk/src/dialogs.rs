@@ -114,7 +114,53 @@ pub fn edit_event(ui: &Ui, ev: YearlyEvent, is_new: bool) {
     let month_dd = gtk::DropDown::from_strings(&mrefs);
     month_dd.set_selected(ev.month as u32 - 1);
     month_dd.set_hexpand(true);
-    month_dd.update_property(&[gtk::accessible::Property::Label(tt.month)]);
+    // The month is picked from a 3x4 grid, as everywhere else (never a long list); the
+    // drop-down only keeps the choice and is not shown.
+    let month_grid = gtk::Grid::builder()
+        .row_spacing(4)
+        .column_spacing(4)
+        .column_homogeneous(true)
+        .margin_start(6)
+        .margin_end(6)
+        .margin_top(6)
+        .margin_bottom(6)
+        .build();
+    let month_pop = gtk::Popover::builder().child(&month_grid).build();
+    let month_btn = gtk::MenuButton::builder()
+        .popover(&month_pop)
+        .always_show_arrow(true)
+        .label(months[ev.month as usize - 1].as_str())
+        .hexpand(true)
+        .tooltip_text(tt.month)
+        .build();
+    month_btn.add_css_class("gs-edit-month");
+    month_btn.update_property(&[gtk::accessible::Property::Label(tt.month)]);
+    let month_buttons: Vec<gtk::Button> = (0..12u32)
+        .map(|i| {
+            let b = gtk::Button::builder().label(months[i as usize].as_str()).build();
+            b.set_width_request(96);
+            let (dd, pop) = (month_dd.clone(), month_pop.clone());
+            b.connect_clicked(move |_| {
+                pop.popdown();
+                dd.set_selected(i);
+            });
+            month_grid.attach(&b, (i % 3) as i32, (i / 3) as i32, 1, 1);
+            b
+        })
+        .collect();
+    let show_month = {
+        let (btn, months, bs) = (month_btn.clone(), months.clone(), month_buttons.clone());
+        move |sel: u32| {
+            btn.set_label(&months[sel as usize]);
+            for (i, b) in bs.iter().enumerate() {
+                let on = i as u32 == sel;
+                b.remove_css_class(if on { "flat" } else { "suggested-action" });
+                b.add_css_class(if on { "suggested-action" } else { "flat" });
+            }
+        }
+    };
+    show_month(month_dd.selected());
+    month_dd.connect_selected_notify(move |dd| show_month(dd.selected()));
     let year = gtk::Entry::builder()
         .placeholder_text(tt.year_p)
         .max_length(4)
@@ -124,7 +170,7 @@ pub fn edit_event(ui: &Ui, ev: YearlyEvent, is_new: bool) {
         .build();
     year.update_property(&[gtk::accessible::Property::Label(tt.year_p)]);
     row.append(&day_dd);
-    row.append(&month_dd);
+    row.append(&month_btn);
     row.append(&year);
     let card = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).build();
     card.add_css_class("boxed-list");

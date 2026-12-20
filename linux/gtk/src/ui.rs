@@ -261,6 +261,9 @@ impl Ui {
             }
             for s in &p.sides {
                 s.refresh(&st);
+                // A short window (a phone on its side) packs the column tighter, so its
+                // buttons are on screen.
+                s.root.set_spacing(if self.short.get() { 4 } else { 10 });
             }
         }
         self.filling.set(false);

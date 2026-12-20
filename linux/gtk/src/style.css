@@ -23,3 +23,5 @@
 /* Short windows (a phone on its side): six weeks must fit without scrolling. */
 .gs-short .gs-num { min-width: 24px; min-height: 24px; }
 .gs-short .gs-grid .gs-wd { margin-bottom: 0; }
+.gs-short .gs-side button.pill { padding-top: 5px; padding-bottom: 5px; min-height: 0; }
+.gs-short .gs-side .title-2 { font-size: 1.2em; }

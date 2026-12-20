@@ -379,6 +379,32 @@ async fn sweep(ui: &Rc<Ui>, run: &Run) {
                 if ui.mode.get() == Mode::Narrow {
                     let stack = ui.parts.borrow().as_ref().and_then(|p| p.stack.clone());
                     if let Some(s) = stack {
+                        // Scrolled to the end, the day's buttons are whole, above the tab bar.
+                        let page = s.visible_child().and_downcast::<gtk::ScrolledWindow>();
+                        if let Some(page) = page {
+                            let adj = page.vadjustment();
+                            adj.set_value(adj.upper() - adj.page_size());
+                            wait(300).await;
+                            let pw: gtk::Widget = page.clone().upcast();
+                            let label = t(&ui.st.borrow()).new_ev;
+                            match find(&pw, |w| {
+                                w.downcast_ref::<gtk::Button>().and_then(|b| b.label()).is_some_and(|l| l == label)
+                            }) {
+                                Some(b) => {
+                                    let r = rect(&b, &pw);
+                                    let inside = r.is_some_and(|r| {
+                                        r.y() >= -1.0 && r.y() + r.height() <= pw.height() as f32 + 1.0
+                                    });
+                                    run.check(inside, || {
+                                        format!("{at}: \"{label}\" is cut off at the end of the Calendar tab")
+                                    });
+                                }
+                                None => run.fail(format!("{at}: no \"{label}\" button on the Calendar tab")),
+                            }
+                            check_layout(ui, run, &format!("{at}-end"));
+                            shot(ui, run, &format!("sweep-{at}-end"));
+                            adj.set_value(0.0);
+                        }
                         s.set_visible_child_name("pinned");
                         wait(300).await;
                         check_layout(ui, run, &format!("{at}-pinned"));
@@ -521,12 +547,33 @@ async fn flows(ui: &Rc<Ui>, run: &Run) {
             None => run.fail("no title field in the editor".into()),
         }
         step(ui, run, &mut n, &format!("{ln}-new-event"), p).await;
+        // Its month comes from a 3x4 grid too.
+        let mb = dialog(ui).and_then(|d| find(&d.upcast(), |w| w.has_css_class("gs-edit-month")));
+        let want = {
+            let st = ui.st.borrow();
+            st.ctx().month_name(st.cal(), 11).to_string()
+        };
+        match mb.and_downcast::<gtk::MenuButton>() {
+            Some(mb) => {
+                mb.popup();
+                step(ui, run, &mut n, &format!("{ln}-event-month-grid"), p).await;
+                match mb.popover().and_then(|pop| button_labelled(&pop.upcast(), &want)) {
+                    Some(b) => b.emit_clicked(),
+                    None => run.fail(format!("the editor's month grid lacks {want}")),
+                }
+                run.check(mb.label().is_some_and(|l| l == want), || "the editor's month did not change".into());
+            }
+            None => run.fail("no month button in the editor".into()),
+        }
         if let Some(b) = dialog_button(ui, run, tt.save) {
             b.emit_clicked();
         }
         wait(300).await;
         let id = ui.st.borrow().book.events().iter().find(|e| e.title == title).map(|e| e.id.clone());
         run.check(id.is_some(), || "saved event is not in the book".into());
+        run.check(ui.st.borrow().book.events().iter().any(|e| e.title == title && e.month == 11), || {
+            "the event was not saved in the month picked from the grid".into()
+        });
         run.check(dialog(ui).is_none(), || "editor stayed open".into());
         step(ui, run, &mut n, &format!("{ln}-event-saved"), p).await;
 
