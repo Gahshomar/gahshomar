@@ -32,7 +32,7 @@ WORKFLOWS = {
     'ics.yml': {'crates': ['core'], 'reads': []},
     'web.yml': {'crates': ['wasm'], 'reads': ['web/**']},
     'ios.yml': {'crates': ['ffi'], 'reads': ['ios/**'] + GARMIN_PROTOCOL},
-    'android.yml': {'crates': ['ffi'], 'reads': ['android/**'] + GARMIN_PROTOCOL},
+    'android.yml': {'crates': ['ffi'], 'reads': ['android/**', 'qa/caption_video.py', 'qa/media.py'] + GARMIN_PROTOCOL},
     'windows.yml': {'crates': ['ffi'], 'reads': ['windows/**']},
     'linux.yml': {'crates': ['linux/cli', 'linux/gtk'], 'reads': ['linux/**', 'rustfmt.toml']},
     # The Plasma applet talks to the D-Bus service of linux/cli, built in the same job.
