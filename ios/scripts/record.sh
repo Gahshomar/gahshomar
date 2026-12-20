@@ -2,10 +2,9 @@
 # Screen recording of a simulator while UI tests drive it, for the visual review.
 #   record.sh start <simulator id> <file.mp4>   starts recording in the background
 #   record.sh stop                               finishes the file (recordVideo needs SIGINT)
-# Next to the video it writes <file>.start and <file>.stop (seconds since 1970).
-# ios/scripts/caption_recordings.py lines up the tests' steps (<file>.steps.jsonl) with the video
-# by the stop time: recordVideo can start its first frame many seconds after it was launched,
-# but the file always ends when it is stopped.
+# Next to the video it writes <file>.start (when simctl says "Recording started", i.e. the video's
+# first frame), <file>.stop and <file>.log (seconds since 1970). ios/scripts/caption_recordings.py
+# places the tests' steps (<file>.steps.jsonl) in the video by the start time.
 set -euo pipefail
 pidfile="${RUNNER_TEMP:-/tmp}/gahshomar-record.pid"
 now() { python3 -c 'import time; print(time.time())'; }

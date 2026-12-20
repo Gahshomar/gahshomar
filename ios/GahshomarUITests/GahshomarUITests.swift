@@ -19,6 +19,11 @@ final class GahshomarUITests: XCTestCase {
         try XCTSkipIf(tablet != isPad, "runs on the other device")
     }
 
+    override func tearDown() {
+        endClip() // the test's video clip ends here, before the app is closed
+        super.tearDown()
+    }
+
     // MARK: helpers
 
     @discardableResult
@@ -38,17 +43,21 @@ final class GahshomarUITests: XCTestCase {
         if let width { app.launchArguments += ["-GahshomarWidth", String(width)] }
         if let textSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize] }
         app.launchArguments += extra
+        endClip() // the previous launch's clip ends before this app replaces it
         self.lang = lang
+        app.launch()
+        XCTAssertTrue(el(widgets ? "widgetGallery" : "today").waitForExistence(timeout: 15))
+        // Named once the app is on screen: each video clip starts at its test's first step, so it
+        // opens on this app and not on the previous test's.
         if widgets {
             step("The widgets" + (dark ? ", dark mode" : ""), "ابزارک‌ها" + (dark ? "، حالت تیره" : ""))
         } else if let i = extra.firstIndex(of: "-GahshomarQuickAction"), i + 1 < extra.count {
             step("Home Screen quick action: \(extra[i + 1])", "میان‌بر صفحه اصلی: \(extra[i + 1] == "new" ? "رویداد تازه" : "سنجاق‌شده‌ها")")
         } else {
-            step("Open Gahshomar in " + (lang == .fa ? "Persian" : "English") + (dark ? ", dark mode" : ""),
-                 "باز کردن گاهشمار به " + (lang == .fa ? "فارسی" : "انگلیسی") + (dark ? "، حالت تیره" : ""))
+            step("Gahshomar in " + (lang == .fa ? "Persian" : "English") + (dark ? ", dark mode" : ""),
+                 "گاهشمار به " + (lang == .fa ? "فارسی" : "انگلیسی") + (dark ? "، حالت تیره" : ""))
         }
-        app.launch()
-        XCTAssertTrue(el(widgets ? "widgetGallery" : "today").waitForExistence(timeout: 15))
+        if recording { sleep(1) } // a moment on the opened app before the test acts
         return lang.strings
     }
 
@@ -68,11 +77,18 @@ final class GahshomarUITests: XCTestCase {
 
     /// Names the next action for the recording's caption band (ios/scripts/caption_recordings.py
     /// cuts the recording per test and language and captions each clip with these lines).
-    func step(_ en: String, _ fa: String) {
+    var recording: Bool { !(ProcessInfo.processInfo.environment["STEPS_FILE"] ?? "").isEmpty }
+
+    func step(_ en: String, _ fa: String) { writeStep(["text": lang == .fa ? fa : en]) }
+
+    /// Ends the current video clip (ios/scripts/caption_recordings.py), e.g. before a relaunch.
+    func endClip() { writeStep(["end": true]) }
+
+    private func writeStep(_ fields: [String: Any]) {
         guard let file = ProcessInfo.processInfo.environment["STEPS_FILE"], !file.isEmpty else { return }
         let test = name.split(separator: " ").last.map { String($0.dropLast()) } ?? name
-        let line: [String: Any] = ["wall": Date().timeIntervalSince1970, "test": test, "lang": lang.rawValue,
-                                   "text": lang == .fa ? fa : en]
+        var line: [String: Any] = ["wall": Date().timeIntervalSince1970, "test": test, "lang": lang.rawValue]
+        line.merge(fields) { $1 }
         guard var data = try? JSONSerialization.data(withJSONObject: line) else { return }
         data.append(0x0A)
         if let h = FileHandle(forWritingAtPath: file) {
@@ -258,6 +274,12 @@ final class GahshomarUITests: XCTestCase {
             }
             settle()
             snap("widgets-\(lang.rawValue)-\(dark ? "dark" : "light")")
+            // The Lock Screen rectangular widget is below the fold on a phone.
+            step("The Lock Screen widgets, scrolled down", "ابزارک‌های صفحهٔ قفل، پایین‌تر")
+            el("widgetGallery").swipeUp()
+            XCTAssertTrue(app.windows.firstMatch.frame.contains(el("glanceRectangular").frame))
+            settle()
+            snap("widgets-\(lang.rawValue)-\(dark ? "dark" : "light")-lower")
         }
     }
 

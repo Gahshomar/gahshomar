@@ -3,12 +3,13 @@
 
   python3 ios/scripts/caption_recordings.py RECORDINGS_DIR OUT_DIR
 
-Each recording X.mp4 (ios/scripts/record.sh) has X.start and X.stop (when it was started and
-stopped) and, when the tests
-named their steps, X.steps.jsonl: one JSON object a line, {"wall", "test", "lang", "text"}, written
-by the UI tests' step() just before each action. Consecutive steps of the same test and language
-make one clip, from its first step to the next clip's first step (or the recording's end), named
-X-<test>-<lang>.mp4 and captioned with qa/caption_video.py. Recordings without steps are left out.
+Each recording X.mp4 (ios/scripts/record.sh) has X.start (its first frame), X.stop and X.log and,
+when the tests named their steps, X.steps.jsonl: one JSON object a line, {"wall", "test", "lang",
+"text"}, written by the UI tests' step() (just before each action; a launch once the app is on
+screen), or {"wall", "test", "lang", "end": true} before a relaunch and when a test ends.
+Consecutive steps of the same test and language make one clip, from its first step to its end
+marker (at most 8 s after its last step), named X-<test>-<lang>.mp4 and captioned with
+qa/caption_video.py. Recordings without steps are left out.
 """
 import json
 import os
@@ -26,22 +27,30 @@ def duration(path):
 
 
 def clips(steps, start, dur):
-    """[(test, lang, t0, t1, [{t, text}])] with times in the video."""
-    out = []
+    """[(test, lang, t0, t1, [{t, text}])] with times in the video. A step {"end": true} (the UI
+    tests write one before each relaunch and when a test ends) closes the clip being built."""
+    out, open_ = [], False
     for s in steps:
         t = s['wall'] - start
         if t < 0 or t > dur:
             continue
+        if s.get('end'):
+            if open_:
+                out[-1][3] = t
+            open_ = False
+            continue
         key = (s['test'], s['lang'])
-        if not out or out[-1][0] != key:
-            out.append([key, t, [{'t': t, 'text': s['text']}]])
-        else:
-            out[-1][2].append({'t': t, 'text': s['text']})
+        if not open_ or out[-1][0] != key:
+            if open_:
+                out[-1][3] = t
+            out.append([key, t, [], None])
+            open_ = True
+        out[-1][2].append({'t': t, 'text': s['text']})
     res = []
-    for i, (key, t0, ss) in enumerate(out):
-        # Ends at the next clip, but at most 8 s after its last step (the recording runs on while
-        # xcodebuild wraps up, and a long tail would show one stale caption).
-        t1 = min(out[i + 1][1] if i + 1 < len(out) else dur, ss[-1]['t'] + 8)
+    for key, t0, ss, end in out:
+        # Ends at its end marker, but at most 8 s after its last step (a long tail would show one
+        # stale caption).
+        t1 = min(end if end is not None else dur, ss[-1]['t'] + 8)
         # Begin half a second early so the first caption is up as the action starts.
         t0 = max(0.0, t0 - 0.5)
         if t1 - t0 >= 3:
@@ -62,10 +71,11 @@ def main(src, dst):
                 continue
             video = base + '.mp4'
             dur = duration(video)
-            # The video ends when it was stopped, but its first frame can come long after the
-            # recorder was started, so the stop time places the steps (the start time is only
-            # used for recordings made before .stop existed).
-            if os.path.exists(base + '.stop'):
+            # record.sh writes X.start once simctl says "Recording started" (X.log): the video's
+            # first frame. Older recordings wrote it as soon as simctl was launched, often many
+            # seconds early; for those the stop time minus the length is the better guess.
+            started = os.path.exists(base + '.log') and 'Recording started' in open(base + '.log', errors='replace').read()
+            if not started and os.path.exists(base + '.stop'):
                 start = float(open(base + '.stop').read()) - dur
             else:
                 start = float(open(base + '.start').read())

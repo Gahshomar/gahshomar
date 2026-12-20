@@ -13,10 +13,15 @@ final class WatchUITests: XCTestCase {
     var fa = false
 
     /// Names the next action for the recording's caption band (see GahshomarUITests.step).
-    func step(_ en: String, _ faText: String) {
+    func step(_ en: String, _ faText: String) { write(["text": fa ? faText : en]) }
+
+    /// Ends the current video clip, before a relaunch or when the test ends.
+    func endClip() { write(["end": true]) }
+
+    private func write(_ fields: [String: Any]) {
         guard let file = ProcessInfo.processInfo.environment["STEPS_FILE"], !file.isEmpty else { return }
-        let line: [String: Any] = ["wall": Date().timeIntervalSince1970, "test": "testWatch", "lang": fa ? "fa" : "en",
-                                   "text": fa ? faText : en]
+        var line: [String: Any] = ["wall": Date().timeIntervalSince1970, "test": "testWatch", "lang": fa ? "fa" : "en"]
+        line.merge(fields) { $1 }
         guard var data = try? JSONSerialization.data(withJSONObject: line) else { return }
         data.append(0x0A)
         if let h = FileHandle(forWritingAtPath: file) {
@@ -30,8 +35,8 @@ final class WatchUITests: XCTestCase {
 
     func testWatch() {
         for lang in ["fa", "en"] {
+            endClip()
             fa = lang == "fa"
-            step("Open Gahshomar on the watch in English", "باز کردن گاهشمار ساعت به فارسی")
             app = XCUIApplication()
             app.launchArguments = [
                 "-AppleLanguages", "(\(lang))", "-AppleLocale", fa ? "fa_IR" : "en_US",
@@ -42,7 +47,9 @@ final class WatchUITests: XCTestCase {
             // Today: the Persian date and what is next.
             XCTAssertTrue(app.staticTexts[fa ? "۲۷ آذر ۱۴۰۵" : "27 Azar 1405"].waitForExistence(timeout: 15))
             XCTAssertTrue(app.staticTexts[fa ? "تولد سارا" : "Sara’s birthday"].exists)
-            step("Today: the Persian date and what is next", "امروز: تاریخ شمسی و رویداد بعدی")
+            // Named once the app is on screen, so the clip opens on it (not on the watch face).
+            step("Gahshomar on the watch, today: the Persian date and what is next",
+                 "گاهشمار روی ساعت، امروز: تاریخ شمسی و رویداد بعدی")
             sleep(3)
 
             // Coming up, one page down.
@@ -92,5 +99,6 @@ final class WatchUITests: XCTestCase {
             el("today").tap()
             sleep(2)
         }
+        endClip()
     }
 }
