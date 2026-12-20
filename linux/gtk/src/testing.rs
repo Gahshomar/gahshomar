@@ -590,7 +590,11 @@ async fn flows(ui: &Rc<Ui>, run: &Run) {
                 });
                 adw::prelude::ActionRowExt::activate(&c);
                 wait(600).await;
-                screen_shot(ui, run, &format!("settings-week-open-{ln}"));
+                screen_shot(ui, run, &format!("settings-week-open-{ln}-light"));
+                set_dark(true);
+                wait(400).await;
+                screen_shot(ui, run, &format!("settings-week-open-{ln}-dark"));
+                set_dark(false);
                 for p in popovers(&c.clone().upcast()) {
                     p.popdown();
                 }
