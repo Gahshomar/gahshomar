@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.gahshomar.app.ui.AppState
@@ -75,8 +76,31 @@ class TabletScreenshots {
     @Test fun tourPinsFa() = shot("tablet-tour-fa-11", Lang.FA, false) { it.tour = TourStep.Pins }
 }
 
+/** Portrait tablets get the board too (rule big-screen-board), in light and dark. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = TABLET_PORTRAIT)
+class TabletPortraitScreenshots {
+    @get:Rule val rule = createComposeRule()
+
+    private fun shot(name: String, lang: Lang, dark: Boolean) {
+        val s = testState(lang)
+        s.select("2026-12-21")
+        rule.setContent { GahshomarTheme(rtl = lang == Lang.FA, dark = dark) { GahshomarApp(s) } }
+        rule.waitForIdle()
+        rule.onNodeWithTag("pins").assertExists()
+        rule.onRoot().captureRoboImage("build/screenshots/$name.png")
+        if (lang == Lang.FA) assertPersianDigits(rule)
+    }
+
+    @Test fun boardFaDark() = shot("tablet-portrait-board-fa-dark", Lang.FA, true)
+    @Test fun boardEnDark() = shot("tablet-portrait-board-en-dark", Lang.EN, true)
+    @Test fun boardEnLight() = shot("tablet-portrait-board-en-light", Lang.EN, false)
+}
+
 const val PHONE = "w412dp-h915dp-xxhdpi"
 const val TABLET = "w1280dp-h800dp-land-xhdpi"
+const val TABLET_PORTRAIT = "w800dp-h1280dp-port-xhdpi"
 
 /** Rule persian-digits-and-separator: no Latin digit and no "·" in any text of a Persian screen. */
 fun assertPersianDigits(rule: ComposeContentTestRule) {
