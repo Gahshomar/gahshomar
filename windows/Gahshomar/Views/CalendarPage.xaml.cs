@@ -46,6 +46,7 @@ public sealed partial class CalendarPage : UserControl
         Layout(e.NewSize.Width);
         ArrangeControls();
         FitClearAll();
+        FitButtons();
         // The big date gets smaller on narrow windows so a whole date fits on one line.
         DayTitle.FontSize = e.NewSize.Width < 520 ? 22 : 28;
     }
@@ -173,8 +174,17 @@ public sealed partial class CalendarPage : UserControl
         if (NewButton.Parent is not Grid g) return;
         NewButton.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
         ExportButton.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
-        var need = NewButton.DesiredSize.Width + ExportButton.DesiredSize.Width + 8;
-        var stacked = DayPart.ActualWidth > 0 && DayPart.ActualWidth < need;
+        // Side by side the two buttons share the width equally, so each needs the wider one's room.
+        var need = 2 * Math.Max(NewButton.DesiredSize.Width, ExportButton.DesiredSize.Width) + 8;
+        NewButton.InvalidateMeasure(); ExportButton.InvalidateMeasure();
+        // The room the day column is given (see ArrangeControls).
+        var avail = Current switch
+        {
+            Mode.One => Host.ActualWidth - SingleTop.Padding.Left - SingleTop.Padding.Right,
+            Mode.Two => Col1.ActualWidth,
+            _ => Col2.ActualWidth,
+        };
+        var stacked = avail > 0 && avail < need;
         g.RowDefinitions.Clear();
         g.ColumnDefinitions.Clear();
         if (stacked)
@@ -206,6 +216,7 @@ public sealed partial class CalendarPage : UserControl
         SaveWidths();
         ArrangeControls();
         FitClearAll();
+        FitButtons();
     }
 
     void SaveWidths()
