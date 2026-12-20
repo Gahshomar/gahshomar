@@ -90,3 +90,41 @@ for (const [lang, cals] of [['fa', ['شمسی', 'میلادی']], ['en', ['Persi
     expect(bad).toEqual([]);
   });
 }
+
+// The month and year popovers stay whole inside the column that holds them: a column scrolls
+// and clips what sticks out (the Persian year popover once hid under the side column on a tablet,
+// cutting off its "earlier years" arrow).
+for (const lang of ['fa', 'en'] as const) {
+  test(`month and year popovers fit their column at every width, ${lang}`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'the widths are set here, so one run is enough');
+    test.setTimeout(120_000);
+    await page.clock.setFixedTime(TODAY);
+    const prefs = lang === 'en' ? { lang: 'en', cal: 'gregorian', week: 1 } : { lang: 'fa' };
+    await page.addInitScript(([k, p]) => {
+      localStorage.setItem(k, JSON.stringify({ v: 2, prefs: JSON.parse(p) }));
+      localStorage.setItem('gahshomar.webapp.tour', 'done');
+    }, [KEY, JSON.stringify(prefs)]);
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await page.goto('./');
+    await expect(page.locator('#grid .day.today')).toHaveCount(1);
+    const bad: string[] = [];
+    for (const w of WIDTHS) {
+      await page.setViewportSize({ width: w, height: 1000 });
+      for (const btn of ['#mBtn', '#yBtn']) {
+        await page.locator(btn).click();
+        await expect(page.locator('.dpop')).toHaveCount(1);
+        const p = await page.evaluate(() => {
+          const pop = document.querySelector<HTMLElement>('.dpop')!;
+          const r = pop.getBoundingClientRect();
+          const col = pop.parentElement!.closest<HTMLElement>('#left, #mid, #conv');
+          const c = col ? col.getBoundingClientRect() : { left: 0, right: document.documentElement.clientWidth };
+          return r.left < c.left - 1 || r.right > c.right + 1 ? `${Math.round(r.left)}–${Math.round(r.right)} outside ${Math.round(c.left)}–${Math.round(c.right)}` : '';
+        });
+        if (p) bad.push(`${w}px ${btn}: popover ${p}`);
+        await page.keyboard.press('Escape');
+        await expect(page.locator('.dpop')).toHaveCount(0);
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+}
