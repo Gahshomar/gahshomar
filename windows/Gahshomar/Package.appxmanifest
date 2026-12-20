@@ -95,7 +95,7 @@
     </Application>
     <!-- The `gahshomar` command for terminals (today, month, upcoming, convert, export, open):
          the Rust command line, reading the events this app saved. No Start menu entry. -->
-    <Application Id="Cli" Executable="gahshomar-cli.exe" EntryPoint="Windows.FullTrustApplication">
+    <Application Id="Cli" Executable="gahshomar-cli.exe" EntryPoint="Windows.FullTrustApplication" desktop4:SupportsMultipleInstances="true">
       <uap:VisualElements
         DisplayName="Gahshomar command line"
         Description="Persian dates and your yearly events in a terminal"
