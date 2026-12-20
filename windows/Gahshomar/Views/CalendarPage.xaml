@@ -138,10 +138,15 @@
                             <TextBlock x:Name="DayWeekday" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AutomationId="DayWeekday" />
                             <TextBlock x:Name="DayTitle" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="WrapWholeWords" AutomationProperties.AutomationId="DayTitle" />
                             <HyperlinkButton x:Name="OtherLink" Padding="0,4" Click="Other_Click" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AutomationId="OtherCalendar">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <FontIcon Glyph="&#xE787;" FontSize="13" />
-                                    <TextBlock x:Name="OtherText" TextWrapping="WrapWholeWords" />
-                                </StackPanel>
+                                <!-- A grid, not a horizontal stack: the date wraps in narrow windows instead of being cut. -->
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon Glyph="&#xE787;" FontSize="13" VerticalAlignment="Top" Margin="0,3,0,0" />
+                                    <TextBlock x:Name="OtherText" Grid.Column="1" TextWrapping="WrapWholeWords" />
+                                </Grid>
                             </HyperlinkButton>
                         </StackPanel>
                         <Button x:Name="PinButton" Grid.Column="1" VerticalAlignment="Top" Click="Pin_Click" AutomationProperties.AutomationId="PinButton">
