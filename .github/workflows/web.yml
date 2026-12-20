@@ -8,7 +8,7 @@ name: Web app
 on:
   push:
     branches: [master]
-    paths: &paths ['core/**', 'wasm/**', 'web/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/web.yml', '.github/actions/**']
+    paths: &paths ['core/**', 'wasm/**', 'web/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/web.yml', '.github/actions/wasm-tools/**', '.github/actions/playwright/**']
   pull_request:
     paths: *paths
   workflow_dispatch:
