@@ -102,6 +102,8 @@ jobs:
           # The app's example events, titled in the film's language (as the app saves them).
           ev() { echo "[{\"id\":\"demo-sara\",\"title\":\"$1\",\"cal\":\"persian\",\"m\":9,\"d\":28,\"y\":1371,\"alarm\":1,\"note\":\"\"},{\"id\":\"demo-baba\",\"title\":\"$2\",\"cal\":\"persian\",\"m\":11,\"d\":3,\"y\":1380,\"alarm\":1,\"note\":\"\"},{\"id\":\"demo-maman\",\"title\":\"$3\",\"cal\":\"persian\",\"m\":12,\"d\":5,\"y\":1338,\"alarm\":1,\"note\":\"\"}]"; }
           defaults write "$domain" events.v2 -string "$(ev 'Sara’s birthday' 'Baba Bozorg’s memorial' 'Maman’s birthday')"
+          # The Dock's Calendar icon shows the real date; the films run on a fixed day.
+          defaults write com.apple.dock autohide -bool true && killall Dock && sleep 2
           python3 linux/cli/tests/terminal_demo.py dist/gahshomar en films/cli-mac-en.mp4
           defaults write "$domain" events.v2 -string "$(ev 'تولد سارا' 'سالگرد پدربزرگ' 'تولد مامان')"
           dist/gahshomar --lang fa upcoming | grep -q "تولد سارا"

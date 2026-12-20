@@ -6,6 +6,7 @@
 //! left; the upcoming and month lines, built of isolates, keep their columns.
 //!
 //! Only for output to such a terminal; output to a pipe or file stays in logical order.
+//! English lines with a Persian event title in them get the same treatment.
 
 use ar_reshaper::{config::Ligatures, ArabicReshaper, ReshaperConfig};
 use unicode_bidi::BidiInfo;
@@ -58,6 +59,14 @@ mod tests {
         // "۲۷ آذر": the number stays to the right of the month name when shown.
         let shown = line("۲۷ آذر");
         assert_eq!(shown, "\u{FEAD}\u{FEAB}\u{FE81} ۲۷");
+    }
+
+    #[test]
+    fn english_line_with_a_persian_title() {
+        // Left to right as a whole; only the Persian title is reversed in place.
+        assert_eq!(line("Tomorrow  28 Azar  آذر"), "Tomorrow  28 Azar  \u{FEAD}\u{FEAB}\u{FE81}");
+        // Styles of an English line stay around their words.
+        assert_eq!(line("\x1b[1mTomorrow\x1b[0m  آذر"), "\x1b[1mTomorrow\x1b[0m  \u{FEAD}\u{FEAB}\u{FE81}");
     }
 
     #[test]

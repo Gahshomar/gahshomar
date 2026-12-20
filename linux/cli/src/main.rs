@@ -230,12 +230,14 @@ fn main() {
 /// `lang`: the language asked for with --lang, if any.
 fn run(cmd: Cmd, ctx: &Ctx, lang: Option<Lang>, book: &gahshomar_core::EventBook, today: Day, store: &Store) -> i32 {
     let tty = std::io::stdout().is_terminal() && console_colours();
-    // The Windows console and Windows Terminal have no bidi: Persian is shaped and reordered
-    // here, without styles (their escape codes would be reordered with the text).
+    // The Windows console and Windows Terminal have no bidi: lines with Persian in them (the
+    // Persian output, or Persian event titles in English output) are shaped and reordered
+    // here. Persian output goes without styles (their escape codes would be reordered with the
+    // text); English lines read left to right, so theirs stay in place.
     // GAHSHOMAR_BIDI_TERMINAL=1 leaves it to a terminal that does bidi itself.
-    let visual = cfg!(windows) && tty && ctx.lang == Lang::Fa && std::env::var_os("GAHSHOMAR_BIDI_TERMINAL").is_none();
+    let visual = cfg!(windows) && tty && std::env::var("GAHSHOMAR_BIDI_TERMINAL").as_deref() != Ok("1");
     VISUAL.store(visual, std::sync::atomic::Ordering::Relaxed);
-    let tty = tty && !visual;
+    let tty = tty && !(visual && ctx.lang == Lang::Fa);
     let bold = |s: &str| if tty { format!("\x1b[1m{s}\x1b[0m") } else { s.to_string() };
     match cmd {
         Cmd::Today => {
