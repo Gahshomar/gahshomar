@@ -8,7 +8,7 @@ a VTE terminal (xfce4-terminal) on Linux under the current X display), runs a fe
 commands in it one after another while ffmpeg records the screen, and writes the recording
 (OUT.mp4) and its captions, one per command in LANG, each from when its output is on screen (fa or en), as OUT.steps.json. The caption
 band is added on Linux (qa/caption_video.py, which needs Vazirmatn and raqm). The date is pinned to
-Thursday 27 Azar 1405 (18 December 2026) with GAHSHOMAR_TODAY, as in the other apps' films.
+Friday 27 Azar 1405 (18 December 2026) with GAHSHOMAR_TODAY, as in the other apps' films.
 """
 import json
 import os

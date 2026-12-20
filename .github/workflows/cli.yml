@@ -71,6 +71,18 @@ jobs:
           # The language saved in the app: Persian.
           test "$($g panel --style numeric)" = "۱۴۰۵/۰۹/۲۷"
           $g --lang en export --years 1 | grep -q "SUMMARY:Sara’s birthday"
+          # gahshomar mcp serves the same saved events to an assistant.
+          mcp=$(printf '%s\n' \
+            '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' \
+            '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+            '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"upcoming","arguments":{"days":60}}}' | $g mcp | tail -1)
+          echo "$mcp" | grep -q '"id":2' && echo "$mcp" | grep -q "Sara’s birthday"
+          # Linux only: the D-Bus service, the tray and the formats for Linux bars.
+          for c in service tray "panel --format waybar" "panel --format genmon" "panel --format i3blocks"; do
+            if $g $c 2>/dev/null; then echo "$c should not exist on macOS"; exit 1; fi
+          done
+          mkdir -p films && { for c in "--lang en upcoming" "panel --style numeric" "--lang en month"; do echo "> gahshomar $c"; $g $c; echo; done
+            echo "> gahshomar mcp (tools/call upcoming)"; echo "$mcp"; echo; $g --help; } > films/cli-mac.txt
       - name: Homebrew formula, installed from this commit
         run: |
           # A local branch at the commit being checked (pull requests check out a detached merge).

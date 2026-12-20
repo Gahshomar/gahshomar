@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Text;
+using FlaUI.Core.Tools;
+using FlaUI.UIA3;
 
 namespace Gahshomar.UITests;
 
@@ -39,6 +41,32 @@ public class CliTests
         return output;
     }
 
+    /// <summary>`gahshomar mcp` answering one tools/call, as an assistant would ask it.</summary>
+    static string Mcp(string tool, string arguments)
+    {
+        var psi = new ProcessStartInfo(Alias, "mcp")
+        {
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        psi.Environment["GAHSHOMAR_TODAY"] = App.Today;
+        using var p = Process.Start(psi)!;
+        var stdout = p.StandardOutput.ReadToEndAsync();
+        p.StandardInput.Write(
+            "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"ci\",\"version\":\"1\"}}}\n" +
+            "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}\n" +
+            $"{{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{{\"name\":\"{tool}\",\"arguments\":{arguments}}}}}\n");
+        p.StandardInput.Close();
+        Assert.True(p.WaitForExit(30000), "gahshomar mcp did not finish");
+        var answer = stdout.Result.Split('\n', StringSplitOptions.RemoveEmptyEntries).Last();
+        Assert.Contains("\"id\":2", answer);
+        File.AppendAllText(Path.Combine(App.Shots, "cli.txt"), $"> gahshomar mcp ({tool})\n{answer}\n\n");
+        return answer;
+    }
+
     [Fact]
     public void ReadsTheAppsEventsAndOpensTheApp()
     {
@@ -63,18 +91,29 @@ public class CliTests
         var ics = Ok("--lang en export --years 1");
         Assert.Contains("BEGIN:VCALENDAR", ics);
         Assert.Contains("Sara’s birthday", ics);
+        // An assistant asking `gahshomar mcp` gets the same saved events.
+        Assert.Contains("Sara’s birthday", Mcp("upcoming", "{\"days\":60}"));
+        // Linux only: the D-Bus service, the tray and the formats for Linux bars.
+        foreach (var c in new[] { "service", "tray", "panel --format waybar", "panel --format genmon", "panel --format i3blocks" })
+            Assert.NotEqual(0, Run(c).Code);
 
-        // `gahshomar open` starts the app on that day.
+        // `gahshomar open` starts the app, as itself, on that day.
         App.KillAll();
         Ok("open 2026-12-25");
-        var started = Stopwatch.StartNew();
-        while (Process.GetProcessesByName("Gahshomar").Length == 0 && started.Elapsed < TimeSpan.FromSeconds(30))
-            Thread.Sleep(300);
-        Assert.NotEmpty(Process.GetProcessesByName("Gahshomar"));
-        // Still running a few seconds later: it found its package data (a start outside the
-        // package would fail at once).
-        Thread.Sleep(5000);
-        Assert.NotEmpty(Process.GetProcessesByName("Gahshomar"));
+        var started = Retry.WhileNull(() => Process.GetProcessesByName("Gahshomar").FirstOrDefault(), TimeSpan.FromSeconds(30)).Result;
+        Assert.NotNull(started);
+        using (var automation = new UIA3Automation())
+        {
+            var app = FlaUI.Core.Application.Attach(started);
+            var window = Retry.WhileNull(() => app.GetMainWindow(automation, TimeSpan.FromSeconds(2)), TimeSpan.FromSeconds(30)).Result;
+            Assert.NotNull(window);
+            var title = Retry.WhileNull(() => window.FindFirstDescendant(cf => cf.ByAutomationId("DayTitle")), TimeSpan.FromSeconds(15)).Result;
+            Assert.NotNull(title);
+            App.ShotOf(window, "cli-open-2026-12-25");
+            // The app keeps the language it saved (English here); 25 December 2026 is 4 Dey 1405.
+            var day = title.N();
+            Assert.True(day.Contains("December 25") || day.Contains("۴ دی"), $"gahshomar open 2026-12-25 shows \"{day}\"");
+        }
         App.KillAll();
         Assert.Equal(2, Run("open 2026-13-40").Code);
     }

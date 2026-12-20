@@ -50,10 +50,13 @@ enum FormatArg {
     /// The date alone (Polybar, swaybar, i3status, LXQt Custom Command)
     Text,
     /// Waybar custom module JSON with a tooltip
+    #[cfg(target_os = "linux")]
     Waybar,
     /// Xfce Generic Monitor (genmon)
+    #[cfg(target_os = "linux")]
     Genmon,
     /// i3blocks
+    #[cfg(target_os = "linux")]
     I3blocks,
     /// Today as JSON, for scripts
     Json,
@@ -284,8 +287,11 @@ fn run(cmd: Cmd, ctx: &Ctx, lang: Option<Lang>, book: &gahshomar_core::EventBook
             };
             let format = match format {
                 FormatArg::Text => PanelFormat::Text,
+                #[cfg(target_os = "linux")]
                 FormatArg::Waybar => PanelFormat::Waybar,
+                #[cfg(target_os = "linux")]
                 FormatArg::Genmon => PanelFormat::Genmon,
+                #[cfg(target_os = "linux")]
                 FormatArg::I3blocks => PanelFormat::I3blocks,
                 FormatArg::Json => PanelFormat::Json,
             };
