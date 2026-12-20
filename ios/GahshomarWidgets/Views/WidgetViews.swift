@@ -293,7 +293,8 @@ struct CountdownView: View {
         let data = GlanceData(), f = data.fmt
         ZStack {
             AccessoryWidgetBackground()
-            if let u = data.upcoming(from: entry.iso, count: 1).first {
+            // A countdown to the next one however far (up to a year), not only Coming up's 60 days.
+            if let u = data.upcoming(from: entry.iso, count: 1, days: 366).first {
                 VStack(spacing: -1) {
                     Text(u.title).font(.system(size: 9, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
                         .textCase(data.lang == .en ? .uppercase : nil)

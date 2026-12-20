@@ -95,7 +95,7 @@ for (const l of LANGS) {
       // dots in the grid: Sara's birthday on the 19th, Yalda (occasion) on the 21st
       await expect(page.locator('#grid [data-d="2026-12-19"] :is(.dots i, .lab i)')).toHaveCount(1);
       await expect(page.locator('#grid [data-d="2026-12-21"] :is(.dots i, .lab i)')).toHaveCount(1);
-      // Coming up looks 60 days ahead: Yalda (2 days) is listed, Nowruz (92 days) is not
+      // Coming up looks 60 days ahead: Yalda (2 days) is listed, Nowruz (93 days) is not
       await expect(page.locator('#evList .ur', { hasText: l.yalda })).toHaveCount(1);
       await expect(page.locator('#evList .ur', { hasText: l.nowruz })).toHaveCount(0);
     });
