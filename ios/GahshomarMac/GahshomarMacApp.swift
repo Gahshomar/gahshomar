@@ -27,8 +27,17 @@ struct GahshomarMacApp: App {
         let args = LaunchOptions()
         // A test's reset happens in init; here it only means "no saved language".
         let saved = args.reset ? nil : savedLanguage(DefaultsStore(Shared.defaults))
-        if (saved ?? AppLang.detect(Locale.preferredLanguages).lang) == .fa {
-            UserDefaults.standard.register(defaults: ["NSForceRightToLeftWritingDirection": true, "AppleTextDirection": true])
+        rightToLeftAtLaunch = (saved ?? AppLang.detect(Locale.preferredLanguages).lang) == .fa
+        setWritingDirection(rightToLeft: rightToLeftAtLaunch)
+    }
+
+    private static var rightToLeftAtLaunch = false
+
+    /// AppKit reads these from the app's saved preferences (registered defaults are not enough), so
+    /// they are stored; a language changed in Settings turns the window around from the next launch.
+    static func setWritingDirection(rightToLeft: Bool) {
+        for key in ["NSForceRightToLeftWritingDirection", "AppleTextDirection"] {
+            if rightToLeft { UserDefaults.standard.set(true, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) }
         }
     }
 
@@ -38,6 +47,7 @@ struct GahshomarMacApp: App {
             UserDefaults.standard.removePersistentDomain(forName: Bundle.main.bundleIdentifier ?? "org.gahshomar.Gahshomar")
             Shared.defaults.removePersistentDomain(forName: Shared.appGroup)
             try? Tips.resetDatastore()
+            Self.setWritingDirection(rightToLeft: Self.rightToLeftAtLaunch)
         }
         let store = DefaultsStore(Shared.defaults)
         let languages = Locale.preferredLanguages

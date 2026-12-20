@@ -19,8 +19,9 @@ struct SettingsView: View {
             Section {
                 Picker(t.language, selection: Binding(get: { model.prefs.lang }, set: { l in
                     model.setLanguage(l)
-                    // The system's own parts (menus it adds, Save panels) follow from the next launch.
+                    // The system's own parts (menus it adds, Save panels, the window's buttons) follow from the next launch.
                     UserDefaults.standard.set([l.rawValue], forKey: "AppleLanguages")
+                    GahshomarMacApp.setWritingDirection(rightToLeft: l.isRTL)
                     WidgetCenter.shared.reloadAllTimelines()
                 })) {
                     ForEach(AppLang.allCases, id: \.self) { Text($0.name).tag($0) }

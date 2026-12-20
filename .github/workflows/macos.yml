@@ -66,6 +66,11 @@ jobs:
           sudo systemsetup -setusingnetworktime off > /dev/null || true
           sudo date 121812002026
           date
+          # No runner disks on the desktop of the screen pictures and videos.
+          defaults write com.apple.finder ShowExternalHardDrivesOnDesktop -bool false
+          defaults write com.apple.finder ShowHardDrivesOnDesktop -bool false
+          defaults write com.apple.finder ShowRemovableMediaOnDesktop -bool false
+          killall Finder || true
       - name: UI tests and screenshots
         if: matrix.suite == 'ui'
         env:
