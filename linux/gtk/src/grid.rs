@@ -1,7 +1,8 @@
 //! The quick date controls (Persian/Gregorian, month as a 3x4 grid, year,
 //! previous and next, Today) and the month grid.
 
-use std::rc::Weak;
+use std::cell::Cell;
+use std::rc::{Rc, Weak};
 
 use adw::prelude::*;
 use gahshomar_core::{CalendarKind, Day, Month};
@@ -184,6 +185,8 @@ pub struct MonthGrid {
     pub root: gtk::Grid,
     mode: GridMode,
     narrow: bool,
+    /// The weekday names are too wide for the columns: the short ones are shown.
+    tight: Rc<Cell<bool>>,
     ui: Weak<Ui>,
 }
 
@@ -221,7 +224,7 @@ impl MonthGrid {
             gtk::glib::Propagation::Stop
         });
         root.add_controller(keys);
-        MonthGrid { root, mode, narrow, ui: w }
+        MonthGrid { root, mode, narrow, tight: Rc::new(Cell::new(false)), ui: w }
     }
 
     /// Moves keyboard focus to a day's button.
@@ -244,7 +247,8 @@ impl MonthGrid {
             self.root.remove(&c);
         }
         for (i, w) in v.weekdays.iter().enumerate() {
-            let l = gtk::Label::new(Some(if self.narrow { &v.weekdays_narrow[i] } else { w }));
+            let short = self.narrow || self.tight.get();
+            let l = gtk::Label::new(Some(if short { &v.weekdays_narrow[i] } else { w }));
             l.add_css_class("gs-wd");
             l.add_css_class("dim-label");
             self.root.attach(&l, i as i32, 0, 1, 1);
@@ -331,11 +335,51 @@ impl MonthGrid {
             let r = if one_week { 1 } else { i / 7 + 1 };
             self.root.attach(&b, (i % 7) as i32, r as i32, 1, 1);
         }
+        if !self.narrow {
+            self.watch_width(v.weekdays.clone(), v.weekdays_narrow.clone());
+        }
         if let Some(f) = focused {
             if let Ok(d) = Day::parse_iso(&f) {
                 let target = if self.mode == GridMode::Select { st.sel } else { d };
                 self.focus_day(target);
             }
         }
+    }
+
+    /// Watches the grid's width (an empty strip under the days tells it) and swaps the
+    /// weekday names for their short forms when the long ones would run together.
+    fn watch_width(&self, long: Vec<String>, short: Vec<String>) {
+        let strip = gtk::DrawingArea::builder().content_height(0).hexpand(true).build();
+        strip.set_can_target(false);
+        self.root.attach(&strip, 0, 20, 7, 1);
+        let (grid, tight) = (self.root.clone(), self.tight.clone());
+        strip.connect_resize(move |_, w, _| {
+            let labels: Vec<gtk::Label> = {
+                let mut v = vec![];
+                let mut c = grid.first_child();
+                while let Some(x) = c {
+                    c = x.next_sibling();
+                    if x.has_css_class("gs-wd") {
+                        if let Ok(l) = x.downcast::<gtk::Label>() {
+                            v.push(l);
+                        }
+                    }
+                }
+                v
+            };
+            let Some(first) = labels.first() else { return };
+            let widest = long.iter().map(|n| first.create_pango_layout(Some(n)).pixel_size().0).max().unwrap_or(0);
+            let want = (widest + 10) * 7 > w;
+            if want == tight.get() {
+                return;
+            }
+            tight.set(want);
+            let (long, short) = (long.clone(), short.clone());
+            gtk::glib::idle_add_local_once(move || {
+                for (i, l) in labels.iter().enumerate() {
+                    l.set_text(if want { &short[i] } else { &long[i] });
+                }
+            });
+        });
     }
 }

@@ -142,9 +142,15 @@ fn shot(ui: &Ui, run: &Run, name: &str) {
 
 /// A picture of the whole X screen, popovers included (the tour), when `import` is there.
 fn screen_shot(ui: &Ui, run: &Run, name: &str) {
+    screen_shot_pad(ui, run, name, 0);
+}
+
+/// The same, taking in `pad` more pixels to the right and below the window, where a
+/// popover can stick out of it.
+fn screen_shot_pad(ui: &Ui, run: &Run, name: &str, pad: i32) {
     let path = run.out.join(format!("{name}.png"));
     let m = margin(ui);
-    let geom = format!("{}x{}+{m}+{m}", ui.win.width(), ui.win.height());
+    let geom = format!("{}x{}+{m}+{m}", ui.win.width() + pad, ui.win.height() + pad);
     let ok = std::process::Command::new("import")
         .args(["-window", "root", "-crop", &geom])
         .arg(&path)
@@ -406,7 +412,8 @@ async fn step(ui: &Ui, run: &Run, n: &mut u32, name: &str, pause: u64) {
     // Dialogs slide in: wait for that even in fast runs.
     wait(pause.max(600)).await;
     check_layout(ui, run, &format!("flow {name}"));
-    shot(ui, run, &format!("flow-{n:02}-{name}"));
+    // The whole screen: popovers and dialogs are windows of their own.
+    screen_shot_pad(ui, run, &format!("flow-{n:02}-{name}"), 240);
 }
 
 fn win(ui: &Ui) -> gtk::Widget {
