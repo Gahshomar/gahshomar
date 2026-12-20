@@ -326,19 +326,26 @@ private fun MonthContent(context: Context, saved: Preferences) {
                                 ),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(
-                                    f.num(g.dayOfMonth.toInt()) + if (g.hasEvents || g.hasOccasions) "\u2009·" else "",
-                                    style = TextStyle(
-                                        fontSize = 12.sp, textAlign = androidx.glance.text.TextAlign.Center,
-                                        fontWeight = if (isSel || g.isToday) FontWeight.Bold else FontWeight.Normal,
-                                        color = when {
-                                            isSel -> GlanceTheme.colors.onPrimary
-                                            g.isToday -> GlanceTheme.colors.onPrimaryContainer
-                                            !g.inMonth -> GlanceTheme.colors.outline
-                                            else -> GlanceTheme.colors.onSurface
-                                        },
-                                    ),
-                                )
+                                // The event mark is a small round box under the number, never a "·" beside it:
+                                // next to a Persian number a dot reads as the digit zero.
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        f.num(g.dayOfMonth.toInt()),
+                                        style = TextStyle(
+                                            fontSize = 12.sp, textAlign = androidx.glance.text.TextAlign.Center,
+                                            fontWeight = if (isSel || g.isToday) FontWeight.Bold else FontWeight.Normal,
+                                            color = when {
+                                                isSel -> GlanceTheme.colors.onPrimary
+                                                g.isToday -> GlanceTheme.colors.onPrimaryContainer
+                                                !g.inMonth -> GlanceTheme.colors.outline
+                                                else -> GlanceTheme.colors.onSurface
+                                            },
+                                        ),
+                                    )
+                                    if (g.hasEvents || g.hasOccasions) {
+                                        Box(GlanceModifier.size(3.dp).cornerRadius(2.dp).background(if (isSel) GlanceTheme.colors.onPrimary else GlanceTheme.colors.primary)) {}
+                                }
+                                }
                             }
                         }
                     }

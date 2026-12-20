@@ -48,9 +48,13 @@ record() {
   sleep 2
   rm -rf "$out/parts" && mkdir -p "$out/parts"
   for f in $(adb shell 'ls /sdcard/flow_*.mp4' | tr -d '\r'); do adb pull "$f" "$out/parts/" > /dev/null; done
-  # Cut the seconds the test runner takes to start: the video begins just before the app opens.
-  local t1 skip
-  t1=$(adb logcat -d -v epoch -s GahshomarFlow:I | awk '/start/ {print $1; exit}')
+  # Cut the seconds the test runner and the app's cold start take: the video begins just before
+  # the first step, when the app is on screen, and ends when the test finishes (the test closes
+  # the app, which would leave the home screen under the last caption).
+  local t1 tend skip
+  t1=$(adb logcat -d -v epoch -s GahshomarFlow:I | awk '/ step: / {printf "%.3f", $1 - 0.8; exit}')
+  [ -n "$t1" ] || t1=$(adb logcat -d -v epoch -s GahshomarFlow:I | awk '/start/ {print $1; exit}')
+  tend=$(adb logcat -d -v epoch -s TestRunner:I | awk '/TestRunner: finished:/ {e = $1} END {if (e) printf "%.3f", e - 0.3}')
   # The video's first frame comes about 1.5 s after screenrecord's encoder is created, which
   # is a few seconds after t0 (measured on the CI emulators against the captions).
   local trec
@@ -62,7 +66,10 @@ record() {
   # Captions (rule videos-captioned, qa/caption_video.py): each `GahshomarFlow: step: <text>` the
   # test logs names what happens from that moment on, in a dark band below the picture, in the
   # video's language. qa/media.py (videos job) checks the result.
-  ffmpeg -loglevel error -y -f concat -safe 0 -i "$out/parts/list.txt" -ss "$skip" -c:v libx264 -preset veryfast -crf 20 -pix_fmt yuv420p \
+  local len
+  len=$(awk -v a="$t0" -v s="$skip" -v e="${tend:-}" 'BEGIN { if (e != "" && e - a - s > 5) printf "-t %.2f", e - a - s }')
+  # shellcheck disable=SC2086
+  ffmpeg -loglevel error -y -f concat -safe 0 -i "$out/parts/list.txt" -ss "$skip" $len -c:v libx264 -preset veryfast -crf 20 -pix_fmt yuv420p \
     -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" "$out/parts/raw.mp4"
   adb logcat -d -v epoch -s GahshomarFlow:I | awk -v t0="$t0" -v skip="$skip" '
     BEGIN { printf "["; n = 0 }
