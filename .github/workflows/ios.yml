@@ -10,7 +10,7 @@ name: iOS app
 on:
   push:
     branches: [master]
-    paths: &paths ['core/**', 'ffi/**', 'ios/**', 'garmin/source/Store.mc', 'garmin/manifest.xml', 'Cargo.toml', 'Cargo.lock', 'qa/ci_paths.py', '.github/workflows/ios.yml']
+    paths: &paths ['core/**', 'ffi/**', 'ios/**', 'garmin/source/Store.mc', 'garmin/manifest.xml', 'Cargo.toml', 'Cargo.lock', 'qa/ci_paths.py', 'qa/caption_video.py', 'qa/media.py', '.github/workflows/ios.yml']
   pull_request:
     # ready_for_review: a draft PR runs only `ui`; leaving draft runs the full set.
     types: [opened, synchronize, reopened, ready_for_review]
@@ -246,7 +246,7 @@ jobs:
     # One artifact, `website-shots`, with the phone, iPad and watch pictures for gahshomar.org. It
     # comes from the ui and watch jobs, so a layout failure does not hold it back.
     needs: ios
-    if: always() && needs.ios.result != 'cancelled'
+    if: always() && (needs.ios.result == 'success' || needs.ios.result == 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -260,7 +260,7 @@ jobs:
     # One clip per test and language from the recordings, each with the caption band naming every
     # step (qa/caption_video.py), checked by qa/media.py. Artifact `ios-videos`.
     needs: ios
-    if: always() && needs.ios.result != 'cancelled'
+    if: always() && (needs.ios.result == 'success' || needs.ios.result == 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
