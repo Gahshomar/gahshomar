@@ -45,6 +45,10 @@ class WidgetScreenshots {
         org.junit.Assert.assertTrue(t.toString(), t.none { "سارا" in it || "فردا" in it })
     }
 
+    @Test @Config(qualifiers = "+night") fun todayFaDark() {
+        shot("widget-today-fa-dark", Lang.FA, TodayWidget(), DpSize(170.dp, 170.dp))
+    }
+
     @Test fun todayEn() {
         val t = shot("widget-today-en", Lang.EN, TodayWidget(), DpSize(170.dp, 170.dp))
         org.junit.Assert.assertTrue(t.toString(), t.none { "Sara" in it || "Tomorrow" in it || "December" in it })

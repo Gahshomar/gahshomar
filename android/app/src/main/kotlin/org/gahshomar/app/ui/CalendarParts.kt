@@ -250,9 +250,10 @@ fun YearMenu(open: Boolean, dismiss: () -> Unit, f: Fmt, year: Int, pick: (Int) 
 }
 
 /** The month grid: weekday letters, then the days; today ringed, the selected day filled,
- *  dots for events and occasions. Swipe sideways (in reading direction) for other months. */
+ *  dots for events and occasions. Swipe sideways (in reading direction) for other months.
+ *  [tapPins]: a tap also pins or unpins the day (the phone's Pinned tab). */
 @Composable
-fun MonthGridView(s: AppState, cellHeight: Dp = 46.dp, modifier: Modifier = Modifier) {
+fun MonthGridView(s: AppState, cellHeight: Dp = 46.dp, modifier: Modifier = Modifier, tapPins: Boolean = false) {
     @Suppress("UNUSED_VARIABLE") val r = s.rev
     val f = s.fmt
     val grid = s.grid()
@@ -292,7 +293,7 @@ fun MonthGridView(s: AppState, cellHeight: Dp = 46.dp, modifier: Modifier = Modi
             Column {
                 g.days.chunked(7).forEach { week ->
                     Row(Modifier.fillMaxWidth()) {
-                        week.forEach { d -> DayCell(s, d, Modifier.weight(1f).height(cellHeight)) }
+                        week.forEach { d -> DayCell(s, d, Modifier.weight(1f).height(cellHeight), tapPins) }
                     }
                 }
             }
@@ -301,13 +302,13 @@ fun MonthGridView(s: AppState, cellHeight: Dp = 46.dp, modifier: Modifier = Modi
 }
 
 @Composable
-private fun DayCell(s: AppState, d: GridDay, modifier: Modifier) {
+private fun DayCell(s: AppState, d: GridDay, modifier: Modifier, tapPins: Boolean = false) {
     val f = s.fmt
     val cs = MaterialTheme.colorScheme
     val sel = d.date == s.sel
     val label = f.long(d.date, s.cal)
     Box(
-        modifier.clickable(role = Role.Button, onClickLabel = null) { s.select(d.date) }
+        modifier.clickable(role = Role.Button, onClickLabel = null) { s.select(d.date); if (tapPins) s.togglePin(d.date) }
             .semantics {
                 contentDescription = f.wday(d.date) + " " + label
                 selected = sel

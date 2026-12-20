@@ -119,7 +119,7 @@ fun GahshomarApp(s: AppState) {
         when {
             s.settings -> SettingsScreen(s)
             board -> Board(s, snack)
-            else -> Phone(s, snack)
+            else -> Phone(s, snack, short = maxHeight < 480.dp)
         }
         s.editing?.let { EventEditor(s, it, fullScreen = !board) }
         if (s.exporting) ExportScreen(s, fullScreen = !board)
@@ -149,7 +149,7 @@ private fun MenuButton(s: AppState) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Phone(s: AppState, snack: SnackbarHostState) {
+private fun Phone(s: AppState, snack: SnackbarHostState, short: Boolean = false) {
     val f = s.fmt
     val list = s.list()
     val listState = rememberLazyListState()
@@ -166,6 +166,12 @@ private fun Phone(s: AppState, snack: SnackbarHostState) {
                     MenuButton(s)
                     CalendarSwitch(s, Modifier.weight(1f).padding(horizontal = 4.dp))
                     TodayIconButton(s)
+                    // Landscape phones: a floating button would cover the grid's days, so "new" sits here.
+                    if (short) {
+                        IconButton(onClick = { s.newEvent() }, modifier = Modifier.tourTarget(s, TourStep.New)) {
+                            Icon(Icons.Filled.Add, f.t.newEvent)
+                        }
+                    }
                     MoreMenu(s)
                 }
             } else {
@@ -195,7 +201,7 @@ private fun Phone(s: AppState, snack: SnackbarHostState) {
             }
         },
         floatingActionButton = {
-            if (s.tab == Tab.Calendar) {
+            if (s.tab == Tab.Calendar && !short) {
                 // Short phones: it folds to its icon once the list moves, so it covers less.
                 val tall = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 700
                 ExtendedFloatingActionButton(
@@ -223,7 +229,15 @@ private fun Phone(s: AppState, snack: SnackbarHostState) {
                 item { SampleNote(s, Modifier.padding(16.dp)) }
             }
         } else {
-            Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState())) {
+            // The month grid with its quick controls stays on top: a tap on a day pins or unpins it.
+            Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).testTag("pinned")) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CalendarSwitch(s, Modifier.weight(1f).padding(horizontal = 4.dp))
+                    TodayIconButton(s)
+                }
+                QuickNav(s, Modifier.padding(start = 12.dp, end = 4.dp))
+                MonthGridView(s, cellHeight = 40.dp, modifier = Modifier.padding(horizontal = 8.dp), tapPins = true)
+                DayLine(s, Modifier.padding(start = 16.dp, end = 8.dp))
                 PinnedList(s, table = false, modifier = Modifier.padding(end = 8.dp))
             }
         }
