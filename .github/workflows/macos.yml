@@ -9,7 +9,7 @@ name: Mac app
 on:
   push:
     branches: [master]
-    paths: &paths ['core/**', 'ffi/**', 'ios/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/macos.yml']
+    paths: &paths ['core/**', 'ffi/**', 'ios/**', 'Cargo.toml', 'Cargo.lock', 'qa/caption_video.py', '.github/workflows/macos.yml']
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths: *paths
