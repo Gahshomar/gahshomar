@@ -31,7 +31,8 @@ QQC2.Page {
     onPinsChanged: syncRows()
     // Columns are sized to their longest text; when the dates do not fit side by side they
     // stack in one column, then the weekday goes, then the events. Dates are never cut.
-    readonly property real w: list.width
+    // The rows leave room for the scroll bar when it shows (on the left in Persian).
+    readonly property real w: list.width - list.barW
     readonly property real pad: Kirigami.Units.smallSpacing * 2 + 2
     FontMetrics { id: fm; font: Kirigami.Theme.defaultFont }
     FontMetrics { id: fmb; font.family: Kirigami.Theme.defaultFont.family; font.pointSize: Kirigami.Theme.defaultFont.pointSize; font.weight: Font.DemiBold }
@@ -92,9 +93,14 @@ QQC2.Page {
 
     header: QQC2.ToolBar {
         position: QQC2.ToolBar.Header
+        // In the narrow one-column page, keep Clear All clear of the page's scroll bar
+        // (on the left in Persian).
+        readonly property real pageBar: tbl.embedded ? Kirigami.Units.gridUnit : 0
+        leftPadding: (root.v.rtl ? pageBar : 0) + Kirigami.Units.smallSpacing
+        rightPadding: (root.v.rtl ? 0 : pageBar) + Kirigami.Units.smallSpacing
         contentItem: RowLayout {
             Kirigami.Icon { source: "window-pin"; implicitWidth: Kirigami.Units.iconSizes.small; implicitHeight: implicitWidth; Layout.leftMargin: Kirigami.Units.smallSpacing }
-            Kirigami.Heading { level: tbl.pane ? 4 : 5; text: root.t("pins"); elide: Text.ElideRight; Layout.fillWidth: false }
+            Kirigami.Heading { id: pinsTitle; level: tbl.pane ? 4 : 5; text: root.t("pins"); elide: Text.ElideRight; Layout.fillWidth: false }
             QQC2.Label {
                 visible: tbl.pins.length > 0
                 text: root.v.lang === "fa" ? String(tbl.pins.length).replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[d]) : tbl.pins.length
@@ -109,6 +115,11 @@ QQC2.Page {
                 visible: tbl.pins.length > 0
                 icon.name: "edit-clear-all"
                 text: root.t("clear")
+                // just the icon (its name as a tooltip) when the title and the full button do not fit
+                readonly property real fullW: fm.advanceWidth(text) + Kirigami.Units.iconSizes.small + Kirigami.Units.gridUnit * 2
+                display: pinsTitle.implicitWidth + fullW + Kirigami.Units.gridUnit * 4 > parent.width ? QQC2.AbstractButton.IconOnly : QQC2.AbstractButton.TextBesideIcon
+                QQC2.ToolTip.text: text
+                QQC2.ToolTip.visible: display === QQC2.AbstractButton.IconOnly && hovered
                 onClicked: root.act("clearPins")
             }
         }
@@ -173,7 +184,8 @@ QQC2.Page {
                 clip: true
                 interactive: !tbl.embedded
                 model: pinRows
-                QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
+                QQC2.ScrollBar.vertical: QQC2.ScrollBar { id: vbar }
+                readonly property real barW: vbar.visible && vbar.size < 1 ? vbar.width : 0
                 property int dragFrom: -1
                 property int dropAt: -1
 
@@ -213,6 +225,7 @@ QQC2.Page {
 
                     Row {
                         anchors.fill: parent
+                        anchors.rightMargin: list.barW // mirrored to the left in Persian
                         // the grip
                         Item {
                             width: tbl.gripW; height: parent.height

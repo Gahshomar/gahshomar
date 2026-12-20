@@ -271,6 +271,16 @@ Item {
             const tr = Qt.rect(it.effectiveHorizontalAlignment === Text.AlignRight ? r.x + r.width - w : r.x, r.y, w, r.height)
             for (const b of bars) if (overlap(tr, rectOf(b))) { fail(tag + ": text under a scroll bar: '" + it.text + "'"); n++ }
         }
+        // ...nor a button
+        const bs = [top]
+        while (bs.length) {
+            const it = bs.pop()
+            if (!it || !it.visible || it.opacity === 0) continue
+            if (typeof it.checkable === "boolean" && typeof it.pressed === "boolean" && it.width > 1 && bars.indexOf(it) < 0) {
+                for (const b of bars) if (overlap(rectOf(it), rectOf(b)) && !isInside(b, it)) { fail(tag + ": button under a scroll bar: " + desc(it)); n++ }
+            }
+            for (const k of it.children || []) bs.push(k)
+        }
         // 3. controls side by side in one row or flow must not overlap
         const stack = [top]
         while (stack.length) {
@@ -312,6 +322,7 @@ Item {
         if (!n) log("ok " + tag + " (" + texts + " texts)")
     }
     TextMetrics { id: nameMetrics }
+    function isInside(a, b) { for (let p = a; p; p = p.parent) if (p === b) return true; return false }
     function inside(r, c) { return r.x >= c.x - 1 && r.y >= c.y - 1 && r.x + r.width <= c.x + c.width + 1 && r.y + r.height <= c.y + c.height + 1 }
     function desc(it) { return (it.objectName || String(it).split("(")[0]) + (it.text ? " '" + it.text + "'" : "") }
 
@@ -505,7 +516,7 @@ Item {
         then(() => settingsDialog.configViewItem && settingsDialog.configViewItem.close(), 600)
         resize(1400, 900)
         // the tour, step by step, each captioned with its own title
-        const tourCap = () => { if (tour.running) log("step " + tour.step.title + (capLang === "fa" ? "، " : ", ") + tour.step.count) }
+        const tourCap = () => log("step " + (tour.running ? tour.step.title + (capLang === "fa" ? "، " : ", ") + tour.step.count : capLang === "fa" ? "پایان راهنما" : "The tour ends"))
         then(() => { tour.begin(); tourCap() }, 2300)
         for (let k = 0; k < 13; k++) then(() => { tour.go(1); tourCap() }, 2300)
         then(() => expect(!tour.running, "tour runs to the end"))
