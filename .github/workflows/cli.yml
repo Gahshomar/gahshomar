@@ -7,7 +7,7 @@ name: Command line (macOS)
 on:
   push:
     branches: [master]
-    paths: &paths ['core/**', 'mcp/**', 'linux/cli/**', 'linux/common/**', 'HomebrewFormula/**', 'qa/caption_video.py', 'qa/media.py', 'Cargo.toml', 'Cargo.lock', '.github/workflows/cli.yml']
+    paths: &paths ['core/**', 'mcp/**', 'linux/cli/**', 'linux/common/**', 'HomebrewFormula/**', 'qa/caption_video.py', 'qa/media.py', 'Cargo.toml', 'Cargo.lock', 'qa/ci_paths.py', '.github/workflows/cli.yml']
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths: *paths
