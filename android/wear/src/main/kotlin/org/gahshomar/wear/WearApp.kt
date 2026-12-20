@@ -34,6 +34,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -52,6 +54,9 @@ import androidx.wear.compose.material3.ColorScheme
 import androidx.wear.compose.material3.EdgeButton
 import androidx.wear.compose.material3.EdgeButtonSize
 import androidx.wear.compose.material3.ListHeader
+import androidx.wear.compose.material3.SurfaceTransformation
+import androidx.wear.compose.material3.lazy.rememberTransformationSpec
+import androidx.wear.compose.material3.lazy.transformedHeight
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
@@ -117,26 +122,37 @@ fun TodayScreen(store: Store, fmt: Fmt, day: String, rev: Int, openMonth: () -> 
     val state = rememberTransformingLazyColumnState()
     val items = remember(rev, day) { store.book.comingUp(day, store.prefs.occasions).take(8) }
     val ymd = ymdOf(day, CalendarKind.PERSIAN)
+    // Rows shrink and narrow as they near the round edge (Wear's list morphing), so the edge never cuts one.
+    val spec = rememberTransformationSpec()
+    val screenH = LocalConfiguration.current.screenHeightDp
     ScreenScaffold(
         scrollState = state,
         edgeButton = { EdgeButton(onClick = openMonth, buttonSize = EdgeButtonSize.Small) { Text(fmt.t.widgetMonth) } },
     ) { padding ->
         TransformingLazyColumn(state = state, contentPadding = padding, modifier = Modifier.fillMaxSize()) {
             item {
+                // Persian script needs taller lines: the year shares the date's line, so the first
+                // screen has the same height in both languages.
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(fmt.wday(day), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                    Text(fmt.dm(day, CalendarKind.PERSIAN), style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center)
-                    Text(fmt.num(ymd.year), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (fmt.rtl) {
+                        Text(fmt.dm(day, CalendarKind.PERSIAN) + " " + fmt.num(ymd.year), style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center)
+                    } else {
+                        Text(fmt.dm(day, CalendarKind.PERSIAN), style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center)
+                        Text(fmt.num(ymd.year), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
-            item { ListHeader { Text(fmt.t.comingUp) } }
+            item { ListHeader(Modifier.fillMaxWidth().transformedHeight(this, spec), transformation = SurfaceTransformation(spec)) { Text(fmt.t.comingUp) } }
             if (items.isEmpty()) {
                 item { Text(fmt.t.nothingComingUp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
             }
-            items.forEach { i ->
+            items.forEachIndexed { n, i ->
                 item {
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 6.dp).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 14.dp, vertical = 10.dp),
+                        Modifier.fillMaxWidth().transformedHeight(this, spec)
+                            .graphicsLayer { with(spec) { applyContainerTransformation(scrollProgress) } }
+                            .padding(horizontal = 6.dp).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(Modifier.size(8.dp).clip(CircleShape).background(Color(itemColor(i.kind))))
@@ -146,6 +162,9 @@ fun TodayScreen(store: Store, fmt: Fmt, day: String, rev: Int, openMonth: () -> 
                         Text(fmt.countdownShort(day, i.date), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
+                // Room after the next item, so at rest the first screen ends with it and the round
+                // edge cuts nothing; the later ones come into view as the list scrolls.
+                if (n == 0 && items.size > 1) item { Spacer(Modifier.height((screenH * 0.2f).dp)) }
             }
         }
     }

@@ -196,11 +196,8 @@ private fun Phone(s: AppState, snack: SnackbarHostState) {
         },
         floatingActionButton = {
             if (s.tab == Tab.Calendar) {
-                // Short phones: it folds to its icon once the list moves, so it covers less.
-                val tall = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 700
                 ExtendedFloatingActionButton(
                     onClick = { s.newEvent() }, icon = { Icon(Icons.Filled.Add, f.t.newEvent) }, text = { Text(f.t.newEvent) },
-                    expanded = tall || !listState.canScrollBackward,
                     modifier = Modifier.tourTarget(s, TourStep.New),
                 )
             }
@@ -208,7 +205,8 @@ private fun Phone(s: AppState, snack: SnackbarHostState) {
         snackbarHost = { SnackbarHost(snack) },
     ) { pad ->
         if (s.tab == Tab.Calendar) {
-            LazyColumn(Modifier.fillMaxSize().padding(pad).testTag("calendar"), state = listState, contentPadding = PaddingValues(bottom = 88.dp)) {
+            // The list ends above the button's band, so the button never covers a row, the example note or its link.
+            LazyColumn(Modifier.fillMaxSize().padding(pad).padding(bottom = 80.dp).testTag("calendar"), state = listState, contentPadding = PaddingValues(bottom = 8.dp)) {
                 item { QuickNav(s, Modifier.padding(start = 12.dp, end = 4.dp)) }
                 item { MonthGridView(s, modifier = Modifier.padding(horizontal = 8.dp)) }
                 item { DayLine(s, Modifier.padding(start = 16.dp, end = 8.dp)) }
