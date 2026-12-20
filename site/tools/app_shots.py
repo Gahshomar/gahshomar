@@ -6,7 +6,8 @@ The contract with the app workflows (ios.yml, android.yml, garmin.yml): on maste
 artifact named `website-shots` holding PNGs named exactly as the pictures in sources.json
 (iphone-fa.png, tablet-en.png, ...); Garmin's go in a garmin/ folder as simulator window pictures.
 An app whose workflow has no such artifact yet keeps its pictures, and check_sync.py says so."""
-import json, os, subprocess, sys
+import hashlib, json, os, shutil, subprocess, sys, tempfile
+from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.environ['GITHUB_REPOSITORY']
@@ -16,6 +17,23 @@ src = json.load(open(path))
 
 def gh(*a):
     return subprocess.run(['gh', *a], capture_output=True, text=True)
+
+def duplicates(root):
+    """Names of the pictures under root whose pixels equal another picture's there."""
+    seen, same = {}, []
+    for d, _, files in os.walk(root):
+        for f in sorted(files):
+            if not f.endswith('.png'):
+                continue
+            p = os.path.join(d, f)
+            with Image.open(p) as im:  # pixels, not bytes: metadata can differ on one picture
+                im = im.convert('RGBA')
+                h = hashlib.sha256(repr(im.size).encode() + im.tobytes()).hexdigest()
+            if h in seen:
+                same += [seen[h], os.path.relpath(p, root)]
+            else:
+                seen[h] = os.path.relpath(p, root)
+    return sorted(set(same))
 
 done = {}
 for name, g in src['groups'].items():
@@ -30,9 +48,18 @@ for name, g in src['groups'].items():
         arts = json.loads(gh('api', f"repos/{REPO}/actions/runs/{run['id']}/artifacts").stdout or '{}').get('artifacts', [])
         if not any(a['name'] == 'website-shots' and not a['expired'] for a in arts):
             continue
-        r = gh('run', 'download', str(run['id']), '-R', REPO, '-n', 'website-shots', '-D', CAP)
+        tmp = tempfile.mkdtemp()
+        r = gh('run', 'download', str(run['id']), '-R', REPO, '-n', 'website-shots', '-D', tmp)
         if r.returncode:
             print(f'{wf}: download failed: {r.stderr.strip()}'); break
+        same = duplicates(tmp)
+        if same:
+            # Two pictures of different screens with the same pixels mean the app's capture got stuck
+            # (the Garmin simulator once photographed one half-drawn screen for every page).
+            print(f"::warning::{wf}: pictures from {run['head_sha'][:7]} repeat the same screen "
+                  f"({', '.join(same)}); keeping the current website pictures")
+            shutil.rmtree(tmp); break
+        shutil.copytree(tmp, CAP, dirs_exist_ok=True); shutil.rmtree(tmp)
         done[wf] = run['head_sha']
         g['commit'] = run['head_sha']
         print(f"{wf}: pictures from {run['head_sha'][:7]}")
