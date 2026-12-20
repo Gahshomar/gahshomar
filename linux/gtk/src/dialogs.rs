@@ -134,6 +134,7 @@ pub fn edit_event(ui: &Ui, ev: YearlyEvent, is_new: bool) {
         .tooltip_text(tt.month)
         .build();
     month_btn.add_css_class("gs-edit-month");
+    crate::grid::keep_inside(&month_pop, &month_btn);
     month_btn.update_property(&[gtk::accessible::Property::Label(tt.month)]);
     let month_buttons: Vec<gtk::Button> = (0..12u32)
         .map(|i| {

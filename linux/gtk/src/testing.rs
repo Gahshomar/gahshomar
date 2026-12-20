@@ -140,6 +140,44 @@ fn shot(ui: &Ui, run: &Run, name: &str) {
     }
 }
 
+/// A popover must open inside the window, not past its edge.
+fn popover_inside(ui: &Ui, run: &Run, pop: &gtk::Popover, what: &str) {
+    let win: gtk::Widget = ui.win.clone().upcast();
+    match pop.compute_bounds(&win) {
+        Some(r) => run.check(r.x() >= -1.0 && r.x() + r.width() <= win.width() as f32 + 1.0, || {
+            format!("{what}: popover from x {} to {} leaves the window (width {})", r.x(), r.x() + r.width(), win.width())
+        }),
+        None => run.fail(format!("{what}: popover not shown")),
+    }
+}
+
+/// Where the window is on the screen, as the X server says (GTK places it itself here,
+/// with no window manager, not always in the corner).
+fn window_origin() -> Option<(i32, i32)> {
+    let out = std::process::Command::new("xdotool")
+        .args(["search", "--onlyvisible", "--class", "gahshomar", "getwindowgeometry", "--shell", "%@"])
+        .output()
+        .ok()?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    let (mut best, mut cur) = (None, (0, 0, 0));
+    for line in text.lines() {
+        let (k, v) = line.split_once('=')?;
+        let v: i32 = v.trim().parse().unwrap_or(0);
+        match k {
+            "X" => cur.0 = v,
+            "Y" => cur.1 = v,
+            "WIDTH" => cur.2 = v,
+            "SCREEN" => {
+                if cur.2 > 200 && best.map_or(true, |(_, _, w)| cur.2 > w) {
+                    best = Some(cur);
+                }
+            }
+            _ => {}
+        }
+    }
+    best.map(|(x, y, _)| (x, y))
+}
+
 /// A picture of the whole X screen, popovers included (the tour), when `import` is there.
 fn screen_shot(ui: &Ui, run: &Run, name: &str) {
     screen_shot_pad(ui, run, name, 0);
@@ -150,7 +188,8 @@ fn screen_shot(ui: &Ui, run: &Run, name: &str) {
 fn screen_shot_pad(ui: &Ui, run: &Run, name: &str, pad: i32) {
     let path = run.out.join(format!("{name}.png"));
     let m = margin(ui);
-    let geom = format!("{}x{}+{m}+{m}", ui.win.width() + pad, ui.win.height() + pad);
+    let (x, y) = window_origin().unwrap_or((0, 0));
+    let geom = format!("{}x{}+{}+{}", ui.win.width() + pad, ui.win.height() + pad, (x + m).max(0), (y + m).max(0));
     let ok = std::process::Command::new("import")
         .args(["-window", "root", "-crop", &geom])
         .arg(&path)
@@ -380,7 +419,7 @@ async fn sweep(ui: &Rc<Ui>, run: &Run) {
                     let stack = ui.parts.borrow().as_ref().and_then(|p| p.stack.clone());
                     if let Some(s) = stack {
                         // Scrolled to the end, the day's buttons are whole, above the tab bar.
-                        let page = s.visible_child().and_downcast::<gtk::ScrolledWindow>();
+                        let page = s.visible_child().and_then(|c| find(&c, |w| w.is::<gtk::ScrolledWindow>())).and_downcast::<gtk::ScrolledWindow>();
                         if let Some(page) = page {
                             let adj = page.vadjustment();
                             adj.set_value(adj.upper() - adj.page_size());
@@ -511,6 +550,7 @@ async fn flows(ui: &Rc<Ui>, run: &Run) {
         month_btn.popup();
         step(ui, run, &mut n, &format!("{ln}-month-grid"), p).await;
         let pop = month_btn.popover().unwrap();
+        popover_inside(ui, run, &pop, &format!("{ln} month grid"));
         let target = {
             let st = ui.st.borrow();
             st.ctx().month_name(st.view.calendar, 1).to_string()
@@ -557,6 +597,9 @@ async fn flows(ui: &Rc<Ui>, run: &Run) {
             Some(mb) => {
                 mb.popup();
                 step(ui, run, &mut n, &format!("{ln}-event-month-grid"), p).await;
+                if let Some(pop) = mb.popover() {
+                    popover_inside(ui, run, &pop, &format!("{ln} editor's month grid"));
+                }
                 match mb.popover().and_then(|pop| button_labelled(&pop.upcast(), &want)) {
                     Some(b) => b.emit_clicked(),
                     None => run.fail(format!("the editor's month grid lacks {want}")),

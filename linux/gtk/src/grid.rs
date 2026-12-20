@@ -74,6 +74,7 @@ impl Controls {
         let pop = gtk::Popover::builder().child(&month_grid).build();
         let month_btn = gtk::MenuButton::builder().popover(&pop).always_show_arrow(true).tooltip_text(tt.month).build();
         month_btn.add_css_class("gs-month-btn");
+        keep_inside(&pop, &month_btn);
         let years = gtk::StringList::new(&[]);
         let year_dd = gtk::DropDown::builder().model(&years).enable_search(false).tooltip_text(tt.year).build();
         year_dd.add_css_class("gs-year-btn");
@@ -382,4 +383,27 @@ impl MonthGrid {
             });
         });
     }
+}
+
+/// Shifts a menu button's popover sideways so it stays inside the window: a button at
+/// the window's edge (the month in Persian) would otherwise centre it half outside.
+pub fn keep_inside(pop: &gtk::Popover, btn: &impl IsA<gtk::Widget>) {
+    let btn = btn.clone().upcast::<gtk::Widget>();
+    pop.connect_show(move |pop| {
+        let Some(root) = btn.root() else { return };
+        let root: gtk::Widget = root.upcast();
+        let Some(b) = btn.compute_bounds(&root) else { return };
+        let pw = pop.measure(gtk::Orientation::Horizontal, -1).1 as f32;
+        let (ww, m) = (root.width() as f32, 6.0);
+        let centre = b.x() + b.width() / 2.0;
+        let (left, right) = (centre - pw / 2.0, centre + pw / 2.0);
+        let shift = if right > ww - m {
+            ww - m - right
+        } else if left < m {
+            m - left
+        } else {
+            0.0
+        };
+        pop.set_offset(shift.round() as i32, 0);
+    });
 }

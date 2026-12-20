@@ -639,13 +639,9 @@ impl Ui {
         b.set_margin_end(12);
         b.set_margin_top(6);
         b.set_margin_bottom(12);
-        b.append(&row1);
         b.append(&g1.root);
         b.append(&side.root);
-        let cal_page = gtk::ScrolledWindow::builder()
-            .hscrollbar_policy(gtk::PolicyType::Never)
-            .child(&adw::Clamp::builder().maximum_size(640).child(&b).build())
-            .build();
+        let cal_page = fixed_top(&row1, &b);
         let p1 = stack.add_titled(&cal_page, Some("calendar"), tt.tab_cal);
         p1.set_icon_name(Some("x-office-calendar-symbolic"));
         // Pinned view: the same controls and month (tap a day to pin it), then the table.
@@ -658,13 +654,9 @@ impl Ui {
         b2.set_margin_end(12);
         b2.set_margin_top(6);
         b2.set_margin_bottom(12);
-        b2.append(&row2);
         b2.append(&g2.root);
         b2.append(&pins.root);
-        let pin_page = gtk::ScrolledWindow::builder()
-            .hscrollbar_policy(gtk::PolicyType::Never)
-            .child(&adw::Clamp::builder().maximum_size(640).child(&b2).build())
-            .build();
+        let pin_page = fixed_top(&row2, &b2);
         let p2 = stack.add_titled(&pin_page, Some("pinned"), tt.tab_pin);
         p2.set_icon_name(Some("view-pin-symbolic"));
         let bar = adw::ViewSwitcherBar::builder().stack(&stack).reveal(true).build();
@@ -686,6 +678,26 @@ impl Ui {
 
 /// Phone controls: the calendar switch, then month and year, on one line when they fit
 /// and on two on the narrowest screens.
+/// A phone page: the quick controls stay at the top (always one tap away), and what
+/// is under them scrolls.
+fn fixed_top(controls: &gtk::FlowBox, body: &gtk::Box) -> gtk::Box {
+    body.set_margin_top(0);
+    let top = adw::Clamp::builder().maximum_size(640).child(controls).build();
+    top.set_margin_start(12);
+    top.set_margin_end(12);
+    top.set_margin_top(6);
+    top.set_margin_bottom(4);
+    let scroll = gtk::ScrolledWindow::builder()
+        .hscrollbar_policy(gtk::PolicyType::Never)
+        .vexpand(true)
+        .child(&adw::Clamp::builder().maximum_size(640).child(body).build())
+        .build();
+    let page = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    page.append(&top);
+    page.append(&scroll);
+    page
+}
+
 fn controls_row(c: &Controls) -> gtk::FlowBox {
     let f = gtk::FlowBox::builder()
         .selection_mode(gtk::SelectionMode::None)
