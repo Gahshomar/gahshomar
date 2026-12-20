@@ -116,6 +116,15 @@ rules:
     applies: [all]
     review: Is there a date text field, paste button or copy button for converting dates?
 
+  - id: mcp-local-read-only
+    since: 2026-12-19
+    rule: >-
+      The MCP server is local only (stdio, started by the assistant app on the same computer;
+      no remote or web MCP) and only reads: no tool writes files or changes the user's events.
+      export_ics returns the .ics text; saving it is the assistant app's or the user's job.
+    applies: [mcp]
+    review: Does every MCP tool carry readOnlyHint, and does any tool take a file path or write to disk?
+
   # ---- Layout and ergonomics -------------------------------------------------------------
   - id: quick-controls
     since: 2026-12-18
@@ -268,3 +277,32 @@ rules:
       tray and widget that ships with it.
     applies: [all]
     review: If this release asks for a store publish, are there captioned, reviewed videos of every target desktop/device and every panel, extension, tray and widget in the package?
+
+  - id: heavy-ci-on-ready-prs
+    since: 2026-12-19
+    rule: >-
+      Slow Mac and emulator checks (iOS layout and watch, Mac UI, Android videos) run only on
+      pull requests that are ready for review, and on master. Builds and unit tests run on
+      every push. A PR is merged only after its full set has passed while ready for review.
+    applies: [all]
+    review: Did the full check set (not the draft subset) pass on the PR's last commit before it merged?
+
+  - id: ci-runs-what-changed
+    since: 2026-12-19
+    rule: >-
+      CI is monorepo-aware: each workflow runs only when a file it depends on changes,
+      including through dependencies between projects (the Rust crates it uses, the Garmin
+      message the phone apps send, shared CI actions). qa/ci_paths.py is the map, and the check
+      fails when a workflow's path filter would miss a dependency.
+    applies: [all]
+    auto: ci_runs_what_changed
+
+  - id: checked-before-push
+    since: 2026-12-19
+    rule: >-
+      Every commit is checked before it is pushed: qa/local-ci.sh passes (the Linux-runnable
+      checks of every affected workflow) and a fresh reviewer has passed it (qa/review.md). A
+      pull request merges as soon as the checks it needs (qa/ci_paths.py) pass and its last
+      commit has a passing verdict; a cancelled or skipped check it does not need never blocks it.
+    applies: [all]
+    review: Was the last pushed commit checked with qa/local-ci.sh and reviewed before the push?

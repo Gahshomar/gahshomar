@@ -201,7 +201,12 @@ def videos_have_captions(files):
     return []
 
 
-CHECKS = {f.__name__: f for f in [icons_match_canonical, masked_icons_full_bleed, solar_hijri_only_secondary,
+def ci_runs_what_changed(files):
+    import ci_paths
+    return ci_paths.missing()
+
+
+CHECKS = {f.__name__: f for f in [ci_runs_what_changed, icons_match_canonical, masked_icons_full_bleed, solar_hijri_only_secondary,
                                   no_private_words, manifests_mit, no_notification_permission,
                                   site_pictures_current, videos_have_captions]}
 

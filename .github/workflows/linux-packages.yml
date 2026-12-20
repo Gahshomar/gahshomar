@@ -5,7 +5,7 @@ name: Linux packages
 on:
   push:
     branches: [master]
-    paths: &paths ['core/**', 'linux/**', 'kde/**', 'data/icons/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/linux-packages.yml']
+    paths: &paths ['core/**', 'mcp/**', 'linux/**', 'kde/**', 'data/icons/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/linux-packages.yml']
   pull_request:
     paths: *paths
 

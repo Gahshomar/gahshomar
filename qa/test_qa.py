@@ -109,3 +109,19 @@ def test_english_captions_on_persian_video_fail(tmp_path):
     out = str(tmp_path / 'flow-fa.mp4')
     subprocess.run([sys.executable, os.path.join(HERE, 'caption_video.py'), raw, steps, out, '--lang', 'en'], check=True)
     assert any('English captions' in o for o in media.check_video(out))
+
+
+def test_ci_paths_member_list_is_not_a_build_change():
+    import ci_paths
+    a = '[workspace]\nmembers = ["core", "ffi"]\ndefault-members = ["core"]\n[profile.release]\nlto = true\n'
+    b = a.replace('"ffi"]', '"ffi", "mcp"]').replace('["core"]', '["core", "mcp"]')
+    assert ci_paths._without_members(a) == ci_paths._without_members(b)
+    assert ci_paths._without_members(a) != ci_paths._without_members(a.replace('lto = true', 'lto = false'))
+
+
+def test_ci_paths_dependency_in_a_folder_is_covered():
+    import ci_paths
+    assert ci_paths._covered('core/**', ['core/**'])
+    assert ci_paths._covered('linux/common/**', ['linux/**'])
+    assert ci_paths._covered('garmin/source/Store.mc', ['garmin/**'])
+    assert not ci_paths._covered('garmin/source/Store.mc', ['ios/**'])
