@@ -118,9 +118,8 @@ public sealed class PinnedTable : UserControl
                 Text = titles[i], Style = (Style)res["CaptionTextBlockStyle"], Foreground = (Brush)res["TextFillColorSecondaryBrush"],
                 Margin = new Thickness(0, 0, 8, 0),
             };
-            // Wide columns have room for their titles; narrow ones wrap them, never cut them.
-            if (wide) h.TextTrimming = TextTrimming.CharacterEllipsis;
-            else h.TextWrapping = TextWrapping.WrapWholeWords;
+            // Titles wrap, never end in "…".
+            h.TextWrapping = TextWrapping.WrapWholeWords;
             AutomationProperties.SetAutomationId(h, "PinHead" + i);
             Grid.SetColumn(h, i);
             header.Children.Add(h);
@@ -154,7 +153,7 @@ public sealed class PinnedTable : UserControl
             var tb = new TextBlock
             {
                 Text = s, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0),
-                TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1,
+                TextWrapping = TextWrapping.WrapWholeWords,
                 FontWeight = strong ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal,
             };
             if (secondary) tb.Foreground = (Brush)res["TextFillColorSecondaryBrush"];
@@ -168,16 +167,12 @@ public sealed class PinnedTable : UserControl
         if (wide)
         {
             Cell(r.Weekday, 1);
-            // Dates are never cut: with large text they wrap onto a second line.
-            foreach (var d in new[] { Cell(firstDate, 2, strong: true), Cell(secondDate, 3) })
-            {
-                d.TextTrimming = TextTrimming.None;
-                d.TextWrapping = TextWrapping.WrapWholeWords;
-                d.MaxLines = 0;
-            }
+            // Cells wrap onto more lines with large text; nothing is cut.
+            Cell(firstDate, 2, strong: true);
+            Cell(secondDate, 3);
             if (dot is not null)
             {
-                // A grid, not a stack: the name gets the column's width and ends in "…" when longer.
+                // A grid, not a stack: the name gets the column's width and wraps inside it.
                 var ev = new Grid { ColumnSpacing = 6, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
                 ev.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 ev.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -210,11 +205,7 @@ public sealed class PinnedTable : UserControl
             }
             Grid.SetColumn(stack, 1);
             g.Children.Add(stack);
-            // "12510 days" wraps onto two lines rather than ending in "…".
-            var from = Cell(r.FromPrevious, 2);
-            from.TextWrapping = TextWrapping.WrapWholeWords;
-            from.TextTrimming = TextTrimming.None;
-            from.MaxLines = 0;
+            Cell(r.FromPrevious, 2);
         }
 
         var x = new Button
