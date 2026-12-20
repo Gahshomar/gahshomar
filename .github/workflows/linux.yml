@@ -152,3 +152,27 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/master' }}
       - run: cargo build -p gahshomar-gtk
+
+  # Films of every Linux desktop, in Persian and English, captioned and checked by
+  # qa/media.py: GNOME, Xfce, Sway with Waybar, i3 with Polybar and i3blocks, and
+  # the first start (linux/tests/desktops). Artifact `desktop-films`.
+  desktops:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: >
+          sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends libgtk-4-dev libadwaita-1-dev
+          ffmpeg python3-pil libraqm0 fonts-vazirmatn tesseract-ocr tesseract-ocr-eng tesseract-ocr-fas python3-numpy
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+      - run: cargo build --release -p gahshomar-cli -p gahshomar-gtk
+      - name: Films
+        run: linux/tests/desktops/run.sh "$RUNNER_TEMP/films" target/release
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-films
+          path: ${{ runner.temp }}/films

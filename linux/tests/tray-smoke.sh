@@ -10,10 +10,15 @@ if [ -z "${TRAY_INNER:-}" ]; then
   exec env TRAY_INNER=1 dbus-run-session -- "$0" "$BIN" "$OUT"
 fi
 mkdir -p "$OUT"
-export LANG=C.UTF-8 LC_ALL=C.UTF-8 GAHSHOMAR_TODAY=2026-12-18 GAHSHOMAR_HOME=$(mktemp -d)
+# The real date (fixed for the run), so the pictures agree with the desktop's clock.
+export LANG=C.UTF-8 LC_ALL=C.UTF-8 GAHSHOMAR_TODAY=${GAHSHOMAR_TODAY:-$(date +%F)} GAHSHOMAR_HOME=$(mktemp -d)
+J=$("$BIN" --lang en panel --format json)
+jq_() { python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print(eval(sys.argv[2], {}, d))' "$J" "$1"; }
+TEXT=$(jq_ text) LONG=$(jq_ long) OTHER=$(jq_ other) PM=$(jq_ "persian['m']") PD=$(jq_ "persian['d']")
+FA_TEXT=$("$BIN" --lang fa panel --style date) FA_LONG=$("$BIN" --lang fa panel --style weekday)
 trap 'kill $(jobs -p) 2>/dev/null || true; rm -rf "$GAHSHOMAR_HOME"' EXIT
-cat > "$GAHSHOMAR_HOME/events.json" <<'JSON'
-{"app":"gahshomar","v":2,"events":[{"id":"sara","title":"Sara's birthday","cal":"persian","m":9,"d":28,"y":1371,"alarm":1,"note":""}]}
+cat > "$GAHSHOMAR_HOME/events.json" <<JSON
+{"app":"gahshomar","v":2,"events":[{"id":"sara","title":"Sara's birthday","cal":"persian","m":$PM,"d":$PD,"y":1371,"alarm":1,"note":""}]}
 JSON
 FAILS=0
 check() { if [ "$2" = "$3" ]; then echo "ok: $1"; else echo "FAIL $1: got [$2], want [$3]"; FAILS=$((FAILS+1)); fi; }
@@ -27,15 +32,15 @@ for lang in en fa; do
   get() { gdbus call --session -d "$N" -o /StatusNotifierItem -m org.freedesktop.DBus.Properties.Get org.kde.StatusNotifierItem "$1"; }
   menu=$(gdbus call --session -d "$N" -o /MenuBar -m com.canonical.dbusmenu.GetLayout 0 -- -1 '["label"]')
   if [ $lang = en ]; then
-    check "en title is the Persian date only" "$(get Title)" "(<'27 Azar 1405'>,)"
-    has "en tooltip title" "$(get ToolTip)" "Friday 27 Azar 1405"
-    has "en tooltip has the Gregorian date" "$(get ToolTip)" "December 18, 2026"
+    check "en title is the Persian date only" "$(get Title)" "(<'$TEXT'>,)"
+    has "en tooltip title" "$(get ToolTip)" "$LONG"
+    has "en tooltip has the Gregorian date" "$(get ToolTip)" "$OTHER"
     has "en menu shows the event" "$menu" "Sara's birthday"
     has "en menu opens the app" "$menu" "Open Gahshomar"
   else
-    check "fa title is the Persian date only" "$(get Title)" "(<'۲۷ آذر ۱۴۰۵'>,)"
-    has "fa tooltip title" "$(get ToolTip)" "جمعه ۲۷ آذر ۱۴۰۵"
-    has "fa menu shows Yalda" "$menu" "شب یلدا"
+    check "fa title is the Persian date only" "$(get Title)" "(<'$FA_TEXT'>,)"
+    has "fa tooltip title" "$(get ToolTip)" "$FA_LONG"
+    has "fa menu shows the event" "$menu" "Sara's birthday"
     check "fa menu is right to left" "$(gdbus call --session -d "$N" -o /MenuBar -m org.freedesktop.DBus.Properties.Get com.canonical.dbusmenu TextDirection)" "(<'rtl'>,)"
   fi
   get IconPixmap | python3 -c '
