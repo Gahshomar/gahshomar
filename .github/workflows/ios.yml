@@ -4,13 +4,16 @@
 # `ios-screenshots-*` artifacts). Three jobs run side by side, each building the app: `ui` (phone
 # and iPad UI tests), `layout` (width and text-size sweep that fails on overlapping or clipped
 # controls) and `watch` (Apple Watch app). Simulator only: nothing is signed or uploaded to Apple. See TESTING.md.
+# On a draft pull request only `ui` runs; `layout` and `watch` run once it is ready for review.
 name: iOS app
 
 on:
   push:
     branches: [master]
-    paths: &paths ['core/**', 'ffi/**', 'ios/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/ios.yml']
+    paths: &paths ['core/**', 'ffi/**', 'ios/**', 'garmin/source/Store.mc', 'garmin/manifest.xml', 'Cargo.toml', 'Cargo.lock', 'qa/ci_paths.py', '.github/workflows/ios.yml']
   pull_request:
+    # ready_for_review: a draft PR runs only `ui`; leaving draft runs the full set.
+    types: [opened, synchronize, reopened, ready_for_review]
     paths: *paths
   workflow_dispatch:
 
@@ -28,14 +31,40 @@ env:
   CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
 
 jobs:
+  # Skips the slow jobs when a pull request changes only Cargo files and nothing this workflow
+  # builds with changed (e.g. a new crate elsewhere in the workspace). qa/ci_paths.py decides.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: check
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            # On any error, run everything: a broken check must never skip tests.
+            python3 qa/ci_paths.py --affected ios.yml "$BASE" HEAD >> "$GITHUB_OUTPUT" || echo run=true >> "$GITHUB_OUTPUT"
+          else
+            echo run=true >> "$GITHUB_OUTPUT"
+          fi
+
   ios:
+    if: needs.changes.outputs.run == 'true'
+    needs: changes
     name: ${{ matrix.suite }}
     runs-on: macos-15
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        suite: [ui, layout, watch]
+        # Mac runners are the scarcest CI resource (5 at a time for the whole account), so a
+        # draft PR runs only `ui`; `layout` and `watch` run once it is ready for review, and on master.
+        suite: ${{ fromJSON(github.event.pull_request.draft && '["ui"]' || '["ui","layout","watch"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable

@@ -35,6 +35,23 @@ the v5 app runs none of these.
   the Rust code without packaging it.
 - **One run per change:** workflows run on pull requests and on pushes to master, not on
   every branch push as well; a new push to a pull request cancels its older run.
+- **Only what a change can break runs:** each workflow has `paths:` filters. `qa/ci_paths.py`
+  is the dependency map (Rust crates from `cargo metadata`, local actions and scripts, and
+  other cross-project files such as the Garmin message the phone apps send); the Decisions
+  check fails when a filter would miss one. Add a new workflow or cross-project file there.
+- **Run it locally first:** `qa/local-ci.sh` runs, before you push, the Linux-runnable checks
+  of every workflow your commit affects (same map, same commands) and lists what only CI can
+  run. Required before every push (qa/review.md, section 1).
+- **Cargo changes are checked, not assumed:** a path filter sees only that `Cargo.lock` or
+  `Cargo.toml` changed. The iOS, Android and Windows workflows start with a `changes` job
+  (`qa/ci_paths.py --affected`) that compares what their crates build with (`cargo tree`,
+  versions and features) before and after; when a PR only adds a crate elsewhere, such as the
+  MCP server, their slow jobs are skipped.
+- **Heavy jobs wait for ready PRs:** the account gets 20 runners at once, only 5 of them Macs.
+  On a draft pull request, `ios.yml` runs only `ui` and `android.yml` skips `videos`; the
+  iOS `layout` and `watch` jobs and the Android videos run when the PR is marked ready for
+  review, and on master. Keep a PR in draft while iterating; mark it ready to get the full set
+  before merging.
 - **Playwright uses every core** of the runner (4 workers instead of the default 2).
 
 ## Keeping the suite lean
