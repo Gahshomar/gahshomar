@@ -28,8 +28,12 @@ public static class DateIcon
         using var path = Rounded(rect, radius);
         using var pen = new Pen(fg, stroke);
         var month = withMonth && size >= 32;
-        var strip = month ? rect.Height * 0.34f : rect.Height * 0.18f;
+        // At notification-area size (16-20 px) the page's top strip would leave the day too small
+        // to read: the day gets the whole page.
+        var small = size < 24;
+        var strip = month ? rect.Height * 0.34f : small ? 0 : rect.Height * 0.18f;
         // the page's top strip
+        if (strip > 0)
         using (var top = Rounded(new RectangleF(rect.X, rect.Y, rect.Width, strip + radius), radius))
         using (var clip = new Region(new RectangleF(rect.X - 1, rect.Y - 1, rect.Width + 2, strip + 1)))
         using (var brush = new SolidBrush(fg))
@@ -47,7 +51,7 @@ public static class DateIcon
             gr.DrawString(g.Month, mf, mb, new RectangleF(rect.X, rect.Y, rect.Width, strip), sf);
         }
         var body = new RectangleF(rect.X, rect.Y + strip, rect.Width, rect.Height - strip);
-        using var df = Fit(gr, g.Day, body.Width * 0.92f, body.Height * 0.92f, FontStyle.Bold);
+        using var df = Fit(gr, g.Day, body.Width * (small ? 0.96f : 0.92f), body.Height * (small ? 0.9f : 0.92f), FontStyle.Bold);
         using var db = new SolidBrush(fg);
         gr.DrawString(g.Day, df, db, new RectangleF(body.X, body.Y + size * 0.02f, body.Width, body.Height), sf);
         return bmp;

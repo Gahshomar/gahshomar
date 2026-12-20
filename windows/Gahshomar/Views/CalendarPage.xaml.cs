@@ -459,7 +459,8 @@ public sealed partial class CalendarPage : UserControl
         TourStep.New => NewButton,
         TourStep.Export => ExportButton,
         TourStep.Pin => PinButton,
-        TourStep.Pins => PinnedTitle,
+        // The pinned dates: the table and its heading, which the step describes together.
+        TourStep.Pins => PinnedPart,
         _ => null,
     };
 }

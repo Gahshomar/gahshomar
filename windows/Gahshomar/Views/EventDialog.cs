@@ -22,7 +22,9 @@ public static class EventDialog
         // Spelling is checked in the app's language (Persian text against an English dictionary
         // was all underlined).
         var lang = m.Prefs.LangCode == "fa" ? "fa-IR" : "en-US";
-        var title = new TextBox { Header = t.TitleLabel, PlaceholderText = t.TitlePlaceholder, Text = original is null ? "" : f.Title(original), Language = lang };
+        // Windows without the Persian dictionary underlines every Persian word: no checking then.
+        var spell = m.Prefs.LangCode != "fa";
+        var title = new TextBox { Header = t.TitleLabel, PlaceholderText = t.TitlePlaceholder, Text = original is null ? "" : f.Title(original), Language = lang, IsSpellCheckEnabled = spell };
         AutomationProperties.SetAutomationId(title, "EventTitle");
         var day = new ComboBox { MinWidth = 76, Header = t.DayLabel };
         for (var d = 1; d <= 31; d++) day.Items.Add(f.Num(d));
@@ -47,7 +49,7 @@ public static class EventDialog
         foreach (var a in alarms) alarm.Items.Add(t.Alarms[a]);
         alarm.SelectedIndex = Math.Max(0, Array.IndexOf(alarms, e.Alarm));
         AutomationProperties.SetAutomationId(alarm, "EventAlarm");
-        var note = new TextBox { Header = t.Note, Text = e.Note, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 64, MaxHeight = 120, Language = lang };
+        var note = new TextBox { Header = t.Note, Text = e.Note, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 64, MaxHeight = 120, Language = lang, IsSpellCheckEnabled = spell };
         AutomationProperties.SetAutomationId(note, "EventNote");
 
         TextBlock Small(string s = "") => new()

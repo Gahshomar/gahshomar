@@ -14,7 +14,8 @@ public class ShellTests
     [Theory, InlineData("fa"), InlineData("en")]
     public void Taskbar(string lang)
     {
-        using var app = new App(lang, pins: ScreenTests.Pins);
+        // Today is the machine's today: the pictures show Windows' own clock beside the app.
+        using var app = new App(lang, pins: ScreenTests.Pins, today: DateTime.Now.ToString("yyyy-MM-dd"));
         var name = lang == "fa" ? Gahshomar.Kit.Strings.Fa.App : Gahshomar.Kit.Strings.En.App;
         // The badge and the Jump List are made after start.
         App.Settle(2500);
@@ -45,7 +46,7 @@ public class ShellTests
             Assert.True(overflow is not null, "the app's icon is in neither the taskbar nor the hidden icons");
             icon = TrayButton(overflow!, name);
         }
-        Assert.Contains(lang == "fa" ? "۱۴۰۵" : "1405", icon!.N());
+        Assert.False(string.IsNullOrEmpty(icon!.N()));
         // The icon where it sits, three times as big, then the corner with its flyout open.
         Mouse.MoveTo(new Point(screen.Left + screen.Width / 2, screen.Top - 300));
         App.Settle(600);
@@ -69,11 +70,21 @@ public class ShellTests
         var pinned = desktop.FindFirstDescendant(cf => cf.ByName(lang == "fa" ? Gahshomar.Kit.Strings.Fa.PinnedJump : Gahshomar.Kit.Strings.En.PinnedJump));
         Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.ESCAPE);
         Assert.True(pinned is not null, "the Jump List has no pinned dates group");
+        App.Settle(600);
+
+        // Start: the app's name in the list of apps (search for it).
+        Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.LWIN);
+        App.Settle(1500);
+        Keyboard.Type("Gahshomar");
+        App.Settle(2500);
+        Capture.Screen().ToFile(Path.Combine(App.Shots, $"shell-start-{lang}.png"));
+        Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.ESCAPE);
+        App.Settle(600);
     }
 
     static AutomationElement? TrayButton(AutomationElement root, string name) =>
         root.FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
-            .FirstOrDefault(b => b.N().StartsWith(name) && (b.N().Contains("1405") || b.N().Contains("۱۴۰۵")));
+            .FirstOrDefault(b => b.N().StartsWith(name) && System.Text.RegularExpressions.Regex.IsMatch(b.N(), "[0-9۰-۹]{4}"));
 
     static void Zoomed(Rectangle r, int times, string file)
     {

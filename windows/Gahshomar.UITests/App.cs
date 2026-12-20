@@ -39,7 +39,7 @@ public sealed class App : IDisposable
 
     /// <param name="video">Name of a screen recording of this run (GAHSHOMAR_VIDEOS), or null.</param>
     public App(string lang = "en", string theme = "light", int width = 1240, int height = 760,
-        bool tour = false, bool demo = true, string? pins = null, double textScale = 1, string? extra = null, string? video = null)
+        bool tour = false, bool demo = true, string? pins = null, double textScale = 1, string? extra = null, string? video = null, string today = Today)
     {
         Lang = lang;
         // One start-up fault fails every test, each after a long wait: give up after three.
@@ -47,7 +47,7 @@ public sealed class App : IDisposable
         KillAll();
         DataDir = Path.Combine(Path.GetTempPath(), "gahshomar-ui", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(DataDir);
-        var args = new List<string> { "--reset", $"--data=\"{DataDir}\"", $"--today={Today}", $"--lang={lang}",
+        var args = new List<string> { "--reset", $"--data=\"{DataDir}\"", $"--today={today}", $"--lang={lang}",
             $"--theme={theme}", $"--size={width}x{height}" };
         if (!tour) args.Add("--no-tour");
         if (demo) args.Add("--demo");
@@ -213,6 +213,7 @@ public sealed class App : IDisposable
         "Days" => Window.FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
             .Where(e => e.Properties.AutomationId.ValueOrDefault?.StartsWith("day-") == true)
             .Select(e => e.BoundingRectangle).Aggregate(Rectangle.Union),
+        "Pinned" => Rectangle.Union(Find("PinnedTitle").BoundingRectangle, Find("PinnedList").BoundingRectangle),
         "NavSettings" => (TryFind("NavSettings") ?? ByName(Lang == "fa" ? Gahshomar.Kit.Strings.Fa.Settings : Gahshomar.Kit.Strings.En.Settings))!.BoundingRectangle,
         _ => Find(id).BoundingRectangle,
     };

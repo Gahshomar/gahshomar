@@ -10,7 +10,7 @@ public class TourTests
     static readonly string[] Targets =
     [
         "CalendarSwitch", "TodayButton", "MonthButton", "Days", "DayTitle", "OtherCalendar",
-        "ComingUp", "NewEvent", "Export", "PinButton", "PinnedTitle", "NavSettings",
+        "ComingUp", "NewEvent", "Export", "PinButton", "Pinned", "NavSettings",
     ];
 
     [Theory]

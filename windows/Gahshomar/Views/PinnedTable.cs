@@ -168,9 +168,13 @@ public sealed class PinnedTable : UserControl
         if (wide)
         {
             Cell(r.Weekday, 1);
-            // Dates never truncate: their columns have room for the longest date (MinWidth).
-            Cell(firstDate, 2, strong: true).TextTrimming = TextTrimming.None;
-            Cell(secondDate, 3).TextTrimming = TextTrimming.None;
+            // Dates are never cut: with large text they wrap onto a second line.
+            foreach (var d in new[] { Cell(firstDate, 2, strong: true), Cell(secondDate, 3) })
+            {
+                d.TextTrimming = TextTrimming.None;
+                d.TextWrapping = TextWrapping.WrapWholeWords;
+                d.MaxLines = 0;
+            }
             if (dot is not null)
             {
                 // A grid, not a stack: the name gets the column's width and ends in "…" when longer.
