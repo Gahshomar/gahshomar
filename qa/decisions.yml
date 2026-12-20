@@ -132,7 +132,11 @@ rules:
       Every main view has, always visible and one tap each: the Persian/Gregorian switch,
       the month, the year, ‹ › arrows and Today. It is a date converter; it must be fast.
     exceptions: >-
-      Garmin watches have buttons, not a toolbar: the month view shows the Persian/Gregorian switch, and month, year, arrows and Today are one button press away in the month picker, as in the approved Garmin mockups (canvas page Garmin).
+      Watches have no room for a toolbar; each follows its approved board on the mockups
+      canvas. Apple Watch (page Apple) and Garmin (page Garmin): the month view shows the
+      Persian/Gregorian switch, and month, year, arrows and Today are one tap or button press
+      away (month picker, crown or buttons). Wear OS (page Android): the month view shows one
+      calendar, the main calendar of the UI language, with no switch.
     applies: [all]
     review: On every main-view picture (phone, tablet, desktop, both languages), are the switch, month, year, arrows and Today all visible without opening a menu?
 
@@ -173,6 +177,8 @@ rules:
     rule: >-
       No control overlaps, is clipped or leaves the window at any width from phone to large
       desktop, portrait and landscape, Persian and English, and with large text.
+    exceptions: >-
+      On round watch screens a list row may pass under the round edge while it scrolls; at rest (first screen of each view, nothing scrolled) nothing may be cut.
     applies: [all]
     review: In the width sweep pictures, is any control crushed, overlapping, clipped or cut off, especially at tablet-portrait widths?
 
@@ -220,6 +226,8 @@ rules:
     rule: >-
       The Persian UI always uses Persian digits (۰–۹) and the Persian comma "، " as a
       separator, never "·" (it reads as a Persian zero).
+    exceptions: >-
+      Only the app's own text counts: what the OS draws in a screenshot (status bar, system clock, notification shade) follows the OS language, not the app.
     applies: [all]
     review: In Persian pictures, are there Latin digits or "·" separators anywhere in the app's own text?
 
@@ -287,3 +295,32 @@ rules:
       the committed test key (android.yml checks all three).
     applies: [android, wear]
     review: Does the release's foss APK carry no Google or Garmin code, and are the release APKs signed with the release key rather than the test key?
+
+  - id: heavy-ci-on-ready-prs
+    since: 2026-12-19
+    rule: >-
+      Slow Mac and emulator checks (iOS layout and watch, Mac UI, Android videos) run only on
+      pull requests that are ready for review, and on master. Builds and unit tests run on
+      every push. A PR is merged only after its full set has passed while ready for review.
+    applies: [all]
+    review: Did the full check set (not the draft subset) pass on the PR's last commit before it merged?
+
+  - id: ci-runs-what-changed
+    since: 2026-12-19
+    rule: >-
+      CI is monorepo-aware: each workflow runs only when a file it depends on changes,
+      including through dependencies between projects (the Rust crates it uses, the Garmin
+      message the phone apps send, shared CI actions). qa/ci_paths.py is the map, and the check
+      fails when a workflow's path filter would miss a dependency.
+    applies: [all]
+    auto: ci_runs_what_changed
+
+  - id: checked-before-push
+    since: 2026-12-19
+    rule: >-
+      Every commit is checked before it is pushed: qa/local-ci.sh passes (the Linux-runnable
+      checks of every affected workflow) and a fresh reviewer has passed it (qa/review.md). A
+      pull request merges as soon as the checks it needs (qa/ci_paths.py) pass and its last
+      commit has a passing verdict; a cancelled or skipped check it does not need never blocks it.
+    applies: [all]
+    review: Was the last pushed commit checked with qa/local-ci.sh and reviewed before the push?

@@ -4,6 +4,8 @@
   python3 qa/check.py              run every automated rule on the working tree
   python3 qa/check.py RULE...      run only these rules (ids from decisions.yml)
   python3 qa/check.py --list       show every rule and how it is checked
+  python3 qa/check.py --private PATH...  look for private names in these files or folders
+                                   (text and pictures), e.g. a review folder with its diff.patch
 
 Exit status 1 when a rule fails. Each failure names the file and what is wrong.
 Media rules (videos, OCR of pictures) live in qa/media.py; this file runs the static ones and
@@ -201,7 +203,12 @@ def videos_have_captions(files):
     return []
 
 
-CHECKS = {f.__name__: f for f in [icons_match_canonical, masked_icons_full_bleed, solar_hijri_only_secondary,
+def ci_runs_what_changed(files):
+    import ci_paths
+    return ci_paths.missing()
+
+
+CHECKS = {f.__name__: f for f in [ci_runs_what_changed, icons_match_canonical, masked_icons_full_bleed, solar_hijri_only_secondary,
                                   no_private_words, manifests_mit, no_notification_permission,
                                   site_pictures_current, videos_have_captions]}
 
@@ -229,6 +236,34 @@ def main(argv):
             problems.append(f'decisions.yml: rule {r["id"]} has neither `auto` nor `review`')
         if r.get('auto') and r['auto'] not in CHECKS:
             problems.append(f'decisions.yml: rule {r["id"]} names unknown check {r["auto"]}')
+    if argv and argv[0] == '--private':
+        import media
+        hashes = private_hashes()
+        bad = []
+        if len(argv) < 2:
+            bad.append('--private needs at least one file or folder')
+        for root in argv[1:]:
+            if not os.path.exists(root):
+                bad.append(f'{root}: no such file or folder, so nothing was checked')
+                continue
+            paths = [root] if os.path.isfile(root) else [os.path.join(d, f) for d, _, fs in os.walk(root) for f in fs]
+            for p in paths:
+                try:
+                    t = open(p, encoding='utf-8').read()
+                except UnicodeDecodeError:
+                    raw = open(p, 'rb').read(2_000_000)
+                    if b'\0' in raw[:8192]:
+                        continue  # binary; pictures are read below
+                    t = raw.decode('latin-1')  # text that is not UTF-8: read it anyway
+                except OSError:
+                    continue
+                for i, line in enumerate(t.splitlines(), 1):
+                    if private_hits(line, hashes):
+                        bad.append(f'{p}:{i}: a private name; remove it (old git history can print one in a diff)')
+            bad += media.check_pictures_private([root], hashes)
+        bad += problems  # decisions.yml's own problems, found above
+        print('\n'.join(bad) if bad else 'no private names')
+        return 1 if bad else 0
     if '--list' in argv:
         for r in rules:
             how = ' + '.join(x for x in (f'auto:{r["auto"]}' if r.get('auto') else '', 'review' if r.get('review') else '') if x)

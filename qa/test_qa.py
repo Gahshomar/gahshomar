@@ -122,3 +122,19 @@ def test_band_found_over_dark_picture_and_long_caption():
         frame.paste(caption_video.render(text, w, bh, 'en', None), (0, h))
         frame = frame.resize((media.WIDTH, round(media.WIDTH * (h + bh) / w)))
         assert media.find_band(frame), text
+
+
+def test_ci_paths_member_list_is_not_a_build_change():
+    import ci_paths
+    a = '[workspace]\nmembers = ["core", "ffi"]\ndefault-members = ["core"]\n[profile.release]\nlto = true\n'
+    b = a.replace('"ffi"]', '"ffi", "mcp"]').replace('["core"]', '["core", "mcp"]')
+    assert ci_paths._without_members(a) == ci_paths._without_members(b)
+    assert ci_paths._without_members(a) != ci_paths._without_members(a.replace('lto = true', 'lto = false'))
+
+
+def test_ci_paths_dependency_in_a_folder_is_covered():
+    import ci_paths
+    assert ci_paths._covered('core/**', ['core/**'])
+    assert ci_paths._covered('linux/common/**', ['linux/**'])
+    assert ci_paths._covered('garmin/source/Store.mc', ['garmin/**'])
+    assert not ci_paths._covered('garmin/source/Store.mc', ['ios/**'])
