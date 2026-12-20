@@ -72,7 +72,10 @@ QQC2.Page {
     // ...in two lines when a name is wider than the dates column.
     readonly property bool evUnderWraps: evUnder && evNeed - pad > colW(1)
     readonly property int lines: 1 + (merged || evWraps ? 1 : 0) + (gapUnder ? 1 : 0) + (evUnder ? 1 : 0) + (evUnderWraps ? 1 : 0)
-    readonly property real rowH: lines > 1 ? fm.height * lines + Kirigami.Units.smallSpacing * 3 : Math.max(fm.height + Kirigami.Units.smallSpacing * 3, Kirigami.Units.gridUnit * 1.8)
+    // One line of the table's own text: Persian lines are taller than the Latin font's metrics.
+    Text { id: lineProbe; visible: false; font: Kirigami.Theme.defaultFont; text: tbl.pins.map(p => p.main + p.other + p.ev).join(" ") || "x" }
+    readonly property real lineH: Math.max(fm.height, lineProbe.implicitHeight)
+    readonly property real rowH: lines > 1 ? lineH * lines + Kirigami.Units.smallSpacing * 3 : Math.max(lineH + Kirigami.Units.smallSpacing * 3, Kirigami.Units.gridUnit * 1.8)
     // Widths of: weekday, main date (both dates when merged), other date, events, gap.
     // Spare room goes to the events column, or spreads over the dates when it is hidden.
     function colW(i) {
@@ -241,6 +244,7 @@ QQC2.Page {
                         }
                         // the main date, with the other calendar's date under it when merged
                         Column {
+                            objectName: "pinDates"
                             width: tbl.colW(1); anchors.verticalCenter: parent.verticalCenter
                             QQC2.Label {
                                 objectName: "pinMain"

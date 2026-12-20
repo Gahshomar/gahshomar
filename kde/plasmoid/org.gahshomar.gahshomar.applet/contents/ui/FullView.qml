@@ -247,6 +247,9 @@ PlasmaExtras.Representation {
                 }
                 PC3.ComboBox {
                     objectName: "yearBox"
+                    // a fixed size: sizing to the 121 years' text loops in the Plasma style
+                    implicitWidth: Kirigami.Units.gridUnit * 5
+                    implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset, Kirigami.Units.gridUnit * 1.6)
                     Layout.preferredWidth: Kirigami.Units.gridUnit * 5
                     Accessible.name: view.t("year")
                     // The years around the shown one; the shown year is the middle entry.

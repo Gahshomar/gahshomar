@@ -30,17 +30,23 @@ krunner --daemon > "$out/krunner.log" 2>&1 & pids+=($!)
 sleep 3
 film_start "$out"
 
-# 1. The applet, filmed by the app's test driver (its own captions).
-GAHSHOMAR_DRIVE="plasmoidflows$(t '' -en):$out/applet:$here/plasmoid" QT_FORCE_STDERR_LOGGING=1 timeout 300 "$app" 2> >(log) || true
-sleep 1
-sed -i 's/\[drive\] done,/[drive] applet finished,/' "$out/log.txt"
+# The Plasma services are D-Bus activated: they must use the real date too.
+gdbus call --session -d org.freedesktop.DBus -o /org/freedesktop/DBus -m org.freedesktop.DBus.UpdateActivationEnvironment "{'GAHSHOMAR_TODAY': ''}" >/dev/null
 
-# 2. KRunner: a query, then opening the app from the result.
+# 1. The applet, filmed by the app's test driver (its own captions).
+GAHSHOMAR_DRIVE="plasmoidflows$(t '' -en):$out/applet:$here/plasmoid" QT_FORCE_STDERR_LOGGING=1 timeout 300 "$app" 2> >(log) & applet=$!
+
+# 2. KRunner, called up over the applet as it finishes: a query, then opening the app from the result.
+until grep -q '\[drive\] handover' "$out/log.txt"; do kill -0 "$applet" 2>/dev/null || break; sleep 0.1; done
 krunner_pid=${pids[-1]}
 q=$(t 'یلدا' 'yalda')
-film_step "$out" "$(t 'کِی‌رانر: جستجوی «یلدا»' 'KRunner: search for “yalda”')"
 qdbus6 org.kde.krunner /App org.kde.krunner.App.query "$q"
-sleep 4
+# captioned once its window is on screen
+timeout 20 xdotool search --sync --onlyvisible --class krunner >/dev/null || true
+film_step "$out" "$(t 'کِی‌رانر: جستجوی «یلدا»' 'KRunner: search for “yalda”')"
+wait "$applet" || true
+sed -i 's/\[drive\] done,/[drive] applet finished,/' "$out/log.txt"
+sleep 3
 import -window root -crop 1000x400+0+0 "$out/krunner-$lang.png"
 film_step "$out" "$(t 'انتخاب نتیجه، گاه‌شمار را روی همان روز باز می‌کند' 'Choosing the result opens Gahshomar on that day')"
 id=$(gdbus call --session -d org.gahshomar.Gahshomar.KRunner -o /runner -m org.kde.krunner1.Match "$q" | grep -o "'[0-9-]*'" | head -1 | tr -d "'")
@@ -78,4 +84,5 @@ sleep 4
 import -window root -crop 1600x900+0+0 "$out/gahshomar-open-$lang.png"
 printf '%s [drive] done\n' "$(date +%s.%N)" >> "$out/log.txt"
 film_finish "$out" "$video"
+if grep -E 'Binding loop detected|TypeError|ReferenceError' "$out/log.txt" | grep -v '/usr/lib/qt6/qml/'; then echo "FAIL: QML warnings above"; exit 1; fi
 grep -q "gahshomar-kde 2026-12-25" "$out/gahshomar-open-$lang.txt" || { echo "FAIL: gahshomar open did not start gahshomar-kde"; exit 1; }

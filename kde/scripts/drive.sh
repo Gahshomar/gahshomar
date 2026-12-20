@@ -22,5 +22,8 @@ set -e
 sleep 1
 for p in "${pids[@]}"; do kill "$p" 2>/dev/null || true; done
 grep -o '\[drive\].*' "$out/log.txt" || true
+# A binding loop or a QML type error in our QML is a bug even when every check passed
+# (warnings from KDE's own files under /usr/lib are not ours to fix).
+if grep -E 'Binding loop detected|TypeError|ReferenceError' "$out/log.txt" | grep -v '/usr/lib/qt6/qml/'; then echo "[drive] FAIL QML warnings above"; status=1; fi
 [ -n "$video" ] && film_finish "$out" "$video"
 exit $status

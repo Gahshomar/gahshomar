@@ -227,7 +227,7 @@ Item {
     function rectOf(it) { const p = it.mapToItem(null, 0, 0); return Qt.rect(p.x, p.y, it.width, it.height) }
     function overlap(a, b) { return a.x + 1 < b.x + b.width && b.x + 1 < a.x + a.width && a.y + 1 < b.y + b.height && b.y + 1 < a.y + a.height }
     // Dates and the month must never be cut short.
-    readonly property var keep: ["pinMain", "pinOther", "pinOther2", "pinEv", "upTitle", "upSub", "selLong", "selWday", "wdHead", "monthBtn"]
+    readonly property var keep: ["pinMain", "pinOther", "pinOther2", "pinEv", "upTitle", "upSub", "xTitle", "xEvTitle", "xEvEvery", "selLong", "selWday", "wdHead", "monthBtn"]
 
     function check(tag, top) {
         top = top || QQC2.Overlay.overlay.parent
@@ -285,8 +285,31 @@ Item {
             }
             for (const k of it.children || []) stack.push(k)
         }
+        // 4. every month in a month grid fits its button
+        const ms = [top]
+        while (ms.length) {
+            const it = ms.pop()
+            if (!it || !it.visible) continue
+            if (/^(edM|m)onth-\d+$/.test(it.objectName || "")) {
+                nameMetrics.font = it.font
+                nameMetrics.text = it.text
+                if (nameMetrics.advanceWidth > it.availableWidth + 1) {
+                    fail(tag + ": month name cut in its grid button: '" + it.text + "' (" + Math.round(nameMetrics.advanceWidth) + " > " + Math.round(it.availableWidth) + ")"); n++
+                }
+            }
+            for (const k of it.children || []) ms.push(k)
+        }
+        // 5. a pinned row holds all its lines (dates, event, days)
+        for (const { it } of leaves(top)) {
+            const col = it.parent
+            if (col && col.objectName === "pinDates" && root.targets.pins && col.implicitHeight > root.targets.pins.rowH + 1) {
+                fail(tag + ": pinned row too short for its lines: '" + it.text + "'"); n++
+                break
+            }
+        }
         if (!n) log("ok " + tag + " (" + texts + " texts)")
     }
+    TextMetrics { id: nameMetrics }
     function inside(r, c) { return r.x >= c.x - 1 && r.y >= c.y - 1 && r.x + r.width <= c.x + c.width + 1 && r.y + r.height <= c.y + c.height + 1 }
     function desc(it) { return (it.objectName || String(it).split("(")[0]) + (it.text ? " '" + it.text + "'" : "") }
 
@@ -323,7 +346,7 @@ Item {
                 then(() => { const ev = JSON.parse(Backend.export_info()).events[0]; root.editEvent(ev.id) }, 600)
                 then(() => check(lang + " " + w + "x" + h + " editor", eventDialog.background.parent), 50)
                 press("edMonth")
-                then(() => { check(lang + " " + w + "x" + h + " editor month grid", eventDialog.background.parent); check(lang + " " + w + "x" + h + " editor month grid", root.targets.edMonths.background.parent) }, 600)
+                then(() => { check(lang + " " + w + "x" + h + " editor month grid", eventDialog.background.parent); check(lang + " " + w + "x" + h + " editor month grid", root.targets.edMonths.contentItem) }, 600)
                 grab("sweep-" + lang + "-" + w + "x" + h + "-editor-month")
                 then(() => { root.targets.edMonths.close(); eventDialog.close() }, 300)
                 then(() => root.exportIcs(), 600)
@@ -601,6 +624,9 @@ Item {
             if (w.x !== undefined) { w.x = 20; w.y = 60; w.width = 600; w.height = 560; w.raise() }
         }, 2500)
         then(() => settingsDialog.configViewItem.close(), 600)
+        // tests/plasma-film.sh opens KRunner on "handover", over the applet (lowered so KRunner
+        // shows on top), so no frame is empty.
+        if (filmed) { then(() => { log("handover"); root.lower() }, 300); hold(8000) }
     }
 
     // Types into a field one letter at a time, for the video.
