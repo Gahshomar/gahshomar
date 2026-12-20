@@ -135,8 +135,11 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Spacing="2">
-                            <TextBlock x:Name="DayWeekday" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AutomationId="DayWeekday" />
-                            <TextBlock x:Name="DayTitle" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="WrapWholeWords" AutomationProperties.AutomationId="DayTitle" />
+                            <!-- The day and its weekday: the tour's "selected day" step rings both. -->
+                            <StackPanel x:Name="DayHeading">
+                                <TextBlock x:Name="DayWeekday" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AutomationId="DayWeekday" />
+                                <TextBlock x:Name="DayTitle" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="WrapWholeWords" AutomationProperties.AutomationId="DayTitle" />
+                            </StackPanel>
                             <HyperlinkButton x:Name="OtherLink" Padding="0,4" Click="Other_Click" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AutomationId="OtherCalendar">
                                 <!-- A grid, not a horizontal stack: the date wraps in narrow windows instead of being cut. -->
                                 <Grid ColumnSpacing="8">

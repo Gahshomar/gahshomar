@@ -182,7 +182,8 @@ public sealed class PinnedTable : UserControl
                 ev.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 ev.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 ev.Children.Add(new Ellipse { Width = 7, Height = 7, Fill = dot });
-                var name = new TextBlock { Text = events, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 };
+                // Wraps rather than ending in "…": the table cuts no text.
+                var name = new TextBlock { Text = events, TextWrapping = TextWrapping.WrapWholeWords };
                 Grid.SetColumn(name, 1);
                 ev.Children.Add(name);
                 ToolTipService.SetToolTip(ev, events);

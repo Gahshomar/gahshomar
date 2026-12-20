@@ -38,12 +38,12 @@ public class FlowTests
             Assert.Contains(lang == "fa" ? "۱۴۰۵" : "1405", text);
             Assert.Contains(lang == "fa" ? "۲۰۲" : "202", text);
         }
-        // Gregorian month view, then back through the other-calendar link.
-        app.Step("Switch the month to Gregorian", "نمایش ماه میلادی");
-        app.Mouse("GregorianItem");
+        // The month in the other calendar, then back through the other-calendar link.
+        app.Step("Switch the month to Persian", "نمایش ماه میلادی");
+        app.Mouse(lang == "fa" ? "GregorianItem" : "PersianItem");
         App.Settle(800);
-        Assert.Contains(lang == "fa" ? "فوریه" : "February", app.Text("MonthButton"));
-        app.Step("Back to the Persian date by its link, then Today", "بازگشت به تاریخ شمسی با پیوندش، سپس امروز");
+        Assert.Contains(lang == "fa" ? "فوریه" : "Bahman", app.Text("MonthButton"));
+        app.Step("Back to the Gregorian date by its link, then Today", "بازگشت به تاریخ شمسی با پیوندش، سپس امروز");
         app.Mouse("OtherCalendar");
         App.Settle(600);
         app.Mouse("TodayButton");

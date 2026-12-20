@@ -213,6 +213,7 @@ public sealed class App : IDisposable
         "Days" => Window.FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
             .Where(e => e.Properties.AutomationId.ValueOrDefault?.StartsWith("day-") == true)
             .Select(e => e.BoundingRectangle).Aggregate(Rectangle.Union),
+        "DayHeading" => Rectangle.Union(Find("DayWeekday").BoundingRectangle, Find("DayTitle").BoundingRectangle),
         "Pinned" => Rectangle.Union(Find("PinnedTitle").BoundingRectangle, Find("PinnedList").BoundingRectangle),
         "NavSettings" => (TryFind("NavSettings") ?? ByName(Lang == "fa" ? Gahshomar.Kit.Strings.Fa.Settings : Gahshomar.Kit.Strings.En.Settings))!.BoundingRectangle,
         _ => Find(id).BoundingRectangle,

@@ -464,7 +464,7 @@ public sealed partial class CalendarPage : UserControl
         TourStep.Today => TodayButton,
         TourStep.Month => MonthControls,
         TourStep.Grid => GridCard,
-        TourStep.Day => DayTitle,
+        TourStep.Day => DayHeading,
         TourStep.Other => OtherLink,
         TourStep.Events => ComingScroll,
         TourStep.New => NewButton,
