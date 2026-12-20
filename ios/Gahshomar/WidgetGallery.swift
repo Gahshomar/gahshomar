@@ -12,18 +12,15 @@ struct WidgetGallery: View {
         ScrollView {
             VStack(spacing: 18) {
                 HStack(spacing: 18) {
-                    tile(170, 170) { TodayView(entry: e, family: .systemSmall) }
+                    tile(170, 170) { TodayView(entry: e, family: .systemSmall) }.glance("glanceSmall")
                     VStack(spacing: 10) {
-                        HStack(spacing: 10) {
-                            lock(76, 76) { LockView(entry: e, family: .accessoryCircular) }
-                            lock(76, 76) { CountdownView(entry: e) }
-                        }
-                        lock(170, 30) { LockView(entry: e, family: .accessoryInline) }
+                        lock(76, 76) { LockView(entry: e, family: .accessoryCircular) }.glance("glanceCircular")
+                        lock(170, 30) { LockView(entry: e, family: .accessoryInline) }.glance("glanceInline")
                     }
                 }
-                tile(364, 170) { TodayView(entry: e, family: .systemMedium) }
+                tile(364, 170) { TodayView(entry: e, family: .systemMedium) }.glance("widgetMedium")
                 tile(364, 382) { MonthView(entry: e) }
-                lock(172, 76) { LockView(entry: e, family: .accessoryRectangular) }
+                lock(172, 76) { LockView(entry: e, family: .accessoryRectangular) }.glance("glanceRectangular")
             }
             .padding(.vertical, 24)
             .frame(maxWidth: .infinity)
@@ -40,4 +37,9 @@ struct WidgetGallery: View {
     private func lock(_ w: CGFloat, _ h: CGFloat, @ViewBuilder _ c: () -> some View) -> some View {
         c().frame(width: w, height: h).foregroundStyle(.white)
     }
+}
+
+private extension View {
+    /// Lets the UI tests read one widget's texts (testWidgets checks the glance rule on them).
+    func glance(_ id: String) -> some View { accessibilityElement(children: .contain).accessibilityIdentifier(id) }
 }

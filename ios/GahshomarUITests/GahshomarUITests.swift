@@ -241,6 +241,21 @@ final class GahshomarUITests: XCTestCase {
         for (lang, dark) in [(AppLang.fa, false), (.en, true), (.fa, true), (.en, false)] {
             launch(lang, dark: dark, widgets: true)
             XCTAssertTrue(app.staticTexts[lang == .fa ? "۲۷" : "27"].firstMatch.exists)
+            // qa/decisions.yml glance-persian-only: the small and Lock Screen widgets show only the
+            // Persian date; the medium one may list what is coming up (the demo's Sara's birthday).
+            let event = lang == .fa ? "سارا" : "Sara"
+            let medium = el("widgetMedium").staticTexts.allElementsBoundByIndex.map(\.label)
+            XCTAssertTrue(medium.contains { $0.contains(event) }, "medium widget lists no event: \(medium)")
+            for id in ["glanceSmall", "glanceCircular", "glanceInline", "glanceRectangular"] {
+                let texts = el(id).staticTexts.allElementsBoundByIndex.map(\.label)
+                XCTAssertFalse(texts.isEmpty, "\(id) shows nothing")
+                for t in texts {
+                    XCTAssertFalse(t.contains(event), "\(id) shows an event: \(t)")
+                    XCTAssertFalse(t.contains(lang == .fa ? "دسامبر" : "December"), "\(id) shows a Gregorian date: \(t)")
+                    let countdown = lang == .fa ? ["دیگر", "فردا"] : ["in ", "tomorrow", "days"]
+                    XCTAssertFalse(countdown.contains { t.lowercased().contains($0) }, "\(id) shows a countdown: \(t)")
+                }
+            }
             settle()
             snap("widgets-\(lang.rawValue)-\(dark ? "dark" : "light")")
         }

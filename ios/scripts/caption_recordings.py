@@ -3,7 +3,8 @@
 
   python3 ios/scripts/caption_recordings.py RECORDINGS_DIR OUT_DIR
 
-Each recording X.mp4 (ios/scripts/record.sh) has X.start (when it started) and, when the tests
+Each recording X.mp4 (ios/scripts/record.sh) has X.start and X.stop (when it was started and
+stopped) and, when the tests
 named their steps, X.steps.jsonl: one JSON object a line, {"wall", "test", "lang", "text"}, written
 by the UI tests' step() just before each action. Consecutive steps of the same test and language
 make one clip, from its first step to the next clip's first step (or the recording's end), named
@@ -59,10 +60,16 @@ def main(src, dst):
             if not (os.path.exists(base + '.start') and os.path.exists(base + '.steps.jsonl')):
                 print(f'{f}: no steps, left out')
                 continue
-            start = float(open(base + '.start').read())
-            steps = [json.loads(line) for line in open(base + '.steps.jsonl', encoding='utf-8') if line.strip()]
             video = base + '.mp4'
             dur = duration(video)
+            # The video ends when it was stopped, but its first frame can come long after the
+            # recorder was started, so the stop time places the steps (the start time is only
+            # used for recordings made before .stop existed).
+            if os.path.exists(base + '.stop'):
+                start = float(open(base + '.stop').read()) - dur
+            else:
+                start = float(open(base + '.start').read())
+            steps = [json.loads(line) for line in open(base + '.steps.jsonl', encoding='utf-8') if line.strip()]
             for test, lang, t0, t1, ss in clips(sorted(steps, key=lambda s: s['wall']), start, dur):
                 # e.g. iphone-ui-tests-screens-fa.mp4; a second clip of the same test and language
                 # (a test that runs a language twice) becomes ...-screens2-fa.mp4.

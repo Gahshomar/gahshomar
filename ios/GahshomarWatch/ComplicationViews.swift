@@ -44,51 +44,15 @@ struct DayComplicationView: View {
     }
 }
 
-struct CountdownComplicationView: View {
-    let iso: String
-    let family: WidgetFamily
-
-    var body: some View {
-        let data = glanceData(), f = data.fmt
-        let next = data.upcoming(from: iso, count: 1).first
-        let unit = data.lang == .fa ? "روز" : "DAYS"
-        Group {
-            if let u = next {
-                if family == .accessoryCorner {
-                    Text(f.num(u.days)).font(.title2.weight(.semibold))
-                        .widgetLabel { Text(data.lang == .fa ? "روز تا " + u.title : "TO " + u.title.uppercased()) }
-                } else {
-                    Gauge(value: Double(max(0, 30 - min(u.days, 30))), in: 0...30) {
-                        Text(u.title)
-                    } currentValueLabel: {
-                        Text(f.num(u.days))
-                    }
-                    .gaugeStyle(.accessoryCircularCapacity)
-                    .widgetAccentable()
-                    .overlay(alignment: .bottom) { Text(unit).font(.system(size: 8, weight: .semibold)).offset(y: -4) }
-                }
-            } else {
-                Image(systemName: "calendar")
-            }
-        }
-        .environment(\.layoutDirection, data.lang.isRTL ? .rightToLeft : .leftToRight)
-    }
-}
-
-/// Rectangular: "Gahshomar", today ("Friday 27 Azar"), and the next two items.
+/// Rectangular: "Friday" over "27 Azar 1405", only the Persian date (glance-persian-only).
 struct NextView: View {
     let iso: String
 
     var body: some View {
         let data = glanceData(), f = data.fmt
         VStack(alignment: .leading, spacing: 0) {
-            Text(f.weekday(iso) + " " + f.dayMonth(iso, .persian)).font(.headline).widgetAccentable().lineLimit(1)
-            ForEach(data.upcoming(from: iso, count: 2)) { u in
-                HStack(spacing: 4) {
-                    Circle().fill(u.kind == .event ? Color.orange : Color.purple).frame(width: 5, height: 5)
-                    Text(u.title + data.fmt.sep + u.when).font(.caption2).lineLimit(1)
-                }
-            }
+            Text(f.weekday(iso)).font(.headline).widgetAccentable().lineLimit(1)
+            Text(f.long(iso, .persian)).font(.body.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .environment(\.layoutDirection, data.lang.isRTL ? .rightToLeft : .leftToRight)
@@ -102,10 +66,7 @@ struct ComplicationGallery: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 8) {
-                HStack(spacing: 8) {
-                    DayComplicationView(iso: today, family: .accessoryCircular).frame(width: 52, height: 52)
-                    CountdownComplicationView(iso: today, family: .accessoryCircular).frame(width: 52, height: 52)
-                }
+                DayComplicationView(iso: today, family: .accessoryCircular).frame(width: 52, height: 52)
                 DayComplicationView(iso: today, family: .accessoryInline).font(.footnote)
                 NextView(iso: today).padding(6).background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.12)))
             }
