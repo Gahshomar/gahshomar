@@ -124,6 +124,20 @@ def similar(a, b):
     return common / max(len(a), len(b)) > 0.7
 
 
+def read_band(band, langs):
+    """The caption text of one band. Tesseract misses some clear Persian lines at one scale and
+    reads them at another (e.g. "تاریخ‌های سنجاق‌شده" at 2x), so a few single-line readings are
+    tried and the first one with letters wins."""
+    g = band.convert('L').point(lambda v: 255 - v)
+    s = ''
+    for scale, psm in ((2, 7), (1, 7), (3, 7), (2, 6)):
+        img = g.resize((g.width * scale, g.height * scale), Image.LANCZOS) if scale > 1 else g
+        s = ocr(img, langs, psm=psm)
+        if ARABIC.search(s) or LATIN_WORD.search(s):
+            return s
+    return s
+
+
 def check_video(path):
     name = os.path.basename(path)
     persian = bool(re.search(r'(^|[-_.])fa([-_.]|$)', os.path.splitext(name)[0]))
@@ -146,9 +160,7 @@ def check_video(path):
     langs = 'fas+eng' if persian else 'eng'
     texts = []
     for t, im, (y0, y1) in pick:
-        crop = im.crop((0, y0, im.width, y1)).convert('L').point(lambda v: 255 - v)
-        crop = crop.resize((crop.width * 2, crop.height * 2), Image.LANCZOS)
-        texts.append((t, ocr(crop, langs, psm=6)))
+        texts.append((t, read_band(im.crop((0, y0, im.width, y1)), langs)))
     unread = [f'{t:.0f}s' for t, s in texts if not (ARABIC.search(s) or LATIN_WORD.search(s))]
     if len(unread) > len(texts) // 4:
         bad.append(f'{path}: caption band has no readable text at {", ".join(unread)}')
