@@ -119,6 +119,15 @@ rules:
     applies: [all]
     review: Is there a date text field, paste button or copy button for converting dates?
 
+  - id: mcp-local-read-only
+    since: 2026-12-19
+    rule: >-
+      The MCP server is local only (stdio, started by the assistant app on the same computer;
+      no remote or web MCP) and only reads: no tool writes files or changes the user's events.
+      export_ics returns the .ics text; saving it is the assistant app's or the user's job.
+    applies: [mcp]
+    review: Does every MCP tool carry readOnlyHint, and does any tool take a file path or write to disk?
+
   # ---- Layout and ergonomics -------------------------------------------------------------
   - id: quick-controls
     since: 2026-12-18

@@ -151,7 +151,7 @@ fn main() {
         #[cfg(target_os = "linux")]
         Cmd::Tray => tray::run(),
         Cmd::Mcp { events } => {
-            // the app's events are the server's default; month names follow the app's setting
+            // the app's own events and month-name setting, from the same places as the app
             let store = Store::new();
             let (prefs, _) = store.load_prefs();
             let served = match events {
@@ -163,7 +163,10 @@ fn main() {
                     }))),
                     prefs.month_names,
                 ),
-                None => gahshomar_mcp::serve_stdio(None, prefs.month_names),
+                None => {
+                    let file = store.events_path.is_file().then(|| store.events_path.clone());
+                    gahshomar_mcp::serve_stdio(file, prefs.month_names)
+                }
             };
             match served {
                 Ok(()) => 0,
