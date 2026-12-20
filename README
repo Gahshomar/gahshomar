@@ -24,6 +24,7 @@ Version 6 is one Rust core with a native app for each platform:
 
 `src/`, `data/`, `po/` and `help/` hold version 5, the GTK app on Flathub until version 6
 replaces it. How the code is tested is in [TESTING.md](TESTING.md).
+This project is tested with BrowserStack.
 
 ## Licence
 
