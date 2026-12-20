@@ -149,7 +149,11 @@ def check_video(path):
     for t, im, (y0, y1) in pick:
         crop = im.crop((0, y0, im.width, y1)).convert('L').point(lambda v: 255 - v)
         crop = crop.resize((crop.width * 2, crop.height * 2), Image.LANCZOS)
-        texts.append((t, ocr(crop, langs, psm=6)))
+        text = ocr(crop, langs, psm=6)
+        if not (ARABIC.search(text) or LATIN_WORD.search(text)):
+            # Tesseract's results differ between CPUs (SIMD paths); read once more as one line
+            text = ocr(crop, langs, psm=7)
+        texts.append((t, text))
     unread = [f'{t:.0f}s' for t, s in texts if not (ARABIC.search(s) or LATIN_WORD.search(s))]
     if len(unread) > len(texts) // 4:
         bad.append(f'{path}: caption band has no readable text at {", ".join(unread)}')
