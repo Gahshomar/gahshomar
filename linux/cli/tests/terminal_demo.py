@@ -88,7 +88,17 @@ def main():
         display = os.environ.get('DISPLAY', ':0')
         grab = ['-f', 'x11grab', '-framerate', '10', '-video_size', os.environ.get('GAHSHOMAR_SCREEN', '1280x800'),
                 '-i', display]
-        start_terminal = lambda: subprocess.Popen(['xfce4-terminal', '--disable-server', '--geometry=100x34+0+0',
+        # Colours set for each film (light grey on black, or black on white with
+        # GAHSHOMAR_TERM_LIGHT), in the terminal's settings store (xfconf).
+        light = bool(os.environ.get('GAHSHOMAR_TERM_LIGHT'))
+        fg, bg = ('#1e1e1e', '#ffffff') if light else ('#e6e6e6', '#000000')
+        for prop, kind, value in [('/color-foreground', 'string', fg), ('/color-background', 'string', bg),
+                                  ('/color-cursor', 'string', fg), ('/color-bold', 'string', fg),
+                                  ('/color-bold-use-default', 'bool', 'false'),
+                                  ('/misc-default-geometry', 'string', '128x42')]:
+            subprocess.run(['xfconf-query', '-c', 'xfce4-terminal', '-p', prop, '-n', '-t', kind, '-s', value], check=True)
+        env = dict(os.environ)
+        start_terminal = lambda: subprocess.Popen(env=env, args=['xfce4-terminal', '--disable-server', '--geometry=128x42+0+0',
                                                    '--hide-menubar', '--hide-toolbar', '--hide-scrollbar',
                                                    '-x', script])
 
@@ -129,8 +139,12 @@ def main():
     if len(times) != len(STEPS):
         raise SystemExit(f'{len(times)} of {len(STEPS)} commands ran')
     steps = [{'t': max(0.0, t), 'text': (fa if lang == 'fa' else en)} for t, (_, en, fa) in zip(times, STEPS)]
+    # Start on the first command's output, not on an empty terminal opening.
+    start = max(0.0, times[0] + 0.2)
+    steps = [{'t': max(0.0, s['t'] - start), 'text': s['text']} for s in steps]
     os.makedirs(os.path.dirname(out), exist_ok=True)
-    shutil.copy(raw, out)
+    subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-ss', f'{start:.2f}', '-i', raw,
+                    '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-crf', '28', out], check=True)
     with open(out[:-4] + '.steps.json', 'w', encoding='utf-8') as f:
         json.dump(steps, f, ensure_ascii=False)
     print(f'{out}: {len(steps)} commands')
