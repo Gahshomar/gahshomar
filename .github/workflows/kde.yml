@@ -13,7 +13,7 @@ name: KDE app
 on:
   push:
     branches: [master]
-    paths: &paths ['kde/**', 'core/**', 'linux/**', 'qa/caption_video.py', 'qa/media.py', 'Cargo.lock', '.github/workflows/kde.yml']
+    paths: &paths ['kde/**', 'core/**', 'linux/**', 'mcp/**', 'qa/caption_video.py', 'qa/media.py', 'Cargo.toml', 'Cargo.lock', '.github/workflows/kde.yml']
   pull_request:
     paths: *paths
   workflow_dispatch:

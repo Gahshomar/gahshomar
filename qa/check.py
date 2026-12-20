@@ -10,7 +10,7 @@ Media rules (videos, OCR of pictures) live in qa/media.py; this file runs the st
 calls media.py for the pictures that are kept in the repository.
 
 Every rule in decisions.yml needs `auto` (a function here or in media.py) or `review` (a
-question for the release reviewer, qa/review.md); a rule with neither fails the run.
+question for the reviewer, qa/review.md); a rule with neither fails the run.
 """
 import fnmatch
 import hashlib
@@ -201,7 +201,12 @@ def videos_have_captions(files):
     return []
 
 
-CHECKS = {f.__name__: f for f in [icons_match_canonical, masked_icons_full_bleed, solar_hijri_only_secondary,
+def ci_runs_what_changed(files):
+    import ci_paths
+    return ci_paths.missing()
+
+
+CHECKS = {f.__name__: f for f in [ci_runs_what_changed, icons_match_canonical, masked_icons_full_bleed, solar_hijri_only_secondary,
                                   no_private_words, manifests_mit, no_notification_permission,
                                   site_pictures_current, videos_have_captions]}
 

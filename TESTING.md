@@ -8,7 +8,7 @@ and each test checks something no other test already does.
 
 | Workflow | Runs when | What it checks | Usual time |
 |---|---|---|---|
-| `core.yml` (Rust core) | `core/`, `wasm/`, Cargo files change | `cargo fmt`, `clippy` (native and wasm32), `cargo test` (unit tests and the golden tests in `core/tests/golden.rs`: Nowruz against the official calendar and browser ICU4C, every day round-trips) | under 1 min |
+| `core.yml` (Rust core) | `core/`, `wasm/`, `ffi/`, `mcp/`, Cargo files change | `cargo fmt`, `clippy` (native and wasm32), `cargo test` (unit tests and the golden tests in `core/tests/golden.rs`: Nowruz against the official calendar and browser ICU4C, every day round-trips; the MCP server's tools, and its binary over stdio in `mcp/tests/stdio.rs`), then the official MCP Inspector calls the server as a second client and fails on unportable tool schemas (`mcp/tests/inspector/check.sh`) | about 1 min |
 | `ics.yml` (Calendar files) | `core/` or Cargo files change | The .ics export, read by real parsers: ical.js (Thunderbird), Python icalendar, ical, vobject, the Radicale CalDAV server, and Node's ICU4C recomputing every date (`core/tests/ics/`) | under 1 min, in parallel |
 | `web.yml` (Web app) | `core/`, `wasm/`, `web/`, Cargo files change | Builds the WebAssembly package **once**, smoke-tests it in Node, then type check, unit tests (`web/test`, vitest against the real wasm), production build, and the Playwright suite (`web/e2e`): behaviour in Persian and English on a desktop and a phone, plus the visual comparisons | 1 to 1.5 min |
 | `ios.yml` (iPhone, iPad, Apple Watch) | `core/`, `ffi/`, `ios/`, Cargo files change | Three parallel jobs. `ui`: builds the core (UniFFI Swift bindings, xcframework), `swift test` of `ios/GahshomarKit` (the app's logic), then the UI tests in the iOS Simulator (`ios/GahshomarUITests`): behaviour in Persian and English, the tour, quick actions, screenshots of every screen and widget in light and dark. `layout`: `testLayouts` on a small iPhone and an 11-inch iPad at every Split View and Slide Over width and at large text sizes, failing on overlapping or clipped controls or a pinned date missing either calendar. `watch`: builds the Apple Watch app and screenshots each page. Artifacts `ios-screenshots-<job>` for the visual review | about 35 min (macOS runners) |
@@ -35,6 +35,23 @@ the v5 app runs none of these.
   the Rust code without packaging it.
 - **One run per change:** workflows run on pull requests and on pushes to master, not on
   every branch push as well; a new push to a pull request cancels its older run.
+- **Only what a change can break runs:** each workflow has `paths:` filters. `qa/ci_paths.py`
+  is the dependency map (Rust crates from `cargo metadata`, local actions and scripts, and
+  other cross-project files such as the Garmin message the phone apps send); the Decisions
+  check fails when a filter would miss one. Add a new workflow or cross-project file there.
+- **Run it locally first:** `qa/local-ci.sh` runs, before you push, the Linux-runnable checks
+  of every workflow your commit affects (same map, same commands) and lists what only CI can
+  run. Required before every push (qa/review.md, section 1).
+- **Cargo changes are checked, not assumed:** a path filter sees only that `Cargo.lock` or
+  `Cargo.toml` changed. The iOS, Android and Windows workflows start with a `changes` job
+  (`qa/ci_paths.py --affected`) that compares what their crates build with (`cargo tree`,
+  versions and features) before and after; when a PR only adds a crate elsewhere, such as the
+  MCP server, their slow jobs are skipped.
+- **Heavy jobs wait for ready PRs:** the account gets 20 runners at once, only 5 of them Macs.
+  On a draft pull request, `ios.yml` runs only `ui` and `android.yml` skips `videos`; the
+  iOS `layout` and `watch` jobs and the Android videos run when the PR is marked ready for
+  review, and on master. Keep a PR in draft while iterating; mark it ready to get the full set
+  before merging.
 - **Playwright uses every core** of the runner (4 workers instead of the default 2).
 
 ## Keeping the suite lean

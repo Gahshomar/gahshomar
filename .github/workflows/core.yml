@@ -1,12 +1,13 @@
 # The Rust core: formatting, lints (native and WebAssembly) and unit/golden tests.
 # The WebAssembly package itself is built and tested once, in web.yml, which also runs on
-# every core change. The .ics interoperability checks are in ics.yml. See TESTING.md.
+# every core change. The .ics interoperability checks are in ics.yml. The MCP server (mcp/) is
+# tested here too, and checked by the official MCP Inspector as a second client. See TESTING.md.
 name: Rust core
 
 on:
   push:
     branches: [master]
-    paths: &paths ['core/**', 'wasm/**', 'ffi/**', 'Cargo.toml', 'Cargo.lock', 'rustfmt.toml', '.github/workflows/core.yml']
+    paths: &paths ['core/**', 'wasm/**', 'ffi/**', 'mcp/**', 'linux/cli/**', 'linux/common/**', 'Cargo.toml', 'Cargo.lock', 'rustfmt.toml', '.github/workflows/core.yml']
   pull_request:
     paths: *paths
 
@@ -35,3 +36,8 @@ jobs:
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo clippy -p gahshomar-wasm --target wasm32-unknown-unknown -- -D warnings
       - run: cargo test --workspace --exclude gahshomar-gtk
+      # The MCP server as an independent client sees it: the official MCP Inspector (TypeScript SDK)
+      # (stand-alone, and as `gahshomar mcp` from the Linux command)
+      - run: cargo build -p gahshomar-mcp -p gahshomar-cli
+      - run: mcp/tests/inspector/check.sh target/debug/gahshomar-mcp
+      - run: mcp/tests/inspector/check.sh target/debug/gahshomar mcp
