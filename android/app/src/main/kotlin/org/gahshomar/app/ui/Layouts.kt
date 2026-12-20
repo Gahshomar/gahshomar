@@ -119,7 +119,7 @@ fun GahshomarApp(s: AppState) {
         when {
             s.settings -> SettingsScreen(s)
             board -> Board(s, snack)
-            else -> Phone(s, snack)
+            else -> Phone(s, snack, short = maxHeight < 480.dp)
         }
         s.editing?.let { EventEditor(s, it, fullScreen = !board) }
         if (s.exporting) ExportScreen(s, fullScreen = !board)
@@ -149,7 +149,7 @@ private fun MenuButton(s: AppState) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Phone(s: AppState, snack: SnackbarHostState) {
+private fun Phone(s: AppState, snack: SnackbarHostState, short: Boolean = false) {
     val f = s.fmt
     val list = s.list()
     val listState = rememberLazyListState()
@@ -176,7 +176,8 @@ private fun Phone(s: AppState, snack: SnackbarHostState) {
             }
         },
         bottomBar = {
-            NavigationBar {
+            // Landscape phones get a side rail instead (below), so the month grid has the height.
+            if (!short) NavigationBar {
                 NavigationBarItem(
                     selected = s.tab == Tab.Calendar, onClick = { s.tab = Tab.Calendar },
                     icon = { Icon(if (s.tab == Tab.Calendar) Icons.Filled.CalendarMonth else Icons.Outlined.CalendarMonth, null) },
@@ -195,7 +196,7 @@ private fun Phone(s: AppState, snack: SnackbarHostState) {
             }
         },
         floatingActionButton = {
-            if (s.tab == Tab.Calendar) {
+            if (s.tab == Tab.Calendar && !short) {
                 ExtendedFloatingActionButton(
                     onClick = { s.newEvent() }, icon = { Icon(Icons.Filled.Add, f.t.newEvent) }, text = { Text(f.t.newEvent) },
                     modifier = Modifier.tourTarget(s, TourStep.New),
@@ -204,7 +205,41 @@ private fun Phone(s: AppState, snack: SnackbarHostState) {
         },
         snackbarHost = { SnackbarHost(snack) },
     ) { pad ->
-        if (s.tab == Tab.Calendar) {
+        if (short) {
+            // Landscape phones: a rail with New, then the grid beside the day and its list, so the
+            // whole month shows at rest and no floating button covers it.
+            Row(Modifier.fillMaxSize().padding(pad)) {
+                PhoneRail(s)
+                Column(Modifier.weight(1.1f).verticalScroll(rememberScrollState())) {
+                    if (s.tab == Tab.Pinned) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            CalendarSwitch(s, Modifier.weight(1f).padding(horizontal = 4.dp))
+                            TodayIconButton(s)
+                        }
+                    }
+                    QuickNav(s, Modifier.padding(start = 12.dp, end = 4.dp))
+                    MonthGridView(s, cellHeight = if (s.tab == Tab.Pinned) 34.dp else 38.dp, modifier = Modifier.padding(horizontal = 8.dp), tapPins = s.tab == Tab.Pinned)
+                }
+                if (s.tab == Tab.Calendar) {
+                    LazyColumn(Modifier.weight(1f).testTag("calendar"), state = listState) {
+                        item { DayLine(s, Modifier.padding(start = 16.dp, end = 8.dp)) }
+                        item(key = "head") {
+                            Column(Modifier.tourTarget(s, TourStep.Events)) {
+                                if (list.isEmpty()) NothingComingUp(s)
+                                list.take(3).forEach { ItemRow(s, it) }
+                            }
+                        }
+                        items(list.drop(3), key = { it.kind.name + it.id + it.date }) { ItemRow(s, it) }
+                        item { SampleNote(s, Modifier.padding(16.dp)) }
+                    }
+                } else {
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).testTag("pinned")) {
+                        DayLine(s, Modifier.padding(start = 16.dp, end = 8.dp))
+                        PinnedList(s, table = false, modifier = Modifier.padding(end = 8.dp))
+                    }
+                }
+            }
+        } else if (s.tab == Tab.Calendar) {
             // The list ends above the button's band, so the button never covers a row, the example note or its link.
             LazyColumn(Modifier.fillMaxSize().padding(pad).padding(bottom = 80.dp).testTag("calendar"), state = listState, contentPadding = PaddingValues(bottom = 8.dp)) {
                 item { QuickNav(s, Modifier.padding(start = 12.dp, end = 4.dp)) }
@@ -221,10 +256,47 @@ private fun Phone(s: AppState, snack: SnackbarHostState) {
                 item { SampleNote(s, Modifier.padding(16.dp)) }
             }
         } else {
-            Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState())) {
+            // The month grid with its quick controls stays on top: a tap on a day pins or unpins it.
+            Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).testTag("pinned")) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CalendarSwitch(s, Modifier.weight(1f).padding(horizontal = 4.dp))
+                    TodayIconButton(s)
+                }
+                QuickNav(s, Modifier.padding(start = 12.dp, end = 4.dp))
+                MonthGridView(s, cellHeight = 40.dp, modifier = Modifier.padding(horizontal = 8.dp), tapPins = true)
+                DayLine(s, Modifier.padding(start = 16.dp, end = 8.dp))
                 PinnedList(s, table = false, modifier = Modifier.padding(end = 8.dp))
             }
         }
+    }
+}
+
+/** Landscape phones: the two tabs and New on a rail. */
+@Composable
+private fun PhoneRail(s: AppState) {
+    val f = s.fmt
+    NavigationRail(
+        header = {
+            FloatingActionButton(onClick = { s.newEvent() }, modifier = Modifier.tourTarget(s, TourStep.New)) {
+                Icon(Icons.Filled.Add, f.t.newEvent)
+            }
+        },
+    ) {
+        NavigationRailItem(
+            selected = s.tab == Tab.Calendar, onClick = { s.tab = Tab.Calendar },
+            icon = { Icon(if (s.tab == Tab.Calendar) Icons.Filled.CalendarMonth else Icons.Outlined.CalendarMonth, null) },
+            label = { Text(f.t.calendarTab) },
+        )
+        NavigationRailItem(
+            selected = s.tab == Tab.Pinned, onClick = { s.tab = Tab.Pinned },
+            modifier = Modifier.tourTarget(s, TourStep.Pins),
+            icon = {
+                BadgedBox(badge = { if (s.pins.isNotEmpty()) Badge { Text(f.num(s.pins.size)) } }) {
+                    Icon(if (s.tab == Tab.Pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin, null)
+                }
+            },
+            label = { Text(f.t.pinnedTab) },
+        )
     }
 }
 

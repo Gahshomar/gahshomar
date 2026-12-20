@@ -9,7 +9,7 @@ on:
   push:
     branches: [master]
     tags: ['android-v*']
-    paths: &paths ['android/**', 'core/**', 'ffi/**', 'garmin/source/Store.mc', 'garmin/manifest.xml', 'Cargo.toml', 'Cargo.lock', 'qa/ci_paths.py', '.github/workflows/android.yml']
+    paths: &paths ['android/**', 'core/**', 'ffi/**', 'garmin/source/Store.mc', 'garmin/manifest.xml', 'Cargo.toml', 'Cargo.lock', 'qa/ci_paths.py', 'qa/caption_video.py', 'qa/media.py', '.github/workflows/android.yml']
   pull_request:
     # ready_for_review: draft PRs skip `videos`; leaving draft runs them.
     types: [opened, synchronize, reopened, ready_for_review]
@@ -332,8 +332,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           cache-read-only: true
-      - name: ffmpeg (trims the videos)
-        run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - name: Video tools (ffmpeg; caption band and its check, qa/caption_video.py and qa/media.py)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-vazirmatn tesseract-ocr tesseract-ocr-fas > /dev/null
+          pip install --quiet pillow numpy
       - name: Build debug and test APKs
         working-directory: android
         run: ./gradlew --console=plain -PrustAbis=x86_64 :${{ matrix.module }}:assemble${{ matrix.variant }} :${{ matrix.module }}:assemble${{ matrix.variant }}AndroidTest
@@ -348,6 +351,8 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           working-directory: android
           script: bash scripts/record-flows.sh ${{ matrix.kind }} ../videos
+      - name: Every video has a readable caption band in its language (rule videos-captioned)
+        run: python3 qa/media.py videos videos
       - uses: actions/upload-artifact@v4
         if: always()
         with:
