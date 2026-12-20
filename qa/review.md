@@ -50,7 +50,9 @@ Everything goes in one folder per commit in the shared project files (not the re
   phone, tablet portrait and landscape, desktop; icons on the OS masks; every tour step.
 - `videos/`: the interaction videos, captioned (`qa/caption_video.py`).
 - `store/`: store packages, listings and their pictures, when the commit ships to a store.
-- `checks.txt`: the output of the two commands above for this commit.
+- `checks.txt`: the output of the two commands above for this commit, and of
+  `python3 qa/check.py --private <review folder>`, which must pass before anyone else opens
+  the folder (a diff can print a private name from old history).
 
 Then the builder starts the reviewer (section 2) and pushes only on a pass.
 
