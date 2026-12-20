@@ -8,7 +8,6 @@ import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
-import Pango from 'gi://Pango';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 
@@ -84,15 +83,18 @@ function callService(method, args, cancellable = null) {
 // Today, or the day GAHSHOMAR_TODAY (YYYY-MM-DD) names, for the tests.
 /// Tags every text under `actor` with the menu's language, so Persian is shaped as
 /// Persian (the digits ۴, ۵ and ۶ above all) on a desktop in another language too:
-/// otherwise Pango shapes it by the desktop's own language.
+/// otherwise Pango picks fonts and shapes by the desktop's own language. The tag is
+/// markup, because St replaces a text's attribute list whenever its style changes.
 function setTextLang(actor, lang) {
     const tag = lang === 'fa' ? 'fa' : 'en';
     const walk = a => {
-        if (a instanceof Clutter.Text && a._gahshomarLang !== tag) {
-            const attrs = new Pango.AttrList();
-            attrs.insert(Pango.attr_language_new(Pango.Language.from_string(tag)));
-            a.set_attributes(attrs);
-            a._gahshomarLang = tag;
+        if (a instanceof Clutter.Text) {
+            const text = a.get_text();
+            if (text && (a._gahshomarLang !== tag || a._gahshomarText !== text)) {
+                a.set_markup(`<span lang="${tag}">${GLib.markup_escape_text(text, -1)}</span>`);
+                a._gahshomarLang = tag;
+                a._gahshomarText = a.get_text();
+            }
         }
         for (const c of a.get_children())
             walk(c);
