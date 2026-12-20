@@ -55,7 +55,7 @@ public class CliTests
         using (new App("en", ownData: true, demo: true)) { }
         var coming = Ok("--lang en upcoming");
         Assert.Contains("Sara’s birthday", coming);          // 28 Azar, tomorrow
-        Assert.Contains("Baba Bozorg’s memorial", coming);   // 3 Bahman, in 37 days
+        Assert.Contains("Baba Bozorg’s memorial", coming);   // 3 Bahman, in 36 days
         Assert.DoesNotContain("Maman", coming);              // 5 Esfand: past the 60 days
         Assert.Contains("Yalda", coming);                    // an occasion
         var month = Ok("--lang en month");
