@@ -12,6 +12,7 @@ OUT=$(realpath -m "${2:?output dir}")
 VIDEO=${3:-}
 BIN=${GAHSHOMAR_GTK:-$(dirname "$0")/../../target/debug/gahshomar-gtk}
 mkdir -p "$OUT"
+rm -f "$OUT"/*.png   # no pictures left from an earlier run
 HOME_DIR=$(mktemp -d)
 trap 'rm -rf "$HOME_DIR"' EXIT
 cat > "$HOME_DIR/events.json" <<'JSON'

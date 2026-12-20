@@ -57,6 +57,8 @@ pub struct Ui {
     pages: gtk::Stack,
     /// Set while widgets are being filled in, so their change signals do nothing.
     pub filling: Cell<bool>,
+    /// The window is short (landscape phone): the Pinned tab's grid shows one week.
+    pub short: Cell<bool>,
 }
 
 pub fn t(st: &St) -> &'static Strings {
@@ -157,6 +159,7 @@ impl Ui {
             me: RefCell::new(Weak::new()),
             pages,
             filling: Cell::new(false),
+            short: Cell::new(false),
         });
         *ui.me.borrow_mut() = Rc::downgrade(&ui);
         ui.install();
@@ -166,6 +169,15 @@ impl Ui {
                 // Rebuild after the breakpoint has finished applying.
                 let u = ui.clone();
                 glib::idle_add_local_once(move || u.rebuild_if_needed());
+            }
+        });
+        // A short window shows one week on the phone's Pinned tab: redraw when that changes.
+        let w = Rc::downgrade(&ui);
+        ui.win.connect_notify_local(Some("css-classes"), move |win, _| {
+            let short = win.has_css_class("gs-short");
+            let Some(ui) = w.upgrade() else { return };
+            if ui.short.replace(short) != short {
+                glib::idle_add_local_once(move || ui.refresh());
             }
         });
         // The date changes at midnight (or after a resume or time-zone change) without a restart.

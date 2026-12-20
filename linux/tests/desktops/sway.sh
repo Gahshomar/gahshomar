@@ -28,9 +28,10 @@ cat > "$C/waybar/config.jsonc" <<'CFG'
   }
 }
 CFG
-cat > "$C/waybar/style.css" <<'CSS'
+if [ "$THEME" = dark ]; then BAR_BG='#1e1e2e' BAR_FG='#e6e6e6'; else BAR_BG='#f6f5f4' BAR_FG='#241f31'; fi
+cat > "$C/waybar/style.css" <<CSS
 * { font-family: "Noto Sans", Vazirmatn; font-size: 14px; }
-window#waybar { background: #1e1e2e; color: #e6e6e6; }
+window#waybar { background: $BAR_BG; color: $BAR_FG; }
 #clock, #custom-gahshomar, #tray { padding: 0 14px; }
 CSS
 export XDG_CURRENT_DESKTOP=sway

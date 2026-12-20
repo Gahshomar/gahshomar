@@ -250,7 +250,15 @@ impl MonthGrid {
             self.root.attach(&l, i as i32, 0, 1, 1);
         }
         let other = st.cal().other();
+        // On a short window the Pinned tab keeps only the week of the selected day (or
+        // of today), so the pinned table under it is on screen.
+        let one_week = self.mode == GridMode::Pin && self.ui.upgrade().is_some_and(|u| u.short.get());
+        let week_of = |d: Day| v.days.iter().position(|c| c.iso == d.to_iso()).map(|i| i / 7);
+        let week = week_of(st.sel).or_else(|| week_of(st.today)).unwrap_or(0);
         for (i, c) in v.days.iter().enumerate() {
+            if one_week && i / 7 != week {
+                continue;
+            }
             let d = Day::parse_iso(&c.iso).unwrap();
             let num = gtk::Label::new(Some(&c.label));
             num.add_css_class("gs-num");
@@ -320,7 +328,7 @@ impl MonthGrid {
                     GridMode::Pin => ui.toggle_pin(d),
                 });
             });
-            let r = i / 7 + 1;
+            let r = if one_week { 1 } else { i / 7 + 1 };
             self.root.attach(&b, (i % 7) as i32, r as i32, 1, 1);
         }
         if let Some(f) = focused {

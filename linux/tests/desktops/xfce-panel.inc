@@ -2,7 +2,8 @@
 # the clock, kept apart by spacers so bar_items can tell them apart. Sourced.
 P=$XDG_CONFIG_HOME/xfce4/xfconf/xfce-perchannel-xml
 mkdir -p "$P" "$XDG_CONFIG_HOME/xfce4/panel"
-cat > "$P/xfce4-panel.xml" <<'XML'
+DARK=$([ "$THEME" = dark ] && echo true || echo false)
+cat > "$P/xfce4-panel.xml" <<XML
 <?xml version="1.0" encoding="UTF-8"?>
 <channel name="xfce4-panel" version="1.0">
   <property name="configver" type="int" value="2"/>
@@ -12,6 +13,7 @@ cat > "$P/xfce4-panel.xml" <<'XML'
       <property name="position" type="string" value="p=6;x=0;y=0"/>
       <property name="length" type="uint" value="100"/>
       <property name="position-locked" type="bool" value="true"/>
+      <property name="dark-mode" type="bool" value="$DARK"/>
       <property name="size" type="uint" value="32"/>
       <property name="icon-size" type="uint" value="22"/>
       <property name="plugin-ids" type="array">
