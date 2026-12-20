@@ -102,7 +102,10 @@ jobs:
             [ -f "$raw" ] || continue
             name=$(basename "$raw" .mp4)
             from=$(ios/scripts/mac-captions.py steps "ios/videos/raw/$name.log" "$raw.start" "ios/videos/raw/$name.json")
-            ffmpeg -v error -y -ss "$from" -i "$raw" -c:v libx264 -preset veryfast -crf 30 -pix_fmt yuv420p "ios/videos/raw/$name-cut.mp4"
+            # macOS dims the whole screen under its "Automation Running" notice while UI tests
+            # run (no setting turns it off); the levels below undo that dimming (white is at 40%).
+            ffmpeg -v error -y -ss "$from" -i "$raw" -vf "colorlevels=rimax=0.40:gimax=0.40:bimax=0.40" \
+              -c:v libx264 -preset veryfast -crf 23 -pix_fmt yuv420p "ios/videos/raw/$name-cut.mp4"
             "$RUNNER_TEMP/cap/bin/python" qa/caption_video.py "ios/videos/raw/$name-cut.mp4" "ios/videos/raw/$name.json" \
               "ios/videos/$name.mp4" --lang en --font /System/Library/Fonts/Supplemental/Arial.ttf
           done

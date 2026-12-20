@@ -14,7 +14,7 @@ case "$1" in
     screen=$(ffmpeg -f avfoundation -list_devices true -i "" 2>&1 | sed -n 's/.*\[\([0-9]*\)\] Capture screen 0.*/\1/p' | head -1)
     if [ -z "$screen" ]; then echo "::warning::no screen to record"; exit 0; fi
     ffmpeg -hide_banner -loglevel error -f avfoundation -capture_cursor 1 -framerate 10 -i "$screen:none" \
-      -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -c:v libx264 -preset veryfast -pix_fmt yuv420p -crf 30 -y "$2" \
+      -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -c:v libx264 -preset veryfast -pix_fmt yuv420p -crf 23 -y "$2" \
       < /dev/null > "${RUNNER_TEMP:-/tmp}/record-mac.log" 2>&1 &
     echo $! > "$pidfile"
     python3 -c 'import time; print(time.time())' > "$2.start"   # for mac-captions.py

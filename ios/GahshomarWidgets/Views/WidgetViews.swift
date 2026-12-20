@@ -99,10 +99,10 @@ struct TodayView: View {
                     Spacer(minLength: 0)
                 }
             } else {
+                // Small: a glance, so only today's Persian date (events start at medium).
                 VStack(alignment: .leading, spacing: 6) {
                     BigDate(data: data, iso: entry.iso)
                     Spacer(minLength: 0)
-                    UpcomingList(items: data.upcoming(from: entry.iso, count: 1), compact: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }

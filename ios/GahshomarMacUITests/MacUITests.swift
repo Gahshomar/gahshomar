@@ -110,6 +110,11 @@ final class MacUITests: XCTestCase {
             el("eventTitle").typeText(lang == .fa ? "تولد سارا" : "Sara’s birthday")
             settle()
             snap("editor-\(tag)")
+            click("eventMonth")
+            XCTAssertTrue(el("month-12").waitForExistence(timeout: 3), "the editor's 3x4 months")
+            settle()
+            snap("editor-months-\(tag)")
+            pressEscape()
             click("cancel")
 
             click("export")
@@ -126,13 +131,28 @@ final class MacUITests: XCTestCase {
 
             openMenuBarPanel()
             snap("menubar-\(tag)", screen: true)
+            click("panelMonth")
+            settle()
+            snap("menubar-months-\(tag)", screen: true)
+            pressEscape()
             pressEscape()
             app.terminate()
 
+            // Every step of the tour.
             launch(lang, dark: dark, demo: false, tour: true)
-            XCTAssertTrue(app.buttons[lang.strings.tourNext].waitForExistence(timeout: 8), "no tour")
-            settle()
-            snap("tour-\(tag)")
+            let s = lang.strings
+            XCTAssertTrue(app.buttons[s.tourNext].waitForExistence(timeout: 8), "no tour")
+            var step = 1
+            while step < 12 {
+                settle()
+                snap("tour-\(tag)-\(step)")
+                if app.buttons[s.tourDone].exists { app.buttons[s.tourDone].firstMatch.click(); break }
+                let next = app.buttons[s.tourNext].firstMatch
+                XCTAssertTrue(next.waitForExistence(timeout: 5), "tour step \(step + 1) did not show")
+                next.click()
+                step += 1
+            }
+            XCTAssertGreaterThan(step, 3, "the tour has its steps")
         }
     }
 

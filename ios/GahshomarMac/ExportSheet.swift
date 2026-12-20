@@ -22,7 +22,10 @@ struct ExportSheet: View {
                 Text(t.exportTitle).font(.headline)
                 Text(t.exportIntro).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
+            .fixedSize(horizontal: false, vertical: true)
             .padding([.horizontal, .top], 20)
+            .padding(.bottom, 4)
+            .layoutPriority(1) // the intro keeps its lines; the form below scrolls
             Form {
                 Section(t.events) {
                     ForEach(events, id: \.id) { e in

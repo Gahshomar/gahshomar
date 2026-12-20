@@ -90,33 +90,39 @@ def describe(action):
 
 
 def steps(log, start_file, out):
+    """Times come from XCTest's own clock: "Start Test at <local time>" and each step's "t = N s"
+    (the log lines themselves reach the pipe late, in bursts)."""
     start = float(open(start_file).read().strip())
-    test, first, result = None, None, []
+    test, began, result = None, None, []
     for line in open(log, errors='replace'):
-        ts, _, text = line.partition(' ')
-        t = float(ts) - start
+        _, _, text = line.partition(' ')
         m = re.search(r"Test Case '-\[\S+ (test\w+)\]' started", text)
         if m:
-            test = TESTS.get(m.group(1), m.group(1))
-            first = t if first is None else first
-            result.append({'t': t, 'text': test})
+            test, began = TESTS.get(m.group(1), m.group(1)), None
             continue
-        m = re.match(r'\s*t =\s+[\d.]+s\s+(.*)', text)
-        if test and m:
-            step = describe(m.group(1).strip())
+        m = re.search(r'Start Test at (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)(\.\d+)?', text)
+        if m and test:
+            began = time.mktime(time.strptime(m.group(1), '%Y-%m-%d %H:%M:%S')) + float(m.group(2) or 0)
+            result.append({'t': began - start, 'text': test, 'test': True})
+            continue
+        m = re.match(r'\s*t =\s+([\d.]+)s\s+(.*)', text)
+        if test and began is not None and m:
+            step = describe(m.group(2).strip())
             if step:
-                result.append({'t': t, 'text': f'{test}: {step}'})
-    first = first or 0.0
-    # The video is cut to start with the first test; steps closer than a second keep the last.
+                result.append({'t': began + float(m.group(1)) - start, 'text': f'{test}: {step}'})
+    # The video starts a second before the first step on screen (not on the empty desktop while
+    # the first app launches); steps closer than a second keep the later one.
+    acts = [r['t'] for r in result if not r.get('test')]
+    first = max(0.0, (acts[0] if acts else (result[0]['t'] if result else 0.0)) - 1.0)
     shown = []
-    for s in result:
-        s = {'t': round(max(0.0, s['t'] - first), 1), 'text': s['text']}
-        if shown and s['t'] - shown[-1]['t'] < 1.0:
-            shown[-1] = {'t': shown[-1]['t'], 'text': s['text']}
+    for r in sorted(result, key=lambda r: r['t']):
+        r = {'t': round(max(0.0, r['t'] - first), 1), 'text': r['text']}
+        if shown and r['t'] - shown[-1]['t'] < 1.0:
+            shown[-1] = {'t': shown[-1]['t'], 'text': r['text']}
         else:
-            shown.append(s)
+            shown.append(r)
     json.dump(shown or [{'t': 0, 'text': 'Gahshomar for Mac'}], open(out, 'w'), indent=1)
-    print(f'{max(0.0, first):.1f}')
+    print(f'{first:.1f}')
 
 
 if __name__ == '__main__':
