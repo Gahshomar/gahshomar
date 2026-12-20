@@ -17,6 +17,9 @@ evidence locally:
 - `qa/local-ci.sh`: the Linux-runnable checks of every CI workflow the commit can break
   (picked by `qa/ci_paths.py`, same commands as CI; it lists what only CI can run), and, for
   any recorded video, `python3 qa/media.py videos DIR`. Fix what fails before going on.
+  Checks it lists as CI ONLY (macOS, Windows, emulators, secrets, and the web pixel baselines
+  of `web/e2e/visual.spec.ts`, which are rendered on GitHub's runner and always differ on
+  another machine) don't run here and don't block the push; CI runs them before the merge.
   Don't push to a pull request whose checks are running unless the push fixes one of them.
 - The pictures and videos of every surface the commit touches, made on this machine with the
   platform's own tools: the web e2e/flows (`npm run e2e`, `npm run videos`), Robolectric
