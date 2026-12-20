@@ -39,8 +39,16 @@ class WidgetScreenshots {
             }
         }
 
-    @Test fun todayFa() { shot("widget-today-fa", Lang.FA, TodayWidget(), DpSize(170.dp, 170.dp)) }
-    @Test fun todayEn() { shot("widget-today-en", Lang.EN, TodayWidget(), DpSize(170.dp, 170.dp)) }
+    // Rule glance-persian-only: the small widget shows the Persian date and no event or countdown.
+    @Test fun todayFa() {
+        val t = shot("widget-today-fa", Lang.FA, TodayWidget(), DpSize(170.dp, 170.dp))
+        org.junit.Assert.assertTrue(t.toString(), t.none { "سارا" in it || "فردا" in it })
+    }
+
+    @Test fun todayEn() {
+        val t = shot("widget-today-en", Lang.EN, TodayWidget(), DpSize(170.dp, 170.dp))
+        org.junit.Assert.assertTrue(t.toString(), t.none { "Sara" in it || "Tomorrow" in it || "December" in it })
+    }
     @Test fun comingUpEn() { shot("widget-coming-en", Lang.EN, ComingUpWidget(), DpSize(360.dp, 170.dp)) }
     @Test fun comingUpFa() { shot("widget-coming-fa", Lang.FA, ComingUpWidget(), DpSize(360.dp, 170.dp)) }
     // Azar 1405 spans six weeks: its last day (30, Yalda) must be in the grid.

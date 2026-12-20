@@ -109,7 +109,7 @@ private fun DateBlock(d: Data, bigSize: Int, compact: Boolean) {
     }
 }
 
-/** Small (2×2) "Today": the Persian date and the next item. Tap opens the app. */
+/** Small (2×2) "Today": the Persian date only (rule glance-persian-only). Tap opens the app. */
 class TodayWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -132,20 +132,6 @@ private fun TodayUi(context: Context) {
                 .semantics { contentDescription = d.f.wday(d.today) + " " + d.f.persianLong(d.today) },
         ) {
             DateBlock(d, 44, compact = true)
-            Spacer(GlanceModifier.defaultWeight())
-            d.up.firstOrNull()?.let { it ->
-                Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Dot(it)
-                    Spacer(GlanceModifier.width(6.dp))
-                    Text(d.title(it), GlanceModifier.defaultWeight(), maxLines = 1, style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Medium))
-                    // Persian text is taller: its countdown shares the title's line.
-                    if (d.f.rtl) {
-                        Spacer(GlanceModifier.width(4.dp))
-                        Text(d.f.countdownShort(d.today, it.date), style = TextStyle(color = dim, fontSize = 12.sp))
-                    }
-                }
-                if (!d.f.rtl) Text(d.f.countdown(d.today, it.date, true), modifier = GlanceModifier.padding(start = 14.dp), style = TextStyle(color = dim, fontSize = 12.sp))
-            }
         }
     }
 }
