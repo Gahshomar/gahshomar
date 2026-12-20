@@ -241,7 +241,12 @@ jobs:
         run: |
           mkdir -p store
           monkeyc -e -r -w -o store/Gahshomar.iq -f garmin/monkey.jungle -y /tmp/release.der
+          # For the release review: which key signed it, and which watches it holds.
+          sha256sum /tmp/release.der | cut -c1-64 > store/release-key.sha256.txt
           rm -f /tmp/release.der
+          # The .iq is a 7-Zip archive: a folder per part number, plus the manifest.
+          7z l store/Gahshomar.iq > store/iq-contents.txt
+          7z e -so store/Gahshomar.iq manifest.xml > store/iq-manifest.xml || true
           ls -la store
       - name: Screenshots
         if: steps.key.outputs.ok == 'true'

@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<!-- Test fixture only (never published): a plain watch face that shows Gahshomar's
+     "Persian date" complication, so CI can picture it in the simulator. -->
+<iq:manifest version="3" xmlns:iq="http://www.garmin.com/xml/connectiq">
+    <iq:application id="9b7f2d1e-3c4a-4e5f-8a6b-7c8d9e0f1a2b" type="watchface" name="@Strings.Name" entry="FaceApp" minApiLevel="4.2.0">
+        <iq:products>
+            <!-- PRODUCTS -->
+        </iq:products>
+        <iq:permissions><iq:uses-permission id="ComplicationSubscriber"/></iq:permissions>
+        <iq:languages/>
+        <iq:barrels/>
+    </iq:application>
+</iq:manifest>

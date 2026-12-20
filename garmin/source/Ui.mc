@@ -1,6 +1,7 @@
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
+import Toybox.System;
 import Toybox.WatchUi;
 
 //! Shared look: Garmin's own dark system style, white on black, no colours of our own.
@@ -17,6 +18,20 @@ module Ui {
 
     function kindColor(kind as Number) as Number {
         return kind == Store.KIND_OCCASION ? OCCASION : PERSONAL;
+    }
+
+    //! Half the width of the screen at height y: less than w / 2 near the top
+    //! and bottom of a round screen.
+    function halfChord(w as Number, h as Number, y as Number) as Number {
+        if (System.getDeviceSettings().screenShape != System.SCREEN_SHAPE_ROUND) {
+            return w / 2;
+        }
+        var r = w / 2;
+        var dy = (y - h / 2).abs();
+        if (dy >= r) {
+            return 0;
+        }
+        return Math.sqrt(r * r - dy * dy).toNumber();
     }
 
     function clear(dc as Dc) as Void {
