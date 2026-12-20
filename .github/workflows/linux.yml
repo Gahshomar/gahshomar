@@ -6,7 +6,7 @@ name: Linux
 on:
   push:
     branches: [master]
-    paths: &paths ['core/**', 'mcp/**', 'linux/**', 'Cargo.toml', 'Cargo.lock', 'rustfmt.toml', '.github/workflows/linux.yml']
+    paths: &paths ['core/**', 'mcp/**', 'linux/**', 'Cargo.toml', 'Cargo.lock', 'rustfmt.toml', 'qa/media.py', 'qa/caption_video.py', '.github/workflows/linux.yml']
   pull_request:
     paths: *paths
 
