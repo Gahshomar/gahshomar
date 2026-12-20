@@ -85,7 +85,7 @@ class LayoutSweepTest {
             rule.waitForIdle()
             val name = "${win.name}-${lang.name.lowercase()}-${(scale * 100).toInt()}-${tab.name.lowercase()}"
             val frame = rule.onNodeWithTag("frame").fetchSemanticsNode()
-            problems += check(frame).map { "$name: $it" }
+            problems += check(frame, lang).map { "$name: $it" }
             val unmerged = rule.onNodeWithTag("frame", useUnmergedTree = true).fetchSemanticsNode()
             problems += pinsShowBothDates(unmerged, states.getValue(lang)).map { "$name: $it" }
             if (scale == 1f || win.w in 600..900) rule.onNodeWithTag("frame").captureRoboImage("build/screenshots/sweep/$name.png")
@@ -122,7 +122,7 @@ class LayoutSweepTest {
             ?: n.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString()
             ?: n.config.getOrNull(SemanticsProperties.TestTag) ?: "?").take(40)
 
-    private fun check(frame: SemanticsNode): List<String> {
+    private fun check(frame: SemanticsNode, lang: Lang): List<String> {
         val out = mutableListOf<String>()
         val density = rule.density.density
         val area = frame.boundsInRoot
@@ -138,6 +138,9 @@ class LayoutSweepTest {
                     val t = r.layoutInput.text.text
                     // Persian separates with "، ": a middle dot reads like the Persian zero.
                     if ('·' in t && t.any { it in '\u0600'..'\u06FF' }) out += "middle dot in Persian text: \"${t.take(40)}\""
+                    // The Persian UI writes every number in Persian digits (rule persian-digits-and-separator).
+                    if (lang == Lang.FA && t.any { it in '0'..'9' }) out += "Latin digits in the Persian UI: \"${t.take(40)}\""
+                    if (lang == Lang.FA && '·' in t) out += "middle dot in the Persian UI: \"${t.take(40)}\""
                     for (l in 0 until r.lineCount - 1) {
                         val e = r.getLineEnd(l)
                         if (e in 1 until t.length && t[e - 1].isLetterOrDigit() && t[e].isLetterOrDigit()) {

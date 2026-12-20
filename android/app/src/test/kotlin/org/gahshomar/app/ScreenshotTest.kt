@@ -1,5 +1,10 @@
 package org.gahshomar.app
 
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -32,6 +37,7 @@ class PhoneScreenshots {
         rule.setContent { GahshomarTheme(rtl = lang == Lang.FA, dark = dark) { GahshomarApp(s) } }
         rule.waitForIdle()
         rule.onRoot().captureRoboImage("build/screenshots/$name.png")
+        if (lang == Lang.FA) assertPersianDigits(rule)
     }
 
     @Test fun calendarFa() = shot("phone-calendar-fa-light", Lang.FA, false)
@@ -40,6 +46,7 @@ class PhoneScreenshots {
     @Test fun pinnedEn() = shot("phone-pinned-en-dark", Lang.EN, true) { it.tab = Tab.Pinned }
     @Test fun editorEn() = shot("phone-editor-en-light", Lang.EN, false) { it.edit(it.store.book.get("s1")!!) }
     @Test fun editorFa() = shot("phone-editor-fa-dark", Lang.FA, true) { it.newEvent() }
+    @Test fun editorWithYearFa() = shot("phone-editor-fa-year-light", Lang.FA, false) { it.edit(it.store.book.get("s1")!!) }
     @Test fun exportEn() = shot("phone-export-en-light", Lang.EN, false) { it.exporting = true }
     @Test fun settingsFa() = shot("phone-settings-fa-light", Lang.FA, false) { it.settings = true }
     @Test fun settingsEn() = shot("phone-settings-en-dark", Lang.EN, true) { it.settings = true }
@@ -59,6 +66,7 @@ class TabletScreenshots {
         rule.setContent { GahshomarTheme(rtl = lang == Lang.FA, dark = dark) { GahshomarApp(s) } }
         rule.waitForIdle()
         rule.onRoot().captureRoboImage("build/screenshots/$name.png")
+        if (lang == Lang.FA) assertPersianDigits(rule)
     }
 
     @Test fun boardFa() = shot("tablet-board-fa-light", Lang.FA, false) { it.select("2026-12-21") }
@@ -69,3 +77,12 @@ class TabletScreenshots {
 
 const val PHONE = "w412dp-h915dp-xxhdpi"
 const val TABLET = "w1280dp-h800dp-land-xhdpi"
+
+/** Rule persian-digits-and-separator: no Latin digit and no "·" in any text of a Persian screen. */
+fun assertPersianDigits(rule: ComposeContentTestRule) {
+    fun texts(n: SemanticsNode): List<String> =
+        (n.config.getOrNull(SemanticsProperties.Text)?.map { it.text } ?: emptyList()) + n.children.flatMap { texts(it) }
+    val bad = rule.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes()
+        .flatMap { texts(it) }.filter { t -> t.any { it in '0'..'9' } || '·' in t }
+    if (bad.isNotEmpty()) throw AssertionError("Latin digits or \"·\" in Persian text: $bad")
+}
