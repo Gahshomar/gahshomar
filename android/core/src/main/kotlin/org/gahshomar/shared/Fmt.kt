@@ -33,6 +33,9 @@ class Fmt(val lang: Lang, val names: MonthNames) {
     val sep get() = if (lang == Lang.FA) "، " else " · "
 
     fun num(n: Int) = formatNumber(n.toLong(), lang)
+    /** Text made outside the core (the app version, the watch clock) in the UI language's digits;
+     *  in Persian a "." between digits becomes the Persian decimal mark "٫". */
+    fun digits(s: String) = if (lang == Lang.FA) s.map { if (it in '0'..'9') '۰' + (it - '0') else if (it == '.') '٫' else it }.joinToString("") else s
     fun long(iso: String, cal: CalendarKind) = formatDate(iso, cal, DateStyle.LONG, lang, names)
     fun dm(iso: String, cal: CalendarKind) = formatDate(iso, cal, DateStyle.DAY_MONTH, lang, names)
     fun monthTitle(m: Month) = formatDate(m.firstDay, m.calendar, DateStyle.MONTH_YEAR, lang, names)
