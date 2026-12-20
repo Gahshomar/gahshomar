@@ -89,8 +89,15 @@ class WidgetFlowsTest {
         assertNotNull("No month title on the widget ($title)", head)
         step("Tap the title: the 12 months; pick Farvardin", "زدن روی عنوان: ۱۲ ماه؛ انتخاب فروردین")
         head.click()
-        beat(2000)
-        click(f.monthName(CalendarKind.PERSIAN, 1))
+        // A tap can be lost while the launcher redraws the widget after the arrows: tap again
+        // until the 12 months show.
+        val farvardin = f.monthName(CalendarKind.PERSIAN, 1)
+        var tries = 0
+        while (device.wait(Until.findObject(By.text(farvardin)), 4_000) == null && tries++ < 3) {
+            device.wait(Until.findObject(By.textContains("▾")), 4_000)?.click()
+        }
+        beat(1500)
+        click(farvardin)
         step("Switch to Gregorian and back, then Today", "رفتن به میلادی و بازگشت، سپس امروز")
         click(f.calName(CalendarKind.GREGORIAN), 2200)
         click(f.calName(CalendarKind.PERSIAN))
