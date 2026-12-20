@@ -31,7 +31,13 @@ import org.robolectric.annotation.GraphicsMode
 @OptIn(ExperimentalGlanceRemoteViewsApi::class)
 class WidgetScreenshots {
     private fun shot(name: String, lang: Lang, w: GlanceAppWidget, size: DpSize) =
-        renderWidget("build/screenshots/$name.png", lang, w, size)
+        renderWidget("build/screenshots/$name.png", lang, w, size).also { t ->
+            // Rule persian-digits-and-separator: no Latin digit and no "·" in a Persian widget.
+            if (lang == Lang.FA) {
+                val bad = t.filter { s -> s.any { it in '0'..'9' } || '·' in s }
+                org.junit.Assert.assertTrue("Latin digits or \"·\" in Persian text: $bad", bad.isEmpty())
+            }
+        }
 
     @Test fun todayFa() { shot("widget-today-fa", Lang.FA, TodayWidget(), DpSize(170.dp, 170.dp)) }
     @Test fun todayEn() { shot("widget-today-en", Lang.EN, TodayWidget(), DpSize(170.dp, 170.dp)) }
@@ -46,6 +52,10 @@ class WidgetScreenshots {
     @Test fun monthFa() {
         val t = shot("widget-month-fa", Lang.FA, MonthWidget(), DpSize(360.dp, 380.dp))
         org.junit.Assert.assertTrue(t.toString(), t.any { it.startsWith("۳۰") && !it.contains(" ") })
+    }
+
+    @Test @Config(qualifiers = "+night") fun monthFaDark() {
+        shot("widget-month-fa-dark", Lang.FA, MonthWidget(), DpSize(360.dp, 380.dp))
     }
 
     @Test fun monthTallEn() {

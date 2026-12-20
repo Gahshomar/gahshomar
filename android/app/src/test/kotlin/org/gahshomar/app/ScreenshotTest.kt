@@ -46,6 +46,7 @@ class PhoneScreenshots {
     @Test fun pinnedEn() = shot("phone-pinned-en-dark", Lang.EN, true) { it.tab = Tab.Pinned }
     @Test fun editorEn() = shot("phone-editor-en-light", Lang.EN, false) { it.edit(it.store.book.get("s1")!!) }
     @Test fun editorFa() = shot("phone-editor-fa-dark", Lang.FA, true) { it.newEvent() }
+    @Test fun editorWithYearFa() = shot("phone-editor-fa-year-light", Lang.FA, false) { it.edit(it.store.book.get("s1")!!) }
     @Test fun exportEn() = shot("phone-export-en-light", Lang.EN, false) { it.exporting = true }
     @Test fun settingsFa() = shot("phone-settings-fa-light", Lang.FA, false) { it.settings = true }
     @Test fun settingsEn() = shot("phone-settings-en-dark", Lang.EN, true) { it.settings = true }
