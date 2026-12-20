@@ -43,6 +43,8 @@ Everything goes in one folder per commit in the shared project files (not the re
   {
     "release": "android: captions on every video",
     "commit": "<sha>",
+    "base": "<sha of the master commit the change is based on>",
+    "fixed_by": ["<owner>/<repo>#<n>: the master fault it fixes (optional)"],
     "builder": "<thread or person that built it>",
     "touched": ["android", "wear"],
     "claims": ["Captions on every video", "Release-signed APK"],
@@ -77,7 +79,11 @@ The reviewer:
 
 1. Reads `manifest.json` and `checks.txt`. Any failing check blocks. When `recheck` lists
    files, reviews those files and the claims they bear on, reads the previous `verdict.json`
-   in the folder, and carries its other findings forward.
+   in the folder, and carries its other findings forward. When `fixed_by_check` lists earlier
+   `fixed_by` findings, it checks that their pull requests have merged, that master is merged
+   into this commit, and, looking at the fresh pictures or videos of each named surface in
+   the folder, that each defect is gone; a defect still there, or a surface without fresh
+   evidence, blocks.
 2. Reads `diff.patch` for anything that breaks a rule outright (a new colour, a notification
    API, a hard-coded "Solar Hijri", a year-long Coming up, a private name) and for surfaces the
    diff touches that have no picture or video in the folder. A touched surface that can be
@@ -103,7 +109,8 @@ The reviewer:
     "findings": [{"rule": "<id or claim>", "severity": "block" | "note" | "pre-existing",
                   "file": "shots/x.png", "what": "one sentence",
                   "master": "for pre-existing: the master file (and its commit or CI run) that shows the same problem",
-                  "owner": "for pre-existing: the surface or thread that owns it"}]}
+                  "owner": "for pre-existing: the surface or thread that owns it",
+                  "fixed_by": "for a fixed_by finding: <owner>/<repo>#<n> @ <head sha read>"}]}
    ```
    and `verdict.md`, the same findings in plain sentences. Any `block` finding means
    `"verdict": "block"`.
@@ -111,38 +118,69 @@ The reviewer:
 The reviewer does not fix anything and does not soften findings because a deadline is close.
 When a rule is ambiguous the reviewer blocks and names the ambiguity.
 
-**Problems already on master.** A finding is `pre-existing`, not `block`, only when it is a
-defect the reviewer saw in this folder's own pictures or videos, and has itself seen the same
-problem in master's own evidence made at the diff's base commit or later: the artifacts of a
-master CI run at the base or later, or a `site/shots/` picture whose `site/tools/sources.json`
-commit is the base or later (not merely a picture present at that commit). It names that file
-with its commit or CI run under `master`. Missing evidence (no dark, tablet or video, say) and
-a failing check are never pre-existing, even when master lacks them too. And the diff
-neither causes it, touches the code or pictures behind it, nor makes it worse. It does not
-block the push or the merge. It still blocks when a `claim` says it is fixed or absent
-("captions on every video" while a video has none), or when the change releases that surface
-(a store package, a published site page or a report of it as new work). When in doubt, or
-without a master file at least as new as the base to compare, it is a `block`. After a pass,
-the builder files every `pre-existing` finding with the thread that owns that surface (with
-the master file and the verdict link) and lists where in `filed.md` in the folder, before
-pushing (for a section 4 recheck, before the merge). A pull request merges only when
-`filed.md` covers every `pre-existing` finding of its verdicts.
+**Problems already on master.** First the reviewer checks that the manifest's `base` is
+`git merge-base <commit> origin/master`; a wrong `base` blocks. A finding is `pre-existing`,
+not `block`, only when all of these hold:
+
+- it is a defect the reviewer saw in this folder's own pictures or videos. Missing evidence
+  (no dark, tablet or video, say) and a failing check are never pre-existing, even when master
+  lacks them too;
+- either the reviewer itself, from the repository or CI and not from a copy in the folder,
+  has seen the same problem in master's own evidence made at the manifest's `base` commit or
+  later: the artifacts of a master CI run at the base or later, or a `site/shots/` picture whose
+  `site/tools/sources.json` commit is the base or later (not merely a picture present at that
+  commit), and names that file with its commit or CI run under `master`;
+  or the cause is code already on master at `base` that the diff does not change, and an open
+  pull request listed in the manifest's `fixed_by`, opened by another thread (its body links a
+  different `thread=` in its "Requested by" project-thread link than this change's pull
+  request or report), changes exactly that code to fix it: the
+  reviewer reads that pull request's diff itself
+  (`gh api repos/<owner>/<repo>/pulls/<n>/files`), names the master file and line, and records
+  the pull request and its head sha under `fixed_by`; it blocks if the pull request does not
+  fix it. Such a finding is `pre-existing` even when the diff newly reaches that code (a new
+  app using shared code, say). The pull request under review then merges only after the
+  `fixed_by` pull request has merged, master has been merged into it, and a fresh reviewer has
+  passed that new last commit with `fixed_by_check` (section 4). If the `fixed_by` pull request is closed unmerged, the finding becomes a `block`;
+- the diff neither causes it, touches the code or pictures behind it, nor makes it worse. A
+  diff that newly reaches faulty master code causes the defect, unless the fault is covered by
+  `fixed_by` as above;
+- no `claim` says it is fixed or absent ("captions on every video" while a video has none);
+- the change does not release that surface (a store package, a published site page or a
+  report of it as new work).
+
+When in doubt, or without a master file at least as new as the base (or a `fixed_by` pull
+request the reviewer checked) to point to, it is a `block`. A `pre-existing` finding never
+blocks the push; it holds the merge only as section 4 says (`filed.md`, and the `fixed_by`
+steps). After a pass, the builder files every `pre-existing` finding
+with the thread that owns that surface, or with the `fixed_by` pull request's thread (with the
+master file and the verdict link), and lists where in `filed.md` in the folder, before pushing
+(for a section 4 recheck, before the merge). A pull request merges only when `filed.md`
+covers every `pre-existing` finding of its verdicts.
 
 ## 3. The builder acts on the verdict
 
 - `block`: fix every finding (amending the unpushed commit is fine), rebuild the folder, and
   start a **new** reviewer. Do not argue the finding with the same reviewer.
-- `pass` (with or without `pending`): file any `pre-existing` findings with their owners,
-  then push. Link `verdict.md` in the pull request description.
+- `pass` (with or without `pending`): file any `pre-existing` findings with their owners (or
+  the `fixed_by` pull request's thread), then push. Link `verdict.md` in the pull request description.
 
 ## 4. After CI, for what only CI makes
 
 When CI has made the `pending` pictures, videos or packages, add them to the same folder,
 move them from `pending` to `recheck`, and start a fresh reviewer on those only. A pull
-request merges only with CI green and a passing verdict that covers its last commit with
-nothing left `pending`. Heavy CI (simulators, emulators, Mac) runs only once the pull request
+request merges only with CI green, a passing verdict that covers its last commit with
+nothing left `pending`, `filed.md` covering every `pre-existing` finding, and, for each
+`fixed_by` finding, that pull request merged, master merged in, and a fresh pass on the new
+last commit showing the defect gone. Heavy CI (simulators, emulators, Mac) runs only once the pull request
 is ready for review, so mark it ready to get the pending files. A recheck's `verdict.json`
 lists under `pending` only what is still missing.
+
+For a `fixed_by` finding: once that pull request has merged, merge master into the branch,
+make fresh pictures or videos of each surface the finding names (locally, or from CI as
+`pending`), put them in a new folder for the new last commit, and list in its manifest
+`"fixed_by_check": [{"what": "<the finding>", "surface": "<surface>", "fixed_by": "<pr>",
+"verdict": "<path of the earlier verdict.md>"}]`. Those surfaces count as touched. A fresh
+reviewer then checks each one (section 2, step 1).
 
 ## 5. Reporting to the maintainer
 

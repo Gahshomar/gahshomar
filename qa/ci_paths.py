@@ -32,7 +32,7 @@ WORKFLOWS = {
     'ics.yml': {'crates': ['core'], 'reads': []},
     'web.yml': {'crates': ['wasm'], 'reads': ['web/**']},
     'ios.yml': {'crates': ['ffi'], 'reads': ['ios/**'] + GARMIN_PROTOCOL},
-    'android.yml': {'crates': ['ffi'], 'reads': ['android/**'] + GARMIN_PROTOCOL},
+    'android.yml': {'crates': ['ffi'], 'reads': ['android/**', 'qa/caption_video.py', 'qa/media.py'] + GARMIN_PROTOCOL},
     # Packs gahshomar-cli.exe into the MSIX and films it; captions on Linux.
     'windows.yml': {'crates': ['ffi', 'linux/cli'], 'reads': ['windows/**', 'qa/caption_video.py', 'qa/media.py']},
     # The terminal command on macOS: Homebrew formula and films.

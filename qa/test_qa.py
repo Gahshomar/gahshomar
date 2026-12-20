@@ -111,6 +111,19 @@ def test_english_captions_on_persian_video_fail(tmp_path):
     assert any('English captions' in o for o in media.check_video(out))
 
 
+def test_band_found_over_dark_picture_and_long_caption():
+    import caption_video
+    if not any(os.path.exists(p) for p in caption_video.FONTS['en']):
+        pytest.skip('no Latin font')
+    w, h = 540, 1200
+    for text in ('Light mode again', 'Settings: Afghan month names (Azar becomes Qaws); then back'):
+        bh = max(56, round(h * 0.09)) // 2 * 2
+        frame = Image.new('RGB', (w, h + bh), (16, 16, 18))  # dark-mode app picture
+        frame.paste(caption_video.render(text, w, bh, 'en', None), (0, h))
+        frame = frame.resize((media.WIDTH, round(media.WIDTH * (h + bh) / w)))
+        assert media.find_band(frame), text
+
+
 def test_ci_paths_member_list_is_not_a_build_change():
     import ci_paths
     a = '[workspace]\nmembers = ["core", "ffi"]\ndefault-members = ["core"]\n[profile.release]\nlto = true\n'

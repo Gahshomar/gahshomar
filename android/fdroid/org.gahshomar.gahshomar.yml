@@ -43,7 +43,7 @@ Builds:
     ndk: 29.0.14206865
 
 # The release key's SHA-256 (android.yml prints it in the build job's log).
-AllowedAPKSigningKeys: RELEASE-KEY-SHA256
+AllowedAPKSigningKeys: 701f1ed6eaab85f1b4a12235eab6274b95225776cab027c4c9aab0f13ab28e1c
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^android-v[0-9.]+$
