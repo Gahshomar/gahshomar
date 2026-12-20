@@ -10,7 +10,7 @@ name: Garmin
 on:
   push:
     branches: [master, 'claude/**']
-    paths: &paths ['garmin/**', 'core/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/garmin.yml']
+    paths: &paths ['garmin/**', 'core/**', 'Cargo.toml', 'Cargo.lock', '.github/actions/garmin-sim/**', '.github/workflows/garmin.yml']
   pull_request:
     paths: *paths
   schedule:
