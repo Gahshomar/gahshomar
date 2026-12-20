@@ -261,7 +261,7 @@ pub struct Item {
     pub ordinal: Option<u32>,
 }
 
-/// How far ahead every app's Coming up list looks, in days (Amir 2026-12-19: a year was too much).
+/// How far ahead every app's Coming up list looks, in days (a year was too much).
 pub const COMING_UP_DAYS: u32 = 60;
 
 /// The user's yearly events.
