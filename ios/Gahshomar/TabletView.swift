@@ -5,33 +5,44 @@ import SwiftUI
 /// cells, the pinned dates as a table under it, and a side column with the selected day, what is
 /// coming up, New Yearly Event and Add to My Calendar. Drag the divider to resize the side column;
 /// the width is remembered.
+///
+/// From 1280 points wide (a 13-inch iPad in landscape, or a wide Stage Manager window) the pinned
+/// dates get a pane of their own, full height, between the calendar and the side column: three
+/// panes, each divider draggable and remembered (calendar at least 420 points, pinned dates 540,
+/// side column 300). The month keeps the row height it has in two panes.
 struct TabletView: View {
     @Environment(AppModel.self) private var model
     @Environment(Tour.self) private var tour
     @Binding var sheet: RootView.Sheet?
     @AppStorage("sideColumnWidth") private var sideWidth: Double = 320
+    @AppStorage("calendarPaneWidth") private var calendarWidth: Double = 420
+    @AppStorage("sidePaneWidth") private var sidePaneWidth: Double = 300
     @State private var dragStart: Double?
     @Environment(\.layoutDirection) private var direction
+
+    static let threePaneMinWidth: CGFloat = 1280
+    private static let rowHeight: CGFloat = 66
 
     var body: some View {
         let t = model.t
         NavigationStack {
             GeometryReader { geo in
-                HStack(spacing: 0) {
-                    VStack(spacing: 0) {
-                        TabletControls()
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 8)
-                        TabletGrid()
-                        PinnedTable()
-                            .frame(height: min(max(geo.size.height * 0.28, 150), 260))
+                if geo.size.width >= Self.threePaneMinWidth {
+                    threePanes(total: geo.size.width)
+                } else {
+                    HStack(spacing: 0) {
+                        VStack(spacing: 0) {
+                            TabletControls()
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 8)
+                            TabletGrid()
+                            PinnedTable()
+                                .frame(height: min(max(geo.size.height * 0.28, 150), 260))
+                        }
+                        .frame(maxWidth: .infinity)
+                        divider(total: geo.size.width)
+                        side.frame(width: clampedWidth(geo.size.width))
                     }
-                    .frame(maxWidth: .infinity)
-                    divider(total: geo.size.width)
-                    SideColumn(edit: { sheet = .editor($0, isNew: false) },
-                               newEvent: { sheet = .editor(model.draftEvent(), isNew: true) },
-                               export: { sheet = .export })
-                        .frame(width: clampedWidth(geo.size.width))
                 }
             }
             .background(Color(.systemBackground))
@@ -48,6 +59,76 @@ struct TabletView: View {
                 }
             }
         }
+    }
+
+    private var side: some View {
+        SideColumn(edit: { sheet = .editor($0, isNew: false) },
+                   newEvent: { sheet = .editor(model.draftEvent(), isNew: true) },
+                   export: { sheet = .export })
+    }
+
+    /// Calendar | pinned dates | selected day.
+    private func threePanes(total: CGFloat) -> some View {
+        let (cal, day) = paneWidths(total)
+        let rows = CGFloat(model.grid.days.count / 7)
+        return HStack(spacing: 0) {
+            VStack(spacing: 0) {
+                TabletControls()
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                // The weekday header and a divider take about 26 points above the rows.
+                TabletGrid().frame(height: rows * Self.rowHeight + 26)
+                Spacer(minLength: 0)
+            }
+            .frame(width: cal)
+            paneDivider(total: total, value: $calendarWidth, current: cal, trailing: false)
+            // Its weekday and events columns come from 760 points, as in two panes (drag the
+            // dividers to get there); narrower, they sit under the first date.
+            PinnedTable()
+                .frame(maxWidth: .infinity)
+            paneDivider(total: total, value: $sidePaneWidth, current: day, trailing: true)
+            side.frame(width: day)
+        }
+    }
+
+    /// The calendar and side pane widths: as remembered, but each pane keeps its minimum
+    /// (calendar 420, pinned dates 540, side 300; 24 points for the two dividers).
+    private func paneWidths(_ total: CGFloat) -> (CGFloat, CGFloat) {
+        let room = total - 24 - 540
+        let day = min(max(CGFloat(sidePaneWidth), 300), room - 420)
+        let cal = min(max(CGFloat(calendarWidth), 420), room - day)
+        return (cal, day)
+    }
+
+    /// A divider between two of the three panes. `trailing`: it resizes the pane after it (the
+    /// side column), else the one before it (the calendar).
+    private func paneDivider(total: CGFloat, value: Binding<Double>, current: CGFloat, trailing: Bool) -> some View {
+        Rectangle()
+            .fill(Color(.separator))
+            .frame(width: 1)
+            .overlay {
+                Capsule().fill(Color(.tertiaryLabel)).frame(width: 5, height: 44)
+            }
+            .frame(width: 12)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture()
+                    .onChanged { v in
+                        if dragStart == nil { dragStart = Double(current) }
+                        // Moving towards the pane being resized makes it narrower.
+                        let towardsTrailing = direction == .leftToRight ? v.translation.width : -v.translation.width
+                        let dx = trailing ? -towardsTrailing : towardsTrailing
+                        value.wrappedValue = dragStart! + Double(dx)
+                    }
+                    .onEnded { _ in
+                        dragStart = nil
+                        // Keep what the screen allows, so the next window size starts from there.
+                        let (cal, day) = paneWidths(total)
+                        calendarWidth = Double(cal)
+                        sidePaneWidth = Double(day)
+                    }
+            )
+            .accessibilityHidden(true)
     }
 
     private func clampedWidth(_ total: CGFloat) -> CGFloat {
