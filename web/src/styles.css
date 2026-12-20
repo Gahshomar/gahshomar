@@ -68,9 +68,11 @@ main.wide .day{height:clamp(52px,calc((100vh - 300px) / 7.7),84px);border-bottom
 main.wide .day:nth-child(7n+1){border-inline-start:0}
 main.wide .day .n{width:26px;height:26px;border-radius:13px}
 main.wide .day:hover{background:var(--fill)}main.wide .day.sel{background:var(--selCell)}
+/* One line per title, as on iPad: a title that does not fit ends in "…" (a flex box would
+   clip it mid-letter instead, so the line is a plain block with the dot inline). */
 .labs{display:flex;flex-direction:column;gap:1px;width:100%;overflow:hidden}
-.lab{display:flex;align-items:center;gap:4px;font-size:11px;line-height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:start;color:var(--fg)}
-.lab i{width:6px;height:6px;border-radius:3px;flex:none}.lab.more{color:var(--dim);padding-inline-start:10px}
+.lab{display:block;font-size:11px;line-height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:start;color:var(--fg)}
+.lab i{display:inline-block;width:6px;height:6px;border-radius:3px;margin-inline-end:4px;vertical-align:1px}.lab.more{color:var(--dim);padding-inline-start:10px}
 .day .dots{position:absolute;bottom:2px;display:flex;gap:3px}.day .dots i{width:5px;height:5px;border-radius:3px}
 
 /* Pinned dates. Wide: a heading and a table in an inset card. */
