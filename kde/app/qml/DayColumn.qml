@@ -156,12 +156,14 @@ QQC2.Page {
                         ColumnLayout {
                             spacing: 0
                             Layout.fillWidth: true
-                            QQC2.Label { text: row.modelData.title; Layout.fillWidth: true; elide: Text.ElideRight; font.weight: Font.DemiBold }
+                            // Names and dates wrap rather than being cut short.
+                            QQC2.Label { objectName: "upTitle"; text: row.modelData.title; Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.DemiBold }
                             QQC2.Label {
+                                objectName: "upSub"
                                 visible: text !== ""
                                 text: row.modelData.sub
                                 Layout.fillWidth: true
-                                elide: Text.ElideRight
+                                wrapMode: Text.Wrap
                                 font: Kirigami.Theme.smallFont
                                 color: Kirigami.Theme.disabledTextColor
                             }

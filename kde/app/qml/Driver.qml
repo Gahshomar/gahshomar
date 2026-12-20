@@ -180,7 +180,9 @@ Item {
             then(() => root.closePopups())
             then(() => { const ev = JSON.parse(Backend.export_info()).events[0]; root.editEvent(ev.id) }, 600)
             grab(lang + "-editor")
-            then(() => eventDialog.close())
+            press("edMonth")
+            grab(lang + "-editor-month")
+            then(() => { root.targets.edMonths.close(); eventDialog.close() })
             then(() => root.newEvent(), 600)
             grab(lang + "-editor-new")
             then(() => eventDialog.close())
@@ -225,7 +227,7 @@ Item {
     function rectOf(it) { const p = it.mapToItem(null, 0, 0); return Qt.rect(p.x, p.y, it.width, it.height) }
     function overlap(a, b) { return a.x + 1 < b.x + b.width && b.x + 1 < a.x + a.width && a.y + 1 < b.y + b.height && b.y + 1 < a.y + a.height }
     // Dates and the month must never be cut short.
-    readonly property var keep: ["pinMain", "pinOther", "pinOther2", "pinEv", "selLong", "selWday", "wdHead", "monthBtn"]
+    readonly property var keep: ["pinMain", "pinOther", "pinOther2", "pinEv", "upTitle", "upSub", "selLong", "selWday", "wdHead", "monthBtn"]
 
     function check(tag, top) {
         top = top || QQC2.Overlay.overlay.parent
@@ -248,6 +250,8 @@ Item {
             }
             const r = rectOf(it)
             if (r.x < -1 || r.x + r.width > W + 1) { fail(tag + ": runs off the window: '" + it.text + "'"); n++ }
+            // Persian joins parts with "، ": a middle dot reads like the Persian zero.
+            if (root.v.lang === "fa" && String(it.text).indexOf("·") >= 0) { fail(tag + ": middle dot in Persian text: '" + it.text + "'"); n++ }
         }
         // 2. no text under a scroll bar that is showing
         const bars = []
@@ -312,6 +316,20 @@ Item {
                 resize(w, h)
                 then(() => check(lang + " " + w + "x" + h), 50)
                 grab("sweep-" + lang + "-" + w + "x" + h)
+            }
+            // the dialogs, at a phone and a desktop size
+            for (const [w, h] of [[360, 740], [1280, 800]]) {
+                resize(w, h)
+                then(() => { const ev = JSON.parse(Backend.export_info()).events[0]; root.editEvent(ev.id) }, 600)
+                then(() => check(lang + " " + w + "x" + h + " editor", eventDialog.background.parent), 50)
+                press("edMonth")
+                then(() => { check(lang + " " + w + "x" + h + " editor month grid", eventDialog.background.parent); check(lang + " " + w + "x" + h + " editor month grid", root.targets.edMonths.background.parent) }, 600)
+                grab("sweep-" + lang + "-" + w + "x" + h + "-editor-month")
+                then(() => { root.targets.edMonths.close(); eventDialog.close() }, 300)
+                then(() => root.exportIcs(), 600)
+                then(() => check(lang + " " + w + "x" + h + " export", exportDialog.background.parent), 50)
+                grab("sweep-" + lang + "-" + w + "x" + h + "-export")
+                then(() => exportDialog.close(), 300)
             }
         }
     }
@@ -382,6 +400,12 @@ Item {
         press("newBtn")
         then(() => { const f = find("edTitle"); if (f) { f.text = ""; typing.target = f; typing.text = fa ? "تولد آرش" : "Arash’s birthday"; typing.start() } }, 2200)
         then(() => { const y = find("edYear"); if (y) y.text = fa ? "۱۳۹۸" : "1398" }, 1000)
+        step("ماه رویداد از جدول ماه‌ها، سه در چهار: دی", "The event's month from the 3×4 grid: Dey")
+        press("edMonth")
+        then(() => expect(root.targets.edMonths && root.targets.edMonths.opened, "the editor's month opens a 3×4 grid"), 1400)
+        press("edMonth-10")
+        then(() => expect(find("edMonth").text === (fa ? "دی" : "Dey"), "pick the event's month"))
+        hold()
         step("ذخیره‌ی رویداد", "Save the event")
         press("edSave")
         then(() => expect(JSON.parse(Backend.export_info()).events.some(e => e.title === (fa ? "تولد آرش" : "Arash’s birthday")), "save a new yearly event"))
@@ -434,12 +458,11 @@ Item {
         then(() => { tour.begin(); tourCap() }, 2300)
         for (let k = 0; k < 13; k++) then(() => { tour.go(1); tourCap() }, 2300)
         then(() => expect(!tour.running, "tour runs to the end"))
-        resize(440, 900)
         step("پنجره‌ی باریک: تقویم و تاریخ‌ها زیر هم", "Narrow window: everything in one column")
+        resize(440, 900)
         hold(2200)
-        resize(1600, 900)
-        hold(600)
         step("پنجره‌ی پهن: سه ستون", "Wide window: three panes")
+        resize(1600, 900)
         hold(2500)
     }
 
@@ -478,16 +501,17 @@ Item {
             scope = harness
         })
         const v = () => harness.view
-        if (filmed) {
-            capLang = filmLang
-            step("ابزارک پلاسما در قاب آزمایشی؛ پنل واقعی پلاسما بدون کارت گرافیک اجرا نمی‌شود", "The Plasma applet in a test frame (a real Plasma panel cannot run without a GPU)")
-            hold(3000)
-        }
+        if (filmed) capLang = filmLang
         for (const lang of filmed ? [filmLang] : ["fa", "en"]) {
             const fa = lang === "fa"
             seed(lang)
             frameSize(34, 23)
             appletShows(lang)
+            // The film starts at its first caption, once the applet shows the film's language.
+            if (filmed) {
+                step("ابزارک پلاسما در قاب آزمایشی؛ پنل واقعی پلاسما بدون کارت گرافیک اجرا نمی‌شود", "The Plasma applet in a test frame (a real Plasma panel cannot run without a GPU)")
+                hold(3000)
+            }
             step("نماد پنل: روز امروز در تقویم شمسی، در هر اندازه", "The panel icon: today's Persian day, at every size")
             then(() => expect(v().heading === (fa ? "شنبه ۲۸ آذر ۱۴۰۵" : "Saturday 28 Azar 1405"), lang + ": heading is today's Persian date"))
             then(() => expect([16, 22, 24, 32, 48].every(px => find("page-" + px) && find("datePageDay", find("page-" + px)).text === (fa ? "۲۸" : "28")), lang + ": the date page shows today's Persian day at every size"))

@@ -390,15 +390,18 @@ PlasmaExtras.Representation {
                             id: titleCol
                             Layout.fillWidth: true
                             spacing: 0
+                            // names and dates wrap rather than being cut short
                             PC3.Label {
+                                objectName: "upTitle"
                                 Layout.fillWidth: true
                                 text: row.modelData.title
-                                elide: Text.ElideRight
+                                wrapMode: Text.Wrap
                             }
                             PC3.Label {
+                                objectName: "upSub"
                                 Layout.fillWidth: true
                                 text: row.modelData.date + (view.applet.lang === "fa" ? "، " : " · ") + row.modelData.inText
-                                elide: Text.ElideRight
+                                wrapMode: Text.Wrap
                                 opacity: 0.7
                                 font: Kirigami.Theme.smallFont
                             }

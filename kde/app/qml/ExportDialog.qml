@@ -68,8 +68,9 @@ Kirigami.Dialog {
                             spacing: Kirigami.Units.smallSpacing
                             Item { width: Kirigami.Units.gridUnit * 1.2 } // the box
                             Rectangle { width: 8; height: 8; radius: 4; color: parent.parent.modelData.color }
-                            QQC2.Label { text: parent.parent.modelData.title; font.weight: Font.DemiBold }
-                            QQC2.Label { text: "· " + parent.parent.modelData.every; color: Kirigami.Theme.disabledTextColor; elide: Text.ElideRight; Layout.fillWidth: true }
+                            // Persian joins with "،" after the title: a middle dot reads like the Persian zero.
+                            QQC2.Label { text: parent.parent.modelData.title + (root.v.lang === "fa" ? "،" : ""); font.weight: Font.DemiBold }
+                            QQC2.Label { text: (root.v.lang === "fa" ? "" : "· ") + parent.parent.modelData.every; color: Kirigami.Theme.disabledTextColor; elide: Text.ElideRight; Layout.fillWidth: true }
                         }
                     }
                 }

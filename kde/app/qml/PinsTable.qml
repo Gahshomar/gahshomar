@@ -1,7 +1,8 @@
 // Pinned dates: a table in the user's own order, both calendars on every row, the day's
 // first event, and the days from the row above. Drag a row by its grip (or Alt+Up/Down on the
 // focused row) to reorder; click a row to select its day. Narrow tables merge the two date
-// columns into one, whose header names both calendars; neither date is ever dropped.
+// columns into one, whose header names both calendars; neither date is ever dropped, and when
+// there is no room for the events column the event goes under the dates.
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
@@ -42,7 +43,19 @@ QQC2.Page {
     // The events column is at least wide enough for each name in two lines, and its longest word.
     readonly property real evNeed: widest(fm, "ev") + 8 + Kirigami.Units.smallSpacing * 3
     readonly property real wordNeed: { let x = 0; for (const p of pins) for (const word of p.ev.split(" ")) x = Math.max(x, fm.advanceWidth(word)); return Math.ceil(x) + 8 + Kirigami.Units.smallSpacing * 3 + pad }
-    readonly property real evMin: Math.max(Kirigami.Units.gridUnit * 5, Math.min(evNeed, Math.max(evNeed * 0.6, wordNeed)))
+    // The narrowest width that still fits each name in two lines: the best place to break it.
+    readonly property real twoLineNeed: {
+        let x = 0
+        for (const p of pins) {
+            const words = p.ev.split(" ")
+            let best = fm.advanceWidth(p.ev)
+            for (let i = 1; i < words.length; i++)
+                best = Math.min(best, Math.max(fm.advanceWidth(words.slice(0, i).join(" ")), fm.advanceWidth(words.slice(i).join(" "))))
+            x = Math.max(x, best)
+        }
+        return Math.ceil(x) + 8 + Kirigami.Units.smallSpacing * 3 + pad + 2
+    }
+    readonly property real evMin: Math.max(Kirigami.Units.gridUnit * 5, Math.min(evNeed, Math.max(twoLineNeed, wordNeed)))
     readonly property real gripW: Kirigami.Units.gridUnit * 1.6
     readonly property real xW: Kirigami.Units.gridUnit * 1.9
     // The narrowest tables put the day count under the dates too.
@@ -54,7 +67,12 @@ QQC2.Page {
     readonly property bool showEv: fixed + dateNeed + evMin <= w
     // Event names that do not fit their column wrap onto a second line rather than being cut.
     readonly property bool evWraps: showEv && colW(3) < evNeed
-    readonly property real rowH: gapUnder ? fm.height * 3 + Kirigami.Units.smallSpacing * 3 : merged || evWraps ? fm.height * 2 + Kirigami.Units.smallSpacing * 3 : Math.max(fm.height + Kirigami.Units.smallSpacing * 3, Kirigami.Units.gridUnit * 1.8)
+    // With no room for an events column, the event goes on a line of its own under the dates.
+    readonly property bool evUnder: !showEv && pins.some(p => p.ev !== "")
+    // ...in two lines when a name is wider than the dates column.
+    readonly property bool evUnderWraps: evUnder && evNeed - pad > colW(1)
+    readonly property int lines: 1 + (merged || evWraps ? 1 : 0) + (gapUnder ? 1 : 0) + (evUnder ? 1 : 0) + (evUnderWraps ? 1 : 0)
+    readonly property real rowH: lines > 1 ? fm.height * lines + Kirigami.Units.smallSpacing * 3 : Math.max(fm.height + Kirigami.Units.smallSpacing * 3, Kirigami.Units.gridUnit * 1.8)
     // Widths of: weekday, main date (both dates when merged), other date, events, gap.
     // Spare room goes to the events column, or spreads over the dates when it is hidden.
     function colW(i) {
@@ -238,6 +256,14 @@ QQC2.Page {
                                 text: r.modelData.other
                                 color: Kirigami.Theme.disabledTextColor
                                 leftPadding: Kirigami.Units.smallSpacing; rightPadding: Kirigami.Units.smallSpacing
+                            }
+                            RowLayout {
+                                visible: tbl.evUnder && r.modelData.ev !== ""
+                                width: parent.width
+                                spacing: Kirigami.Units.smallSpacing
+                                Item { width: Kirigami.Units.smallSpacing - parent.spacing; height: 1 }
+                                Rectangle { visible: r.modelData.evColor !== ""; width: 8; height: 8; radius: 4; color: r.modelData.evColor || "transparent" }
+                                QQC2.Label { objectName: "pinEv"; text: r.modelData.ev; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; Layout.fillWidth: true; rightPadding: Kirigami.Units.smallSpacing }
                             }
                             QQC2.Label {
                                 visible: tbl.gapUnder && text !== ""

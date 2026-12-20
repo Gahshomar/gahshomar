@@ -83,13 +83,33 @@ Kirigami.Dialog {
                     Accessible.name: root.t("year") === "سال" ? "روز" : "Day"
                     onActivated: dlg.refresh()
                 }
-                QQC2.ComboBox {
+                // The month opens a 3×4 grid, like the month button in the main window.
+                QQC2.Button {
                     id: monthBox
                     objectName: "edMonth"
-                    model: dlg.ed.months
-                    textRole: "name"
+                    property int currentIndex: 0
+                    text: dlg.ed.months[currentIndex]?.name ?? ""
+                    icon.name: "arrow-down"
+                    down: edMonths.opened || pressed
                     Layout.fillWidth: true
-                    onActivated: { if (dayBox.currentIndex >= dlg.ed.months[currentIndex].days) dayBox.currentIndex = dlg.ed.months[currentIndex].days - 1; dlg.refresh() }
+                    Accessible.name: root.t("month") + " " + text
+                    onClicked: edMonths.opened ? edMonths.close() : edMonths.open()
+                    MonthPopup {
+                        id: edMonths
+                        objectName: "edMonthPopup"
+                        Component.onCompleted: root.register("edMonths", edMonths)
+                        prefix: "edMonth-"
+                        names: dlg.ed.months.map(m => m.name)
+                        current: monthBox.currentIndex + 1
+                        x: root.v.rtl ? monthBox.width - width : 0
+                        y: monthBox.height + Kirigami.Units.smallSpacing
+                        onPicked: m => {
+                            monthBox.currentIndex = m - 1
+                            const days = dlg.ed.months[m - 1].days
+                            if (dayBox.currentIndex >= days) dayBox.currentIndex = days - 1
+                            dlg.refresh()
+                        }
+                    }
                 }
                 QQC2.TextField {
                     id: yearField

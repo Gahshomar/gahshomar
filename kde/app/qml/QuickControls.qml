@@ -66,7 +66,7 @@ QQC2.ToolBar {
                 down: monthPopup.opened || pressed
                 Accessible.name: root.t("month") + " " + text
                 onClicked: monthPopup.opened ? monthPopup.close() : monthPopup.open()
-                MonthPopup { id: monthPopup; x: root.v.rtl ? monthBtn.width - width : 0; y: monthBtn.height + Kirigami.Units.smallSpacing; Component.onCompleted: root.register("monthPopup", monthPopup) }
+                MonthPopup { id: monthPopup; onPicked: m => root.act("setMonth", m); x: root.v.rtl ? monthBtn.width - width : 0; y: monthBtn.height + Kirigami.Units.smallSpacing; Component.onCompleted: root.register("monthPopup", monthPopup) }
             }
             QQC2.ComboBox {
                 id: yearBox
