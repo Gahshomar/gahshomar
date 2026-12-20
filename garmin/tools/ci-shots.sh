@@ -138,6 +138,7 @@ for device in "$@"; do
       sleep 2
       # The glance list opens with ours at the top; one step brings it to the middle.
       press down
+      sleep 1  # let the list finish scrolling (instinctcrossoveramoled was caught mid-scroll)
       shot "$device-$lang-0-glance"
       step "Opening Gahshomar" "باز کردن گاه‌شمار"
       run "$dir/app-$lang.prg" "$device" "app-$lang" || { stop "$device-$lang"; continue 3; }
