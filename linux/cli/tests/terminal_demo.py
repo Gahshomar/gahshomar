@@ -149,7 +149,11 @@ def main():
     start = max(0.0, times[0] + 0.2)
     steps = [{'t': max(0.0, s['t'] - start), 'text': s['text']} for s in steps]
     os.makedirs(os.path.dirname(out), exist_ok=True)
-    subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-ss', f'{start:.2f}', '-i', raw,
+    # The films run on a fixed day (GAHSHOMAR_TODAY): leave out the system clock in the taskbar
+    # (Windows) or the menu bar (macOS), which shows the real date.
+    crop = {'Windows': ['-vf', 'crop=iw:ih-60:0:0,scale=trunc(iw/2)*2:trunc(ih/2)*2'],
+            'Darwin': ['-vf', 'crop=iw:ih-30:0:30,scale=trunc(iw/2)*2:trunc(ih/2)*2']}.get(system, [])
+    subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-ss', f'{start:.2f}', '-i', raw, *crop,
                     '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-crf', '28', out], check=True)
     with open(out[:-4] + '.steps.json', 'w', encoding='utf-8') as f:
         json.dump(steps, f, ensure_ascii=False)
