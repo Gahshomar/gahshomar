@@ -41,7 +41,7 @@ class WearFlowsTest {
     }
 
     /** Logs a caption: the recording script writes it on the video from this moment on. */
-    private fun step(caption: String) = android.util.Log.i("GahshomarFlow", "step: $caption")
+    private fun step(en: String, fa: String) = android.util.Log.i("GahshomarFlow", "step: " + if (lang == Lang.FA) fa else en)
 
     /** The month screen's title ("Month Year ⌄", or "Year ⌄" over the 12 months). */
     private fun title(containing: String = "") =
@@ -64,41 +64,41 @@ class WearFlowsTest {
         beat(2500)
 
         // Each step() is written on the video as a caption (scripts/record-flows.sh).
-        step("Today, then swipe up to Coming up")
+        step("Today, then swipe up to Coming up", "امروز، سپس کشیدن به بالا تا پیش رو")
         rule.onRoot().performTouchInput { swipeUp() }
         beat(1500)
         rule.onRoot().performTouchInput { swipeUp() }
         beat(1500)
-        step("Tap Month")
+        step("Tap Month", "زدن روی ماه")
         node(hasText(f.t.widgetMonth)).performClick()
         beat(1800)
 
         val cal = mainCalendar(lang)
         val (y0, y1) = if (lang == Lang.EN) 2027 to 2028 else 1405 to 1406
-        step("Crown: next month"); crown(120f)
-        step("Crown: next month"); crown(120f)
-        step("Crown: back a month"); crown(-120f)
-        step("Tap the title: the year and its 12 months")
+        step("Crown: next month", "تاج ساعت: ماه بعد"); crown(120f)
+        step("Crown: next month", "تاج ساعت: ماه بعد"); crown(120f)
+        step("Crown: back a month", "تاج ساعت: یک ماه به عقب"); crown(-120f)
+        step("Tap the title: the year and its 12 months", "زدن روی عنوان: سال و ۱۲ ماهش")
         title().performClick()
         beat(1800)
         title(f.num(y0)).assertExists()
         node(androidx.compose.ui.test.hasContentDescription(f.t.months)).assertExists()
-        step("Crown: next year (${y0} to ${y1})")
+        step("Crown: next year ($y0 to $y1)", "تاج ساعت: سال بعد (${f.num(y0)} به ${f.num(y1)})")
         crown(120f)
         beat(1200)
         title(f.num(y1)).assertExists()
-        step("Crown: back a year")
+        step("Crown: back a year", "تاج ساعت: یک سال به عقب")
         crown(-120f)
         beat(1200)
         title(f.num(y0)).assertExists()
-        step("Crown: next year again")
+        step("Crown: next year again", "تاج ساعت: دوباره سال بعد")
         crown(120f)
         beat(1200)
-        step("Tap ${f.monthName(cal, 1)}")
+        step("Tap ${f.monthName(cal, 1)}", "زدن روی ${f.monthName(cal, 1)}")
         node(hasText(f.monthName(cal, 1).let { if (lang == Lang.EN) it.take(3) else it })).performClick()
         beat(1800)
         title(f.monthName(cal, 1)).assertExists()
-        step("Tap the title, then Today")
+        step("Tap the title, then Today", "زدن روی عنوان، سپس امروز")
         title().performClick()
         beat(1200)
         node(hasText(f.t.today)).performClick()

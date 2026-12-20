@@ -286,6 +286,16 @@ rules:
     applies: [all]
     review: If this release asks for a store publish, are there captioned, reviewed videos of every target desktop/device and every panel, extension, tray and widget in the package?
 
+  - id: android-play-and-fdroid
+    since: 2026-12-19
+    rule: >-
+      Android ships on Google Play (phone, tablet, Wear OS) and F-Droid. The F-Droid build
+      holds only free software (no Play services, no Garmin SDK) and is reproducible, so
+      F-Droid ships our signed APK; releases are signed with the project's release key, never
+      the committed test key (android.yml checks all three).
+    applies: [android, wear]
+    review: Does the release's foss APK carry no Google or Garmin code, and are the release APKs signed with the release key rather than the test key?
+
   - id: heavy-ci-on-ready-prs
     since: 2026-12-19
     rule: >-
@@ -315,3 +325,25 @@ rules:
       packages reviewed after CI, qa/review.md section 4); a cancelled or skipped check it does not need never blocks it.
     applies: [all]
     review: Was the last pushed commit checked with qa/local-ci.sh and reviewed before the push?
+
+  - id: pre-existing-findings
+    since: 2026-12-20
+    rule: >-
+      A defect seen in the review folder's own pictures or videos that master's own evidence,
+      made at the diff's base commit or later (CI artifacts of a master run at the base or
+      later, or site/shots pictures whose sources.json commit is the base or later), already
+      shows, and that the change neither causes, touches the code or pictures behind, nor
+      worsens, is a pre-existing note, not a block (qa/review.md section 2). Missing evidence
+      and failing checks are never pre-existing. It still blocks
+      when a claim says it is fixed, or when the change releases that surface (store package,
+      published page, report as new work). The reviewer names the master file and its commit or
+      CI run; without one, or in doubt, it blocks. After a pass the builder files each
+      pre-existing finding with the owning thread and records it in filed.md before pushing
+      (before the merge for a recheck); reports to the maintainer list the ones on what they
+      report.
+    applies: [all]
+    review: >-
+      Does every pre-existing finding name a master file, at the base commit or later, that
+      shows the same problem? Is any block finding really pre-existing, or any pre-existing
+      finding really caused, touched or worsened by the diff, or on a surface this change
+      releases?

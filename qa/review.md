@@ -17,6 +17,9 @@ evidence locally:
 - `qa/local-ci.sh`: the Linux-runnable checks of every CI workflow the commit can break
   (picked by `qa/ci_paths.py`, same commands as CI; it lists what only CI can run), and, for
   any recorded video, `python3 qa/media.py videos DIR`. Fix what fails before going on.
+  Checks it lists as CI ONLY (macOS, Windows, emulators, secrets, and the web pixel baselines
+  of `web/e2e/visual.spec.ts`, which are rendered on GitHub's runner and always differ on
+  another machine) don't run here and don't block the push; CI runs them before the merge.
   Don't push to a pull request whose checks are running unless the push fixes one of them.
 - The pictures and videos of every surface the commit touches, made on this machine with the
   platform's own tools: the web e2e/flows (`npm run e2e`, `npm run videos`), Robolectric
@@ -97,8 +100,10 @@ The reviewer:
    ```json
    {"verdict": "pass" | "block", "reviewer": "...", "commit": "<sha>",
     "pending": ["what section 4 must still review before the merge"],
-    "findings": [{"rule": "<id or claim>", "severity": "block" | "note",
-                  "file": "shots/x.png", "what": "one sentence"}]}
+    "findings": [{"rule": "<id or claim>", "severity": "block" | "note" | "pre-existing",
+                  "file": "shots/x.png", "what": "one sentence",
+                  "master": "for pre-existing: the master file (and its commit or CI run) that shows the same problem",
+                  "owner": "for pre-existing: the surface or thread that owns it"}]}
    ```
    and `verdict.md`, the same findings in plain sentences. Any `block` finding means
    `"verdict": "block"`.
@@ -106,11 +111,29 @@ The reviewer:
 The reviewer does not fix anything and does not soften findings because a deadline is close.
 When a rule is ambiguous the reviewer blocks and names the ambiguity.
 
+**Problems already on master.** A finding is `pre-existing`, not `block`, only when it is a
+defect the reviewer saw in this folder's own pictures or videos, and has itself seen the same
+problem in master's own evidence made at the diff's base commit or later: the artifacts of a
+master CI run at the base or later, or a `site/shots/` picture whose `site/tools/sources.json`
+commit is the base or later (not merely a picture present at that commit). It names that file
+with its commit or CI run under `master`. Missing evidence (no dark, tablet or video, say) and
+a failing check are never pre-existing, even when master lacks them too. And the diff
+neither causes it, touches the code or pictures behind it, nor makes it worse. It does not
+block the push or the merge. It still blocks when a `claim` says it is fixed or absent
+("captions on every video" while a video has none), or when the change releases that surface
+(a store package, a published site page or a report of it as new work). When in doubt, or
+without a master file at least as new as the base to compare, it is a `block`. After a pass,
+the builder files every `pre-existing` finding with the thread that owns that surface (with
+the master file and the verdict link) and lists where in `filed.md` in the folder, before
+pushing (for a section 4 recheck, before the merge). A pull request merges only when
+`filed.md` covers every `pre-existing` finding of its verdicts.
+
 ## 3. The builder acts on the verdict
 
 - `block`: fix every finding (amending the unpushed commit is fine), rebuild the folder, and
   start a **new** reviewer. Do not argue the finding with the same reviewer.
-- `pass` (with or without `pending`): push. Link `verdict.md` in the pull request description.
+- `pass` (with or without `pending`): file any `pre-existing` findings with their owners,
+  then push. Link `verdict.md` in the pull request description.
 
 ## 4. After CI, for what only CI makes
 
@@ -123,8 +146,9 @@ lists under `pending` only what is still missing.
 
 ## 5. Reporting to the maintainer
 
-Report only with a passing verdict that leaves nothing `pending`, attaching the pictures and videos from the folder (the
-same files the reviewer saw) and linking `verdict.md`.
+Report only with a passing verdict that leaves nothing `pending`, attaching the pictures and
+videos from the folder (the same files the reviewer saw) and linking `verdict.md`. The report
+lists every `pre-existing` finding on what it reports, and who owns it.
 
 A finding that the maintainer later catches, and the reviewer missed, becomes a new rule or a
 sharper `review` question in `decisions.yml` in the same change that fixes it.
