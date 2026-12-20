@@ -9,6 +9,7 @@
 mod service;
 #[cfg(target_os = "linux")]
 mod tray;
+mod visual;
 
 use std::io::IsTerminal;
 #[cfg(not(windows))]
@@ -22,6 +23,32 @@ use gahshomar_core::{CalendarKind, Day, Lang, Month};
 use gahshomar_linux::panel::{coming_lines, month_text, render, PanelFormat, PanelStyle};
 use gahshomar_linux::view::{today_view, Ctx};
 use gahshomar_linux::{clock, Store};
+
+/// Set on a Windows console showing Persian: lines go out in display order (visual.rs).
+static VISUAL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+// Every line this file prints goes through `emit`.
+macro_rules! println {
+    ($($t:tt)*) => {
+        emit(&format!($($t)*))
+    };
+}
+
+fn emit(text: &str) {
+    use std::io::Write;
+    let mut out = std::io::stdout().lock();
+    if VISUAL.load(std::sync::atomic::Ordering::Relaxed) {
+        for l in text.lines() {
+            let _ = writeln!(out, "{}", visual::line(l));
+        }
+        if text.is_empty() {
+            let _ = writeln!(out);
+        }
+    } else {
+        let _ = writeln!(out, "{text}");
+    }
+    let _ = out.flush();
+}
 
 #[derive(Parser)]
 #[command(name = "gahshomar", version, about = "Persian (شمسی) and Gregorian dates in the terminal and in panels", long_about = None)]
@@ -203,6 +230,12 @@ fn main() {
 /// `lang`: the language asked for with --lang, if any.
 fn run(cmd: Cmd, ctx: &Ctx, lang: Option<Lang>, book: &gahshomar_core::EventBook, today: Day, store: &Store) -> i32 {
     let tty = std::io::stdout().is_terminal() && console_colours();
+    // The Windows console and Windows Terminal have no bidi: Persian is shaped and reordered
+    // here, without styles (their escape codes would be reordered with the text).
+    // GAHSHOMAR_BIDI_TERMINAL=1 leaves it to a terminal that does bidi itself.
+    let visual = cfg!(windows) && tty && ctx.lang == Lang::Fa && std::env::var_os("GAHSHOMAR_BIDI_TERMINAL").is_none();
+    VISUAL.store(visual, std::sync::atomic::Ordering::Relaxed);
+    let tty = tty && !visual;
     let bold = |s: &str| if tty { format!("\x1b[1m{s}\x1b[0m") } else { s.to_string() };
     match cmd {
         Cmd::Today => {

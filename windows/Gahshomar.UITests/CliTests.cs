@@ -109,6 +109,9 @@ public class CliTests
             Assert.NotNull(window);
             var title = Retry.WhileNull(() => window.FindFirstDescendant(cf => cf.ByAutomationId("DayTitle")), TimeSpan.FromSeconds(15)).Result;
             Assert.NotNull(title);
+            // In front of the runner's console, which the picture would otherwise show.
+            window.SetForeground();
+            App.Settle(800);
             App.ShotOf(window, "cli-open-2026-12-25");
             // The app keeps the language it saved (English here); 25 December 2026 is 4 Dey 1405.
             var day = title.N();

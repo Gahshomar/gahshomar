@@ -119,6 +119,19 @@
   {
     "type": "archive",
     "archive-type": "tar-gzip",
+    "url": "https://static.crates.io/crates/ar-reshaper/ar-reshaper-1.5.0.crate",
+    "sha256": "08dae85b57b725df143d5a2eb92c032dd032f062a636826fda1e1a4b21c40c03",
+    "dest": "cargo/vendor/ar-reshaper-1.5.0"
+  },
+  {
+    "type": "inline",
+    "contents": "{\"package\": \"08dae85b57b725df143d5a2eb92c032dd032f062a636826fda1e1a4b21c40c03\", \"files\": {}}",
+    "dest": "cargo/vendor/ar-reshaper-1.5.0",
+    "dest-filename": ".cargo-checksum.json"
+  },
+  {
+    "type": "archive",
+    "archive-type": "tar-gzip",
     "url": "https://static.crates.io/crates/arc-swap/arc-swap-1.9.5.crate",
     "sha256": "84a22b5d51209f6de83d37a0b33d320acb8da88823e42a94c075140708f032a5",
     "dest": "cargo/vendor/arc-swap-1.9.5"
@@ -2948,6 +2961,19 @@
     "type": "inline",
     "contents": "{\"package\": \"f2f6fb2847f6742cd76af783a2a2c49e9375d0a111c7bef6f71cd9e738c72d6e\", \"files\": {}}",
     "dest": "cargo/vendor/uds_windows-1.2.1",
+    "dest-filename": ".cargo-checksum.json"
+  },
+  {
+    "type": "archive",
+    "archive-type": "tar-gzip",
+    "url": "https://static.crates.io/crates/unicode-bidi/unicode-bidi-0.3.18.crate",
+    "sha256": "5c1cb5db39152898a79168971543b1cb5020dff7fe43c8dc468b0885f5e29df5",
+    "dest": "cargo/vendor/unicode-bidi-0.3.18"
+  },
+  {
+    "type": "inline",
+    "contents": "{\"package\": \"5c1cb5db39152898a79168971543b1cb5020dff7fe43c8dc468b0885f5e29df5\", \"files\": {}}",
+    "dest": "cargo/vendor/unicode-bidi-0.3.18",
     "dest-filename": ".cargo-checksum.json"
   },
   {

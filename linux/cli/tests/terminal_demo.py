@@ -51,14 +51,20 @@ def main():
         lines += [f'echo done> "{done}"', 'ping -n 3 127.0.0.1 > nul']
         with open(script, 'w', encoding='utf-8') as f:
             f.write('\r\n'.join(lines) + '\r\n')
-        grab = ['-f', 'gdigrab', '-framerate', '10', '-i', 'desktop']
-        # Windows Terminal where there is one (as on Windows 11), else the console host.
+        grab = ['-f', 'gdigrab', '-framerate', '10', '-draw_mouse', '0', '-i', 'desktop']
+        # Windows Terminal where there is one (as on Windows 11), else the console host;
+        # maximized, so the film shows the terminal and nothing behind it.
         wt = shutil.which('wt')
-        start_terminal = (lambda: subprocess.Popen([wt, '-w', 'new', 'cmd.exe', '/c', script])) if wt \
-            else (lambda: subprocess.Popen(['conhost.exe', 'cmd.exe', '/c', script]))
+        start_terminal = (lambda: subprocess.Popen([wt, '-w', 'new', '--maximized', 'cmd.exe', '/c', script])) if wt \
+            else (lambda: subprocess.Popen(['cmd.exe', '/c', 'start', '/max', 'conhost.exe', 'cmd.exe', '/c', script]))
     elif system == 'Darwin':
         script = os.path.join(work, 'demo.command')
-        lines = ['#!/bin/bash', f'export GAHSHOMAR_TODAY={TODAY}', 'clear', 'sleep 2']
+        # The window fills the screen with a readable font, so the film shows the terminal and
+        # nothing behind it (Terminal scripting itself needs no permission).
+        fill = ('tell application "Terminal" to tell front window\n'
+                'set font size of current settings to 15\n'
+                'set zoomed to true\nend tell')
+        lines = ['#!/bin/bash', f'export GAHSHOMAR_TODAY={TODAY}', f"osascript -e '{fill}' || true", 'clear', 'sleep 2']
         for cmd, _, _ in STEPS:
             lines += [f'printf "\\033[1m$ gahshomar --lang {lang} {cmd}\\033[0m\\n"',
                       f'"{binary}" --lang {lang} {cmd}',
