@@ -121,7 +121,7 @@ export function MonthPicker({ view, sel, grid: mg, setCal, setView, select, narr
         {labels ? (
           labs.length > 0 && (
             <span className="labs">
-              {labs.slice(0, labs.length > 2 ? 1 : 2).map((l, i) => <span className="lab" key={i}><i style={{ background: l.color }} />{l.title}</span>)}
+              {labs.slice(0, labs.length > 2 ? 1 : 2).map((l, i) => <span className="lab" key={i} title={l.title}><i style={{ background: l.color }} />{l.title}</span>)}
               {labs.length > 2 && <span className="lab more">+{f.num(labs.length - 1)}</span>}
             </span>
           )
