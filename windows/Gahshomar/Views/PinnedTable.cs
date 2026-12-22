@@ -10,7 +10,7 @@ namespace Gahshomar.Views;
 
 /// <summary>The pinned dates as a table: always both calendars on every row (the shown calendar
 /// first), the events of each day and the days from the row before. Rows drag to reorder (grip or
-/// the whole row), × removes one, a click selects that day. Under 640 epx the two dates share one
+/// the whole row), × removes one, a click selects that day. Under 720 epx the two dates share one
 /// column whose header names both calendars.</summary>
 public sealed class PinnedTable : UserControl
 {
@@ -55,7 +55,8 @@ public sealed class PinnedTable : UserControl
         AutomationProperties.SetAutomationId(list, "PinnedList");
         SizeChanged += (_, e) =>
         {
-            var w = e.NewSize.Width >= 640;
+            // The seven columns need 692 epx plus margins, borders and the scrollbar.
+            var w = e.NewSize.Width >= 720;
             if (w != wide) { wide = w; Build(); }
         };
     }
