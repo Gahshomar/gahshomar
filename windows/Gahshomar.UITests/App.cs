@@ -53,11 +53,11 @@ public sealed class App : IDisposable
         if (demo) args.Add("--demo");
         if (pins is not null) args.Add($"--pins={pins}");
         // Large text as a user sets it (Settings, Accessibility, Text size): apps read it at start.
-        TextScale(textScale);
         if (extra is not null) args.Add(extra);
-        Process = Application.LaunchStoreApp(Aumid, string.Join(' ', args));
         try
         {
+            SetTextScale(textScale);
+            Process = Application.LaunchStoreApp(Aumid, string.Join(' ', args));
             Window = Retry.WhileNull(() => Process.GetMainWindow(Automation, TimeSpan.FromSeconds(2)),
                 TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(500), throwOnTimeout: true).Result!;
             if (extra?.Contains("--tray") == true) Find("TrayDate", 20);
@@ -74,6 +74,7 @@ public sealed class App : IDisposable
                 Settle(800);
                 recorder = new Recorder(Path.Combine(Videos, video + ".mp4"), Window.BoundingRectangle);
             }
+            Wait.UntilInputIsProcessed(TimeSpan.FromMilliseconds(400));
         }
         catch (Exception)
         {
@@ -82,7 +83,6 @@ public sealed class App : IDisposable
             Dispose();
             throw;
         }
-        Wait.UntilInputIsProcessed(TimeSpan.FromMilliseconds(400));
     }
 
     /// <summary>On a failure: a picture of the whole screen and the app's UI Automation tree, in
@@ -224,20 +224,31 @@ public sealed class App : IDisposable
     public void Step(string en, string fa) => recorder?.Step(Lang == "fa" ? fa : en);
 
     /// <summary>Windows' text size (100 = default), which WinUI applies to every text.</summary>
-    static void TextScale(double scale)
+    Action? restoreTextScale;
+
+    void SetTextScale(double scale)
     {
         using var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Accessibility");
-        if (scale == 1) k.DeleteValue("TextScaleFactor", throwOnMissingValue: false);
-        else k.SetValue("TextScaleFactor", (int)Math.Round(scale * 100), Microsoft.Win32.RegistryValueKind.DWord);
+        const string name = "TextScaleFactor";
+        var original = k.GetValue(name, null, Microsoft.Win32.RegistryValueOptions.DoNotExpandEnvironmentNames);
+        var kind = original is null ? Microsoft.Win32.RegistryValueKind.None : k.GetValueKind(name);
+        restoreTextScale = () =>
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Accessibility");
+            if (original is null) key.DeleteValue(name, throwOnMissingValue: false);
+            else key.SetValue(name, original, kind);
+        };
+        if (scale == 1) k.DeleteValue(name, throwOnMissingValue: false);
+        else k.SetValue(name, (int)Math.Round(scale * 100), Microsoft.Win32.RegistryValueKind.DWord);
     }
 
     public void Dispose()
     {
         // The video ends on the app, before it is closed.
-        recorder?.Dispose();
-        TextScale(1);
-        try { Process.Kill(); } catch (Exception) { }
-        Process.Dispose();
+        try { recorder?.Dispose(); }
+        finally { restoreTextScale?.Invoke(); }
+        try { Process?.Kill(); } catch (Exception) { }
+        Process?.Dispose();
         Automation.Dispose();
         try { Directory.Delete(DataDir, true); } catch (Exception) { }
     }

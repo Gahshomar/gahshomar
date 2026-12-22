@@ -8,7 +8,7 @@ name: Windows app
 on:
   push:
     branches: [master]
-    paths: ['core/**', 'ffi/**', 'windows/**', 'Cargo.toml', 'Cargo.lock', 'qa/ci_paths.py', '.github/workflows/windows.yml']
+    paths: ['core/**', 'ffi/**', 'windows/**', 'Cargo.toml', 'Cargo.lock', 'qa/ci_paths.py', 'qa/caption_video.py', 'qa/media.py', '.github/workflows/windows.yml']
 
 permissions:
   contents: read
@@ -122,9 +122,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: success() || failure()
         with:
-          name: windows-videos
+          name: windows-recordings
           path: windows/videos
-          if-no-files-found: ignore
+          if-no-files-found: error
       # The website's Windows pictures (site/tools/sources.json); site.yml takes them from master runs.
       - uses: actions/upload-artifact@v4
         with:
@@ -139,11 +139,40 @@ jobs:
             windows/AppPackages/*.cer
           if-no-files-found: ignore
 
+  captions:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: qa
+      - uses: actions/download-artifact@v4
+        with: { name: windows-recordings, path: recordings }
+      - name: Caption tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ffmpeg fonts-vazirmatn tesseract-ocr tesseract-ocr-fas libfribidi0
+          pip install --quiet numpy pillow
+      - name: Caption the test recordings and check the bands
+        run: |
+          mkdir videos
+          for f in recordings/*.mp4; do
+            python3 qa/caption_video.py "$f" "${f%.mp4}.steps.json" "videos/${f##*/}"
+          done
+          python3 qa/media.py videos videos
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-videos
+          path: videos/*.mp4
+          if-no-files-found: error
+
   # Every Windows change on master becomes a GitHub pre-release with the tested x64 MSIX, as for
   # Android. Until the release is signed (SignPath), it needs its test certificate trusted first.
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    needs: build
+    needs: [build, captions]
     runs-on: ubuntu-latest
     permissions:
       contents: write
