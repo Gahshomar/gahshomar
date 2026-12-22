@@ -168,7 +168,7 @@
         "linux/common",
         "linux/data"
       ],
-      "commit": "2a30736a28140d32a0bf24df600b5e9aae1ea9b1",
+      "commit": "86722c26825e8e7228ca0bb68306f7daa51f18b3",
       "shots": [
         "linux-desktop-en",
         "linux-phone-fa"
