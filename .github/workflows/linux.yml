@@ -45,7 +45,10 @@ jobs:
       - name: D-Bus service
         run: dbus-run-session -- linux/tests/dbus-smoke.sh target/debug/gahshomar
       - name: Tray icon
-        run: linux/tests/tray-smoke.sh target/debug/gahshomar "$RUNNER_TEMP/tray"
+        run: |
+          # Tuesday, 1 Dey: escaped Persian weekday and a narrow single digit.
+          GAHSHOMAR_TODAY=2026-12-22 linux/tests/tray-smoke.sh target/debug/gahshomar "$RUNNER_TEMP/tray-regression"
+          linux/tests/tray-smoke.sh target/debug/gahshomar "$RUNNER_TEMP/tray"
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
