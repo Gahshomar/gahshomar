@@ -6,16 +6,14 @@ name: Linux
 on:
   push:
     branches: [master]
-    paths: &paths ['core/**', 'mcp/**', 'linux/**', 'Cargo.toml', 'Cargo.lock', 'rustfmt.toml', '.github/workflows/linux.yml']
-  pull_request:
-    paths: *paths
+    paths: ['core/**', 'mcp/**', 'linux/**', 'Cargo.toml', 'Cargo.lock', 'rustfmt.toml', 'qa/media.py', '.github/workflows/linux.yml']
 
 permissions:
   contents: read
 
 concurrency:
   group: linux-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 jobs:
   cli:

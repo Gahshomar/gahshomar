@@ -1,9 +1,6 @@
 # Keeps the website's pictures (site/) in step with the apps, so nobody has to check by hand.
 #
 # - Web pictures are captured afresh from the web app built from this commit (site/tools/capture-web.mjs).
-#   On a pull request that changes how the web app looks, the job fails and pushes the new pictures to
-#   site-shots/<branch>: look at them, and if right copy them into the pull request (as with the visual
-#   baselines). On master the new pictures are committed straight away.
 # - App pictures come from each app's own CI (artifact `website-shots` on master, see site/tools/app_shots.py):
 #   after an app's workflow succeeds on master, this one runs, frames them and commits them.
 # - The sync check (site/tools/check_sync.py) fails while any picture is older than the app it shows.
@@ -14,21 +11,18 @@ name: Website pictures
 on:
   push:
     branches: [master]
-    paths: &paths ['core/**', 'wasm/**', 'web/src/**', 'web/public/**', 'web/index.html', 'web/package.json', 'web/package-lock.json', 'web/vite.config.ts', 'web/tsconfig.json', 'site/**', 'ios/**', 'android/**', 'garmin/**', 'Cargo.toml', 'Cargo.lock', '.github/actions/wasm-tools/**', '.github/actions/playwright/**', '.github/workflows/site.yml']
-  pull_request:
-    paths: *paths
+    paths: ['core/**', 'wasm/**', 'web/src/**', 'web/public/**', 'web/index.html', 'web/package.json', 'web/package-lock.json', 'web/vite.config.ts', 'web/tsconfig.json', 'site/**', 'ios/**', 'android/**', 'garmin/**', 'Cargo.toml', 'Cargo.lock', '.github/actions/wasm-tools/**', '.github/actions/playwright/**', '.github/workflows/site.yml']
   workflow_run:
     workflows: ['iOS app', 'Android', 'Garmin', 'Mac app', 'Linux', 'KDE app']
     types: [completed]
     branches: [master]
-  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: site-${{ github.event_name == 'pull_request' && github.ref || 'master' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: site-master
+  cancel-in-progress: false
 
 jobs:
   pictures:
@@ -47,7 +41,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           # master's newest commit for pushes and app runs, so a commit here lands on top of it
-          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || 'master' }}
+          ref: master
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
@@ -74,50 +68,24 @@ jobs:
           for i in $(seq 30); do curl -sf -o /dev/null http://localhost:4173/ && break; sleep 1; done
           node site/tools/capture-web.mjs http://localhost:4173/
       - name: Take the apps' newest pictures
-        if: github.event_name != 'pull_request'
         run: python3 site/tools/app_shots.py
       - uses: actions/cache@v4
-        if: github.event_name != 'pull_request'
         with:
           path: ${{ env.APPLE_BEZELS }}
           key: apple-bezels-v1
       - name: Apple device pictures (not kept in the repository)
-        if: github.event_name != 'pull_request'
         run: site/tools/fetch-apple-bezels.sh "$APPLE_BEZELS"
       - name: Frame the pictures
         run: |
-          if [ "${{ github.event_name }}" = pull_request ]; then
-            python3 site/tools/run.py web wtab wphone export
-          else
-            python3 site/tools/run.py
-            python3 site/tools/wear.py
-          fi
+          python3 site/tools/run.py
+          python3 site/tools/wear.py
           python3 site/tools/keep_changed.py | tee "$RUNNER_TEMP/changed.txt"
       - uses: actions/upload-artifact@v4
         with:
           name: website-pictures
           path: site/shots
           retention-days: 14
-      - name: Pull request - new pictures go to site-shots/<branch>
-        if: github.event_name == 'pull_request'
-        env:
-          BRANCH: ${{ github.head_ref }}
-          SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
-        run: |
-          [ -s "$RUNNER_TEMP/changed.txt" ] || { echo "The website pictures match this build."; exit 0; }
-          if [ "$SAME_REPO" = true ]; then
-            git config user.name 'github-actions[bot]'
-            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git checkout -B "site-shots/$BRANCH"
-            git add -A site/shots
-            git commit -qm "Website pictures rendered on GitHub for $BRANCH"
-            git push -qf origin "site-shots/$BRANCH"
-          fi
-          echo "::error::This change alters the website's pictures. Look at them (branch site-shots/$BRANCH or the website-pictures artifact) and copy them into the pull request: git checkout origin/site-shots/$BRANCH -- site/shots"
-          cat "$RUNNER_TEMP/changed.txt"
-          exit 1
       - name: Master - commit the new pictures
-        if: github.event_name != 'pull_request'
         run: |
           # The F-Droid listing shows the same phone and tablet pictures, unframed: copy them when they
           # changed here, or when the listing has none yet.
@@ -149,17 +117,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || 'master' }}
+          ref: master
           fetch-depth: 0
       - name: The site builds (front page, a page per platform, fonts and pictures)
         run: python3 site/tools/build_site.py "$RUNNER_TEMP/site"
-      # A pull request that changes an app is always newer than that app's pictures, which only the
-      # master run refreshes, so on pull requests stale pictures are a warning, on master a failure.
       - name: Every website picture is as new as what it shows
-        env:
-          PR: ${{ github.event_name == 'pull_request' }}
-        run: |
-          python3 site/tools/check_sync.py && exit 0
-          [ "$PR" = true ] || exit 1
-          echo "::warning::Website pictures are older than their apps; the master run after merging refreshes them."
-
+        run: python3 site/tools/check_sync.py

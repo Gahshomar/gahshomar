@@ -298,14 +298,13 @@ rules:
     applies: [android, wear]
     review: Does the release's foss APK carry no Google or Garmin code, and are the release APKs signed with the release key rather than the test key?
 
-  - id: heavy-ci-on-ready-prs
+  - id: master-only-ci
     since: 2026-12-19
     rule: >-
-      Slow Mac and emulator checks (iOS layout and watch, Mac UI, Android videos) run only on
-      pull requests that are ready for review, and on master. Builds and unit tests run on
-      every push. A PR is merged only after its full set has passed while ready for review.
+      Automatic branch CI runs only on pushes to master. Review CI-only evidence after
+      merging. Manual dispatch is disabled. Release tags and scheduled maintenance remain available.
     applies: [all]
-    review: Did the full check set (not the draft subset) pass on the PR's last commit before it merged?
+    review: Do pull requests and pushes to other branches leave CI idle?
 
   - id: ci-runs-what-changed
     since: 2026-12-19
@@ -322,11 +321,10 @@ rules:
     rule: >-
       Every commit is checked before it is pushed: qa/local-ci.sh passes (the Linux-runnable
       checks of every affected workflow) and a fresh reviewer has passed it (qa/review.md). A
-      pull request merges as soon as the checks it needs (qa/ci_paths.py) pass and its last
-      commit has a passing verdict with nothing left pending (CI-only pictures, videos and
-      packages reviewed after CI, qa/review.md section 4), every pre-existing finding filed
+      pull request merges with a passing verdict on its last commit, only CI evidence
+      pending for post-merge review (qa/review.md section 4), every pre-existing finding filed
       with its owner (filed.md), and every fixed_by pull request merged, master merged in and
-      the defect seen gone by a fresh pass on the new last commit; a cancelled or skipped check it does not need never blocks it.
+      the defect seen gone by a fresh pass on the new last commit.
     applies: [all]
     review: Was the last pushed commit checked with qa/local-ci.sh and reviewed before the push?
 
@@ -348,7 +346,7 @@ rules:
       work). The reviewer names the master file with its commit or CI run, or the fixed_by pull
       request; without one, or in doubt, it blocks. After a pass the builder files each
       pre-existing finding with the owning thread or the fixed_by pull request's thread and
-      records it in filed.md before pushing (before the merge for a recheck); reports to the
+      records it in filed.md before pushing (after review for a post-merge recheck); reports to the
       maintainer list the ones on what they report.
     applies: [all]
     review: >-

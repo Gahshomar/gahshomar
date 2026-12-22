@@ -5,16 +5,14 @@ name: Linux packages
 on:
   push:
     branches: [master]
-    paths: &paths ['core/**', 'mcp/**', 'linux/**', 'kde/**', 'data/icons/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/linux-packages.yml']
-  pull_request:
-    paths: *paths
+    paths: ['core/**', 'mcp/**', 'linux/**', 'kde/**', 'data/icons/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/linux-packages.yml']
 
 permissions:
   contents: read
 
 concurrency:
   group: linux-packages-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 jobs:
   aur:

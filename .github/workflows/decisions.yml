@@ -1,37 +1,32 @@
 # Checks that what we build matches what was decided (qa/decisions.yml), not only that it works.
 #
-# - `static`: every push and pull request runs qa/check.py: the app icon is the same everywhere,
+# - `static`: each push to master runs qa/check.py: the app icon is the same everywhere,
 #   masked icons are full-bleed, no private name in files or website/store pictures, calendar naming,
 #   licence, no notification permission, website pictures current.
 # - `videos`: after any app workflow that records videos finishes, its video artifacts are checked
 #   for the caption band (qa/media.py). The result is set as the commit status
-#   "decisions / videos" on the commit that was built, so it shows on the pull request.
+#   "decisions / videos" on the commit that was built.
 # Rules a script cannot see are answered by the reviewer (qa/review.md).
 name: Decisions
 
 on:
   push:
     branches: [master]
-  pull_request:
   workflow_run:
     workflows: ['Web app', 'Android', 'iOS app', 'Garmin', 'Mac app', 'Linux', 'KDE app', 'Windows app']
     types: [completed]
-  workflow_dispatch:
-    inputs:
-      run_id:
-        description: Check the videos of this workflow run (id)
-        required: false
+    branches: [master]
 
 permissions:
   contents: read
 
 concurrency:
   group: decisions-${{ github.event_name }}-${{ github.event.workflow_run.id || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   static:
-    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -49,9 +44,7 @@ jobs:
         run: python3 qa/check.py
 
   videos:
-    if: >-
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'cancelled') ||
-      (github.event_name == 'workflow_dispatch' && inputs.run_id != '')
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'cancelled'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
@@ -60,7 +53,7 @@ jobs:
       statuses: write
     env:
       GH_TOKEN: ${{ github.token }}
-      RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -92,6 +85,6 @@ jobs:
           state=success; desc="Every video has a caption band"
           if [ "${{ steps.check.outcome }}" != "success" ]; then state=failure; desc="Videos without proper captions (qa/media.py)"; fi
           gh api "repos/${GITHUB_REPOSITORY}/statuses/${{ steps.get.outputs.sha }}" \
-            -f state=$state -f context="decisions / videos (${{ github.event.workflow_run.name || 'manual' }})" \
+            -f state=$state -f context="decisions / videos (${{ github.event.workflow_run.name }})" \
             -f description="$desc" \
             -f target_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
