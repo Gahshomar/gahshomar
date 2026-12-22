@@ -299,6 +299,7 @@ final class GahshomarUITests: XCTestCase {
             snap("ipad-landscape-\(lang.rawValue)-\(dark ? "dark" : "light")")
             XCTAssertTrue(el("pin-2026-12-21").exists)
             XCTAssertTrue(el("otherDate").label.contains(lang == .fa ? "۲۱" : "30 Azar 1405"))
+            step("Turn the iPad to portrait", "چرخاندن آیپد به حالت عمودی")
             XCUIDevice.shared.orientation = .portrait
             settle()
             // Portrait keeps the board from 800 points (11-inch and larger); an iPad mini (744)
@@ -332,6 +333,7 @@ final class GahshomarUITests: XCTestCase {
 
     func testCalendarSwitchAndMonths() {
         let t = launch(.en)
+        step("Show the Persian calendar", "نمایش تقویم شمسی")
         app.segmentedControls["calendarSwitch"].buttons[t.persian].tap()
         XCTAssertTrue(el("monthButton").label.contains("Azar"))
         XCTAssertTrue(el("yearButton").label.contains("1405"))
@@ -397,6 +399,7 @@ final class GahshomarUITests: XCTestCase {
         // Saving without a title asks for one.
         tap("save")
         XCTAssertTrue(app.staticTexts["Give the event a title."].waitForExistence(timeout: 5))
+        step("Give the event a title", "نوشتن عنوان رویداد")
         title.tap()
         title.typeText("Sara’s birthday")
         tap("eventYear")
@@ -407,6 +410,7 @@ final class GahshomarUITests: XCTestCase {
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Sara’s birthday'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 3))
         XCTAssertTrue(row.label.contains("This day"))
+        step("Open the saved event", "باز کردن رویداد ذخیره‌شده")
         row.tap()
         tap("deleteEvent")
         XCTAssertFalse(row.waitForExistence(timeout: 1))
@@ -422,6 +426,7 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertTrue(sara.waitForExistence(timeout: 3))
         XCTAssertTrue(sara.isSelected)
         // On wide iPhones the center of the row is beyond the end of the title.
+        step("Leave an event out of the export", "کنار گذاشتن یک رویداد از خروجی")
         sara.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let updated = expectation(for: NSPredicate(format: "label BEGINSWITH '2 events, 40 dates'"), evaluatedWith: summary)
         wait(for: [updated], timeout: 10) // slow runners take ~2 s per query
