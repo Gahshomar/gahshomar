@@ -39,10 +39,10 @@ QQC2.Page {
     readonly property real mainNeed: widest(fmb, "main")
     readonly property real otherNeed: widest(fm, "other")
     readonly property real gapNeed: Math.max(widest(fm, "gap"), Kirigami.Units.gridUnit * 3)
-    // The events column is at least wide enough for each name in two lines, and its longest word.
+    // Fit ordinary names in two lines. A very long title must not hide the entire column.
     readonly property real evNeed: widest(fm, "ev") + 8 + Kirigami.Units.smallSpacing * 3
     readonly property real wordNeed: { let x = 0; for (const p of pins) for (const word of p.ev.split(" ")) x = Math.max(x, fm.advanceWidth(word)); return Math.ceil(x) + 8 + Kirigami.Units.smallSpacing * 3 + pad }
-    readonly property real evMin: Math.max(Kirigami.Units.gridUnit * 5, Math.min(evNeed, Math.max(evNeed * 0.6, wordNeed)))
+    readonly property real evMin: Math.max(Kirigami.Units.gridUnit * 5, Math.min(Kirigami.Units.gridUnit * 10, evNeed, Math.max(evNeed * 0.6, wordNeed)))
     readonly property real gripW: Kirigami.Units.gridUnit * 1.6
     readonly property real xW: Kirigami.Units.gridUnit * 1.9
     // The narrowest tables put the day count under the dates too.
