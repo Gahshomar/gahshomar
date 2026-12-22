@@ -321,9 +321,14 @@ final class GahshomarUITests: XCTestCase {
         let summary = el("exportSummary")
         XCTAssertTrue(summary.waitForExistence(timeout: 3))
         XCTAssertTrue(summary.label.hasPrefix("3 events, 60 dates"))
-        tap("exportEvent-demo-sara")
+        let sara = app.buttons["exportEvent-demo-sara"].firstMatch
+        XCTAssertTrue(sara.waitForExistence(timeout: 3))
+        XCTAssertTrue(sara.isSelected)
+        // On wide iPhones the center of the row is beyond the end of the title.
+        sara.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let updated = expectation(for: NSPredicate(format: "label BEGINSWITH '2 events, 40 dates'"), evaluatedWith: summary)
         wait(for: [updated], timeout: 10) // slow runners take ~2 s per query
+        XCTAssertFalse(sara.isSelected)
         XCTAssertTrue(el("shareIcs").isEnabled)
     }
 

@@ -147,6 +147,10 @@ if runs garmin.yml; then
   cionly "garmin: compile, simulator tests, screenshots" "watch definitions need the Garmin login secret"
 fi
 
+if runs devices.yml; then
+  check "devices: script syntax" bash -c 'for script in .github/scripts/{contact-sheet,firebase-test-lab}.sh ios/scripts/watch-pages.sh android/scripts/record-flows.sh; do bash -n "$script" || exit 1; done'
+  cionly "Device matrix: Android, iOS, watches and weekly physical devices" "KVM, macOS and Firebase"
+fi
 runs ios.yml && cionly "iOS: logic, UI, layout and watch tests" "macOS"
 runs windows.yml && cionly "Windows: build and UI tests" "Windows"
 runs site.yml && cionly "Website pictures" "uses other workflows' artifacts"

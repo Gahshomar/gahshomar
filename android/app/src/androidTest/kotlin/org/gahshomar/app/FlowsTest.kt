@@ -48,6 +48,9 @@ class FlowsTest {
         Thread.sleep(ms)
     }
 
+    /** Each step is written on the video as a caption (scripts/record-flows.sh). */
+    private fun step(en: String, fa: String) = android.util.Log.i("GahshomarFlow", "step: " + if (lang == Lang.FA) fa else en)
+
     private fun tap(n: SemanticsNodeInteraction, ms: Long = 1100) {
         // Small screens: bring it into view first (Settings rows can sit below the fold).
         runCatching { n.performScrollTo() }
@@ -80,32 +83,39 @@ class FlowsTest {
         beat(2500)
 
         // First run: the tour, a few steps, then skip.
+        step("First run: the tour, a few steps, then Skip", "اجرای نخست: راهنما، چند گام، سپس رد شدن")
         rule.waitUntil(10_000) { exists(hasTestTag("tour-card")) }
         repeat(4) { tap(node(hasText(t.tourNext)), 1600) }
         tap(node(hasText(t.tourSkip)))
 
         // Pick Yalda in the grid and pin it.
+        step("Tap Yalda (30 Azar) in the grid, then Pin", "زدن روی یلدا (۳۰ آذر) در جدول، سپس سنجاق")
         tap(day("2026-12-21", CalendarKind.PERSIAN))
         tap(node(hasTestTag("tour-Pin")))
 
         // Move month by month, then pick a month from the 3x4 grid and a year from the list.
+        step("Next month x3, then the month menu (3x4 grid)", "سه بار ماه بعد، سپس فهرست ماه (جدول ۳×۴)")
         repeat(3) { tap(node(hasContentDescription(t.nextMonth)), 800) }
         tap(node(hasContentDescription(t.month + ":", substring = true)))
         // Nowruz: Farvardin 1406 in Persian, March 2027 in English (each language's own calendar).
         val main = mainCalendar(lang)
         tap(node(hasText(f.monthName(main, if (main == CalendarKind.PERSIAN) 1 else 3))))
+        step("Year menu: pick the next year", "فهرست سال: انتخاب سال بعد")
         tap(node(hasContentDescription(t.year + ":", substring = true)))
         tap(node(hasText(f.num(if (main == CalendarKind.PERSIAN) 1406 else 2027))))
         // Nowruz 1406, pinned too.
+        step("Tap Nowruz (1 Farvardin 1406), then Pin", "زدن روی نوروز (۱ فروردین ۱۴۰۶)، سپس سنجاق")
         tap(day("2027-03-21", CalendarKind.PERSIAN))
         tap(node(hasTestTag("tour-Pin")))
 
         // Switch to the Gregorian month and back, then Today.
+        step("Switch to Gregorian and back, then Today", "رفتن به میلادی و بازگشت، سپس امروز")
         tap(node(hasText(f.calName(CalendarKind.GREGORIAN))), 1500)
         tap(node(hasText(f.calName(CalendarKind.PERSIAN))))
         tap(node(hasTestTag("tour-Today")))
 
         // The pinned dates: their own tab on phones, under the month on big screens.
+        step("Pinned dates: both calendars, days between", "تاریخ‌های سنجاق‌شده: هر دو تقویم و فاصلهٔ روزها")
         if (exists(hasText(t.pinnedTab))) {
             tap(node(hasText(t.pinnedTab)), 2500)
             tap(node(hasText(t.calendarTab)))
@@ -114,6 +124,7 @@ class FlowsTest {
         }
 
         // A new yearly event.
+        step("New yearly event: type a title, Save", "رویداد سالانهٔ تازه: نوشتن عنوان، ذخیره")
         tap(node(hasTestTag("tour-New")))
         node(hasTestTag("title")).performTextInput(if (lang == Lang.FA) "تولد آرش" else "Arash's birthday")
         beat(800)
@@ -138,6 +149,7 @@ class FlowsTest {
         tap(day("2026-12-21", CalendarKind.PERSIAN))
 
         // Cultural occasions off: Yalda leaves the day, the list and the grid; then on again.
+        step("Settings: cultural occasions off, Yalda disappears; then on", "تنظیمات: خاموش کردن مناسبت‌ها، یلدا پنهان می‌شود؛ سپس روشن")
         val before = count(hasText(yalda, substring = true))
         assertTrue("Yalda is not on screen", before > 0)
         openSettings()
@@ -151,6 +163,7 @@ class FlowsTest {
         assertEquals(before, count(hasText(yalda, substring = true)))
 
         // Afghan month names: Azar becomes Qaws in the month title; then back to Iranian names.
+        step("Settings: Afghan month names (Azar becomes Qaws); then back", "تنظیمات: نام ماه‌های افغانستان (آذر می‌شود قوس)؛ سپس بازگشت")
         val afghan = Fmt(lang, MonthNames.AFGHAN).monthName(CalendarKind.PERSIAN, 9)
         val iranian = f.monthName(CalendarKind.PERSIAN, 9)
         openSettings()
@@ -165,6 +178,7 @@ class FlowsTest {
         assertTrue(count(hasText(iranian, substring = true)) > 0)
 
         // Week start: the grid's first column changes; then back.
+        step("Settings: week starts on another day; then back", "تنظیمات: آغاز هفته از روزی دیگر؛ سپس بازگشت")
         val week = store.prefs.week
         val other = if (week == org.gahshomar.core.Weekday.SATURDAY) 2 else 0
         openSettings()
@@ -178,6 +192,7 @@ class FlowsTest {
         assertEquals(week, store.prefs.week)
 
         // Language: the whole app switches; then back.
+        step("Settings: language switches the whole app; then back", "تنظیمات: زبان کل برنامه را عوض می‌کند؛ سپس بازگشت")
         val otherLang = if (lang == Lang.FA) Lang.EN else Lang.FA
         openSettings()
         choose(t.language, if (otherLang == Lang.FA) "فارسی" else "English")
@@ -197,6 +212,7 @@ class FlowsTest {
         // The activity is rebuilt on each switch, and waitForIdle can then hang: wait for the
         // month controls to come back instead.
         for ((cmd, night) in listOf("yes" to true, "no" to false)) {
+            if (night) step("Dark mode on the device: the app follows", "حالت تیره در دستگاه: برنامه هم تیره می‌شود") else step("Light mode again", "دوباره حالت روشن")
             device.executeShellCommand("cmd uimode night $cmd")
             Thread.sleep(1500)
             rule.waitUntil(15_000) { runCatching { count(hasContentDescription(t.nextMonth)) > 0 }.getOrDefault(false) }
@@ -207,6 +223,7 @@ class FlowsTest {
         }
 
         // Show the tour again from Settings.
+        step("Settings: show the tour again", "تنظیمات: نمایش دوبارهٔ راهنما")
         openSettings()
         tap(node(hasText(t.tourAgain)), 1800)
         assertTrue(count(hasTestTag("tour-card")) > 0)

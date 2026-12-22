@@ -92,8 +92,9 @@ def find_band(rgb):
                 base = int(np.median(row))
                 if base > DARK:
                     break
-            # band rows are mostly the band's flat colour; caption text may cover up to ~70% of a row
-            if (np.abs(row - base) <= 10).mean() < 0.3:
+            # band rows are mostly the band's flat colour; a long caption fitted to the width
+            # covers up to ~80% of its densest rows (bold Latin text at 94% of the width)
+            if (np.abs(row - base) <= 10).mean() < 0.15:
                 miss += 1
                 if miss >= 3:
                     n -= miss - 1
@@ -148,7 +149,14 @@ def check_video(path):
     for t, im, (y0, y1) in pick:
         crop = im.crop((0, y0, im.width, y1)).convert('L').point(lambda v: 255 - v)
         crop = crop.resize((crop.width * 2, crop.height * 2), Image.LANCZOS)
-        texts.append((t, ocr(crop, langs, psm=6)))
+        # Tesseract's results differ between CPUs (SIMD paths): on a miss, read again as one line,
+        # then from a larger black-and-white copy, before calling the band unreadable.
+        bw = crop.resize((crop.width * 3 // 2, crop.height * 3 // 2), Image.LANCZOS).point(lambda v: 0 if v < 140 else 255)
+        for img, psm in ((crop, 6), (crop, 7), (bw, 6), (bw, 7)):
+            text = ocr(img, langs, psm=psm)
+            if ARABIC.search(text) or LATIN_WORD.search(text):
+                break
+        texts.append((t, text))
     unread = [f'{t:.0f}s' for t, s in texts if not (ARABIC.search(s) or LATIN_WORD.search(s))]
     if len(unread) > len(texts) // 4:
         bad.append(f'{path}: caption band has no readable text at {", ".join(unread)}')

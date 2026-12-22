@@ -225,7 +225,7 @@ fun EventEditor(s: AppState, editing: Editing, fullScreen: Boolean) {
                 val rel = f.countdown(s.today, first.date, true)
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp)) {
-                        Text(t.next + ": " + g(first.date) + (if (age.isNotEmpty()) " · $age" else "") + " ($rel)", style = MaterialTheme.typography.titleSmall)
+                        Text(t.next + ": " + g(first.date) + (if (age.isNotEmpty()) f.sep + age else "") + " ($rel)", style = MaterialTheme.typography.titleSmall)
                         if (occ.size > 1) Text(t.then + ": " + occ.drop(1).joinToString(f.sep) { g(it.date) }, style = MaterialTheme.typography.bodySmall)
                         if (evCal == CalendarKind.PERSIAN && m == 12 && day == 30) Text(t.clampNote, style = MaterialTheme.typography.bodySmall)
                     }
@@ -381,7 +381,7 @@ fun SettingsScreen(s: AppState) {
             SectionHeader(t.help)
             ListItem(headlineContent = { Text(t.tourAgain) }, modifier = Modifier.clickable { s.settings = false; s.tab = Tab.Calendar; s.tour = TOUR_STEPS.first() })
             Text(
-                "Gahshomar " + appVersion(ctx) + " · MIT", Modifier.padding(16.dp),
+                t.appName + " " + f.digits(appVersion(ctx)) + f.sep + "MIT", Modifier.padding(16.dp),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

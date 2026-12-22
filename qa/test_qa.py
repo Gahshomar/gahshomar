@@ -120,6 +120,19 @@ def test_english_captions_on_persian_video_fail(tmp_path):
     assert any('English captions' in o for o in media.check_video(out))
 
 
+def test_band_found_over_dark_picture_and_long_caption():
+    import caption_video
+    if not any(os.path.exists(p) for p in caption_video.FONTS['en']):
+        pytest.skip('no Latin font')
+    w, h = 540, 1200
+    for text in ('Light mode again', 'Settings: Afghan month names (Azar becomes Qaws); then back'):
+        bh = max(56, round(h * 0.09)) // 2 * 2
+        frame = Image.new('RGB', (w, h + bh), (16, 16, 18))  # dark-mode app picture
+        frame.paste(caption_video.render(text, w, bh, 'en', None), (0, h))
+        frame = frame.resize((media.WIDTH, round(media.WIDTH * (h + bh) / w)))
+        assert media.find_band(frame), text
+
+
 def test_ci_paths_member_list_is_not_a_build_change():
     import ci_paths
     a = '[workspace]\nmembers = ["core", "ffi"]\ndefault-members = ["core"]\n[profile.release]\nlto = true\n'
@@ -134,3 +147,18 @@ def test_ci_paths_dependency_in_a_folder_is_covered():
     assert ci_paths._covered('linux/common/**', ['linux/**'])
     assert ci_paths._covered('garmin/source/Store.mc', ['garmin/**'])
     assert not ci_paths._covered('garmin/source/Store.mc', ['ios/**'])
+
+
+def test_automatic_branch_ci_only_runs_on_master():
+    from pathlib import Path
+    import yaml
+
+    for workflow in (Path(ROOT) / '.github/workflows').glob('*.y*ml'):
+        events = yaml.safe_load(workflow.read_text())[True]  # PyYAML parses on as True
+        assert not {'pull_request', 'pull_request_target', 'merge_group', 'workflow_dispatch', 'repository_dispatch'}.intersection(events), workflow
+        for event in ('push', 'workflow_run'):
+            if event in events:
+                trigger = events[event] or {}
+                if event == 'push' and trigger.get('tags') and 'branches' not in trigger:
+                    continue
+                assert trigger.get('branches') == ['master'], workflow

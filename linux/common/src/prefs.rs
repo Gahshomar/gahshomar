@@ -37,7 +37,7 @@ pub struct Prefs {
 pub const WEEK_STARTS: [Weekday; 3] = [Weekday::Saturday, Weekday::Sunday, Weekday::Monday];
 
 /// Limits of the resizable widths.
-pub const SIDE: (i32, i32, i32) = (300, 720, 380);
+pub const SIDE: (i32, i32, i32) = (270, 720, 340);
 /// See [`SIDE`].
 pub const MONTH3: (i32, i32, i32) = (340, 900, 460);
 /// See [`SIDE`].

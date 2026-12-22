@@ -7,16 +7,14 @@ name: Rust core
 on:
   push:
     branches: [master]
-    paths: &paths ['core/**', 'wasm/**', 'ffi/**', 'mcp/**', 'linux/cli/**', 'linux/common/**', 'Cargo.toml', 'Cargo.lock', 'rustfmt.toml', '.github/workflows/core.yml']
-  pull_request:
-    paths: *paths
+    paths: ['core/**', 'wasm/**', 'ffi/**', 'mcp/**', 'linux/cli/**', 'linux/common/**', 'Cargo.toml', 'Cargo.lock', 'rustfmt.toml', '.github/workflows/core.yml']
 
 permissions:
   contents: read
 
 concurrency:
   group: core-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 jobs:
   test:

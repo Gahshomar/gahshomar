@@ -26,6 +26,7 @@ from PIL import Image, ImageDraw, ImageFont, features
 
 BAND = (17, 17, 17)
 TEXT = (245, 245, 245)
+RULE = (64, 64, 64)
 FONTS = {
     'fa': ['/usr/share/fonts/truetype/vazirmatn/Vazirmatn-Medium.ttf', 'Vazirmatn-Medium.ttf', 'Vazirmatn-Regular.ttf'],
     'en': ['/usr/share/fonts/truetype/vazirmatn/Vazirmatn-Medium.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
@@ -55,6 +56,10 @@ def font(lang, size, path=None):
 def render(text, w, h, lang, font_path):
     im = Image.new('RGB', (w, h), BAND)
     d = ImageDraw.Draw(im)
+    # a lighter rule on top keeps the band apart from a dark picture (dark mode)
+    # (at least 3 rows once qa/media.py scales the frame to 960 px wide)
+    rule = max(4, round(h * 0.06), -(-3 * w // 960) + 1)
+    d.rectangle((0, 0, w - 1, rule - 1), fill=RULE)
     size = int(h * 0.46)
     while True:
         f = font(lang, size, font_path)
@@ -64,7 +69,7 @@ def render(text, w, h, lang, font_path):
             break
         size -= 2
     x = (w - (box[2] - box[0])) / 2 - box[0]
-    y = (h - (box[3] - box[1])) / 2 - box[1]
+    y = rule + (h - rule - (box[3] - box[1])) / 2 - box[1]
     d.text((x, y), text, font=f, fill=TEXT, **kw)
     return im
 
