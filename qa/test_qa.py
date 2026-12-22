@@ -153,3 +153,27 @@ def test_automatic_branch_ci_only_runs_on_master():
                 if event == 'push' and trigger.get('tags') and 'branches' not in trigger:
                     continue
                 assert trigger.get('branches') == ['master'], workflow
+
+
+def test_persian_caption_retries_at_original_size(monkeypatch):
+    def read(img, langs, psm):
+        assert langs == 'fas+eng'
+        return 'تاریخ‌های سنجاق‌شده' if img.width == 240 and psm == 7 else ''
+
+    monkeypatch.setattr(media, 'ocr', read)
+    assert media.read_band(Image.new('L', (240, 28)), 'fas+eng') == 'تاریخ‌های سنجاق‌شده'
+
+
+def test_ios_clips_separate_launches_and_languages():
+    import runpy
+    clips = runpy.run_path(os.path.join(ROOT, 'ios/scripts/caption_recordings.py'))['clips']
+    steps = [
+        {'wall': 101, 'test': 'testTour', 'lang': 'fa', 'text': 'امروز'},
+        {'wall': 103, 'test': 'testTour', 'lang': 'fa', 'text': 'ماه بعد'},
+        {'wall': 106, 'end': True},
+        {'wall': 110, 'test': 'testTour', 'lang': 'en', 'text': 'Today'},
+    ]
+    assert clips(steps, 100, 30) == [
+        ('testTour', 'fa', 0.5, 6, [{'t': 0.5, 'text': 'امروز'}, {'t': 2.5, 'text': 'ماه بعد'}]),
+        ('testTour', 'en', 9.5, 18, [{'t': 0.5, 'text': 'Today'}]),
+    ]

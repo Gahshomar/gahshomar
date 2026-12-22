@@ -273,4 +273,3 @@ struct LockView: View {
         .environment(\.layoutDirection, data.lang.isRTL ? .rightToLeft : .leftToRight)
     }
 }
-
