@@ -1,9 +1,8 @@
 """Which files each CI workflow depends on, checked against the workflows' `paths:` filters.
 
 The repository is a monorepo: a workflow runs only when a file it depends on changes. This
-module is the map of those dependencies, and `missing()` reports every workflow whose push or
-pull_request `paths:` would miss a change that can break it. Run by qa/check.py (rule
-`ci-runs-what-changed`) on every push and pull request.
+module is the map of those dependencies, and `missing()` reports every workflow whose master push
+`paths:` would miss a change that can break it. Run by qa/check.py on master.
 
 A workflow depends on:
   - the Rust crates it builds, and every local crate they use (read from `cargo metadata`,
@@ -33,7 +32,8 @@ WORKFLOWS = {
     'web.yml': {'crates': ['wasm'], 'reads': ['web/**']},
     'ios.yml': {'crates': ['ffi'], 'reads': ['ios/**'] + GARMIN_PROTOCOL},
     'macos.yml': {'crates': ['ffi'], 'reads': ['ios/**']},
-    'android.yml': {'crates': ['ffi'], 'reads': ['android/**'] + GARMIN_PROTOCOL},
+    'android.yml': {'crates': ['ffi'], 'reads': ['android/**', 'qa/caption_video.py', 'qa/media.py'] + GARMIN_PROTOCOL},
+    'devices.yml': {'crates': ['ffi'], 'reads': ['android/**', 'ios/**', 'qa/caption_video.py']},
     'windows.yml': {'crates': ['ffi'], 'reads': ['windows/**']},
     'linux.yml': {'crates': ['linux/cli', 'linux/gtk'], 'reads': ['linux/**', 'rustfmt.toml']},
     # The Plasma applet talks to the D-Bus service of linux/cli, built in the same job.
@@ -116,20 +116,18 @@ def missing():
         import yaml
         on = yaml.safe_load(text).get(True) or {}  # YAML reads the `on:` key as True
         need = required(name, text, graph)
-        for event in ('push', 'pull_request'):
-            paths = (on.get(event) or {}).get('paths')
-            if paths is None:
-                continue  # no filter: it runs on every change
+        paths = (on.get('push') or {}).get('paths')
+        if paths is not None:
             for n in sorted(need):
                 if not _covered(n, paths):
-                    problems.append(f'.github/workflows/{name}: {event} paths miss {n}')
+                    problems.append(f'.github/workflows/{name}: push paths miss {n}')
     filtered = {os.path.basename(p) for p in os.listdir(os.path.join(ROOT, '.github/workflows'))
                 if p.endswith(('.yml', '.yaml'))}
     for f in sorted(filtered - set(WORKFLOWS)):
         text = open(os.path.join(ROOT, '.github/workflows', f), encoding='utf-8').read()
         import yaml
         on = yaml.safe_load(text).get(True) or {}
-        if any(isinstance(on.get(e), dict) and 'paths' in on[e] for e in ('push', 'pull_request')):
+        if 'paths' in (on.get('push') or {}):
             problems.append(f'.github/workflows/{f} filters by paths but is not in qa/ci_paths.py WORKFLOWS')
     return problems
 

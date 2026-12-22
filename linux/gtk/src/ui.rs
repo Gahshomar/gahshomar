@@ -25,7 +25,9 @@ pub enum Mode {
     Three,
 }
 
-pub const NARROW_MAX: &str = "max-width: 859sp";
+pub const NARROW_MAX: &str = "max-width: 639sp";
+/// Short windows (a phone on its side): a tighter month grid so all six weeks fit.
+pub const SHORT_MAX: &str = "max-height: 479sp";
 pub const THREE_MIN: &str = "min-width: 1440sp";
 
 /// What `refresh` updates.
@@ -44,6 +46,8 @@ pub struct Ui {
     pub st: Rc<RefCell<St>>,
     pub win: adw::ApplicationWindow,
     pub toasts: adw::ToastOverlay,
+    /// Over the whole window: the guided tour draws its spotlight and card here.
+    pub layer: gtk::Overlay,
     pub parts: RefCell<Option<Parts>>,
     pub mode: Cell<Mode>,
     pub me: RefCell<Weak<Ui>>,
@@ -109,16 +113,45 @@ impl Ui {
             pages.add_named(&gtk::Box::new(gtk::Orientation::Vertical, 0), Some(name));
         }
         pages.set_visible_child_name("two");
-        toasts.set_child(Some(&pages));
-        for (cond, name) in [(NARROW_MAX, "narrow"), (THREE_MIN, "three")] {
+        let layer = gtk::Overlay::builder().child(&pages).build();
+        toasts.set_child(Some(&layer));
+        // Only one breakpoint applies at a time (the last that matches), so the short
+        // ones also carry the layout their width calls for.
+        let short_two = format!("min-width: 640sp and {SHORT_MAX}");
+        let short_narrow = format!("{NARROW_MAX} and {SHORT_MAX}");
+        let mut shorts = vec![];
+        for (cond, name, short) in [
+            (NARROW_MAX, "narrow", false),
+            (THREE_MIN, "three", false),
+            (short_two.as_str(), "two", true),
+            (short_narrow.as_str(), "narrow", true),
+        ] {
             let bp = adw::Breakpoint::new(adw::BreakpointCondition::parse(cond).unwrap());
             bp.add_setter(&pages, "visible-child-name", Some(&name.to_value()));
+            if short {
+                shorts.push(bp.clone());
+            }
             win.add_breakpoint(bp);
+        }
+        for short in shorts {
+            let w1 = win.downgrade();
+            short.connect_apply(move |_| {
+                if let Some(w) = w1.upgrade() {
+                    w.add_css_class("gs-short");
+                }
+            });
+            let w2 = win.downgrade();
+            short.connect_unapply(move |_| {
+                if let Some(w) = w2.upgrade() {
+                    w.remove_css_class("gs-short");
+                }
+            });
         }
         let ui = Rc::new(Ui {
             st,
             win,
             toasts,
+            layer,
             parts: RefCell::new(None),
             mode: Cell::new(Mode::Two),
             me: RefCell::new(Weak::new()),
@@ -369,7 +402,13 @@ impl Ui {
             hb.pack_end(&mb);
             parts.menu_buttons.push(mb);
             tv.add_top_bar(&hb);
-            tv.set_content(Some(&side.root));
+            // The whole column scrolls when the window is short (a phone on its side).
+            let scroll = gtk::ScrolledWindow::builder()
+                .hscrollbar_policy(gtk::PolicyType::Never)
+                .child(&side.root)
+                .vexpand(true)
+                .build();
+            tv.set_content(Some(&scroll));
             tv.add_css_class("gs-side");
             tv.upcast()
         } else {
@@ -454,17 +493,24 @@ impl Ui {
         let hb = self.header();
         hb.set_show_end_title_buttons(false);
         hb.set_title_widget(Some(&gtk::Box::new(gtk::Orientation::Horizontal, 0)));
+        // The calendar switch and Today in the header bar; month, year and the arrows
+        // right above the month, so the board fits from tablets in portrait up.
         hb.pack_start(&controls.cal_box);
-        hb.pack_start(&controls.nav_box);
         hb.pack_end(&controls.today_btn);
-        hb.pack_end(&controls.arrows);
+        let nav = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        nav.append(&controls.nav_box);
+        let sp = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        sp.set_hexpand(true);
+        nav.append(&sp);
+        nav.append(&controls.arrows);
         let grid = MonthGrid::new(self, &st, GridMode::Select, false);
         let pins = PinsView::new(self, &st, false);
-        let body = gtk::Box::new(gtk::Orientation::Vertical, 14);
+        let body = gtk::Box::new(gtk::Orientation::Vertical, 10);
         body.set_margin_start(16);
         body.set_margin_end(16);
-        body.set_margin_top(10);
+        body.set_margin_top(8);
         body.set_margin_bottom(16);
+        body.append(&nav);
         body.append(&grid.root);
         body.append(&pins.root);
         let scroll =

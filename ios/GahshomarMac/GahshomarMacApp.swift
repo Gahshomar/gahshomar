@@ -132,8 +132,9 @@ final class WindowState {
     var sheet: Sheet?
 }
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    @MainActor static var model: AppModel?
+    static var model: AppModel?
     private var timer: Timer?
 
     @MainActor

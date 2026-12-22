@@ -1,6 +1,5 @@
 # Builds the iPhone app (with its widgets and Apple Watch app) for the App Store and uploads it to
-# App Store Connect, where it goes to TestFlight. Run it by hand (Actions > iOS release > Run
-# workflow) or by pushing a tag like ios-v6.0.0.
+# App Store Connect, where it goes to TestFlight. Run it by pushing a tag like ios-v6.0.0.
 #
 # It does nothing until these repository secrets exist (Settings > Secrets and variables > Actions):
 #   APPLE_TEAM_ID       the 10-character Team ID (developer.apple.com > Account > Membership details)
@@ -15,12 +14,6 @@
 name: iOS release
 
 on:
-  workflow_dispatch:
-    inputs:
-      upload:
-        description: Upload to App Store Connect (TestFlight); off = only build and check the archive
-        type: boolean
-        default: true
   push:
     tags: ['ios-v*']
 
@@ -101,15 +94,13 @@ jobs:
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
           KEY: ${{ secrets.ASC_KEY_ID }}
           ISSUER: ${{ secrets.ASC_ISSUER_ID }}
-          UPLOAD: ${{ github.event_name == 'push' || inputs.upload }}
         run: |
-          dest=$([ "$UPLOAD" = true ] && echo upload || echo export)
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0"><dict>
             <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>$dest</string>
+            <key>destination</key><string>upload</string>
             <key>teamID</key><string>$TEAM</string>
             <key>signingStyle</key><string>automatic</string>
             <key>manageAppVersionAndBuildNumber</key><false/>

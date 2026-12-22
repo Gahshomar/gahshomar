@@ -16,12 +16,6 @@ name: Windows release
 on:
   push:
     tags: ['windows-v*']
-  workflow_dispatch:
-    inputs:
-      submit:
-        description: Submit to the Store (needs the secrets)
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -82,10 +76,10 @@ jobs:
             windows/store/*.msixbundle
             windows/store/*.msixupload
       - name: Install the Store CLI
-        if: (startsWith(github.ref, 'refs/tags/windows-v') || inputs.submit) && vars.STORE_PRODUCT_ID != ''
+        if: startsWith(github.ref, 'refs/tags/windows-v') && vars.STORE_PRODUCT_ID != ''
         uses: microsoft/microsoft-store-apppublisher@v1.1
       - name: Submit to the Store
-        if: (startsWith(github.ref, 'refs/tags/windows-v') || inputs.submit) && vars.STORE_PRODUCT_ID != ''
+        if: startsWith(github.ref, 'refs/tags/windows-v') && vars.STORE_PRODUCT_ID != ''
         env:
           TENANT: ${{ secrets.PARTNER_CENTER_TENANT_ID }}
           SELLER: ${{ secrets.PARTNER_CENTER_SELLER_ID }}

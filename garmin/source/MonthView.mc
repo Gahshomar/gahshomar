@@ -112,6 +112,21 @@ class MonthView extends WatchUi.View {
             }
             total = titleH + hS * 3 / 4 + rows * cellH + switchH;
         }
+        if (head == null) {
+            // On a round screen the switch under the grid must fit the screen's
+            // width at its lower edge: rows come closer until it does.
+            var half = switchWidth(dc, hS) / 2 + 4;
+            var minH = Txt.height(dc, day) * 2 / 3;
+            for (var n = 0; n < 60; n++) {
+                var gap = cellH < Txt.height(dc, day) ? hS * 3 / 4 : hS;
+                var bottom = Sub.center(h, total) + titleH + gap + rows * cellH + hS / 2 + hS + hS / 4;
+                if (Ui.halfChord(w, h, bottom) >= half || cellH <= minH) {
+                    break;
+                }
+                cellH -= 1;
+                total = titleH + (cellH < Txt.height(dc, day) ? hS * 3 / 4 : hS) + rows * cellH + switchH;
+            }
+        }
         var y = Sub.center(h, total);
         var title = Words.monthName(cal, month) + " " + Txt.num(year);
         dc.setColor(Ui.FG, Graphics.COLOR_TRANSPARENT);
@@ -177,6 +192,10 @@ class MonthView extends WatchUi.View {
         }
         Hints.pages(dc, 2, 3);
         Hints.start(dc);
+    }
+
+    function switchWidth(dc as Dc, hS as Number) as Number {
+        return Txt.width(dc, Txt.S, Words.calendar(Cal.PERSIAN)) + Txt.width(dc, Txt.S, Words.calendar(Cal.GREGORIAN)) + hS * 2;
     }
 
     //! The Persian / Gregorian switch, the current calendar filled.

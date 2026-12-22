@@ -9,18 +9,14 @@ name: Mac app
 on:
   push:
     branches: [master]
-    paths: &paths ['core/**', 'ffi/**', 'ios/**', 'Cargo.toml', 'Cargo.lock', 'qa/caption_video.py', '.github/workflows/macos.yml']
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths: *paths
-  workflow_dispatch:
+    paths: ['core/**', 'ffi/**', 'ios/**', 'Cargo.toml', 'Cargo.lock', 'qa/caption_video.py', '.github/workflows/macos.yml']
 
 permissions:
   contents: read
 
 concurrency:
   group: macos-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 env:
   CARGO_PROFILE_RELEASE_LTO: "false"
@@ -29,8 +25,6 @@ env:
 jobs:
   mac:
     name: ${{ matrix.suite }}
-    # Heavy: only on pull requests that are ready for review (drafts iterate without it).
-    if: ${{ !github.event.pull_request.draft }}
     runs-on: macos-15
     timeout-minutes: 45
     strategy:
@@ -76,6 +70,7 @@ jobs:
         env:
           TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots/mac
         run: |
+          set -o pipefail
           ios/scripts/record-mac.sh start ios/videos/raw/mac-ui-tests.mp4
           trap 'ios/scripts/record-mac.sh stop' EXIT
           xcodebuild test-without-building -project ios/GahshomarMac.xcodeproj -scheme GahshomarMac \
@@ -87,6 +82,7 @@ jobs:
           TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots/mac-layout
           TEST_RUNNER_LAYOUT: "1"
         run: |
+          set -o pipefail
           ios/scripts/record-mac.sh start ios/videos/raw/mac-layout.mp4
           trap 'ios/scripts/record-mac.sh stop' EXIT
           xcodebuild test-without-building -project ios/GahshomarMac.xcodeproj -scheme GahshomarMac \
@@ -96,6 +92,7 @@ jobs:
       - name: Captions on the videos
         if: always()
         run: |
+          sudo systemsetup -setusingnetworktime on > /dev/null || true
           sudo sntp -sS time.apple.com > /dev/null 2>&1 || true
           python3 -m venv "$RUNNER_TEMP/cap" && "$RUNNER_TEMP/cap/bin/pip" -q install pillow numpy
           for raw in ios/videos/raw/*.mp4; do

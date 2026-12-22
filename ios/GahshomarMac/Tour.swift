@@ -9,7 +9,7 @@ import TipKit
 @MainActor
 @Observable
 final class Tour {
-    static let steps: [TourStep] = TourStep.allCases.filter { $0 != .settings }
+    nonisolated static let steps: [TourStep] = TourStep.allCases.filter { $0 != .settings }
 
     private(set) var step: TourStep?
     /// A new run gets new tip ids, so tips TipKit already closed can show again.

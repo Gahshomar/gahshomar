@@ -28,7 +28,7 @@ struct SettingsView: View {
                 }
                 .accessibilityIdentifier("language")
                 Picker(t.weekStartsOn, selection: Binding(get: { model.prefs.week }, set: { model.setWeekStart($0) })) {
-                    ForEach([6, 1, 0], id: \.self) { Text(t.weekdays[$0] ?? "").tag($0) }
+                    ForEach([6, 0, 1], id: \.self) { Text(t.weekdays[$0] ?? "").tag($0) }
                 }
                 .accessibilityIdentifier("weekStart")
                 Picker(t.monthNames, selection: Binding(get: { model.prefs.afghanNames }, set: { model.setAfghanNames($0) })) {
