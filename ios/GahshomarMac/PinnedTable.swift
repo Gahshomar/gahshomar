@@ -68,7 +68,7 @@ struct PinnedTable: View {
             Text(f.calName(first)).frame(maxWidth: .infinity, alignment: .leading)
             Text(f.calName(second)).frame(maxWidth: .infinity, alignment: .leading)
             if wide { Text(t.events).frame(maxWidth: .infinity, alignment: .leading) }
-            Text(t.fromPrevious).lineLimit(1).frame(width: 96, alignment: .leading)
+            Text(t.fromPrevious).fixedSize(horizontal: false, vertical: true).frame(width: 96, alignment: .leading)
             Color.clear.frame(width: 18, height: 1)
         }
         .font(.caption.weight(.semibold))
@@ -80,30 +80,32 @@ struct PinnedTable: View {
     @ViewBuilder
     private func row(_ r: PinnedRow, wide: Bool, first: CalendarKind, second: CalendarKind, f: Fmt) -> some View {
         let t = model.t
-        let events = HStack(spacing: 4) {
-            ForEach(Array(r.items.prefix(2).enumerated()), id: \.offset) { _, it in
-                Circle().fill(it.kind == .event ? Color.orange : Color.purple).frame(width: 6, height: 6)
-                Text(it.title).lineLimit(1)
+        let events = VStack(alignment: .leading, spacing: 4) {
+            ForEach(Array(r.items.enumerated()), id: \.offset) { _, it in
+                HStack(spacing: 4) {
+                    Circle().fill(it.kind == .event ? Color.orange : Color.purple).frame(width: 6, height: 6)
+                    Text(it.title).fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
         HStack(spacing: 10) {
             Image(systemName: "line.3.horizontal").foregroundStyle(.tertiary).frame(width: 14)
                 .help(t.reorderHint)
             if wide {
-                Text(f.weekday(r.date)).lineLimit(1).frame(width: 84, alignment: .leading)
-                Text(f.long(r.date, first)).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                Text(f.weekday(r.date)).fixedSize(horizontal: false, vertical: true).frame(width: 84, alignment: .leading)
+                Text(f.long(r.date, first)).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(f.long(r.date, first)).lineLimit(1)
+                    Text(f.long(r.date, first)).fixedSize(horizontal: false, vertical: true)
                     Text(f.weekday(r.date)).font(.caption).foregroundStyle(.secondary)
                     if !r.items.isEmpty { events.font(.caption).foregroundStyle(.secondary) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Text(f.long(r.date, second)).foregroundStyle(.secondary).lineLimit(1)
+            Text(f.long(r.date, second)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if wide { events.frame(maxWidth: .infinity, alignment: .leading) }
-            Text(r.fromPrevious).foregroundStyle(.secondary).lineLimit(1).frame(width: 96, alignment: .leading)
+            Text(r.fromPrevious).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).frame(width: 96, alignment: .leading)
             Button {
                 withAnimation { model.removePins(at: IndexSet(integer: model.pins.firstIndex(of: r.date) ?? 0)) }
             } label: {

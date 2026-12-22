@@ -114,11 +114,12 @@ struct DayRowView: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Circle().fill(row.kind == .event ? Color.orange : Color.purple).frame(width: 8, height: 8)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(row.title).lineLimit(1)
+                    Text(row.title)
                     if !row.subtitle.isEmpty {
-                        Text(row.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text(row.subtitle).font(.caption).foregroundStyle(.secondary)
                     }
                 }
+                .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 6)
                 Text(row.countdown)
                     .font(.caption)

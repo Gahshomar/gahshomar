@@ -103,13 +103,20 @@ struct MenuBarPanel: View {
             Text(t.comingUp).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             let upcoming = GlanceData().upcoming(from: model.today, count: 3)
             if upcoming.isEmpty { Text(t.noUpcoming).foregroundStyle(.secondary) }
-            ForEach(upcoming) { u in
-                HStack(spacing: 8) {
-                    Circle().fill(u.kind == .event ? Color.orange : Color.purple).frame(width: 7, height: 7)
-                    Text(u.title).lineLimit(1)
-                    Spacer(minLength: 8)
-                    Text(relative(u, t, f)).foregroundStyle(.secondary).lineLimit(1).fixedSize()
+            if !upcoming.isEmpty {
+                ScrollView {
+                    VStack(spacing: 8) {
+                        ForEach(upcoming) { u in
+                            HStack(spacing: 8) {
+                                Circle().fill(u.kind == .event ? Color.orange : Color.purple).frame(width: 7, height: 7)
+                                Text(u.title).fixedSize(horizontal: false, vertical: true)
+                                Spacer(minLength: 8)
+                                Text(relative(u, t, f)).foregroundStyle(.secondary).fixedSize()
+                            }
+                        }
+                    }
                 }
+                .frame(height: 90)
             }
             Divider()
             VStack(spacing: 0) {

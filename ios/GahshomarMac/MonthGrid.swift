@@ -75,15 +75,26 @@ struct MonthGrid: View {
                         if d.isToday { Circle().fill(Color.accentColor) } else if selected { Circle().fill(Color.primary) }
                     }
             }
-            ForEach(Array(items.prefix(2).enumerated()), id: \.offset) { _, it in
-                HStack(spacing: 4) {
-                    Circle().fill(it.kind == .event ? Color.orange : Color.purple).frame(width: 6, height: 6)
-                    Text(it.kind == .event ? (model.event(it.id).map(f.title) ?? "") : f.occasion(it.id))
-                        .font(.caption).lineLimit(1)
+            // Draw complete names where they fit. In compact cells the dots lead to
+            // the full list in the selected day column.
+            ViewThatFits {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(Array(items.prefix(2).enumerated()), id: \.offset) { _, it in
+                        HStack(spacing: 4) {
+                            Circle().fill(it.kind == .event ? Color.orange : Color.purple).frame(width: 6, height: 6)
+                            Text(it.kind == .event ? (model.event(it.id).map(f.title) ?? "") : f.occasion(it.id))
+                                .font(.caption)
+                        }
+                    }
+                    if items.count > 2 {
+                        Text("+" + f.num(items.count - 2)).font(.caption2).foregroundStyle(.secondary)
+                    }
                 }
-            }
-            if items.count > 2 {
-                Text("+" + f.num(items.count - 2)).font(.caption2).foregroundStyle(.secondary)
+                .fixedSize()
+                HStack(spacing: 3) {
+                    if d.hasEvents { Circle().fill(Color.orange).frame(width: 6, height: 6) }
+                    if d.hasOccasions { Circle().fill(Color.purple).frame(width: 6, height: 6) }
+                }
             }
             Spacer(minLength: 0)
         }
