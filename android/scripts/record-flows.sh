@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Records the UI flow tests on a running emulator, one video per window size and language,
-# for the visual review. Usage: record-flows.sh phone|tablet|widgets|wear <out dir>
+# for the visual review. Usage: record-flows.sh phone|tablet|widgets|wear|device <out dir> [postures]
+#   device  the emulator's own screen as it is (device matrix: one emulator model per CI job), in
+#           each posture given (portrait, landscape, folded, unfolded); fa, en and fa at text 1.3
 set -euo pipefail
 kind=$1
 out=$2
@@ -118,6 +120,43 @@ if [ "$kind" != wear ]; then
       record "$1-$lang" $lang org.gahshomar.app.FlowsTest "$4" || status=1
     done
   done
+  if [ "$kind" = device ]; then
+    # `adb emu fold` alone leaves the 7.6in Foldable's screen as it was: set the device state the
+    # system itself uses (its name from print-states: 'CLOSED', 'OPENED').
+    fold_to() {
+      local id
+      id=$(adb shell cmd device_state print-states | tr -d '\r' | grep "name='$1'" | grep -o 'identifier=[0-9]*' | head -1 | cut -d= -f2)
+      # Turn the hinge too: the emulator folds its screen from the hinge angle.
+      case $1 in CLOSED) adb emu sensor set hinge-angle0 0 || true ;; OPENED) adb emu sensor set hinge-angle0 180 || true ;; esac
+      sleep 2
+      if [ -n "$id" ]; then adb shell cmd device_state state "$id"; adb shell cmd device_state print-state || true; else echo "no device state $1:"; adb shell cmd device_state print-states || true; fi
+    }
+    for posture in ${3:-portrait}; do
+      case $posture in
+        # The state changes (apps get the folded posture), but a window-less emulator keeps its
+        # full screen: show the outer screen's size too, half of the open one (as the AVD's
+        # hw.displayRegion.0.1 says for the 7.6in Foldable: 884x2208 of 1768x2208).
+        folded) fold_to CLOSED
+          full=$(adb shell wm size | tr -d '\r' | grep -o 'Physical size: [0-9x]*' | cut -d' ' -f3)
+          adb shell wm size "$(( ${full%x*} / 2 ))x${full#*x}" ;;
+        unfolded) fold_to OPENED; adb shell wm size reset ;;
+        landscape) adb shell settings put system user_rotation 1 ;;
+        *) adb shell settings put system user_rotation 0 ;;
+      esac
+      sleep 4
+      # Record at half the screen's size, turned the way the screen is: encoders on the emulator
+      # refuse sizes past 1920 pixels.
+      size=$(adb shell dumpsys window displays | tr -d '\r' | grep -o 'cur=[0-9]*x[0-9]*' | head -1 | cut -d= -f2)
+      echo "$posture: screen $size"
+      adb shell wm size || true
+      rec=$(( ${size%x*} / 4 * 2 ))x$(( ${size#*x} / 4 * 2 ))
+      for pass in fa en fa-large; do
+        [ "$pass" = fa-large ] && adb shell settings put system font_scale 1.3
+        record "$posture-$pass" "${pass%-large}" org.gahshomar.app.FlowsTest "$rec" || status=1
+        adb shell settings put system font_scale 1.0
+      done
+    done
+  fi
   if [ "$kind" = widgets ]; then
     for lang in fa en; do
       record "widgets-tile-$lang" $lang org.gahshomar.app.WidgetFlowsTest 540x1200 || status=1
