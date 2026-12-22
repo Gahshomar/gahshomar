@@ -39,7 +39,9 @@ for lang in en fa; do
     has "en menu opens the app" "$menu" "Open Gahshomar"
   else
     check "fa title is the Persian date only" "$(get Title)" "(<'$FA_TEXT'>,)"
-    has "fa tooltip title" "$(get ToolTip)" "$FA_LONG"
+    # GVariant prints the zero-width non-joiner in سه‌شنبه as a Unicode escape.
+    tooltip=$(get ToolTip)
+    has "fa tooltip title" "${tooltip//\\u200c/$'\u200c'}" "$FA_LONG"
     has "fa menu shows the event" "$menu" "Sara's birthday"
     check "fa menu is right to left" "$(gdbus call --session -d "$N" -o /MenuBar -m org.freedesktop.DBus.Properties.Get com.canonical.dbusmenu TextDirection)" "(<'rtl'>,)"
   fi
@@ -56,9 +58,16 @@ for w, h, data in icons:
     w, h = int(w), int(h)
     argb = bytes(int(b, 16) for b in data.split(", "))
     assert len(argb) == w * h * 4, (w, h, len(argb))
-    # Something must be drawn on the page in dark ink: the day number.
-    ink = sum(1 for i in range(0, len(argb), 4) if argb[i] > 200 and max(argb[i+1:i+4]) < 90)
-    assert ink > w * h * 0.03, f"no day number at {w}px"
+    # A narrow 1 or ۱ covers very little area. Check the vertical extent of
+    # contrasting strokes inside the white page, excluding its border and header.
+    rows = 0
+    for y in range(h * 3 // 8, h * 7 // 8):
+        for x in range(w // 4, w - w // 4):
+            i = 4 * (y * w + x)
+            if argb[i] > 200 and max(argb[i+1:i+4]) < 160:
+                rows += 1
+                break
+    assert rows >= h // 4, f"no day number at {w}px ({rows} ink rows)"
     open(f"{out}/tray-{lang}-{w}.png", "wb").write(png(w, h, argb))
 print(f"ok: {lang} icons drawn at", ", ".join(w for w, _, _ in icons), "px")
 ' "$OUT" "$lang" || FAILS=$((FAILS+1))
