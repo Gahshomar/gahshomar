@@ -54,6 +54,8 @@ class LayoutSweepTest {
         Win("phone-land", 915, 411),
         Win("fold-inner", 673, 841),
         Win("tablet-small-portrait", 600, 960),
+        Win("tablet-board-min-portrait", 720, 1152),
+        Win("tablet-760-portrait", 760, 1216),
         Win("tablet-portrait", 800, 1280),
         Win("tablet-wide-portrait", 840, 1200),
         Win("tablet-small-land", 1024, 768),
@@ -85,10 +87,10 @@ class LayoutSweepTest {
             rule.waitForIdle()
             val name = "${win.name}-${lang.name.lowercase()}-${(scale * 100).toInt()}-${tab.name.lowercase()}"
             val frame = rule.onNodeWithTag("frame").fetchSemanticsNode()
-            problems += check(frame).map { "$name: $it" }
+            problems += check(frame, lang).map { "$name: $it" }
             val unmerged = rule.onNodeWithTag("frame", useUnmergedTree = true).fetchSemanticsNode()
             problems += pinsShowBothDates(unmerged, states.getValue(lang)).map { "$name: $it" }
-            if (scale == 1f || win.w in 600..900) rule.onNodeWithTag("frame").captureRoboImage("build/screenshots/sweep/$name.png")
+            rule.onNodeWithTag("frame").captureRoboImage("build/screenshots/sweep/$name.png")
         }
         assertTrue("Layout problems:\n" + problems.joinToString("\n"), problems.isEmpty())
     }
@@ -122,7 +124,7 @@ class LayoutSweepTest {
             ?: n.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString()
             ?: n.config.getOrNull(SemanticsProperties.TestTag) ?: "?").take(40)
 
-    private fun check(frame: SemanticsNode): List<String> {
+    private fun check(frame: SemanticsNode, lang: Lang): List<String> {
         val out = mutableListOf<String>()
         val density = rule.density.density
         val area = frame.boundsInRoot
@@ -138,6 +140,9 @@ class LayoutSweepTest {
                     val t = r.layoutInput.text.text
                     // Persian separates with "، ": a middle dot reads like the Persian zero.
                     if ('·' in t && t.any { it in '\u0600'..'\u06FF' }) out += "middle dot in Persian text: \"${t.take(40)}\""
+                    // The Persian UI writes every number in Persian digits (rule persian-digits-and-separator).
+                    if (lang == Lang.FA && t.any { it in '0'..'9' }) out += "Latin digits in the Persian UI: \"${t.take(40)}\""
+                    if (lang == Lang.FA && '·' in t) out += "middle dot in the Persian UI: \"${t.take(40)}\""
                     for (l in 0 until r.lineCount - 1) {
                         val e = r.getLineEnd(l)
                         if (e in 1 until t.length && t[e - 1].isLetterOrDigit() && t[e].isLetterOrDigit()) {
@@ -151,10 +156,8 @@ class LayoutSweepTest {
                     if ((widest > r.size.width + 2f || cutLines) && (0 until r.lineCount).none { r.isLineEllipsized(it) }) {
                         out += "text clipped: \"${t.take(40)}\""
                     }
-                    if (last >= 0 && r.isLineEllipsized(last)) {
-                        val shown = r.getLineEnd(last, visibleEnd = true) - r.getLineStart(last)
-                        if (shown < 6 && t.length > shown) out += "text cut to $shown letters: \"${t.take(40)}\""
-                    }
+                    // Names and dates are never shortened with "…": they wrap (rule no-overlap-any-width).
+                    if ((0 until r.lineCount).any { r.isLineEllipsized(it) }) out += "text shortened with an ellipsis: \"${t.take(40)}\""
                 }
             }
             // Controls: not squashed, and not under each other.

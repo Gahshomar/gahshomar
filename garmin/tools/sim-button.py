@@ -26,4 +26,4 @@ if sim["display"].get("isTouch") and button in ("up", "down"):
     # Swipe up = next page (down), swipe down = previous page (up).
     print("swipe", cx, cy, -d["height"] // 3 if button == "down" else d["height"] // 3)
     sys.exit(0)
-sys.exit(f"{device}: no {button} button")
+sys.exit(f"{device}: no {button} button (keys: {[k.get('id') for k in sim.get('keys', [])]})")

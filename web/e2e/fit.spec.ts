@@ -90,3 +90,92 @@ for (const [lang, cals] of [['fa', ['شمسی', 'میلادی']], ['en', ['Persi
     expect(bad).toEqual([]);
   });
 }
+
+// The month and year popovers stay whole inside the column that holds them: a column scrolls
+// and clips what sticks out (the Persian year popover once hid under the side column on a tablet,
+// cutting off its "earlier years" arrow).
+for (const lang of ['fa', 'en'] as const) {
+  test(`month and year popovers fit their column at every width, ${lang}`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'the widths are set here, so one run is enough');
+    test.setTimeout(120_000);
+    await page.clock.setFixedTime(TODAY);
+    const prefs = lang === 'en' ? { lang: 'en', cal: 'gregorian', week: 1 } : { lang: 'fa' };
+    await page.addInitScript(([k, p]) => {
+      localStorage.setItem(k, JSON.stringify({ v: 2, prefs: JSON.parse(p) }));
+      localStorage.setItem('gahshomar.webapp.tour', 'done');
+    }, [KEY, JSON.stringify(prefs)]);
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await page.goto('./');
+    await expect(page.locator('#grid .day.today')).toHaveCount(1);
+    const bad: string[] = [];
+    for (const w of WIDTHS) {
+      await page.setViewportSize({ width: w, height: 1000 });
+      for (const btn of ['#mBtn', '#yBtn']) {
+        await page.locator(btn).click();
+        await expect(page.locator('.dpop')).toHaveCount(1);
+        const p = await page.evaluate(() => {
+          const pop = document.querySelector<HTMLElement>('.dpop')!;
+          const r = pop.getBoundingClientRect();
+          const col = pop.parentElement!.closest<HTMLElement>('#left, #mid, #conv');
+          const c = col ? col.getBoundingClientRect() : { left: 0, right: document.documentElement.clientWidth };
+          return r.left < c.left - 1 || r.right > c.right + 1 ? `${Math.round(r.left)}–${Math.round(r.right)} outside ${Math.round(c.left)}–${Math.round(c.right)}` : '';
+        });
+        if (p) bad.push(`${w}px ${btn}: popover ${p}`);
+        await page.keyboard.press('Escape');
+        await expect(page.locator('.dpop')).toHaveCount(0);
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+}
+
+// Titles inside the day boxes (wide windows) are on one line, as on iPad: one that does not fit
+// must end in "…", never be cut mid-letter ("Yalda nigh" once), and no line may be cut off at the
+// bottom of its box. Every month of a year, at every width, both languages.
+for (const lang of ['fa', 'en'] as const) {
+  test(`day box titles end in an ellipsis, never cut, ${lang}`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'the widths are set here, so one run is enough');
+    test.setTimeout(180_000);
+    await page.clock.setFixedTime(TODAY);
+    const prefs = lang === 'en' ? { lang: 'en', cal: 'gregorian', week: 1 } : { lang: 'fa' };
+    await page.addInitScript(([k, p]) => {
+      localStorage.setItem(k, JSON.stringify({ v: 2, prefs: JSON.parse(p) }));
+      localStorage.setItem('gahshomar.webapp.tour', 'done');
+    }, [KEY, JSON.stringify(prefs)]);
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await page.goto('./');
+    await expect(page.locator('#grid .day.today')).toHaveCount(1);
+    await page.evaluate(() => document.fonts.ready);
+    const bad = new Set<string>();
+    let seen = 0, shortened = 0;
+    for (const w of WIDTHS) {
+      await page.setViewportSize({ width: w, height: 1000 });
+      for (let m = 0; m < 12; m++) {
+        const r = await page.evaluate(() => {
+          const out: string[] = [];
+          let short = 0;
+          const labs = [...document.querySelectorAll<HTMLElement>('#grid .lab')];
+          for (const el of labs) {
+            const cs = getComputedStyle(el);
+            const a = el.getBoundingClientRect(), c = el.closest('.day')!.getBoundingClientRect();
+            if (el.scrollWidth > el.clientWidth + 1) {
+              short++;
+              // the browser draws "…" only on a block line that clips with text-overflow: ellipsis
+              if (cs.display !== 'block' || cs.textOverflow !== 'ellipsis' || cs.whiteSpace !== 'nowrap' || cs.overflowX !== 'hidden') out.push('cut without …: ' + el.textContent);
+              if (el.title !== el.textContent) out.push('no full title on hover: ' + el.textContent);
+            }
+            if (a.bottom > c.bottom + 1 || a.right > c.right + 1 || a.left < c.left - 1) out.push('outside its day box: ' + el.textContent);
+          }
+          return { out, n: labs.length, short };
+        });
+        seen += r.n; shortened += r.short;
+        for (const t of r.out) bad.add(`${w}px: ${t}`);
+        await page.getByLabel('Next month').click();
+      }
+      for (let m = 0; m < 12; m++) await page.getByLabel('Previous month').click();
+    }
+    expect(seen, 'titles were shown in the day boxes').toBeGreaterThan(0);
+    expect(shortened, 'some titles were too long for their box (so the check ran)').toBeGreaterThan(0);
+    expect([...bad]).toEqual([]);
+  });
+}

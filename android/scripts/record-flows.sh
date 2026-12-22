@@ -15,6 +15,9 @@ adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard || true
 # Every tap shows as a dot on the video.
 adb shell settings put system show_touches 1 || true
+# A slow emulator can raise "System UI isn't responding" over the launcher's add-widget sheet:
+# hide such dialogs so they never cover a flow (the tests also tap Wait if one shows).
+adb shell settings put global hide_error_dialogs 1 || true
 runner=$pkg.test/androidx.test.runner.AndroidJUnitRunner
 
 # record <name> <lang> <test class> [screenrecord size]
@@ -50,9 +53,13 @@ record() {
   sleep 2
   rm -rf "$out/parts" && mkdir -p "$out/parts"
   for f in $(adb shell 'ls /sdcard/flow_*.mp4' | tr -d '\r'); do adb pull "$f" "$out/parts/" > /dev/null; done
-  # Cut the seconds the test runner takes to start: the video begins just before the app opens.
-  local t1 skip
-  t1=$(adb logcat -d -v epoch -s GahshomarFlow:I | awk '/start/ {print $1; exit}')
+  # Cut the seconds the test runner and the app's cold start take: the video begins just before
+  # the first step, when the app is on screen, and ends when the test finishes (the test closes
+  # the app, which would leave the home screen under the last caption).
+  local t1 tend skip
+  t1=$(adb logcat -d -v epoch -s GahshomarFlow:I | awk '/ step: / {printf "%.3f", $1 - 0.8; exit}')
+  [ -n "$t1" ] || t1=$(adb logcat -d -v epoch -s GahshomarFlow:I | awk '/start/ {print $1; exit}')
+  tend=$(adb logcat -d -v epoch -s TestRunner:I | awk '/TestRunner: finished:/ {e = $1} END {if (e) printf "%.3f", e - 0.3}')
   # The video's first frame comes about 1.5 s after screenrecord's encoder is created, which
   # is a few seconds after t0 (measured on the CI emulators against the captions).
   local trec
@@ -61,30 +68,30 @@ record() {
   skip=$(awk -v a="$t0" -v b="${t1:-$t0}" 'BEGIN { s = b - a - 0.5; if (s < 0) s = 0; printf "%.2f", s }')
   : > "$out/parts/list.txt"
   for f in "$out"/parts/flow_*.mp4; do echo "file '$(basename "$f")'" >> "$out/parts/list.txt"; done
-  # Captions: each `GahshomarFlow: step: <text>` the test logs shows from that moment on.
-  local first w h vf
-  first=$(ls "$out"/parts/flow_*.mp4 | head -1)
-  w=$(ffprobe -v error -select_streams v:0 -show_entries stream=width -of csv=p=0 "$first")
-  h=$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "$first")
-  vf="scale=trunc(iw/2)*2:trunc(ih/2)*2"
-  if adb logcat -d -v epoch -s GahshomarFlow:I | grep -q "step: "; then
-    adb logcat -d -v epoch -s GahshomarFlow:I | awk -v t1="$t0" -v w="$w" -v h="$h" '
-      function ts(x,  hh, mm, ss) { if (x < 0) x = 0; hh = int(x / 3600); mm = int((x - hh * 3600) / 60); ss = x - hh * 3600 - mm * 60; return sprintf("%d:%02d:%05.2f", hh, mm, ss) }
-      BEGIN {
-        n = 0
-        fs = int(h * 0.034); if (w < 600) fs = int(h * 0.055)
-        print "[Script Info]\nScriptType: v4.00+\nPlayResX: " w "\nPlayResY: " h "\nWrapStyle: 0\n"
-        print "[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV"
-        print "Style: Cap,DejaVu Sans," fs ",&H00FFFFFF,&HB0000000,&HB0000000,1,3," int(fs * 0.35) ",0,2," int(w * 0.12) "," int(w * 0.12) "," int(h * 0.1) "\n"
-        print "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"
-      }
-      / step: / { t[n] = $1 - t1; sub(/.* step: /, ""); c[n++] = $0 }
-      END { for (i = 0; i < n; i++) { e = (i + 1 < n) ? t[i + 1] : t[i] + 4; print "Dialogue: 0," ts(t[i]) "," ts(e) ",Cap,,0,0,0,," c[i] } }
-    ' > "$out/parts/captions.ass"
-    vf="$vf,ass=$out/parts/captions.ass"
-  fi
-  ffmpeg -loglevel error -y -f concat -safe 0 -i "$out/parts/list.txt" -ss "$skip" -c:v libx264 -preset veryfast -crf 26 -pix_fmt yuv420p -vf "$vf" -movflags +faststart "$out/$name.mp4"
+  # Captions (rule videos-captioned, qa/caption_video.py): each `GahshomarFlow: step: <text>` the
+  # test logs names what happens from that moment on, in a dark band below the picture, in the
+  # video's language. qa/media.py (videos job) checks the result.
+  local len
+  len=$(awk -v a="$t0" -v s="$skip" -v e="${tend:-}" 'BEGIN { if (e != "" && e - a - s > 5) printf "-t %.2f", e - a - s }')
+  # shellcheck disable=SC2086
+  ffmpeg -loglevel error -y -f concat -safe 0 -i "$out/parts/list.txt" -ss "$skip" $len -c:v libx264 -preset veryfast -crf 20 -pix_fmt yuv420p \
+    -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" "$out/parts/raw.mp4"
+  adb logcat -d -v epoch -s GahshomarFlow:I | awk -v t0="$t0" -v skip="$skip" '
+    BEGIN { printf "["; n = 0 }
+    / step: / {
+      t = $1 - t0 - skip; if (t < 0) t = 0
+      sub(/.* step: /, ""); gsub(/\\/, "\\\\"); gsub(/"/, "\\\""); sub(/\r$/, "")
+      printf "%s{\"t\": %.2f, \"text\": \"%s\"}", (n++ ? ", " : ""), t, $0
+    }
+    END { print "]" }
+  ' > "$out/$name-steps.json"
+  local cap_ok=1
+  python3 ../qa/caption_video.py "$out/parts/raw.mp4" "$out/$name-steps.json" "$out/$name.mp4" --lang "$lang" || {
+    cap_ok=0; echo "NO CAPTIONS on $name.mp4 (the test logged no steps?)" | tee -a "$out/$name.txt"
+    mv "$out/parts/raw.mp4" "$out/$name.mp4"
+  }
   rm -rf "$out/parts"
+  [ "$cap_ok" = 1 ] || return 1
   grep -q "^OK (1 test)" "$out/$name.txt"
 }
 

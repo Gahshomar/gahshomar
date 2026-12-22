@@ -146,7 +146,7 @@ fun PinnedList(s: AppState, table: Boolean, modifier: Modifier = Modifier, split
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Box(Modifier.size(8.dp).background(dotColor(it.kind), CircleShape))
                                     Spacer(Modifier.width(6.dp))
-                                    Text(f.itemTitle(it, s.store.book), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(f.itemTitle(it, s.store.book), style = MaterialTheme.typography.bodyMedium)
                                 }
                             }
                         }

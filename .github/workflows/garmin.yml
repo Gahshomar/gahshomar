@@ -9,20 +9,17 @@ name: Garmin
 
 on:
   push:
-    branches: [master, 'claude/**']
-    paths: &paths ['garmin/**', 'core/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/garmin.yml']
-  pull_request:
-    paths: *paths
+    branches: [master]
+    paths: ['garmin/**', 'core/**', 'Cargo.toml', 'Cargo.lock', '.github/actions/garmin-sim/**', '.github/workflows/garmin.yml']
   schedule:
     - cron: '17 4 * * 1' # weekly: refresh the watch definitions
-  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
   group: garmin-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   SDK_VERSION: 9.3.1
@@ -46,7 +43,6 @@ jobs:
 
   devices:
     name: Watch definitions (Garmin login)
-    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: garmin
@@ -87,7 +83,6 @@ jobs:
   build:
     name: Build and unit tests
     needs: devices
-    if: ${{ !cancelled() && (needs.devices.result == 'success' || needs.devices.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -103,38 +98,25 @@ jobs:
           key: garmin-devices-v1-${{ hashFiles('garmin/manifest.xml') }}-newest
           # The prefix picks the most recent save (the weekly refresh included).
           restore-keys: garmin-devices-v1-${{ hashFiles('garmin/manifest.xml') }}-
-          # Pull requests only see caches saved on master: until master has one, they skip the build.
-          fail-on-cache-miss: ${{ github.event_name != 'pull_request' }}
-      - name: No watch definitions for pull requests yet
-        id: have
-        run: |
-          if [ -z "${{ steps.devices.outputs.cache-matched-key }}" ]; then
-            echo "::notice::No watch definitions cached on master yet: build skipped for this pull request (branch pushes build it)."
-          else
-            echo "ok=true" >> "$GITHUB_OUTPUT"
-          fi
+          fail-on-cache-miss: true
       - name: Connect IQ SDK cache
-        if: steps.have.outputs.ok == 'true'
         id: sdk
         uses: actions/cache@v4
         with:
           path: ~/ciq-sdk
           key: ciq-sdk-${{ env.SDK_VERSION }}
       - name: Download the SDK (free, no login)
-        if: ${{ steps.have.outputs.ok == 'true' && (steps.sdk.outputs.cache-hit != 'true') }}
+        if: ${{ (steps.sdk.outputs.cache-hit != 'true') }}
         run: |
           curl -fsSLo /tmp/sdk.zip "https://developer.garmin.com/downloads/connect-iq/sdks/$SDK_ZIP"
           unzip -q /tmp/sdk.zip -d ~/ciq-sdk
       - name: Simulator libraries
-        if: steps.have.outputs.ok == 'true'
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q xvfb libwebkit2gtk-4.1-0 libsecret-1-0 libsoup-3.0-0 > /dev/null
       - name: Throwaway signing key
-        if: steps.have.outputs.ok == 'true'
         run: openssl genrsa 4096 2>/dev/null | openssl pkcs8 -topk8 -inform PEM -outform DER -nocrypt -out /tmp/key.der
       - name: Build for every watch
-        if: steps.have.outputs.ok == 'true'
         run: |
           export PATH=~/ciq-sdk/bin:$PATH
           ls ~/.Garmin/ConnectIQ/Devices
@@ -145,38 +127,37 @@ jobs:
           monkeyc -f garmin/monkey.jungle -e -r -w -y /tmp/key.der -o out/gahshomar.iq
       # Screenshots run first, on a simulator the unit tests have not written to.
       - name: Screenshots (simulator)
-        if: ${{ steps.have.outputs.ok == 'true' && (!cancelled()) }}
+        if: ${{ (!cancelled()) }}
         run: |
           export PATH=~/ciq-sdk/bin:$PATH
           sudo apt-get install -y -q xdotool imagemagick ffmpeg > /dev/null
           xvfb-run -a -s "-screen 0 1600x1200x24" garmin/tools/ci-shots.sh /tmp/key.der shots fr965 venu3s fr255 instinct3amoled45mm fenix9pro51mm fenix847mm
       - name: Unit tests (simulator)
-        if: steps.have.outputs.ok == 'true'
         run: |
           export PATH=~/ciq-sdk/bin:$PATH
           xvfb-run -a garmin/tools/ci-test.sh fr965 /tmp/key.der
       - uses: actions/upload-artifact@v4
-        if: ${{ steps.have.outputs.ok == 'true' && (!cancelled()) }}
+        if: ${{ (!cancelled()) }}
         with:
           name: garmin-screenshots
           path: shots/
           if-no-files-found: ignore
       # The website frames these (site/tools/sources.json, site.yml).
       - name: Collect website pictures
-        if: steps.have.outputs.ok == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/master'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         run: |
           mkdir -p website/garmin
           for f in fenix847mm-{fa,en}-{1-today,2-coming,3-month,4-picker} fr965-{fa,en}-1-today; do
             cp "shots/$f.png" website/garmin/
           done
       - uses: actions/upload-artifact@v4
-        if: steps.have.outputs.ok == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/master'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         with:
           name: website-shots
           path: website/
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
-        if: ${{ steps.have.outputs.ok == 'true' && (always()) }}
+        if: ${{ (always()) }}
         with:
           name: garmin-build
           path: out/
@@ -184,10 +165,10 @@ jobs:
 
   all-models:
     # Every watch in the manifest, each screen in English and Persian plus a
-    # video, for visual review across models. Weekly and on demand (it takes a while).
+    # video, for visual review across models. Weekly (it takes a while).
     name: Screenshots of every watch (${{ matrix.shard }}/5)
     needs: devices
-    if: ${{ !cancelled() && needs.devices.result != 'failure' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+    if: ${{ !cancelled() && needs.devices.result != 'failure' && github.event_name == 'schedule' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -212,10 +193,10 @@ jobs:
   store:
     # What the Connect IQ Store upload needs: Gahshomar.iq signed with the
     # permanent release key, the icon, descriptions and screenshots. Master
-    # pushes and manual runs only, so pull requests (and forks) never see the key.
+    # master pushes only, so pull requests (and forks) never see the key.
     name: Store package
     needs: devices
-    if: ${{ !cancelled() && needs.devices.result != 'failure' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/master')) }}
+    if: ${{ !cancelled() && needs.devices.result != 'failure' && github.event_name == 'push' && github.ref == 'refs/heads/master' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -241,7 +222,12 @@ jobs:
         run: |
           mkdir -p store
           monkeyc -e -r -w -o store/Gahshomar.iq -f garmin/monkey.jungle -y /tmp/release.der
+          # For the release review: which key signed it, and which watches it holds.
+          sha256sum /tmp/release.der | cut -c1-64 > store/release-key.sha256.txt
           rm -f /tmp/release.der
+          # The .iq is a 7-Zip archive: a folder per part number, plus the manifest.
+          7z l store/Gahshomar.iq > store/iq-contents.txt
+          7z e -so store/Gahshomar.iq manifest.xml > store/iq-manifest.xml || true
           ls -la store
       - name: Screenshots
         if: steps.key.outputs.ok == 'true'

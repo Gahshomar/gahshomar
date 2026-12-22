@@ -24,7 +24,7 @@
         "ios/GahshomarWidgets",
         "ios/GahshomarKit/Sources"
       ],
-      "commit": "5329326704c0abbfd587350cb4ece1697dc94153",
+      "commit": "12d19318440f3ea301d71848e4a52315cea65c9a",
       "shots": [
         "iphone-fa",
         "iphone-en",
@@ -44,7 +44,7 @@
         "ios/GahshomarWatch",
         "ios/GahshomarWatchWidgets"
       ],
-      "commit": "f10cd4ec85f174858683ef8235be968763661f4a",
+      "commit": "12d19318440f3ea301d71848e4a52315cea65c9a",
       "shots": [
         "awatch-today-fa",
         "awatch-today-en",
@@ -59,7 +59,7 @@
         "android/app/src/main",
         "android/core/src/main"
       ],
-      "commit": "9869429e138256e4a06f892fe1933293a992cece",
+      "commit": "f20d3b37789352dedaf8aab6f97b290c07ea6eed",
       "shots": [
         "and-phone-fa",
         "and-phone-en",
@@ -79,7 +79,7 @@
       "paths": [
         "android/wear/src/main"
       ],
-      "commit": "9869429e138256e4a06f892fe1933293a992cece",
+      "commit": "f20d3b37789352dedaf8aab6f97b290c07ea6eed",
       "shots": [
         "wear-fa",
         "wear-en",
@@ -94,7 +94,7 @@
         "garmin/source",
         "garmin/resources"
       ],
-      "commit": "e432c9ed5a60be828f921f2312fa2ca3584fb2d4",
+      "commit": "d40bcd9081be549abf60c96d500e20e5fa3b1372",
       "shots": [
         "garmin-fa",
         "garmin-en",
@@ -137,7 +137,7 @@
         "win-tray-fa",
         "win-tray-en"
       ],
-      "commit": "9869429e138256e4a06f892fe1933293a992cece"
+      "commit": "a36cb129c27e520b2bcb082e3df0dd33a681c79a"
     },
     "design": {
       "from": "mockups canvas boards, rendered by a Claude session (CI cannot open the canvas); checked by the scheduled sync audit",
@@ -168,7 +168,7 @@
         "linux/common",
         "linux/data"
       ],
-      "commit": "bfdcd5bb516d5f0fd3b929ad9272f95a310896de",
+      "commit": "2a30736a28140d32a0bf24df600b5e9aae1ea9b1",
       "shots": [
         "linux-desktop-en",
         "linux-phone-fa"
@@ -182,7 +182,7 @@
         "kde/model",
         "kde/data"
       ],
-      "commit": "bfdcd5bb516d5f0fd3b929ad9272f95a310896de",
+      "commit": "2a30736a28140d32a0bf24df600b5e9aae1ea9b1",
       "shots": [
         "kde-fa",
         "kde-en"

@@ -38,6 +38,9 @@ class WidgetFlowsTest {
 
     private fun beat(ms: Long = 1500) = Thread.sleep(ms)
 
+    /** Each step is written on the video as a caption (scripts/record-flows.sh). */
+    private fun step(en: String, fa: String) = android.util.Log.i("GahshomarFlow", "step: " + if (lang == Lang.FA) fa else en)
+
     private fun click(text: String, ms: Long = 1800) {
         val o = device.wait(Until.findObject(By.text(text)), 8_000)
         assertNotNull("No \"$text\" on screen", o)
@@ -49,10 +52,17 @@ class WidgetFlowsTest {
         AppWidgetManager.getInstance(ctx).requestPinAppWidget(ComponentName(ctx, receiver), null, null)
         // On a fresh emulator the launcher's dialog shows only Cancel for ~10 s, until it has
         // drawn the widget preview: Add comes after.
-        val add = device.wait(Until.findObject(By.text(Pattern.compile("(?i)add( to home screen| automatically)?"))), 30_000)
+        val addText = By.text(Pattern.compile("(?i)add( to home screen| automatically)?"))
+        // A slow emulator can show "System UI isn't responding" over the sheet: wait it out.
+        var add: androidx.test.uiautomator.UiObject2? = null
+        val until = System.currentTimeMillis() + 45_000
+        while (add == null && System.currentTimeMillis() < until) {
+            device.findObject(By.text("Wait"))?.click()
+            add = device.wait(Until.findObject(addText), 3_000)
+        }
         assertNotNull("The launcher did not offer to add the widget", add)
         beat(1200)
-        add.click()
+        add!!.click()
         beat(2000)
     }
 
@@ -63,25 +73,38 @@ class WidgetFlowsTest {
         android.util.Log.i("GahshomarFlow", "start")
         ActivityScenario.launch(MainActivity::class.java)
         beat(2000)
+        step("Add the month widget", "افزودن ابزارک ماه")
         pin(MonthWidgetReceiver::class.java)
+        step("Add the Today widget", "افزودن ابزارک امروز")
         pin(TodayWidgetReceiver::class.java)
         device.pressHome()
         beat(3000)
 
         // The month widget: next month, the 12 months, pick one, Gregorian, back to Today.
+        step("Month widget: next month x2", "ابزارک ماه: دو بار ماه بعد")
         click("›")
         click("›")
         val title = f.monthTitle(monthOf(CalendarKind.PERSIAN, today()))
         val head = device.wait(Until.findObject(By.textContains("▾")), 8_000)
         assertNotNull("No month title on the widget ($title)", head)
+        step("Tap the title: the 12 months; pick Farvardin", "زدن روی عنوان: ۱۲ ماه؛ انتخاب فروردین")
         head.click()
-        beat(2000)
-        click(f.monthName(CalendarKind.PERSIAN, 1))
+        // A tap can be lost while the launcher redraws the widget after the arrows: tap again
+        // until the 12 months show.
+        val farvardin = f.monthName(CalendarKind.PERSIAN, 1)
+        var tries = 0
+        while (device.wait(Until.findObject(By.text(farvardin)), 4_000) == null && tries++ < 3) {
+            device.wait(Until.findObject(By.textContains("▾")), 4_000)?.click()
+        }
+        beat(1500)
+        click(farvardin)
+        step("Switch to Gregorian and back, then Today", "رفتن به میلادی و بازگشت، سپس امروز")
         click(f.calName(CalendarKind.GREGORIAN), 2200)
         click(f.calName(CalendarKind.PERSIAN))
         click(f.t.today, 2500)
 
         // The Quick Settings tile: added, then seen in the opened shade.
+        step("Quick Settings tile: today's Persian date", "کاشی تنظیمات سریع: تاریخ شمسی امروز")
         device.executeShellCommand("cmd statusbar add-tile " + ComponentName(ctx, TodayTileService::class.java).flattenToString())
         beat(1500)
         device.executeShellCommand("cmd statusbar expand-settings")
