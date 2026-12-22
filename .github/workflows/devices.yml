@@ -1,35 +1,28 @@
 # Device matrix: the apps on many emulated and simulated devices that nobody on the team owns
 # (small and large phones, foldables, tablets, watches, oldest and newest OS), each recorded
 # while the flow tests drive it. Every job uploads its videos and a contact sheet per video
-# (`devices-*` artifacts) for the visual review. Per-PR checks stay in each platform's own
-# workflow; this runs the full matrix on master, weekly (OS images change), and by hand.
+# (`devices-*` artifacts) for the visual review. Run on relevant master pushes and weekly for new OS images.
 name: Device matrix
 
 on:
   push:
     branches: [master]
-    paths: ['android/**', 'ios/**', 'core/**', 'ffi/**', 'Cargo.lock', '.github/workflows/devices.yml', '.github/scripts/**']
-  pull_request:
-    types: [opened, synchronize, reopened, labeled, ready_for_review]
-    paths: ['.github/workflows/devices.yml', '.github/scripts/**', 'android/scripts/record-flows.sh', 'ios/scripts/**']
+    paths: ['android/**', 'ios/**', 'core/**', 'ffi/**', 'Cargo.toml', 'Cargo.lock', 'qa/caption_video.py', '.github/workflows/devices.yml', '.github/scripts/**']
   schedule:
     - cron: '17 3 * * 1'
-  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
   group: devices-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   NDK: 29.0.14206865
 
 jobs:
   android-build:
-    # Heavy: only on PRs marked ready (drafts skip it); every job below needs one of these builds.
-    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -91,8 +84,11 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - name: ffmpeg
-        run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - name: Video and Persian caption tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-vazirmatn libraqm0
+          python3 -m pip install --quiet pillow
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}
@@ -116,13 +112,9 @@ jobs:
           path: videos/
           if-no-files-found: ignore
 
-  # Real phones and tablets in Firebase Test Lab (free plan: 5 physical runs a day, so only weekly,
-  # by hand, and on PRs labelled `real-devices`). Needs the FIREBASE_TEST_LAB_KEY secret (a service
-  # account key); skipped without it.
+  # The weekly run uses up to five physical devices when the Test Lab key is configured.
   firebase:
-    if: >-
-      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
-      contains(github.event.pull_request.labels.*.name, 'real-devices')
+    if: github.event_name == 'schedule'
     needs: android-build
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -157,8 +149,6 @@ jobs:
           if-no-files-found: ignore
 
   ios-build:
-    # Heavy: only on PRs marked ready (drafts skip it); every job below needs one of these builds.
-    if: ${{ !github.event.pull_request.draft }}
     runs-on: macos-15
     timeout-minutes: 40
     env:
