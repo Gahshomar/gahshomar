@@ -10,7 +10,6 @@ on:
     branches: [master]
     tags: ['android-v*']
     paths: ['android/**', 'core/**', 'ffi/**', 'garmin/source/Store.mc', 'garmin/manifest.xml', 'Cargo.toml', 'Cargo.lock', 'qa/ci_paths.py', 'qa/caption_video.py', 'qa/media.py', '.github/workflows/android.yml']
-  workflow_dispatch:
 
 permissions:
   contents: read

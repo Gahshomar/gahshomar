@@ -16,7 +16,6 @@ on:
     workflows: ['iOS app', 'Android', 'Garmin', 'Mac app', 'Linux', 'KDE app']
     types: [completed]
     branches: [master]
-  workflow_dispatch:
 
 permissions:
   contents: read

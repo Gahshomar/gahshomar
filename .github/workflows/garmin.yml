@@ -13,7 +13,6 @@ on:
     paths: ['garmin/**', 'core/**', 'Cargo.toml', 'Cargo.lock', '.github/actions/garmin-sim/**', '.github/workflows/garmin.yml']
   schedule:
     - cron: '17 4 * * 1' # weekly: refresh the watch definitions
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -166,10 +165,10 @@ jobs:
 
   all-models:
     # Every watch in the manifest, each screen in English and Persian plus a
-    # video, for visual review across models. Weekly and on demand (it takes a while).
+    # video, for visual review across models. Weekly (it takes a while).
     name: Screenshots of every watch (${{ matrix.shard }}/5)
     needs: devices
-    if: ${{ !cancelled() && needs.devices.result != 'failure' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+    if: ${{ !cancelled() && needs.devices.result != 'failure' && github.event_name == 'schedule' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -194,10 +193,10 @@ jobs:
   store:
     # What the Connect IQ Store upload needs: Gahshomar.iq signed with the
     # permanent release key, the icon, descriptions and screenshots. Master
-    # pushes and manual runs only, so pull requests (and forks) never see the key.
+    # master pushes only, so pull requests (and forks) never see the key.
     name: Store package
     needs: devices
-    if: ${{ !cancelled() && needs.devices.result != 'failure' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/master')) }}
+    if: ${{ !cancelled() && needs.devices.result != 'failure' && github.event_name == 'push' && github.ref == 'refs/heads/master' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:

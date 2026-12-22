@@ -9,7 +9,6 @@ on:
   push:
     branches: [master]
     paths: ['core/**', 'wasm/**', 'web/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/web.yml', '.github/actions/wasm-tools/**', '.github/actions/playwright/**']
-  workflow_dispatch:
 
 permissions:
   contents: read

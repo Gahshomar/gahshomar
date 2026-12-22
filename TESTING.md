@@ -1,7 +1,7 @@
 # Testing Gahshomar
 
 Automatic branch CI runs on pushes to `master`, including merges. Opening, updating or
-marking a pull request ready does not start tests. Release tags, manual runs and scheduled
+marking a pull request ready does not start tests. Manual dispatch is disabled. Release tags and scheduled
 maintenance keep their own triggers.
 
 ## What runs where

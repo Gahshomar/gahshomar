@@ -146,7 +146,7 @@ def test_automatic_branch_ci_only_runs_on_master():
 
     for workflow in (Path(ROOT) / '.github/workflows').glob('*.y*ml'):
         events = yaml.safe_load(workflow.read_text())[True]  # PyYAML parses on as True
-        assert not {'pull_request', 'pull_request_target', 'merge_group'}.intersection(events), workflow
+        assert not {'pull_request', 'pull_request_target', 'merge_group', 'workflow_dispatch', 'repository_dispatch'}.intersection(events), workflow
         for event in ('push', 'workflow_run'):
             if event in events:
                 trigger = events[event] or {}

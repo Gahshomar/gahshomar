@@ -302,7 +302,7 @@ rules:
     since: 2026-12-19
     rule: >-
       Automatic branch CI runs only on pushes to master. Review CI-only evidence after
-      merging. Release tags, scheduled maintenance and manual runs remain available.
+      merging. Manual dispatch is disabled. Release tags and scheduled maintenance remain available.
     applies: [all]
     review: Do pull requests and pushes to other branches leave CI idle?
 
