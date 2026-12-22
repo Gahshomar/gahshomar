@@ -1,8 +1,8 @@
 # Testing Gahshomar
 
-What is tested, where it runs and why. The aim: every pull request gets a clear answer in
-about a minute, the slow or external checks run only when what they check has changed,
-and each test checks something no other test already does.
+Automatic branch CI runs on pushes to `master`, including merges. Opening, updating or
+marking a pull request ready does not start tests. Release tags, manual runs and scheduled
+maintenance keep their own triggers.
 
 ## What runs where
 
@@ -18,9 +18,6 @@ and each test checks something no other test already does.
 | `publish.yml` (in gahshomar.github.io) | every 10 min, only builds when master moved | Builds master, type check and unit tests again, publishes to gahshomar.org | under 1 min when it builds |
 | `check-live.yml` (in gahshomar.github.io) | after every Pages deploy, daily, on demand | Waits until gahshomar.org serves the new commit, checks DNS, redirects and HTTPS, then runs the Playwright suite against the live site | 1 to 2 min |
 
-A pull request that only touches `web/` runs only `web.yml`. One that only touches docs or
-the v5 app runs none of these.
-
 ## How the runs are kept fast
 
 - **No downloads during a build.** `wasm-pack` used to fetch wasm-bindgen and binaryen itself,
@@ -33,8 +30,8 @@ the v5 app runs none of these.
   only the headless shell, which is what headless tests use).
 - **The WebAssembly package is built in one job only** (`web.yml`); `core.yml` lints and tests
   the Rust code without packaging it.
-- **One run per change:** workflows run on pull requests and on pushes to master, not on
-  every branch push as well; a new push to a pull request cancels its older run.
+- **Busy branches.** Each platform finishes its active master run. GitHub keeps only the
+  newest pending run in the same concurrency group, so a run can cover several merges.
 - **Only what a change can break runs:** each workflow has `paths:` filters. `qa/ci_paths.py`
   is the dependency map (Rust crates from `cargo metadata`, local actions and scripts, and
   other cross-project files such as the Garmin message the phone apps send); the Decisions
@@ -42,16 +39,6 @@ the v5 app runs none of these.
 - **Run it locally first:** `qa/local-ci.sh` runs, before you push, the Linux-runnable checks
   of every workflow your commit affects (same map, same commands) and lists what only CI can
   run. Required before every push (qa/review.md, section 1).
-- **Cargo changes are checked, not assumed:** a path filter sees only that `Cargo.lock` or
-  `Cargo.toml` changed. The iOS, Android and Windows workflows start with a `changes` job
-  (`qa/ci_paths.py --affected`) that compares what their crates build with (`cargo tree`,
-  versions and features) before and after; when a PR only adds a crate elsewhere, such as the
-  MCP server, their slow jobs are skipped.
-- **Heavy jobs wait for ready PRs:** the account gets 20 runners at once, only 5 of them Macs.
-  On a draft pull request, `ios.yml` runs only `ui` and `android.yml` skips `videos`; the
-  iOS `layout` and `watch` jobs and the Android videos run when the PR is marked ready for
-  review, and on master. Keep a PR in draft while iterating; mark it ready to get the full set
-  before merging.
 - **Playwright uses every core** of the runner (4 workers instead of the default 2).
 
 ## Keeping the suite lean
@@ -87,5 +74,5 @@ node wasm/tests/smoke.mjs
 cd web && npm ci && npm run typecheck && npm test && npm run build && npm run e2e
 ```
 
-The visual comparisons only match on GitHub's runner (fonts differ between machines); when a
-pull request changes the pictures on purpose, CI pushes new ones to `visual-baselines/<branch>`.
+Review the Playwright report from the master run for visual differences. Fonts vary
+between machines, so reproduce changes in the runner environment before updating baselines.

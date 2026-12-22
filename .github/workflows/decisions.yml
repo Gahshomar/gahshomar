@@ -1,21 +1,21 @@
 # Checks that what we build matches what was decided (qa/decisions.yml), not only that it works.
 #
-# - `static`: every push and pull request runs qa/check.py: the app icon is the same everywhere,
+# - `static`: each push to master runs qa/check.py: the app icon is the same everywhere,
 #   masked icons are full-bleed, no private name in files or website/store pictures, calendar naming,
 #   licence, no notification permission, website pictures current.
 # - `videos`: after any app workflow that records videos finishes, its video artifacts are checked
 #   for the caption band (qa/media.py). The result is set as the commit status
-#   "decisions / videos" on the commit that was built, so it shows on the pull request.
+#   "decisions / videos" on the commit that was built.
 # Rules a script cannot see are answered by the reviewer (qa/review.md).
 name: Decisions
 
 on:
   push:
     branches: [master]
-  pull_request:
   workflow_run:
     workflows: ['Web app', 'Android', 'iOS app', 'Garmin', 'Mac app', 'Linux', 'KDE app', 'Windows app']
     types: [completed]
+    branches: [master]
   workflow_dispatch:
     inputs:
       run_id:
@@ -27,11 +27,11 @@ permissions:
 
 concurrency:
   group: decisions-${{ github.event_name }}-${{ github.event.workflow_run.id || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   static:
-    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

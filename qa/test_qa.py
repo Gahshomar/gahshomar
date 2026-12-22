@@ -138,3 +138,18 @@ def test_ci_paths_dependency_in_a_folder_is_covered():
     assert ci_paths._covered('linux/common/**', ['linux/**'])
     assert ci_paths._covered('garmin/source/Store.mc', ['garmin/**'])
     assert not ci_paths._covered('garmin/source/Store.mc', ['ios/**'])
+
+
+def test_automatic_branch_ci_only_runs_on_master():
+    from pathlib import Path
+    import yaml
+
+    for workflow in (Path(ROOT) / '.github/workflows').glob('*.y*ml'):
+        events = yaml.safe_load(workflow.read_text())[True]  # PyYAML parses on as True
+        assert not {'pull_request', 'pull_request_target', 'merge_group'}.intersection(events), workflow
+        for event in ('push', 'workflow_run'):
+            if event in events:
+                trigger = events[event] or {}
+                if event == 'push' and trigger.get('tags') and 'branches' not in trigger:
+                    continue
+                assert trigger.get('branches') == ['master'], workflow

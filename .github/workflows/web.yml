@@ -8,9 +8,7 @@ name: Web app
 on:
   push:
     branches: [master]
-    paths: &paths ['core/**', 'wasm/**', 'web/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/web.yml', '.github/actions/wasm-tools/**', '.github/actions/playwright/**']
-  pull_request:
-    paths: *paths
+    paths: ['core/**', 'wasm/**', 'web/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/web.yml', '.github/actions/wasm-tools/**', '.github/actions/playwright/**']
   workflow_dispatch:
 
 permissions:
@@ -18,7 +16,7 @@ permissions:
 
 concurrency:
   group: web-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -31,7 +29,6 @@ jobs:
           targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
         with:
-          # Pull requests read master's cache; only master writes it, so branches do not evict it.
           save-if: ${{ github.ref == 'refs/heads/master' }}
       - uses: ./.github/actions/wasm-tools
       - name: Build the core for the web
@@ -81,53 +78,3 @@ jobs:
           name: playwright-report
           path: web/playwright-report
           retention-days: 7
-
-  # The visual baselines must come from GitHub's runner (fonts and anti-aliasing differ between
-  # machines). When the build job fails on a same-repository pull request, render the pictures
-  # afresh and push them to visual-baselines/<branch>, to look at and, if right, copy into the
-  # pull request. Only this job may write, and only that branch.
-  baselines:
-    needs: build
-    if: failure() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: wasm32-unknown-unknown
-      - uses: Swatinem/rust-cache@v2
-        with:
-          save-if: false
-      - uses: ./.github/actions/wasm-tools
-      - run: wasm-pack build wasm --mode no-install --target web --profile wasm-release --out-dir pkg
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - name: Build
-        working-directory: web
-        run: |
-          npm ci --ignore-scripts
-          npm run build
-      - uses: ./.github/actions/playwright
-      - name: Render the pictures
-        working-directory: web
-        run: |
-          rm -rf e2e/visual.spec.ts-snapshots
-          npx playwright test visual --update-snapshots || true
-      - name: Push them to visual-baselines/<branch>
-        env:
-          BRANCH: ${{ github.head_ref }}
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git checkout -B "visual-baselines/$BRANCH"
-          git add -A web/e2e/visual.spec.ts-snapshots
-          git commit -m "Visual baselines rendered on GitHub for $BRANCH" || true
-          git push -f origin "visual-baselines/$BRANCH"
