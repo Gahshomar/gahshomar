@@ -9,17 +9,14 @@ name: iOS app
 on:
   push:
     branches: [master]
-    paths: &paths ['core/**', 'ffi/**', 'ios/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/ios.yml']
-  pull_request:
-    paths: *paths
-  workflow_dispatch:
+    paths: ['core/**', 'ffi/**', 'ios/**', 'garmin/source/Store.mc', 'garmin/manifest.xml', 'Cargo.toml', 'Cargo.lock', 'qa/ci_paths.py', '.github/workflows/ios.yml']
 
 permissions:
   contents: read
 
 concurrency:
   group: ios-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 env:
   # The release profile's LTO makes the smallest library but triples the build time; the
@@ -124,17 +121,7 @@ jobs:
             -destination "generic/platform=watchOS Simulator" -derivedDataPath ios/DerivedData -quiet ARCHS=arm64
           W=$(ios/scripts/simulator.sh watch)
           xcrun simctl install "$W" ios/DerivedData/Build/Products/Debug-watchsimulator/GahshomarWatch.app
-          mkdir -p ios/screenshots/watch
-          for lang in fa en; do
-            locale=$([ $lang = fa ] && echo fa_IR || echo en_US)
-            for page in today coming month months complications; do
-              xcrun simctl launch --terminate-running-process "$W" org.gahshomar.Gahshomar.watchkitapp \
-                -AppleLanguages "($lang)" -AppleLocale $locale -GahshomarReset YES -GahshomarDemo YES \
-                -GahshomarToday 2026-12-18 -GahshomarPage $page
-              sleep 5
-              xcrun simctl io "$W" screenshot "ios/screenshots/watch/watch-$page-$lang.png"
-            done
-          done
+          ios/scripts/watch-pages.sh "$W" ios/screenshots/watch
           # Interactions (pages, Digital Crown, 12 months, Today, calendar switch), recorded.
           ios/scripts/record.sh start "$W" ios/videos/watch-ui-tests.mp4
           trap 'ios/scripts/record.sh stop' EXIT

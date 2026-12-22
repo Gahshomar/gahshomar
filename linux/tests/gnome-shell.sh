@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # The top-bar extension in a real, headless GNOME Shell:
-#   linux/tests/gnome-shell.sh OUT_DIR [path/to/gahshomar]
+#   linux/tests/gnome-shell.sh OUT_DIR path/to/gahshomar [--no-service]
 # Without the app (dates and occasions only), then with the app's D-Bus service
-# running on the same bus (events), in English and Persian. Each step is checked
+# running on the same bus (events), in English and Persian. The extension and
+# the shell's clock both use the real date, so every picture shows one today;
+# the expected texts come from `gahshomar panel --format json`. Each step is checked
 # through the shell's Eval and photographed; the pictures are also joined into a
 # short film (OUT_DIR/gnome-shell.webm). Run inside dbus-run-session.
 set -euo pipefail
@@ -13,7 +15,8 @@ if [ ! -S /run/dbus/system_bus_socket ] && [ "$(id -u)" = 0 ]; then
   rm -rf /run/systemd/seats
 fi
 OUT=$(realpath -m "${1:?output dir}")
-CLI=${2:-}
+CLI=$(realpath "${2:?path to the gahshomar CLI}")
+NO_SERVICE=${3:-}
 HERE=$(cd "$(dirname "$0")" && pwd)
 EXT_SRC="$HERE/../gnome-shell/gahshomar@gahshomar.org"
 mkdir -p "$OUT"
@@ -21,9 +24,17 @@ mkdir -p "$OUT"
 if [ -z "${GS_TEST_INNER:-}" ]; then
   export HOME=$(mktemp -d) XDG_RUNTIME_DIR=$(mktemp -d) GS_TEST_INNER=1
   chmod 700 "$XDG_RUNTIME_DIR"
-  exec dbus-run-session -- "$0" "$OUT" "$CLI"
+  exec dbus-run-session -- "$0" "$OUT" "$CLI" "$NO_SERVICE"
 fi
-export GAHSHOMAR_TODAY=${GAHSHOMAR_TODAY:-2026-12-18}
+# The real date, fixed for the whole run (the shell's clock shows the real time).
+export GAHSHOMAR_TODAY=${GAHSHOMAR_TODAY:-$(date +%F)}
+J=$(GAHSHOMAR_HOME=$(mktemp -d) "$CLI" --lang en panel --format json)
+jq_() { python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print(eval(sys.argv[2], {}, d))' "$J" "$1"; }
+TEXT=$(jq_ text) LONG=$(jq_ long) ISO=$(jq_ iso) PM=$(jq_ "persian['m']") PD=$(jq_ "persian['d']")
+PMONTH=$(jq_ "text.split()[1]") GY=$(jq_ "gregorian['y']") GM=$(jq_ "gregorian['m']")
+NY=$(jq_ "gregorian['y'] + (gregorian['m'] == 12)") NM=$(jq_ "gregorian['m'] % 12 + 1")
+FA_WEEKDAY=$(GAHSHOMAR_HOME=$(mktemp -d) "$CLI" --lang fa panel --style weekday)
+echo "today: $ISO = $LONG"
 export GAHSHOMAR_HOME="$HOME/gahshomar"
 mkdir -p "$GAHSHOMAR_HOME" "$HOME/.local/share/gnome-shell/extensions"
 cp -r "$EXT_SRC" "$HOME/.local/share/gnome-shell/extensions/"
@@ -31,7 +42,6 @@ echo '{"lang":"en"}' > "$GAHSHOMAR_HOME/prefs.json"
 gsettings set org.gnome.shell enabled-extensions "['gahshomar@gahshomar.org']"
 gsettings set org.gnome.shell disable-user-extensions false
 gsettings set org.gnome.shell welcome-dialog-last-shown-version '999'
-# The shell's own clock shows a fixed time, so pictures do not change between runs.
 gnome-shell --headless --unsafe-mode --virtual-monitor 1280x800 --wayland-display gs-test > "$OUT/shell.log" 2>&1 & SHELL_PID=$!
 SVC_PID=
 trap 'kill $SHELL_PID $SVC_PID 2>/dev/null || true' EXIT
@@ -58,10 +68,10 @@ shot() {
 }
 X='Main.panel.statusArea["gahshomar@gahshomar.org"]'
 check "extension is on" "Main.extensionManager.lookup('gahshomar@gahshomar.org')?.state === 1"
-check "top bar shows the Persian date" "$X._label.text === '27 Azar 1405'"
+check "top bar shows the Persian date" "$X._label.text === '$TEXT'"
 ev "$X.menu.open(); 'ok'" >/dev/null
-check "menu opens on today's Persian month" "$X._title.text === 'Friday 27 Azar 1405' && $X._monthBtn.label.startsWith('Azar')"
-check "Yalda is coming up (no app)" "$X._comingBox.get_children().some(r => r.get_children()[1].text === 'Yalda night')"
+check "menu opens on today's Persian month" "$X._title.text === '$LONG' && $X._monthBtn.label.startsWith('$PMONTH')"
+check "occasions are coming up (no app)" "$X._comingBox.get_children().length > 0"
 check "app items hidden without the app" "[$X._appSep, ...$X._appItems].every(i => !i.visible)"
 shot en-alone
 ev "$X._monthBtn.emit('clicked', 1); 'ok'" >/dev/null
@@ -73,14 +83,14 @@ shot en-farvardin
 ev "$X._calButtons[1].emit('clicked', 1); 'ok'" >/dev/null
 check "Gregorian switch" "$X._cal === 'gregorian'"
 ev "$X._todayBtn.emit('clicked', 1); 'ok'" >/dev/null
-check "Today goes back" "$X._m === 12 && $X._y === 2026"
+check "Today goes back" "$X._m === $GM && $X._y === $GY"
 shot en-gregorian
 ev "$X._nextBtn.emit('clicked', 1); 'ok'" >/dev/null
-check "next month" "$X._m === 1 && $X._y === 2027"
+check "next month" "$X._m === $NM && $X._y === $NY"
 ev "$X._yearBtn.emit('clicked', 1); for (let i = 0; i < 20; i++) $X._nextBtn.emit('clicked', 1); 'ok'" >/dev/null
 check "years past the tables cannot be picked" "$X._grid.get_children().every(b => !b.reactive)"
 ev "$X._grid.get_children()[0].emit('clicked', 1); 'ok'" >/dev/null
-check "picking one changes nothing" "$X._y === 2027 && $X._mode === 'years'"
+check "picking one changes nothing" "$X._y === $NY && $X._mode === 'years'"
 ev "$X._yearBtn.emit('clicked', 1); 'ok'" >/dev/null
 check "back to the month" "$X._mode === 'days' && $X._grid.get_n_children() > 30"
 ev "$X.menu.close(); 'ok'" >/dev/null
@@ -88,7 +98,7 @@ ev "$X.menu.close(); 'ok'" >/dev/null
 # Persian, through the app's settings file.
 echo '{"lang":"fa","panelStyle":"weekday"}' > "$GAHSHOMAR_HOME/prefs.json"
 sleep 1.5
-check "settings change follows (fa, weekday style)" "$X._label.text === 'جمعه ۲۷ آذر ۱۴۰۵'"
+check "settings change follows (fa, weekday style)" "$X._label.text === '$FA_WEEKDAY'"
 ev "$X.menu.open(); 'ok'" >/dev/null
 check "Persian menu is right to left" "$X._box.get_text_direction() === 2"
 shot fa-alone
@@ -97,17 +107,17 @@ shot fa-months
 ev "$X.menu.close(); 'ok'" >/dev/null
 
 # With the app: its service brings the user's events.
-if [ -n "$CLI" ]; then
-  cat > "$GAHSHOMAR_HOME/events.json" <<'JSON'
-{"app":"gahshomar","v":2,"events":[{"id":"sara","title":"تولد سارا","cal":"persian","m":9,"d":28,"y":1371,"alarm":1,"note":""},
+if [ -z "$NO_SERVICE" ]; then
+  cat > "$GAHSHOMAR_HOME/events.json" <<JSON
+{"app":"gahshomar","v":2,"events":[{"id":"sara","title":"تولد سارا","cal":"persian","m":$PM,"d":$PD,"y":1371,"alarm":1,"note":""},
 {"id":"baba","title":"سالگرد پدربزرگ","cal":"persian","m":10,"d":30,"alarm":1,"note":""}]}
 JSON
   "$CLI" service & SVC_PID=$!
   for _ in $(seq 50); do gdbus introspect --session -d org.gahshomar.Gahshomar.Service -o /org/gahshomar/Gahshomar/Service >/dev/null 2>&1 && break; sleep 0.1; done
   ev "$X.menu.open(); 'ok'" >/dev/null
   sleep 1
-  check "events from the app" "$X._comingBox.get_children()[0].get_children()[1].text === 'تولد سارا'"
-  check "event dot on 28 Azar" "$X._serviceDays?.['2026-12-19']?.events === 1"
+  check "events from the app" "$X._comingBox.get_children().some(r => r.get_children()[1].text === 'تولد سارا')"
+  check "event dot on today" "$X._serviceDays?.['$ISO']?.events === 1"
   shot fa-with-app
   ev "$X.menu.close(); 'ok'" >/dev/null
   echo '{"lang":"en"}' > "$GAHSHOMAR_HOME/prefs.json"

@@ -6,16 +6,14 @@ name: Linux
 on:
   push:
     branches: [master]
-    paths: &paths ['core/**', 'linux/**', 'Cargo.toml', 'Cargo.lock', 'rustfmt.toml', '.github/workflows/linux.yml']
-  pull_request:
-    paths: *paths
+    paths: ['core/**', 'mcp/**', 'linux/**', 'Cargo.toml', 'Cargo.lock', 'rustfmt.toml', 'qa/media.py', '.github/workflows/linux.yml']
 
 permissions:
   contents: read
 
 concurrency:
   group: linux-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 jobs:
   cli:
@@ -47,7 +45,10 @@ jobs:
       - name: D-Bus service
         run: dbus-run-session -- linux/tests/dbus-smoke.sh target/debug/gahshomar
       - name: Tray icon
-        run: linux/tests/tray-smoke.sh target/debug/gahshomar "$RUNNER_TEMP/tray"
+        run: |
+          # Tuesday, 1 Dey: escaped Persian weekday and a narrow single digit.
+          GAHSHOMAR_TODAY=2026-12-22 linux/tests/tray-smoke.sh target/debug/gahshomar "$RUNNER_TEMP/tray-regression"
+          linux/tests/tray-smoke.sh target/debug/gahshomar "$RUNNER_TEMP/tray"
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
@@ -152,3 +153,27 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/master' }}
       - run: cargo build -p gahshomar-gtk
+
+  # Films of every Linux desktop, in Persian and English, captioned and checked by
+  # qa/media.py: GNOME, Xfce, Sway with Waybar, i3 with Polybar and i3blocks, and
+  # the first start (linux/tests/desktops). Artifact `desktop-films`.
+  desktops:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: >
+          sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends libgtk-4-dev libadwaita-1-dev
+          ffmpeg python3-pil libraqm0 fonts-vazirmatn tesseract-ocr tesseract-ocr-eng tesseract-ocr-fas python3-numpy
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+      - run: cargo build --release -p gahshomar-cli -p gahshomar-gtk
+      - name: Films
+        run: linux/tests/desktops/run.sh "$RUNNER_TEMP/films" target/release
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-films
+          path: ${{ runner.temp }}/films

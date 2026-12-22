@@ -31,10 +31,28 @@ import org.robolectric.annotation.GraphicsMode
 @OptIn(ExperimentalGlanceRemoteViewsApi::class)
 class WidgetScreenshots {
     private fun shot(name: String, lang: Lang, w: GlanceAppWidget, size: DpSize) =
-        renderWidget("build/screenshots/$name.png", lang, w, size)
+        renderWidget("build/screenshots/$name.png", lang, w, size).also { t ->
+            // Rule persian-digits-and-separator: no Latin digit and no "·" in a Persian widget.
+            if (lang == Lang.FA) {
+                val bad = t.filter { s -> s.any { it in '0'..'9' } || '·' in s }
+                org.junit.Assert.assertTrue("Latin digits or \"·\" in Persian text: $bad", bad.isEmpty())
+            }
+        }
 
-    @Test fun todayFa() { shot("widget-today-fa", Lang.FA, TodayWidget(), DpSize(170.dp, 170.dp)) }
-    @Test fun todayEn() { shot("widget-today-en", Lang.EN, TodayWidget(), DpSize(170.dp, 170.dp)) }
+    // Rule glance-persian-only: the small widget shows the Persian date and no event or countdown.
+    @Test fun todayFa() {
+        val t = shot("widget-today-fa", Lang.FA, TodayWidget(), DpSize(170.dp, 170.dp))
+        org.junit.Assert.assertTrue(t.toString(), t.none { "سارا" in it || "فردا" in it })
+    }
+
+    @Test @Config(qualifiers = "+night") fun todayFaDark() {
+        shot("widget-today-fa-dark", Lang.FA, TodayWidget(), DpSize(170.dp, 170.dp))
+    }
+
+    @Test fun todayEn() {
+        val t = shot("widget-today-en", Lang.EN, TodayWidget(), DpSize(170.dp, 170.dp))
+        org.junit.Assert.assertTrue(t.toString(), t.none { "Sara" in it || "Tomorrow" in it || "December" in it })
+    }
     @Test fun comingUpEn() { shot("widget-coming-en", Lang.EN, ComingUpWidget(), DpSize(360.dp, 170.dp)) }
     @Test fun comingUpFa() { shot("widget-coming-fa", Lang.FA, ComingUpWidget(), DpSize(360.dp, 170.dp)) }
     // Azar 1405 spans six weeks: its last day (30, Yalda) must be in the grid.
@@ -46,6 +64,10 @@ class WidgetScreenshots {
     @Test fun monthFa() {
         val t = shot("widget-month-fa", Lang.FA, MonthWidget(), DpSize(360.dp, 380.dp))
         org.junit.Assert.assertTrue(t.toString(), t.any { it.startsWith("۳۰") && !it.contains(" ") })
+    }
+
+    @Test @Config(qualifiers = "+night") fun monthFaDark() {
+        shot("widget-month-fa-dark", Lang.FA, MonthWidget(), DpSize(360.dp, 380.dp))
     }
 
     @Test fun monthTallEn() {

@@ -121,12 +121,18 @@ pub fn coming_lines(ctx: &Ctx, book: &EventBook, today: Day, days: u32) -> Vec<(
         .collect()
 }
 
-/// The panel's tooltip: the full date, the month, and what is coming in a month.
+/// The panel's tooltip: the full date, the Gregorian date, the month (English
+/// only), and what is coming in a month.
 pub fn tooltip(ctx: &Ctx, book: &EventBook, today: Day, pango: bool) -> String {
     let t = today_view(ctx, today);
     let esc = |s: &str| if pango { escape_markup(s) } else { s.to_string() };
     let month = Month::containing(CalendarKind::Persian, today).ok();
     let mut out = if pango { format!("<b>{}</b>", esc(&t.long)) } else { t.long.clone() };
+    out.push('\n');
+    out.push_str(&esc(&t.other));
+    // A text month grid only lines up in a fixed-width font, and there is none for
+    // Persian digits and letters: Persian tooltips leave it out.
+    let month = month.filter(|_| ctx.lang == Lang::En);
     if let Some(m) = month {
         let mark = |s: &str| format!("<u><b>{s}</b></u>");
         let grid = month_text(ctx, book, m, today, if pango { Some(&mark) } else { None });
@@ -189,11 +195,13 @@ pub fn render(ctx: &Ctx, book: &EventBook, today: Day, style: PanelStyle, format
         })
         .to_string(),
         PanelFormat::Genmon => format!(
-            "<txt>{}</txt><tool>{}</tool><txtclick>gahshomar-gtk</txtclick>",
+            // genmon shows <tool> as Pango markup; the click opens the desktop's app.
+            "<txt>{}</txt><tool>{}</tool><txtclick>gahshomar open</txtclick>",
             escape_markup(&text),
-            escape_markup(&tooltip(ctx, book, today, false))
+            tooltip(ctx, book, today, true)
         ),
-        PanelFormat::I3blocks => format!("{text}\n{}\n", ctx.day_month(today, CalendarKind::Persian)),
+        // Two lines (full, short); a third, empty one would be read as an empty colour.
+        PanelFormat::I3blocks => format!("{text}\n{}", ctx.day_month(today, CalendarKind::Persian)),
         PanelFormat::Json => serde_json::to_string(&today_view(ctx, today)).unwrap_or_default(),
     }
 }

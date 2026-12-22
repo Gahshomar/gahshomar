@@ -83,8 +83,8 @@ async function walkthrough(page: Page, lang: Lang, kind: 'phone' | 'tablet' | 'd
   await say(page, w.typeYear);
   await tap(page, '#yBtn');
   const yearNow = lang === 'fa' ? '۱۴۰۴' : '2025';
+  // no Enter: the fourth digit takes it there, as on the iPhone number pad
   await page.locator('.dpop input').pressSequentially(yearNow, { delay: 120 });
-  await page.keyboard.press('Enter');
   await page.waitForTimeout(PAUSE);
 
   await say(page, w.arrows);

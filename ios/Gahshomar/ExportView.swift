@@ -38,8 +38,12 @@ struct ExportView: View {
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
                             }
+                            // Plain buttons otherwise ignore taps in the empty part of a wide row.
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityAddTraits(ids.contains(e.id) ? .isSelected : [])
                         .accessibilityIdentifier("exportEvent-\(e.id)")
                     }
                 }

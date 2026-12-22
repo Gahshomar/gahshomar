@@ -7,17 +7,14 @@ name: Windows app
 on:
   push:
     branches: [master]
-    paths: &paths ['core/**', 'ffi/**', 'windows/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/windows.yml']
-  pull_request:
-    paths: *paths
-  workflow_dispatch:
+    paths: ['core/**', 'ffi/**', 'windows/**', 'Cargo.toml', 'Cargo.lock', 'qa/ci_paths.py', '.github/workflows/windows.yml']
 
 permissions:
   contents: read
 
 concurrency:
   group: windows-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 env:
   CARGO_PROFILE_RELEASE_LTO: "false"

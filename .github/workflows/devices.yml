@@ -1,0 +1,238 @@
+# Device matrix: the apps on many emulated and simulated devices that nobody on the team owns
+# (small and large phones, foldables, tablets, watches, oldest and newest OS), each recorded
+# while the flow tests drive it. Every job uploads its videos and a contact sheet per video
+# (`devices-*` artifacts) for the visual review. Run on relevant master pushes and weekly for new OS images.
+name: Device matrix
+
+on:
+  push:
+    branches: [master]
+    paths: ['android/**', 'ios/**', 'core/**', 'ffi/**', 'Cargo.toml', 'Cargo.lock', 'qa/caption_video.py', '.github/workflows/devices.yml', '.github/scripts/**']
+  schedule:
+    - cron: '17 3 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: devices-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NDK: 29.0.14206865
+
+jobs:
+  android-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: 'x86_64-linux-android,aarch64-linux-android' }
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: android
+          save-if: false
+      - uses: taiki-e/install-action@v2
+        with: { tool: cargo-ndk@4.1.2 }
+      - name: Android SDK parts
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" "ndk;$NDK" > /dev/null
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+      - name: Debug and test APKs (phone, tablet and watch; emulators and real arm64 devices)
+        working-directory: android
+        run: ./gradlew --console=plain -PrustAbis=x86_64,arm64-v8a :app:assemblePlayDebug :app:assemblePlayDebugAndroidTest :wear:assembleDebug :wear:assembleDebugAndroidTest
+      - uses: actions/upload-artifact@v4
+        with:
+          name: device-apks
+          retention-days: 3
+          path: |
+            android/app/build/outputs/apk/play/debug/
+            android/app/build/outputs/apk/androidTest/play/debug/
+            android/wear/build/outputs/apk/debug/
+            android/wear/build/outputs/apk/androidTest/debug/
+
+  android:
+    name: ${{ matrix.name }}
+    needs: android-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Phones, tablets and foldables (the phone app). Oldest supported Android is 8.0 (API 26).
+          - { name: small-phone-android8, kind: device, api: 26, image: '26', target: google_apis, profile: small_phone, postures: portrait }
+          - { name: medium-phone-android11, kind: device, api: 30, image: '30', target: google_apis, profile: medium_phone, postures: portrait }
+          - { name: large-phone-android16, kind: device, api: 36, image: '36', target: google_apis, profile: pixel_9_pro_xl, postures: portrait }
+          - { name: foldable-android16, kind: device, api: 36, image: '36', target: google_apis, profile: '7.6in Foldable', postures: folded unfolded }
+          - { name: tablet-android16, kind: device, api: 36, image: '36', target: google_apis, profile: pixel_tablet, postures: landscape portrait }
+          - { name: small-tablet-android14, kind: device, api: 34, image: '34', target: google_apis, profile: medium_tablet, postures: portrait landscape }
+          # Watches (the Wear OS app). Oldest supported is Wear OS 3 (API 30), whose emulator has no
+          # 64-bit image, so Wear OS 4 is the oldest here.
+          - { name: wear-small-round-wearos4, kind: wear, api: 33, image: '33', target: android-wear, profile: wearos_small_round }
+          - { name: wear-large-round-wearos5, kind: wear, api: 34, image: '34', target: android-wear, profile: wearos_large_round }
+          - { name: wear-square-wearos5, kind: wear, api: 34, image: '34', target: android-wear, profile: wearos_square }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: device-apks, path: android }
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Video and Persian caption tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-vazirmatn libraqm0
+          python3 -m pip install --quiet pillow
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          system-image-api-level: ${{ matrix.image }}
+          arch: x86_64
+          target: ${{ matrix.target }}
+          profile: ${{ matrix.profile }}
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          working-directory: android
+          # The AVD's own hardware settings, for when a profile (the foldable) misbehaves.
+          pre-emulator-launch-script: grep -E 'hw\.(lcd|sensor\.hinge|displayRegion|sensor\.posture)' ~/.android/avd/test.avd/config.ini || true
+          script: bash scripts/record-flows.sh ${{ matrix.kind }} ../videos "${{ matrix.postures }}"
+      - name: Contact sheets
+        if: always()
+        run: .github/scripts/contact-sheet.sh videos
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: devices-android-${{ matrix.name }}
+          path: videos/
+          if-no-files-found: ignore
+
+  # The weekly run uses up to five physical devices when the Test Lab key is configured.
+  firebase:
+    if: github.event_name == 'schedule'
+    needs: android-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Key present?
+        id: key
+        env: { KEY: '${{ secrets.FIREBASE_TEST_LAB_KEY }}' }
+        run: echo "ok=$([ -n "$KEY" ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: steps.key.outputs.ok == 'yes'
+      - uses: actions/download-artifact@v4
+        if: steps.key.outputs.ok == 'yes'
+        with: { name: device-apks, path: android }
+      - uses: google-github-actions/auth@v2
+        if: steps.key.outputs.ok == 'yes'
+        with: { credentials_json: '${{ secrets.FIREBASE_TEST_LAB_KEY }}' }
+      - uses: google-github-actions/setup-gcloud@v2
+        if: steps.key.outputs.ok == 'yes'
+      - name: Flow tests on real devices (recorded)
+        if: steps.key.outputs.ok == 'yes'
+        run: .github/scripts/firebase-test-lab.sh out
+      - name: Contact sheets
+        if: always() && steps.key.outputs.ok == 'yes'
+        run: |
+          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          .github/scripts/contact-sheet.sh out
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.key.outputs.ok == 'yes'
+        with:
+          name: devices-real-android
+          path: out/
+          if-no-files-found: ignore
+
+  ios-build:
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      CARGO_PROFILE_RELEASE_LTO: "false"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-apple-watchos,aarch64-apple-watchos-sim
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ios
+          save-if: false
+      - name: Build the core (xcframework + Swift bindings)
+        run: ios/scripts/build-core.sh release
+      - name: Build the app and its UI tests for the simulator
+        run: |
+          brew install xcodegen
+          (cd ios && xcodegen generate)
+          xcodebuild build-for-testing -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath ios/DerivedData -quiet ARCHS=arm64
+          xcodebuild build-for-testing -project ios/Gahshomar.xcodeproj -scheme GahshomarWatch \
+            -destination "generic/platform=watchOS Simulator" -derivedDataPath ios/DerivedData -quiet ARCHS=arm64
+          tar -C ios/DerivedData/Build -czf products.tgz Products
+      - uses: actions/upload-artifact@v4
+        with: { name: device-ios-products, path: products.tgz, retention-days: 3 }
+
+  ios:
+    name: ${{ matrix.name }}
+    needs: ios-build
+    runs-on: macos-15
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # model: the simulator names to try, in order; runtime: the oldest or newest iOS installed.
+          - { name: iphone-se-oldest-ios, model: 'iPhone SE', runtime: oldest }
+          - { name: iphone-standard-newest-ios, model: 'iPhone 16,iPhone 17', runtime: newest }
+          - { name: iphone-pro-max-newest-ios, model: 'Pro Max', runtime: newest }
+          - { name: ipad-mini-newest-ios, model: 'iPad mini', runtime: newest }
+          - { name: ipad-air-11-oldest-ios, model: 'iPad Air 11,iPad Air', runtime: oldest }
+          - { name: ipad-pro-13-newest-ios, model: 'iPad Pro 13,iPad Pro', runtime: newest }
+          # Apple Watch: smallest, standard and Ultra.
+          - { name: watch-se-oldest-watchos, model: 'Apple Watch SE', runtime: oldest, platform: watchOS }
+          - { name: watch-series-46mm-newest-watchos, model: '46mm,45mm', runtime: newest, platform: watchOS }
+          - { name: watch-ultra-newest-watchos, model: 'Ultra', runtime: newest, platform: watchOS }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: device-ios-products }
+      - name: Simulator
+        run: |
+          mkdir -p ios/DerivedData/Build && tar -C ios/DerivedData/Build -xzf products.tgz
+          SIM=$(.github/scripts/ios-simulator.py "${{ matrix.model }}" ${{ matrix.runtime }} ${{ matrix.platform || 'iOS' }})
+          echo "SIM=$SIM" >> "$GITHUB_ENV"
+          xcrun simctl boot "$SIM" || true
+          xcrun simctl bootstatus "$SIM" -b > /dev/null
+          xcrun simctl status_bar "$SIM" override --time "9:41" --batteryState charged --batteryLevel 100 || true
+      - name: Watch pages (screenshots)
+        if: matrix.platform == 'watchOS'
+        run: |
+          xcrun simctl install "$SIM" ios/DerivedData/Build/Products/Debug-watchsimulator/GahshomarWatch.app
+          ios/scripts/watch-pages.sh "$SIM" out/screenshots
+      - name: UI tests on this device (recorded)
+        env:
+          TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/out/screenshots
+        run: |
+          mkdir -p out
+          ios/scripts/record.sh start "$SIM" out/ui-tests.mp4
+          trap 'ios/scripts/record.sh stop' EXIT
+          scheme=${{ matrix.platform == 'watchOS' && 'GahshomarWatch' || 'Gahshomar' }}
+          xcodebuild test-without-building -xctestrun "$(ls ios/DerivedData/Build/Products/${scheme}_*.xctestrun | head -1)" \
+            -destination "id=$SIM" -resultBundlePath out/results.xcresult
+      - name: Contact sheets
+        if: always()
+        run: |
+          command -v ffmpeg || brew install ffmpeg
+          .github/scripts/contact-sheet.sh out
+          rm -rf out/results.xcresult
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: devices-ios-${{ matrix.name }}
+          path: out/
+          if-no-files-found: ignore

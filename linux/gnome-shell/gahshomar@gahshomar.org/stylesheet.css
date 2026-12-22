@@ -1,7 +1,7 @@
 /* Stock shell look: the theme's own button and accent colours. Gahshomar has no
    colours of its own; the two dot colours are the event/occasion marks used on
    every platform. */
-.gahshomar-box { spacing: 6px; min-width: 300px; }
+.gahshomar-box { spacing: 6px; min-width: 300px; padding: 6px 12px; }
 .gahshomar-caption { font-size: 0.9em; color: -st-accent-color; font-weight: bold; }
 .gahshomar-title { font-size: 1.25em; font-weight: bold; }
 .gahshomar-card { spacing: 6px; padding: 6px; border-radius: 12px; background-color: rgba(127, 127, 127, 0.12); }

@@ -41,11 +41,12 @@ the bar costs nothing in between.
 ```
 
 and add `"custom/gahshomar"` to `modules-center` (or left or right). The tooltip
-shows the month and what is coming up. Waybar's `tray` module also shows
+shows the full date, the Gregorian date, the month (in English) and what is coming up. Waybar's `tray` module also shows
 `gahshomar tray`.
 
 **Xfce**: add a *Generic Monitor* to the panel with the command
-`gahshomar panel --format genmon` and a period of 60 seconds. Clicking it opens the app.
+`gahshomar panel --format genmon` and a period of 60 seconds. Clicking it opens the app;
+the tooltip is the same as Waybar's.
 
 **Polybar**:
 
@@ -57,13 +58,20 @@ tail = true
 click-left = gahshomar open
 ```
 
+Polybar does not join Persian letters, so in Persian use the numeric style there:
+`exec = gahshomar panel --watch --style numeric` (۱۴۰۵/۰۹/۲۸).
+
 **i3blocks**:
 
 ```ini
 [gahshomar]
-command=gahshomar panel --format i3blocks
+command=[ -n "$button" ] && (gahshomar open >/dev/null 2>&1 &); gahshomar panel --format i3blocks
 interval=60
 ```
+
+(The first part opens the app when the date is clicked.) Polybar's and i3bar's trays
+are the older XEmbed kind; to see `gahshomar tray` there, run a bridge such as
+`snixembed` first.
 
 **i3status-rust, swaybar, dwm, LXQt Custom Command, eww...**: any bar that runs a
 command can use `gahshomar panel` (once) or `gahshomar panel --watch` (a line per day).

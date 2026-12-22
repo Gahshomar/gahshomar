@@ -42,7 +42,7 @@ export function MonthPicker({ view, sel, grid: mg, setCal, setView, select, narr
   const collapsed = collapsible && !open;
 
   const stepMonth = (n: number) => setView(n < 0 ? core.prevMonth(view) : core.nextMonth(view));
-  const jumpYear = (y: number) => { try { setView(core.monthWithYear(view, y)); } catch { /* outside the supported range */ } };
+  const jumpYear = (y: number) => { try { setView(core.monthWithYear(view, y)); return true; } catch { return false; /* outside the supported range */ } };
 
   // Swipe the grid sideways to change month (towards the reading direction = next month),
   // and a horizontal two-finger swipe on a trackpad does the same.
@@ -121,7 +121,7 @@ export function MonthPicker({ view, sel, grid: mg, setCal, setView, select, narr
         {labels ? (
           labs.length > 0 && (
             <span className="labs">
-              {labs.slice(0, labs.length > 2 ? 1 : 2).map((l, i) => <span className="lab" key={i}><i style={{ background: l.color }} />{l.title}</span>)}
+              {labs.slice(0, labs.length > 2 ? 1 : 2).map((l, i) => <span className="lab" key={i} title={l.title}><i style={{ background: l.color }} />{l.title}</span>)}
               {labs.length > 2 && <span className="lab more">+{f.num(labs.length - 1)}</span>}
             </span>
           )
