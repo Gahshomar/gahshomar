@@ -8,17 +8,14 @@ name: Windows app
 on:
   push:
     branches: [master]
-    paths: &paths ['core/**', 'ffi/**', 'windows/**', 'Cargo.toml', 'Cargo.lock', 'qa/ci_paths.py', '.github/workflows/windows.yml']
-  pull_request:
-    paths: *paths
-  workflow_dispatch:
+    paths: ['core/**', 'ffi/**', 'windows/**', 'Cargo.toml', 'Cargo.lock', 'qa/ci_paths.py', '.github/workflows/windows.yml']
 
 permissions:
   contents: read
 
 concurrency:
   group: windows-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 env:
   CARGO_PROFILE_RELEASE_LTO: "false"
@@ -27,31 +24,7 @@ env:
   DOTNET_NOLOGO: "1"
 
 jobs:
-  # Skips the slow jobs when a pull request changes only Cargo files and nothing this workflow
-  # builds with changed (e.g. a new crate elsewhere in the workspace). qa/ci_paths.py decides.
-  changes:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    outputs:
-      run: ${{ steps.check.outputs.run }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - id: check
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            # On any error, run everything: a broken check must never skip tests.
-            python3 qa/ci_paths.py --affected windows.yml "$BASE" HEAD >> "$GITHUB_OUTPUT" || echo run=true >> "$GITHUB_OUTPUT"
-          else
-            echo run=true >> "$GITHUB_OUTPUT"
-          fi
-
   build:
-    if: needs.changes.outputs.run == 'true'
-    needs: changes
     runs-on: windows-2025
     timeout-minutes: 50
     defaults:
@@ -94,9 +67,9 @@ jobs:
             -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
           $pw = ConvertTo-SecureString -String "ci" -Force -AsPlainText
           Export-PfxCertificate -Cert $cert -FilePath "$env:RUNNER_TEMP\ci.pfx" -Password $pw | Out-Null
-          Import-PfxCertificate -FilePath "$env:RUNNER_TEMP\ci.pfx" -CertStoreLocation Cert:\LocalMachine\TrustedPeople -Password $pw | Out-Null
           New-Item -ItemType Directory -Force windows\AppPackages | Out-Null
           Export-Certificate -Cert $cert -FilePath windows\AppPackages\gahshomar-test-certificate.cer | Out-Null
+          Import-Certificate -FilePath windows\AppPackages\gahshomar-test-certificate.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
       - name: Build the app (x64 MSIX)
         working-directory: windows
         run: |
@@ -113,7 +86,9 @@ jobs:
       - name: Install the app, screen 1920x1080, ffmpeg
         shell: pwsh
         run: |
-          Get-ChildItem windows/AppPackages -Recurse -Filter *.msix | Select-Object -First 1 | ForEach-Object { Add-AppxPackage -Path $_.FullName }
+          $packages = @(Get-ChildItem windows/AppPackages -Recurse -Filter '*_x64.msix')
+          if ($packages.Count -ne 1) { throw "Expected one x64 app package" }
+          Add-AppxPackage -Path $packages[0].FullName
           $pkg = Get-AppxPackage -Name Gahshomar.GahshomarPersianCalendar
           "GAHSHOMAR_AUMID=$($pkg.PackageFamilyName)!App" | Out-File -Append $env:GITHUB_ENV
           try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "resolution: $_" }
@@ -178,8 +153,11 @@ jobs:
       - name: Files
         run: |
           mkdir out
-          find in -name '*.msix' -exec cp {} out/gahshomar-windows-x64.msix \;
-          cp in/*.cer out/
+          shopt -s globstar nullglob
+          packages=(in/**/*_x64.msix)
+          test "${#packages[@]}" -eq 1
+          cp "${packages[0]}" out/gahshomar-windows-x64.msix
+          cp in/gahshomar-test-certificate.cer out/
           ls -l out
       - uses: softprops/action-gh-release@v2
         with:

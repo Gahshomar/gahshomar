@@ -43,7 +43,7 @@ public static class DateIcon
             gr.ResetClip();
         }
         gr.DrawPath(pen, path);
-        var sf = Centered();
+        using var sf = Centered();
         if (month)
         {
             using var mf = Fit(gr, g.Month, rect.Width * 0.9f, strip * 0.78f, FontStyle.Bold);
@@ -79,7 +79,6 @@ public static class DateIcon
         gr.SmoothingMode = SmoothingMode.AntiAlias;
         gr.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
         gr.Clear(Color.Transparent);
-        var rect = new RectangleF(0, 0, size, size);
         using (var path = Rounded(new RectangleF(0.5f, 0.5f, size - 1, size - 1), size * 0.28f))
         using (var fill = new SolidBrush(Color.FromArgb(255, 32, 32, 32)))
         using (var edge = new Pen(Color.FromArgb(255, 250, 250, 250), Math.Max(1f, size / 16f)))

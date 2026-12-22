@@ -13,17 +13,14 @@ name: KDE app
 on:
   push:
     branches: [master]
-    paths: &paths ['kde/**', 'core/**', 'linux/**', 'mcp/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/kde.yml']
-  pull_request:
-    paths: *paths
-  workflow_dispatch:
+    paths: ['kde/**', 'core/**', 'linux/**', 'mcp/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/kde.yml']
 
 permissions:
   contents: read
 
 concurrency:
   group: kde-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 jobs:
   kde:

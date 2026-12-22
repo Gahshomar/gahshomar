@@ -48,6 +48,15 @@ for name, g in src['groups'].items():
         arts = json.loads(gh('api', f"repos/{REPO}/actions/runs/{run['id']}/artifacts").stdout or '{}').get('artifacts', [])
         if not any(a['name'] == 'website-shots' and not a['expired'] for a in arts):
             continue
+        # A verified capture may be newer than the last fully green workflow.
+        # Never replace it with an older build while another job is failing.
+        current = g.get('commit')
+        if current and current != run['head_sha']:
+            comparison = gh('api', f"repos/{REPO}/compare/{current}...{run['head_sha']}?per_page=1",
+                            '--jq', '.status')
+            if comparison.returncode or comparison.stdout.strip() != 'ahead':
+                print(f"::warning::{wf}: cannot confirm a newer build than {current[:7]}; keeping its pictures")
+                break
         tmp = tempfile.mkdtemp()
         r = gh('run', 'download', str(run['id']), '-R', REPO, '-n', 'website-shots', '-D', tmp)
         if r.returncode:
