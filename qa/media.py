@@ -136,6 +136,12 @@ def read_band(band, langs):
         s = ocr(img, langs, psm=psm)
         if ARABIC.search(s) or LATIN_WORD.search(s):
             return s
+    # Preserve the high-contrast fallback for low-contrast or compressed captions.
+    bw = img.point(lambda v: 0 if v < 140 else 255)
+    for psm in (6, 7):
+        s = ocr(bw, langs, psm=psm)
+        if ARABIC.search(s) or LATIN_WORD.search(s):
+            break
     return s
 
 

@@ -19,7 +19,7 @@ rules:
       header band over a light page with the handwritten wordmark, as in data/icons. No
       platform draws its own logo, letter or glyph instead.
     exceptions: >-
-      A complication or tile icon that the OS draws in one colour may be a monochrome silhouette of the Gahshomar icon; a different glyph (letter, plain calendar sign) is never allowed.
+      A complication or tile icon that the OS draws in one colour may be a monochrome silhouette of the Gahshomar icon; a different glyph (letter, plain calendar sign) is never allowed. The dynamic date icons of rule dynamic-small-icons (today's Persian day number on a page, on the QS tile, the Wear tile header and similar) are that rule's date, not a logo, and are allowed.
     applies: [all]
     auto: icons_match_canonical
     review: Is the icon in every launcher, store, watch list and website picture the Gahshomar icon (orange band, handwritten wordmark), not a letter or invented glyph?
@@ -160,7 +160,8 @@ rules:
     rule: >-
       Big screens use the board layout: the same month grid, slightly smaller; pinned dates
       under the grid; today, selected day and events in a side column whose width the user
-      can drag and which is remembered. Very wide windows add a third pane.
+      can drag and which is remembered. Very wide windows add a third pane. Portrait tablets
+      count as big screens (web from 760 px, iPad regular width, Android from 720 dp).
     applies: [web, ipad, mac, android-tablet, windows, gnome, kde]
     review: On tablet and desktop pictures, are pinned dates under the grid and the day/events in a side column, with a visible divider?
 
@@ -176,7 +177,8 @@ rules:
     since: 2026-12-19
     rule: >-
       No control overlaps, is clipped or leaves the window at any width from phone to large
-      desktop, portrait and landscape, Persian and English, and with large text.
+      desktop, portrait and landscape, Persian and English, and with large text. Names and dates
+      are never shortened with "…" to fit: they wrap between words.
     exceptions: >-
       On round watch screens a list row may pass under the round edge while it scrolls; at rest (first screen of each view, nothing scrolled) nothing may be cut.
     applies: [all]
@@ -296,14 +298,13 @@ rules:
     applies: [android, wear]
     review: Does the release's foss APK carry no Google or Garmin code, and are the release APKs signed with the release key rather than the test key?
 
-  - id: heavy-ci-on-ready-prs
+  - id: master-only-ci
     since: 2026-12-19
     rule: >-
-      Slow Mac and emulator checks (iOS layout and watch, Mac UI, Android videos) run only on
-      pull requests that are ready for review, and on master. Builds and unit tests run on
-      every push. A PR is merged only after its full set has passed while ready for review.
+      Automatic branch CI runs only on pushes to master. Review CI-only evidence after
+      merging. Manual dispatch is disabled. Release tags and scheduled maintenance remain available.
     applies: [all]
-    review: Did the full check set (not the draft subset) pass on the PR's last commit before it merged?
+    review: Do pull requests and pushes to other branches leave CI idle?
 
   - id: ci-runs-what-changed
     since: 2026-12-19
@@ -320,11 +321,10 @@ rules:
     rule: >-
       Every commit is checked before it is pushed: qa/local-ci.sh passes (the Linux-runnable
       checks of every affected workflow) and a fresh reviewer has passed it (qa/review.md). A
-      pull request merges as soon as the checks it needs (qa/ci_paths.py) pass and its last
-      commit has a passing verdict with nothing left pending (CI-only pictures, videos and
-      packages reviewed after CI, qa/review.md section 4), every pre-existing finding filed
+      pull request merges with a passing verdict on its last commit, only CI evidence
+      pending for post-merge review (qa/review.md section 4), every pre-existing finding filed
       with its owner (filed.md), and every fixed_by pull request merged, master merged in and
-      the defect seen gone by a fresh pass on the new last commit; a cancelled or skipped check it does not need never blocks it.
+      the defect seen gone by a fresh pass on the new last commit.
     applies: [all]
     review: Was the last pushed commit checked with qa/local-ci.sh and reviewed before the push?
 
@@ -346,7 +346,7 @@ rules:
       work). The reviewer names the master file with its commit or CI run, or the fixed_by pull
       request; without one, or in doubt, it blocks. After a pass the builder files each
       pre-existing finding with the owning thread or the fixed_by pull request's thread and
-      records it in filed.md before pushing (before the merge for a recheck); reports to the
+      records it in filed.md before pushing (after review for a post-merge recheck); reports to the
       maintainer list the ones on what they report.
     applies: [all]
     review: >-

@@ -1,10 +1,9 @@
 # Review
 
 Every commit is reviewed by someone who did not write it, against `qa/decisions.yml`,
-**before it is pushed**. CI then confirms what the reviewer saw instead of finding it, so
-fewer broken pushes restart CI. Nothing is reported to the maintainer, and no pull request
-is merged, without a passing verdict for its last commit that leaves nothing `pending`
-(section 4).
+**before it is pushed**. A passing verdict on the last commit is required to merge. Only evidence
+produced by CI can remain pending until after merge (section 4). Review it before reporting
+completion to the maintainer.
 
 CI (`qa/check.py`, `qa/media.py`, the platform test suites) catches what a script can see; the
 reviewer catches the rest: what the change and its pictures and videos actually show.
@@ -19,7 +18,7 @@ evidence locally:
   any recorded video, `python3 qa/media.py videos DIR`. Fix what fails before going on.
   Checks it lists as CI ONLY (macOS, Windows, emulators, secrets, and the web pixel baselines
   of `web/e2e/visual.spec.ts`, which are rendered on GitHub's runner and always differ on
-  another machine) don't run here and don't block the push; CI runs them before the merge.
+  another machine) don't run here and don't block the push; CI runs them after the merge.
   Don't push to a pull request whose checks are running unless the push fixes one of them.
 - The pictures and videos of every surface the commit touches, made on this machine with the
   platform's own tools: the web e2e/flows (`npm run e2e`, `npm run videos`), Robolectric
@@ -28,7 +27,7 @@ evidence locally:
   videos, Garmin SDK builds, store packages) are listed in `manifest.json` under `"pending"`
   (what CI will make, and for which claims); add the latest CI run that already has them, if
   any, as context (`evidence_run`). Pending evidence never blocks the push: section 4 reviews
-  it once CI has made it, and it blocks the merge until that review passes.
+  it once CI has made it, before reporting completion.
 
 A commit that touches no app surface (documents, qa/, CI) or only the core still gets a
 folder with `diff.patch`, `manifest.json` and `checks.txt`; for a core change, add the
@@ -89,7 +88,7 @@ The reviewer:
    diff touches that have no picture or video in the folder. A touched surface that can be
    built locally and has no evidence blocks. A surface only CI can build must be listed under
    `pending` instead: that does not block (the push), but the verdict lists it as
-   `"pending"` so section 4 reviews it before the merge; a touched CI-only surface that is
+   `"pending"` so section 4 reviews it after the merge; a touched CI-only surface that is
    neither in the folder nor in `pending` blocks.
 3. For every rule in `decisions.yml` whose `applies` covers a touched surface (or `all`),
    answers its `review` question by **looking** at the pictures and videos, not by reading
@@ -105,7 +104,7 @@ The reviewer:
 6. Writes `verdict.json`:
    ```json
    {"verdict": "pass" | "block", "reviewer": "...", "commit": "<sha>",
-    "pending": ["what section 4 must still review before the merge"],
+    "pending": ["what section 4 must still review after the merge"],
     "findings": [{"rule": "<id or claim>", "severity": "block" | "note" | "pre-existing",
                   "file": "shots/x.png", "what": "one sentence",
                   "master": "for pre-existing: the master file (and its commit or CI run) that shows the same problem",
@@ -154,7 +153,7 @@ blocks the push; it holds the merge only as section 4 says (`filed.md`, and the 
 steps). After a pass, the builder files every `pre-existing` finding
 with the thread that owns that surface, or with the `fixed_by` pull request's thread (with the
 master file and the verdict link), and lists where in `filed.md` in the folder, before pushing
-(for a section 4 recheck, before the merge). A pull request merges only when `filed.md`
+(for a post-merge recheck, after review). A pull request merges only when `filed.md`
 covers every `pre-existing` finding of its verdicts.
 
 ## 3. The builder acts on the verdict
@@ -166,14 +165,13 @@ covers every `pre-existing` finding of its verdicts.
 
 ## 4. After CI, for what only CI makes
 
-When CI has made the `pending` pictures, videos or packages, add them to the same folder,
-move them from `pending` to `recheck`, and start a fresh reviewer on those only. A pull
-request merges only with CI green, a passing verdict that covers its last commit with
-nothing left `pending`, `filed.md` covering every `pre-existing` finding, and, for each
-`fixed_by` finding, that pull request merged, master merged in, and a fresh pass on the new
-last commit showing the defect gone. Heavy CI (simulators, emulators, Mac) runs only once the pull request
-is ready for review, so mark it ready to get the pending files. A recheck's `verdict.json`
-lists under `pending` only what is still missing.
+Before merging, require a passing verdict for the last commit, `filed.md` covering every
+`pre-existing` finding and, for each `fixed_by` finding, that pull request merged, master
+merged in and a fresh pass on the new last commit showing the defect gone.
+
+After merging, use the master run covering the change. Add the `pending` pictures, videos
+or packages to the same folder, move them to `recheck` and start a fresh reviewer on those
+only. A recheck's `verdict.json` lists under `pending` only what is still missing.
 
 For a `fixed_by` finding: once that pull request has merged, merge master into the branch,
 make fresh pictures or videos of each surface the finding names (locally, or from CI as

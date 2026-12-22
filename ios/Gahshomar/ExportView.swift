@@ -38,13 +38,12 @@ struct ExportView: View {
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
                             }
-                            // The whole row is the button: with the plain style only drawn pixels
-                            // take taps, so a tap between the texts (the row's middle on wide
-                            // phones) did nothing.
+                            // Plain buttons otherwise ignore taps in the empty part of a wide row.
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityAddTraits(ids.contains(e.id) ? .isSelected : [])
                         .accessibilityIdentifier("exportEvent-\(e.id)")
                     }
                 }
