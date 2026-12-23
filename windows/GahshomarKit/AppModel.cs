@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Gahshomar.Core;
 
@@ -30,12 +31,26 @@ public sealed record Prefs
         };
     }
 
-    public static Prefs Load(IAppStore store, IEnumerable<string> tags)
+    /// <summary>The saved settings, read one by one: one that can't be read costs only itself.</summary>
+    /// <param name="keepCopy">Keep a copy of what could not be read, before the app saves over it.</param>
+    public static Prefs Load(IAppStore store, IEnumerable<string> tags, bool keepCopy = false)
     {
+        var prefs = Defaults(tags);
         var s = store.Get(AppModel.Keys.Prefs);
-        if (s is null) return Defaults(tags);
-        try { return JsonSerializer.Deserialize<Prefs>(s) ?? Defaults(tags); }
-        catch (JsonException) { return Defaults(tags); }
+        if (s is null) return prefs;
+        JsonObject? saved = null;
+        try { saved = JsonNode.Parse(s) as JsonObject; } catch (JsonException) { }
+        var unreadable = saved is null;
+        foreach (var (name, value) in saved?.ToArray() ?? [])
+        {
+            var with = (JsonObject)JsonSerializer.SerializeToNode(prefs)!;
+            if (!with.ContainsKey(name)) continue;
+            with[name] = value?.DeepClone();
+            try { if (value is not null) prefs = with.Deserialize<Prefs>()!; else unreadable = true; }
+            catch (JsonException) { unreadable = true; }
+        }
+        if (unreadable && keepCopy) store.Set(AppModel.Keys.Prefs + ".unreadable", s);
+        return prefs;
     }
 }
 
@@ -104,7 +119,7 @@ public sealed class AppModel
             Book = EventBook.WithWelcome(Today);
         }
 
-        Prefs = Prefs.Load(store, languages);
+        Prefs = Prefs.Load(store, languages, keepCopy: true);
         Selected = Today;
         Month = GahshomarCore.MonthOf(Prefs.Cal, Today);
         Pins = LoadPins(keepCopy: true) ?? DefaultPins();

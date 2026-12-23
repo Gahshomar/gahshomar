@@ -320,6 +320,44 @@ public class AppModelTests
     }
 
     [Fact]
+    public void UnreadableSettingsAreCopied()
+    {
+        // One bad setting costs only itself.
+        const string mixed = """{"lang":"en","calendar":"persian","occasions":false,"week":"Sunday","afghanNames":true,"later":1}""";
+        var store = new MemoryStore(new() { [AppModel.Keys.Prefs] = mixed });
+        var p = Model(store).Prefs;
+        Assert.Equal((AppLang.En, CalendarKind.Persian, false, true), (p.Lang, p.Cal, p.Occasions, p.AfghanNames));
+        Assert.Equal(mixed, store.Get(AppModel.Keys.Prefs + ".unreadable"));
+        store = new MemoryStore(new() { [AppModel.Keys.Prefs] = "not json" });
+        Model(store);
+        Assert.Equal("not json", store.Get(AppModel.Keys.Prefs + ".unreadable"));
+        // Nothing wrong, nothing copied; a setting this version does not know is not an error.
+        store = new MemoryStore(new() { [AppModel.Keys.Prefs] = """{"lang":"en","later":1}""" });
+        Model(store);
+        Assert.Null(store.Get(AppModel.Keys.Prefs + ".unreadable"));
+    }
+
+    [Fact]
+    public void FileStoreKeepsItsDataWhenTheFileBreaks()
+    {
+        var path = Path.Combine(Directory.CreateTempSubdirectory().FullName, "store.json");
+        var store = new FileStore(path);
+        store.Set("events", "e");
+        // Broken while the app runs, and no copy can be made: nothing is saved over it.
+        File.WriteAllText(path, "{ broken");
+        Directory.CreateDirectory(path + ".unreadable");
+        store.Set("pins", "p");
+        Assert.Equal("{ broken", File.ReadAllText(path));
+        Assert.Equal("p", store.Get("pins"));
+        // A copy can be made again: the next change saves everything the app holds.
+        Directory.Delete(path + ".unreadable");
+        store.Set("prefs", "s");
+        Assert.Equal("{ broken", File.ReadAllText(path + ".unreadable"));
+        var again = new FileStore(path);
+        Assert.Equal(("e", "p", "s"), (again.Get("events"), again.Get("pins"), again.Get("prefs")));
+    }
+
+    [Fact]
     public async Task FileStoreWaitsForAFileHeldAtStart()
     {
         var path = Path.Combine(Directory.CreateTempSubdirectory().FullName, "store.json");
@@ -381,6 +419,11 @@ public class AppModelTests
             mine.Set("pins", "p");
         Assert.Equal("new", mine.Get("events"));
         Assert.Equal("p", mine.Get("pins"));
+        // It is in the file with the next change, beside what another process wrote meanwhile.
+        other.Set("events", "newer");
+        mine.Set("widget", "y");
+        var again = new FileStore(path);
+        Assert.Equal(("newer", "p", "y"), (again.Get("events"), again.Get("pins"), again.Get("widget")));
     }
 
     [Fact]
