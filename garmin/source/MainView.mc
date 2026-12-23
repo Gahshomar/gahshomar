@@ -191,11 +191,14 @@ class MainView extends WatchUi.View {
             var room = right - left - dot * 3;
             if (beside) {
                 room -= Txt.width(dc, Txt.M, rel) + dot * 2;
-            } else {
-                when += (fa ? "، " : " · ") + rel;
             }
             var names = Wrap.lines(dc, size, it[1] as String, room);
-            var dates = Wrap.lines(dc, Txt.S, when, room);
+            var dates = [when] as Array<String>;
+            if (!beside) {
+                // After the date, or under it where the two don't fit on one line.
+                var both = when + (fa ? "، " : " · ") + rel;
+                dates = Txt.width(dc, Txt.S, both) <= room ? [both] as Array<String> : [when, rel] as Array<String>;
+            }
             var textH = names.size() * hN + dates.size() * hS;
             var rh = textH + hS / 2 > rowH ? textH + hS / 2 : rowH;
             if (i > 0 && y + rh > bottom) {
@@ -262,6 +265,12 @@ class MainDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onMenu() as Boolean {
+        Settings.open();
+        return true;
+    }
+
+    //! A long press on the screen, for touch watches without a menu button (vivoactive6).
+    function onHold(e as ClickEvent) as Boolean {
         Settings.open();
         return true;
     }
