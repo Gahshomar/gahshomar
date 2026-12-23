@@ -1,9 +1,9 @@
 # Checks the iPhone app: builds the Rust core for iOS (UniFFI Swift bindings), runs the logic
 # tests of ios/GahshomarKit on the Mac, then the UI tests in the iOS Simulator in Persian and
 # English, light and dark, which also take the screenshots for the visual review (uploaded as the
-# `ios-screenshots-*` artifacts). Three jobs run side by side, each building the app: `ui` (phone
+# `ios-screenshots-*` artifacts). Four jobs run side by side, each building the app: `ui` (phone
 # and iPad UI tests), `layout` (width and text-size sweep that fails on overlapping or clipped
-# controls) and `watch` (Apple Watch app). Simulator only: nothing is signed or uploaded to Apple. See TESTING.md.
+# controls), `small` (the UI tests on an iPhone SE) and `watch` (Apple Watch app). Simulator only: nothing is signed or uploaded to Apple. See TESTING.md.
 name: iOS app
 
 on:
@@ -32,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [ui, layout, watch]
+        suite: [ui, layout, small, watch]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -101,7 +101,7 @@ jobs:
           done
           exit $status
       - name: UI tests on the small iPhone (iPhone SE, 667 pt tall, oldest iOS on the runner)
-        if: matrix.suite == 'layout' && (success() || failure())
+        if: matrix.suite == 'small'
         env:
           TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots/iphone-se
           TEST_RUNNER_STEPS_FILE: ${{ github.workspace }}/ios/videos/iphone-se-ui-tests.steps.jsonl
@@ -173,7 +173,7 @@ jobs:
             cp ios/screenshots/watch/watch-$page-$lang.png ios/website-shots/awatch-$page-$lang.png
           done; done
       - name: Upload website pictures
-        if: matrix.suite != 'layout'
+        if: matrix.suite == 'ui' || matrix.suite == 'watch'
         uses: actions/upload-artifact@v4
         with:
           name: website-shots-${{ matrix.suite }}
