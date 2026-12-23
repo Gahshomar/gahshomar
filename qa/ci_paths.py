@@ -70,7 +70,8 @@ WORKFLOWS = {
 }
 
 # Release workflows start only when their version file changes, not on every change to the app.
-RELEASES = {'ios-release.yml': ['ios/testflight-version.txt']}
+RELEASES = {'ios-release.yml': ['ios/testflight-version.txt'],
+            'mac-release.yml': ['ios/mac-testflight-version.txt']}
 
 WORKSPACES = ['.', 'kde']  # directories holding a Cargo workspace (Cargo.toml + Cargo.lock)
 

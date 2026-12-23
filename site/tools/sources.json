@@ -59,7 +59,7 @@
         "android/app/src/main",
         "android/core/src/main"
       ],
-      "commit": "39dd8bdd3002acb5eb97c5c0478aed4629fa9fac",
+      "commit": "0b22c5cd82f9d4b7b6c63643d539de879b690c16",
       "shots": [
         "and-phone-fa",
         "and-phone-en",
@@ -79,7 +79,7 @@
       "paths": [
         "android/wear/src/main"
       ],
-      "commit": "39dd8bdd3002acb5eb97c5c0478aed4629fa9fac",
+      "commit": "0b22c5cd82f9d4b7b6c63643d539de879b690c16",
       "shots": [
         "wear-fa",
         "wear-en",
@@ -94,7 +94,7 @@
         "garmin/source",
         "garmin/resources"
       ],
-      "commit": "d40bcd9081be549abf60c96d500e20e5fa3b1372",
+      "commit": "0b22c5cd82f9d4b7b6c63643d539de879b690c16",
       "shots": [
         "garmin-fa",
         "garmin-en",
@@ -142,8 +142,8 @@
     "design": {
       "from": "mockups canvas boards, rendered by a Claude session (CI cannot open the canvas); checked by the scheduled sync audit",
       "canvas": {
-        "Android-Foldables.dc.html": "fc5e62e706654d109724036935e7a3f296707ea85e78d6e06bcbc2bd43107ddb",
-        "Linux-GNOME.dc.html": "6f97274ca1002c115a4ecdcb4b95a944611969ce223d00528b730c6a3ab9d36a",
+        "Android-Foldables.dc.html": "572e0aa14ff814b0a88f49f80839d38dff27f89dfa78c861317327a38495ed31",
+        "Linux-GNOME.dc.html": "a88ebc289c246104994f5d5fd373e5f6127b4fa82f24d9bcf5b18103d4c34f6e",
         "Linux-GNOME-Shell.dc.html": "6e1eb70daa8fd5c60e02605991bce7f54cc12fef8a867f14cbc23e6f3cf61095",
         "Linux-Desktops.dc.html": "8d5bfa638ec43dafebd90d2007afa882207c95ca5f170eae2a62798c7490322b"
       },
@@ -168,7 +168,7 @@
         "linux/common",
         "linux/data"
       ],
-      "commit": "39dd8bdd3002acb5eb97c5c0478aed4629fa9fac",
+      "commit": "6ecc1981a258d536aef8d8f9ade9d158eaa93dd5",
       "shots": [
         "linux-desktop-en",
         "linux-phone-fa"
@@ -182,7 +182,7 @@
         "kde/model",
         "kde/data"
       ],
-      "commit": "39dd8bdd3002acb5eb97c5c0478aed4629fa9fac",
+      "commit": "3a52f286c13bacd105092150f04a8ad311d153c2",
       "shots": [
         "kde-fa",
         "kde-en"

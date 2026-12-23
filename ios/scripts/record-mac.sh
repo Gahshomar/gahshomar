@@ -13,11 +13,27 @@ case "$1" in
     # The first screen device ("Capture screen 0"), 10 frames a second, no audio.
     screen=$(ffmpeg -f avfoundation -list_devices true -i "" 2>&1 | sed -n 's/.*\[\([0-9]*\)\] Capture screen 0.*/\1/p' | head -1)
     if [ -z "$screen" ]; then echo "::warning::no screen to record"; exit 0; fi
-    ffmpeg -hide_banner -loglevel error -f avfoundation -capture_cursor 1 -framerate 10 -i "$screen:none" \
+    prog="${RUNNER_TEMP:-/tmp}/record-mac.progress"; rm -f "$prog"
+    ffmpeg -hide_banner -loglevel error -progress "$prog" -f avfoundation -capture_cursor 1 -framerate 10 -i "$screen:none" \
       -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -c:v libx264 -preset veryfast -pix_fmt yuv420p -crf 23 -y "$2" \
       < /dev/null > "${RUNNER_TEMP:-/tmp}/record-mac.log" 2>&1 &
     echo $! > "$pidfile"
-    python3 -c 'import time; print(time.time())' > "$2.start"   # for mac-captions.py
+    # When the video's first frame was on screen, for the captions (mac-captions.py): ffmpeg's
+    # progress reports how much video it has; the start is now minus that.
+    python3 - "$prog" > "$2.start" <<'PY'
+import re, sys, time
+for _ in range(100):
+    try:
+        us = [int(x) for x in re.findall(r'out_time_us=(\d+)', open(sys.argv[1]).read())]
+    except OSError:
+        us = []
+    if us and us[-1] > 0:
+        print(time.time() - us[-1] / 1e6)
+        break
+    time.sleep(0.1)
+else:
+    print(time.time())
+PY
     sleep 3
     if ! kill -0 "$(cat "$pidfile")" 2> /dev/null; then
       echo "::warning::screen recording did not start: $(cat "${RUNNER_TEMP:-/tmp}/record-mac.log")"
