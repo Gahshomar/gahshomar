@@ -347,11 +347,23 @@ impl MonthGrid {
             b.set_widget_name("whole-month");
             b.update_property(&[gtk::accessible::Property::Label(text)]);
             let w = self.ui.clone();
+            let root = self.root.downgrade();
             b.connect_clicked(move |_| {
                 with_ui(&w, |ui| {
                     ui.whole_month.set(one_week);
                     ui.refresh();
-                })
+                });
+                // The refresh made a new button: focus it, which also scrolls it into view.
+                let Some(root) = root.upgrade() else { return };
+                gtk::glib::idle_add_local_once(move || {
+                    let mut c = root.first_child();
+                    while let Some(w) = c {
+                        if w.widget_name() == "whole-month" {
+                            w.grab_focus();
+                        }
+                        c = w.next_sibling();
+                    }
+                });
             });
             self.root.attach(&b, 0, 8, 7, 1);
         }

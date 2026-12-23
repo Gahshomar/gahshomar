@@ -10,6 +10,7 @@ mod app;
 mod dialogs;
 mod grid;
 mod pins;
+mod room;
 mod side;
 mod testing;
 mod tour;

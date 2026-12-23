@@ -344,9 +344,16 @@ fn check_layout(ui: &Ui, run: &Run, at: &str) {
                 run.fail(format!("{at}: scrolls sideways ({:.0} > {:.0})", a.upper(), a.page_size()));
             }
         }
-        // No text cut short, except event titles in the pinned table.
+        // The pinned list has room for all its rows.
+        if w.widget_name() == "pins-room" {
+            let need = w.first_child().map_or(0, |c| c.measure(gtk::Orientation::Vertical, w.width()).0);
+            if need > w.height() {
+                run.fail(format!("{at}: the pinned rows need {need} px and get {}", w.height()));
+            }
+        }
+        // No text cut short.
         if let Some(l) = w.downcast_ref::<gtk::Label>() {
-            if l.layout().is_ellipsized() && !l.has_css_class("gs-may-cut") {
+            if l.layout().is_ellipsized() {
                 run.fail(format!("{at}: text cut short: '{}'", l.text()));
             }
         }
@@ -480,6 +487,15 @@ async fn sweep(ui: &Rc<Ui>, run: &Run) {
                             wait(300).await;
                             let days = all(&win(ui)).iter().filter(|w| w.has_css_class("gs-day") && showing(w)).count();
                             run.check(days >= 28, || format!("{at}: only {days} days after Show the whole month"));
+                            let whole = fold().and_then(|b| {
+                                let (r, page) =
+                                    (rect(b.upcast_ref(), &win(ui))?, b.ancestor(gtk::ScrolledWindow::static_type())?);
+                                let p = rect(&page, &win(ui))?;
+                                Some(r.y() >= p.y() - 1.0 && r.y() + r.height() <= p.y() + p.height() + 1.0)
+                            });
+                            run.check(whole == Some(true), || {
+                                format!("{at}: the button that folds the month is hidden")
+                            });
                             check_layout(ui, run, &format!("{at}-pinned-month"));
                             shot(ui, run, &format!("sweep-{at}-pinned-month"));
                             if let Some(b) = fold() {
@@ -505,6 +521,60 @@ async fn sweep(ui: &Rc<Ui>, run: &Run) {
             shot(ui, run, &format!("sweep-{at}"));
         }
     }
+    set_dark(false);
+    long_names(ui, run).await;
+}
+
+/// Two long event names on one pinned day: they wrap at every size.
+async fn long_names(ui: &Rc<Ui>, run: &Run) {
+    const NAMES: [&str; 2] =
+        ["Grandmother and Grandfather's wedding anniversary", "سالگرد ازدواج پدربزرگ و مادربزرگ مهربان"];
+    let day = {
+        let st = ui.st.borrow();
+        let Some(mut e) = st.book.events().iter().find(|e| e.id == "sara").cloned() else {
+            return run.fail("the test data has no event 'sara'".into());
+        };
+        let (today, day) = (st.today, st.today.add_days(4));
+        drop(st);
+        ui.act(|st| {
+            for name in NAMES {
+                e.title = name.into();
+                run.check(st.book.upsert(e.clone(), today).is_ok(), || format!("'{name}' was not saved"));
+                e.id = "long".into();
+            }
+            st.pins.insert(0, day);
+        });
+        day
+    };
+    for (lang, ln) in [(Lang::Fa, "fa"), (Lang::En, "en")] {
+        ui.set_lang(lang);
+        for (scale, sn) in [(1.0, "1x"), (1.25, "large")] {
+            set_text_scale(scale);
+            for (name, w, h) in SIZES {
+                resize(ui, *w, *h).await;
+                let at = format!("{name}-{ln}-{sn}-long");
+                let stack = if ui.mode.get() == Mode::Narrow {
+                    ui.parts.borrow().as_ref().and_then(|p| p.stack.clone())
+                } else {
+                    None
+                };
+                if let Some(s) = &stack {
+                    s.set_visible_child_name("pinned");
+                    wait(300).await;
+                }
+                check_layout(ui, run, &at);
+                let row =
+                    find(&win(ui), |w| w.is::<gtk::ListBoxRow>() && w.widget_name() == day.to_iso() && showing(w));
+                let tx = row.map(|r| texts(&r)).unwrap_or_default();
+                run.check(NAMES.iter().all(|n| tx.contains(n)), || format!("{at}: the pinned day lacks a name: {tx}"));
+                shot(ui, run, &format!("sweep-{at}"));
+                if let Some(s) = &stack {
+                    s.set_visible_child_name("calendar");
+                }
+            }
+        }
+    }
+    set_text_scale(1.0);
 }
 
 // ---- the flows ----
