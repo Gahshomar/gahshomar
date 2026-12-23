@@ -5,6 +5,9 @@
 //! - settings: `$XDG_CONFIG_HOME/gahshomar/prefs.json` (default `~/.config`).
 //!
 //! `GAHSHOMAR_HOME` puts both in one folder instead (tests, screenshots).
+//!
+//! On macOS and Windows the command line reads what the Mac or Windows app
+//! saved instead ([`crate::native`]), and never writes it.
 //! Writes go to a temporary file that is then renamed over the old one, so a
 //! reader never sees half a file. A file that cannot be read is never written
 //! over: it is copied aside first (`events.json.unreadable-<time>`).
@@ -15,6 +18,7 @@ use std::path::{Path, PathBuf};
 
 use gahshomar_core::{Day, EventBook};
 
+use crate::native;
 use crate::prefs::Prefs;
 
 /// The two files and what was read from them.
@@ -22,6 +26,8 @@ use crate::prefs::Prefs;
 pub struct Store {
     pub events_path: PathBuf,
     pub prefs_path: PathBuf,
+    /// Read the Mac or Windows app's saved values instead of the two files.
+    pub native: bool,
 }
 
 fn xdg(var: &str, fallback: &str) -> PathBuf {
@@ -57,12 +63,13 @@ impl Store {
         Store {
             events_path: xdg("XDG_DATA_HOME", ".local/share").join("gahshomar/events.json"),
             prefs_path: xdg("XDG_CONFIG_HOME", ".config").join("gahshomar/prefs.json"),
+            native: cfg!(any(target_os = "macos", windows)),
         }
     }
 
     /// Both files in one folder.
     pub fn in_dir(dir: &Path) -> Self {
-        Store { events_path: dir.join("events.json"), prefs_path: dir.join("prefs.json") }
+        Store { events_path: dir.join("events.json"), prefs_path: dir.join("prefs.json"), native: false }
     }
 
     /// The folders to watch for changes made by another program.
@@ -75,6 +82,12 @@ impl Store {
 
     /// Settings as stored, or a first start's defaults.
     pub fn load_prefs(&self) -> (Prefs, bool) {
+        if self.native {
+            return match native::read_installed_app().and_then(|s| s.prefs).and_then(|j| native::prefs_from_app(&j)) {
+                Some(p) => (p, false),
+                None => (Prefs::from_env(), true),
+            };
+        }
         match fs::read_to_string(&self.prefs_path).ok().and_then(|s| Prefs::from_json(&s)) {
             Some(p) => (p, false),
             None => (Prefs::from_env(), true),
@@ -91,6 +104,13 @@ impl Store {
     /// `for_app`: the caller will save the book, so an unreadable file is copied
     /// aside first and never lost.
     fn read_book(&self, today: Day, welcome: bool, for_app: bool) -> EventBook {
+        if self.native {
+            return match native::read_installed_app().and_then(|s| s.events) {
+                Some(j) => EventBook::from_json(&j).unwrap_or_default(),
+                None if welcome => EventBook::with_welcome(today),
+                None => EventBook::new(),
+            };
+        }
         match fs::read_to_string(&self.events_path) {
             Ok(s) => match EventBook::from_json(&s) {
                 Ok(b) => b,
@@ -116,11 +136,13 @@ impl Store {
     }
 
     pub fn save_book(&self, book: &EventBook) -> std::io::Result<()> {
+        self.writable()?;
         write_atomic(&self.events_path, book.to_backup_json().as_bytes())
     }
 
     /// Saves the settings, keeping keys this app does not know (the KDE app shares the file).
     pub fn save_prefs(&self, prefs: &Prefs) -> std::io::Result<()> {
+        self.writable()?;
         let mut obj = fs::read_to_string(&self.prefs_path)
             .ok()
             .and_then(|s| serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(&s).ok())
@@ -130,6 +152,16 @@ impl Store {
         }
         let text = serde_json::to_string_pretty(&obj).unwrap_or_default();
         write_atomic(&self.prefs_path, text.as_bytes())
+    }
+}
+
+impl Store {
+    /// Only the Mac and Windows apps write their own saved values.
+    fn writable(&self) -> std::io::Result<()> {
+        if self.native {
+            return Err(std::io::Error::new(std::io::ErrorKind::Unsupported, "the app's own data is read only here"));
+        }
+        Ok(())
     }
 }
 

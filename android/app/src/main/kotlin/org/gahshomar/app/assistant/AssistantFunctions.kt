@@ -77,10 +77,14 @@ class Assistant(private val store: Store, private val clock: () -> String = { to
         return store.book.comingUp(t, p.occasions).take(if (limit <= 0) 5 else limit.coerceAtMost(50)).map { toUpcoming(it) }
     }
 
+    /** Every yearly event happens once within this many days. */
+    private val YEAR_DAYS = 366
+
     fun next(name: String): Upcoming {
         val q = name.trim().lowercase()
         if (q.isEmpty()) throw AppFunctionInvalidArgumentException("Say which event or occasion.")
-        val items = store.book.comingUp(clock(), true)
+        // The next one, however far: a whole year, not just what Coming up shows.
+        val items = store.book.comingUp(clock(), true, YEAR_DAYS)
         val hit = items.firstOrNull { title(it).lowercase() == q }
             ?: items.firstOrNull { q in title(it).lowercase() }
             ?: items.firstOrNull { it.kind == ItemKind.EVENT && store.book.get(it.id)?.titleEn?.lowercase()?.contains(q) == true }
@@ -107,7 +111,7 @@ class Assistant(private val store: Store, private val clock: () -> String = { to
         return byId(e.id)
     }
 
-    private fun byId(id: String) = toUpcoming(store.book.comingUp(clock(), true).first { it.kind == ItemKind.EVENT && it.id == id })
+    private fun byId(id: String) = toUpcoming(store.book.comingUp(clock(), true, YEAR_DAYS).first { it.kind == ItemKind.EVENT && it.id == id })
 
     private fun title(it: org.gahshomar.core.Item) = fmt.itemTitle(it, store.book)
     private fun toUpcoming(it: org.gahshomar.core.Item) = Upcoming(title(it), it.kind == ItemKind.EVENT, day(it.date))

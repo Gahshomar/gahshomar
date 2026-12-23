@@ -150,7 +150,7 @@ pub fn tooltip(ctx: &Ctx, book: &EventBook, today: Day, pango: bool) -> String {
         out.push_str("\n\n");
         out.push_str(&grid);
     }
-    let coming = coming_lines(ctx, book, today, 31);
+    let coming = coming_lines(ctx, book, today, gahshomar_core::events::COMING_UP_DAYS);
     if !coming.is_empty() {
         out.push_str("\n\n");
         out.push_str(&esc(strings(ctx.lang).coming));

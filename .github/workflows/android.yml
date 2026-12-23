@@ -3,19 +3,24 @@
 # emulator smoke test, and on master (or an android-v* tag) publishes the APKs as a GitHub pre-release.
 # Store flavours of the phone app: play (Google Play, GitHub; watch sync) and foss (F-Droid, only
 # free software). An android-v* tag also uploads to Google Play's closed test (job play).
+# The slowest checks (all six tablet videos, reproducible build) run on tags and weekly; a push
+# films the tablet once in portrait and once in landscape.
 name: Android
 
 on:
   push:
     branches: [master]
     tags: ['android-v*']
-    paths: ['android/**', 'core/**', 'ffi/**', 'garmin/source/Store.mc', 'garmin/manifest.xml', 'Cargo.toml', 'Cargo.lock', 'qa/ci_paths.py', 'qa/caption_video.py', 'qa/media.py', '.github/workflows/android.yml']
+    paths: ['android/**', 'core/**', 'ffi/**', 'garmin/source/Store.mc', 'garmin/manifest.xml', 'Cargo.toml', 'Cargo.lock', 'qa/caption_video.py', 'qa/media.py', '.github/workflows/android.yml']
+  schedule:
+    - cron: '17 2 * * 1'
 
 permissions:
   contents: read
 
 concurrency:
-  group: android-${{ github.ref }}
+  # The weekly run waits in its own line, so it and a push never replace each other.
+  group: android-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: false
 
 env:
@@ -266,23 +271,12 @@ jobs:
 
   # Videos of the main flows (UI tests at a watchable pace, screen recorded) for the visual
   # review: phone, tablet portrait and landscape, widgets and Quick Settings tile, the watch.
-  videos:
+  # The APKs are built once for all of them.
+  flow-apks:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { kind: phone, variant: PlayDebug, api: 36, image: "37.0", target: google_apis, profile: pixel_7, module: app }
-          - { kind: tablet, variant: PlayDebug, api: 36, image: "37.0", target: google_apis, profile: pixel_7, module: app }
-          - { kind: widgets, variant: PlayDebug, api: 36, image: "37.0", target: google_apis, profile: pixel_7, module: app }
-          - { kind: wear, variant: Debug, api: 34, image: "34", target: android-wear, profile: wearos_large_round, module: wear }
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
       - uses: dtolnay/rust-toolchain@stable
@@ -298,25 +292,53 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           cache-read-only: true
+      - name: Build debug and test APKs
+        working-directory: android
+        run: ./gradlew --console=plain -PrustAbis=x86_64 :app:assemblePlayDebug :app:assemblePlayDebugAndroidTest :wear:assembleDebug :wear:assembleDebugAndroidTest
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flow-apks
+          retention-days: 3
+          path: |
+            android/app/build/outputs/apk/play/debug/
+            android/app/build/outputs/apk/androidTest/play/debug/
+            android/wear/build/outputs/apk/debug/
+            android/wear/build/outputs/apk/androidTest/debug/
+
+  videos:
+    needs: flow-apks
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [phone, tablet, widgets, wear]
+        include:
+          - { kind: wear, api: 34, image: '34', target: android-wear, profile: wearos_large_round }
+    steps:
+      - uses: actions/checkout@v4
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: actions/download-artifact@v4
+        with: { name: flow-apks, path: android }
       - name: Video tools (ffmpeg; caption band and its check, qa/caption_video.py and qa/media.py)
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg fonts-vazirmatn tesseract-ocr tesseract-ocr-fas > /dev/null
           pip install --quiet pillow numpy
-      - name: Build debug and test APKs
-        working-directory: android
-        run: ./gradlew --console=plain -PrustAbis=x86_64 :${{ matrix.module }}:assemble${{ matrix.variant }} :${{ matrix.module }}:assemble${{ matrix.variant }}AndroidTest
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: ${{ matrix.api }}
-          system-image-api-level: ${{ matrix.image }}
+          api-level: ${{ matrix.api || 36 }}
+          system-image-api-level: ${{ matrix.image || '37.0' }}
           arch: x86_64
-          target: ${{ matrix.target }}
-          profile: ${{ matrix.profile }}
+          target: ${{ matrix.target || 'google_apis' }}
+          profile: ${{ matrix.profile || 'pixel_7' }}
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           working-directory: android
-          script: bash scripts/record-flows.sh ${{ matrix.kind }} ../videos
+          script: bash scripts/record-flows.sh ${{ matrix.kind }} ../videos ${{ github.event_name == 'push' && github.ref_type == 'branch' && 'short' || '' }}
       - name: Every video has a readable caption band in its language (rule videos-captioned)
         run: python3 qa/media.py videos videos
       - uses: actions/upload-artifact@v4
@@ -361,6 +383,7 @@ jobs:
   # byte for byte (AllowedAPKSigningKeys in android/fdroid/). Build the F-Droid flavour twice, in
   # two folders and without Gradle's build cache, and compare.
   reproducible:
+    if: github.event_name == 'schedule' || startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:

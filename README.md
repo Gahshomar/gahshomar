@@ -1,4 +1,4 @@
-# Gahshomar (گاه‌شمار)
+# Gahshomar Persian Calendar (گاه‌شمار، تقویم شمسی)
 
 Persian (شمسی) and Gregorian dates on every screen you use: flip any month between the two
 calendars in one tap, pin dates to compare them, and keep yearly events (birthdays,

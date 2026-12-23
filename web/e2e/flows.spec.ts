@@ -4,7 +4,7 @@
 // saved as videos/<size>-<lang>.webm. Screenshots catch
 // how things look; these catch how they move (popovers, the tour, dragging, the Pinned tab).
 import { devices, expect, test, type Page } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 
 const TODAY = new Date('2026-12-18T10:00:00');
 const PAUSE = 700;
@@ -38,7 +38,12 @@ async function overlay(page: Page) {
   });
 }
 
+// Each caption with its time from the page's start, saved beside the video as <video>.steps.json
+// for qa/caption_video.py (the caption band below the picture).
+const steps = new WeakMap<Page, { start: number; list: { t: number; text: string }[] }>();
 async function say(page: Page, text: string) {
+  const s = steps.get(page);
+  if (s) s.list.push({ t: (Date.now() - s.start) / 1000, text });
   await page.evaluate((t) => { const c = document.getElementById('rec-cap')!; c.textContent = t; c.hidden = false; }, text);
   await page.waitForTimeout(PAUSE);
 }
@@ -49,6 +54,7 @@ const tap = async (page: Page, sel: string | ReturnType<Page['locator']>) => {
 };
 
 async function walkthrough(page: Page, lang: Lang, kind: 'phone' | 'tablet' | 'desktop') {
+  steps.set(page, { start: Date.now(), list: [] });
   const w = WORDS[lang];
   const phone = kind === 'phone';
   // the clock starts at 18 December 2026 and runs, so animations play as they do for people
@@ -62,7 +68,7 @@ async function walkthrough(page: Page, lang: Lang, kind: 'phone' | 'tablet' | 'd
   const pop = page.locator('.driver-popover');
   await expect(pop).toBeVisible();
   for (let i = 1; await pop.isVisible(); i++) {
-    await say(page, `${w.tour} ${i}`);
+    await say(page, `${w.tour} ${lang === 'fa' ? String(i).replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[+d]) : i}`);
     await page.waitForTimeout(PAUSE);
     await pop.locator('.driver-popover-next-btn').click();
     await page.waitForTimeout(400);
@@ -180,7 +186,8 @@ async function walkthrough(page: Page, lang: Lang, kind: 'phone' | 'tablet' | 'd
   await tap(page, '#newBtn');
   await page.locator('#eT').pressSequentially(w.title, { delay: 80 });
   await tap(page, '#eM');
-  await tap(page, page.locator('dialog[open] .dpop [role=option]').nth(11));
+  // Dey: within Coming up's 60 days, so the new event shows in the list.
+  await tap(page, page.locator('dialog[open] .dpop [role=option]').nth(9));
   await page.waitForTimeout(PAUSE);
   await tap(page, page.locator('dialog[open] .pill.sugg'));
   await expect(page.locator('dialog[open]')).toHaveCount(0);
@@ -309,6 +316,7 @@ async function walkthrough(page: Page, lang: Lang, kind: 'phone' | 'tablet' | 'd
   await expect(page.locator('.driver-popover')).toHaveCount(0);
   await page.close();
   await page.video()!.saveAs(`videos/${kind}-${lang}.webm`);
+  writeFileSync(`videos/${kind}-${lang}.steps.json`, JSON.stringify(steps.get(page)!.list, null, 1));
 }
 
 // Each video gets its own browser context, so its size is the screen's size (not the default 800 px).

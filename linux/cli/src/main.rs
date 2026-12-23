@@ -1,12 +1,21 @@
 //! `gahshomar`: today's Persian date, the month and what is coming up in a
 //! terminal; the date for panels and bars; the D-Bus service behind the GNOME
 //! Shell extension and the Plasma applet; and the launcher of the app.
+//!
+//! The same command runs on macOS and Windows, where it reads the events saved
+//! in the Mac or Windows app. The service and the tray icon are Linux only.
 
+#[cfg(target_os = "linux")]
 mod service;
+#[cfg(target_os = "linux")]
 mod tray;
+mod visual;
 
 use std::io::IsTerminal;
+#[cfg(not(windows))]
 use std::process::Command;
+#[cfg(target_os = "linux")]
+use std::process::Stdio;
 
 use clap::{Parser, Subcommand, ValueEnum};
 use gahshomar_core::ics::{export_ics, IcsOptions, DEFAULT_EXPORT_YEARS};
@@ -14,6 +23,32 @@ use gahshomar_core::{CalendarKind, Day, Lang, Month};
 use gahshomar_linux::panel::{coming_lines, month_text, render, PanelFormat, PanelStyle};
 use gahshomar_linux::view::{today_view, Ctx};
 use gahshomar_linux::{clock, Store};
+
+/// Set on a Windows console showing Persian: lines go out in display order (visual.rs).
+static VISUAL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+// Every line this file prints goes through `emit`.
+macro_rules! println {
+    ($($t:tt)*) => {
+        emit(&format!($($t)*))
+    };
+}
+
+fn emit(text: &str) {
+    use std::io::Write;
+    let mut out = std::io::stdout().lock();
+    if VISUAL.load(std::sync::atomic::Ordering::Relaxed) {
+        for l in text.lines() {
+            let _ = writeln!(out, "{}", visual::line(l));
+        }
+        if text.is_empty() {
+            let _ = writeln!(out);
+        }
+    } else {
+        let _ = writeln!(out, "{text}");
+    }
+    let _ = out.flush();
+}
 
 #[derive(Parser)]
 #[command(name = "gahshomar", version, about = "Persian (شمسی) and Gregorian dates in the terminal and in panels", long_about = None)]
@@ -42,10 +77,13 @@ enum FormatArg {
     /// The date alone (Polybar, swaybar, i3status, LXQt Custom Command)
     Text,
     /// Waybar custom module JSON with a tooltip
+    #[cfg(target_os = "linux")]
     Waybar,
     /// Xfce Generic Monitor (genmon)
+    #[cfg(target_os = "linux")]
     Genmon,
     /// i3blocks
+    #[cfg(target_os = "linux")]
     I3blocks,
     /// Today as JSON, for scripts
     Json,
@@ -65,7 +103,7 @@ enum Cmd {
     },
     /// Your yearly events and the cultural occasions coming up
     Upcoming {
-        #[arg(long, default_value_t = 60)]
+        #[arg(long, default_value_t = gahshomar_core::events::COMING_UP_DAYS)]
         days: u32,
     },
     /// A date in the other calendar: YYYY-MM-DD (years before 1700 are read as Persian)
@@ -96,7 +134,7 @@ enum Cmd {
         #[arg(short, long)]
         output: Option<std::path::PathBuf>,
     },
-    /// Open the app (on a day, YYYY-MM-DD): the Plasma app on KDE, the GTK app elsewhere
+    /// Open the app (on a day, YYYY-MM-DD). On Linux: the Plasma app on KDE, the GTK app elsewhere
     Open {
         date: Option<String>,
         /// Open the new yearly event dialog
@@ -113,8 +151,10 @@ enum Cmd {
         events: Option<std::path::PathBuf>,
     },
     /// Run the D-Bus service (started on demand by D-Bus; not for direct use)
+    #[cfg(target_os = "linux")]
     Service,
     /// Show today's date in the system tray (KDE, Waybar, Xfce, LXQt, Cinnamon...)
+    #[cfg(target_os = "linux")]
     Tray,
 }
 
@@ -136,14 +176,33 @@ fn main() {
     let cli = Cli::parse();
     let lang = lang_of(cli.lang);
     let code = match cli.cmd.unwrap_or(Cmd::Today) {
+        #[cfg(target_os = "linux")]
         Cmd::Service => service::run(),
+        #[cfg(target_os = "linux")]
         Cmd::Tray => tray::run(),
         Cmd::Mcp { events } => {
-            // the app's own events file and month-name setting, from the same paths as the app
+            // the app's own events and month-name setting, from the same places as the app
             let store = Store::new();
             let (prefs, _) = store.load_prefs();
-            let events = events.or_else(|| store.events_path.is_file().then(|| store.events_path.clone()));
-            match gahshomar_mcp::serve_stdio(events, prefs.month_names) {
+            let served = match events {
+                Some(file) => gahshomar_mcp::serve_stdio(Some(file), prefs.month_names),
+                // macOS and Windows: what the Mac or Windows app saved, read on every call.
+                None if store.native => gahshomar_mcp::serve_stdio_with(
+                    Some(gahshomar_mcp::Events::Load(std::sync::Arc::new(move || {
+                        // An error, not an empty list: the assistant must not say there are no events.
+                        match gahshomar_linux::native::problem() {
+                            Some(why) => Err(why),
+                            None => Ok(store.load_book(clock::today(), false)),
+                        }
+                    }))),
+                    prefs.month_names,
+                ),
+                None => {
+                    let file = store.events_path.is_file().then(|| store.events_path.clone());
+                    gahshomar_mcp::serve_stdio(file, prefs.month_names)
+                }
+            };
+            match served {
                 Ok(()) => 0,
                 Err(e) => {
                     eprintln!("gahshomar mcp: {e}");
@@ -160,6 +219,11 @@ fn main() {
             let today = clock::today();
             let (prefs, _) = store.load_prefs();
             let book = store.load_book(today, false);
+            if store.native {
+                if let Some(why) = gahshomar_linux::native::problem() {
+                    eprintln!("gahshomar: {why}");
+                }
+            }
             let ctx = Ctx::new(&prefs).with_lang(lang);
             run(cmd, &ctx, lang, &book, today, &store)
         }
@@ -169,7 +233,15 @@ fn main() {
 
 /// `lang`: the language asked for with --lang, if any.
 fn run(cmd: Cmd, ctx: &Ctx, lang: Option<Lang>, book: &gahshomar_core::EventBook, today: Day, store: &Store) -> i32 {
-    let tty = std::io::stdout().is_terminal();
+    let tty = std::io::stdout().is_terminal() && console_colours();
+    // The Windows console and Windows Terminal have no bidi: lines with Persian in them (the
+    // Persian output, or Persian event titles in English output) are shaped and reordered
+    // here. Persian output goes without styles (their escape codes would be reordered with the
+    // text); English lines read left to right, so theirs stay in place.
+    // GAHSHOMAR_BIDI_TERMINAL=1 leaves it to a terminal that does bidi itself.
+    let visual = cfg!(windows) && tty && std::env::var("GAHSHOMAR_BIDI_TERMINAL").as_deref() != Ok("1");
+    VISUAL.store(visual, std::sync::atomic::Ordering::Relaxed);
+    let tty = tty && !(visual && ctx.lang == Lang::Fa);
     let bold = |s: &str| if tty { format!("\x1b[1m{s}\x1b[0m") } else { s.to_string() };
     match cmd {
         Cmd::Today => {
@@ -198,8 +270,37 @@ fn run(cmd: Cmd, ctx: &Ctx, lang: Option<Lang>, book: &gahshomar_core::EventBook
             }
         }
         Cmd::Upcoming { days } => {
-            for (item, _) in coming_lines(ctx, book, today, days) {
-                println!("{:<14} {:<12} {}", bold(&item.in_text), item.date, item.title);
+            let items: Vec<_> = coming_lines(ctx, book, today, days).into_iter().map(|(i, _)| i).collect();
+            let width = |f: fn(&gahshomar_linux::view::ItemView) -> &str| {
+                items.iter().map(|i| f(i).chars().count()).max().unwrap_or(0)
+            };
+            let (w_in, w_date, w_title) = (width(|i| &i.in_text), width(|i| &i.date), width(|i| &i.title));
+            let pad = |s: &str, w: usize| " ".repeat(w.saturating_sub(s.chars().count()));
+            for i in &items {
+                if ctx.lang == Lang::Fa {
+                    // Terminals lay each line out left to right (as for the month): the columns
+                    // go right to left, each field in a right-to-left isolate so "۳ روز دیگر"
+                    // keeps its number first.
+                    let rl = |s: &str| format!("\u{2067}{s}\u{2069}");
+                    println!(
+                        "{}{}  {}{}  {}{}",
+                        pad(&i.title, w_title),
+                        rl(&i.title),
+                        pad(&i.date, w_date),
+                        rl(&i.date),
+                        pad(&i.in_text, w_in),
+                        bold(&rl(&i.in_text))
+                    );
+                } else {
+                    println!(
+                        "{}{}  {}{}  {}",
+                        bold(&i.in_text),
+                        pad(&i.in_text, w_in),
+                        i.date,
+                        pad(&i.date, w_date),
+                        i.title
+                    );
+                }
             }
             0
         }
@@ -225,8 +326,11 @@ fn run(cmd: Cmd, ctx: &Ctx, lang: Option<Lang>, book: &gahshomar_core::EventBook
             };
             let format = match format {
                 FormatArg::Text => PanelFormat::Text,
+                #[cfg(target_os = "linux")]
                 FormatArg::Waybar => PanelFormat::Waybar,
+                #[cfg(target_os = "linux")]
                 FormatArg::Genmon => PanelFormat::Genmon,
+                #[cfg(target_os = "linux")]
                 FormatArg::I3blocks => PanelFormat::I3blocks,
                 FormatArg::Json => PanelFormat::Json,
             };
@@ -278,8 +382,30 @@ fn run(cmd: Cmd, ctx: &Ctx, lang: Option<Lang>, book: &gahshomar_core::EventBook
                 }
             }
         }
-        Cmd::Open { .. } | Cmd::Service | Cmd::Tray | Cmd::Mcp { .. } => unreachable!(),
+        #[cfg(target_os = "linux")]
+        Cmd::Service | Cmd::Tray => unreachable!(),
+        Cmd::Open { .. } | Cmd::Mcp { .. } => unreachable!(),
     }
+}
+
+/// Whether bold and reverse (ANSI escapes) show in this terminal. On Windows the
+/// console must be asked to read them; where it cannot, the text goes plain.
+#[cfg(windows)]
+fn console_colours() -> bool {
+    use windows_sys::Win32::System::Console::{
+        GetConsoleMode, GetStdHandle, SetConsoleMode, ENABLE_VIRTUAL_TERMINAL_PROCESSING, STD_OUTPUT_HANDLE,
+    };
+    // SAFETY: plain calls on this process's own console handle.
+    unsafe {
+        let h = GetStdHandle(STD_OUTPUT_HANDLE);
+        let mut mode = 0;
+        GetConsoleMode(h, &mut mode) != 0 && SetConsoleMode(h, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0
+    }
+}
+
+#[cfg(not(windows))]
+fn console_colours() -> bool {
+    true
 }
 
 /// YYYY-MM-DD in Persian or Gregorian digits; years before 1700 are Persian unless `from` says.
@@ -292,6 +418,7 @@ fn parse_date(s: &str, from: Option<CalendarKind>) -> Option<Day> {
     Day::from_ymd(cal, y, m, d).ok()
 }
 
+#[cfg(target_os = "linux")]
 /// Which app `open` starts: the Plasma (Qt) app on KDE, the GTK app elsewhere.
 /// `GAHSHOMAR_UI=qt` or `gtk` decides instead.
 fn ui_binary() -> &'static str {
@@ -305,6 +432,7 @@ fn ui_binary() -> &'static str {
     }
 }
 
+#[cfg(target_os = "linux")]
 fn open(date: Option<&str>, flags: &[&str]) -> i32 {
     let bin = ui_binary();
     // Look next to this program first (Flatpak, AUR, a build folder), then on PATH.
@@ -317,12 +445,91 @@ fn open(date: Option<&str>, flags: &[&str]) -> i32 {
             c.arg(d);
         }
         c.args(flags);
+        // The app outlives this command: it must not hold a pipe the caller reads to its end.
+        // Its start-up errors still show in a terminal.
+        c.stdin(Stdio::null()).stdout(Stdio::null());
+        if !std::io::stderr().is_terminal() {
+            c.stderr(Stdio::null());
+        }
         match c.spawn() {
             Ok(_) => return 0,
             Err(_) => tried.push(cand),
         }
     }
     eprintln!("gahshomar: could not start the app (tried {tried:?})");
+    1
+}
+
+/// The Mac app, by its bundle id (it opens on today; a day or a page is not passed on).
+#[cfg(target_os = "macos")]
+fn open(date: Option<&str>, flags: &[&str]) -> i32 {
+    if date.is_some() || !flags.is_empty() {
+        eprintln!("gahshomar: the Mac app opens on today");
+    }
+    match Command::new("open").args(["-b", gahshomar_linux::native::MAC_BUNDLE]).status() {
+        Ok(s) if s.success() => 0,
+        _ => {
+            eprintln!("gahshomar: could not start the Gahshomar app; is it installed?");
+            1
+        }
+    }
+}
+
+/// The Windows app, started by Windows as itself (`<package family>!App`, as from Start) with
+/// the day or page to open. Started any other way it would run as this command's entry of
+/// the package and hold this command's console and pipes.
+#[cfg(windows)]
+fn open(date: Option<&str>, flags: &[&str]) -> i32 {
+    let mut args = Vec::new();
+    if let Some(d) = date {
+        match parse_date(d, None) {
+            Some(d) => args.push(format!("--select={}", d.to_iso())),
+            None => {
+                eprintln!("gahshomar: not a date: {d} (use YYYY-MM-DD)");
+                return 2;
+            }
+        }
+    }
+    for f in flags {
+        args.push(
+            match *f {
+                "--new" => "--new-event",
+                "--settings" => "--page=settings",
+                other => other,
+            }
+            .to_string(),
+        );
+    }
+    let aumid = format!("{}!App", gahshomar_linux::native::windows_family());
+    match activate(&aumid, &args.join(" ")) {
+        Ok(()) => 0,
+        Err(e) => {
+            eprintln!("gahshomar: could not start the Gahshomar app ({e}); is it installed?");
+            1
+        }
+    }
+}
+
+#[cfg(windows)]
+fn activate(aumid: &str, args: &str) -> windows::core::Result<()> {
+    use windows::core::HSTRING;
+    use windows::Win32::System::Com::{
+        CoCreateInstance, CoInitializeEx, CLSCTX_LOCAL_SERVER, COINIT_APARTMENTTHREADED,
+    };
+    use windows::Win32::UI::Shell::{ApplicationActivationManager, IApplicationActivationManager, AO_NONE};
+    // SAFETY: COM is set up on this thread before the activation manager is used.
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let manager: IApplicationActivationManager =
+            CoCreateInstance(&ApplicationActivationManager, None, CLSCTX_LOCAL_SERVER)?;
+        manager.ActivateApplication(&HSTRING::from(aumid), &HSTRING::from(args), AO_NONE)?;
+    }
+    Ok(())
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
+fn open(_date: Option<&str>, _flags: &[&str]) -> i32 {
+    eprintln!("gahshomar: no app to open on this system");
     1
 }
 

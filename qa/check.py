@@ -187,12 +187,51 @@ def no_notification_permission(files):
     return bad
 
 
+COMING_CALL = re.compile(r'\b(upcoming|comingUp|ComingUp|coming_up|Upcoming)\w*\s*\(([^()]|\([^()]*\))*?\b(\d{2,3})\b')
+COMING_CONST = re.compile(r'\bCOMING_?(UP_)?DAYS\b\s*(:\s*\w+\s*)?=\s*(\d+)')
+CODE_EXT = ('.rs', '.kt', '.swift', '.cs', '.ts', '.tsx', '.js', '.mjs', '.qml', '.mc', '.py')
+
+
+# "The next one, however far" lookups (countdowns, search) are not Coming up lists:
+# (end of the file's path, text on the line that may use a longer window).
+COMING_ALLOW = [('wear/Glances.kt', 'val next'), ('GahshomarMac/Spotlight.swift', 'book.upcoming')]
+
+
+def coming_allowed(path, line):
+    return any(path.endswith(name) and part in line for name, part in COMING_ALLOW)
+
+
+def is_test(path):
+    return bool(re.search(r'(^|/)(tests?|e2e|androidTest|UITests|\w*Tests?)(/|$)|[._-](test|spec)\.\w+$|Tests?\.\w+$', path))
+
+
+def coming_up_60_days(files):
+    bad = []
+    for p in files:
+        if not v6(p) or not p.endswith(CODE_EXT) or is_test(p) or p.startswith('qa/'):
+            continue
+        t = text_of(p) or ''
+        if p.endswith('.rs') and '#[cfg(test)]' in t:
+            t = t[:t.index('#[cfg(test)]')]
+        for rx, group in ((COMING_CALL, 3), (COMING_CONST, 3)):
+            for m in rx.finditer(t):
+                n = int(m.group(group))
+                if re.search(r'(count|limit|max|take|rows|shown)\w*\s*[:=]?\s*$', t[max(0, m.start(group) - 24):m.start(group)], re.I):
+                    continue  # how many items, not how many days
+                if n != 60 and n in range(7, 400) and not coming_allowed(p, t.splitlines()[t.count('\n', 0, m.start())]):
+                    line = t.count('\n', 0, m.start()) + 1
+                    bad.append(f'{p}:{line}: Coming up looks {n} days ahead; it is 60 (use the core\'s COMING_UP_DAYS)')
+    return bad
+
+
 def site_pictures_current(files):
     tool = os.path.join(ROOT, 'site', 'tools', 'check_sync.py')
     if not os.path.exists(tool):
         return ['site/tools/check_sync.py is missing']
     r = subprocess.run([sys.executable, tool], capture_output=True, text=True)
     if r.returncode == 0:
+        # Pictures still on their way from a running app build: say so, don't fail.
+        print('\n'.join(ln for ln in r.stdout.splitlines() if ln.startswith('::warning::')))
         return []
     return [f'site pictures: {ln}' for ln in (r.stdout + r.stderr).strip().splitlines()[-20:]]
 
@@ -225,14 +264,37 @@ def week_start_order(files):
     return bad
 
 
+# Where an app is named in full, and the names that must be there. A platform joins the list when
+# it takes the full name.
+FULL_EN, FULL_FA = 'Gahshomar Persian Calendar', 'گاه‌شمار، تقویم شمسی'
+FULL_NAME = {
+    'web/index.html': [f'<title>{FULL_FA}</title>'],
+    'web/public/manifest.webmanifest': [f'"name": "{FULL_EN}"'],
+    'web/src/i18n.ts': [f"full: '{FULL_EN}'", f"full: '{FULL_FA}'"],
+    'site/index.html': [f'<title>{FULL_EN}</title>', f"en: '{FULL_EN}', fa: '{FULL_FA}'",
+                        '.replace(T[lang].name, FULL[lang])'],  # the platform pages' titles
+    'site/privacy/index.html': [f'| {FULL_EN}</title>'],
+    'site/code-signing/index.html': [f'| {FULL_EN}</title>'],
+    'ios/GahshomarKit/Sources/GahshomarKit/Strings.swift': [f'fullName: "{FULL_EN}"', f'fullName: "{FULL_FA}"'],
+    'ios/GahshomarMac/Commands.swift': ['.applicationName: t.fullName'],
+    'windows/Gahshomar/Package.appxmanifest': [f'<DisplayName>{FULL_EN}</DisplayName>'],
+    'fastlane/metadata/android/fa-IR/title.txt': [FULL_FA],
+}
+
+
+def full_app_name(files):
+    return [f'{p}: should name the app in full: {want}'
+            for p, wants in FULL_NAME.items() if p in files for want in wants if want not in (text_of(p) or '')]
+
+
 def ci_runs_what_changed(files):
     import ci_paths
     return ci_paths.missing()
 
 
 CHECKS = {f.__name__: f for f in [ci_runs_what_changed, icons_match_canonical, masked_icons_full_bleed, solar_hijri_only_secondary,
-                                  no_private_words, manifests_mit, no_notification_permission,
-                                  site_pictures_current, videos_have_captions, week_start_order]}
+                                  no_private_words, manifests_mit, no_notification_permission, coming_up_60_days,
+                                  site_pictures_current, videos_have_captions, week_start_order, full_app_name]}
 
 # Rules that need the full git history or a slow tool; CI runs them, `--quick` skips them.
 SLOW = {'site_pictures_current'}
