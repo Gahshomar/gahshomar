@@ -146,10 +146,17 @@ class MainView extends WatchUi.View {
         }
         var items = Store.upcoming(today, count);
         if (items.size() == 0) {
+            var hint = Wrap.lines(dc, Txt.S, Words.get(:syncHint), w * 7 / 10);
+            var none = Wrap.lines(dc, Txt.M, Words.get(:nothing), w * 8 / 10);
+            var ny = h / 2 - none.size() * hM;
             dc.setColor(Ui.FG, Graphics.COLOR_TRANSPARENT);
-            Txt.draw(dc, w / 2, h / 2 - hM, Txt.M, Words.get(:nothing), Graphics.TEXT_JUSTIFY_CENTER);
+            for (var i = 0; i < none.size(); i++) {
+                Txt.draw(dc, w / 2, ny + i * hM, Txt.M, none[i], Graphics.TEXT_JUSTIFY_CENTER);
+            }
             dc.setColor(Ui.DIM, Graphics.COLOR_TRANSPARENT);
-            Txt.draw(dc, w / 2, h / 2, Txt.S, Words.get(:syncHint), Graphics.TEXT_JUSTIFY_CENTER);
+            for (var i = 0; i < hint.size(); i++) {
+                Txt.draw(dc, w / 2, h / 2 + i * hS, Txt.S, hint[i], Graphics.TEXT_JUSTIFY_CENTER);
+            }
             return;
         }
         var left = w * 3 / 20;

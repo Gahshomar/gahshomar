@@ -120,13 +120,21 @@ walk() {
   press down;  press up
   step "Start: pick a month (3×4)" "شروع: انتخاب ماه (۳ در ۴)"
   press enter; shot "$p-4-picker"
-  step "Back to the month, then to Today" "برگشت به ماه، سپس امروز"
+  step "Back to the month, then to coming up" "برگشت به ماه، سپس پیش رو"
   press esc
   press esc
   step "Menu: settings" "منو: تنظیمات"
   press menu;  shot "$p-5-settings"
   press down;  sleep 1
-  press esc
+  # Watches with buttons only: the second setting has the focus now.
+  if [ "$(python3 "$here/tools/sim-button.py" "$device" down | cut -d' ' -f1)" != swipe ]; then
+    step "Occasions off: nothing coming up" "مناسبت‌ها خاموش: رویدادی نیست"
+    press enter; sleep 1
+    press esc;   shot "$p-9-empty-coming"
+    press up;    shot "$p-10-empty-today"
+  else
+    press esc
+  fi
 }
 
 for device in "$@"; do
