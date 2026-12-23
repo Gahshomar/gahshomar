@@ -122,11 +122,7 @@ KirigamiSettings.ConfigurationView {
                 Line { text: root.t("aboutB") }
                 Line { text: "<a href=\"https://gahshomar.org\">gahshomar.org</a>" }
                 Line { text: root.t("aboutCode") }
-                Line {
-                    objectName: "iconCredit"
-                    text: root.t("aboutIcon").replace("{0}", "<a href=\"https://snwh.org/moka\">Moka Icons</a>")
-                                             .replace("{1}", "<a href=\"https://creativecommons.org/licenses/by-sa/4.0/\">CC BY-SA 4.0</a>")
-                }
+                Line { text: root.t("aboutIcon") }
             }
         }
     }
