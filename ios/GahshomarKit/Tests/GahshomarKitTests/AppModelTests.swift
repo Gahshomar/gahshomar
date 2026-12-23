@@ -44,6 +44,11 @@ struct AppModelTests {
         #expect(first.kind == .event)
         #expect(first.countdown == "Today")
         #expect(first.soon)
+        // The note about the example shows only with the example, which is not within 60 days of the next day.
+        #expect(m.listsSample)
+        m.select("2026-12-19")
+        #expect(m.hasSamples && !m.listsSample)
+        m.goToday()
         // Today and next Nowruz start pinned.
         #expect(m.pins == ["2026-12-18", "2027-03-21"])
     }

@@ -9,7 +9,8 @@ Every picture the website uses must be listed in sources.json and exist in site/
 An app picture is out of date when the app's screens changed (a commit touching its paths) after the
 commit it was taken from. New pictures come from the app's own CI run on master, so while that run is
 queued or running, or finished less than 30 minutes ago (site.yml then frames and commits them), this
-only warns; once it has finished, pictures that are still old fail. site.yml, which has just taken
+only warns; once it has finished, pictures that are still old fail. A run whose unfinished jobs GitHub
+dropped for lack of a machine counts as still waiting for a day, so that it can be restarted. site.yml, which has just taken
 the pictures, passes --taken-at <seconds since 1970> instead of the 30 minutes: only a run that
 finished after that moment is still waited for. Without access to GitHub, old pictures fail. A
 design picture is out of date when its canvas board changed.
@@ -34,7 +35,15 @@ def master_runs(workflow):
                        capture_output=True, text=True)
     return json.loads(r.stdout)['workflow_runs'] if r.returncode == 0 else None
 
-def waiting(runs, change, grace):
+def no_machine(run):
+    """Whether the run ended only because GitHub had no machine for some jobs (Macs, mostly)."""
+    r = subprocess.run(['gh', 'api', f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{run['id']}/jobs?per_page=100"],
+                       capture_output=True, text=True)
+    jobs = json.loads(r.stdout)['jobs'] if r.returncode == 0 else []
+    missed = [j for j in jobs if j['conclusion'] not in ('success', 'skipped')]
+    return bool(missed) and all(j['conclusion'] == 'cancelled' and not j['runner_name'] for j in missed)
+
+def waiting(runs, change, grace, no_machine=no_machine):
     """What the pictures of `change` (a commit) still wait for, or None when nothing will bring them."""
     now = datetime.datetime.now(datetime.timezone.utc)
     def age(at):
@@ -52,7 +61,11 @@ def waiting(runs, change, grace):
         if r['status'] != 'completed':
             return f"{r['html_url']} is still {r['status'].replace('_', ' ')}"
     if done:
-        return f"{done[0]['html_url']} has just finished" if age(done[0]['updated_at']) < grace else None
+        if age(done[0]['updated_at']) < grace:
+            return f"{done[0]['html_url']} has just finished"
+        if done[0]['conclusion'] != 'success' and age(done[0]['updated_at']) < 24 * 60 and no_machine(done[0]):
+            return f"GitHub had no machine for {done[0]['html_url']}: restart its cancelled jobs"
+        return None
     if age(git('show', '-s', '--format=%cI', change)) < 30:
         return 'its run has not started yet'
     return None

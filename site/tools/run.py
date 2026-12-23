@@ -15,8 +15,9 @@ for k in ['linux-desktop-en','linux-phone-fa']:
     if os.path.exists(CAP+k+'.png'):
         Image.open(CAP+k+'.png').save(SH+k+'.png',optimize=False); S(k)
 def SB(im,h=96):
-    # room for the phone's status bar and camera above the web page
-    out=Image.new('RGB',im.size,im.getpixel((4,4))); out.paste(im.crop((0,0,im.width,im.height-h)),(0,h)); return out
+    # room for the phone's status bar and camera above the app. The app is captured that much shorter
+    # than the phone's screen, so nothing is cut off at the bottom (its tab bar).
+    out=Image.new('RGB',(im.width,min(im.height+h,round(im.width*2424/1080))),im.getpixel((4,4))); out.paste(im,(0,h)); return out
 def FC(im,dx=44):
     # an open Pixel fold's camera sits in the top right corner: its status icons go left of it
     w=im.width; box=(w-60,2,w-14,26); icons=im.crop(box); out=im.copy()

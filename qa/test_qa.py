@@ -200,13 +200,16 @@ def test_website_pictures_wait_only_for_a_build_that_can_still_bring_them(monkey
     import datetime
     import runpy
     import subprocess
-    waiting = runpy.run_path(os.path.join(ROOT, 'site/tools/check_sync.py'), run_name='test')['waiting']
+    script = runpy.run_path(os.path.join(ROOT, 'site/tools/check_sync.py'), run_name='test')
     head = subprocess.run(['git', '-C', ROOT, 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
 
     def run(status, conclusion=None, minutes=0):
         at = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=minutes)
         return {'status': status, 'conclusion': conclusion, 'head_sha': head, 'html_url': 'run',
                 'updated_at': at.strftime('%Y-%m-%dT%H:%M:%SZ')}
+
+    def waiting(*args, no_machine=False):
+        return script['waiting'](*args, no_machine=lambda run: no_machine)
 
     assert waiting([run('queued')], head, 30)
     assert waiting([run('in_progress'), run('completed', 'failure', 90)], head, 30)
@@ -217,6 +220,22 @@ def test_website_pictures_wait_only_for_a_build_that_can_still_bring_them(monkey
     assert not waiting([run('in_progress'), run('completed', 'success', 90)], head, 30)
     assert not waiting([run('completed', 'failure', 90)], head, 30)
     assert not waiting([run('completed', 'cancelled', 90)], head, 30)
+    # GitHub had no machine for it: its jobs can be started again, for a day.
+    assert waiting([run('completed', 'failure', 90)], head, 30, no_machine=True)
+    assert not waiting([run('completed', 'failure', 25 * 60)], head, 30, no_machine=True)
+    assert not waiting([run('completed', 'success', 90)], head, 30, no_machine=True)
+
+    monkeypatch.setenv('GITHUB_REPOSITORY', 'o/r')
+
+    def no_machine(*jobs):
+        answer = json.dumps({'jobs': [{'conclusion': c, 'runner_name': m} for c, m in jobs]})
+        monkeypatch.setattr(subprocess, 'run', lambda *a, **k: subprocess.CompletedProcess(a, 0, answer, ''))
+        return script['no_machine']({'id': 1})
+
+    assert no_machine(('success', 'Mac 1'), ('cancelled', None))
+    assert not no_machine(('failure', 'Mac 1'), ('cancelled', None))
+    assert not no_machine(('cancelled', 'Mac 1'))
+    assert not no_machine()
 
 
 def test_automatic_branch_ci_only_runs_on_master():

@@ -396,7 +396,7 @@ struct SideColumn: View {
             } header: {
                 Text(t.comingUp).textCase(nil)
             } footer: {
-                if model.hasSamples {
+                if model.listsSample {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(t.sample)
                         Button(t.removeSample) { withAnimation { model.removeSamples() } }
