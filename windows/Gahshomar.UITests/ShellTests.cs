@@ -89,6 +89,139 @@ public class ShellTests
         App.Settle(600);
     }
 
+    static Rectangle Screen(App app) => app.Automation.GetDesktop().BoundingRectangle;
+
+    /// <summary>The app's icon in the notification area, where Windows shows it (opens the hidden
+    /// icons when it is there).</summary>
+    static AutomationElement TrayIcon(App app, string name)
+    {
+        var desktop = app.Automation.GetDesktop();
+        var bar = desktop.FindFirstChild(cf => cf.ByClassName("Shell_TrayWnd"));
+        if (TrayButton(bar, name) is { } visible) return visible;
+        bar.FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
+            .First(b => b.Properties.AutomationId.ValueOrDefault == "SystemTrayIcon" || b.N().Contains("hidden icons")).Click(moveMouse: true);
+        App.Settle(1000);
+        return Retry.WhileNull(() => desktop.FindAllChildren().Select(w => TrayButton(w, name)).FirstOrDefault(b => b is not null),
+            TimeSpan.FromSeconds(5), throwOnTimeout: true, timeoutMessage: "no tray icon").Result!;
+    }
+
+    /// <summary>The notification-area icon and its flyout on video: every quick control in it.</summary>
+    [Theory, InlineData("fa"), InlineData("en")]
+    public void TrayFilm(string lang)
+    {
+        var name = lang == "fa" ? Gahshomar.Kit.Strings.Fa.App : Gahshomar.Kit.Strings.En.App;
+        // The corner of the screen, right of the app's window.
+        using var app = new App(lang, width: 1100, video: $"tray-{lang}", videoArea: new Rectangle(1280, 360, 640, 720), today: DateTime.Now.ToString("yyyy-MM-dd"));
+        Assert.Equal(new Size(1920, 1080), Screen(app).Size);
+        app.Step("Today’s Persian day in the notification area", "روز شمسی امروز در ناحیهٔ اعلان");
+        App.Settle(1500);
+        var icon = TrayIcon(app, name);
+        Mouse.MoveTo(Middle(icon));
+        App.Settle(1500);
+        app.Step("Click it: the month, and what is coming up", "با کلیک: ماه و آنچه پیش رو است");
+        icon.Click();
+        app.Find("TrayDate");
+        App.Settle(2000);
+        app.Step("The other calendar", "تقویم دیگر");
+        app.Mouse(lang == "fa" ? "TrayGregorian" : "TrayPersian");
+        App.Settle(1500);
+        app.Step("Pick a month from the grid of twelve", "برگزیدن ماه از جدول دوازده‌تایی");
+        app.Mouse("TrayMonthButton");
+        App.Settle(1200);
+        app.Mouse("TrayMonth1");
+        App.Settle(1200);
+        app.Step("Next month, then back to today", "ماه بعد، سپس بازگشت به امروز");
+        app.Mouse("TrayNext");
+        App.Settle(1000);
+        app.Mouse("TrayToday");
+        App.Settle(1500);
+    }
+
+    /// <summary>The taskbar button's badge and Jump List on video: a pinned date opens in the app.</summary>
+    [Theory, InlineData("fa"), InlineData("en")]
+    public void JumpListFilm(string lang)
+    {
+        var name = lang == "fa" ? Gahshomar.Kit.Strings.Fa.App : Gahshomar.Kit.Strings.En.App;
+        var t = lang == "fa" ? Gahshomar.Kit.Strings.Fa : Gahshomar.Kit.Strings.En;
+        using var app = new App(lang, pins: ScreenTests.Pins, video: $"jumplist-{lang}", videoArea: new Rectangle(0, 0, 1240, 1080));
+        app.Step("Today’s Persian day on the taskbar button", "روز شمسی امروز روی دکمهٔ نوار وظیفه");
+        App.Settle(3000);
+        var desktop = app.Automation.GetDesktop();
+        var bar = desktop.FindFirstChild(cf => cf.ByClassName("Shell_TrayWnd"));
+        var button = bar.FindAllDescendants(cf => cf.ByControlType(ControlType.Button)).First(b => b.N().StartsWith("Gahshomar") || b.N().StartsWith(name));
+        app.Step("Right-click it: the pinned dates, Today and New yearly event", "با کلیک راست: تاریخ‌های سنجاق‌شده، امروز و رویداد تازه");
+        Mouse.MoveTo(Middle(button));
+        button.RightClick();
+        App.Settle(2500);
+        app.Step("A pinned date opens in the app", "تاریخ سنجاق‌شده در برنامه باز می‌شود");
+        ClickJumpItem(app, lang == "fa" ? "۳۰ آذر ۱۴۰۵" : "30 Azar 1405");
+        App.Settle(2000);
+        Assert.Contains(lang == "fa" ? "۳۰ آذر" : "December 21", app.Text("DayTitle"));
+        app.Step("New yearly event, straight from the taskbar", "رویداد سالانهٔ تازه، یکراست از نوار وظیفه");
+        button.RightClick();
+        App.Settle(1500);
+        ClickJumpItem(app, t.NewEvent);
+        app.Find("EventTitle");
+        App.Settle(2000);
+    }
+
+    static Point Middle(AutomationElement e) =>
+        new(e.BoundingRectangle.Left + e.BoundingRectangle.Width / 2, e.BoundingRectangle.Top + e.BoundingRectangle.Height / 2);
+
+    /// <summary>Clicks an item of the open Jump List: a window of Explorer's, not the app's, which
+    /// shows the same words.</summary>
+    static void ClickJumpItem(App app, string text)
+    {
+        var item = Retry.WhileNull(() => app.Automation.GetDesktop().FindAllChildren()
+                .Where(w => w.Properties.ProcessId.ValueOrDefault != app.Process.ProcessId)
+                .Select(w => w.FindFirstDescendant(cf => cf.ByName(text, PropertyConditionFlags.MatchSubstring))).FirstOrDefault(e => e is not null),
+            TimeSpan.FromSeconds(8)).Result;
+        if (item is null) app.Dump("jumplist");
+        Assert.True(item is not null, $"no Jump List item {text}");
+        Mouse.MoveTo(Middle(item!));
+        App.Settle(500);
+        Mouse.Click();
+    }
+
+    /// <summary>Every day of the month as the notification area and the taskbar badge show it, at the
+    /// sizes of 100, 125, 150 and 200 % scaling, light and dark, three times as big.</summary>
+    [Fact]
+    public void EveryDaysIcon()
+    {
+        const int cell = 36, times = 3;
+        int[] sizes = [16, 20, 24, 32];
+        foreach (var lang in new[] { "fa", "en" })
+        {
+            using var sheet = new Bitmap(31 * cell, sizes.Length * 4 * cell);
+            using (var g = Graphics.FromImage(sheet))
+            {
+                for (var row = 0; row < sizes.Length * 4; row++)
+                {
+                    var light = row % 2 == 1;
+                    var badge = row % 4 >= 2;
+                    var size = sizes[row / 4];
+                    using var back = new SolidBrush(light ? Color.FromArgb(238, 238, 238) : Color.FromArgb(32, 32, 32));
+                    g.FillRectangle(back, 0, row * cell, sheet.Width, cell);
+                    for (var d = 1; d <= 31; d++)
+                    {
+                        var text = lang == "fa" ? string.Concat(d.ToString().Select(c => (char)(c - '0' + '\u06F0'))) : d.ToString();
+                        var glyph = new Gahshomar.Kit.DayGlyph(text, "");
+                        using var icon = badge ? Gahshomar.Glance.DateIcon.Badge(glyph, size) : Gahshomar.Glance.DateIcon.Draw(glyph, size, light, withMonth: false);
+                        g.DrawImage(icon, new Rectangle((d - 1) * cell + (cell - size) / 2, row * cell + (cell - size) / 2, size, size));
+                    }
+                }
+            }
+            using var big = new Bitmap(sheet.Width * times, sheet.Height * times);
+            using (var g = Graphics.FromImage(big))
+            {
+                g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
+                g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+                g.DrawImage(sheet, 0, 0, big.Width, big.Height);
+            }
+            big.Save(Path.Combine(App.Shots, $"icons-every-day-{lang}.png"), System.Drawing.Imaging.ImageFormat.Png);
+        }
+    }
+
     static AutomationElement? TrayButton(AutomationElement root, string name) =>
         root.FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
             .FirstOrDefault(b => b.N().StartsWith(name) && System.Text.RegularExpressions.Regex.IsMatch(b.N(), "[0-9۰-۹]{4}"));

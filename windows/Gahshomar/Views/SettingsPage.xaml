@@ -43,6 +43,8 @@
             <toolkit:SettingsCard x:Name="TourCard" IsClickEnabled="True" Click="Tour_Click" AutomationProperties.AutomationId="TourAgain">
                 <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE897;" /></toolkit:SettingsCard.HeaderIcon>
             </toolkit:SettingsCard>
+            <TextBlock x:Name="IconCredit" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" Margin="1,24,0,0"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AutomationId="IconCredit" />
         </StackPanel>
     </ScrollViewer>
 </UserControl>

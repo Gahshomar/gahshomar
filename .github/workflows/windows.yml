@@ -28,7 +28,7 @@ env:
 jobs:
   build:
     runs-on: windows-2025
-    timeout-minutes: 50
+    timeout-minutes: 75
     defaults:
       run:
         shell: bash
@@ -72,37 +72,48 @@ jobs:
           New-Item -ItemType Directory -Force windows\AppPackages | Out-Null
           Export-Certificate -Cert $cert -FilePath windows\AppPackages\gahshomar-test-certificate.cer | Out-Null
           Import-Certificate -FilePath windows\AppPackages\gahshomar-test-certificate.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
-      - name: Build the app (x64 MSIX)
-        working-directory: windows
-        run: |
-          # Each test build is a newer version of the same package, so one installs over another.
-          scripts/store-version.sh Gahshomar/Package.appxmanifest "6.0.${{ github.run_number }}.0"
-          dotnet publish Gahshomar/Gahshomar.csproj -c Release -r win-x64 -p:Platform=x64 \
-            -p:GenerateAppxPackageOnBuild=true -p:AppxPackageDir="$PWD/AppPackages/" \
-            -p:AppxPackageSigningEnabled=true -p:PackageCertificateKeyFile="$RUNNER_TEMP/ci.pfx" \
-            -p:PackageCertificatePassword=ci -clp:ErrorsOnly -nologo
-          find AppPackages -name '*.msix'
-      - name: Build the app (ARM64, compile only)
-        working-directory: windows
-        run: dotnet build Gahshomar/Gahshomar.csproj -c Release -r win-arm64 -p:Platform=ARM64 -clp:ErrorsOnly -nologo
-      - name: Install the app, screen 1920x1080, ffmpeg
+      # One build for both: the Store upload (x64 + ARM64, unsigned) and the same packages signed
+      # with the test certificate. Each run is a newer version, so one installs over another.
+      - name: Build the packages (x64, ARM64) and the Store upload
+        run: windows/scripts/package.sh "6.0.${{ github.run_number }}.0" "$RUNNER_TEMP/ci.pfx" ci
+      - name: Make an older version, to update from
+        run: python windows/scripts/older_package.py windows/AppPackages/*_x64.msix 6.0.0.0 "$RUNNER_TEMP/older.msix" "$RUNNER_TEMP/ci.pfx" ci
+      - name: Install the older version, screen 1920x1080, ffmpeg
         shell: pwsh
         run: |
-          $packages = @(Get-ChildItem windows/AppPackages -Recurse -Filter '*_x64.msix')
-          if ($packages.Count -ne 1) { throw "Expected one x64 app package" }
-          Add-AppxPackage -Path $packages[0].FullName
+          Add-AppxPackage -Path "$env:RUNNER_TEMP\older.msix"
           $pkg = Get-AppxPackage -Name Gahshomar.GahshomarPersianCalendar
           "GAHSHOMAR_AUMID=$($pkg.PackageFamilyName)!App" | Out-File -Append $env:GITHUB_ENV
           try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "resolution: $_" }
           Add-Type -AssemblyName System.Windows.Forms
           [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           choco install ffmpeg -y --no-progress | Out-Null
+      # What the user entered must be there after an update: the first half of the test runs in the
+      # older version, the second after this version is installed over it.
+      - name: Update the app and check that it kept everything
+        shell: pwsh
+        env:
+          GAHSHOMAR_SHOTS: ${{ github.workspace }}/windows/screenshots
+        run: |
+          $ErrorActionPreference = "Stop"
+          cd windows
+          $env:GAHSHOMAR_UPDATE = "before"
+          dotnet test --project Gahshomar.UITests --filter-method "*.KeptByAnUpdate"
+          if ($LASTEXITCODE) { exit 1 }
+          $packages = @(Get-ChildItem AppPackages -Filter '*_x64.msix')
+          if ($packages.Count -ne 1) { throw "Expected one x64 app package" }
+          Add-AppxPackage -Path $packages[0].FullName -ForceApplicationShutdown
+          (Get-AppxPackage -Name Gahshomar.GahshomarPersianCalendar).Version
+          $env:GAHSHOMAR_UPDATE = "after"
+          dotnet test --project Gahshomar.UITests --filter-method "*.KeptByAnUpdate"
+          if ($LASTEXITCODE) { exit 1 }
       - name: UI tests, screenshots and videos
         working-directory: windows
         env:
           GAHSHOMAR_SHOTS: ${{ github.workspace }}/windows/screenshots
           GAHSHOMAR_VIDEOS: ${{ github.workspace }}/windows/videos
           GAHSHOMAR_WEBSITE: ${{ github.workspace }}/windows/website-shots
+          GAHSHOMAR_STORE: ${{ github.workspace }}/windows/store/pictures
           # CliTests.Film: the gahshomar command in a terminal (raw; captioned in job cli-films).
           GAHSHOMAR_CLI_FILMS: ${{ github.workspace }}/windows/cli-films
         run: |
@@ -161,9 +172,81 @@ jobs:
         with:
           name: windows-msix
           path: |
-            windows/AppPackages/**/*.msix
+            windows/AppPackages/*.msix
             windows/AppPackages/*.cer
           if-no-files-found: ignore
+      # Microsoft's own check of the package, which the Store also runs. Reported, not required:
+      # some of its tests need a desktop edition of Windows.
+      - name: Windows App Certification Kit
+        continue-on-error: true
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          $kit = "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe"
+          $package = (Get-ChildItem windows/AppPackages -Filter '*_x64.msix')[0].FullName
+          & $kit reset
+          & $kit test -appxpackagepath $package -reportoutputpath "$pwd\windows\store\certification.xml"
+          [xml]$report = Get-Content windows/store/certification.xml
+          "Overall: $($report.REPORT.OVERALL_RESULT)"
+          $report.SelectNodes('//TEST') | ForEach-Object { "$($_.RESULT.InnerText)  $($_.NAME)" }
+      # For Partner Center: the packages that were just tested (the Store signs them) and the
+      # listing's pictures. The listing's texts are in fastlane/metadata/windows.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-store-pictures
+          path: windows/store/pictures
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-store
+          path: |
+            windows/store/*.msixupload
+            windows/store/certification.xml
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-uitests
+          path: windows/Gahshomar.UITests/bin/Debug/net10.0-windows10.0.26100.0
+          retention-days: 3
+
+  # Windows Server has no Widgets board; this runner is Windows 11 (ARM64), so it also checks that
+  # package. Its result does not hold the others back: the board is Windows', and changes.
+  widgets-board:
+    needs: build
+    runs-on: windows-11-arm
+    timeout-minutes: 25
+    continue-on-error: true
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: windows-msix, path: packages }
+      - uses: actions/download-artifact@v4
+        with: { name: windows-uitests, path: uitests }
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - name: Install the app and ffmpeg
+        shell: pwsh
+        run: |
+          Import-Certificate -FilePath packages/gahshomar-test-certificate.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          Add-AppxPackage -Path (Get-ChildItem packages -Filter '*_ARM64.msix')[0].FullName
+          $pkg = Get-AppxPackage -Name Gahshomar.GahshomarPersianCalendar
+          "$($pkg.Version) $($pkg.Architecture)"
+          "GAHSHOMAR_AUMID=$($pkg.PackageFamilyName)!App" | Out-File -Append $env:GITHUB_ENV
+          Get-AppxPackage *WebExperience*, *WidgetsPlatformRuntime* | Format-Table Name, Version
+          choco install ffmpeg -y --no-progress | Out-Null
+      - name: Add the widgets to the board, on video
+        shell: pwsh
+        env:
+          GAHSHOMAR_WIDGETS_BOARD: "1"
+          GAHSHOMAR_SHOTS: ${{ github.workspace }}/screenshots
+          GAHSHOMAR_VIDEOS: ${{ github.workspace }}/videos
+        run: dotnet uitests/Gahshomar.UITests.dll -class Gahshomar.UITests.WidgetsBoardTests
+      - uses: actions/upload-artifact@v4
+        if: success() || failure()
+        with:
+          name: windows-widgets-board
+          path: |
+            screenshots
+            videos
 
   # The console films with their captions (Persian needs Vazirmatn and raqm, as on Linux).
   cli-films:
@@ -194,7 +277,8 @@ jobs:
           path: films
 
   captions:
-    needs: build
+    needs: [build, widgets-board]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -215,6 +299,17 @@ jobs:
             python3 qa/caption_video.py "$f" "${f%.mp4}.steps.json" "videos/${f##*/}"
           done
           python3 qa/media.py videos videos
+      # The Widgets board's film, if that job made one; like the job, it holds nothing back.
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with: { name: windows-widgets-board, path: board }
+      - name: Caption the Widgets board recording
+        continue-on-error: true
+        run: |
+          mkdir captioned
+          python3 qa/caption_video.py board/videos/widgets-en.mp4 board/videos/widgets-en.steps.json captioned/widgets-en.mp4
+          python3 qa/media.py videos captioned
+          mv captioned/widgets-en.mp4 videos/
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -237,7 +332,7 @@ jobs:
         run: |
           mkdir out
           shopt -s globstar nullglob
-          packages=(in/**/*_x64.msix)
+          packages=(in/*_x64.msix)
           test "${#packages[@]}" -eq 1
           cp "${packages[0]}" out/gahshomar-windows-x64.msix
           cp in/gahshomar-test-certificate.cer out/
