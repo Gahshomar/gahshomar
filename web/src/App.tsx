@@ -78,7 +78,7 @@ export function App() {
     toastTimer.current = window.setTimeout(() => setToastMsg((x) => ({ ...x, on: false })), 2200);
   }, []);
 
-  const weekStart = week === 6 ? 'saturday' : week === 1 ? 'monday' : 'sunday';
+  const weekStart = week === 6 ? 'saturday' : week === 0 ? 'sunday' : 'monday';
   // `rev` is in these lists because the book changes in place.
   const grid = useMemo(() => book.monthGrid(view, weekStart, today, filter), [book, rev, view, weekStart, today, filter]);
   // The year from the selected day, each event or occasion once (a 365-day window can also

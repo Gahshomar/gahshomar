@@ -123,8 +123,8 @@ public class FlowTests
         app.OpenSettings();
         App.Settle(800);
 
-        // Week start: Monday puts Monday in the first column.
-        app.Step("Week starts on Monday", "آغاز هفته: دوشنبه");
+        // Week start: the second choice, Sunday, puts Sunday in the first column.
+        app.Step("Week starts on Sunday", "آغاز هفته: یکشنبه");
         app.Choose("WeekBox", 1);
         // Afghan month names.
         app.Step("Afghan month names", "نام ماه‌های افغانستان");
@@ -134,7 +134,7 @@ public class FlowTests
         app.Click("OccasionsSwitch");
         App.Settle(600);
         app.Shot("settings-changed-en");
-        app.Step("The calendar: Monday first, Qaws, no occasions", "تقویم: دوشنبه نخست، قوس، بی‌مناسبت");
+        app.Step("The calendar: Sunday first, Qaws, no occasions", "تقویم: یکشنبه نخست، قوس، بی‌مناسبت");
         app.Mouse("NavCalendar");
         app.Mouse("PersianItem");
         Assert.Contains("Qaws", app.Text("MonthButton"));

@@ -48,6 +48,15 @@ public class ScreenTests
         app.OpenSettings();
         app.Shot($"settings-{lang}-{theme}");
         Assert.Empty(LayoutSweep.Check(app));
+        // The week-start list open: Saturday, Sunday, Monday, in the order of the week.
+        var week = app.Find("WeekBox").AsComboBox();
+        week.Expand();
+        App.Settle(600);
+        var days = lang == "fa" ? new[] { "شنبه", "یکشنبه", "دوشنبه" } : new[] { "Saturday", "Sunday", "Monday" };
+        Assert.Equal(days, week.Items.Select(i => i.Name).ToArray());
+        app.Shot($"settings-week-open-{lang}-{theme}");
+        week.Collapse();
+        App.Settle(300);
     }
 
     [Theory, MemberData(nameof(Looks))]

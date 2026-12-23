@@ -192,6 +192,15 @@ fn all(root: &gtk::Widget) -> Vec<gtk::Widget> {
     v
 }
 
+/// Every popover under `w`, open or not.
+fn popovers(w: &gtk::Widget) -> Vec<gtk::Popover> {
+    let mut v: Vec<gtk::Popover> = children(w).iter().flat_map(popovers).collect();
+    if let Some(p) = w.downcast_ref::<gtk::Popover>() {
+        v.push(p.clone());
+    }
+    v
+}
+
 fn find(root: &gtk::Widget, f: impl Fn(&gtk::Widget) -> bool) -> Option<gtk::Widget> {
     all(root).into_iter().find(|w| f(w))
 }
@@ -564,6 +573,34 @@ async fn flows(ui: &Rc<Ui>, run: &Run) {
                 s.set_active(true);
             }
             None => run.fail("no occasions switch".into()),
+        }
+        // Week starts on: the choices open in week order (Saturday, Sunday, Monday).
+        let week = dialog(ui).and_then(|d| {
+            find(&d.upcast(), |w| w.downcast_ref::<adw::ComboRow>().is_some_and(|c| c.title() == tt.week))
+        });
+        match week.and_downcast::<adw::ComboRow>() {
+            Some(c) => {
+                let items: Vec<String> = c
+                    .model()
+                    .and_downcast::<gtk::StringList>()
+                    .map(|m| (0..m.n_items()).filter_map(|i| m.string(i)).map(|s| s.to_string()).collect())
+                    .unwrap_or_default();
+                run.check(items.iter().eq(tt.wk.iter()), || {
+                    format!("week-start choices are {items:?}, not {:?}", tt.wk)
+                });
+                adw::prelude::ActionRowExt::activate(&c);
+                wait(600).await;
+                screen_shot(ui, run, &format!("settings-week-open-{ln}-light"));
+                set_dark(true);
+                wait(400).await;
+                screen_shot(ui, run, &format!("settings-week-open-{ln}-dark"));
+                set_dark(false);
+                for p in popovers(&c.clone().upcast()) {
+                    p.popdown();
+                }
+                wait(300).await;
+            }
+            None => run.fail("no week-start row".into()),
         }
         if let Some(d) = dialog(ui) {
             d.close();
