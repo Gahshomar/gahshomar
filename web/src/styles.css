@@ -100,13 +100,13 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}tbody t
 .plist .card{overflow:hidden}.plist table,.plist tbody,.plist thead{display:block;white-space:normal}
 .plist thead tr{display:grid;grid-template-columns:52px minmax(0,1fr) auto 44px}.plist th{border:0;padding:8px 0;text-transform:uppercase;font-size:12px;letter-spacing:.02em}
 .plist th.w,.plist th.o,.plist th.d,.plist thead th:first-child,.plist thead th:last-child{display:none}.plist th.f{grid-column:2}.plist th.p{grid-column:3;text-align:end}
-/* every row the same height (dragging moves rows by one row's height) */
-.plist tbody tr{display:grid;grid-template-columns:52px auto minmax(0,1fr) auto 44px;grid-template-rows:auto auto auto;align-items:center;height:76px;padding-block:7px;border-bottom:.5px solid var(--sep)}.plist tbody tr:last-child{border-bottom:0}
+/* names wrap, so a row with a long one is taller */
+.plist tbody tr{display:grid;grid-template-columns:52px auto minmax(0,1fr) auto 44px;grid-template-rows:auto auto auto;align-items:center;min-height:76px;padding-block:7px;border-bottom:.5px solid var(--sep)}.plist tbody tr:last-child{border-bottom:0}
 .plist td{border:0;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .plist td.a{grid-area:1/1/4/2;width:auto;display:flex;justify-content:center}.plist td.a .ib{width:44px;height:44px}
 .plist td.f{grid-area:1/2/2/4;font-size:17px;font-weight:500}
 .plist td.w{grid-area:2/2;color:var(--dim);font-size:14px;padding-inline-end:0}.plist td.w::after{content:"\00a0·\00a0"}:lang(fa) .plist td.w::after{content:"،\00a0"}
-.plist td.o{grid-area:2/3;color:var(--dim);font-size:14px;padding-inline-start:0}.plist td.d{grid-area:3/2/4/4;font-size:13px;min-height:16px;display:flex;align-items:center}
+.plist td.o{grid-area:2/3;color:var(--dim);font-size:14px;padding-inline-start:0}.plist td.d{grid-area:3/2/4/4;font-size:13px;min-height:16px;display:flex;align-items:center;white-space:normal;overflow-wrap:anywhere}.plist td.d .count{margin-inline-start:4px;white-space:nowrap}
 .plist td.p{grid-area:1/4/4/5;font-size:15px;text-align:end;width:auto;color:var(--dim);white-space:normal;max-width:84px}
 .plist td.g{grid-area:1/5/4/6;width:auto;display:flex;justify-content:center;align-self:stretch;align-items:center}
 
@@ -127,7 +127,7 @@ main.wide #conv .card{background:var(--card2)}main.wide #conv>*{flex:none}main.w
 .ut{flex:1;min-width:0;display:flex;flex-direction:column;overflow-wrap:break-word}.ut b{font-size:15px;font-weight:500}.ut small{font-size:12px;color:var(--dim)}
 .cd{flex:none;font-size:13px;color:var(--dim);white-space:nowrap}.cd.now{color:var(--acc);font-weight:500}
 .evnone{padding:12px 16px;color:var(--dim);font-size:14px}
-.note{font-size:12px;color:var(--dim);margin:0;padding:0 8px}
+.note{font-size:12px;color:var(--dim);margin:0;padding:0 8px}.note a{color:var(--acc)}
 
 /* Phones (a phone's look): one column; Calendar and Pinned are two views, switched by the tab bar at the bottom. */
 main.narrow{padding-bottom:calc(72px + env(safe-area-inset-bottom));background:var(--grouped);min-height:100vh}
@@ -205,7 +205,7 @@ main.narrow .ctrl .drop{position:static}main.narrow .ctrl .dpop{inset-inline:12p
 .drow{position:relative}.drow .drop{position:static}.drow .dpop{inset-inline:0;width:auto;max-width:none}
 
 /* Narrow phones: the weekday and the other calendar's date get a line each, so neither date is ever cut. */
-@media(max-width:399px){.plist tbody tr{height:94px;grid-template-columns:44px auto minmax(0,1fr) auto 36px;grid-template-rows:auto auto auto auto}.plist thead tr{grid-template-columns:44px minmax(0,1fr) auto 36px}
-.plist td.w{grid-area:2/2/3/4}.plist td.w::after{content:none}.plist td.o{grid-area:3/2/4/4;padding-inline-start:4px}.plist td.d{grid-area:4/2/5/4}.plist td.a{grid-area:1/1/5/2}.plist td.p{grid-area:1/4/5/5;max-width:72px}.plist td.g{grid-area:1/5/5/6}}
+@media(max-width:399px){.plist tbody tr{min-height:94px;grid-template-columns:44px auto minmax(0,1fr) auto 36px;grid-template-rows:auto auto auto auto}.plist thead tr{grid-template-columns:44px minmax(0,1fr) auto 36px}
+.plist td.w{grid-area:2/2/3/4}.plist td.w::after,:lang(fa) .plist td.w::after{content:none}.plist td.o{grid-area:3/2/4/4;padding-inline-start:4px}.plist td.f,.plist td.o{white-space:normal}.plist td.d{grid-area:4/2/5/4}.plist td.a{grid-area:1/1/5/2}.plist td.p{grid-area:1/4/5/5;max-width:72px}.plist td.g{grid-area:1/5/5/6}}
 /* The smallest phones: tighter controls so everything still fits on one row. */
 @media(max-width:379px){main.narrow #calSeg button{padding:0 9px;font-size:13px}.topRow .ib{width:32px}.txt{font-size:16px;padding:0 4px}main.narrow .dbtn{font-size:15px;padding-inline:10px 7px}main.narrow #mNav{gap:6px}main.narrow .day{font-size:18px}main.narrow .day .n{width:34px;height:34px}}

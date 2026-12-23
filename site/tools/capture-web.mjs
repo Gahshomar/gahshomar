@@ -2,7 +2,8 @@
 //   node site/tools/capture-web.mjs [base URL, default http://localhost:4173/]
 // Writes PNGs to $CAPTURE (default /tmp/shots); site/tools/run.py web wtab wphone export frames them.
 // Same content every time: the clock is fixed, four sample events (the public subset of the test samples),
-// and the device sizes the frames expect: laptop 1440x810, tablet 1280x800, phone 412x924.
+// and the device sizes the frames expect: laptop 1440x810, tablet 1280x800,
+// phone 412x924 less the 37 px its status bar takes (run.py adds that above the picture).
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 const require = createRequire(new URL('../../web/package.json', import.meta.url));
@@ -56,7 +57,7 @@ for (const lang of ['fa', 'en']) {
   await t.screenshot({ path: `${OUT}wtab-${lang}.png` });
   await t.close();
   // the phone, and its "Add to my calendar" sheet
-  const ph = await open(b, lang, lang === 'fa' ? 'light' : 'dark', { ...devices['Pixel 7'], viewport: { width: 412, height: 924 } });
+  const ph = await open(b, lang, lang === 'fa' ? 'light' : 'dark', { ...devices['Pixel 7'], viewport: { width: 412, height: 887 } });
   await ph.screenshot({ path: `${OUT}wphone-${lang}.png` });
   await ph.locator('#expBtn').scrollIntoViewIfNeeded();
   await ph.locator('#expBtn').click();

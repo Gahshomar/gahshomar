@@ -1,3 +1,4 @@
+import Toybox.Application;
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.WatchUi;
@@ -70,6 +71,11 @@ class SettingsTitle extends WatchUi.Drawable {
         var head = Sub.header();
         var x = head == null ? dc.getWidth() / 2 : head[0];
         var y = dc.getHeight() / 2;
+        if (head == null && Application.loadResource(Rez.Strings.TitleLines).equals("1")) {
+            // Instinct AMOLED: the app's icon sits beside the title and leaves room for one line.
+            Txt.draw(dc, x, y, Txt.S, Words.get(:app), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+            return;
+        }
         if (head == null) {
             // The app's full name, on two lines: "Gahshomar", "Persian Calendar".
             var hS = Txt.height(dc, Txt.S);

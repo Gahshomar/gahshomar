@@ -17,8 +17,16 @@ interface Props {
 
 interface Drag {
   tr: HTMLTableRowElement; y0: number; y: number; x0: number; on: boolean; id: number; touch: boolean;
-  hold?: number; rows: HTMLTableRowElement[]; i: number; t: number; h: number;
+  hold?: number; rows: HTMLTableRowElement[]; i: number; t: number;
+  /** Every row's height: a long event name wraps and makes its row taller. */
+  hs: number[];
 }
+
+/** How far the dragged row moves from its own place to land at row `t`. */
+const slot = (d: Drag, t: number) => {
+  const sum = (a: number, b: number) => d.hs.slice(a, b).reduce((x, h) => x + h, 0);
+  return t > d.i ? sum(d.i + 1, t + 1) : -sum(t, d.i);
+};
 
 // Pinned dates in the user's own order, with the days from the row before.
 // Reorder by dragging a row (mouse: anywhere on it; touch: the grip, or press and hold), or Alt+Up/Down.
@@ -38,27 +46,30 @@ export function Pins({ pins, setPins, itemsOn, select, narrow, pane }: Props) {
       d.on = true;
       d.rows = [...(d.tr.parentNode!.children as unknown as HTMLTableRowElement[])];
       d.i = d.rows.indexOf(d.tr); d.t = d.i;
-      d.h = d.tr.getBoundingClientRect().height;
+      d.hs = d.rows.map((r) => r.getBoundingClientRect().height);
       d.tr.classList.add('lift'); document.body.classList.add('dragging');
       d.rows.forEach((r) => { if (r !== d.tr) r.classList.add('shift'); });
       navigator.vibrate?.(8);
       move(d.y);
     };
     const move = (y: number) => {
-      const d = drag!, n = d.rows.length;
-      const dy = Math.max(-d.i * d.h - 8, Math.min((n - 1 - d.i) * d.h + 8, y - d.y0));
+      const d = drag!, n = d.rows.length, h = d.hs[d.i];
+      const dy = Math.max(slot(d, 0) - 8, Math.min(slot(d, n - 1) + 8, y - d.y0));
       d.tr.style.transform = `translateY(${dy}px) scale(1.01)`;
-      d.t = Math.max(0, Math.min(n - 1, d.i + Math.round(dy / d.h)));
+      // the row takes a neighbour's place once it is past the middle of it
+      d.t = d.i;
+      while (d.t < n - 1 && d.t >= d.i && dy >= slot(d, d.t) + d.hs[d.t + 1] / 2) d.t++;
+      while (d.t > 0 && d.t <= d.i && dy <= slot(d, d.t) - d.hs[d.t - 1] / 2) d.t--;
       d.rows.forEach((r, k) => {
         if (r === d.tr) return;
-        const off = k > d.i && k <= d.t ? -d.h : k < d.i && k >= d.t ? d.h : 0;
+        const off = k > d.i && k <= d.t ? -h : k < d.i && k >= d.t ? h : 0;
         r.style.transform = off ? `translateY(${off}px)` : '';
       });
     };
     const down = (e: PointerEvent) => {
       const tg = e.target as Element, tr = tg.closest<HTMLTableRowElement>('tr[data-go]');
       if (!tr || e.button > 0 || tg.closest('[data-rm]') || drag) return;
-      drag = { tr, y0: e.clientY, y: e.clientY, x0: e.clientX, on: false, id: e.pointerId, touch: e.pointerType !== 'mouse', rows: [], i: 0, t: 0, h: 0 };
+      drag = { tr, y0: e.clientY, y: e.clientY, x0: e.clientX, on: false, id: e.pointerId, touch: e.pointerType !== 'mouse', rows: [], i: 0, t: 0, hs: [] };
       if (drag.touch) {
         if (tg.closest('td.g')) { e.preventDefault(); lift(); }
         else drag.hold = window.setTimeout(() => { if (drag && !drag.on) lift(); }, 350);
@@ -82,7 +93,7 @@ export function Pins({ pins, setPins, itemsOn, select, narrow, pane }: Props) {
       const d = drag; drag = null;
       justEnded.current = true; setTimeout(() => (justEnded.current = false), 0);
       d.tr.classList.add('settle');
-      d.tr.style.transform = `translateY(${(d.t - d.i) * d.h}px)`;
+      d.tr.style.transform = `translateY(${slot(d, d.t)}px)`;
       setTimeout(() => {
         document.body.classList.remove('dragging');
         d.rows.forEach((r) => { r.style.transform = ''; r.classList.remove('shift', 'lift', 'settle'); });

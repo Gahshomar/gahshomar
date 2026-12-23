@@ -57,6 +57,12 @@ public class ScreenTests
         app.Shot($"settings-week-open-{lang}-{theme}");
         week.Collapse();
         App.Settle(300);
+        // The end of the page, with the icon's credit.
+        Assert.NotNull(app.Find("IconCredit"));
+        if (app.Find("SettingsScroll").Patterns.Scroll.PatternOrDefault is { } scroll && scroll.VerticallyScrollable)
+            scroll.SetScrollPercent(-1, 100);
+        App.Settle(600);
+        app.Shot($"settings-end-{lang}-{theme}");
     }
 
     [Theory, MemberData(nameof(Looks))]
@@ -115,6 +121,36 @@ public class ScreenTests
         Assert.Contains(lang == "fa" ? "۳۰ آذر" : "December 21", app.Text("DayTitle"));
         App.Settle(600);
         FlaUI.Core.Capturing.Capture.Rectangle(app.Window.BoundingRectangle).ToFile(Path.Combine(dir, $"win-{lang}.png"));
+    }
+
+    /// <summary>The Store listing's pictures (its texts are in fastlane/metadata/windows). The Store
+    /// wants at least 1366x768.</summary>
+    [Theory, InlineData("fa"), InlineData("en")]
+    public void Store(string lang)
+    {
+        var root = Environment.GetEnvironmentVariable("GAHSHOMAR_STORE");
+        if (root is null) return;
+        var dir = Path.Combine(root, lang == "fa" ? "fa-IR" : "en-US");
+        Directory.CreateDirectory(dir);
+        void Shot(App app, string name)
+        {
+            App.Settle(600);
+            using var picture = FlaUI.Core.Capturing.Capture.Rectangle(app.Window.BoundingRectangle);
+            Assert.True(picture.Bitmap.Width >= 1366 && picture.Bitmap.Height >= 768, $"{name}: too small for the Store");
+            picture.ToFile(Path.Combine(dir, name + ".png"));
+        }
+        using (var app = new App(lang, "light", 1600, 900, pins: Pins, extra: "--select=2026-12-21"))
+        {
+            Shot(app, "1-calendar");
+            app.Click("MonthButton");
+            app.Find("Month12");
+            Shot(app, "2-month");
+            app.Click("Month10");
+            app.Click("Export");
+            app.Find("ExportDialog");
+            Shot(app, "3-export");
+        }
+        using (var app = new App(lang, "dark", 1600, 900, pins: Pins)) Shot(app, "4-dark");
     }
 
     [Fact]

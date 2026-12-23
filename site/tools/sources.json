@@ -59,7 +59,7 @@
         "android/app/src/main",
         "android/core/src/main"
       ],
-      "commit": "3a52f286c13bacd105092150f04a8ad311d153c2",
+      "commit": "0260738ec3123c67ef7ae0eea67f36b4d8633c6e",
       "shots": [
         "and-phone-fa",
         "and-phone-en",
@@ -79,7 +79,7 @@
       "paths": [
         "android/wear/src/main"
       ],
-      "commit": "3a52f286c13bacd105092150f04a8ad311d153c2",
+      "commit": "0260738ec3123c67ef7ae0eea67f36b4d8633c6e",
       "shots": [
         "wear-fa",
         "wear-en",
@@ -94,7 +94,7 @@
         "garmin/source",
         "garmin/resources"
       ],
-      "commit": "0b22c5cd82f9d4b7b6c63643d539de879b690c16",
+      "commit": "aebee7e26f4a3916910fbf62d934f16b8a55ce84",
       "shots": [
         "garmin-fa",
         "garmin-en",
@@ -137,7 +137,7 @@
         "win-tray-fa",
         "win-tray-en"
       ],
-      "commit": "3a52f286c13bacd105092150f04a8ad311d153c2"
+      "commit": "aebee7e26f4a3916910fbf62d934f16b8a55ce84"
     },
     "design": {
       "from": "mockups canvas boards, rendered by a Claude session (CI cannot open the canvas); checked by the scheduled sync audit",
@@ -168,7 +168,7 @@
         "linux/common",
         "linux/data"
       ],
-      "commit": "6ecc1981a258d536aef8d8f9ade9d158eaa93dd5",
+      "commit": "aebee7e26f4a3916910fbf62d934f16b8a55ce84",
       "shots": [
         "linux-desktop-en",
         "linux-phone-fa"
@@ -192,8 +192,8 @@
   "webDesign": {
     "about": "The canvas Web page the web app is built to. When these boards change, the web app (and the demo artifact) must follow before anything is reported.",
     "canvas": {
-      "Web-Desktop.dc.html": "d4747b58764d46a5e3e101d90d80ecb57e8026209c3345a2614973fe0bb6fe97",
-      "Web-Phone.dc.html": "dcdba26c4ee88cd4ec433176cba1750bc67a716e284b45f2afee0d83e1f9de23"
+      "Web-Desktop.dc.html": "45ae979a8f16a0a16e9acb01c13d82955ff093e05acc29b788ffd9921a881c7d",
+      "Web-Phone.dc.html": "abe9daac78b36d126a0bc7f938243968d3e7137b86b1a985d10538b5218458c6"
     },
     "built_in": "PR #77"
   }
