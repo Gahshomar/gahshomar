@@ -1,0 +1,1 @@
+Persian and Gregorian dates in one month grid. Birthdays and anniversaries stay on their Persian date, and today’s Persian day is always on your taskbar.

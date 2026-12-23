@@ -111,6 +111,7 @@ jobs:
           GAHSHOMAR_SHOTS: ${{ github.workspace }}/windows/screenshots
           GAHSHOMAR_VIDEOS: ${{ github.workspace }}/windows/videos
           GAHSHOMAR_WEBSITE: ${{ github.workspace }}/windows/website-shots
+          GAHSHOMAR_STORE: ${{ github.workspace }}/windows/store/pictures
         run: |
           mkdir -p screenshots videos
           dotnet test --project Gahshomar.UITests
@@ -148,11 +149,33 @@ jobs:
             windows/AppPackages/*.msix
             windows/AppPackages/*.cer
           if-no-files-found: ignore
-      # For Partner Center: the packages that were just tested (the Store signs them).
+      # Microsoft's own check of the package, which the Store also runs. Reported, not required:
+      # some of its tests need a desktop edition of Windows.
+      - name: Windows App Certification Kit
+        continue-on-error: true
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          $kit = "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe"
+          $package = (Get-ChildItem windows/AppPackages -Filter '*_x64.msix')[0].FullName
+          & $kit reset
+          & $kit test -appxpackagepath $package -reportoutputpath "$pwd\windows\store\certification.xml"
+          [xml]$report = Get-Content windows/store/certification.xml
+          "Overall: $($report.REPORT.OVERALL_RESULT)"
+          $report.SelectNodes('//TEST') | ForEach-Object { "$($_.RESULT.InnerText)  $($_.NAME)" }
+      # For Partner Center: the packages that were just tested (the Store signs them) and the
+      # listing's pictures. The listing's texts are in fastlane/metadata/windows.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-store-pictures
+          path: windows/store/pictures
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: windows-store
-          path: windows/store/*.msixupload
+          path: |
+            windows/store/*.msixupload
+            windows/store/certification.xml
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:

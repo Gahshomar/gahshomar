@@ -1,0 +1,9 @@
+Persian and Gregorian calendars in one month grid
+Yearly events that repeat on their Persian date
+Export for Outlook, Google and Apple calendars (.ics), with reminders
+Pinned dates in both calendars, with the days between them
+Today’s Persian day by the clock and on the taskbar button
+Widgets for the date and the month
+Yalda, Nowruz, Sizdah Bedar and other cultural occasions
+Persian and English, with Afghan month names as an option
+Works offline: no account, no ads, no tracking
