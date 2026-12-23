@@ -33,6 +33,9 @@ QQC2.Page {
     // stack in one column, then the weekday goes, then the events. Dates are never cut.
     // The rows leave room for the scroll bar when it shows (on the left in Persian).
     readonly property real w: list.width - list.barW
+    // Which columns show and how rows wrap is decided as if the scroll bar always showed:
+    // row heights decide whether it shows, so asking for it here would loop.
+    readonly property real fitW: list.width - (embedded ? 0 : vbar.implicitWidth)
     readonly property real pad: Kirigami.Units.smallSpacing * 2 + 2
     FontMetrics { id: fm; font: Kirigami.Theme.defaultFont }
     FontMetrics { id: fmb; font.family: Kirigami.Theme.defaultFont.family; font.pointSize: Kirigami.Theme.defaultFont.pointSize; font.weight: Font.DemiBold }
@@ -63,18 +66,18 @@ QQC2.Page {
     readonly property real gripW: Kirigami.Units.gridUnit * 1.6
     readonly property real xW: Kirigami.Units.gridUnit * 1.9
     // The narrowest tables put the day count under the dates too.
-    readonly property bool gapUnder: gripW + xW + gapNeed + Math.max(mainNeed, otherNeed) > w
+    readonly property bool gapUnder: gripW + xW + gapNeed + Math.max(mainNeed, otherNeed) > fitW
     readonly property real fixed: gripW + xW + (gapUnder ? 0 : gapNeed)
-    readonly property bool merged: fixed + wdNeed + mainNeed + otherNeed + evMin > w
+    readonly property bool merged: fixed + wdNeed + mainNeed + otherNeed + evMin > fitW
     readonly property real dateNeed: Math.max(mainNeed, otherNeed, headW(root.v.pinHead.both))
-    readonly property bool showWd: !merged || fixed + wdNeed + dateNeed + evMin <= w
-    readonly property bool showEv: fixed + dateNeed + evMin <= w
+    readonly property bool showWd: !merged || fixed + wdNeed + dateNeed + evMin <= fitW
+    readonly property bool showEv: fixed + dateNeed + evMin <= fitW
     // Event names that do not fit their column wrap onto a second line rather than being cut.
-    readonly property bool evWraps: showEv && colW(3) < evNeed
+    readonly property bool evWraps: showEv && colW(3, fitW) < evNeed
     // With no room for an events column, the event goes on a line of its own under the dates.
     readonly property bool evUnder: !showEv && pins.some(p => p.ev !== "")
     // ...in two lines when a name is wider than the dates column.
-    readonly property bool evUnderWraps: evUnder && evNeed - pad > colW(1)
+    readonly property bool evUnderWraps: evUnder && evNeed - pad > colW(1, fitW)
     readonly property int lines: 1 + (merged || evWraps ? 1 : 0) + (gapUnder ? 1 : 0) + (evUnder ? 1 : 0) + (evUnderWraps ? 1 : 0)
     // One line of the table's own text: Persian lines are taller than the Latin font's metrics.
     Text { id: lineProbe; visible: false; font: Kirigami.Theme.defaultFont; text: tbl.pins.map(p => p.main + p.other + p.ev).join(" ") || "x" }
@@ -82,9 +85,9 @@ QQC2.Page {
     readonly property real rowH: lines > 1 ? lineH * lines + Kirigami.Units.smallSpacing * 3 : Math.max(lineH + Kirigami.Units.smallSpacing * 3, Kirigami.Units.gridUnit * 1.8)
     // Widths of: weekday, main date (both dates when merged), other date, events, gap.
     // Spare room goes to the events column, or spreads over the dates when it is hidden.
-    function colW(i) {
+    function colW(i, width) {
         const wd = showWd ? wdNeed : 0, d1 = merged ? dateNeed : mainNeed, d2 = merged ? 0 : otherNeed
-        const spare = Math.max(0, w - fixed - wd - d1 - d2 - (showEv ? evMin : 0))
+        const spare = Math.max(0, (width === undefined ? w : width) - fixed - wd - d1 - d2 - (showEv ? evMin : 0))
         return [wd, d1 + (showEv ? 0 : spare), d2, showEv ? evMin + spare : 0, gapUnder ? 0 : gapNeed][i]
     }
     readonly property var parts: [showWd ? 1 : 0, 1, merged ? 0 : 1, showEv ? 1 : 0, gapUnder ? 0 : 1]

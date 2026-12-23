@@ -31,11 +31,14 @@ PlasmaExtras.Representation {
     // On the desktop the view is usually narrow and stacked: the month and a few coming days
     // must both show. (Not from `wide`: a minimum that follows the width would loop.)
     property bool onDesktop: false
-    readonly property real minHeight: Kirigami.Units.gridUnit * (onDesktop ? 31 : 26)
+    // Larger text needs more room: the grid unit does not follow the font size.
+    FontMetrics { id: textFont; font: Kirigami.Theme.defaultFont }
+    readonly property real textScale: Math.max(1, textFont.height / Kirigami.Units.gridUnit)
+    readonly property real minHeight: Kirigami.Units.gridUnit * ((onDesktop ? 31 : 26) + 14 * (textScale - 1))
     Layout.minimumWidth: minWidth
     Layout.minimumHeight: minHeight
     Layout.preferredWidth: Kirigami.Units.gridUnit * 34
-    Layout.preferredHeight: Kirigami.Units.gridUnit * 26
+    Layout.preferredHeight: minHeight
     collapseMarginsHint: true
 
     LayoutMirroring.enabled: rtl
@@ -223,6 +226,14 @@ PlasmaExtras.Representation {
                         y: monthBtn.height
                         x: view.rtl ? monthBtn.width - width : 0
                         padding: Kirigami.Units.smallSpacing
+                        margins: Kirigami.Units.smallSpacing
+                        // Twelve equal buttons, as wide as the longest name needs.
+                        FontMetrics { id: monthFont; font: Kirigami.Theme.defaultFont }
+                        readonly property real cellW: {
+                            let x = 0
+                            for (const n of view.grid ? view.grid.months : []) x = Math.max(x, monthFont.advanceWidth(n))
+                            return Math.max(Kirigami.Units.gridUnit * 5, Math.ceil(x) + Kirigami.Units.smallSpacing * 2 + 4)
+                        }
                         GridLayout {
                             columns: 3
                             LayoutMirroring.enabled: view.rtl
@@ -235,7 +246,9 @@ PlasmaExtras.Representation {
                                     required property string modelData
                                     required property int index
                                     objectName: "month-" + (index + 1)
-                                    Layout.preferredWidth: Kirigami.Units.gridUnit * 5
+                                    Layout.preferredWidth: monthPopup.cellW
+                                    leftPadding: Kirigami.Units.smallSpacing
+                                    rightPadding: Kirigami.Units.smallSpacing
                                     text: modelData
                                     checkable: true
                                     checked: view.month === index + 1

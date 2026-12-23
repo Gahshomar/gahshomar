@@ -694,6 +694,7 @@ Item {
             if (filmed) hold(1800)
             step("انتخاب فروردین از جدول ماه‌ها، سه در چهار", "Pick Farvardin from the 3×4 month grid")
             press("monthBtn")
+            then(() => check(lang + " applet month grid", find("month-1").parent))
             grab(lang + "-applet-month")
             if (filmed) hold(800)
             press("month-1")
