@@ -3,22 +3,31 @@
 # review (CI, under Xvfb).
 #   tools/ci-shots.sh KEY.der OUTDIR DEVICE...
 # Each device: glance, Today, Coming up, month, month picker and settings, in
-# English and in Persian (a build whose default language is Persian).
+# English and in Persian (a build whose default language is Persian), then Today and
+# Coming up with a long event name (a build with a demo event).
 set -uo pipefail
 key=$1
 outdir=$2
 shift 2
 here=$(cd "$(dirname "$0")/.." && pwd)
 mkdir -p "$outdir"
-simulator >/tmp/simulator-shots.log 2>&1 &
-sim=$!
+sim=
+start_sim() {
+  # A new simulator for every try: one that has stopped redrawing stays that way.
+  if [ -n "$sim" ]; then
+    pkill -f "monkeydo|shell --transport" 2>/dev/null || true
+    kill "$sim" 2>/dev/null || true
+    wait "$sim" 2>/dev/null || true
+  fi
+  simulator >/tmp/simulator-shots.log 2>&1 &
+  sim=$!
+  sleep 8
+}
 # The complication test face runs on every watch the app does.
 face=$here/tools/complication-face
 grep '<iq:product ' "$here/manifest.xml" > "$face/products.tmp"
 sed -e "/<!-- PRODUCTS -->/r $face/products.tmp" -e '/<!-- PRODUCTS -->/d' "$face/manifest.in.xml" > "$face/manifest.xml"
 rm -f "$face/products.tmp"
-trap 'kill $sim 2>/dev/null || true' EXIT
-sleep 8
 
 win() {
   local w=""
@@ -65,10 +74,13 @@ run() {
 # (getGlanceView is left out), built as a device app, which opens straight
 # into its first screen.
 sed 's/type="widget"/type="watch-app"/' "$here/manifest.xml" > "$here/shots-manifest.xml"
-printf 'project.manifest = shots-manifest.xml\nbase.sourcePath = source\nbase.excludeAnnotations = withGlance;defaultFa\n' > "$here/shots.jungle"
+printf 'project.manifest = shots-manifest.xml\nbase.sourcePath = source\nbase.excludeAnnotations = withGlance;defaultFa;demoEvents\n' > "$here/shots.jungle"
 # The Persian walk-through: the same build, Persian until the phone says otherwise.
-printf 'project.manifest = shots-manifest.xml\nbase.sourcePath = source\nbase.excludeAnnotations = withGlance;defaultEn\n' > "$here/shots-fa.jungle"
-printf 'project.manifest = manifest.xml\nbase.sourcePath = source\nbase.excludeAnnotations = defaultEn\n' > "$here/glance-fa.jungle"
+printf 'project.manifest = shots-manifest.xml\nbase.sourcePath = source\nbase.excludeAnnotations = withGlance;defaultEn;demoEvents\n' > "$here/shots-fa.jungle"
+printf 'project.manifest = manifest.xml\nbase.sourcePath = source\nbase.excludeAnnotations = defaultEn;demoEvents\n' > "$here/glance-fa.jungle"
+# The same walk-through builds with a long event name, which has to wrap.
+sed 's/demoEvents/realEvents/' "$here/shots.jungle" > "$here/long-shots.jungle"
+sed 's/demoEvents/realEvents/' "$here/shots-fa.jungle" > "$here/long-shots-fa.jungle"
 trap 'kill $sim 2>/dev/null || true; rm -f "$here/shots-manifest.xml" "$here"/*shots*.jungle "$here/glance-fa.jungle"' EXIT
 
 record() {
@@ -120,32 +132,46 @@ walk() {
 for device in "$@"; do
   dir=$(mktemp -d)
   for lang in en fa; do
-    # Every run starts from a fresh install: nothing left by the previous one.
-    find /tmp -path "*com.garmin.connectiq*" \( -ipath "*APPS/DATA*" -o -ipath "*APPS/SETTINGS*" \) -type f -delete 2>/dev/null
-    glance=$here/monkey.jungle app=$here/shots.jungle
-    [ $lang = fa ] && glance=$here/glance-fa.jungle app=$here/shots-fa.jungle
-    monkeyc -f "$glance" -d "$device" -y "$key" -w -o "$dir/glance-$lang.prg" || continue 2
-    monkeyc -f "$app" -d "$device" -y "$key" -w -o "$dir/app-$lang.prg" || continue 2
-    run "$dir/glance-$lang.prg" "$device" "glance-$lang" || { echo "$device: simulator did not take the app"; continue 2; }
-    sleep 10
-    # One video per watch and language: the glance (launcher icon and date), the
-    # app's pages, then the complication on a watch face.
-    record "$device-$lang"
-    step "Glance list: Gahshomar icon and today's Persian date" "فهرست نگاه سریع: نماد گاه‌شمار و تاریخ شمسی امروز"
-    sleep 2
-    # The glance list opens with ours at the top; one step brings it to the middle.
-    press down
-    shot "$device-$lang-0-glance"
-    step "Opening Gahshomar" "باز کردن گاه‌شمار"
-    run "$dir/app-$lang.prg" "$device" "app-$lang" || { stop "$device-$lang"; continue 2; }
-    sleep 8
-    walk $lang
-    if [ -f "$dir/face.prg" ] || monkeyc -f "$here/tools/complication-face/monkey.jungle" -d "$device" -y "$key" -w -o "$dir/face.prg"; then
-      step "Watch face with the “Persian date” complication" "صفحه‌ساعت با کمپلیکیشن «تاریخ شمسی»"
-      run "$dir/face.prg" "$device" "face-$lang" && { sleep 6; shot "$device-$lang-6-complication"; sleep 2; }
-    fi
-    stop "$device-$lang"
+    # The simulator sometimes stops redrawing after the first page, so every page comes
+    # out the same: then that watch and language are taken again, once.
+    for attempt in 1 2; do
+      start_sim
+      # Every run starts from a fresh install: nothing left by the previous one.
+      find /tmp -path "*com.garmin.connectiq*" \( -ipath "*APPS/DATA*" -o -ipath "*APPS/SETTINGS*" \) -type f -delete 2>/dev/null
+      glance=$here/monkey.jungle app=$here/shots.jungle long=$here/long-shots.jungle
+      [ $lang = fa ] && glance=$here/glance-fa.jungle app=$here/shots-fa.jungle long=$here/long-shots-fa.jungle
+      monkeyc -f "$glance" -d "$device" -y "$key" -w -o "$dir/glance-$lang.prg" || continue 3
+      monkeyc -f "$app" -d "$device" -y "$key" -w -o "$dir/app-$lang.prg" || continue 3
+      monkeyc -f "$long" -d "$device" -y "$key" -w -o "$dir/long-$lang.prg" || continue 3
+      run "$dir/glance-$lang.prg" "$device" "glance-$lang" || { echo "$device: simulator did not take the app"; continue 3; }
+      sleep 10
+      # One video per watch and language: the glance (launcher icon and date), the
+      # app's pages, then the complication on a watch face.
+      record "$device-$lang"
+      step "Glance list: Gahshomar icon and today's Persian date" "فهرست نگاه سریع: نماد گاه‌شمار و تاریخ شمسی امروز"
+      sleep 2
+      # The glance list opens with ours at the top; one step brings it to the middle.
+      press down
+      sleep 1  # let the list finish scrolling (instinctcrossoveramoled was caught mid-scroll)
+      shot "$device-$lang-0-glance"
+      step "Opening Gahshomar" "باز کردن گاه‌شمار"
+      run "$dir/app-$lang.prg" "$device" "app-$lang" || { stop "$device-$lang"; continue 3; }
+      sleep 8
+      walk $lang
+      if [ -f "$dir/face.prg" ] || monkeyc -f "$here/tools/complication-face/monkey.jungle" -d "$device" -y "$key" -w -o "$dir/face.prg"; then
+        step "Watch face with the “Persian date” complication" "صفحه‌ساعت با کمپلیکیشن «تاریخ شمسی»"
+        run "$dir/face.prg" "$device" "face-$lang" && { sleep 6; shot "$device-$lang-6-complication"; sleep 2; }
+      fi
+      step "An event with a long name: it wraps, nothing is cut" "رویدادی با نام بلند: در چند خط، بدون کوتاه شدن"
+      run "$dir/long-$lang.prg" "$device" "long-$lang" && { sleep 4; shot "$device-$lang-7-long-today"; press down; shot "$device-$lang-8-long-coming"; sleep 1; }
+      stop "$device-$lang"
+      n=$(md5sum "$outdir/$device-$lang"-[1234]-*.png 2>/dev/null | cut -c1-32 | sort -u | wc -l)
+      [ "$n" -ge 4 ] && break
+      if [ $attempt = 1 ]; then echo "$device $lang: only $n distinct pages, taking them again"
+      else echo "::error::$device $lang: only $n distinct pages after a second try"; failed=1; fi
+    done
   done
 done
 find /tmp -maxdepth 7 -ipath "*connectiq*" 2>/dev/null | head -80 > "$outdir/simulator-files.txt"
 ls "$outdir"
+exit ${failed:-0}

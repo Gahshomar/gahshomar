@@ -108,7 +108,7 @@ class MonthPicker extends WatchUi.View {
                 // Three letters, as Garmin's own month pickers do ("Sep", "Far").
                 name = name.substring(0, 3);
             }
-            name = Txt.fit(dc, Txt.S, name, cellW - 6);
+            name = Txt.fit(dc, Txt.S, name, cellW - 2);
             Txt.draw(dc, x + cellW / 2, cy2 + cellH / 2, Txt.S, name, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
             cells.add([x, cy2, x + cellW, cy2 + cellH]);
         }
