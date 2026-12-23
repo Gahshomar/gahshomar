@@ -124,7 +124,8 @@ Item {
             target.grabToImage(r => { if (!r.saveToFile(drv.out + "/" + name + ".png")) drv.fail("could not save " + name) })
         }, 400)
     }
-    function resize(w, h) { then(() => { root.width = w; root.height = h }, 600) }
+    // Without a window manager the window can lose the focus when a dialog closes: take it back.
+    function resize(w, h) { then(() => { root.width = w; root.height = h; root.requestActivate() }, 600) }
     // Waits (up to 10 s) until cond() holds; fails with `what` if it never does.
     function waitFor(cond, what) {
         then(() => {

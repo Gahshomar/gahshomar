@@ -88,7 +88,7 @@ QQC2.Page {
     }
     readonly property var parts: [showWd ? 1 : 0, 1, merged ? 0 : 1, showEv ? 1 : 0, gapUnder ? 0 : 1]
 
-    implicitHeight: embedded ? header.implicitHeight + Math.max(list.contentHeight + headRow.height, Kirigami.Units.gridUnit * 6) + Kirigami.Units.largeSpacing * 2 : 0
+    implicitHeight: embedded ? header.implicitHeight + (pins.length ? list.contentHeight + headRow.height : noPins.implicitHeight + Kirigami.Units.gridUnit * 2) + Kirigami.Units.largeSpacing * 2 : 0
     Component.onCompleted: { syncRows(); root.register("pins", tbl) }
 
     background: Rectangle { color: Kirigami.Theme.backgroundColor }
@@ -335,6 +335,7 @@ QQC2.Page {
             }
         }
         Kirigami.PlaceholderMessage {
+            id: noPins
             objectName: "noPins"
             anchors.centerIn: parent
             width: parent.width - Kirigami.Units.gridUnit * 4
