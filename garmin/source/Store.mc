@@ -61,7 +61,12 @@ module Store {
         return _get("monthCal") == Cal.GREGORIAN ? Cal.GREGORIAN : Cal.PERSIAN;
     }
 
+    // Coming up as last worked out, for the day it starts from. Anything stored clears it.
+    var _next as Array<Array>? = null;
+    var _nextFrom as Number = 0;
+
     function set(key as String, value as PropertyValueType) as Void {
+        _next = null;
         if (value == null) {
             Storage.deleteValue(key);
         } else {
@@ -78,6 +83,7 @@ module Store {
         if (!(data instanceof Dictionary)) {
             return false;
         }
+        _next = null;
         var evs = data.get("events");
         if (evs instanceof Array) {
             var keep = [] as Array<Dictionary>;
@@ -121,14 +127,22 @@ module Store {
     //! For the screenshots of long names only (tools/ci-shots.sh): a long name tomorrow,
     //! and as many and as long events as the watch keeps, the most work it can get.
     (:demoEvents)
+    var _demo as Array<Dictionary>? = null;
+
+    (:demoEvents)
     function events() as Array<Dictionary> {
-        var d = Cal.toGregorian(Cal.today() + 1);
-        var t = isFa() ? "سالگرد ازدواج مامان و بابا" : "Mum and Dad's wedding anniversary";
-        var more = isFa() ? "تولد دخترخالهٔ عزیزم که در شهر شیراز زندگی می‌کند و معلم است" : "Birthday of my dear cousin who lives and teaches in Shiraz";
-        var out = [{"t" => t, "c" => 1, "m" => d[1], "d" => d[2]}] as Array<Dictionary>;
-        for (var i = 1; i < MAX_EVENTS; i++) {
-            d = Cal.toGregorian(Cal.today() + 1 + i * 2);
-            out.add({"t" => more, "c" => 1, "m" => d[1], "d" => d[2]});
+        var out = _demo;
+        if (out == null) {
+            var first = Cal.today() + 1;
+            var d = Cal.toGregorian(first);
+            var t = isFa() ? "سالگرد ازدواج مامان و بابا" : "Mum and Dad's wedding anniversary";
+            var more = isFa() ? "تولد دخترخالهٔ عزیزم که در شهر شیراز زندگی می‌کند و معلم است" : "Birthday of my dear cousin who lives and teaches in Shiraz";
+            out = [{"t" => t, "c" => 1, "m" => d[1], "d" => d[2]}] as Array<Dictionary>;
+            for (var i = 1; i < MAX_EVENTS; i++) {
+                d = Cal.toGregorian(first + i * 2);
+                out.add({"t" => more, "c" => 1, "m" => d[1], "d" => d[2]});
+            }
+            _demo = out;
         }
         return out;
     }
@@ -222,7 +236,12 @@ module Store {
 
     //! The next `count` items from `from` on, looking COMING_UP_DAYS ahead.
     function upcoming(from as Number, count as Number) as Array<Array> {
-        var l = between(from, from + COMING_UP_DAYS);
+        var l = _next;
+        if (l == null || _nextFrom != from) {
+            l = between(from, from + COMING_UP_DAYS);
+            _next = l;
+            _nextFrom = from;
+        }
         return l.size() > count ? l.slice(0, count) : l;
     }
 }
