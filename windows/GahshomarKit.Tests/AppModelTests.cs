@@ -268,6 +268,76 @@ public class AppModelTests
         Assert.True(File.Exists(path + ".unreadable"));
     }
 
+    /// <summary>The app closed (or killed: every change is on disk at once) and opened again on the
+    /// same file, as after an update.</summary>
+    [Fact]
+    public void EverythingIsKeptAfterClosing()
+    {
+        var path = Path.Combine(Directory.CreateTempSubdirectory().FullName, "store.json");
+        AppModel Open() => new(new FileStore(path), ["en-US"], () => "2026-12-18");
+        var a = Open();
+        a.SetLanguage(AppLang.Fa);
+        a.SetWeekStart(0);
+        a.SetAfghanNames(true);
+        a.SetOccasions(false);
+        a.SetCalendar(CalendarKind.Gregorian);
+        a.TourSeen = true;
+        a.Set(AppModel.Keys.Panes, "{}");
+        a.ClearPins();
+        foreach (var d in new[] { "2027-02-13", "2026-12-21", "2026-12-25" }) { a.Select(d); a.TogglePin(); }
+        a.MovePin(2, 0);
+        a.Unpin("2026-12-21");
+        var events = a.Book.ToJson();
+
+        var b = Open();
+        Assert.False(b.FirstLaunch);
+        Assert.Equal(["2026-12-25", "2027-02-13"], b.Pins);
+        Assert.Equal(a.Prefs, b.Prefs);
+        Assert.Equal(CalendarKind.Gregorian, b.Cal);
+        Assert.Equal(events, b.Book.ToJson());
+        Assert.True(b.TourSeen);
+        Assert.Equal("{}", b.Get(AppModel.Keys.Panes));
+        // An emptied table stays empty.
+        b.ClearPins();
+        Assert.Empty(Open().Pins);
+    }
+
+    [Fact]
+    public void UnreadablePinsAreCopied()
+    {
+        var store = new MemoryStore(new() { [AppModel.Keys.Pins] = "not json" });
+        Assert.Equal(["2026-12-18", "2027-03-21"], Model(store).Pins);
+        Assert.Equal("not json", store.Get(AppModel.Keys.Pins + ".unreadable"));
+        // One bad date costs only itself.
+        const string mixed = """["2026-12-21","2026-13-40",null,"2027-02-13"]""";
+        store = new MemoryStore(new() { [AppModel.Keys.Pins] = mixed });
+        Assert.Equal(["2026-12-21", "2027-02-13"], Model(store).Pins);
+        Assert.Equal(mixed, store.Get(AppModel.Keys.Pins + ".unreadable"));
+        // Nothing wrong, nothing copied.
+        store = new MemoryStore(new() { [AppModel.Keys.Pins] = "[]" });
+        Assert.Empty(Model(store).Pins);
+        Assert.Null(store.Get(AppModel.Keys.Pins + ".unreadable"));
+    }
+
+    [Fact]
+    public async Task FileStoreWaitsForAFileHeldAtStart()
+    {
+        var path = Path.Combine(Directory.CreateTempSubdirectory().FullName, "store.json");
+        new FileStore(path).Set("k", "v");
+        var held = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        var opening = Task.Run(() => new FileStore(path), TestContext.Current.CancellationToken);
+        await Task.Delay(300, TestContext.Current.CancellationToken);
+        held.Dispose();
+        Assert.Equal("v", (await opening).Get("k"));
+        // Held for longer than the app waits: what was there is copied before it is saved over.
+        held = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        var late = new FileStore(path);
+        held.Dispose();
+        Assert.Null(late.Get("k"));
+        late.Set("k", "new");
+        Assert.Contains("\"v\"", File.ReadAllText(path + ".unreadable"));
+    }
+
     [Fact]
     public void FileStoreNoticesAnotherWriterEvenAfterItsOwnWrite()
     {

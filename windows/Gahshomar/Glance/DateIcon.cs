@@ -51,9 +51,7 @@ public static class DateIcon
             gr.DrawString(g.Month, mf, mb, new RectangleF(rect.X, rect.Y, rect.Width, strip), sf);
         }
         var body = new RectangleF(rect.X, rect.Y + strip, rect.Width, rect.Height - strip);
-        using var df = Fit(gr, g.Day, body.Width * (small ? 0.96f : 0.92f), body.Height * (small ? 0.9f : 0.92f), FontStyle.Bold);
-        using var db = new SolidBrush(fg);
-        gr.DrawString(g.Day, df, db, new RectangleF(body.X, body.Y + size * 0.02f, body.Width, body.Height), sf);
+        FillDay(gr, g.Day, body, body.Width * (small ? 0.72f : 0.7f), body.Height * (small ? 0.68f : 0.64f), fg);
         return bmp;
     }
 
@@ -86,17 +84,34 @@ public static class DateIcon
             gr.FillPath(fill, path);
             gr.DrawPath(edge, path);
         }
-        using var f = Fit(gr, g.Day, size * 0.86f, size * 0.8f, FontStyle.Bold);
-        using var b = new SolidBrush(Color.White);
-        using var sf = Centered();
-        gr.DrawString(g.Day, f, b, new RectangleF(0, size * 0.04f, size, size), sf);
+        FillDay(gr, g.Day, new RectangleF(0, 0, size, size), size * 0.7f, size * 0.62f, Color.White);
         return bmp;
     }
 
+    /// <summary>The day's digits as large as the box allows, in the middle of it. Drawn from their
+    /// outlines: at 16 px a font's hinting moves the strokes of ۲ until it reads as a Y.</summary>
+    static void FillDay(Graphics gr, string day, RectangleF body, float width, float height, Color color)
+    {
+        using var path = new GraphicsPath();
+        using (var family = new FontFamily(DigitFont(day)))
+            path.AddString(day, family, (int)FontStyle.Bold, 100, PointF.Empty, StringFormat.GenericTypographic);
+        var b = path.GetBounds();
+        var k = Math.Min(width / b.Width, height / b.Height);
+        using var m = new Matrix();
+        m.Translate(body.X + body.Width / 2, body.Y + body.Height / 2);
+        m.Scale(k, k);
+        m.Translate(-(b.X + b.Width / 2), -(b.Y + b.Height / 2));
+        path.Transform(m);
+        using var brush = new SolidBrush(color);
+        gr.FillPath(brush, path);
+    }
+
+    /// <summary>Persian digits keep their shape at icon sizes in Tahoma.</summary>
+    static string DigitFont(string s) => s.Any(c => c is >= '\u06F0' and <= '\u06F9') ? "Tahoma" : "Segoe UI";
+
     static Font Fit(Graphics gr, string s, float w, float h, FontStyle style)
     {
-        // Persian digits keep their shape at icon sizes in Tahoma (in Segoe UI a small ۲ read as T).
-        var family = s.Any(c => c is >= '\u06F0' and <= '\u06F9') ? "Tahoma" : "Segoe UI";
+        const string family = "Segoe UI";
         var px = h;
         while (px > 4)
         {

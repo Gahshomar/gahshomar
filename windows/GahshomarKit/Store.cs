@@ -28,11 +28,27 @@ public sealed class FileStore : IAppStore
     readonly string path;
     readonly Lock gate = new();
     Dictionary<string, string> values;
+    /// <summary>The file was there but held by someone else at start: the app runs without its data.</summary>
+    bool unread;
 
     public FileStore(string path)
     {
         this.path = path;
-        values = Read(path) ?? [];
+        var read = Read(path);
+        // Held for a moment (antivirus, a backup): the app must not start as if it were empty.
+        for (var attempt = 0; read is null && attempt < 40; attempt++)
+        {
+            Thread.Sleep(50);
+            read = Read(path);
+        }
+        unread = read is null;
+        values = read ?? [];
+    }
+
+    void KeepCopy()
+    {
+        try { File.Copy(path, path + ".unreadable", overwrite: true); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
     /// <summary>The file's keys; empty when there is no file or it is not JSON (a copy of it is
@@ -65,6 +81,9 @@ public sealed class FileStore : IAppStore
             // what is on disk, so its keys are kept. If the file can't be read now, keep ours.
             if (Read(path) is { } disk)
             {
+                // The data that could not be read at start is about to be saved over.
+                if (unread && disk.Count > 0) KeepCopy();
+                unread = false;
                 if (!SameAs(disk)) external = true;
                 values = disk;
             }

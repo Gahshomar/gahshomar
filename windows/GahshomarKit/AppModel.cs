@@ -107,22 +107,28 @@ public sealed class AppModel
         Prefs = Prefs.Load(store, languages);
         Selected = Today;
         Month = GahshomarCore.MonthOf(Prefs.Cal, Today);
-        Pins = LoadPins() ?? DefaultPins();
+        Pins = LoadPins(keepCopy: true) ?? DefaultPins();
         Save();
     }
 
-    List<string>? LoadPins()
+    /// <summary>The saved pins, without any that is not a real date; null when there are none saved
+    /// or they are not a list.</summary>
+    /// <param name="keepCopy">Keep a copy of what could not be read, before the app saves over it.</param>
+    List<string>? LoadPins(bool keepCopy = false)
     {
         var s = store.Get(Keys.Pins);
         if (s is null) return null;
-        try
-        {
-            var saved = JsonSerializer.Deserialize<List<string>>(s);
-            if (saved is null) return null;
-            foreach (var p in saved) GahshomarCore.WeekdayOf(p); // every one a real date
-            return saved;
-        }
-        catch (Exception e) when (e is JsonException or CoreException) { return null; }
+        List<string?>? saved = null;
+        try { saved = JsonSerializer.Deserialize<List<string?>>(s); } catch (JsonException) { }
+        var real = saved?.OfType<string>().Where(IsDate).ToList();
+        if (keepCopy && real?.Count != saved?.Count || keepCopy && saved is null) store.Set(Keys.Pins + ".unreadable", s);
+        return real;
+    }
+
+    static bool IsDate(string iso)
+    {
+        try { GahshomarCore.WeekdayOf(iso); return true; }
+        catch (CoreException) { return false; }
     }
 
     /// <summary>Today and the next Nowruz, to show what the table is for.</summary>
