@@ -120,13 +120,25 @@ walk() {
   press down;  press up
   step "Start: pick a month (3×4)" "شروع: انتخاب ماه (۳ در ۴)"
   press enter; shot "$p-4-picker"
-  step "Back to the month, then to Today" "برگشت به ماه، سپس امروز"
+  step "Back to the month, then to coming up" "برگشت به ماه، سپس پیش رو"
   press esc
   press esc
   step "Menu: settings" "منو: تنظیمات"
   press menu;  shot "$p-5-settings"
   press down;  sleep 1
-  press esc
+  # Watches with buttons only: the second setting has the focus now.
+  if [ "$(python3 "$here/tools/sim-button.py" "$device" down | cut -d' ' -f1)" != swipe ]; then
+    step "Occasions off: nothing coming up" "مناسبت‌ها خاموش: رویدادی نیست"
+    press enter; sleep 1
+    press esc;   shot "$p-9-empty-coming"
+    press up;    shot "$p-10-empty-today"
+    step "Occasions on again" "مناسبت‌ها دوباره روشن"
+    press menu;  press down
+    press enter; sleep 1
+    press esc
+  else
+    press esc
+  fi
 }
 
 for device in "$@"; do
@@ -165,6 +177,10 @@ for device in "$@"; do
       step "An event with a long name: it wraps, nothing is cut" "رویدادی با نام بلند: در چند خط، بدون کوتاه شدن"
       run "$dir/long-$lang.prg" "$device" "long-$lang" && { sleep 4; shot "$device-$lang-7-long-today"; press down; shot "$device-$lang-8-long-coming"; sleep 1; }
       stop "$device-$lang"
+      # The app must not crash, with the heaviest list of events included.
+      if grep -liE "app crash|watchdog" "$outdir/$device"-*-"$lang.log"; then
+        echo "::error::$device $lang: the app crashed"; failed=1
+      fi
       n=$(md5sum "$outdir/$device-$lang"-[1234]-*.png 2>/dev/null | cut -c1-32 | sort -u | wc -l)
       [ "$n" -ge 4 ] && break
       if [ $attempt = 1 ]; then echo "$device $lang: only $n distinct pages, taking them again"

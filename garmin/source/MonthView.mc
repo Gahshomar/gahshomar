@@ -162,7 +162,10 @@ class MonthView extends WatchUi.View {
             var col = fa ? 6 - c : c;
             Txt.draw(dc, x0 + col * cellW + cellW / 2, y, Txt.S, heads[(c + weekStart) % 7], Graphics.TEXT_JUSTIFY_CENTER);
         }
-        y += hS;
+        // A little air between the letters and today's mark in the first week, taken
+        // from the space above the switch.
+        var gap = hS / 8;
+        y += hS + gap;
         var items = Store.between(first, first + len - 1);
         var r = cellH / 2 - 1;
         if (r > cellW / 2 - 1) {
@@ -209,7 +212,7 @@ class MonthView extends WatchUi.View {
                 }
             }
         }
-        y += rows * cellH + hS / 2;
+        y += rows * cellH + hS / 2 - gap;
         if (head == null) {
             drawSwitch(dc, w / 2, y, hS, fa);
         }

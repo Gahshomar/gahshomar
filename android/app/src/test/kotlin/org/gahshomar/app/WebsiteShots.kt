@@ -26,7 +26,8 @@ private const val DIR = "build/website-shots"
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w411dp-h923dp-420dpi")
+// 923 dp of screen less the 53 dp (140 px) status bar that site/tools/run.py adds above the picture
+@Config(sdk = [35], qualifiers = "w411dp-h870dp-420dpi")
 class WebsitePhoneShots {
     @get:Rule val rule = createComposeRule()
 

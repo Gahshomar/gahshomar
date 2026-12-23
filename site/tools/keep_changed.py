@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """After re-framing: keeps only the pictures that really changed. A picture that differs from the
 committed one by less than 0.2% of its pixels (encoder or anti-aliasing noise) is put back, so a
-rebuild that changes nothing visible makes no commit. Prints the pictures that changed."""
+rebuild that changes nothing visible makes no commit. Noise is spread thinly: when any small part of
+the picture (1/40 of its width) changed by 5% or more, something was added, moved or removed there and the
+new picture stays (two rows gone from a list are under 0.2% of a desktop window).
+Prints the pictures that changed."""
 import io, subprocess, sys
 from PIL import Image, ImageChops
 
@@ -17,7 +20,9 @@ for line in out.splitlines():
     a, b = Image.open(io.BytesIO(old)).convert('RGBA'), Image.open(path).convert('RGBA')
     if a.size == b.size:
         diff = ImageChops.difference(a, b).convert('L').point(lambda v: 255 if v > 24 else 0)
-        if sum(diff.histogram()[255:]) / (a.width * a.height) < 0.002:
+        side = max(1, a.width // 40)
+        parts = diff.resize((max(1, a.width // side), max(1, a.height // side)), Image.BOX)
+        if diff.histogram()[255] / (a.width * a.height) < 0.002 and parts.getextrema()[1] < 0.05 * 255:
             subprocess.run(['git', 'checkout', '--', path], check=True); continue
     changed.append(path)
 if changed:
