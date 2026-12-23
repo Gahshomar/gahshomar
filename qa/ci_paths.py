@@ -48,6 +48,9 @@ WORKFLOWS = {
                                               'web/vite.config.ts', 'web/tsconfig.json', 'site/**']},
 }
 
+# Release workflows start only when their version file changes, not on every change to the app.
+RELEASES = {'mac-release.yml': ['ios/mac-testflight-version.txt']}
+
 WORKSPACES = ['.', 'kde']  # directories holding a Cargo workspace (Cargo.toml + Cargo.lock)
 
 
@@ -127,7 +130,10 @@ def missing():
         text = open(os.path.join(ROOT, '.github/workflows', f), encoding='utf-8').read()
         import yaml
         on = yaml.safe_load(text).get(True) or {}
-        if 'paths' in (on.get('push') or {}):
+        if f in RELEASES:
+            if on['push'].get('paths') != RELEASES[f]:
+                problems.append(f'.github/workflows/{f} must start only on {RELEASES[f]}')
+        elif 'paths' in (on.get('push') or {}):
             problems.append(f'.github/workflows/{f} filters by paths but is not in qa/ci_paths.py WORKFLOWS')
     return problems
 
