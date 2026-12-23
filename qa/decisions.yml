@@ -53,6 +53,17 @@ rules:
     applies: [web]
     review: Does the web app at phone width look like the iPhone app pictures, and at tablet and desktop width like the iPad app pictures?
 
+  - id: full-app-name
+    since: 2026-12-23
+    rule: >-
+      Where an app is named in full (store listings, About, page titles, the website, the web
+      app's manifest name) it is "Gahshomar Persian Calendar", in Persian "گاه‌شمار، تقویم شمسی". Labels under
+      icons stay "Gahshomar" / "گاه‌شمار", because phones cut long names there. App IDs do not
+      change.
+    applies: [all]
+    auto: full_app_name
+    review: Does every store listing, About window and page title shown use the full name, and every label under an icon the short one?
+
   - id: calendar-names
     since: 2026-12-16
     rule: >-

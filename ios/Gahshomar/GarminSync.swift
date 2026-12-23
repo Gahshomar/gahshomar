@@ -66,10 +66,13 @@ final class GarminSync: NSObject, IQDeviceEventDelegate {
     }
 
     private func deliver(to device: IQDevice) {
-        guard waiting.remove(device.uuid) != nil, let id = UUID(uuidString: Garmin.appId) else { return }
-        // The store id only matters for opening the store page, which the app never does.
-        let app = IQApp(uuid: id, store: id, device: device)
-        ConnectIQ.sharedInstance().sendMessage(message, to: app, progress: nil) { _ in }
+        guard waiting.remove(device.uuid) != nil else { return }
+        // To the released watch app and its beta: a message to one that is not installed just fails.
+        for id in [Garmin.appId, Garmin.betaAppId].compactMap(UUID.init(uuidString:)) {
+            // The store id only matters for opening the store page, which the app never does.
+            let app = IQApp(uuid: id, store: id, device: device)
+            ConnectIQ.sharedInstance().sendMessage(message, to: app, progress: nil) { _ in }
+        }
     }
 
     private func use(_ list: [IQDevice]) {
