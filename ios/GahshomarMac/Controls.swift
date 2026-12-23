@@ -45,7 +45,6 @@ struct MonthYearControls: View {
                     monthsOpen = false
                 }
             }
-            .tourTip(.month, tour, model.t)
 
             Picker(model.t.yearLabel, selection: Binding(get: { Int(m.year) }, set: { y in withAnimation { model.setYear(y) } })) {
                 ForEach((Int(m.year) - 60)...(Int(m.year) + 60), id: \.self) { y in
@@ -57,6 +56,7 @@ struct MonthYearControls: View {
             .fixedSize()
             .accessibilityIdentifier("yearButton")
         }
+        .tourTip(.month, tour, model.t) // the step names both: the month and the year
     }
 }
 

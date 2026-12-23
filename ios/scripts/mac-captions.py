@@ -5,7 +5,7 @@
                                                         line to LOG with the time it was printed
   mac-captions.py steps LOG START STEPS.json            writes the caption steps for the video that
                                                         started at START (the file record-mac.sh wrote)
-                                                        and prints the second the first test starts
+                                                        and prints where to cut it: start second, length
 
 A caption names the test that is running and its current step: the control it clicks, the key
 it presses or the screenshot it takes.
@@ -27,6 +27,7 @@ TESTS = {
     'testSettings': 'Settings',
     'testWidgets': 'Desktop widgets',
     'testLayouts': 'Window widths, 800 pt to 1920 pt',
+    'testSystemDark': 'Menu bar and Dock, the whole Mac dark',
 }
 
 SHOT_WORDS = {'fa': 'Persian', 'en': 'English', 'main': 'main window', 'wide': 'wide window (3 panes)',
@@ -72,6 +73,14 @@ def describe(action):
     m = re.match(r"Type '(.+)' into", action)
     if m:
         return f'Type "{m.group(1)}"' if latin(m.group(1)) else 'Type a Persian title'
+    m = re.match(r'Open the app: (.*)', action)
+    if m:
+        return 'Open the app: ' + m.group(1)
+    if action.startswith('Terminate '):
+        return 'Quit the app'
+    for label, word in (('Next', 'Next'), ('بعدی', 'Next'), ('Done', 'Done'), ('تمام', 'Done')):
+        if re.match(rf'Click "{label}" Button', action):
+            return f'Tour: {word}'
     if action.startswith('Click StatusItem'):
         return 'Click the menu bar item'
     m = re.match(r'(Click|Hover) (?:menu item )?"?([^"]*)"? MenuItem', action) or \
@@ -122,7 +131,9 @@ def steps(log, start_file, out):
         else:
             shown.append(r)
     json.dump(shown or [{'t': 0, 'text': 'Gahshomar for Mac'}], open(out, 'w'), indent=1)
-    print(f'{first:.1f}')
+    # The video ends 3 seconds after the last step (after it, the tests have ended).
+    last = max((r['t'] for r in result), default=first)
+    print(f'{first:.1f} {max(1.0, last - first + 3):.1f}')
 
 
 if __name__ == '__main__':

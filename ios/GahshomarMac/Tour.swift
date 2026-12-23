@@ -57,8 +57,8 @@ enum MacWords {
         switch s {
         case .month:
             return fa
-                ? (title: t.tour(s).title, body: "با پیکان‌ها یا ⌘← و ⌘→. برای رفتن یک‌راست به هر ماه یا سالی، روی نام ماه یا سال کلیک کنید.")
-                : (title: t.tour(s).title, body: "Use the arrows, or ⌘← and ⌘→. Click the month or the year to jump straight to it.")
+                ? (title: t.tour(s).title, body: "روی ماه یا سال کلیک کنید تا یک‌راست به هر ماه یا سالی بروید.")
+                : (title: t.tour(s).title, body: "Click the month or the year to jump straight to any month or year.")
         case .grid:
             return fa
                 ? (title: t.tour(s).title, body: "روی هر روزی کلیک کنید تا برگزیده شود. کلیدهای پیکان هم روز را جابه‌جا می‌کنند.")
@@ -71,10 +71,6 @@ enum MacWords {
             return fa
                 ? (title: t.tour(s).title, body: "رویدادهای همین روز و سپس آنچه در پیش است: رویدادهای سالانهٔ شما و مناسبت‌ها، با شمار روزها تا هر کدام. برای ویرایش، روی رویداد خودتان کلیک کنید.")
                 : (title: t.tour(s).title, body: "This day’s events, then what comes next: your yearly events and cultural occasions, counted in days. Click one of your events to change it.")
-        case .pins:
-            return fa
-                ? (title: t.tour(s).title, body: t.tour(s).body + " تنظیمات در منوی گاه‌شمار است (⌘,).")
-                : (title: t.tour(s).title, body: t.tour(s).body + " Settings are in the Gahshomar menu (⌘,).")
         default:
             return (t.tour(s).title, t.tour(s).body)
         }

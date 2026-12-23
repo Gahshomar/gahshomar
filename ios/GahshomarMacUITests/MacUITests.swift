@@ -10,8 +10,12 @@ final class MacUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
         // CI runs the layout sweep in a step of its own (LAYOUT=1) and the other tests in another.
-        let layoutRun = ProcessInfo.processInfo.environment["LAYOUT"] == "1"
+        // The system-dark pictures run in a step of their own too (SYSTEM_DARK=1), after CI turns
+        // the whole Mac dark.
+        let env = ProcessInfo.processInfo.environment
+        let layoutRun = env["LAYOUT"] == "1", darkRun = env["SYSTEM_DARK"] == "1"
         try XCTSkipIf(name.contains("testLayouts") != layoutRun, "runs in the other CI step")
+        try XCTSkipIf(name.contains("testSystemDark") != darkRun, "runs in the system-dark CI step")
     }
 
     override func tearDown() {
@@ -40,7 +44,10 @@ final class MacUITests: XCTestCase {
         if widgets { app.launchArguments += ["-GahshomarWidgets", "YES"] }
         if months { app.launchArguments += ["-GahshomarWidgetMonths", "YES"] }
         app.launchArguments += extra
-        app.launch()
+        // Names the launch in the test log, which the video captions read (mac-captions.py).
+        let what = [lang == .fa ? "Persian" : "English", dark ? "dark" : "light", widgets ? "widgets" : size,
+                    tour ? "first run" : nil].compactMap { $0 }.joined(separator: ", ")
+        XCTContext.runActivity(named: "Open the app: \(what)") { _ in app.launch() }
         app.activate()
         XCTAssertTrue(el(widgets ? "widgetGallery" : "grid").waitForExistence(timeout: 20), "the window did not open")
         settle()
@@ -129,13 +136,7 @@ final class MacUITests: XCTestCase {
             snap("settings-\(tag)", of: app.windows.containing(.any, identifier: "language").firstMatch)
             app.typeKey("w", modifierFlags: .command)
 
-            openMenuBarPanel()
-            snap("menubar-\(tag)", screen: true)
-            click("panelMonth")
-            settle()
-            snap("menubar-months-\(tag)", screen: true)
-            pressEscape()
-            pressEscape()
+            if !dark { menuBarPictures(tag) } // dark ones: testSystemDark, with the whole Mac dark
             app.terminate()
 
             // Every step of the tour.
@@ -153,6 +154,27 @@ final class MacUITests: XCTestCase {
                 step += 1
             }
             XCTAssertGreaterThan(step, 3, "the tour has its steps")
+        }
+    }
+
+    /// The menu bar item, its panel (also with its 3x4 months open) and the Dock tile: whole-screen
+    /// pictures, so the system's own appearance shows.
+    func menuBarPictures(_ tag: String) {
+        openMenuBarPanel()
+        snap("menubar-\(tag)", screen: true)
+        click("panelMonth")
+        settle()
+        snap("menubar-months-\(tag)", screen: true)
+        pressEscape()
+        pressEscape()
+    }
+
+    /// The menu bar and Dock pictures in dark mode: CI turns the whole Mac dark for this test.
+    func testSystemDark() {
+        for lang in AppLang.allCases {
+            launch(lang, dark: true)
+            menuBarPictures("\(lang.rawValue)-dark")
+            app.terminate()
         }
     }
 
