@@ -5,7 +5,7 @@
 #   - qa/check.py runs every rule whose `auto` names a check, on every push and PR
 #     (.github/workflows/decisions.yml), and fails when a rule has neither `auto` nor `review`.
 #   - The reviewer (qa/review.md) walks every `review` question against the real
-#     screenshots, videos and store packages of each commit, and signs off or blocks it.
+#     screenshots, videos and store packages of each finished change, and signs off or blocks it.
 #
 # When a new decision is made, add it here in the same change that builds it.
 # Fields: id, since (date decided), rule, applies (surfaces), and auto and/or review.
@@ -347,13 +347,14 @@ rules:
     since: 2026-12-19
     rule: >-
       Every commit is checked before it is pushed: qa/local-ci.sh passes (the Linux-runnable
-      checks of every affected workflow) and a fresh reviewer has passed it (qa/review.md). A
-      pull request merges with a passing verdict on its last commit, only CI evidence
-      pending for post-merge review (qa/review.md section 4), every pre-existing finding filed
-      with its owner (filed.md), and every fixed_by pull request merged, master merged in and
-      the defect seen gone by a fresh pass on the new last commit.
+      checks of every affected workflow). An independent reviewer checks each finished change
+      once, before it merges, and again only if it found a serious problem (decided
+      2026-12-23; qa/review.md). A pull request merges with that passing verdict, only CI
+      evidence pending for the builder to check after the merge (qa/review.md section 4), every
+      pre-existing finding filed with its owner (filed.md), and every fixed_by pull request
+      merged, master merged in and the defect seen gone.
     applies: [all]
-    review: Was the last pushed commit checked with qa/local-ci.sh and reviewed before the push?
+    review: Did qa/local-ci.sh pass on the last commit (checks.txt)?
 
   - id: pre-existing-findings
     since: 2026-12-20
@@ -366,14 +367,14 @@ rules:
       master code the diff does not change, touch or worsen (it may newly reach it), another
       thread's open pull request named in the manifest's fixed_by fixes exactly that code (the
       reviewer reads that diff itself; if that pull request closes unmerged, it blocks), and
-      the change merges only after that pull request has merged, master is merged in and a
-      fresh reviewer sees the defect gone (fixed_by_check, qa/review.md section 4). Missing evidence and failing
+      the change merges only after that pull request has merged, master is merged in and the
+      defect is seen gone (qa/review.md section 4). Missing evidence and failing
       checks are never pre-existing. It still blocks when a claim says it is fixed or absent,
       or when the change releases that surface (store package, published page, report as new
       work). The reviewer names the master file with its commit or CI run, or the fixed_by pull
       request; without one, or in doubt, it blocks. After a pass the builder files each
       pre-existing finding with the owning thread or the fixed_by pull request's thread and
-      records it in filed.md before pushing (after review for a post-merge recheck); reports to the
+      records it in filed.md before merging; reports to the
       maintainer list the ones on what they report.
     applies: [all]
     review: >-
