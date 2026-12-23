@@ -7,3 +7,4 @@ Widgets for the date and the month
 Yalda, Nowruz, Sizdah Bedar and other cultural occasions
 Persian and English, with Afghan month names as an option
 Works offline: no account, no ads, no tracking
+A terminal command, gahshomar, with the same dates and events

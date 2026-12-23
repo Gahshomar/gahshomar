@@ -50,6 +50,8 @@ targets:
       path: Gahshomar/Info.plist
       properties:
         CFBundleDisplayName: Gahshomar
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations: [en, fa]
         CFBundleDevelopmentRegion: en
         LSApplicationCategoryType: public.app-category.productivity
@@ -88,6 +90,8 @@ targets:
       path: GahshomarWidgets/Info.plist
       properties:
         CFBundleDisplayName: Gahshomar
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
   GahshomarWatch:
@@ -116,6 +120,8 @@ targets:
       path: GahshomarWatch/Info.plist
       properties:
         CFBundleDisplayName: Gahshomar
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations: [en, fa]
         CFBundleDevelopmentRegion: en
         WKApplication: true
@@ -144,6 +150,8 @@ targets:
       path: GahshomarWatchWidgets/Info.plist
       properties:
         CFBundleDisplayName: Gahshomar
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
   GahshomarUITests:

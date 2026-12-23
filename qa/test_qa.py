@@ -81,6 +81,16 @@ def make_video(path, seconds=24):
                     '-pix_fmt', 'yuv420p', path], check=True)
 
 
+def test_short_name_in_a_page_title_fails(tmp_path, monkeypatch):
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    (tmp_path / 'web').mkdir()
+    page = tmp_path / 'web' / 'index.html'
+    page.write_text('<title>گاه‌شمار</title>', encoding='utf-8')
+    assert len(check.full_app_name(['web/index.html'])) == 1
+    page.write_text('<title>گاه‌شمار، تقویم شمسی</title>', encoding='utf-8')
+    assert check.full_app_name(['web/index.html']) == []
+
+
 def test_week_start_order_is_checked(tmp_path, monkeypatch):
     monkeypatch.setattr(check, 'ROOT', str(tmp_path))
     (tmp_path / 'web').mkdir()

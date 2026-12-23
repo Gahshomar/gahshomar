@@ -1,5 +1,7 @@
 # Builds the iPhone app (with its widgets and Apple Watch app) for the App Store and uploads it to
-# App Store Connect, where it goes to TestFlight. Run it by pushing a tag like ios-v6.0.0.
+# App Store Connect, where it goes to TestFlight and no further: nothing here submits to the App
+# Store. It runs when a new version is merged in ios/testflight-version.txt (decided 2026-12-23), or
+# on a tag like ios-v6.0.0.
 #
 # Until these repository secrets exist it only builds and checks the archive (Settings > Secrets and variables > Actions):
 #   APPLE_TEAM_ID       the 10-character Team ID (developer.apple.com > Account > Membership details)
@@ -18,6 +20,8 @@ name: iOS release
 
 on:
   push:
+    branches: [master]
+    paths: ['ios/testflight-version.txt']
     tags: ['ios-v*']
 
 permissions:
@@ -66,13 +70,15 @@ jobs:
       - name: Archive
         run: |
           xcodebuild -version
+          # 6.0.0-beta.1 -> 6.0.0: Apple takes only numbers.
+          version=$(sed 's/-.*//' ios/testflight-version.txt)
           # Build number: this workflow's run number, so every upload is new.
           xcodebuild archive -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
             -destination "generic/platform=iOS" -archivePath "$RUNNER_TEMP/Gahshomar.xcarchive" -quiet \
-            CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGNING_ALLOWED=NO MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             WATCH_DEVICE_ARCHS="arm64 arm64_32"
           ios/scripts/adhoc-sign.sh "$RUNNER_TEMP/Gahshomar.xcarchive/Products/Applications/Gahshomar.app"
-      - name: Check the archive (embedded watch app, both watch architectures, privacy manifests, entitlements)
+      - name: Check the archive (embedded watch app, both watch architectures, privacy manifests, versions, entitlements)
         run: |
           app="$RUNNER_TEMP/Gahshomar.xcarchive/Products/Applications/Gahshomar.app"
           watch="$app/Watch/GahshomarWatch.app"
@@ -81,6 +87,8 @@ jobs:
           lipo -info "$watch/GahshomarWatch" | tee /dev/stderr | grep -q arm64_32
           for b in "$app" "$app/PlugIns/GahshomarWidgets.appex" "$watch" "$watch/PlugIns/GahshomarWatchWidgets.appex"; do
             test -f "$b/PrivacyInfo.xcprivacy"
+            test "$(plutil -extract CFBundleVersion raw "$b/Info.plist")" = "${{ github.run_number }}"
+            test "$(plutil -extract CFBundleShortVersionString raw "$b/Info.plist")" = "$(sed 's/-.*//' ios/testflight-version.txt)"
             codesign -d --entitlements - --xml "$b" 2> /dev/null | grep -q group.org.gahshomar.Gahshomar
           done
           codesign --verify --deep --strict "$app"

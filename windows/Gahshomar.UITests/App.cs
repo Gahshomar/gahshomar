@@ -40,7 +40,7 @@ public sealed class App : IDisposable
     /// <param name="video">Name of a screen recording of this run (GAHSHOMAR_VIDEOS), or null.</param>
     /// <param name="videoArea">The part of the screen to record; the app's window when null.</param>
     /// <param name="ownData">Keep the data in the app's own folder (LocalState), as for a user, instead of a
-    /// test folder.</param>
+    /// test folder: what the `gahshomar` command reads.</param>
     /// <param name="reopen">Open the app again on what it saved before: in its own folder, or in this
     /// folder of an earlier run (<see cref="KeepData"/>). Nothing is reset and no setting is passed.</param>
     public App(string lang = "en", string theme = "light", int width = 1240, int height = 760,
