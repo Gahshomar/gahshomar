@@ -10,8 +10,8 @@
 #   secrets PARTNER_CENTER_TENANT_ID, PARTNER_CENTER_SELLER_ID, PARTNER_CENTER_CLIENT_ID,
 #     PARTNER_CENTER_CLIENT_SECRET (a Microsoft Entra app added under Partner Center, Account
 #     settings, User management, Microsoft Entra applications, role Manager)
-# Without the secrets it only builds the bundle (artifact windows-store); the very first
-# submission is made by hand in Partner Center with that bundle.
+# Without the secrets it only builds the bundle (artifact windows-store). The very first submission
+# is made by hand in Partner Center, with the windows-store artifact of windows.yml on master.
 name: Windows release
 
 on:
@@ -49,24 +49,10 @@ jobs:
             *) v="6.0.$GITHUB_RUN_NUMBER" ;;
           esac
           echo "VERSION=$v.0" >> "$GITHUB_ENV"
-          windows/scripts/store-version.sh windows/Gahshomar/Package.appxmanifest "$v.0"
       - name: Build the core (x64, ARM64) and the C# bindings
         run: windows/scripts/build-core.sh release win-x64 win-arm64
       - name: Build the packages and the bundle
-        working-directory: windows
-        run: |
-          for p in x64 ARM64; do
-            rid=win-$(echo $p | tr A-Z a-z)
-            dotnet publish Gahshomar/Gahshomar.csproj -c Release -r $rid -p:Platform=$p \
-              -p:GenerateAppxPackageOnBuild=true -p:AppxPackageDir="$PWD/AppPackages/$p/" -clp:ErrorsOnly -nologo
-          done
-          mkdir -p store/in
-          find AppPackages -name '*.msix' -exec cp {} store/in/ \;
-          ls store/in
-          MAKEAPPX=$(ls "/c/Program Files (x86)/Windows Kits/10/bin/"10.*/x64/makeappx.exe | sort -V | tail -1)
-          "$MAKEAPPX" bundle -o -d store/in -p "store/Gahshomar_${VERSION}.msixbundle" -bv "$VERSION"
-          # The Store takes an .msixupload: a zip holding the bundle.
-          (cd store && 7z a -tzip "Gahshomar_${VERSION}.msixupload" "Gahshomar_${VERSION}.msixbundle" >/dev/null)
+        run: windows/scripts/package.sh "$VERSION"
       - uses: actions/upload-artifact@v4
         with:
           name: windows-store

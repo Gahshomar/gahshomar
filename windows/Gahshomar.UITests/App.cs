@@ -38,23 +38,29 @@ public sealed class App : IDisposable
     }
 
     /// <param name="video">Name of a screen recording of this run (GAHSHOMAR_VIDEOS), or null.</param>
+    /// <param name="videoArea">The part of the screen to record; the app's window when null.</param>
     /// <param name="ownData">Keep the data in the app's own folder (LocalState), as for a user, instead of a
     /// test folder: what the `gahshomar` command reads.</param>
+    /// <param name="reopen">Open the app again on what it saved before: in its own folder, or in this
+    /// folder of an earlier run (<see cref="KeepData"/>). Nothing is reset and no setting is passed.</param>
     public App(string lang = "en", string theme = "light", int width = 1240, int height = 760,
-        bool tour = false, bool demo = true, string? pins = null, double textScale = 1, string? extra = null, string? video = null,
-        string today = Today, bool ownData = false)
+        bool tour = false, bool demo = true, string? pins = null, double textScale = 1, string? extra = null, string? video = null, string today = Today,
+        Rectangle? videoArea = null, bool ownData = false, bool reopen = false, string? data = null)
     {
         Lang = lang;
         // One start-up fault fails every test, each after a long wait: give up after three.
         if (startFailures >= 3) throw new InvalidOperationException("the app did not come up three times; not trying again");
         KillAll();
-        DataDir = Path.Combine(Path.GetTempPath(), "gahshomar-ui", Guid.NewGuid().ToString("N"));
+        DataDir = data ?? Path.Combine(Path.GetTempPath(), "gahshomar-ui", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(DataDir);
-        var args = new List<string> { "--reset", $"--today={today}", $"--lang={lang}",
-            $"--theme={theme}", $"--size={width}x{height}" };
-        if (!ownData) args.Insert(1, $"--data=\"{DataDir}\"");
-        if (!tour) args.Add("--no-tour");
-        if (demo) args.Add("--demo");
+        var args = new List<string> { $"--today={today}" };
+        if (!ownData) args.Add($"--data=\"{DataDir}\"");
+        if (!reopen)
+        {
+            args.AddRange(["--reset", $"--lang={lang}", $"--theme={theme}", $"--size={width}x{height}"]);
+            if (!tour) args.Add("--no-tour");
+            if (demo) args.Add("--demo");
+        }
         if (pins is not null) args.Add($"--pins={pins}");
         // Large text as a user sets it (Settings, Accessibility, Text size): apps read it at start.
         if (extra is not null) args.Add(extra);
@@ -76,7 +82,7 @@ public sealed class App : IDisposable
             if (video is not null)
             {
                 Settle(800);
-                recorder = new Recorder(Path.Combine(Videos, video + ".mp4"), Window.BoundingRectangle);
+                recorder = new Recorder(Path.Combine(Videos, video + ".mp4"), videoArea ?? Window.BoundingRectangle);
             }
             Wait.UntilInputIsProcessed(TimeSpan.FromMilliseconds(400));
         }
@@ -246,6 +252,9 @@ public sealed class App : IDisposable
         else k.SetValue(name, (int)Math.Round(scale * 100), Microsoft.Win32.RegistryValueKind.DWord);
     }
 
+    /// <summary>Leaves <see cref="DataDir"/> after this run, for the next one to open.</summary>
+    public bool KeepData { get; set; }
+
     public void Dispose()
     {
         // The video ends on the app, before it is closed.
@@ -254,7 +263,7 @@ public sealed class App : IDisposable
         try { Process?.Kill(); } catch (Exception) { }
         Process?.Dispose();
         Automation.Dispose();
-        try { Directory.Delete(DataDir, true); } catch (Exception) { }
+        try { if (!KeepData) Directory.Delete(DataDir, true); } catch (Exception) { }
     }
 }
 

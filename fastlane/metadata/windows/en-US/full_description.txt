@@ -1,0 +1,21 @@
+Gahshomar Persian Calendar shows the Persian and the Gregorian calendar in one place, and keeps your yearly events on their Persian date.
+
+ONE MONTH GRID, BOTH CALENDARS
+Switch the grid between Persian and Gregorian with one click, jump to any month or year, and pick a day to see it in the other calendar. Cultural occasions such as Yalda, Chaharshanbe Suri, Nowruz and Sizdah Bedar are marked, and you can hide them.
+
+BIRTHDAYS THAT STAY ON THEIR PERSIAN DATE
+Most calendars cannot repeat an event on a Persian date. Gahshomar does. It shows how many years each birthday or anniversary marks, and writes the next years as one .ics file that Outlook, Google Calendar or Apple Calendar can import, reminders included.
+
+PIN DATES AND COUNT THE DAYS BETWEEN
+Pin the days you are comparing: a deadline, a trip, Nowruz. Each one is shown in both calendars, with the days since the one before.
+
+TODAY’S PERSIAN DATE WITHOUT OPENING ANYTHING
+Let Gahshomar start with Windows, and its icon by the clock always shows today’s Persian day. While the window is open, the day is on its taskbar button too. Click the icon for the month and what is coming up. The Widgets board has the date and a full month, and a right-click on the taskbar button opens your pinned dates.
+
+MADE FOR WINDOWS 11
+Light and dark, your accent colour, large text, any window size. In Persian (right to left, with Persian digits) and English, with Afghan month names as an option.
+
+PRIVATE
+No account, no ads, no tracking. Your events never leave your PC.
+
+Free and open source, under the MIT licence.

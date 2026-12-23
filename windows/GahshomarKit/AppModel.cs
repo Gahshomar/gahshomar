@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Gahshomar.Core;
 
@@ -30,12 +31,26 @@ public sealed record Prefs
         };
     }
 
-    public static Prefs Load(IAppStore store, IEnumerable<string> tags)
+    /// <summary>The saved settings, read one by one: one that can't be read costs only itself.</summary>
+    /// <param name="prefs">What to use for settings that are missing or can't be read.</param>
+    /// <param name="keepCopy">Keep a copy of what could not be read, before the app saves over it.</param>
+    public static Prefs Load(IAppStore store, Prefs prefs, bool keepCopy = false)
     {
         var s = store.Get(AppModel.Keys.Prefs);
-        if (s is null) return Defaults(tags);
-        try { return JsonSerializer.Deserialize<Prefs>(s) ?? Defaults(tags); }
-        catch (JsonException) { return Defaults(tags); }
+        if (s is null) return prefs;
+        JsonObject? saved = null;
+        try { saved = JsonNode.Parse(s) as JsonObject; } catch (JsonException) { }
+        var unreadable = saved is null;
+        foreach (var (name, value) in saved?.ToArray() ?? [])
+        {
+            var with = (JsonObject)JsonSerializer.SerializeToNode(prefs)!;
+            if (!with.ContainsKey(name)) continue;
+            with[name] = value?.DeepClone();
+            try { if (value is not null) prefs = with.Deserialize<Prefs>()!; else unreadable = true; }
+            catch (JsonException) { unreadable = true; }
+        }
+        if (unreadable && keepCopy) store.Set(AppModel.Keys.Prefs + ".unreadable", s);
+        return prefs;
     }
 }
 
@@ -91,38 +106,49 @@ public sealed class AppModel
         FirstLaunch = savedEvents is null && store.Get(Keys.Prefs) is null;
         if (savedEvents is not null)
         {
-            try { Book = EventBook.FromJson(savedEvents); }
-            catch (CoreException)
-            {
-                // Never lose what could not be read: keep a copy before the app saves over it.
-                store.Set(Keys.Events + ".unreadable", savedEvents);
-                Book = new EventBook();
-            }
+            Book = LoadEvents(savedEvents) ?? new EventBook();
         }
         else
         {
             Book = EventBook.WithWelcome(Today);
         }
 
-        Prefs = Prefs.Load(store, languages);
+        Prefs = Prefs.Load(store, Prefs.Defaults(languages), keepCopy: true);
         Selected = Today;
         Month = GahshomarCore.MonthOf(Prefs.Cal, Today);
         Pins = LoadPins() ?? DefaultPins();
         Save();
     }
 
+    /// <summary>The saved events; null when they can't be read (a copy is kept before the app saves
+    /// over them).</summary>
+    EventBook? LoadEvents(string saved)
+    {
+        try { return EventBook.FromJson(saved); }
+        catch (CoreException)
+        {
+            store.Set(Keys.Events + ".unreadable", saved);
+            return null;
+        }
+    }
+
+    /// <summary>The saved pins, without any that is not a real date; null when there are none saved
+    /// or they are not a list. A copy is kept of what could not be read.</summary>
     List<string>? LoadPins()
     {
         var s = store.Get(Keys.Pins);
         if (s is null) return null;
-        try
-        {
-            var saved = JsonSerializer.Deserialize<List<string>>(s);
-            if (saved is null) return null;
-            foreach (var p in saved) GahshomarCore.WeekdayOf(p); // every one a real date
-            return saved;
-        }
-        catch (Exception e) when (e is JsonException or CoreException) { return null; }
+        List<string?>? saved = null;
+        try { saved = JsonSerializer.Deserialize<List<string?>>(s); } catch (JsonException) { }
+        var real = saved?.OfType<string>().Where(IsDate).ToList();
+        if (saved is null || real?.Count != saved.Count) store.Set(Keys.Pins + ".unreadable", s);
+        return real;
+    }
+
+    static bool IsDate(string iso)
+    {
+        try { GahshomarCore.WeekdayOf(iso); return true; }
+        catch (CoreException) { return false; }
     }
 
     /// <summary>Today and the next Nowruz, to show what the table is for.</summary>
@@ -198,8 +224,8 @@ public sealed class AppModel
     public bool Reload()
     {
         if (store is FileStore fs && !fs.Reload()) return false;
-        if (store.Get(Keys.Events) is { } s) { try { Book = EventBook.FromJson(s); } catch (CoreException) { } }
-        var saved = Prefs.Load(store, []);
+        if (store.Get(Keys.Events) is { } s && LoadEvents(s) is { } book) Book = book;
+        var saved = Prefs.Load(store, Prefs, keepCopy: true);
         var calendarChanged = saved.Cal != Prefs.Cal;
         Prefs = saved;
         if (calendarChanged) Month = GahshomarCore.MonthOf(saved.Cal, Selected);

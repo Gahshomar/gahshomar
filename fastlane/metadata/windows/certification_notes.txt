@@ -1,0 +1,6 @@
+Gahshomar is a Persian and Gregorian calendar. It needs no account and no internet connection.
+
+- The first start shows a short tour; "Skip the tour" closes it.
+- Closing the window leaves the icon in the notification area (it may be under "Show hidden icons"). Click it for the month; right-click it and choose Quit to end the app.
+- The widgets are in the Widgets board under "Gahshomar": "Persian date" and "Persian calendar".
+- The package also has a terminal command: type "gahshomar" in Windows Terminal (for example "gahshomar month"). It reads the app's saved events.
