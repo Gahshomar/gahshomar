@@ -17,7 +17,7 @@ use std::path::PathBuf;
 
 use gahshomar_core::MonthNames;
 
-pub use server::Gahshomar;
+pub use server::{Events, Gahshomar};
 
 /// Serves MCP on standard input and output until the client hangs up.
 ///
@@ -25,7 +25,13 @@ pub use server::Gahshomar;
 /// on every call and never written. Without it, the Linux app's file
 /// (`$XDG_DATA_HOME/gahshomar/events.json`) is used when it exists.
 pub fn serve_stdio(events: Option<PathBuf>, month_names: MonthNames) -> Result<(), Box<dyn std::error::Error>> {
-    server::serve(events.or_else(default_events_file), month_names)
+    server::serve(events.or_else(default_events_file).map(Events::File), month_names)
+}
+
+/// Like [`serve_stdio`], with the events from any source (the command line on
+/// macOS and Windows reads what the Mac or Windows app saved).
+pub fn serve_stdio_with(events: Option<Events>, month_names: MonthNames) -> Result<(), Box<dyn std::error::Error>> {
+    server::serve(events, month_names)
 }
 
 /// `$XDG_DATA_HOME/gahshomar/events.json` (or `~/.local/share/...`), when it exists.

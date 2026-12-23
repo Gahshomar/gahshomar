@@ -113,6 +113,9 @@ rules:
     rule: >-
       Conversion is by picking a day in the month grid. No typed or pasted date input field
       for conversion, and no copy-as-text buttons.
+    exceptions: >-
+      The `gahshomar` terminal command (`gahshomar convert 1405-01-01`) takes a typed date: a
+      terminal has no grid. This is about app windows, panels and widgets.
     applies: [all]
     review: Is there a date text field, paste button or copy button for converting dates?
 
@@ -305,6 +308,16 @@ rules:
       live deploys verified by the post-deploy check, and the reviewer's sign-off.
     applies: [all]
     review: Is there a passing review verdict for this release, written by someone other than the builder?
+
+  - id: cli-on-every-desktop
+    since: 2026-12-19
+    rule: >-
+      The `gahshomar` terminal command ships on Linux, macOS (Homebrew) and Windows (inside the
+      Store package, through an App Execution Alias). On macOS and Windows it shows the events
+      saved in the Mac or Windows app and never writes them. The D-Bus service, the tray icon
+      and the Linux panel formats stay Linux only.
+    applies: [linux, mac, windows]
+    review: In the macOS and Windows terminal films, does `gahshomar upcoming` list the events the app saved (Sara's birthday, Baba Bozorg's memorial) and does `gahshomar` start from a plain terminal?
 
   - id: publish-after-reviewed-videos
     since: 2026-12-19

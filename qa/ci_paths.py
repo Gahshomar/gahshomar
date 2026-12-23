@@ -49,7 +49,10 @@ WORKFLOWS = {
     'android.yml': {'crates': ['ffi'], 'reads': ['android/**', 'qa/caption_video.py', 'qa/media.py'] + GARMIN_PROTOCOL},
     # Weekly only: android.yml and ios.yml test the apps on every change.
     'devices.yml': {'crates': [], 'reads': []},
-    'windows.yml': {'crates': ['ffi'], 'reads': ['windows/**', 'qa/caption_video.py', 'qa/media.py']},
+    # Packs gahshomar-cli.exe into the MSIX and films it; captions on Linux.
+    'windows.yml': {'crates': ['ffi', 'linux/cli'], 'reads': ['windows/**', 'qa/caption_video.py', 'qa/media.py']},
+    # The terminal command on macOS: Homebrew formula and films.
+    'cli.yml': {'crates': ['linux/cli'], 'reads': ['HomebrewFormula/**', 'qa/caption_video.py', 'qa/media.py']},
     'linux.yml': {'crates': ['linux/cli', 'linux/gtk'], 'reads': ['linux/**', 'rustfmt.toml']},
     # The Plasma applet talks to the D-Bus service of linux/cli, built in the same job.
     'kde.yml': {'crates': ['kde/app', 'linux/cli'], 'reads': ['kde/**', 'linux/dbus/**', 'linux/data/**']},

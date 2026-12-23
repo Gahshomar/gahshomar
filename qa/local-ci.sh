@@ -153,6 +153,7 @@ if runs devices.yml; then
 fi
 runs ios.yml && cionly "iOS: logic, UI, layout and watch tests" "macOS"
 runs windows.yml && cionly "Windows: build and UI tests" "Windows"
+runs cli.yml && cionly "Command line on macOS: Homebrew, films" "macOS"
 runs site.yml && cionly "Website pictures" "uses other workflows' artifacts"
 if runs macos.yml; then
   check "macOS: script syntax" bash -c 'for script in ios/scripts/{build-core,mac-display,record-mac}.sh; do bash -n "$script" || exit 1; done && python3 -m py_compile ios/scripts/{mac-captions,xcresult-shots}.py'
