@@ -68,7 +68,7 @@ async function walkthrough(page: Page, lang: Lang, kind: 'phone' | 'tablet' | 'd
   const pop = page.locator('.driver-popover');
   await expect(pop).toBeVisible();
   for (let i = 1; await pop.isVisible(); i++) {
-    await say(page, `${w.tour} ${i}`);
+    await say(page, `${w.tour} ${lang === 'fa' ? String(i).replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[+d]) : i}`);
     await page.waitForTimeout(PAUSE);
     await pop.locator('.driver-popover-next-btn').click();
     await page.waitForTimeout(400);
