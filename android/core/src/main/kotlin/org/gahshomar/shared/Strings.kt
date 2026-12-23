@@ -99,7 +99,7 @@ open class Strings {
     open val yourEvents = "Your events"
     open val backupSave = "Save a backup"
     open val backupRestore = "Restore…"
-    open val backupNote = "Events stay on this device only. Save a backup to move them to another device."
+    open val backupNote = "Events are saved on this device. Save a backup to move them to another device."
     open fun backupAdded(n: String) = "$n events added"
     open val backupBad = "That file is not a Gahshomar backup."
     // help and tour
@@ -223,7 +223,7 @@ object Fa : Strings() {
     override val yourEvents = "رویدادهای شما"
     override val backupSave = "ذخیرهٔ پشتیبان"
     override val backupRestore = "بازگردانی…"
-    override val backupNote = "رویدادها فقط روی همین دستگاه می‌مانند. برای بردن به دستگاه دیگر، پشتیبان بگیرید."
+    override val backupNote = "رویدادها روی همین دستگاه ذخیره می‌شوند. برای بردن به دستگاه دیگر، پشتیبان بگیرید."
     override fun backupAdded(n: String) = "$n رویداد افزوده شد"
     override val backupBad = "این فایل پشتیبان گاه‌شمار نیست."
     override val help = "راهنما"

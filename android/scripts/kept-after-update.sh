@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# On a running emulator: changes pinned dates, events and settings in the app, kills it, installs
+# On a running emulator: changes pinned dates, events, settings and pane widths in the app, kills it, installs
 # it again as an update, and checks that everything is still there (androidTest KeptTest).
 # Run from android/ after :app:assemblePlayDebug :app:assemblePlayDebugAndroidTest.
 set -euo pipefail

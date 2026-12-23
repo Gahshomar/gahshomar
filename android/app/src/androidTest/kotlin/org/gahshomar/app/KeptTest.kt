@@ -41,6 +41,8 @@ class KeptTest {
             PINS.reversed().forEach { s.togglePin(it) }
             s.setPinOrder(PINS)
             s.updatePrefs(PREFS)
+            s.store.sideWidth = 311f
+            s.store.monthWidth = 512f
             val sample = s.store.book.events().single()
             s.store.remove(sample.id)
             assertEquals(null, s.store.upsert(sample.copy(id = "mine", title = "Kept day", titleEn = null, sample = false)))
@@ -53,6 +55,8 @@ class KeptTest {
         assertEquals(PINS, store.pins)
         assertEquals(PREFS, store.prefs)
         assertEquals(listOf("Kept day"), store.book.events().map { it.title })
+        assertEquals(311f, store.sideWidth)
+        assertEquals(512f, store.monthWidth)
         assertTrue(store.tourSeen)
         assertTrue(rule.onAllNodesWithTag("tour-card", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
         rule.onNodeWithText(strings(Lang.EN).pinnedTab).performClick()
