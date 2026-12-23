@@ -12,5 +12,3 @@ Today's Persian (Solar Hijri) date, your yearly events and Persian cultural occa
 Your events come from the free Gahshomar app on Android or iPhone, through Garmin Connect. Without the phone app the watch still shows dates and occasions.
 
 Free, no ads, no account, works offline. Open source (MIT): https://github.com/Gahshomar/gahshomar
-
-App icon adapted from Moka Icons by Sam Hewitt, CC BY-SA 4.0: https://snwh.org/moka https://creativecommons.org/licenses/by-sa/4.0/

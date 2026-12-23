@@ -38,7 +38,7 @@ const en_fa = {
     xSum: (e: string, n: string, end: string) => e + ' events, ' + n + ' dates, until ' + end + '.', xNone: 'Pick at least one event.', xSave: 'Download .ics file', xClose: 'Close', xSaved: 'Saved', xFail: 'Could not save the file.',
     xSteps: ['<b>Google Calendar:</b> Settings, Import & export, Import.', '<b>Apple Calendar:</b> File, Import.', '<b>Outlook:</b> Add calendar, Upload from file.', 'Tip: import into a new calendar called Gahshomar, so a later export can replace it cleanly.'],
     bk: 'Your events', bkSave: 'Download backup', bkLoad: 'Restore…', bkNote: 'Events stay in this browser only. Download a backup to move them to another device.', bkDone: (n: number) => n + ' events added', bkBad: 'That file is not a Gahshomar backup.',
-    iconBy: ['App icon adapted from', 'by Sam Hewitt,'], help: 'Help', tourAgain: 'Show the tour again', tourNext: 'Next', tourPrev: 'Back', tourDone: 'Done', tourSkip: 'Skip the tour',
+    help: 'Help', tourAgain: 'Show the tour again', tourNext: 'Next', tourPrev: 'Back', tourDone: 'Done', tourSkip: 'Skip the tour',
     tour: {
       calendar: ['Persian or Gregorian', 'Show the month in the Persian or the Gregorian calendar.'],
       today: ['Today', 'Go back to today, wherever you are in the calendar.'],
@@ -67,7 +67,7 @@ const en_fa = {
     xSum: (e: string, n: string, end: string) => e + ' رویداد، ' + n + ' تاریخ، تا ' + end + '.', xNone: 'دست‌کم یک رویداد برگزینید.', xSave: 'دریافت فایل ‎.ics', xClose: 'بستن', xSaved: 'ذخیره شد', xFail: 'فایل ذخیره نشد.',
     xSteps: ['<b>تقویم گوگل:</b> تنظیمات، درون‌بُرد و برون‌بُرد، درون‌بُرد.', '<b>تقویم اپل:</b> File، Import.', '<b>اوتلوک:</b> Add calendar، Upload from file.', 'نکته: در تقویم تازه‌ای به نام گاه‌شمار درون‌بُرد کنید تا خروجی بعدی را بی‌دردسر جایگزینش کنید.'],
     bk: 'رویدادهای شما', bkSave: 'دریافت پشتیبان', bkLoad: 'بازگردانی…', bkNote: 'رویدادها فقط در همین مرورگر می‌مانند. برای بردن به دستگاه دیگر، پشتیبان بگیرید.', bkDone: (n: number) => fa(n) + ' رویداد افزوده شد', bkBad: 'این فایل پشتیبان گاه‌شمار نیست.',
-    iconBy: ['نماد برنامه برگرفته از', 'اثر Sam Hewitt، با پروانهٔ'], help: 'راهنما', tourAgain: 'دیدن دوبارهٔ راهنما', tourNext: 'بعدی', tourPrev: 'قبلی', tourDone: 'تمام', tourSkip: 'رد کردن راهنما',
+    help: 'راهنما', tourAgain: 'دیدن دوبارهٔ راهنما', tourNext: 'بعدی', tourPrev: 'قبلی', tourDone: 'تمام', tourSkip: 'رد کردن راهنما',
     tour: {
       calendar: ['شمسی یا میلادی', 'ماه را به تقویم شمسی یا میلادی ببینید.'],
       today: ['امروز', 'از هر جای تقویم به امروز برگردید.'],

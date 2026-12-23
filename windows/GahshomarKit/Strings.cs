@@ -77,8 +77,6 @@ public sealed class Strings
     public required string YourEvents, DownloadBackup, Restore, BackupNote, BackupFileType;
     public required Func<string, string> Restored;
     public required string NotBackup, Help, TourAgain;
-    /// <summary>The credit in data/icons/LICENSE; Settings links the names of the icons and the licence.</summary>
-    public required string IconCredit;
     public required string TourNext, TourDone, TourSkip;
     public required Func<string, string, string> TourCount;
     public required Dictionary<TourStep, TourText> Tour;
@@ -134,7 +132,6 @@ public sealed class Strings
         BackupFileType = "Gahshomar backup",
         Restored = s => $"{s} events added",
         NotBackup = "That file is not a Gahshomar backup.", Help = "Help", TourAgain = "Show the tour again",
-        IconCredit = "App icon adapted from Moka Icons by Sam Hewitt, CC BY-SA 4.0",
         TourNext = "Next", TourDone = "Done", TourSkip = "Skip the tour",
         TourCount = (i, n) => $"{i} of {n}",
         Tour = new()
@@ -205,7 +202,6 @@ public sealed class Strings
         BackupFileType = "پشتیبان گاه‌شمار",
         Restored = s => $"{s} رویداد افزوده شد",
         NotBackup = "این فایل پشتیبان گاه‌شمار نیست.", Help = "راهنما", TourAgain = "دیدن دوبارهٔ راهنما",
-        IconCredit = "نماد برنامه برگرفته از Moka Icons اثر Sam Hewitt، با پروانهٔ CC BY-SA 4.0",
         TourNext = "بعدی", TourDone = "تمام", TourSkip = "رد کردن راهنما",
         TourCount = (i, n) => $"{i} از {n}",
         Tour = new()

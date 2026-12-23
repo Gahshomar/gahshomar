@@ -34,7 +34,7 @@ they are right, copy `web/e2e/visual.spec.ts-snapshots/` from there into the pul
 The same test fails on text that does not fit its button or field. CI keeps the pictures as the
 `visual-review` artifact of each run; look at them before merging.
 
-Icons: `node icons/build.mjs` makes every icon in `public/` from `data/icons`. The iOS and Android
+Icons: `node ../data/icons/build.mjs` writes every app's icons, those in `public/` too. The iOS and Android
 (maskable) icons are full-bleed and opaque, as those systems cut the shape themselves.
 
 ## Deploy
