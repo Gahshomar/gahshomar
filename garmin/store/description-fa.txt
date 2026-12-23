@@ -12,5 +12,3 @@
 رویدادهای شما از برنامهٔ رایگان گاه‌شمار روی اندروید یا آیفون، از راه Garmin Connect می‌آیند. بدون برنامهٔ گوشی هم ساعت تاریخ‌ها و مناسبت‌ها را نشان می‌دهد.
 
 رایگان، بی‌آگهی، بی‌نیاز به حساب کاربری، بدون اینترنت. متن‌باز (MIT): https://github.com/Gahshomar/gahshomar
-
-نماد برنامه برگرفته از Moka Icons اثر Sam Hewitt، با پروانهٔ CC BY-SA 4.0: https://snwh.org/moka https://creativecommons.org/licenses/by-sa/4.0/
