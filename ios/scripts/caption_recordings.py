@@ -93,10 +93,12 @@ def main(src, dst):
                 with tempfile.TemporaryDirectory() as tmp:
                     cut = os.path.join(tmp, 'cut.mp4')
                     # testTablet ends before the rotation. testTabletPortrait is upright already.
-                    filters = r'fps=15,scale=-2:min(1440\,ih)'
+                    # Variable-rate simulator videos can have decode timestamps many seconds
+                    # behind presentation time. Ignore them so each step matches the visible frame.
+                    filters = r'fps=15:start_time=0,scale=-2:min(1440\,ih)'
                     if f.startswith('ipad-') and test == 'testTablet':
                         filters += ',transpose=cclock'
-                    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{t0:.2f}', '-i', video, '-t', f'{t1 - t0:.2f}',
+                    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{t0:.2f}', '-fflags', '+igndts', '-i', video, '-t', f'{t1 - t0:.2f}',
                                     '-vf', filters, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '26', '-pix_fmt', 'yuv420p', '-an', cut], check=True)
                     sj = os.path.join(tmp, 'steps.json')
                     json.dump(ss, open(sj, 'w', encoding='utf-8'), ensure_ascii=False)
