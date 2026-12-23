@@ -118,12 +118,19 @@ module Store {
         return e instanceof Array ? e as Array<Dictionary> : [] as Array<Dictionary>;
     }
 
-    //! For the screenshots of long names only (tools/ci-shots.sh): a long name tomorrow.
+    //! For the screenshots of long names only (tools/ci-shots.sh): a long name tomorrow,
+    //! and as many and as long events as the watch keeps, the most work it can get.
     (:demoEvents)
     function events() as Array<Dictionary> {
         var d = Cal.toGregorian(Cal.today() + 1);
         var t = isFa() ? "سالگرد ازدواج مامان و بابا" : "Mum and Dad's wedding anniversary";
-        return [{"t" => t, "c" => 1, "m" => d[1], "d" => d[2]}] as Array<Dictionary>;
+        var more = isFa() ? "تولد دخترخالهٔ عزیزم که در شهر شیراز زندگی می‌کند و معلم است" : "Birthday of my dear cousin who lives and teaches in Shiraz";
+        var out = [{"t" => t, "c" => 1, "m" => d[1], "d" => d[2]}] as Array<Dictionary>;
+        for (var i = 1; i < MAX_EVENTS; i++) {
+            d = Cal.toGregorian(Cal.today() + 1 + i * 2);
+            out.add({"t" => more, "c" => 1, "m" => d[1], "d" => d[2]});
+        }
+        return out;
     }
 
     //! The day an event falls on in `year` of its calendar, or null.
@@ -157,12 +164,27 @@ module Store {
         var out = [] as Array<Array>;
         var pf = Cal.toPersian(from);
         var pt = Cal.toPersian(to);
+        var gf = Cal.toGregorian(from);
+        var gt = Cal.toGregorian(to);
         var evs = events();
         for (var i = 0; i < evs.size(); i++) {
             var e = evs[i];
             var cal = e.get("c") as Number;
-            var y0 = cal == Cal.PERSIAN ? (pf != null ? pf[0] : 0) : Cal.toGregorian(from)[0];
-            var y1 = cal == Cal.PERSIAN ? (pt != null ? pt[0] : -1) : Cal.toGregorian(to)[0];
+            var a = cal == Cal.PERSIAN ? pf : gf;
+            var b = cal == Cal.PERSIAN ? pt : gt;
+            if (a == null || b == null) {
+                continue;
+            }
+            // Up to 200 events: most are ruled out by month and day alone. A day that
+            // its month lacks moves to the month's end (31 to 28 at most), hence the - 3.
+            var k = (e.get("m") as Number) * 32 + (e.get("d") as Number);
+            var late = k >= a[1] * 32 + a[2];
+            var early = k - 3 <= b[1] * 32 + b[2];
+            if ((a[0] == b[0] && !(late && early)) || (a[0] + 1 == b[0] && !late && !early)) {
+                continue;
+            }
+            var y0 = a[0];
+            var y1 = b[0];
             for (var y = y0; y <= y1; y++) {
                 var z = _occurrence(cal, e.get("m") as Number, e.get("d") as Number, e.get("y") as Number?, y);
                 if (z != null && z >= from && z <= to) {

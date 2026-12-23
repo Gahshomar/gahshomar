@@ -47,10 +47,12 @@ class MainView extends WatchUi.View {
         var fixed = head == null ? hS : 0;
         var total = fixed + Txt.height(dc, big) + Txt.height(dc, mid);
         if (next.size() > 0) {
-            var text = (next[0][1] as String) + (Store.isFa() ? "، " : " · ") + Words.until((next[0][0] as Number) - today);
+            var name = next[0][1] as String;
+            var rel = Words.until((next[0][0] as Number) - today);
+            var text = name + (Store.isFa() ? "، " : " · ") + rel;
             // As wide as the screen allows at the last line's height (round screens
             // narrow towards the bottom): one line, then the small size, then more
-            // lines, with the date smaller to make room.
+            // lines (the name, then the countdown on its own), with the date smaller to make room.
             for (var n = 1; n <= 5; n++) {
                 var step = n < 3 ? Txt.XL : n == 3 ? Txt.L : Txt.M;
                 if (n == 1 && total + hS * 3 / 2 > (h - Sub.top()) * 9 / 10) {
@@ -66,7 +68,12 @@ class MainView extends WatchUi.View {
                     if (room < w / 3) {
                         room = w / 3;
                     }
-                    lines = Wrap.lines(dc, f, text, room);
+                    if (n == 1) {
+                        lines = Wrap.lines(dc, f, text, room);
+                    } else {
+                        lines = Wrap.lines(dc, f, name, room);
+                        lines.add(rel);
+                    }
                     if (lines.size() <= n) {
                         break;
                     }
@@ -106,6 +113,9 @@ class MainView extends WatchUi.View {
             dc.fillCircle(fa ? startX + tw + dot * 2 : startX + dot, first + lh / 2, dot);
             dc.setColor(Ui.FG, Graphics.COLOR_TRANSPARENT);
             for (var i = 0; i < lines.size(); i++) {
+                if (i > 0 && i == lines.size() - 1) {
+                    dc.setColor(Ui.DIM, Graphics.COLOR_TRANSPARENT); // the countdown
+                }
                 Txt.draw(dc, fa ? startX + tw : startX + dot * 3, first + i * lh, f, lines[i], Txt.start());
             }
         }
@@ -136,10 +146,17 @@ class MainView extends WatchUi.View {
         }
         var items = Store.upcoming(today, count);
         if (items.size() == 0) {
+            var hint = Wrap.lines(dc, Txt.S, Words.get(:syncHint), w * 7 / 10);
+            var none = Wrap.lines(dc, Txt.M, Words.get(:nothing), w * 8 / 10);
+            var ny = h / 2 - none.size() * hM;
             dc.setColor(Ui.FG, Graphics.COLOR_TRANSPARENT);
-            Txt.draw(dc, w / 2, h / 2 - hM, Txt.M, Words.get(:nothing), Graphics.TEXT_JUSTIFY_CENTER);
+            for (var i = 0; i < none.size(); i++) {
+                Txt.draw(dc, w / 2, ny + i * hM, Txt.M, none[i], Graphics.TEXT_JUSTIFY_CENTER);
+            }
             dc.setColor(Ui.DIM, Graphics.COLOR_TRANSPARENT);
-            Txt.draw(dc, w / 2, h / 2, Txt.S, Words.get(:syncHint), Graphics.TEXT_JUSTIFY_CENTER);
+            for (var i = 0; i < hint.size(); i++) {
+                Txt.draw(dc, w / 2, h / 2 + i * hS, Txt.S, hint[i], Graphics.TEXT_JUSTIFY_CENTER);
+            }
             return;
         }
         var left = w * 3 / 20;
@@ -174,11 +191,14 @@ class MainView extends WatchUi.View {
             var room = right - left - dot * 3;
             if (beside) {
                 room -= Txt.width(dc, Txt.M, rel) + dot * 2;
-            } else {
-                when += (fa ? "، " : " · ") + rel;
             }
             var names = Wrap.lines(dc, size, it[1] as String, room);
-            var dates = Wrap.lines(dc, Txt.S, when, room);
+            var dates = [when] as Array<String>;
+            if (!beside) {
+                // After the date, or under it where the two don't fit on one line.
+                var both = when + (fa ? "، " : " · ") + rel;
+                dates = Txt.width(dc, Txt.S, both) <= room ? [both] as Array<String> : [when, rel] as Array<String>;
+            }
             var textH = names.size() * hN + dates.size() * hS;
             var rh = textH + hS / 2 > rowH ? textH + hS / 2 : rowH;
             if (i > 0 && y + rh > bottom) {
@@ -245,6 +265,12 @@ class MainDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onMenu() as Boolean {
+        Settings.open();
+        return true;
+    }
+
+    //! A long press on the screen, for touch watches without a menu button (vivoactive6).
+    function onHold(e as ClickEvent) as Boolean {
         Settings.open();
         return true;
     }

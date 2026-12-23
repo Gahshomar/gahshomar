@@ -26,13 +26,36 @@ module Txt {
         return f;
     }
 
+    // Shaped Persian text by its original: shaping is slow, and a watch stops an
+    // app that computes for too long (fr255 allows half of what newer ones do).
+    var _shaped as Dictionary<String, String> = {} as Dictionary<String, String>;
+
+    function known(s as String) as Boolean {
+        return _shaped.hasKey(s);
+    }
+
+    function remember(s as String, visual as String) as Void {
+        if (_shaped.size() >= 100) {
+            _shaped = {} as Dictionary<String, String>;
+        }
+        _shaped.put(s, visual);
+    }
+
     //! Drops the Persian fonts (the glance and the app share little memory).
     function release() as Void {
         _fa = [null, null, null, null] as Array<FontResource?>;
     }
 
     function prep(s as String) as String {
-        return Store.isFa() ? Fa.visual(s) : s;
+        if (!Store.isFa()) {
+            return s;
+        }
+        var v = _shaped.get(s);
+        if (v == null) {
+            v = Fa.visual(s);
+            remember(s, v);
+        }
+        return v;
     }
 
     function draw(dc as Dc, x as Number, y as Number, size as Number, s as String, justify as Number) as Void {
@@ -95,24 +118,59 @@ module Wrap {
         return out;
     }
 
+    //! A line of words. In Persian its shaped form is put together from the shaped
+    //! words (they do not join across spaces), unless digits or Latin letters are in it.
+    function line(parts as Array<String>) as String {
+        var s = parts[0];
+        for (var i = 1; i < parts.size(); i++) {
+            s += " " + parts[i];
+        }
+        if (parts.size() == 1 || !Store.isFa() || Txt.known(s)) {
+            return s;
+        }
+        var visual = "";
+        for (var i = 0; i < parts.size(); i++) {
+            if (hasLtr(parts[i])) {
+                return s;
+            }
+            visual = i == 0 ? Txt.prep(parts[i]) : Txt.prep(parts[i]) + " " + visual;
+        }
+        Txt.remember(s, visual);
+        return s;
+    }
+
+    function hasLtr(word as String) as Boolean {
+        var c = Txt.prep(word).toCharArray();
+        for (var i = 0; i < c.size(); i++) {
+            if (Fa._dir(c[i].toNumber()) == 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     //! `s` in lines of at most `max` pixels, broken between words. Only a single
     //! word wider than a whole line is broken inside.
     function lines(dc as Dc, size as Number, s as String, max as Number) as Array<String> {
         var out = [] as Array<String>;
-        var line = "";
+        var parts = [] as Array<String>;
+        var used = 0;
+        var space = Txt.width(dc, size, " ");
         var all = words(s);
         for (var i = 0; i < all.size(); i++) {
             var word = all[i];
-            var joined = line.length() == 0 ? word : line + " " + word;
-            if (Txt.width(dc, size, joined) <= max) {
-                line = joined;
+            // Words are measured one by one: shaping every longer line again takes too long.
+            var ww = Txt.width(dc, size, word);
+            if (parts.size() > 0 && used + space + ww <= max) {
+                parts.add(word);
+                used += space + ww;
                 continue;
             }
-            if (line.length() > 0) {
-                out.add(line);
+            if (parts.size() > 0) {
+                out.add(line(parts));
             }
-            while (word.length() > 1 && Txt.width(dc, size, word) > max) {
-                // Longest part that fits, by halving: each width shapes the text again.
+            while (word.length() > 1 && ww > max) {
+                // Longest part that fits, by halving.
                 var lo = 1;
                 var hi = word.length() - 1;
                 while (lo < hi) {
@@ -125,11 +183,13 @@ module Wrap {
                 }
                 out.add(word.substring(0, lo) as String);
                 word = word.substring(lo, word.length()) as String;
+                ww = Txt.width(dc, size, word);
             }
-            line = word;
+            parts = [word] as Array<String>;
+            used = ww;
         }
-        if (line.length() > 0) {
-            out.add(line);
+        if (parts.size() > 0) {
+            out.add(line(parts));
         }
         return out;
     }

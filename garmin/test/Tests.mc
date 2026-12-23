@@ -193,4 +193,51 @@ module Tests {
         Txt.release();
         return ok;
     }
+
+    //! A line put together from shaped words is the same as the line shaped at once.
+    (:test)
+    function lineShaping(logger as Logger) as Boolean {
+        Store.set("langSet", "fa");
+        var ok = true;
+        var texts = ["سالگرد ازدواج مامان و بابا", "تولد دخترخالهٔ عزیزم", "نام ماه‌های (افغانی) ما", "کلاس ۱۲ تا ۱۴ امروز", "تولد Sara Ahmadi امروز"];
+        for (var i = 0; i < texts.size(); i++) {
+            Txt._shaped = {} as Dictionary<String, String>;
+            var l = Wrap.line(Wrap.words(texts[i]));
+            ok = eq(logger, "line", l, texts[i]) && ok;
+            ok = eq(logger, "shaped", codes(Txt.prep(l)), codes(Fa.visual(texts[i]))) && ok;
+        }
+        Store.set("langSet", null);
+        return ok;
+    }
+
+    //! Skipping events by month and day loses none that falls in the days asked for.
+    (:test)
+    function eventsInRange(logger as Logger) as Boolean {
+        Store.set("langSet", "en");
+        Store.set("occ", false);
+        var ok = true;
+        var dates = [[0, 12, 30], [0, 1, 1], [0, 9, 28], [1, 2, 30], [1, 12, 31], [1, 1, 1], [1, 2, 31]];
+        for (var i = 0; i < dates.size(); i++) {
+            var d = dates[i];
+            Store.receive({"events" => [{"t" => "x", "c" => d[0], "m" => d[1], "d" => d[2]}]});
+            // Every day it falls on over two years, one long look (nothing is skipped) ...
+            var from = Cal.fromGregorian(2026, 1, 1);
+            var all = Store.between(from, from + 800);
+            for (var k = 0; k < all.size(); k++) {
+                var z = all[k][0] as Number;
+                // ... is found by the 60-day look from that day, a week and 60 days before.
+                var back = [0, 7, 60];
+                for (var b = 0; b < 3; b++) {
+                    ok = eq(logger, d + " -" + back[b], Store.upcoming(z - back[b], 1).size(), 1) && ok;
+                }
+                ok = eq(logger, d + " too late", Store.upcoming(z + 1, 1).size(), 0) && ok;
+                ok = eq(logger, d + " too early", Store.upcoming(z - 61, 1).size(), 0) && ok;
+            }
+            ok = eq(logger, d + " found", all.size() >= 2, true) && ok;
+        }
+        Store.receive({"events" => []});
+        Store.set("occ", true);
+        Store.set("langSet", null);
+        return ok;
+    }
 }

@@ -2,4 +2,6 @@
     <string id="AppName">Gahshomar</string>
     <string id="DateLong">Persian date</string>
     <string id="DateShort">Date</string>
+    <!-- Lines of the app's name above the settings (one beside the icon on Instinct). -->
+    <string id="TitleLines" translatable="false">2</string>
 </strings>
