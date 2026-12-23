@@ -76,5 +76,14 @@ node wasm/tests/smoke.mjs
 cd web && npm ci && npm run typecheck && npm test && npm run build && npm run e2e
 ```
 
-Review the Playwright report from the master run for visual differences. Fonts vary
-between machines, so reproduce changes in the runner environment before updating baselines.
+Fonts vary between machines. To run the visual tests before pushing, draw text as GitHub's
+runner does (from `web/`):
+
+```sh
+FONTCONFIG_FILE=$PWD/e2e/runner-fonts.conf npx playwright test visual --grep-invert "icons on home"
+```
+
+Add `--update-snapshots=all` when the look changed on purpose, and look at the updated
+pictures (`changed` would leave small differences behind). The master run still has the last
+word. This needs Playwright's own browser without a wrapper that sets other font options.
+The icon sheet's labels use a system font, so its test is left out here and runs in CI only.
