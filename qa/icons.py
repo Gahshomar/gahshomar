@@ -31,7 +31,7 @@ APP_ICONS = [
     'ios/*/Assets.xcassets/AppIcon.appiconset/*.png',
     'web/public/icon*.png', 'web/public/apple-touch-icon.png', 'web/public/favicon.ico',
     'android/*/src/main/res/mipmap-*/ic_launcher*.png',
-    'fastlane/metadata/android/*/images/icon.png',
+    'fastlane/metadata/android/*/images/icon.png', 'fastlane/metadata/windows/icon.png',
     'garmin/resources*/drawables/launcher_icon.png', 'garmin/store/icon.png',
     'windows/*/Assets/Square*Logo*.png', 'windows/*/Assets/StoreLogo*.png', 'windows/*/Assets/Wide*Logo*.png',
     'windows/*/Assets/*.ico',

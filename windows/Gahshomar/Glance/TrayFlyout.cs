@@ -86,6 +86,8 @@ public sealed class TrayFlyout : Window
         cal.Items.Add(persian);
         cal.Items.Add(gregorian);
         AutomationProperties.SetAutomationId(cal, "TrayCalendarSwitch");
+        AutomationProperties.SetAutomationId(persian, "TrayPersian");
+        AutomationProperties.SetAutomationId(gregorian, "TrayGregorian");
         cal.SelectionChanged += (_, _) =>
         {
             if (refreshing) return;

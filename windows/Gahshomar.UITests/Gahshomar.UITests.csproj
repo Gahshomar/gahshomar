@@ -12,11 +12,16 @@
   <ItemGroup>
     <PackageReference Include="xunit.v3" Version="4.0.4" />
     <PackageReference Include="FlaUI.UIA3" Version="5.0.0" />
+    <PackageReference Include="System.Drawing.Common" Version="10.0.16" />
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
     <!-- One app at a time: tests run one after another. -->
     <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The day icons, drawn for every day of the month (ShellTests.EveryDaysIcon). -->
+    <Compile Include="..\Gahshomar\Glance\DateIcon.cs" Link="DateIcon.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- Only for the app's words (Strings); the core is not loaded. -->

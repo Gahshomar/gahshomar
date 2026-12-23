@@ -1,9 +1,17 @@
 package org.gahshomar.app
 
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.test.core.app.ApplicationProvider
+import org.gahshomar.app.ui.AppState
 import org.gahshomar.core.CalendarKind
 import org.gahshomar.core.Lang
 import org.gahshomar.core.MonthNames
+import org.gahshomar.core.Weekday
 import org.gahshomar.shared.Fmt
+import org.gahshomar.shared.Prefs
+import org.gahshomar.shared.Store
+import org.gahshomar.shared.clock
 import org.gahshomar.shared.comingUp
 import org.gahshomar.shared.detectLang
 import org.junit.Assert.assertEquals
@@ -63,6 +71,81 @@ class StoreTest {
         assertEquals("2026-12-25", s.pins.last())
         s.togglePin(TODAY)
         assertFalse(TODAY in s.pins)
+    }
+
+    /** What the app finds when it is opened again after being closed, killed or updated. */
+    private fun reopened(sp: SharedPreferences) = AppState(Store.forTest(sp, listOf("en-US")))
+
+    private fun prefsFile() = ApplicationProvider.getApplicationContext<Context>()
+        .getSharedPreferences("kept-" + System.nanoTime(), Context.MODE_PRIVATE)
+
+    @Test fun pinnedDatesAreKept() {
+        val sp = prefsFile()
+        clock = { TODAY }
+        try {
+            val first = reopened(sp)
+            assertEquals(listOf(TODAY, "2027-03-21"), first.pins)
+            // Never touched, the first run's two pins are still the same dates the next day.
+            clock = { "2026-12-19" }
+            assertEquals(listOf(TODAY, "2027-03-21"), reopened(sp).pins)
+            val s = reopened(sp)
+            s.togglePin("2027-01-05")
+            s.togglePin("2026-12-25")
+            s.togglePin(TODAY)
+            s.setPinOrder(listOf("2026-12-25", "2027-03-21", "2027-01-05"))
+            assertEquals(listOf("2026-12-25", "2027-03-21", "2027-01-05"), reopened(sp).pins)
+            reopened(sp).setPinOrder(emptyList())
+            assertEquals(emptyList<String>(), reopened(sp).pins)
+        } finally {
+            clock = { java.time.LocalDate.now().toString() }
+        }
+    }
+
+    @Test fun unreadablePinsAreDroppedAloneOrCopied() {
+        val sp = prefsFile()
+        sp.edit().putString("pins", "2026-12-25,nonsense,2027-01-05").commit()
+        assertEquals(listOf("2026-12-25", "2027-01-05"), reopened(sp).pins)
+        assertTrue(sp.all.keys.none { it.startsWith("pins.unreadable") })
+        sp.edit().putString("pins", "{broken}").commit()
+        assertEquals(emptyList<String>(), reopened(sp).pins)
+        reopened(sp)
+        assertEquals(listOf("{broken}"), sp.all.filterKeys { it.startsWith("pins.unreadable") }.values.toList())
+    }
+
+    @Test fun eventsAndSettingsAreKept() {
+        val sp = prefsFile()
+        val s = reopened(sp)
+        val sample = s.store.book.events().single()
+        s.store.remove(sample.id)
+        val e = sample.copy(id = "mine", title = "Day", titleEn = null, month = 5u, day = 12u, sample = false)
+        assertEquals(null, s.store.upsert(e))
+        assertEquals(null, s.store.upsert(e.copy(title = "My day", note = "cake")))
+        val p = Prefs(Lang.FA, CalendarKind.GREGORIAN, false, Weekday.SUNDAY, MonthNames.AFGHAN)
+        s.updatePrefs(p)
+        s.store.sideWidth = 311f
+        s.store.monthWidth = 512f
+        s.store.tourSeen = true
+
+        val again = reopened(sp)
+        assertEquals(listOf("mine" to "My day"), again.store.book.events().map { it.id to it.title })
+        assertEquals("cake", again.store.book.events().single().note)
+        assertEquals(p, again.prefs)
+        assertEquals(CalendarKind.GREGORIAN, again.view.calendar)
+        assertEquals(311f, again.store.sideWidth)
+        assertEquals(512f, again.store.monthWidth)
+        assertTrue(again.store.tourSeen)
+        assertFalse(again.store.firstRun)
+        // One setting that cannot be read falls back alone.
+        sp.edit().putString("week", "FUNDAY").commit()
+        assertEquals(p.copy(week = Weekday.SATURDAY), reopened(sp).prefs)
+    }
+
+    @Test fun unreadableEventsAreCopiedOnce() {
+        val sp = prefsFile()
+        sp.edit().putString("events", "{broken}").commit()
+        assertEquals(0, reopened(sp).store.book.events().size)
+        reopened(sp)
+        assertEquals(listOf("{broken}"), sp.all.filterKeys { it.startsWith("events.unreadable") }.values.toList())
     }
 
     @Test fun comingUpHasEachItemOnce() {

@@ -14,7 +14,7 @@ public sealed class GlanceData
 
     public GlanceData(IAppStore store, IEnumerable<string> languages)
     {
-        Prefs = Prefs.Load(store, languages);
+        Prefs = Prefs.Load(store, Prefs.Defaults(languages));
         Fmt = new Fmt(Prefs.Lang, Prefs.Names);
         EventBook? book = null;
         if (store.Get(AppModel.Keys.Events) is { } s) { try { book = EventBook.FromJson(s); } catch (CoreException) { } }

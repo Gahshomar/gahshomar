@@ -11,12 +11,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -39,6 +43,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -200,27 +205,28 @@ fun MonthScreen(store: Store, fmt: Fmt, day: String, cal: CalendarKind, rev: Int
                 }
                 .focusRequester(focus)
                 .focusable()
-                .padding(top = 22.dp, bottom = 14.dp, start = 22.dp, end = 22.dp),
+                .padding(top = 22.dp, bottom = 8.dp, start = 22.dp, end = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             val title = if (months) fmt.num(view.year) else fmt.monthTitle(view)
             Text(
                 title + " ⌄",
-                style = MaterialTheme.typography.titleSmall,
+                // Near the top of a small round screen there is less width for "September 2026".
+                style = MaterialTheme.typography.titleSmall.let { if (LocalConfiguration.current.screenWidthDp < 210) it.copy(fontSize = 12.sp, letterSpacing = 0.sp) else it },
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { months = !months }.padding(horizontal = 8.dp, vertical = 2.dp)
+                modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { months = !months }.padding(horizontal = 4.dp, vertical = 2.dp)
                     .semantics { contentDescription = if (months) fmt.t.months else title },
             )
             Spacer(Modifier.height(4.dp))
             if (months) {
-                MonthsOfYear(fmt, view) { view = it; months = false }
+                MonthsOfYear(fmt, view, Modifier.weight(1f, fill = false)) { view = it; months = false }
                 Spacer(Modifier.height(6.dp))
                 Text(
                     fmt.t.today,
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.primary)
-                        .clickable { view = monthOf(cal, day); months = false }.padding(horizontal = 16.dp, vertical = 6.dp),
+                        .clickable { view = monthOf(cal, day); months = false }.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
             } else {
                 Grid(store, fmt, view, day, rev)
@@ -229,17 +235,18 @@ fun MonthScreen(store: Store, fmt: Fmt, day: String, cal: CalendarKind, rev: Int
     }
 }
 
+/** The rows share the height left above Today, so Today is never cut on a small watch. */
 @Composable
-private fun MonthsOfYear(fmt: Fmt, view: Month, pick: (Month) -> Unit) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+private fun MonthsOfYear(fmt: Fmt, view: Month, modifier: Modifier, pick: (Month) -> Unit) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         for (r in 0 until 4) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.fillMaxWidth().weight(1f, fill = false), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 for (c in 0 until 3) {
                     val m = r * 3 + c + 1
                     val sel = m == view.month.toInt()
                     val name = fmt.monthName(view.calendar, m).let { if (fmt.lang == Lang.EN) it.take(3) else it }
                     Box(
-                        Modifier.weight(1f).height(28.dp).clip(RoundedCornerShape(14.dp))
+                        Modifier.weight(1f).heightIn(max = 28.dp).fillMaxHeight().clip(RoundedCornerShape(14.dp))
                             .background(if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer)
                             .clickable { pick(makeMonth(view.calendar, view.year, m.toUByte())) },
                         contentAlignment = Alignment.Center,
@@ -252,35 +259,56 @@ private fun MonthsOfYear(fmt: Fmt, view: Month, pick: (Month) -> Unit) {
     }
 }
 
+/** Room above the first week: the clock, the title and the weekday letters. */
+private const val WEEKS_TOP = 74f
+
+/**
+ * One day's width and height: the largest at which the outer days of the last week stay inside the
+ * round screen. Small watches and months of six weeks get slightly smaller days.
+ */
+internal fun dayCell(screen: Float, weeks: Int): Pair<Float, Float> {
+    val r = screen / 2
+    val full = (screen - 44) / 7
+    val scale = (100 downTo 60).map { it / 100f }.firstOrNull { k ->
+        val x = 3 * full * k + 7 // the outer day's text
+        val y = WEEKS_TOP + (weeks - 0.5f) * 22 * k + 10 - r
+        x * x + y * y <= r * r
+    } ?: 0.6f
+    return full * scale to 22 * scale
+}
+
 @Composable
 private fun Grid(store: Store, fmt: Fmt, view: Month, day: String, rev: Int) {
     val grid = remember(view, rev, day) { store.book.monthGrid(view, store.prefs.week, day, store.prefs.occasions) }
-    Row(Modifier.fillMaxWidth()) {
-        grid.weekdays.forEach { w ->
-            Text(
-                org.gahshomar.core.weekdayName(w, fmt.lang, true).take(1),
-                fontSize = 10.sp, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
-            )
-        }
-    }
-    grid.days.chunked(7).forEach { week ->
+    val (w, h) = dayCell(LocalConfiguration.current.screenWidthDp.toFloat(), grid.days.size / 7)
+    Column(Modifier.width((w * 7).dp)) {
         Row(Modifier.fillMaxWidth()) {
-            week.forEach { d ->
-                Box(Modifier.weight(1f).height(22.dp), contentAlignment = Alignment.Center) {
-                    if (d.inMonth) {
-                        val bg = if (d.isToday) MaterialTheme.colorScheme.primary else Color.Transparent
-                        Box(Modifier.size(21.dp).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
-                            Text(
-                                fmt.num(d.dayOfMonth.toInt()), fontSize = 11.sp,
-                                fontWeight = if (d.isToday) FontWeight.Bold else FontWeight.Normal,
-                                color = if (d.isToday) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                        if (d.hasEvents || d.hasOccasions) {
-                            Box(
-                                Modifier.align(Alignment.BottomCenter).size(3.dp).clip(CircleShape)
-                                    .background(Color(if (d.hasEvents) org.gahshomar.shared.EVENT_COLOR else org.gahshomar.shared.OCCASION_COLOR)),
-                            )
+            grid.weekdays.forEach { w ->
+                Text(
+                    org.gahshomar.core.weekdayName(w, fmt.lang, true).take(1),
+                    fontSize = 10.sp, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        grid.days.chunked(7).forEach { week ->
+            Row(Modifier.fillMaxWidth()) {
+                week.forEach { d ->
+                    Box(Modifier.weight(1f).height(h.dp), contentAlignment = Alignment.Center) {
+                        if (d.inMonth) {
+                            val bg = if (d.isToday) MaterialTheme.colorScheme.primary else Color.Transparent
+                            Box(Modifier.requiredSize((h - 1).dp).background(bg, CircleShape), contentAlignment = Alignment.Center) {
+                                Text(
+                                    fmt.num(d.dayOfMonth.toInt()), modifier = Modifier.wrapContentHeight(unbounded = true), fontSize = 11.sp,
+                                    fontWeight = if (d.isToday) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (d.isToday) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                            if (d.hasEvents || d.hasOccasions) {
+                                Box(
+                                    Modifier.align(Alignment.BottomCenter).size(3.dp).clip(CircleShape)
+                                        .background(Color(if (d.hasEvents) org.gahshomar.shared.EVENT_COLOR else org.gahshomar.shared.OCCASION_COLOR)),
+                                )
+                            }
                         }
                     }
                 }
