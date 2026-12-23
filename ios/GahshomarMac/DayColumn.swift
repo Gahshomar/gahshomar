@@ -56,7 +56,7 @@ struct DayColumn: View {
                     }
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("dayRows")
-                    if model.hasSamples {
+                    if model.listsSample {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(t.sample).font(.caption).foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
