@@ -33,6 +33,12 @@ final class WatchUITests: XCTestCase {
         }
     }
 
+    func swipeToMonth() {
+        let title = el("monthButton")
+        for _ in 0..<8 where !title.waitForExistence(timeout: 1) { app.swipeUp() }
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+    }
+
     func testWatch() {
         for lang in ["fa", "en"] {
             endClip()
@@ -61,8 +67,7 @@ final class WatchUITests: XCTestCase {
             // The month, one more page down (past the end of the coming-up list).
             step("Swipe up to the month", "رفتن به ماه")
             let title = el("monthButton")
-            for _ in 0..<8 where !title.waitForExistence(timeout: 1) { app.swipeUp() }
-            XCTAssertTrue(title.waitForExistence(timeout: 5))
+            swipeToMonth()
             let start = title.label
             sleep(1)
 
@@ -97,6 +102,20 @@ final class WatchUITests: XCTestCase {
             XCTAssertNotEqual(title.label, start)
             step("Back to today", "بازگشت به امروز")
             el("today").tap()
+            sleep(2)
+
+            // Closed and opened again: the events and the calendar chosen on the watch are kept.
+            let chosen = title.label
+            endClip()
+            app.terminate()
+            app.launchArguments = ["-AppleLanguages", "(\(lang))", "-AppleLocale", fa ? "fa_IR" : "en_US", "-GahshomarToday", "2026-12-18"]
+            app.launch()
+            XCTAssertTrue(app.staticTexts[fa ? "تولد سارا" : "Sara’s birthday"].waitForExistence(timeout: 15), "the events are gone")
+            step("Closed and opened again: the events are kept", "بسته و دوباره باز شد: رویدادها مانده‌اند")
+            sleep(2)
+            swipeToMonth()
+            XCTAssertEqual(title.label, chosen, "the calendar chosen on the watch is lost")
+            step("The calendar chosen on the watch is kept", "تقویم برگزیده روی ساعت مانده است")
             sleep(2)
         }
         endClip()

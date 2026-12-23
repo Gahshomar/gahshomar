@@ -16,7 +16,8 @@ struct GahshomarWatchApp: App {
             WatchRoot()
                 .environment(model)
                 // New data from the iPhone updates the screen in place, keeping the page and month.
-                .onChange(of: sync.revision) { _, _ in model.reload() }
+                // Also at the start: the data may arrive before the first screen does.
+                .onChange(of: sync.revision, initial: true) { _, _ in model.reload() }
         }
         // A new day after midnight (the app can stay suspended overnight).
         .onChange(of: phase) { _, p in if p == .active { model.refreshToday() } }

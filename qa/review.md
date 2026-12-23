@@ -1,17 +1,18 @@
 # Review
 
-Every commit is reviewed by someone who did not write it, against `qa/decisions.yml`,
-**before it is pushed**. A passing verdict on the last commit is required to merge. Only evidence
-produced by CI can remain pending until after merge (section 4). Review it before reporting
-completion to the maintainer.
+Every finished change is reviewed **once, before it merges**, by someone who did not write it,
+against `qa/decisions.yml` (decided 2026-12-23, to keep usage low; before, it was every commit).
+A second review happens only when the first one blocks. Commits on the way there need the local
+checks, not a reviewer. Only evidence produced by CI can remain pending until after the merge; the
+builder checks it before reporting completion to the maintainer (section 4).
 
 CI (`qa/check.py`, `qa/media.py`, the platform test suites) catches what a script can see; the
 reviewer catches the rest: what the change and its pictures and videos actually show.
 
-## 1. Before each push: the builder prepares a review folder
+## 1. The builder runs the checks and prepares a review folder
 
-After committing and before `git push`, the builder runs the fast checks and produces the
-evidence locally:
+Before **every** `git push`, the builder runs the fast checks. When the change is finished, it
+also produces the evidence locally, for the one review:
 
 - `qa/local-ci.sh`: the Linux-runnable checks of every CI workflow the commit can break
   (picked by `qa/ci_paths.py`, same commands as CI; it lists what only CI can run), and, for
@@ -26,14 +27,14 @@ evidence locally:
   `site/tools/capture-web.mjs`. Surfaces that only CI can build (iOS, Mac, Windows, emulator
   videos, Garmin SDK builds, store packages) are listed in `manifest.json` under `"pending"`
   (what CI will make, and for which claims); add the latest CI run that already has them, if
-  any, as context (`evidence_run`). Pending evidence never blocks the push: section 4 reviews
+  any, as context (`evidence_run`). Pending evidence never blocks the merge: section 4 reviews
   it once CI has made it, before reporting completion.
 
-A commit that touches no app surface (documents, qa/, CI) or only the core still gets a
+A change that touches no app surface (documents, qa/, CI) or only the core still gets a
 folder with `diff.patch`, `manifest.json` and `checks.txt`; for a core change, add the
 pictures of one surface that shows the changed behaviour (usually the web app).
 
-Everything goes in one folder per commit in the shared project files (not the repository):
+Everything goes in one folder per finished change in the shared project files (not the repository):
 `review/<date>-<topic>-<short sha>/`:
 
 - `diff.patch`: `git show <sha>` (or `git diff origin/<base>...HEAD` for several commits).
@@ -62,7 +63,7 @@ Everything goes in one folder per commit in the shared project files (not the re
   `python3 qa/check.py --private <review folder>`, which must pass before anyone else opens
   the folder (a diff can print a private name from old history).
 
-Then the builder starts the reviewer (section 2) and pushes only on a pass.
+Then the builder starts the reviewer (section 2) and merges only on a pass.
 
 ## 2. A fresh reviewer checks it
 
@@ -87,7 +88,7 @@ The reviewer:
    API, a hard-coded "Solar Hijri", a year-long Coming up, a private name) and for surfaces the
    diff touches that have no picture or video in the folder. A touched surface that can be
    built locally and has no evidence blocks. A surface only CI can build must be listed under
-   `pending` instead: that does not block (the push), but the verdict lists it as
+   `pending` instead: that does not block, but the verdict lists it as
    `"pending"` so section 4 reviews it after the merge; a touched CI-only surface that is
    neither in the folder nor in `pending` blocks.
 3. For every rule in `decisions.yml` whose `applies` covers a touched surface (or `all`),
@@ -138,8 +139,8 @@ not `block`, only when all of these hold:
   the pull request and its head sha under `fixed_by`; it blocks if the pull request does not
   fix it. Such a finding is `pre-existing` even when the diff newly reaches that code (a new
   app using shared code, say). The pull request under review then merges only after the
-  `fixed_by` pull request has merged, master has been merged into it, and a fresh reviewer has
-  passed that new last commit with `fixed_by_check` (section 4). If the `fixed_by` pull request is closed unmerged, the finding becomes a `block`;
+  `fixed_by` pull request has merged, master has been merged into it, and the builder has seen
+  the defect gone (section 4). If the `fixed_by` pull request is closed unmerged, the finding becomes a `block`;
 - the diff neither causes it, touches the code or pictures behind it, nor makes it worse. A
   diff that newly reaches faulty master code causes the defect, unless the fault is covered by
   `fixed_by` as above;
@@ -149,41 +150,43 @@ not `block`, only when all of these hold:
 
 When in doubt, or without a master file at least as new as the base (or a `fixed_by` pull
 request the reviewer checked) to point to, it is a `block`. A `pre-existing` finding never
-blocks the push; it holds the merge only as section 4 says (`filed.md`, and the `fixed_by`
+blocks; it holds the merge only as section 4 says (`filed.md`, and the `fixed_by`
 steps). After a pass, the builder files every `pre-existing` finding
 with the thread that owns that surface, or with the `fixed_by` pull request's thread (with the
-master file and the verdict link), and lists where in `filed.md` in the folder, before pushing
-(for a post-merge recheck, after review). A pull request merges only when `filed.md`
+master file and the verdict link), and lists where in `filed.md` in the folder. A pull request merges only when `filed.md`
 covers every `pre-existing` finding of its verdicts.
 
 ## 3. The builder acts on the verdict
 
-- `block`: fix every finding (amending the unpushed commit is fine), rebuild the folder, and
-  start a **new** reviewer. Do not argue the finding with the same reviewer.
+- `block`: fix every finding, rebuild the folder, and start a **new** reviewer. Do not argue the
+  finding with the same reviewer.
 - `pass` (with or without `pending`): file any `pre-existing` findings with their owners (or
-  the `fixed_by` pull request's thread), then push. Link `verdict.md` in the pull request description.
+  the `fixed_by` pull request's thread), then merge. Link `verdict.md` in the pull request
+  description. Notes may be fixed before the merge without another review, as long as the local
+  checks pass and the fix stays within what the note names; a bigger change is a new change.
 
 ## 4. After CI, for what only CI makes
 
-Before merging, require a passing verdict for the last commit, `filed.md` covering every
+Before merging, require a passing verdict for the change, `filed.md` covering every
 `pre-existing` finding and, for each `fixed_by` finding, that pull request merged, master
-merged in and a fresh pass on the new last commit showing the defect gone.
+merged in and the defect seen gone.
 
 After merging, use the master run covering the change. Add the `pending` pictures, videos
-or packages to the same folder, move them to `recheck` and start a fresh reviewer on those
-only. A recheck's `verdict.json` lists under `pending` only what is still missing.
+or packages to the same folder. The builder opens every one of them and checks it against the
+claims and the `review` questions, and writes what it saw, file by file, in `after-merge.md` in
+the folder. A serious problem found there is fixed in a new change, with its own review.
 
 For a `fixed_by` finding: once that pull request has merged, merge master into the branch,
-make fresh pictures or videos of each surface the finding names (locally, or from CI as
-`pending`), put them in a new folder for the new last commit, and list in its manifest
+make fresh pictures or videos of each surface the finding names (locally, or from CI after the
+merge), put them in the folder, and note in `after-merge.md` that the defect is gone. If a new
+reviewer is started anyway (after a block), list them in the manifest as
 `"fixed_by_check": [{"what": "<the finding>", "surface": "<surface>", "fixed_by": "<pr>",
-"verdict": "<path of the earlier verdict.md>"}]`. Those surfaces count as touched. A fresh
-reviewer then checks each one (section 2, step 1).
+"verdict": "<path of the earlier verdict.md>"}]`; those surfaces count as touched.
 
 ## 5. Reporting to the maintainer
 
-Report only with a passing verdict that leaves nothing `pending`, attaching the pictures and
-videos from the folder (the same files the reviewer saw) and linking `verdict.md`. The report
+Report only with a passing verdict and with everything `pending` checked in `after-merge.md`,
+attaching the pictures and videos from the folder and linking `verdict.md`. The report
 lists every `pre-existing` finding on what it reports, and who owns it.
 
 A finding that the maintainer later catches, and the reviewer missed, becomes a new rule or a
