@@ -339,6 +339,30 @@ public class AppModelTests
     }
 
     [Fact]
+    public void FileStoreNeverSavesOverDataItCouldNotRead()
+    {
+        var path = Path.Combine(Directory.CreateTempSubdirectory().FullName, "store.json");
+        new FileStore(path).Set("k", "v");
+        FileStore late;
+        using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            late = new FileStore(path);
+            // Still held when the app saves for the first time: the change waits in memory.
+            late.Set("k", "default");
+            Assert.Equal("default", late.Get("k"));
+        }
+        Assert.Contains("\"v\"", File.ReadAllText(path));
+        // Free again: the app takes back what was there...
+        Assert.True(late.Reload());
+        Assert.Equal("v", late.Get("k"));
+        // ...or, if it saves first, a copy is kept.
+        using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) late = new FileStore(path);
+        late.Set("k", "new");
+        Assert.Contains("\"new\"", File.ReadAllText(path));
+        Assert.Contains("\"v\"", File.ReadAllText(path + ".unreadable"));
+    }
+
+    [Fact]
     public void FileStoreNoticesAnotherWriterEvenAfterItsOwnWrite()
     {
         var path = Path.Combine(Directory.CreateTempSubdirectory().FullName, "store.json");

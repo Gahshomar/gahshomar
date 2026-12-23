@@ -10,7 +10,7 @@ PIN DATES AND COUNT THE DAYS BETWEEN
 Pin the days you are comparing: a deadline, a trip, Nowruz. Each one is shown in both calendars, with the days since the one before.
 
 TODAY’S PERSIAN DATE WITHOUT OPENING ANYTHING
-Today’s Persian day is drawn into the icon by the clock and onto the taskbar button. Click the icon for the month and what is coming up. The Widgets board has the date and a full month, and a right-click on the taskbar button opens your pinned dates.
+Let Gahshomar start with Windows, and its icon by the clock always shows today’s Persian day. While the window is open, the day is on its taskbar button too. Click the icon for the month and what is coming up. The Widgets board has the date and a full month, and a right-click on the taskbar button opens your pinned dates.
 
 MADE FOR WINDOWS 11
 Light and dark, your accent colour, large text, any window size. In Persian (right to left, with Persian digits) and English, with Afghan month names as an option.

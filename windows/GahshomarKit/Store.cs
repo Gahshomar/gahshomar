@@ -45,14 +45,16 @@ public sealed class FileStore : IAppStore
         values = read ?? [];
     }
 
-    void KeepCopy()
+    /// <summary>Copies the file aside. Returns whether it worked: nothing is saved over data that
+    /// has no copy.</summary>
+    static bool KeepCopy(string path)
     {
-        try { File.Copy(path, path + ".unreadable", overwrite: true); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        try { File.Copy(path, path + ".unreadable", overwrite: true); return true; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
     /// <summary>The file's keys; empty when there is no file or it is not JSON (a copy of it is
-    /// kept); null when it could not be read now (antivirus, another process mid-write).</summary>
+    /// kept); null when it could not be read, or copied, now (antivirus, another process mid-write).</summary>
     static Dictionary<string, string>? Read(string path)
     {
         string text;
@@ -63,8 +65,7 @@ public sealed class FileStore : IAppStore
         catch (JsonException)
         {
             // Never lose what could not be read: keep a copy before the app saves over it.
-            try { File.Copy(path, path + ".unreadable", overwrite: true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-            return [];
+            return KeepCopy(path) ? [] : null;
         }
     }
 
@@ -79,11 +80,17 @@ public sealed class FileStore : IAppStore
         {
             // Another process (an older instance still closing) may have written since: start from
             // what is on disk, so its keys are kept. If the file can't be read now, keep ours.
-            if (Read(path) is { } disk)
+            var disk = Read(path);
+            // The data that could not be read at start is about to be saved over: copy it first. As
+            // long as that fails, the change stays in memory.
+            if (unread && (disk is null || disk.Count > 0 && !KeepCopy(path)))
             {
-                // The data that could not be read at start is about to be saved over.
-                if (unread && disk.Count > 0) KeepCopy();
-                unread = false;
+                if (value is null) values.Remove(key); else values[key] = value;
+                return;
+            }
+            unread = false;
+            if (disk is not null)
+            {
                 if (!SameAs(disk)) external = true;
                 values = disk;
             }
@@ -134,6 +141,7 @@ public sealed class FileStore : IAppStore
             {
                 changed |= !SameAs(disk);
                 values = disk;
+                unread = false;
                 written = text;
             }
             return changed;

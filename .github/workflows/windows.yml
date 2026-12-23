@@ -223,7 +223,8 @@ jobs:
             videos
 
   captions:
-    needs: build
+    needs: [build, widgets-board]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -244,6 +245,17 @@ jobs:
             python3 qa/caption_video.py "$f" "${f%.mp4}.steps.json" "videos/${f##*/}"
           done
           python3 qa/media.py videos videos
+      # The Widgets board's film, if that job made one; like the job, it holds nothing back.
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with: { name: windows-widgets-board, path: board }
+      - name: Caption the Widgets board recording
+        continue-on-error: true
+        run: |
+          mkdir captioned
+          python3 qa/caption_video.py board/videos/widgets-en.mp4 board/videos/widgets-en.steps.json captioned/widgets-en.mp4
+          python3 qa/media.py videos captioned
+          mv captioned/widgets-en.mp4 videos/
       - uses: actions/upload-artifact@v4
         if: always()
         with:
