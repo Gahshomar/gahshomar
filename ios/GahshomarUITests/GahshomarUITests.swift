@@ -450,33 +450,36 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertTrue(el("shareIcs").isEnabled)
     }
 
+    /// Picks an option in Settings and closes Settings again.
+    func change(_ picker: String, to option: String) {
+        tap("settings")
+        tap(picker)
+        let item = app.buttons[option].firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 3), "no option \(option)")
+        step("Choose \(option)", "انتخاب \(option)")
+        item.tap()
+        sleep(1)
+        tap("done")
+        _ = el("done").waitForNonExistence(timeout: 3)
+        sleep(1)
+    }
+
+    func toggleOccasions() {
+        tap("settings")
+        let toggle = app.switches["occasions"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 3))
+        step("Turn cultural occasions off or on", "روشن یا خاموش کردن مناسبت‌ها")
+        toggle.switches.firstMatch.tap()
+        sleep(1)
+        tap("done")
+        _ = el("done").waitForNonExistence(timeout: 3)
+        sleep(1)
+    }
+
     /// Every setting, changed on screen with its effect on the app checked, then changed back.
     /// Slow on purpose (a pause after each change) so the CI screen recording shows each one.
     func testSettings() {
         launch(.en)
-        func change(_ picker: String, to option: String) {
-            tap("settings")
-            tap(picker)
-            let item = app.buttons[option].firstMatch
-            XCTAssertTrue(item.waitForExistence(timeout: 3), "no option \(option)")
-            step("Choose \(option)", "انتخاب \(option)")
-            item.tap()
-            sleep(1)
-            tap("done")
-            _ = el("done").waitForNonExistence(timeout: 3)
-            sleep(1)
-        }
-        func toggleOccasions() {
-            tap("settings")
-            let toggle = app.switches["occasions"]
-            XCTAssertTrue(toggle.waitForExistence(timeout: 3))
-            step("Turn cultural occasions off or on", "روشن یا خاموش کردن مناسبت‌ها")
-            toggle.switches.firstMatch.tap()
-            sleep(1)
-            tap("done")
-            _ = el("done").waitForNonExistence(timeout: 3)
-            sleep(1)
-        }
         step("Show the Persian calendar", "نمایش تقویم شمسی")
         app.buttons["Persian"].firstMatch.tap()
         sleep(1)
@@ -527,6 +530,147 @@ final class GahshomarUITests: XCTestCase {
         step("The tour starts again", "راهنما دوباره آغاز می‌شود")
         snap("settings-effect-tour")
         sleep(1)
+    }
+
+    // MARK: closing and reopening
+
+    /// Kills the app and opens it again on the data it saved, as after an update or when iOS closes
+    /// it. The device language stays English, so a language the app did not save would be lost too.
+    func reopen(in lang: AppLang) {
+        endClip()
+        app.terminate()
+        app.launchArguments = ["-GahshomarToday", "2026-12-18", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-GahshomarAppearance", "light"]
+        self.lang = lang
+        app.launch()
+        XCTAssertTrue(el("today").waitForExistence(timeout: 15))
+        step("The app was closed and opened again", "برنامه بسته و دوباره باز شد")
+        if recording { sleep(1) }
+    }
+
+    /// The whole list row of a pinned date, with its ⊖ and ≡.
+    func pinRow(_ date: String) -> CGRect {
+        let row = el("pin-\(date)")
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "no pinned \(date)")
+        let inside = app.cells.containing(NSPredicate(format: "identifier == %@", "pin-\(date)")).firstMatch
+        return inside.exists ? inside.frame : row.frame
+    }
+
+    func point(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y))
+    }
+
+    /// Pinned dates (order, removals, an emptied table), events, every setting and the calendar
+    /// are the same after the app was closed (qa/decisions.yml: pinned-dates-kept,
+    /// events-and-settings-kept). The board of a big iPad shows the pinned dates all the time.
+    func checkKeptAfterReopening() {
+        launch(.en, demo: false)
+        let board = !el("pinned").exists
+        func openPins() { if !board { tap("pinned") } }
+        func closePins() {
+            guard !board else { return }
+            tap("done")
+            _ = el("done").waitForNonExistence(timeout: 3)
+            sleep(1)
+        }
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'row-' AND label CONTAINS 'Violin exam'")).firstMatch
+
+        // Every setting away from its English default (the language comes last).
+        step("Show the Persian calendar", "نمایش تقویم شمسی")
+        app.segmentedControls["calendarSwitch"].buttons["Persian"].tap()
+        change("weekStart", to: "Saturday")
+        change("monthNames", to: "Hamal… (Afghan)")
+        toggleOccasions()
+
+        // An event of one's own.
+        tap("day-2026-12-21")
+        tap("newEvent")
+        XCTAssertTrue(el("eventTitle").waitForExistence(timeout: 3))
+        step("Give the event a title", "نوشتن عنوان رویداد")
+        el("eventTitle").tap()
+        el("eventTitle").typeText("Violin exam")
+        tap("save")
+        XCTAssertTrue(row.waitForExistence(timeout: 3))
+        sleep(1)
+
+        // Pins: today and Nowruz are there; add a third, move today below Nowruz, then remove today.
+        tap("pinButton")
+        openPins()
+        let first = pinRow("2026-12-18"), second = pinRow("2027-03-21")
+        XCTAssertLessThan(first.midY, second.midY)
+        step("Move the first pinned date down", "بردن تاریخ نخست به پایین")
+        point(first.maxX - 28, first.midY).press(forDuration: 0.8, thenDragTo: point(second.maxX - 28, second.midY + second.height * 0.3),
+                                                withVelocity: .slow, thenHoldForDuration: 0.5)
+        sleep(1)
+        XCTAssertGreaterThan(pinRow("2026-12-18").midY, pinRow("2027-03-21").midY, "the pinned date did not move")
+        closePins()
+
+        // The side column of the board, made narrower.
+        var sideX: CGFloat = 0
+        if board {
+            sideX = el("selectedDay").frame.minX
+            let window = app.windows.firstMatch.frame
+            step("Drag the divider: a narrower side column", "کشیدن مرز: ستون کناری باریک‌تر")
+            point(window.width - 326, window.height / 2).press(forDuration: 0.2, thenDragTo: point(window.width - 276, window.height / 2),
+                                                               withVelocity: .slow, thenHoldForDuration: 0.3)
+            sleep(1)
+            XCTAssertGreaterThan(el("selectedDay").frame.minX, sideX + 25, "the side column did not get narrower")
+            sideX = el("selectedDay").frame.minX
+        }
+
+        reopen(in: .en)
+        XCTAssertTrue(el("weekdays").label.hasPrefix("Sat"), el("weekdays").label)
+        XCTAssertTrue(el("monthButton").label.contains("Qaws"), el("monthButton").label)
+        if board { XCTAssertEqual(el("selectedDay").frame.minX, sideX, accuracy: 2) }
+        tap("day-2026-12-21")
+        XCTAssertTrue(row.waitForExistence(timeout: 3), "the event is gone")
+        XCTAssertFalse(app.staticTexts["Yalda night"].exists, "cultural occasions are on again")
+        openPins()
+        // The board's table may need scrolling for its third row; it is checked below, as the second.
+        if !board { XCTAssertTrue(el("pin-2026-12-21").waitForExistence(timeout: 5), "the added date is gone") }
+        let moved = pinRow("2026-12-18")
+        XCTAssertGreaterThan(moved.midY, pinRow("2027-03-21").midY, "the order is lost")
+        snap("kept-after-reopening\(board ? "-ipad" : "")")
+        step("Remove a pinned date", "برداشتن یک تاریخ")
+        point(moved.minX + 26, moved.midY).tap()
+        let delete = app.buttons["Delete"].firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: 3))
+        delete.tap()
+        XCTAssertTrue(el("pin-2026-12-18").waitForNonExistence(timeout: 3))
+        closePins()
+
+        reopen(in: .en)
+        openPins()
+        XCTAssertLessThan(pinRow("2027-03-21").midY, pinRow("2026-12-21").midY)
+        XCTAssertFalse(el("pin-2026-12-18").exists, "the removed date is back")
+        tap("clearAll")
+        XCTAssertTrue(el("pin-2027-03-21").waitForNonExistence(timeout: 3))
+        closePins()
+        tap("day-2026-12-21")
+        step("Open the event", "باز کردن رویداد")
+        row.tap()
+        tap("deleteEvent")
+        XCTAssertTrue(row.waitForNonExistence(timeout: 3))
+        sleep(1)
+        change("language", to: "فارسی")
+
+        reopen(in: .fa)
+        XCTAssertTrue(el("today").label.contains("امروز"), el("today").label)
+        XCTAssertTrue(el("monthButton").label.contains("قوس"), el("monthButton").label)
+        tap("day-2026-12-21")
+        XCTAssertFalse(row.waitForExistence(timeout: 1), "the deleted event is back")
+        XCTAssertFalse(app.staticTexts["شب یلدا"].exists, "cultural occasions are on again")
+        openPins()
+        XCTAssertTrue(app.staticTexts[AppLang.fa.strings.noPins].waitForExistence(timeout: 3), "the emptied table is not empty")
+        closePins()
+    }
+
+    func testKeptAfterReopening() { checkKeptAfterReopening() }
+
+    /// The same on the iPad's board, in portrait.
+    func testTabletKeptAfterReopening() {
+        XCUIDevice.shared.orientation = .portrait
+        checkKeptAfterReopening()
     }
 
     // MARK: the tour

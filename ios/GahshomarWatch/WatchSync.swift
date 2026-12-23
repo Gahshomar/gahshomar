@@ -30,9 +30,7 @@ final class WatchSync: NSObject, WCSessionDelegate {
     }
 
     private func store(_ values: [String: String]) {
-        guard !values.isEmpty else { return }
-        let d = Shared.defaults
-        for (k, v) in values { d.set(v, forKey: k) }
+        guard PhoneData.receive(values, into: DefaultsStore(Shared.defaults)) else { return }
         revision += 1
         WidgetCenter.shared.reloadAllTimelines()
     }
