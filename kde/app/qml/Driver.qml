@@ -8,6 +8,8 @@
 //  - plasmoid (spec "plasmoid:<out>:<kde/plasmoid folder>"): the Plasma applet's views
 //    (plasmoid/tests/Harness.qml) against the running D-Bus service: screenshots, checks of
 //    what each control does, and the same width checks.
+//  - restart-1 … restart-4: change everything, close or be killed, and check what a new run
+//    shows (tests/restart.sh starts, closes and kills the app).
 // Every check that fails prints "[drive] FAIL ..." and the app exits with status 1.
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -47,6 +49,7 @@ Item {
         else if (script === "plasmoidflows" || script === "plasmoidflows-en") plasmoid(true, script.endsWith("-en") ? "en" : "fa")
         // tests/plasma-film.sh: the applet film, then a pause in which KRunner is called up over it
         else if (script === "plasmoidhandover" || script === "plasmoidhandover-en") plasmoid(true, script.endsWith("-en") ? "en" : "fa", true)
+        else if (script.startsWith("restart-")) restart(Number(script.slice(8)))
         else { fail("unknown script " + script) }
         then(() => { log("done, failures: " + failures); Qt.exit(failures ? 1 : 0) })
         next()
@@ -78,7 +81,6 @@ Item {
             if (it.objectName === name && it.visible !== false) return it
             const kids = it.children || []
             for (let i = kids.length - 1; i >= 0; i--) stack.push(kids[i])
-            if (it.contentItem && it.contentItem !== it && kids.indexOf(it.contentItem) < 0) stack.push(it.contentItem)
         }
         return null
     }
@@ -526,6 +528,100 @@ Item {
         step("پنجره‌ی پهن: سه ستون", "Wide window: three panes")
         resize(1600, 900)
         hold(2500)
+    }
+
+    // ---- what a restart must keep (tests/restart.sh) ----
+    // Everything the user entered or chose, as the app shows it now.
+    function kept() {
+        const events = JSON.parse(Backend.export_info()).events.map(e => {
+            const x = JSON.parse(Backend.editor(e.id))
+            return { id: x.id, title: x.title, cal: x.cal, m: x.m, d: x.d, y: x.y, alarm: x.alarm, note: x.note }
+        })
+        return JSON.stringify({ prefs: root.v.prefs, cal: root.v.cal, pins: root.v.pins.map(p => p.iso), events: events, state: root.v.state })
+    }
+    function pick(combo, value) {
+        then(() => {
+            const c = find(combo)
+            if (!c) { fail("no " + combo); return }
+            c.currentIndex = c.indexOfValue(value)
+            c.activated(c.currentIndex)
+        }, 400)
+    }
+    function setChecked(name, on) {
+        then(() => { const c = find(name); if (!c) { fail("no " + name); return } if (c.checked !== on) { c.toggle(); c.toggled() } }, 400)
+    }
+    // The settings are a window of their own.
+    function inSettings(fn) {
+        then(() => root.settings(), 900)
+        then(() => { scope = settingsDialog.configViewItem ? settingsDialog.configViewItem.contentItem : null; if (!scope) fail("no settings window") })
+        fn()
+        then(() => { scope = null; settingsDialog.configViewItem.close() }, 600)
+    }
+    function addEvent(title, year, note) {
+        press("newBtn")
+        then(() => { find("edTitle").text = title; find("edYear").text = year; find("edNote").text = note }, 400)
+        press("edSave")
+        then(() => expect(JSON.parse(Backend.export_info()).events.some(e => e.title === title), "add " + title), 400)
+    }
+    function pinDay(iso) {
+        then(() => root.act("select", iso))
+        press("pinBtn")
+        then(() => expect(root.v.pins.some(p => p.iso === iso), "pin " + iso))
+    }
+    function restart(run) {
+        resize(1240, 760)
+        if (run === 1) {
+            // a first run, in English: change everything with the app's own controls, then close the window
+            then(() => { expect(tour.running === false && !root.v.state.toured, "a first run"); tour.begin() })
+            then(() => tour.end())
+            for (const iso of ["2026-12-25", "2027-03-21", "2027-01-23", "2026-12-21"]) pinDay(iso)
+            press("unpin-2027-01-23")
+            then(() => root.act("movePin", { from: 2, to: 0 }))
+            addEvent("Sara’s birthday", "1371", "Cake")
+            addEvent("Book club", "", "")
+            addEvent("To delete", "", "")
+            then(() => root.editEvent(JSON.parse(Backend.export_info()).events.find(e => e.title === "Book club").id), 400)
+            then(() => { find("edTitle").text = "Reading club" }, 300)
+            press("edSave")
+            then(() => root.act("deleteEvent", JSON.parse(Backend.export_info()).events.find(e => e.title === "To delete").id))
+            press("cal-persian")
+            inSettings(() => {
+                pick("prefWeek", "sunday")
+                setChecked("prefNamesAf", true)
+                setChecked("prefOccasions", false)
+                pick("prefLang", "fa")
+            })
+            // the divider, dragged with the real pointer by the shell
+            then(() => { const side = find("c-side"), p = side.mapToGlobal(root.v.rtl ? side.width : 0, side.height / 2); log("drag " + Math.round(p.x) + " " + Math.round(p.y)) }, 0)
+            waitFor(() => root.v.state.side > 0, "drag the divider")
+            then(() => {
+                const v = root.v
+                expect(v.pins.map(p => p.iso).join() === "2026-12-21,2026-12-25,2027-03-21", "three pinned dates, the last one moved first")
+                expect(v.lang === "fa" && v.prefs.weekStart === "sunday" && v.prefs.monthNames === "afghan" && !v.prefs.occasions && v.cal === "persian", "every setting changed")
+            })
+            grab("restart-1-before")
+            then(() => log("kept " + kept()))
+            then(() => { log("closing"); root.close(); return "hold" })
+        } else if (run === 2) {
+            // after a normal close: all there; then empty the table, change again, and be killed
+            then(() => log("found " + kept()), 600)
+            then(() => expect(!tour.running, "the tour does not start again"))
+            grab("restart-2-after-close")
+            press("clearPins")
+            then(() => root.act("deleteEvent", JSON.parse(Backend.export_info()).events.find(e => e.title === "Reading club").id))
+            inSettings(() => { setChecked("prefOccasions", true); pick("prefWeek", "monday"); setChecked("prefNamesIr", true) })
+            press("cal-gregorian")
+            then(() => { log("kept " + kept()); log("kill"); return "hold" })
+        } else if (run === 3) {
+            // after a kill: the emptied table stays empty; pin one day and be killed at once
+            then(() => log("found " + kept()), 600)
+            then(() => expect(root.v.pins.length === 0, "an emptied table stays empty"))
+            grab("restart-3-after-kill")
+            then(() => { root.act("select", "2026-12-25"); find("pinBtn").click(); log("kept " + kept()); log("kill"); return "hold" })
+        } else {
+            then(() => log("found " + kept()), 600)
+            grab("restart-4-after-kill")
+        }
     }
 
     // ---- the Plasma applet ----

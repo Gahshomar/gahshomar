@@ -58,7 +58,6 @@ extern "C" int gahshomar_kde_start(int argc, char **argv, const char *rtl, const
     QApplication app(argc, argv);
     QApplication::setApplicationName(QStringLiteral("gahshomar"));
     QApplication::setOrganizationDomain(QStringLiteral("gahshomar.org"));
-    QApplication::setApplicationDisplayName(QStringLiteral("Gahshomar"));
     QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral("org.gahshomar.Gahshomar"), QIcon::fromTheme(QStringLiteral("view-calendar"))));
     if (QQuickStyle::name().isEmpty()) {
         QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));

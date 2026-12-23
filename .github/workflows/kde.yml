@@ -5,6 +5,7 @@
 # - screenshots of every screen in light and dark, and of the applet;
 # - the key flows filmed with captions (app and applet), for review;
 # - the KRunner runner called over D-Bus as KRunner calls it;
+# - the app closed and killed, and opened again with everything kept;
 # - the installed applet loaded by Plasma's own plasmoidviewer.
 # The applet reads the D-Bus service from linux/ (`gahshomar service`), built here too.
 # On master the app's website pictures are uploaded as `website-shots` (see site/tools/app_shots.py).
@@ -37,7 +38,7 @@ jobs:
           pacman -Syu --noconfirm --needed base-devel git rustup clang cmake dbus xorg-server-xvfb ffmpeg python \
             qt6-base qt6-declarative qt6-svg qt6-tools kirigami kirigami-addons qqc2-desktop-style plasma-integration \
             breeze breeze-icons noto-fonts imagemagick plasma-workspace plasma-desktop plasma-sdk krunner glib2 \
-            xorg-xsetroot python-pillow python-numpy tesseract tesseract-data-eng tesseract-data-fas
+            xorg-xsetroot python-pillow python-numpy tesseract tesseract-data-eng tesseract-data-fas xdotool
           rustup default stable
           rustup component add clippy rustfmt
       - uses: actions/checkout@v4
@@ -83,6 +84,9 @@ jobs:
       - name: KRunner runner
         working-directory: kde
         run: scripts/ui-env.sh light normal tests/krunner-smoke.sh "$PWD/target/debug/gahshomar-kde" "$OUT/krunner"
+      - name: Restart test (pinned dates, events, settings and pane widths are kept)
+        working-directory: kde
+        run: scripts/ui-env.sh light normal tests/restart.sh "$PWD/target/debug/gahshomar-kde" "$OUT/restart"
       - name: Install, and load the installed applet in plasmoidviewer
         working-directory: kde
         env:

@@ -40,7 +40,9 @@ QQC2.Page {
     readonly property real wdNeed: widest(fm, "wd")
     readonly property real mainNeed: widest(fmb, "main")
     readonly property real otherNeed: widest(fm, "other")
-    readonly property real gapNeed: Math.max(widest(fm, "gap"), Kirigami.Units.gridUnit * 3)
+    FontMetrics { id: fms; font: Kirigami.Theme.smallFont }
+    // Wide enough for its heading too, also when every count is short.
+    readonly property real gapNeed: Math.max(widest(fm, "gap"), Math.ceil(fms.advanceWidth(root.t("gap"))) + pad, Kirigami.Units.gridUnit * 3)
     // Fit ordinary names in two lines. A very long title must not hide the entire column.
     readonly property real evNeed: widest(fm, "ev") + 8 + Kirigami.Units.smallSpacing * 3
     readonly property real wordNeed: { let x = 0; for (const p of pins) for (const word of p.ev.split(" ")) x = Math.max(x, fm.advanceWidth(word)); return Math.ceil(x) + 8 + Kirigami.Units.smallSpacing * 3 + pad }

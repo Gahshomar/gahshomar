@@ -10,7 +10,7 @@ use serde_json::{Map, Value};
 
 /// `(key, English, Persian)`. `{}` marks where a value goes (see [`fill`]).
 const TABLE: &[(&str, &str, &str)] = &[
-    ("app", "Gahshomar", "گاه‌شمار"),
+    ("app", "Gahshomar Persian Calendar", "گاه‌شمار، تقویم شمسی"),
     ("today", "Today", "امروز"),
     ("pin", "Pin", "سنجاق"),
     ("unpin", "Unpin", "برداشتن سنجاق"),
