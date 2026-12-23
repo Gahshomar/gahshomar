@@ -1,13 +1,11 @@
 # Device matrix: the apps on many emulated and simulated devices that nobody on the team owns
 # (small and large phones, foldables, tablets, watches, oldest and newest OS), each recorded
 # while the flow tests drive it. Every job uploads its videos and a contact sheet per video
-# (`devices-*` artifacts) for the visual review. Run on relevant master pushes and weekly for new OS images.
+# (`devices-*` artifacts) for the visual review. Runs weekly: each app's own workflow tests it on
+# every change (android.yml, ios.yml), and this wide sweep looks for what only other devices show.
 name: Device matrix
 
 on:
-  push:
-    branches: [master]
-    paths: ['android/**', 'ios/**', 'core/**', 'ffi/**', 'Cargo.toml', 'Cargo.lock', 'qa/caption_video.py', '.github/workflows/devices.yml', '.github/scripts/**']
   schedule:
     - cron: '17 3 * * 1'
 
@@ -112,9 +110,8 @@ jobs:
           path: videos/
           if-no-files-found: ignore
 
-  # The weekly run uses up to five physical devices when the Test Lab key is configured.
+  # Up to five physical devices, when the Test Lab key is configured.
   firebase:
-    if: github.event_name == 'schedule'
     needs: android-build
     runs-on: ubuntu-latest
     timeout-minutes: 60

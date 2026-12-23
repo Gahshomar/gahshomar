@@ -10,7 +10,9 @@ name: Mac app
 on:
   push:
     branches: [master]
-    paths: ['core/**', 'ffi/**', 'ios/**', 'Cargo.toml', 'Cargo.lock', 'qa/caption_video.py', '.github/workflows/macos.yml']
+    # Everything in ios/ except what only the iPhone, iPad and Watch apps use and scripts not used here; the last ios/
+    # entries are the files the Mac app shares with them (sources in ios/mac.yml).
+    paths: ['core/**', 'ffi/**', 'ios/**', '!ios/scripts/**', 'ios/scripts/build-core.sh', 'ios/scripts/mac-*', 'ios/scripts/record-mac.sh', 'ios/scripts/xcresult-shots.py', '!ios/project.yml', '!ios/*testflight-version.txt', '!ios/GahshomarUITests/**', '!ios/GahshomarWatch/**', '!ios/GahshomarWatchWidgets/**', '!ios/GahshomarWatchUITests/**', '!ios/GahshomarWidgets/**', '!ios/Gahshomar/**', 'ios/GahshomarWidgets/Views/**', 'ios/Gahshomar/Intents.swift', 'ios/Gahshomar/*.lproj/**', 'ios/Gahshomar/PrivacyInfo.xcprivacy', 'ios/GahshomarWidgets/PrivacyInfo.xcprivacy', 'Cargo.toml', 'Cargo.lock', 'qa/caption_video.py', '.github/workflows/macos.yml']
 
 permissions:
   contents: read

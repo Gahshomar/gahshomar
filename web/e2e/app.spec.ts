@@ -21,6 +21,7 @@ type L = {
   lang: 'fa' | 'en';
   dir: 'rtl' | 'ltr';
   title: string;
+  full: string;
   month: string;
   big: string;
   alt: string;
@@ -33,11 +34,11 @@ type L = {
 };
 const LANGS: L[] = [
   {
-    lang: 'fa', dir: 'rtl', title: 'گاه‌شمار', month: 'آذر ۱۴۰۵', big: '۲۷ آذر ۱۴۰۵', alt: '۱۸ دسامبر ۲۰۲۶', tomorrow: 'فردا',
+    lang: 'fa', dir: 'rtl', title: 'گاه‌شمار', full: 'گاه‌شمار، تقویم شمسی', month: 'آذر ۱۴۰۵', big: '۲۷ آذر ۱۴۰۵', alt: '۱۸ دسامبر ۲۰۲۶', tomorrow: 'فردا',
     sara: 'تولد سارا', yalda: 'شب یلدا', save: 'ذخیره', download: 'دریافت فایل', nowruz: 'نوروز',
   },
   {
-    lang: 'en', dir: 'ltr', title: 'Gahshomar', month: 'December 2026', big: 'December 18, 2026', alt: '27 Azar 1405', tomorrow: 'Tomorrow',
+    lang: 'en', dir: 'ltr', title: 'Gahshomar', full: 'Gahshomar Persian Calendar', month: 'December 2026', big: 'December 18, 2026', alt: '27 Azar 1405', tomorrow: 'Tomorrow',
     sara: "Sara's birthday", yalda: 'Yalda night', save: 'Save', download: 'Download .ics', nowruz: 'Nowruz',
   },
 ];
@@ -59,6 +60,7 @@ async function open(page: Page, l: L, errors: string[]) {
   }, [KEY, JSON.stringify(record)]);
   await page.goto('./');
   await expect(page.locator('h1')).toHaveText(l.title);
+  await expect(page).toHaveTitle(l.full);
 }
 
 const pickDay = (page: Page, iso: string) => page.locator(`#grid [data-d="${iso}"]`).click();
