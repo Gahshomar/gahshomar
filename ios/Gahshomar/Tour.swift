@@ -59,7 +59,10 @@ struct TourTip: Tip {
         let tour = tour
         let next = Action(id: "next", title: last ? t.tourDone : t.tourNext) { Task { @MainActor in tour.next() } }
         let skip = Action(id: "skip", title: t.tourSkip) { Task { @MainActor in tour.end() } }
-        return last ? [next] : [skip, next]
+        if last { return [next] }
+        // iOS 26 stacks the buttons and fills the first one: that has to be Next, not Skip.
+        if #available(iOS 26, *) { return [next, skip] }
+        return [skip, next]
     }
 }
 
