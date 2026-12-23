@@ -119,7 +119,7 @@ fun GahshomarApp(s: AppState) {
         when {
             s.settings -> SettingsScreen(s)
             board -> Board(s, snack)
-            else -> Phone(s, snack, short = maxHeight < 480.dp)
+            else -> Phone(s, snack, short = maxHeight < 480.dp, dayHeight = if (maxHeight < 700.dp) 40.dp else 46.dp)
         }
         s.editing?.let { EventEditor(s, it, fullScreen = !board) }
         if (s.exporting) ExportScreen(s, fullScreen = !board)
@@ -149,7 +149,7 @@ private fun MenuButton(s: AppState) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Phone(s: AppState, snack: SnackbarHostState, short: Boolean = false) {
+private fun Phone(s: AppState, snack: SnackbarHostState, short: Boolean = false, dayHeight: Dp) {
     val f = s.fmt
     val list = s.list()
     val listState = rememberLazyListState()
@@ -243,7 +243,8 @@ private fun Phone(s: AppState, snack: SnackbarHostState, short: Boolean = false)
             // The list ends above the button's band, so the button never covers a row, the example note or its link.
             LazyColumn(Modifier.fillMaxSize().padding(pad).padding(bottom = 80.dp).testTag("calendar"), state = listState, contentPadding = PaddingValues(bottom = 8.dp)) {
                 item { QuickNav(s, Modifier.padding(start = 12.dp, end = 4.dp)) }
-                item { MonthGridView(s, modifier = Modifier.padding(horizontal = 8.dp)) }
+                // A small phone gets lower rows, so what is coming up still shows without scrolling.
+                item { MonthGridView(s, cellHeight = dayHeight, modifier = Modifier.padding(horizontal = 8.dp)) }
                 item { DayLine(s, Modifier.padding(start = 16.dp, end = 8.dp)) }
                 // The first rows are what the tour's "What's coming" step rings.
                 item(key = "head") {
