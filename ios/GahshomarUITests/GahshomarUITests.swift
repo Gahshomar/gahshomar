@@ -325,6 +325,7 @@ final class GahshomarUITests: XCTestCase {
                 XCTAssertTrue(el("pinned").waitForExistence(timeout: 3))
             }
             snap("ipad-portrait-\(lang.rawValue)-\(dark ? "dark" : "light")")
+            endClip() // Finish portrait before the next language rotates the iPad.
         }
     }
 
