@@ -261,6 +261,9 @@ pub struct Item {
     pub ordinal: Option<u32>,
 }
 
+/// How far ahead every app's Coming up list looks, in days (a year was too much).
+pub const COMING_UP_DAYS: u32 = 60;
+
 /// The user's yearly events.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct EventBook {
@@ -424,6 +427,7 @@ impl EventBook {
     }
 
     /// What is coming: everything from `from` up to `days` days later, both included.
+    /// The apps' Coming up lists look [`COMING_UP_DAYS`] ahead.
     pub fn upcoming(&self, from: Day, days: u32, filter: &Filter) -> Vec<Item> {
         self.items_between(from, from.add_days(days as i32), filter)
     }
@@ -623,5 +627,18 @@ mod tests {
         assert_eq!(up.iter().filter(|i| i.id == "y").count(), 1);
         assert!(b.remove("y"));
         assert!(!b.remove("y"));
+    }
+
+    #[test]
+    fn coming_up_is_sixty_days() {
+        assert_eq!(COMING_UP_DAYS, 60);
+        let mut b = EventBook::new();
+        let today = d("2026-12-18");
+        // 28 Bahman 1405 = 2027-02-17, 61 days after today; 27 Bahman is the 60th day.
+        b.upsert(ev("in", 11, 27, None), today).unwrap();
+        b.upsert(ev("out", 11, 28, None), today).unwrap();
+        let up = b.upcoming(today, COMING_UP_DAYS, &Filter { occasions: false });
+        let ids: Vec<_> = up.iter().map(|i| i.id.as_str()).collect();
+        assert_eq!(ids, ["in"]);
     }
 }
