@@ -50,6 +50,9 @@
   <ItemGroup>
     <Content Include="..\native\$(RuntimeIdentifier)\gahshomar_ffi.dll" Link="gahshomar_ffi.dll" CopyToOutputDirectory="PreserveNewest" Condition="'$(RuntimeIdentifier)' != ''" />
     <Content Include="..\native\win-x64\gahshomar_ffi.dll" Link="gahshomar_ffi.dll" CopyToOutputDirectory="PreserveNewest" Condition="'$(RuntimeIdentifier)' == ''" />
+    <!-- The `gahshomar` command (Rust, linux/cli), started through the package's App Execution Alias. -->
+    <Content Include="..\native\$(RuntimeIdentifier)\gahshomar-cli.exe" Link="gahshomar-cli.exe" CopyToOutputDirectory="PreserveNewest" Condition="'$(RuntimeIdentifier)' != ''" />
+    <Content Include="..\native\win-x64\gahshomar-cli.exe" Link="gahshomar-cli.exe" CopyToOutputDirectory="PreserveNewest" Condition="'$(RuntimeIdentifier)' == ''" />
     <Content Include="Assets\**" />
   </ItemGroup>
 </Project>

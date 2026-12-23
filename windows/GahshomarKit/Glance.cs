@@ -29,7 +29,7 @@ public sealed class GlanceData
         var t = Fmt.T;
         var seen = new HashSet<string>();
         var list = new List<Upcoming>();
-        foreach (var it in Book.Upcoming(today, 365, Prefs.Occasions))
+        foreach (var it in Book.Upcoming(today, GahshomarCore.ComingUpDays(), Prefs.Occasions))
         {
             if (list.Count >= count) break;
             var key = (it.Kind == ItemKind.Event ? "e:" : "o:") + it.Id;

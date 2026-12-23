@@ -59,7 +59,7 @@ class AppState(val store: Store, private val clock: () -> String = ::deviceToday
 
     fun grid(): MonthGrid = rev.let { store.book.monthGrid(view, prefs.week, today, prefs.occasions) }
 
-    /** The selected day's items, then the year after it. */
+    /** The selected day's items, then the 60 days after it. */
     fun list(): List<Item> = rev.let { store.book.comingUp(sel, prefs.occasions) }
 
     fun itemsOn(iso: String): List<Item> = rev.let { store.book.itemsOn(iso, prefs.occasions) }

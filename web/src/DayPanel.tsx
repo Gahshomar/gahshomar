@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 interface Props {
   sel: string;
   pinned: boolean;
-  /** The selected day's items, then everything in the year after it, in date order. */
+  /** The selected day's items, then everything in the 60 days after it, in date order. */
   list: Item[];
   hasSamples: boolean;
   togglePin(): void;

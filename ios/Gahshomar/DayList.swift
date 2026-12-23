@@ -2,7 +2,7 @@ import GahshomarKit
 import SwiftUI
 
 /// The selected day in both calendars, then one list: that day's events and occasions, then what
-/// follows it in the next year, counted in days from the selected day.
+/// follows it in the next 60 days, counted in days from the selected day.
 struct DayList: View {
     @Environment(AppModel.self) private var model
     @Environment(Tour.self) private var tour

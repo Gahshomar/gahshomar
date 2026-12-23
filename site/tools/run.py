@@ -17,6 +17,10 @@ for k in ['linux-desktop-en','linux-phone-fa']:
 def SB(im,h=96):
     # room for the phone's status bar and camera above the web page
     out=Image.new('RGB',im.size,im.getpixel((4,4))); out.paste(im.crop((0,0,im.width,im.height-h)),(0,h)); return out
+def FC(im,dx=44):
+    # an open Pixel fold's camera sits in the top right corner: its status icons go left of it
+    w=im.width; box=(w-60,2,w-14,26); icons=im.crop(box); out=im.copy()
+    out.paste(im.getpixel((w-70,14)),box); out.paste(icons,(box[0]-dx,box[1])); return out
 IPH='Bezel-iPhone-18/PNG/iPhone 18 Pro/iPhone 18 Pro - Black - Portrait.png'
 IPAD='Bezel-iPad-Pro-(M5)/PNG/iPad Pro (M5) 13" - Space Black - Landscape.png'
 AW='Bezel-Apple-Watch-Series-11-2025/PNG/Sport Band/Apple Watch S11 - 46mm - Aluminum Jet Black + Sport Band Black.png'
@@ -29,7 +33,7 @@ for L in ['fa','en']:
     if want('wphone'): save(android('pixel_9',SB(P(f'wphone-{L}')),560),f'wphone-{L}')
     if want('export'): save(android('pixel_9',SB(P(f'export-{L}')),560),f'export-{L}')
     if want('and-phone'): save(android('pixel_9',SB(S(f'and-phone-{L}'),140),560),f'and-phone-{L}')
-    if want('fold'): save(android('pixel_10_pro_fold/default',S(f'fold-open-{L}'),1100),f'fold-open-{L}')
+    if want('fold'): save(android('pixel_10_pro_fold/default',FC(S(f'fold-open-{L}')),1100),f'fold-open-{L}')
     if want('tablet'): save(android('pixel_tablet',S(f'tablet-{L}'),1300),f'tablet-{L}')
     for k in ['wear','wear-month']:
         if want(k): save(android('wearos_large_round',S(f'{k}-{L}'),420),f'{k}-{L}')

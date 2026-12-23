@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gahshomar, the Persian and Gregorian calendar</title>
-<meta name="description" content="Gahshomar shows Persian (Shamsi) and Gregorian dates side by side, keeps birthdays and anniversaries on their Persian dates and adds them to the calendar you already use. Free and open source, on the web, Android, iPhone, Apple Watch, Wear OS and Garmin watches.">
+<title>Gahshomar Persian Calendar</title>
+<meta name="description" content="Gahshomar Persian Calendar shows Persian (Shamsi) and Gregorian dates side by side, keeps birthdays and anniversaries on their Persian dates and adds them to the calendar you already use. Free and open source, on the web, Android, iPhone, Apple Watch, Wear OS and Garmin watches.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
@@ -303,7 +303,7 @@ footer .sp{flex:1}
 
 <footer>
   <div class="w">
-    <span data-t="foot">Gahshomar · MIT licence · Your events never leave your device.</span>
+    <span data-t="foot">Gahshomar Persian Calendar · MIT licence · Your events never leave your device.</span>
     <span class="sp"></span>
     <a href="privacy/" data-t="priv">Privacy</a>
     <a href="code-signing/" data-t="sign">Code signing policy</a>
@@ -330,7 +330,7 @@ const T = {
     dh: 'Where you can use it',
     dp: 'Every app is built with its own system’s controls, so it looks and feels like it came with your device. They share one date engine, so every device gives the same answer.',
     sh: 'Free and open source', sp: 'Gahshomar has been made in the open since 2014. Version 6 is MIT licensed. Translations, bug reports and code are welcome.',
-    gh: 'Source on GitHub', bug: 'Report a problem', foot: 'Gahshomar · MIT licence · Your events never leave your device.', v5: 'Looking for version 5?', priv: 'Privacy', sign: 'Code signing policy',
+    gh: 'Source on GitHub', bug: 'Report a problem', foot: 'Gahshomar Persian Calendar · MIT licence · Your events never leave your device.', v5: 'Looking for version 5?', priv: 'Privacy', sign: 'Code signing policy',
     altWeb: 'The Gahshomar web app: a December month grid, pinned dates and upcoming events', altPhone: 'Gahshomar on iPhone', altWatch: 'Today’s Persian date on a Wear OS watch',
     altTablet: 'Gahshomar on an Android tablet: month grid, pinned dates and coming-up list', altExport: 'Adding yearly events to Google, Apple or Outlook', altPinned: 'Pinned dates with days between them',
     altWidgets: 'Home screen widgets on iPhone', altTile: 'Today widget on Android', altGarmin: 'Today on a Garmin fēnix watch', altGarminToday: 'Today on a Garmin fēnix watch', altAWatch: 'Today on Apple Watch',
@@ -365,7 +365,7 @@ const T = {
     dh: 'کجا می‌توانید از آن استفاده کنید',
     dp: 'هر برنامه با کنترل‌های خود همان سیستم ساخته شده، پس انگار از اول همراه دستگاهتان بوده است. همه یک موتور تاریخ مشترک دارند و روی هر دستگاه یک پاسخ می‌دهند.',
     sh: 'رایگان و متن‌باز', sp: 'گاه‌شمار از سال ۲۰۱۴ آشکارا ساخته می‌شود. نسخهٔ ۶ با پروانهٔ MIT منتشر می‌شود. ترجمه، گزارش اشکال و کد شما خوشایند است.',
-    gh: 'کد در گیت‌هاب', bug: 'گزارش اشکال', foot: 'گاه‌شمار، پروانهٔ MIT، رویدادهای شما از دستگاهتان بیرون نمی‌روند.', priv: 'حریم خصوصی', sign: 'سیاست امضای کد', v5: 'دنبال نسخهٔ ۵ می‌گردید؟',
+    gh: 'کد در گیت‌هاب', bug: 'گزارش اشکال', foot: 'گاه‌شمار، تقویم شمسی. پروانهٔ MIT. رویدادهای شما از دستگاهتان بیرون نمی‌روند.', priv: 'حریم خصوصی', sign: 'سیاست امضای کد', v5: 'دنبال نسخهٔ ۵ می‌گردید؟',
     altWeb: 'برنامهٔ وب گاه‌شمار: جدول ماه آذر، تاریخ‌های سنجاق‌شده و رویدادهای پیش رو', altPhone: 'گاه‌شمار روی آیفون', altWatch: 'تاریخ شمسی امروز روی ساعت Wear OS',
     altTablet: 'گاه‌شمار روی تبلت اندروید: جدول ماه، تاریخ‌های سنجاق‌شده و پیش رو', altExport: 'افزودن رویدادهای سالانه به تقویم گوگل، اپل یا اوتلوک', altPinned: 'تاریخ‌های سنجاق‌شده با فاصلهٔ روزها',
     altWidgets: 'ابزارک‌های صفحهٔ اصلی آیفون', altTile: 'ابزارک امروز در اندروید', altGarmin: 'امروز روی ساعت گارمین fēnix', altGarminToday: 'امروز روی ساعت گارمین fēnix', altAWatch: 'امروز روی اپل واچ',
@@ -554,6 +554,8 @@ function platPage(id, lang) {
     '<section class="pother"><div class="w"><h2>' + esc(pt.otherH) + '</h2><div class="orow">' + others + '</div></div></section>';
 }
 const stClass = (s) => (s === 'test' ? 'wip' : s === 'design' ? 'plan' : s);
+// The app's full name, for page titles.
+const FULL = { en: 'Gahshomar Persian Calendar', fa: 'گاه‌شمار، تقویم شمسی' };
 // Route: a platform page for #android etc., else the front page (scrolled to #features, #devices...).
 function route() {
   const seg = location.pathname.split('/').filter(Boolean)[0] || '', h = location.hash.slice(1);
@@ -561,10 +563,10 @@ function route() {
   const home = document.getElementById('home'), pl = document.getElementById('plat');
   if (id) {
     pl.innerHTML = platPage(id, lang); pl.hidden = false; home.hidden = true; shots(lang); scrollTo(0, 0);
-    document.title = PT[lang].p[id].h;
+    document.title = PT[lang].p[id].h.replace(T[lang].name, FULL[lang]);
   } else {
     pl.hidden = true; pl.innerHTML = ''; home.hidden = false;
-    document.title = lang === 'fa' ? 'گاه‌شمار، تقویم شمسی و میلادی' : 'Gahshomar, the Persian and Gregorian calendar';
+    document.title = FULL[lang];
     if (h) document.getElementById(h)?.scrollIntoView();
   }
 }
@@ -581,7 +583,7 @@ document.addEventListener('keydown', (e) => {
 function render(lang) {
   const t = T[lang], root = document.documentElement;
   root.lang = lang; root.dir = lang === 'fa' ? 'rtl' : 'ltr';
-  document.title = lang === 'fa' ? 'گاه‌شمار، تقویم شمسی و میلادی' : 'Gahshomar, the Persian and Gregorian calendar';
+  document.title = FULL[lang];
   for (const el of document.querySelectorAll('[data-t]')) if (t[el.dataset.t]) el.textContent = t[el.dataset.t];
   const b = document.getElementById('langBtn');
   b.textContent = lang === 'fa' ? 'English' : 'فارسی'; b.lang = lang === 'fa' ? 'en' : 'fa';

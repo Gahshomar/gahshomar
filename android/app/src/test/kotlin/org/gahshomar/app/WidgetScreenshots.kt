@@ -55,6 +55,8 @@ class WidgetScreenshots {
     }
     @Test fun comingUpEn() { shot("widget-coming-en", Lang.EN, ComingUpWidget(), DpSize(360.dp, 170.dp)) }
     @Test fun comingUpFa() { shot("widget-coming-fa", Lang.FA, ComingUpWidget(), DpSize(360.dp, 170.dp)) }
+    @Test @Config(qualifiers = "+night") fun comingUpFaDark() { shot("widget-coming-fa-dark", Lang.FA, ComingUpWidget(), DpSize(360.dp, 170.dp)) }
+    @Test @Config(qualifiers = "+night") fun comingUpEnDark() { shot("widget-coming-en-dark", Lang.EN, ComingUpWidget(), DpSize(360.dp, 170.dp)) }
     // Azar 1405 spans six weeks: its last day (30, Yalda) must be in the grid.
     @Test fun monthEn() {
         val t = shot("widget-month-en", Lang.EN, MonthWidget(), DpSize(360.dp, 380.dp))

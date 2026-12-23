@@ -49,7 +49,10 @@ WORKFLOWS = {
     'android.yml': {'crates': ['ffi'], 'reads': ['android/**', 'qa/caption_video.py', 'qa/media.py'] + GARMIN_PROTOCOL},
     # Weekly only: android.yml and ios.yml test the apps on every change.
     'devices.yml': {'crates': [], 'reads': []},
-    'windows.yml': {'crates': ['ffi'], 'reads': ['windows/**', 'qa/caption_video.py', 'qa/media.py']},
+    # Packs gahshomar-cli.exe into the MSIX and films it; captions on Linux.
+    'windows.yml': {'crates': ['ffi', 'linux/cli'], 'reads': ['windows/**', 'qa/caption_video.py', 'qa/media.py']},
+    # The terminal command on macOS: Homebrew formula and films.
+    'cli.yml': {'crates': ['linux/cli'], 'reads': ['HomebrewFormula/**', 'qa/caption_video.py', 'qa/media.py']},
     'linux.yml': {'crates': ['linux/cli', 'linux/gtk'], 'reads': ['linux/**', 'rustfmt.toml']},
     # The Plasma applet talks to the D-Bus service of linux/cli, built in the same job.
     'kde.yml': {'crates': ['kde/app', 'linux/cli'], 'reads': ['kde/**', 'linux/dbus/**', 'linux/data/**']},
@@ -65,6 +68,10 @@ WORKFLOWS = {
                                               'web/package.json', 'web/package-lock.json',
                                               'web/vite.config.ts', 'web/tsconfig.json', 'site/**']},
 }
+
+# Release workflows start only when their version file changes, not on every change to the app.
+RELEASES = {'ios-release.yml': ['ios/testflight-version.txt'],
+            'mac-release.yml': ['ios/mac-testflight-version.txt']}
 
 WORKSPACES = ['.', 'kde']  # directories holding a Cargo workspace (Cargo.toml + Cargo.lock)
 
@@ -152,7 +159,10 @@ def missing():
         text = open(os.path.join(ROOT, '.github/workflows', f), encoding='utf-8').read()
         import yaml
         on = yaml.safe_load(text).get(True) or {}
-        if 'paths' in (on.get('push') or {}):
+        if f in RELEASES:
+            if on['push'].get('paths') != RELEASES[f]:
+                problems.append(f'.github/workflows/{f} must start only on {RELEASES[f]}')
+        elif 'paths' in (on.get('push') or {}):
             problems.append(f'.github/workflows/{f} filters by paths but is not in qa/ci_paths.py WORKFLOWS')
     return problems
 

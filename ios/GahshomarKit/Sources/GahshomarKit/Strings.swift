@@ -47,6 +47,8 @@ public enum TourStep: Int, CaseIterable, Sendable {
 
 public struct Strings: Sendable {
     public let app: String
+    /// The app's full name; `app` is the short one, for labels under icons.
+    public let fullName: String
     public let persian: String, gregorian: String
     public let today: String, pin: String, unpin: String
     public let pinned: String, pinnedTitle: String, done: String, clearAll: String
@@ -87,7 +89,7 @@ public struct Strings: Sendable {
 
 extension Strings {
     public static let en = Strings(
-        app: "Gahshomar",
+        app: "Gahshomar", fullName: "Gahshomar Persian Calendar",
         persian: "Persian", gregorian: "Gregorian",
         today: "Today", pin: "Pin", unpin: "Unpin",
         pinned: "Pinned", pinnedTitle: "Pinned Dates", done: "Done", clearAll: "Clear All",
@@ -152,7 +154,7 @@ extension Strings {
     )
 
     public static let fa = Strings(
-        app: "گاه‌شمار",
+        app: "گاه‌شمار", fullName: "گاه‌شمار، تقویم شمسی",
         persian: "شمسی", gregorian: "میلادی",
         today: "امروز", pin: "سنجاق", unpin: "برداشتن سنجاق",
         pinned: "سنجاق‌شده", pinnedTitle: "تاریخ‌های سنجاق‌شده", done: "تمام", clearAll: "پاک کردن همه",

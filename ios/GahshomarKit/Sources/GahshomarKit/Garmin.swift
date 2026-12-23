@@ -6,6 +6,8 @@ import GahshomarCore
 public enum Garmin {
     /// The watch app's id (garmin/manifest.xml).
     public static let appId = "4a1f6c0e-9b3d-4e57-8a2c-6d1e0f5b7c93"
+    /// The private beta of the watch app: Garmin gives a beta an id of its own.
+    public static let betaAppId = "3cb8784e-b74d-430a-b185-60c18885ebde"
     /// The watch keeps at most this many events, titles cut to `maxTitle` characters.
     public static let maxEvents = 200
     public static let maxTitle = 60
