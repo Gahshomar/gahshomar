@@ -11,7 +11,12 @@ export default defineConfig({
   // GitHub's runners have 4 cores; Playwright's default (half of them) leaves two idle.
   workers: process.env.CI ? '100%' : undefined,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
-  use: { baseURL: live || 'http://localhost:4173', trace: 'off' },
+  use: {
+    // Another browser binary, for machines that wrap Playwright's own (TESTING.md).
+    launchOptions: process.env.CHROMIUM_BIN ? { executablePath: process.env.CHROMIUM_BIN } : {},
+    baseURL: live || 'http://localhost:4173',
+    trace: 'off',
+  },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
     { name: 'phone', use: { ...devices['Pixel 7'] } },

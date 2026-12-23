@@ -87,5 +87,7 @@ FONTCONFIG_FILE=$PWD/e2e/runner-fonts.conf npx playwright test visual --grep-inv
 
 Add `--update-snapshots=all` when the look changed on purpose, and look at the updated
 pictures (`changed` would leave small differences behind). The master run still has the last
-word. This needs Playwright's own browser without a wrapper that sets other font options.
+word. This needs Playwright's own browser without a wrapper: a wrapped one passes here but draws some
+text a little differently from the runner. In a Claude Code cloud session, add
+`CHROMIUM_BIN=/opt/pw-browsers/headless_shell_as_downloaded/chrome-headless-shell` to the command.
 The icon sheet's labels use a system font, so its test is left out here and runs in CI only.
