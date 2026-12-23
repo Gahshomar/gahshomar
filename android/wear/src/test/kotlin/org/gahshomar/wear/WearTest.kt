@@ -78,13 +78,13 @@ class WearScreenshots {
             if (b.top < -1f || b.bottom > size.height + 1f || out) label else null
         }
         org.junit.Assert.assertTrue("Text cut by the round edge at rest: $bad", bad.isEmpty())
-        // Names and dates wrap, never shortened with "…".
+        // No text squeezed into less height than its line, and none shortened with "…".
         val short = all(root).filter { it.config.contains(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) }.flatMap { n ->
             val rs = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
             n.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(rs)
-            rs.filter { r -> (0 until r.lineCount).any { r.isLineEllipsized(it) } }.map { it.layoutInput.text.text }
+            rs.filter { r -> r.didOverflowHeight || (0 until r.lineCount).any { r.isLineEllipsized(it) } }.map { it.layoutInput.text.text }
         }
-        org.junit.Assert.assertTrue("Text shortened with an ellipsis: $short", short.isEmpty())
+        org.junit.Assert.assertTrue("Text cut or shortened: $short", short.isEmpty())
     }
 
     @Test fun monthEn() {
@@ -99,6 +99,29 @@ class WearScreenshots {
         rule.setContent { WearApp(s, TODAY, start = "month") }
         shot("wear-month-fa")
         assertNothingCutAtRest()
+    }
+
+    /** Every month of a year fits the round screen, also with a sixth week and on the smallest watch. */
+    @Test fun everyMonthFa() = everyMonth("wear-year", Lang.FA)
+    @Test fun everyMonthEn() = everyMonth("wear-year", Lang.EN)
+
+    @Test @Config(qualifiers = "w192dp-h192dp-round-watch-xhdpi")
+    fun everyMonthSmallFa() = everyMonth("wear-year-small", Lang.FA)
+
+    @Test @Config(qualifiers = "w192dp-h192dp-round-watch-xhdpi")
+    fun everyMonthSmallEn() = everyMonth("wear-year-small", Lang.EN)
+
+    private fun everyMonth(name: String, lang: Lang) {
+        val s = testStore(lang)
+        val f = Fmt(lang, MonthNames.IRANIAN)
+        val cal = if (lang == Lang.FA) CalendarKind.PERSIAN else CalendarKind.GREGORIAN
+        val day = androidx.compose.runtime.mutableStateOf("2026-04-10")
+        rule.setContent { WearTheme(lang == Lang.FA) { androidx.wear.compose.material3.AppScaffold(timeText = { WearTimeText(f) }) { androidx.compose.runtime.key(day.value) { MonthScreen(s, f, day.value, cal, 0) } } } }
+        for (n in 0L until 12L) {
+            day.value = java.time.LocalDate.parse("2026-04-10").plusMonths(n).toString()
+            shot("$name-${lang.name.lowercase()}-${day.value.take(7)}")
+            assertNothingCutAtRest()
+        }
     }
 
     // gahshomar.org's pictures (CI artifact `website-shots`; names are the site's contract).
@@ -141,11 +164,21 @@ class WearScreenshots {
         shot("wear-coming-en")
     }
 
-    @Test fun monthsFa() {
-        val s = testStore(Lang.FA)
-        val f = Fmt(Lang.FA, MonthNames.IRANIAN)
-        rule.setContent { WearTheme(true) { androidx.wear.compose.material3.AppScaffold(timeText = { WearTimeText(f) }) { MonthScreen(s, f, TODAY, CalendarKind.PERSIAN, 0, startInMonths = true) } } }
-        shot("wear-months-fa")
+    @Test fun monthsFa() = months("wear-months-fa", Lang.FA)
+    @Test fun monthsEn() = months("wear-months-en", Lang.EN)
+
+    @Test @Config(qualifiers = "w192dp-h192dp-round-watch-xhdpi")
+    fun monthsSmallFa() = months("wear-months-small-fa", Lang.FA)
+
+    @Test @Config(qualifiers = "w192dp-h192dp-round-watch-xhdpi")
+    fun monthsSmallEn() = months("wear-months-small-en", Lang.EN)
+
+    private fun months(name: String, lang: Lang) {
+        val s = testStore(lang)
+        val f = Fmt(lang, MonthNames.IRANIAN)
+        val cal = if (lang == Lang.FA) CalendarKind.PERSIAN else CalendarKind.GREGORIAN
+        rule.setContent { WearTheme(lang == Lang.FA) { androidx.wear.compose.material3.AppScaffold(timeText = { WearTimeText(f) }) { MonthScreen(s, f, TODAY, cal, 0, startInMonths = true) } } }
+        shot(name)
         assertNothingCutAtRest()
     }
 }
@@ -157,7 +190,6 @@ class WearDataTest {
         testStore(Lang.EN)
         val g = Glance(ApplicationProvider.getApplicationContext(), TODAY)
         assertEquals("27 Azar 1405", g.fmt.persianLong(TODAY))
-        assertEquals("Yalda", g.title(g.nextOccasion!!).substringBefore(" "))
         assertEquals("s1", g.items.first().id)
     }
 

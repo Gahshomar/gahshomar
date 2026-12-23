@@ -41,12 +41,10 @@ fun applyPhoneState(context: Context, map: DataMap) {
     refreshGlances(context)
 }
 
-/** Asks the tile and every complication to redraw. */
+/** Asks the tile and the watch-face date to redraw. */
 fun refreshGlances(context: Context) {
     TileService.getUpdater(context).requestUpdate(TodayTileService::class.java)
-    for (c in listOf(DateComplicationService::class.java, NextEventComplicationService::class.java, OccasionComplicationService::class.java)) {
-        ComplicationDataSourceUpdateRequester.create(context, ComponentName(context, c)).requestUpdateAll()
-    }
+    ComplicationDataSourceUpdateRequester.create(context, ComponentName(context, DateComplicationService::class.java)).requestUpdateAll()
 }
 
 /** Reads what the phone last wrote, for when the watch app opens before any change arrives. */
