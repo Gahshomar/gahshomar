@@ -1,8 +1,9 @@
 //! The selected day: its date in the calendar on screen, the same day in the
 //! other calendar (click to switch), Pin, and one list of the day's items and
-//! everything in the year after it. Then New Yearly Event and Add to My Calendar.
+//! everything in the 60 days after it. Then New Yearly Event and Add to My Calendar.
 
 use adw::prelude::*;
+use gahshomar_core::events::COMING_UP_DAYS;
 use gahshomar_core::ItemKind;
 use gahshomar_linux::view::coming_up;
 
@@ -202,7 +203,7 @@ impl SideView {
         while let Some(c) = self.list.first_child() {
             self.list.remove(&c);
         }
-        let items = coming_up(&ctx, &st.book, sel, 365, cal, st.today);
+        let items = coming_up(&ctx, &st.book, sel, COMING_UP_DAYS, cal, st.today);
         if items.is_empty() {
             let l = gtk::Label::builder().label(tt.no_up).margin_top(14).margin_bottom(14).build();
             l.add_css_class("dim-label");
