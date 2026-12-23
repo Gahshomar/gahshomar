@@ -103,7 +103,7 @@ enum Cmd {
     },
     /// Your yearly events and the cultural occasions coming up
     Upcoming {
-        #[arg(long, default_value_t = 60)]
+        #[arg(long, default_value_t = gahshomar_core::events::COMING_UP_DAYS)]
         days: u32,
     },
     /// A date in the other calendar: YYYY-MM-DD (years before 1700 are read as Persian)

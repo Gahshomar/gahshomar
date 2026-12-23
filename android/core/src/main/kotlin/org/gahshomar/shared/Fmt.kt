@@ -10,6 +10,7 @@ import org.gahshomar.core.Month
 import org.gahshomar.core.MonthNames
 import org.gahshomar.core.YearlyEvent
 import org.gahshomar.core.calendarName
+import org.gahshomar.core.comingUpDays
 import org.gahshomar.core.daysBetween
 import org.gahshomar.core.daysText
 import org.gahshomar.core.displayTitle
@@ -82,8 +83,8 @@ const val OCCASION_COLOR = 0xFF9141AC
 
 fun itemColor(kind: ItemKind) = if (kind == ItemKind.OCCASION) OCCASION_COLOR else EVENT_COLOR
 
-/** The year from `from`, each event or occasion once (a 365-day window can hold a date twice). */
-fun EventBook.comingUp(from: String, occasions: Boolean, days: Int = 365): List<Item> {
+/** The next `days` days from `from` (the core's comingUpDays), each event or occasion once. */
+fun EventBook.comingUp(from: String, occasions: Boolean, days: Int = comingUpDays().toInt()): List<Item> {
     val seen = HashSet<String>()
     return upcoming(from, days.toUInt(), occasions).filter { seen.add(it.kind.name + ":" + it.id) }
 }

@@ -41,7 +41,8 @@ class AssistantTest {
         assertTrue(sara.isUserEvent)
         assertEquals(1, sara.day.daysFromToday)
         try { s.next("no such thing"); throw AssertionError("found") } catch (_: AppFunctionElementNotFoundException) {}
-        assertEquals(5, s.upcoming(0).size)
+        // Coming up looks 60 days ahead: Sara, Yalda, Baba Bozorg, Sadeh (not Nowruz).
+        assertEquals(4, s.upcoming(0).size)
         assertEquals(2, s.upcoming(2).size)
     }
 

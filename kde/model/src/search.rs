@@ -11,7 +11,7 @@ use gahshomar_core::{CalendarKind, Day, EventBook, Filter, ItemKind, Lang};
 use serde::Serialize;
 
 use crate::store::Store;
-use crate::{coming_up, Fmt};
+use crate::{coming_within, Fmt};
 
 /// One KRunner result.
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -84,7 +84,8 @@ pub fn search_in(book: &EventBook, fmt: &Fmt, filter: &Filter, today: Day, query
         out.push(hit(d, format!("{} {}", fmt.wday(d), fmt.long(d, other)), sub, 1.0));
     }
 
-    for it in coming_up(book, today, filter) {
+    // Search finds every event and occasion, however far: each one comes within a year.
+    for it in coming_within(book, today, 366, filter) {
         let names: Vec<String> = match it.kind {
             ItemKind::Event => match book.get(&it.id) {
                 Some(e) => [Lang::Fa, Lang::En].iter().map(|l| e.display_title(*l).to_string()).collect(),
@@ -149,6 +150,14 @@ mod tests {
         assert_eq!(fa[0].sub, "دوشنبه ۳۰ آذر ۱۴۰۵، ۳ روز دیگر");
         assert_eq!((fa[0].day.as_str(), fa[0].month.as_str()), ("۳۰", "آذر"));
         assert!(search_in(&book, &fmt(Lang::En), &Filter { occasions: false }, today(), "yalda").is_empty());
+    }
+
+    #[test]
+    fn finds_occasions_beyond_coming_up() {
+        // Nowruz is 93 days away: past Coming up's 60 days, but search still finds it.
+        let book = EventBook::new();
+        let hits = search_in(&book, &fmt(Lang::En), &Filter { occasions: true }, today(), "nowruz");
+        assert_eq!(hits[0].title, "Nowruz");
     }
 
     #[test]

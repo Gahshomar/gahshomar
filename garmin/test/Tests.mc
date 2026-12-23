@@ -96,9 +96,12 @@ module Tests {
         ]});
         var ok = eq(logger, "kept", Store.events().size(), 3);
         var today = Cal.fromGregorian(2026, 12, 18);
-        var up = Store.upcoming(today, 3);
-        ok = eq(logger, "first", up[0][1], "Sara") && ok;
-        ok = eq(logger, "first day", Cal.toGregorian(up[0][0] as Number), [2026, 12, 19]) && ok;
+        // Coming up looks 60 days ahead: only Sara (tomorrow), not 28 Feb (72 days) or 29 Esfand.
+        var next = Store.upcoming(today, 3);
+        ok = eq(logger, "coming up 60 days", next.size(), 1) && ok;
+        ok = eq(logger, "first", next[0][1], "Sara") && ok;
+        ok = eq(logger, "first day", Cal.toGregorian(next[0][0] as Number), [2026, 12, 19]) && ok;
+        var up = Store.between(today, today + 100);
         // 29 February falls on the 28th in a common year (2027-02-28 = 9 Esfand 1405) ...
         ok = eq(logger, "feb 29 clamp", Cal.toGregorian(up[1][0] as Number), [2027, 2, 28]) && ok;
         // ... and 30 Esfand on 29 Esfand.
