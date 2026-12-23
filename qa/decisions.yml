@@ -15,14 +15,15 @@ rules:
   - id: icon-same-everywhere
     since: 2026-12-19
     rule: >-
-      Every app, store listing, watch and website uses the one Gahshomar icon: the orange
-      header band over a light page with the handwritten wordmark, as in data/icons. No
-      platform draws its own logo, letter or glyph instead.
+      Every app, store listing, watch and website uses the one Gahshomar icon: the ibex
+      of Susa whose round horn is the Persian year, with the Gregorian year as a ring inside, on a
+      sand-coloured ground, as written by data/icons/build.mjs. The Persian year starts at the top (red);
+      1 January (blue) sits 79 days before it. No platform draws its own logo, letter or glyph instead.
     exceptions: >-
       A complication or tile icon that the OS draws in one colour may be a monochrome silhouette of the Gahshomar icon; a different glyph (letter, plain calendar sign) is never allowed. The dynamic date icons of rule dynamic-small-icons (today's Persian day number on a page, on the QS tile, the Wear tile header and similar) are that rule's date, not a logo, and are allowed.
     applies: [all]
     auto: icons_match_canonical
-    review: Is the icon in every launcher, store, watch list and website picture the Gahshomar icon (orange band, handwritten wordmark), not a letter or invented glyph?
+    review: Is the icon in every launcher, store, watch list and website picture the Gahshomar icon (the ibex with the round horn), not a letter, an invented glyph or the old orange icon?
 
   - id: touch-icons-full-bleed
     since: 2026-12-18
@@ -82,9 +83,22 @@ rules:
 
   - id: licence-mit
     since: 2026-12-18
-    rule: Version 6 code is MIT licensed; every package manifest that names a licence says MIT.
+    rule: >-
+      Version 6 code is MIT licensed; every package manifest that names a licence says MIT. A
+      manifest that also covers the pictures says that the icon is not (rule icon-licence).
     applies: [all]
     auto: manifests_mit
+
+  - id: icon-licence
+    since: 2026-12-23
+    rule: >-
+      The app icon is not under the MIT licence: © Gahshomar, all rights reserved. It may be shared as part
+      of unmodified Gahshomar; whoever publishes a changed version gives it its own name and icon.
+      data/icons/LICENSE says so and lists the files; README, LICENSE and the Linux, AUR and F-Droid
+      package data point to it.
+    applies: [all]
+    auto: icon_licence
+    review: Does any text say or imply that the icon is free to reuse, or credit it to someone else?
 
   # ---- Scope ----------------------------------------------------------------------------
   - id: two-calendars-only

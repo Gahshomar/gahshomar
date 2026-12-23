@@ -29,11 +29,22 @@ source is at its release tags, the last being
 [TESTING.md](TESTING.md).
 This project is tested with BrowserStack.
 
+## The icon
+
+<img src="data/icons/hicolor/scalable/apps/org.gahshomar.Gahshomar.svg" width="96" alt="The Gahshomar icon: an ibex with a round horn">
+
+The ibex comes from the painted cups of Susa, in the southwest of Iran, made about 6,000 years ago.
+Its great round horn is the Persian year, running clockwise from the red mark at the top: 1 Farvardin,
+Nowruz. The ring inside is the Gregorian year, with 1 January in blue at its place in the Persian
+year, 79 days before Nowruz. Two calendars, one round of the sun.
+
+`node data/icons/build.mjs` draws it and writes the icon files of every app.
+
 ## Licence
 
-The code is [MIT](LICENSE) licensed. The app icon, adapted from
-[Moka Icons](https://github.com/snwh/moka-icon-theme) by Sam Hewitt, is licensed under
-[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) ([details](data/icons/LICENSE)). Versions up to 5 were released
+The code is [MIT](LICENSE) licensed. The app icon is not: © Gahshomar, all rights reserved. You may
+share it as part of unmodified Gahshomar; if you publish a changed version, give it its own name and
+icon ([details](data/icons/LICENSE)). Versions up to 5 were released
 under the GPL 3.0 and stay so at their tags.
 
 Found a problem? [Open an issue](https://github.com/Gahshomar/gahshomar/issues).

@@ -26,7 +26,7 @@ for dir in "$ROOT"/data/icons/hicolor/*/apps; do
   done
 done
 install -Dm644 "$ROOT/data/icons/HighContrast/scalable/apps/$ID.svg" "$DEST/share/icons/HighContrast/scalable/apps/$ID.svg"
-# The icon is CC BY-SA 4.0, not MIT like the code.
+# The icon has its own terms, not the code's MIT licence.
 install -Dm644 "$ROOT/data/icons/LICENSE" "$DEST/share/licenses/gahshomar/LICENSE.icon"
 if [ -n "$SYSCONFDIR" ]; then
   install -Dm644 "$HERE/data/gahshomar-tray.desktop" "${DESTDIR:-}$SYSCONFDIR/xdg/autostart/gahshomar-tray.desktop"

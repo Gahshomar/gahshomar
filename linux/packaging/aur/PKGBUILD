@@ -6,7 +6,7 @@ pkgrel=1
 pkgdesc="Gahshomar Persian Calendar: Persian and Gregorian dates, with your yearly events; app, top-bar extension, tray, panel text and Plasma widget"
 arch=('x86_64' 'aarch64')
 url="https://gahshomar.org"
-license=('MIT' 'CC-BY-SA-4.0')
+license=('MIT' 'LicenseRef-Gahshomar-icon') # the icon: data/icons/LICENSE, installed as LICENSE.icon
 depends=('gtk4' 'libadwaita' 'fontconfig' 'dbus'
          'qt6-base' 'qt6-declarative' 'qt6-svg' 'kirigami' 'kirigami-addons' 'qqc2-desktop-style')
 makedepends=('cargo' 'clang' 'git')

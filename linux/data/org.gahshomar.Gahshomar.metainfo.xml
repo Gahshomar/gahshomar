@@ -2,7 +2,8 @@
 <component type="desktop-application">
   <id>org.gahshomar.Gahshomar</id>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>MIT</project_license>
+  <!-- the code is MIT, the app icon is not free to reuse -->
+  <project_license>MIT AND LicenseRef-proprietary=https://github.com/Gahshomar/gahshomar/blob/master/data/icons/LICENSE</project_license>
   <name>Gahshomar Persian Calendar</name>
   <name xml:lang="fa">گاه‌شمار، تقویم شمسی</name>
   <summary>Persian and Gregorian dates, with your yearly events</summary>
