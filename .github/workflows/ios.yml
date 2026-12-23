@@ -9,7 +9,8 @@ name: iOS app
 on:
   push:
     branches: [master]
-    paths: ['core/**', 'ffi/**', 'ios/**', 'garmin/source/Store.mc', 'garmin/manifest.xml', 'Cargo.toml', 'Cargo.lock', 'qa/ci_paths.py', 'qa/caption_video.py', 'qa/media.py', '.github/workflows/ios.yml']
+    # Everything in ios/ except the Mac app's own files (macos.yml) and scripts not used here.
+    paths: ['core/**', 'ffi/**', 'ios/**', '!ios/GahshomarMac/**', '!ios/GahshomarMacWidgets/**', '!ios/GahshomarMacUITests/**', '!ios/mac.yml', '!ios/scripts/**', 'ios/scripts/build-core.sh', 'ios/scripts/simulator.sh', 'ios/scripts/record.sh', 'ios/scripts/caption_recordings.py', 'ios/scripts/watch-pages.sh', '!ios/*testflight-version.txt', 'garmin/source/Store.mc', 'garmin/manifest.xml', 'Cargo.toml', 'Cargo.lock', 'qa/caption_video.py', 'qa/media.py', '.github/workflows/ios.yml']
 
 permissions:
   contents: read
@@ -19,6 +20,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  # The Xcode the TestFlight build uses (ios-release.yml): the tests see the same iOS 26 controls.
+  DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
   # The release profile's LTO makes the smallest library but triples the build time; the
   # simulator build does not need it.
   CARGO_PROFILE_RELEASE_LTO: "false"

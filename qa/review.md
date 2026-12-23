@@ -159,7 +159,8 @@ covers every `pre-existing` finding of its verdicts.
 ## 3. The builder acts on the verdict
 
 - `block`: fix every finding, rebuild the folder, and start a **new** reviewer. Do not argue the
-  finding with the same reviewer.
+  finding with the same reviewer. When the fix is only to take the blocked part out of the
+  change, the verdict on the rest stands: write that in `filed.md`, without a new reviewer.
 - `pass` (with or without `pending`): file any `pre-existing` findings with their owners (or
   the `fixed_by` pull request's thread), then merge. Link `verdict.md` in the pull request
   description. Notes may be fixed before the merge without another review, as long as the local

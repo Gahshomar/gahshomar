@@ -2,6 +2,7 @@
 # Builds the Rust core for the Windows app and writes what GahshomarKit needs:
 #   windows/GahshomarKit/Core/gahshomar_ffi.cs      (UniFFI C# bindings, generated)
 #   windows/native/<rid>/gahshomar_ffi.dll           (the core, per CPU: win-x64, win-arm64)
+#   windows/native/<rid>/gahshomar-cli.exe           (the `gahshomar` command, in the package too)
 # On Linux (local checks only) it builds the host library and the bindings; the tests of
 # GahshomarKit then load target/<profile>/libgahshomar_ffi.so.
 #
@@ -42,7 +43,11 @@ for rid in "$@"; do
     *) echo "unknown rid $rid" >&2; exit 1 ;;
   esac
   cargo build -p gahshomar-ffi $FLAG --target "$triple" --lib
+  cargo build -p gahshomar-cli $FLAG --target "$triple" --bin gahshomar
   mkdir -p "windows/native/$rid"
   cp "target/$triple/$PROFILE/gahshomar_ffi.dll" "windows/native/$rid/"
+  # Not gahshomar.exe: the app is Gahshomar.exe and Windows ignores case. The package's
+  # App Execution Alias makes it `gahshomar` in a terminal.
+  cp "target/$triple/$PROFILE/gahshomar.exe" "windows/native/$rid/gahshomar-cli.exe"
 done
 echo "Built $HOSTLIB and the C# bindings${*:+ and the core for $*}."

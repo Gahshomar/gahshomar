@@ -1,0 +1,153 @@
+# The `gahshomar` command on macOS (linux/cli; Linux is checked in linux.yml, Windows inside the
+# Store package in windows.yml). Everything that a Linux runner can check runs there (job `lint`:
+# the Mac code compiles and is lint-free). The Mac job runs only when the command, the Homebrew
+# formula or this file changed: one build, by Homebrew from this commit, then that command reads
+# what the Mac app saved in its App Group and is filmed in Terminal for the visual review.
+name: Command line (macOS)
+
+on:
+  push:
+    branches: [master]
+    paths: ['core/**', 'mcp/**', 'linux/cli/**', 'linux/common/**', 'HomebrewFormula/**', 'qa/caption_video.py', 'qa/media.py', 'Cargo.toml', 'Cargo.lock', '.github/workflows/cli.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cli-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      mac: ${{ steps.changes.outputs.mac }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Does the change need a Mac?
+        id: changes
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # An unknown previous commit (a rewritten branch) counts as a change.
+          files=$(git diff --name-only "$BEFORE" HEAD || echo .github/workflows/cli.yml)
+          if grep -E '^(linux/(cli|common)/|HomebrewFormula/|\.github/workflows/cli\.yml$)' <<< "$files"; then mac=true; else mac=false; fi
+          echo "mac=$mac" | tee -a "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: cli-mac-lint
+      - name: The Mac code compiles, Apple silicon and Intel
+        run: |
+          cargo clippy -p gahshomar-linux -p gahshomar-cli --all-targets --target aarch64-apple-darwin -- -D warnings
+          cargo check -p gahshomar-cli --target x86_64-apple-darwin
+
+  mac:
+    needs: lint
+    if: needs.lint.outputs.mac == 'true'
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Homebrew formula, installed from this commit
+        run: |
+          # A local branch at the commit being checked, for the formula to clone.
+          git -C "$GITHUB_WORKSPACE" checkout -B ci-head
+          brew tap-new --no-git gahshomar/local
+          tap="$(brew --repository)/Library/Taps/gahshomar/homebrew-local"
+          sed "s|head \"https://github.com/Gahshomar/gahshomar.git\", branch: \"master\"|head \"file://$GITHUB_WORKSPACE\", branch: \"ci-head\", using: :git|" \
+            HomebrewFormula/gahshomar.rb > "$tap/Formula/gahshomar.rb"
+          grep -q 'branch: "ci-head"' "$tap/Formula/gahshomar.rb"
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install --HEAD gahshomar/local/gahshomar
+          brew test gahshomar/local/gahshomar
+      - name: Reads what the Mac app saved
+        run: |
+          set -x
+          g="$(brew --prefix)/bin/gahshomar"
+          export GAHSHOMAR_TODAY=2026-12-18
+          test "$($g --lang en panel)" = "27 Azar 1405"
+          test "$($g --lang fa panel --style numeric)" = "۱۴۰۵/۰۹/۲۷"
+          $g --lang en convert 1405-01-01 | grep -q "March 21, 2026"
+          # Nothing saved yet: no events.
+          if $g --lang en upcoming | grep -q Sara; then exit 1; fi
+          # What the Mac app writes (its App Group's defaults, through cfprefsd as the app does).
+          domain="$HOME/Library/Group Containers/group.org.gahshomar.Gahshomar/Library/Preferences/group.org.gahshomar.Gahshomar"
+          mkdir -p "$(dirname "$domain")"
+          defaults write "$domain" events.v2 -string '[{"id":"demo-sara","title":"Sara’s birthday","cal":"persian","m":9,"d":28,"y":1371,"alarm":1,"note":""},{"id":"demo-baba","title":"Baba Bozorg’s memorial","cal":"persian","m":11,"d":3,"y":1380,"alarm":1,"note":""},{"id":"demo-maman","title":"Maman’s birthday","cal":"persian","m":12,"d":5,"y":1338,"alarm":1,"note":""}]'
+          defaults write "$domain" prefs.v1 -string '{"lang":"fa","calendar":"persian","occasions":true,"week":6,"afghanNames":false}'
+          ls -la "$(dirname "$domain")"
+          out=$($g --lang en upcoming); echo "$out"
+          echo "$out" | grep -q "Sara’s birthday"
+          echo "$out" | grep -q "Baba Bozorg’s memorial"
+          if echo "$out" | grep -q "Maman"; then exit 1; fi
+          # The language saved in the app: Persian.
+          test "$($g panel --style numeric)" = "۱۴۰۵/۰۹/۲۷"
+          $g --lang en export --years 1 | grep -q "SUMMARY:Sara’s birthday"
+          # gahshomar mcp serves the same saved events to an assistant.
+          mcp=$(printf '%s\n' \
+            '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' \
+            '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+            '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"upcoming","arguments":{"days":60}}}' | $g mcp | tail -1)
+          echo "$mcp" | grep -q '"id":2' && echo "$mcp" | grep -q "Sara’s birthday"
+          # Linux only: the D-Bus service, the tray and the formats for Linux bars.
+          for c in service tray "panel --format waybar" "panel --format genmon" "panel --format i3blocks"; do
+            if $g $c 2>/dev/null; then echo "$c should not exist on macOS"; exit 1; fi
+          done
+          mkdir -p films && { for c in "--lang en upcoming" "panel --style numeric" "--lang en month"; do echo "> gahshomar $c"; $g $c; echo; done
+            echo "> gahshomar mcp (tools/call upcoming)"; echo "$mcp"; echo; $g --help; } > films/cli-mac.txt
+      - name: Film it in Terminal
+        run: |
+          g="$(brew --prefix)/bin/gahshomar"
+          brew list ffmpeg > /dev/null 2>&1 || brew install ffmpeg
+          domain="$HOME/Library/Group Containers/group.org.gahshomar.Gahshomar/Library/Preferences/group.org.gahshomar.Gahshomar"
+          # The app's example events, titled in the film's language (as the app saves them).
+          ev() { echo "[{\"id\":\"demo-sara\",\"title\":\"$1\",\"cal\":\"persian\",\"m\":9,\"d\":28,\"y\":1371,\"alarm\":1,\"note\":\"\"},{\"id\":\"demo-baba\",\"title\":\"$2\",\"cal\":\"persian\",\"m\":11,\"d\":3,\"y\":1380,\"alarm\":1,\"note\":\"\"},{\"id\":\"demo-maman\",\"title\":\"$3\",\"cal\":\"persian\",\"m\":12,\"d\":5,\"y\":1338,\"alarm\":1,\"note\":\"\"}]"; }
+          defaults write "$domain" events.v2 -string "$(ev 'Sara’s birthday' 'Baba Bozorg’s memorial' 'Maman’s birthday')"
+          # The Dock's Calendar icon shows the real date; the films run on a fixed day.
+          defaults write com.apple.dock autohide -bool true && killall Dock && sleep 2
+          python3 linux/cli/tests/terminal_demo.py "$g" en films/cli-mac-en.mp4
+          defaults write "$domain" events.v2 -string "$(ev 'تولد سارا' 'سالگرد پدربزرگ' 'تولد مامان')"
+          # On the films' day (the step itself runs on the real date).
+          out=$(GAHSHOMAR_TODAY=2026-12-18 "$g" --lang fa upcoming); echo "$out"
+          echo "$out" | grep -q "تولد سارا"
+          python3 linux/cli/tests/terminal_demo.py "$g" fa films/cli-mac-fa.mp4
+      - uses: actions/upload-artifact@v4
+        if: success() || failure()
+        with:
+          name: mac-cli-raw
+          path: films
+          if-no-files-found: ignore
+
+  # The films with their captions (Persian needs Vazirmatn and raqm, as on Linux).
+  films:
+    needs: mac
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: mac-cli-raw
+          path: raw
+      - name: Tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ffmpeg fonts-vazirmatn libraqm0 tesseract-ocr tesseract-ocr-fas
+          pip install --quiet pyyaml numpy pillow
+      - name: Caption
+        run: |
+          mkdir -p films
+          for f in raw/*.mp4; do
+            n=$(basename "$f" .mp4); lang=${n##*-}
+            python3 qa/caption_video.py "$f" "raw/$n.steps.json" "films/$n.mp4" --lang "$lang"
+          done
+          python3 qa/media.py videos films
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-cli-videos
+          path: films

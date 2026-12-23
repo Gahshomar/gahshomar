@@ -48,7 +48,7 @@ export function App() {
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = lg.dir;
-    document.title = f.t.app;
+    document.title = f.t.full;
   }, [lang, lg.dir, f]);
 
   // The date changes at midnight without a reload.

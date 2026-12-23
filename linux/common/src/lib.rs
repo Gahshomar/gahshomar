@@ -10,10 +10,12 @@
 //! - [`view`]: what each surface shows (today, a month, a day, what is coming up),
 //!   as plain data that is also the JSON of the D-Bus service.
 //! - [`panel`]: the one-line date for bars and panels, in their formats.
+//! - [`native`]: what the Mac and Windows apps saved, for the command line there.
 //! - [`clock`]: today in the local time zone. Only this module reads the clock.
 
 pub mod clock;
 pub mod i18n;
+pub mod native;
 pub mod panel;
 pub mod prefs;
 pub mod store;

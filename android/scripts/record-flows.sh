@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Records the UI flow tests on a running emulator, one video per window size and language,
 # for the visual review. Usage: record-flows.sh phone|tablet|widgets|wear|device <out dir> [postures]
+#   tablet  every window size in fa and en; with `short` as the third argument, portrait in fa and
+#           landscape in en only (master pushes)
 #   device  the emulator's own screen as it is (device matrix: one emulator model per CI job), in
 #           each posture given (portrait, landscape, folded, unfolded); fa, en and fa at text 1.3
 set -euo pipefail
@@ -106,6 +108,7 @@ if [ "$kind" != wear ]; then
   sleep 15
   adb shell am force-stop $pkg
   status=0
+  short=${3:-}
   case $kind in
     phone) wins=("phone 1080x2400 420 540x1200") ;;
     tablet) wins=("tablet-portrait 1600x2560 320 800x1280" "tablet-landscape 2560x1600 320 1280x800" "tablet-wide 3200x2000 320 1600x1000") ;;
@@ -117,6 +120,9 @@ if [ "$kind" != wear ]; then
     adb shell wm density "$3"
     sleep 3
     for lang in fa en; do
+      if [ "$short" = short ]; then
+        case $1-$lang in tablet-portrait-en | tablet-landscape-fa | tablet-wide-*) continue ;; esac
+      fi
       record "$1-$lang" $lang org.gahshomar.app.FlowsTest "$4" || status=1
     done
   done
@@ -140,8 +146,14 @@ if [ "$kind" != wear ]; then
           full=$(adb shell wm size | tr -d '\r' | grep -o 'Physical size: [0-9x]*' | cut -d' ' -f3)
           adb shell wm size "$(( ${full%x*} / 2 ))x${full#*x}" ;;
         unfolded) fold_to OPENED; adb shell wm size reset ;;
-        landscape) adb shell settings put system user_rotation 1 ;;
-        *) adb shell settings put system user_rotation 0 ;;
+        # Rotation 0 is a phone's portrait but many tablets' landscape: turn until it fits.
+        *) for turn in 0 1; do
+            adb shell settings put system user_rotation $turn
+            sleep 3
+            now=$(adb shell dumpsys window displays | tr -d '\r' | grep -o 'cur=[0-9]*x[0-9]*' | head -1 | cut -d= -f2)
+            if [ "${now%x*}" -gt "${now#*x}" ]; then now=landscape; else now=portrait; fi
+            [ "$now" = "$posture" ] && break
+          done ;;
       esac
       sleep 4
       # Record at half the screen's size, turned the way the screen is: encoders on the emulator
