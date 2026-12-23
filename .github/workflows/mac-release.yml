@@ -1,0 +1,116 @@
+# Builds the Mac app (with its widgets, for Apple silicon and Intel) for the App Store and uploads it
+# to App Store Connect, where it goes to TestFlight and no further: nothing here submits to the App
+# Store. It runs only when a new version is merged in ios/mac-testflight-version.txt.
+#
+# The Mac app shares the iPhone app's App Store Connect record, bundle IDs, App Group and the four
+# repository secrets described in ios-release.yml. Until the secrets exist it only builds and
+# checks. As there, the archive is signed "to run locally", which only records the entitlements, and
+# Xcode signs it for the App Store when it exports, with certificates and profiles it makes itself.
+name: Mac release
+
+on:
+  push:
+    branches: [master]
+    paths: ['ios/mac-testflight-version.txt']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-release
+  cancel-in-progress: false
+
+env:
+  CARGO_PROFILE_RELEASE_LTO: "false"
+  # App Store Connect takes only builds made with Xcode 26 or later; the runner's default is 16.4.
+  DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+
+jobs:
+  release:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Check the App Store Connect secrets
+        id: ready
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          if [ -z "$TEAM" ] || [ -z "$KEY" ] || [ -z "$ISSUER" ] || [ -z "$P8" ]; then
+            echo "::notice::App Store secrets not set yet: building without uploading. See the top of .github/workflows/ios-release.yml."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-apple-darwin,aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-apple-watchos,aarch64-apple-watchos-sim
+      - name: Build the core (Apple silicon and Intel)
+        run: ios/scripts/build-core.sh release
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen
+          cd ios && xcodegen generate --spec mac.yml
+      - name: Archive
+        run: |
+          xcodebuild -version
+          # 6.0.0-beta.1 -> 6.0.0: Apple takes only numbers.
+          version=$(sed 's/-.*//' ios/mac-testflight-version.txt)
+          # Build number: this workflow's run number, so every upload is new.
+          xcodebuild archive -project ios/GahshomarMac.xcodeproj -scheme GahshomarMac \
+            -destination "generic/platform=macOS" -archivePath "$RUNNER_TEMP/GahshomarMac.xcarchive" -quiet \
+            CODE_SIGNING_ALLOWED=NO MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION=${{ github.run_number }}
+          app="$RUNNER_TEMP/GahshomarMac.xcarchive/Products/Applications/Gahshomar.app"
+          # Inside out: a bundle's signature covers what is in it.
+          sign() { codesign --force --sign - --timestamp=none --options runtime --entitlements "$2" --generate-entitlement-der "$1"; }
+          sign "$app/Contents/PlugIns/GahshomarMacWidgets.appex" ios/GahshomarMacWidgets/GahshomarMacWidgets.entitlements
+          sign "$app" ios/GahshomarMac/GahshomarMac.entitlements
+      - name: Check the archive (both architectures, privacy manifests, versions, sandbox, category, icon)
+        run: |
+          app="$RUNNER_TEMP/GahshomarMac.xcarchive/Products/Applications/Gahshomar.app"
+          widgets="$app/Contents/PlugIns/GahshomarMacWidgets.appex"
+          version=$(sed 's/-.*//' ios/mac-testflight-version.txt)
+          for b in "$app" "$widgets"; do
+            echo "== $b"
+            plist="$b/Contents/Info.plist"
+            lipo "$b/Contents/MacOS/$(plutil -extract CFBundleExecutable raw "$plist")" -verify_arch arm64 x86_64
+            test -f "$b/Contents/Resources/PrivacyInfo.xcprivacy"
+            test "$(plutil -extract CFBundleVersion raw "$plist")" = "${{ github.run_number }}"
+            test "$(plutil -extract CFBundleShortVersionString raw "$plist")" = "$version"
+            entitlements=$(codesign -d --entitlements - --xml "$b" 2> /dev/null)
+            grep -q com.apple.security.app-sandbox <<< "$entitlements"
+            grep -q group.org.gahshomar.Gahshomar <<< "$entitlements"
+          done
+          plutil -extract LSApplicationCategoryType raw "$app/Contents/Info.plist"
+          test -f "$app/Contents/Resources/AppIcon.icns"
+          codesign --verify --deep --strict "$app"
+      - name: Upload to App Store Connect (TestFlight)
+        if: steps.ready.outputs.ok == 'true'
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          printf '%s\n' "$P8" > "$RUNNER_TEMP/AuthKey.p8"
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/GahshomarMac.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
+            -authenticationKeyID "$KEY" -authenticationKeyIssuerID "$ISSUER"
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8"

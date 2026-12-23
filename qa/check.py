@@ -276,6 +276,7 @@ FULL_NAME = {
     'site/privacy/index.html': [f'| {FULL_EN}</title>'],
     'site/code-signing/index.html': [f'| {FULL_EN}</title>'],
     'ios/GahshomarKit/Sources/GahshomarKit/Strings.swift': [f'fullName: "{FULL_EN}"', f'fullName: "{FULL_FA}"'],
+    'ios/GahshomarMac/Commands.swift': ['.applicationName: t.fullName'],
     'windows/Gahshomar/Package.appxmanifest': [f'<DisplayName>{FULL_EN}</DisplayName>'],
     'fastlane/metadata/android/fa-IR/title.txt': [FULL_FA],
 }
