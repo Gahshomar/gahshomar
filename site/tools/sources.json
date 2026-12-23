@@ -168,7 +168,7 @@
         "linux/common",
         "linux/data"
       ],
-      "commit": "86722c26825e8e7228ca0bb68306f7daa51f18b3",
+      "commit": "94f550f8267d5b7511f7c8dd217c32d810c4785b",
       "shots": [
         "linux-desktop-en",
         "linux-phone-fa"
@@ -182,7 +182,7 @@
         "kde/model",
         "kde/data"
       ],
-      "commit": "dbe12b8ec4fe5f7f67fb11b3adb08690fc364db9",
+      "commit": "94f550f8267d5b7511f7c8dd217c32d810c4785b",
       "shots": [
         "kde-fa",
         "kde-en"
