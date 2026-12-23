@@ -146,6 +146,15 @@ rules:
     applies: [all]
     review: Does any month picker (main view, glance surfaces, event editor) show a list instead of a 3x4 grid?
 
+  - id: week-start-order
+    since: 2026-12-19
+    rule: >-
+      The "Week starts on" choices follow the order of the week: Saturday, Sunday, Monday
+      (شنبه، یکشنبه، دوشنبه), never with Monday in the middle.
+    applies: [web, ios, mac, android, windows, gnome, kde]
+    auto: week_start_order
+    review: In every settings picture or video, are the week-start choices listed Saturday, Sunday, Monday?
+
   - id: pinned-both-calendars
     since: 2026-12-19
     rule: >-

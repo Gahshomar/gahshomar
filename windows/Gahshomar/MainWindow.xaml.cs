@@ -21,12 +21,15 @@ public sealed partial class MainWindow : Window
     {
         this.host = host;
         InitializeComponent();
+        // A resize moves the controls: place the open tour step (tip and spotlight) again.
+        Root.SizeChanged += (_, _) => { if (tourIndex >= 0) ShowTourStep(); };
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         if (AppWindow.Presenter is OverlappedPresenter p)
         {
-            p.PreferredMinimumWidth = 360;
+            // Room for the quick controls in two rows with Windows' text size at 130 %.
+            p.PreferredMinimumWidth = 400;
             p.PreferredMinimumHeight = 480;
         }
         var size = o.Size ?? LoadSize() ?? (1240, 760);
@@ -56,7 +59,6 @@ public sealed partial class MainWindow : Window
         {
             if (e.WindowActivationState != WindowActivationState.Deactivated && M.RefreshToday()) { }
         };
-        if (o.TextScale is { } ts) Root.Resources["ContentControlThemeFontSize"] = 14 * ts;
         Refresh();
     }
 
@@ -172,6 +174,7 @@ public sealed partial class MainWindow : Window
         // A teaching tip keeps its old place if it is moved while open: close it, let the scroll
         // and the close finish, then open it at the new target.
         Tour.IsOpen = false;
+        SpotlightLayer.Visibility = Visibility.Collapsed;
         tourTimer ??= DispatcherQueue.CreateTimer();
         tourTimer.Interval = TimeSpan.FromMilliseconds(180);
         tourTimer.IsRepeating = false;
@@ -185,7 +188,20 @@ public sealed partial class MainWindow : Window
         if (tourIndex < 0) return;
         var step = TourSteps[tourIndex];
         var t = M.T;
-        Tour.Target = step == TourStep.Settings ? Nav.SettingsItem as FrameworkElement : CalendarView.TourTarget(step);
+        var target = step == TourStep.Settings ? Nav.SettingsItem as FrameworkElement : CalendarView.TourTarget(step);
+        // A narrow window has no room for a tip beside its control: the tip sits at the window's
+        // edge away from the control, and the spotlight shows which control it means.
+        if (Root.ActualWidth < 600 && target is not null && target.ActualWidth > 0)
+        {
+            var y = target.TransformToVisual(Root).TransformPoint(new Windows.Foundation.Point(0, target.ActualHeight / 2)).Y;
+            Tour.Target = null;
+            Tour.PreferredPlacement = y > Root.ActualHeight / 2 ? TeachingTipPlacementMode.Top : TeachingTipPlacementMode.Bottom;
+        }
+        else
+        {
+            Tour.Target = target;
+            Tour.PreferredPlacement = TeachingTipPlacementMode.Auto;
+        }
         Tour.Title = t.Tour[step].Title;
         Tour.Subtitle = t.Tour[step].Body;
         TourCount.Text = t.TourCount(M.Fmt.Num(tourIndex + 1), M.Fmt.Num(TourSteps.Length));
@@ -193,7 +209,28 @@ public sealed partial class MainWindow : Window
         Tour.CloseButtonContent = t.TourSkip;
         Tour.Tag = step.ToString();
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(Tour, t.Tour[step].Title);
+        PlaceSpotlight(target);
         Tour.IsOpen = true;
+    }
+
+    /// <summary>Dims the window except the current step's control and rings it.</summary>
+    void PlaceSpotlight(FrameworkElement? target)
+    {
+        if (tourIndex < 0 || target is null || target.ActualWidth <= 0)
+        {
+            SpotlightLayer.Visibility = Visibility.Collapsed;
+            return;
+        }
+        var r = target.TransformToVisual(Root).TransformBounds(new Windows.Foundation.Rect(0, 0, target.ActualWidth, target.ActualHeight));
+        const double pad = 4;
+        var hole = new Windows.Foundation.Rect(r.X - pad, r.Y - pad, r.Width + 2 * pad, r.Height + 2 * pad);
+        DimAll.Rect = new Windows.Foundation.Rect(0, 0, Root.ActualWidth, Root.ActualHeight);
+        DimHole.Rect = hole;
+        Canvas.SetLeft(SpotlightRing, hole.X);
+        Canvas.SetTop(SpotlightRing, hole.Y);
+        SpotlightRing.Width = hole.Width;
+        SpotlightRing.Height = hole.Height;
+        SpotlightLayer.Visibility = Visibility.Visible;
     }
 
     void Tour_Next(TeachingTip sender, object args)
@@ -208,6 +245,7 @@ public sealed partial class MainWindow : Window
     void EndTour()
     {
         Tour.IsOpen = false;
+        SpotlightLayer.Visibility = Visibility.Collapsed;
         tourIndex = -1;
         M.TourSeen = true;
     }

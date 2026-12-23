@@ -28,6 +28,8 @@ extern "C" void gahshomar_kde_free(char *s);
 
 namespace
 {
+// The session's QT_QPA_PLATFORM before the runner switched itself to offscreen (null: unset).
+QString s_platform;
 struct RemoteMatch {
     QString id, text, iconName;
     int type = 0;
@@ -232,12 +234,17 @@ private:
         QProcess p;
         p.setProgram(QCoreApplication::applicationFilePath());
         p.setArguments({iso});
+        // The app gets the session's own environment: not this process's offscreen platform.
+        auto env = QProcessEnvironment::systemEnvironment();
+        if (s_platform.isNull())
+            env.remove(QStringLiteral("QT_QPA_PLATFORM"));
+        else
+            env.insert(QStringLiteral("QT_QPA_PLATFORM"), s_platform);
         if (!m_token.isEmpty()) {
-            auto env = QProcessEnvironment::systemEnvironment();
             env.insert(QStringLiteral("XDG_ACTIVATION_TOKEN"), m_token);
-            p.setProcessEnvironment(env);
             m_token.clear();
         }
+        p.setProcessEnvironment(env);
         p.startDetached();
     }
     QTimer m_idle;
@@ -247,7 +254,9 @@ private:
 
 extern "C" int gahshomar_kde_runner(int argc, char **argv)
 {
-    // No window: draw the icons off screen.
+    // No window: draw the icons off screen (the app it starts keeps the session's platform).
+    if (qEnvironmentVariableIsSet("QT_QPA_PLATFORM"))
+        s_platform = qEnvironmentVariable("QT_QPA_PLATFORM");
     qputenv("QT_QPA_PLATFORM", "offscreen");
     QGuiApplication app(argc, argv);
     qDBusRegisterMetaType<RemoteMatch>();

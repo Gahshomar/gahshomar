@@ -243,6 +243,17 @@ final class GahshomarUITests: XCTestCase {
             XCTAssertTrue(el("occasions").waitForExistence(timeout: 3))
             settle()
             snap("settings-\(tag)")
+            // The week-start list open: Saturday, Sunday, Monday, in the order of the week.
+            tap("weekStart")
+            let days = t.weekdays
+            let items = [6, 0, 1].map { app.buttons[days[$0] ?? ""].firstMatch }
+            XCTAssertTrue(items[2].waitForExistence(timeout: 3), "week-start list did not open")
+            let ys = items.map { $0.frame.minY }
+            XCTAssertTrue(ys[0] < ys[1] && ys[1] < ys[2], "week-start choices out of order: \(ys)")
+            settle()
+            snap("settings-week-open-\(tag)")
+            items[[6, 0, 1].firstIndex(of: lang.weekStart) ?? 0].tap()
+            sleep(1)
             tap("done")
         }
         for (lang, dark) in [(AppLang.fa, true), (.en, false)] {

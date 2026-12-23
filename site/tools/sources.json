@@ -59,7 +59,7 @@
         "android/app/src/main",
         "android/core/src/main"
       ],
-      "commit": "17e696d84fd27302098de7008955f53d05f5c547",
+      "commit": "d34aadb6e5c8fa58e3acdc182dec49bfc513d5da",
       "shots": [
         "and-phone-fa",
         "and-phone-en",
@@ -79,7 +79,7 @@
       "paths": [
         "android/wear/src/main"
       ],
-      "commit": "17e696d84fd27302098de7008955f53d05f5c547",
+      "commit": "d34aadb6e5c8fa58e3acdc182dec49bfc513d5da",
       "shots": [
         "wear-fa",
         "wear-en",
@@ -116,7 +116,7 @@
         "ios/GahshomarMacWidgets",
         "ios/mac.yml"
       ],
-      "commit": "ad053125c44dbe31c1ad56617fed4f31ee6c8171",
+      "commit": "0d660476056fe40d885df6602316e599a87e5adc",
       "shots": [
         "mac-fa",
         "mac-en",
@@ -137,7 +137,7 @@
         "win-tray-fa",
         "win-tray-en"
       ],
-      "commit": "17e696d84fd27302098de7008955f53d05f5c547"
+      "commit": "d34aadb6e5c8fa58e3acdc182dec49bfc513d5da"
     },
     "design": {
       "from": "mockups canvas boards, rendered by a Claude session (CI cannot open the canvas); checked by the scheduled sync audit",
@@ -182,7 +182,7 @@
         "kde/model",
         "kde/data"
       ],
-      "commit": "86722c26825e8e7228ca0bb68306f7daa51f18b3",
+      "commit": "dbe12b8ec4fe5f7f67fb11b3adb08690fc364db9",
       "shots": [
         "kde-fa",
         "kde-en"
