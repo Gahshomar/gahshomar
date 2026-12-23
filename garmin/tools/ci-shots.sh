@@ -175,7 +175,7 @@ for device in "$@"; do
         run "$dir/face.prg" "$device" "face-$lang" && { sleep 6; shot "$device-$lang-6-complication"; sleep 2; }
       fi
       step "Many events with long names: they wrap, nothing is cut" "رویدادهای زیاد با نام‌های بلند: در چند خط، بدون کوتاه شدن"
-      run "$dir/long-$lang.prg" "$device" "long-$lang" && { sleep 4; shot "$device-$lang-7-long-today"; press down; shot "$device-$lang-8-long-coming"; press down; shot "$device-$lang-11-long-month"; sleep 1; }
+      run "$dir/long-$lang.prg" "$device" "long-$lang" && { sleep 4; shot "$device-$lang-7-long-today"; press down; shot "$device-$lang-8-long-coming"; step "The month grid with many events" "جدول ماه با رویدادهای زیاد"; press down; shot "$device-$lang-11-long-month"; sleep 1; }
       stop "$device-$lang"
       # The app must not crash, with the heaviest list of events included.
       if grep -liE "app crash|watchdog" "$outdir/$device"-*-"$lang.log"; then

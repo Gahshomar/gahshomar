@@ -64,9 +64,16 @@ module Store {
     // Coming up as last worked out, for the day it starts from. Anything stored clears it.
     var _next as Array<Array>? = null;
     var _nextFrom as Number = 0;
+    // Counts the changes, so that a page knows when what it kept is old.
+    var version as Number = 0;
+
+    function _changed() as Void {
+        _next = null;
+        version += 1;
+    }
 
     function set(key as String, value as PropertyValueType) as Void {
-        _next = null;
+        _changed();
         if (value == null) {
             Storage.deleteValue(key);
         } else {
@@ -83,7 +90,7 @@ module Store {
         if (!(data instanceof Dictionary)) {
             return false;
         }
-        _next = null;
+        _changed();
         var evs = data.get("events");
         if (evs instanceof Array) {
             var keep = [] as Array<Dictionary>;

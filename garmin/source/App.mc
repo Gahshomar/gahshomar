@@ -31,6 +31,8 @@ class GahshomarApp extends Application.AppBase {
     function onPhone(msg as Communications.PhoneAppMessage) as Void {
         if (Store.receive(msg.data)) {
             Txt.release();
+            // Looked through here, not while drawing (see MainView.onShow).
+            Store.upcoming(Cal.today(), 1);
             WatchUi.requestUpdate();
         }
     }
