@@ -5,7 +5,7 @@ import { core } from '../src/core';
 import { makeFmt } from '../src/format';
 import { detectLang, S } from '../src/i18n';
 import { TOUR } from '../src/tourSpec';
-import { defaultPrefs } from '../src/storage';
+import { defaultPrefs, readPins } from '../src/storage';
 
 // Sara's birthday, 28 Azar, born 1371 (an example event as the app stores it).
 const SARA = JSON.stringify([{ id: 's1', title: 'تولد سارا', titleEn: "Sara's birthday", m: 9, d: 28, y: 1371, alarm: 1, note: '', sample: true }]);
@@ -69,5 +69,19 @@ describe('first visit language', () => {
 describe('tour', () => {
   it('every step has its text in both languages', () => {
     for (const lang of ['fa', 'en'] as const) for (const { id } of TOUR) expect(S[lang]?.tour?.[id]?.[0], `${lang} ${id}`).toBeTruthy();
+  });
+});
+
+describe('saved pinned dates', () => {
+  const read = (pins: unknown) => readPins(JSON.stringify({ v: 2, pins }), '2026-12-18');
+  it('keeps the order, and an empty list', () => {
+    expect(read(['2027-03-21', '2026-12-21'])).toEqual(['2027-03-21', '2026-12-21']);
+    expect(read([])).toEqual([]);
+  });
+  it('starts with today and the next Nowruz when none were saved', () => {
+    for (const raw of [null, '{"v":2}', 'not json']) expect(readPins(raw, '2026-12-18')).toEqual(['2026-12-18', '2027-03-21']);
+  });
+  it('drops only what is not a date, and repeats', () => {
+    expect(read(['2026-12-21', 'x', null, 5, '2026-13-40', '2026-12-21'])).toEqual(['2026-12-21']);
   });
 });

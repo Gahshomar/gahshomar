@@ -1,5 +1,5 @@
-// Prefs and events live in this browser's localStorage only; pins are per visit.
-// The record is { v: 2, events, prefs }; the core reads the events back.
+// Settings, events and pinned dates live in this browser's localStorage only.
+// The record is { v: 2, events, prefs, pins }; the core reads the events back.
 import { core, type Cal, type EventBook, type MonthNames } from './core';
 import { detectLang, LANGS } from './i18n';
 import type { Lang } from './core';
@@ -25,7 +25,22 @@ function browserLangs(): readonly string[] {
   try { return navigator.languages?.length ? navigator.languages : [navigator.language]; } catch { return []; }
 }
 
-export function loadSaved(today: string): { prefs: Prefs; book: EventBook; first: boolean } {
+// The pinned dates in a saved record, in the user's order (none is a choice too). Without a list,
+// today and the next Nowruz are pinned, to show what the table is for.
+export function readPins(raw: string | null, today: string): string[] {
+  try {
+    const saved: unknown = raw && JSON.parse(raw).pins;
+    if (Array.isArray(saved)) return [...new Set(saved.filter(isDate))];
+  } catch { /* unreadable: start again */ }
+  return [today, core.fromYmd('persian', core.ymdOf(today, 'persian').year + 1, 1, 1)];
+}
+
+function isDate(iso: unknown): iso is string {
+  if (typeof iso !== 'string') return false;
+  try { core.weekdayOf(iso); return true; } catch { return false; }
+}
+
+export function loadSaved(today: string): { prefs: Prefs; book: EventBook; pins: string[]; first: boolean } {
   let raw: string | null = null;
   try { raw = localStorage.getItem(KEY); } catch { raw = null; }
   let book: EventBook;
@@ -56,9 +71,9 @@ export function loadSaved(today: string): { prefs: Prefs; book: EventBook; first
     if (typeof sp.side3 === 'number' && sp.side3 >= SIDE3.min && sp.side3 <= SIDE3.max) prefs.side3 = Math.round(sp.side3);
     if (typeof sp.month === 'number' && sp.month >= MONTH3.min && sp.month <= MONTH3.max) prefs.month = Math.round(sp.month);
   } catch { /* keep defaults */ }
-  return { prefs, book, first: !raw };
+  return { prefs, book, pins: readPins(raw, today), first: !raw };
 }
 
-export function saveState(prefs: Prefs, book: EventBook) {
-  try { localStorage.setItem(KEY, JSON.stringify({ v: 2, events: JSON.parse(book.toJson()), prefs })); } catch { /* storage full or blocked */ }
+export function saveState(prefs: Prefs, book: EventBook, pins: string[]) {
+  try { localStorage.setItem(KEY, JSON.stringify({ v: 2, events: JSON.parse(book.toJson()), prefs, pins })); } catch { /* storage full or blocked */ }
 }

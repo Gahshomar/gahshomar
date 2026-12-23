@@ -164,6 +164,14 @@ rules:
     applies: [all]
     review: At every width shown (phone, tablet portrait and landscape, desktop), does each pinned row show both dates, and does a merged column's header name both calendars?
 
+  - id: pinned-dates-kept
+    since: 2026-12-23
+    rule: >-
+      Pinned dates, their order and removals are kept when the app is closed, killed or
+      updated. An emptied table stays empty.
+    applies: [all]
+    review: Does a test close the app, open it again and find the same pinned dates in the same order?
+
   - id: big-screen-board
     since: 2026-12-19
     rule: >-
