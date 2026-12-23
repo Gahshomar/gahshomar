@@ -23,7 +23,7 @@ concurrency:
 
 env:
   SDK_VERSION: 9.3.1
-  # The private beta's own app id; the phone apps send to it as well as to the release's.
+  # The private beta's own app id. Events reach the beta only from phone apps that send to this id too.
   BETA_APP_ID: 3cb8784e-b74d-430a-b185-60c18885ebde
   SDK_ZIP: connectiq-sdk-lin-9.3.1-2026-12-07-7ab200325.zip
   SDK_MANAGER: github.com/lindell/connect-iq-sdk-manager-cli@v0.8.4
