@@ -31,6 +31,7 @@ WORKFLOWS = {
     'ics.yml': {'crates': ['core'], 'reads': []},
     'web.yml': {'crates': ['wasm'], 'reads': ['web/**']},
     'ios.yml': {'crates': ['ffi'], 'reads': ['ios/**', 'qa/caption_video.py', 'qa/media.py'] + GARMIN_PROTOCOL},
+    'macos.yml': {'crates': ['ffi'], 'reads': ['ios/**', 'qa/caption_video.py']},
     'android.yml': {'crates': ['ffi'], 'reads': ['android/**', 'qa/caption_video.py', 'qa/media.py'] + GARMIN_PROTOCOL},
     'devices.yml': {'crates': ['ffi'], 'reads': ['android/**', 'ios/**', 'qa/caption_video.py']},
     'windows.yml': {'crates': ['ffi'], 'reads': ['windows/**']},
