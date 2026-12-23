@@ -55,6 +55,8 @@ open class Strings {
     open val close = "Close"
     open val open = "Open"
     open val appName = "Gahshomar"
+    /** The full name, in About and the stores; labels under icons stay [appName]. */
+    open val fullName = "Gahshomar Persian Calendar"
     open val months = "Months"
     // event editor
     open val editorNew = "New yearly event"
@@ -181,6 +183,7 @@ object Fa : Strings() {
     override val close = "بستن"
     override val open = "باز کردن"
     override val appName = "گاه‌شمار"
+    override val fullName = "گاه‌شمار، تقویم شمسی"
     override val months = "ماه‌ها"
     override val editorNew = "رویداد سالانهٔ تازه"
     override val editorEdit = "ویرایش رویداد سالانه"

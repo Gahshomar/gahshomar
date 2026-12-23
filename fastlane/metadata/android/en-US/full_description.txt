@@ -19,6 +19,6 @@ Made for your device
 Material You colours, light and dark, phones, tablets and foldables. Persian and English, with Afghan month names as an option.
 
 Private
-No account, no ads, no tracking. Your events never leave your device.
+No account, no ads, no tracking. Your events stay on your device and are never sent to us.
 
 Free and open source (MIT): https://github.com/Gahshomar/gahshomar
