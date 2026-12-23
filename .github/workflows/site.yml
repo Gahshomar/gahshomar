@@ -3,7 +3,8 @@
 # - Web pictures are captured afresh from the web app built from this commit (site/tools/capture-web.mjs).
 # - App pictures come from each app's own CI (artifact `website-shots` on master, see site/tools/app_shots.py):
 #   after an app's workflow succeeds on master, this one runs, frames them and commits them.
-# - The sync check (site/tools/check_sync.py) fails while any picture is older than the app it shows.
+# - The sync check (site/tools/check_sync.py) fails when a picture is still older than the app it shows
+#   after that app's run has finished; until then it warns.
 # Design pictures from the mockups canvas and the demo artifact are outside GitHub's reach: a scheduled
 # Claude audit checks those (see site/tools/sources.json).
 name: Website pictures
@@ -11,9 +12,10 @@ name: Website pictures
 on:
   push:
     branches: [master]
-    paths: ['core/**', 'wasm/**', 'web/src/**', 'web/public/**', 'web/index.html', 'web/package.json', 'web/package-lock.json', 'web/vite.config.ts', 'web/tsconfig.json', 'site/**', 'ios/**', 'android/**', 'garmin/**', 'Cargo.toml', 'Cargo.lock', '.github/actions/wasm-tools/**', '.github/actions/playwright/**', '.github/workflows/site.yml']
+    paths: ['core/**', 'wasm/**', 'web/src/**', 'web/public/**', 'web/index.html', 'web/package.json', 'web/package-lock.json', 'web/vite.config.ts', 'web/tsconfig.json', 'site/**', 'Cargo.toml', 'Cargo.lock', '.github/actions/wasm-tools/**', '.github/actions/playwright/**', '.github/workflows/site.yml']
+  # App pictures: a push to an app has none yet, so its finished workflow starts this run.
   workflow_run:
-    workflows: ['iOS app', 'Android', 'Garmin', 'Mac app', 'Linux', 'KDE app']
+    workflows: ['iOS app', 'Android', 'Garmin', 'Mac app', 'Linux', 'KDE app', 'Windows app']
     types: [completed]
     branches: [master]
 
@@ -37,6 +39,8 @@ jobs:
       GARMIN_SHOTS: ${{ github.workspace }}/../capture/garmin
       APPLE_BEZELS: ${{ github.workspace }}/../apple-bezels
       GH_TOKEN: ${{ github.token }}
+    outputs:
+      taken-at: ${{ steps.app-pictures.outputs.taken-at }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -68,7 +72,10 @@ jobs:
           for i in $(seq 30); do curl -sf -o /dev/null http://localhost:4173/ && break; sleep 1; done
           node site/tools/capture-web.mjs http://localhost:4173/
       - name: Take the apps' newest pictures
-        run: python3 site/tools/app_shots.py
+        id: app-pictures
+        run: |
+          echo "taken-at=$(date +%s)" >> "$GITHUB_OUTPUT"
+          python3 site/tools/app_shots.py
       - uses: actions/cache@v4
         with:
           path: ${{ env.APPLE_BEZELS }}
@@ -114,6 +121,11 @@ jobs:
     if: always() && needs.pictures.result != 'skipped'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -122,4 +134,4 @@ jobs:
       - name: The site builds (front page, a page per platform, fonts and pictures)
         run: python3 site/tools/build_site.py "$RUNNER_TEMP/site"
       - name: Every website picture is as new as what it shows
-        run: python3 site/tools/check_sync.py
+        run: python3 site/tools/check_sync.py ${{ needs.pictures.outputs.taken-at && format('--taken-at {0}', needs.pictures.outputs.taken-at) }}

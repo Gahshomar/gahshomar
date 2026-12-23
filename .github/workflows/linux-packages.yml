@@ -1,17 +1,21 @@
 # Linux packages: the AUR package built and checked on Arch, and the Flatpak (both UIs on
-# the KDE runtime) built as Flathub would, then started. See TESTING.md.
+# the KDE runtime) built as Flathub would, then started. Runs when something that shapes a package
+# changes, and weekly for the rest: linux.yml and kde.yml test the apps on every change. See TESTING.md.
 name: Linux packages
 
 on:
   push:
     branches: [master]
-    paths: ['core/**', 'mcp/**', 'linux/**', 'kde/**', 'data/icons/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/linux-packages.yml']
+    paths: ['linux/packaging/**', 'linux/install.sh', 'linux/data/**', 'linux/dbus/**', 'linux/gnome-shell/**', 'linux/LICENSE', 'kde/flatpak/**', 'kde/install.sh', 'kde/data/**', 'kde/plasmoid/**', 'data/icons/**', '**/Cargo.toml', 'Cargo.lock', 'kde/Cargo.lock', '.github/workflows/linux-packages.yml']
+  schedule:
+    - cron: '17 5 * * 1'
 
 permissions:
   contents: read
 
 concurrency:
-  group: linux-packages-${{ github.ref }}
+  # The weekly run waits in its own line, so it and a push never replace each other.
+  group: linux-packages-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: false
 
 jobs:
@@ -57,12 +61,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Crates match Cargo.lock
-        run: python3 linux/packaging/flatpak/cargo_sources.py --check
+        run: |
+          python3 linux/packaging/flatpak/cargo_sources.py --check
+          python3 kde/flatpak/cargo_sources.py --check
       - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
         with:
           bundle: gahshomar.flatpak
           manifest-path: linux/packaging/flatpak/org.gahshomar.Gahshomar.json
-          cache-key: flatpak-builder-${{ github.sha }}
+          # GTK and libadwaita are rebuilt only when a manifest or the crates change.
+          cache-key: flatpak-builder-${{ hashFiles('linux/packaging/flatpak/*.json', 'kde/flatpak/*.json', 'Cargo.lock', 'kde/Cargo.lock') }}
           upload-artifact: true
       - name: Install and run
         run: |
