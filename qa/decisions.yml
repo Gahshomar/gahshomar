@@ -125,6 +125,20 @@ rules:
     applies: [mcp]
     review: Does every MCP tool carry readOnlyHint, and does any tool take a file path or write to disk?
 
+  - id: coming-up-60-days
+    since: 2026-12-19
+    rule: >-
+      "Coming up" lists (app, widgets, popups, tray menus, watches) look 60 days ahead, not a
+      year. The core's COMING_UP_DAYS (wasm comingUpDays(), UniFFI coming_up_days()) is the
+      one number; Garmin and the GNOME extension, which cannot call the core, keep their own 60.
+    exceptions: >-
+      "The next one, however far" lookups search up to a year on purpose: assistant lookups
+      (Android next() and byId()), KRunner and Spotlight search, and the next-event and
+      next-occasion countdown complications on Wear OS.
+    applies: [all]
+    auto: coming_up_60_days
+    review: Does any Coming up list show an event more than 60 days away?
+
   # ---- Layout and ergonomics -------------------------------------------------------------
   - id: quick-controls
     since: 2026-12-18

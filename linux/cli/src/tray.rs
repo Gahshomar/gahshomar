@@ -22,7 +22,7 @@ const SIZES: [u32; 6] = [16, 22, 24, 32, 48, 64];
 /// Items of "Coming up" in the menu.
 const COMING_SHOWN: usize = 4;
 /// How far "Coming up" looks ahead, in days.
-const COMING_DAYS: u32 = 31;
+const COMING_DAYS: u32 = gahshomar_core::events::COMING_UP_DAYS;
 
 struct Tray {
     store: Store,

@@ -167,7 +167,7 @@ pub struct OccasionsParams {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct UpcomingParams {
-    /// How many days ahead to look, 1 to 1830. 30 when left out.
+    /// How many days ahead to look, 1 to 1830. 60 when left out, as in the apps' Coming up.
     #[schemars(range(min = 1, max = 1830))]
     pub days: Option<u32>,
     /// Include the cultural occasions. True when left out.
@@ -667,7 +667,7 @@ impl Gahshomar {
     )]
     pub fn upcoming(&self, Parameters(p): Parameters<UpcomingParams>) -> Result<Json<Upcoming>, String> {
         let today = self.today();
-        let days = p.days.unwrap_or(30).clamp(1, MAX_RANGE_DAYS as u32);
+        let days = p.days.unwrap_or(gahshomar_core::events::COMING_UP_DAYS).clamp(1, MAX_RANGE_DAYS as u32);
         let book = match &self.events {
             Some(path) => Some(read_book(path)?),
             None => None,

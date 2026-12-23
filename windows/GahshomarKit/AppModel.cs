@@ -168,13 +168,13 @@ public sealed class AppModel
 
     public MonthGrid Grid => Book.MonthGrid(Month, WeekStart, Today, Prefs.Occasions);
 
-    /// <summary>The selected day's events and occasions, then everything in the year after it, each once.</summary>
+    /// <summary>The selected day's events and occasions, then everything in the 60 days after it, each once.</summary>
     public List<DayRow> DayRows
     {
         get
         {
             var f = Fmt; var t = f.T; var c = Cal;
-            var items = Book.Upcoming(Selected, 365, Prefs.Occasions);
+            var items = Book.Upcoming(Selected, GahshomarCore.ComingUpDays(), Prefs.Occasions);
             var seen = new HashSet<string>();
             var rows = new List<DayRow>();
             var relative = Selected == Today;

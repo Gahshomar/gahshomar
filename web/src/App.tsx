@@ -78,11 +78,10 @@ export function App() {
   const weekStart = week === 6 ? 'saturday' : week === 0 ? 'sunday' : 'monday';
   // `rev` is in these lists because the book changes in place.
   const grid = useMemo(() => book.monthGrid(view, weekStart, today, filter), [book, rev, view, weekStart, today, filter]);
-  // The year from the selected day, each event or occasion once (a 365-day window can also
-  // hold the same date a year later).
+  // The next 60 days from the selected day (the core's comingUpDays), each event or occasion once.
   const upcoming = useMemo(() => {
     const seen = new Set<string>();
-    return book.upcoming(sel, 365, filter).filter((it) => {
+    return book.upcoming(sel, core.comingUpDays(), filter).filter((it) => {
       const k = it.kind + ':' + it.id;
       if (seen.has(k)) return false;
       seen.add(k);

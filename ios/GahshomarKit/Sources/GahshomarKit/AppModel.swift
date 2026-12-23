@@ -205,11 +205,11 @@ public final class AppModel {
     public var hasSamples: Bool { _ = revision; return book.hasSamples() }
     public var events: [YearlyEvent] { _ = revision; return book.events() }
 
-    /// The selected day's events and occasions, then everything in the year after it, each once.
+    /// The selected day's events and occasions, then everything in the 60 days after it, each once.
     public var dayRows: [DayRow] {
         _ = revision
         let f = fmt, t = f.t, c = cal
-        let items = (try? book.upcoming(from: selected, days: 365, occasions: prefs.occasions)) ?? []
+        let items = (try? book.upcoming(from: selected, days: comingUpDays(), occasions: prefs.occasions)) ?? []
         var seen = Set<String>()
         var rows: [DayRow] = []
         for (i, it) in items.enumerated() {

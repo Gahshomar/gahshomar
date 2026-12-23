@@ -95,6 +95,9 @@ for (const l of LANGS) {
       // dots in the grid: Sara's birthday on the 19th, Yalda (occasion) on the 21st
       await expect(page.locator('#grid [data-d="2026-12-19"] :is(.dots i, .lab i)')).toHaveCount(1);
       await expect(page.locator('#grid [data-d="2026-12-21"] :is(.dots i, .lab i)')).toHaveCount(1);
+      // Coming up looks 60 days ahead: Yalda (2 days) is listed, Nowruz (93 days) is not
+      await expect(page.locator('#evList .ur', { hasText: l.yalda })).toHaveCount(1);
+      await expect(page.locator('#evList .ur', { hasText: l.nowruz })).toHaveCount(0);
     });
 
     test('converts by picking a day, in either calendar', async ({ page }) => {
@@ -177,7 +180,7 @@ for (const l of LANGS) {
       await dlg.getByLabel('Year').fill('');
       await dlg.getByRole('button', { name: l.save, exact: true }).click();
       await expect(page.locator('dialog[open]')).toHaveCount(0);
-      // listed once, although next year's 4 Dey is also within 365 days
+      // listed once
       const row = page.locator('#evList .ur', { hasText: 'Test event' });
       await expect(row).toHaveCount(1);
       await expect(row.first()).toContainText(l.lang === 'fa' ? 'همین روز' : 'This day');
@@ -413,6 +416,9 @@ test('edits an event on a Gregorian date from a backup in its own calendar', asy
     }
   }, [KEY]);
   await page.goto('./');
+  // 28 February is 72 days away, past Coming up's 60: pick a day in February to list it.
+  for (let i = 0; i < 3 && !(await page.locator('#grid [data-d="2027-02-01"]').count()); i++) await page.getByLabel('Next month').click();
+  await pickDay(page, '2027-02-01');
   await page.locator('#evList .ur', { hasText: 'Feb thing' }).click();
   const dlg = page.locator('dialog[open]');
   // the month is a button that opens the twelve months (3 × 4), never a long list
