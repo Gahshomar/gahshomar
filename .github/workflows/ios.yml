@@ -19,6 +19,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  # The Xcode the TestFlight build uses (ios-release.yml): the tests see the same iOS 26 controls.
+  DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
   # The release profile's LTO makes the smallest library but triples the build time; the
   # simulator build does not need it.
   CARGO_PROFILE_RELEASE_LTO: "false"
