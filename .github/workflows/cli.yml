@@ -8,7 +8,7 @@ name: Command line (macOS)
 on:
   push:
     branches: [master]
-    paths: ['core/**', 'mcp/**', 'linux/cli/**', 'linux/common/**', 'HomebrewFormula/**', 'qa/caption_video.py', 'qa/media.py', 'Cargo.toml', 'Cargo.lock', 'qa/ci_paths.py', '.github/workflows/cli.yml']
+    paths: ['core/**', 'mcp/**', 'linux/cli/**', 'linux/common/**', 'HomebrewFormula/**', 'qa/caption_video.py', 'qa/media.py', 'Cargo.toml', 'Cargo.lock', '.github/workflows/cli.yml']
 
 permissions:
   contents: read

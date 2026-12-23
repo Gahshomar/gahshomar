@@ -10,7 +10,7 @@ name: Windows app
 on:
   push:
     branches: [master]
-    paths: ['core/**', 'ffi/**', 'windows/**', 'linux/cli/**', 'linux/common/**', 'mcp/**', 'Cargo.toml', 'Cargo.lock', 'qa/ci_paths.py', 'qa/caption_video.py', 'qa/media.py', '.github/workflows/windows.yml']
+    paths: ['core/**', 'ffi/**', 'windows/**', 'linux/cli/**', 'linux/common/**', 'mcp/**', 'Cargo.toml', 'Cargo.lock', 'qa/caption_video.py', 'qa/media.py', '.github/workflows/windows.yml']
 
 permissions:
   contents: read
