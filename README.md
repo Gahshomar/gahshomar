@@ -20,15 +20,20 @@ Version 6 is one Rust core with a native app for each platform:
 | `linux/`, `kde/` | GNOME (GTK 4) and KDE Plasma apps, panels and the `gahshomar` command |
 | `garmin/` | Garmin watch app (Connect IQ) |
 | `site/` | The gahshomar.org website |
+| `data/icons/` | The app icon every platform's icons are made from |
 | `qa/` | The product decisions every release is checked against ([decisions.yml](qa/decisions.yml), [review.md](qa/review.md)) |
 
-`src/`, `data/`, `po/` and `help/` hold version 5, the GTK app on Flathub until version 6
-replaces it. How the code is tested is in [TESTING.md](TESTING.md).
+Version 5, the GTK app on Flathub until version 6 replaces it, is no longer on this branch: its
+source is at its release tags, the last being
+[`v5.0.3`](https://github.com/Gahshomar/gahshomar/tree/v5.0.3). How the code is tested is in
+[TESTING.md](TESTING.md).
 This project is tested with BrowserStack.
 
 ## Licence
 
-Version 6 is [MIT](LICENSE) licensed. Version 5 (`src/` and its data) stays under the
-[GPL 3.0](COPYING).
+The code is [MIT](LICENSE) licensed. The app icon, adapted from
+[Moka Icons](https://github.com/snwh/moka-icon-theme) by Sam Hewitt, is licensed under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) ([details](data/icons/LICENSE)). Versions up to 5 were released
+under the GPL 3.0 and stay so at their tags.
 
 Found a problem? [Open an issue](https://github.com/Gahshomar/gahshomar/issues).
