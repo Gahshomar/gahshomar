@@ -471,6 +471,8 @@ public class AppModelTests
             }
             Assert.Equal([-1, 0, 1, 3, 7], t.Alarms.Keys.Order().Select(k => (int)k));
             Assert.Equal([0, 1, 6], t.Weekdays.Keys.Order());
+            // Settings links these two, in this order, the second at the end.
+            Assert.Matches("Moka Icons.*CC BY-SA 4.0$", t.IconCredit);
             // Every string field is filled in.
             foreach (var f in typeof(Strings).GetFields().Where(f => f.FieldType == typeof(string)))
                 Assert.False(string.IsNullOrWhiteSpace((string?)f.GetValue(t)), $"{l} {f.Name}");

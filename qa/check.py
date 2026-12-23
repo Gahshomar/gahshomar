@@ -269,8 +269,8 @@ FULL_NAME = {
     'ios/GahshomarMac/Commands.swift': ['.applicationName: t.fullName'],
     'windows/Gahshomar/Package.appxmanifest': [f'<DisplayName>{FULL_EN}</DisplayName>'],
     'fastlane/metadata/android/fa-IR/title.txt': [FULL_FA],
-    'fastlane/metadata/windows/en-US/full_description.txt': [FULL_EN],
-    'fastlane/metadata/windows/fa-IR/full_description.txt': [FULL_FA],
+    'fastlane/metadata/windows/en-US/title.txt': [FULL_EN],
+    'fastlane/metadata/windows/fa-IR/title.txt': [FULL_FA],
 }
 
 

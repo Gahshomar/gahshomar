@@ -57,6 +57,12 @@ public class ScreenTests
         app.Shot($"settings-week-open-{lang}-{theme}");
         week.Collapse();
         App.Settle(300);
+        // The end of the page, with the icon's credit.
+        Assert.NotNull(app.Find("IconCredit"));
+        if (app.Find("SettingsScroll").Patterns.Scroll.PatternOrDefault is { } scroll && scroll.VerticallyScrollable)
+            scroll.SetScrollPercent(-1, 100);
+        App.Settle(600);
+        app.Shot($"settings-end-{lang}-{theme}");
     }
 
     [Theory, MemberData(nameof(Looks))]
