@@ -4,7 +4,7 @@
 # - App pictures come from each app's own CI (artifact `website-shots` on master, see site/tools/app_shots.py):
 #   after an app's workflow succeeds on master, this one runs, frames them and commits them.
 # - The sync check (site/tools/check_sync.py) fails when a picture is still older than the app it shows
-#   after that app's run has finished; until then it warns.
+#   after that app's run has finished; until then, or when GitHub had no machine for the run, it warns.
 # Design pictures from the mockups canvas and the demo artifact are outside GitHub's reach: a scheduled
 # Claude audit checks those (see site/tools/sources.json).
 name: Website pictures
