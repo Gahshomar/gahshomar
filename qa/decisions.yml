@@ -218,7 +218,7 @@ rules:
       desktop, portrait and landscape, Persian and English, and with large text. Names and dates
       are never shortened with "…" to fit: they wrap between words.
     exceptions: >-
-      On round watch screens a list row may pass under the round edge while it scrolls; at rest (first screen of each view, nothing scrolled) nothing may be cut. In the web app's month grid on wide screens, a long title in a day box is one line ending in "…", like iPad (decided 2026-12-20).
+      On round watch screens a list row may pass under the round edge while it scrolls; at rest (first screen of each view, nothing scrolled) nothing may be cut. In the web app's month grid on wide screens, a long title in a day box is one line ending in "…", like iPad (decided 2026-12-20). On Garmin, the settings menu, which is Garmin's own scrolling menu, may show the edge of its next row at rest (decided 2026-12-20); views the app draws itself must not.
     applies: [all]
     review: In the width sweep pictures, is any control crushed, overlapping, clipped or cut off, especially at tablet-portrait widths?
 
@@ -351,6 +351,12 @@ rules:
       including through dependencies between projects (the Rust crates it uses, the Garmin
       message the phone apps send, shared CI actions). qa/ci_paths.py is the map, and the check
       fails when a workflow's path filter would miss a dependency.
+    exceptions: >-
+      CI must also be efficient (2026-12-23). Two workflows repeat, on more systems, what each
+      app's own workflow already tests on every change, so they run weekly: devices.yml (the wide
+      device matrix) only weekly, and linux-packages.yml weekly and when something that shapes a
+      package changes. The slowest Android jobs (all six tablet videos, the reproducible build)
+      run weekly and on release tags.
     applies: [all]
     auto: ci_runs_what_changed
 

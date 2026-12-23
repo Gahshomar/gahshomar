@@ -193,6 +193,8 @@ def site_pictures_current(files):
         return ['site/tools/check_sync.py is missing']
     r = subprocess.run([sys.executable, tool], capture_output=True, text=True)
     if r.returncode == 0:
+        # Pictures still on their way from a running app build: say so, don't fail.
+        print('\n'.join(ln for ln in r.stdout.splitlines() if ln.startswith('::warning::')))
         return []
     return [f'site pictures: {ln}' for ln in (r.stdout + r.stderr).strip().splitlines()[-20:]]
 
