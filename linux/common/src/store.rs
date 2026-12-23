@@ -166,6 +166,7 @@ impl Store {
     }
 
     pub fn save_pins(&self, pins: &[Day]) -> std::io::Result<()> {
+        self.writable()?;
         write_atomic(&self.pins_path, pins_to_json(pins).as_bytes())
     }
 
