@@ -96,7 +96,15 @@ pub fn month_text(
         if prev_marked && mark.is_none() {
             out.push(']');
         }
-        out.trim_end().to_string()
+        let out = out.trim_end().to_string();
+        // A row is laid out left to right (its cells are already in visual order), so it starts
+        // with a left-to-right mark: in Pango the digit-only rows would otherwise take the title's
+        // right-to-left direction and come out mirrored.
+        if rtl {
+            format!("\u{200E}{out}")
+        } else {
+            out
+        }
     };
     let pad = |s: &str| format!("{:>2}", s);
     let mut lines = vec![v.title.clone()];
@@ -150,7 +158,7 @@ pub fn tooltip(ctx: &Ctx, book: &EventBook, today: Day, pango: bool) -> String {
         out.push_str("\n\n");
         out.push_str(&grid);
     }
-    let coming = coming_lines(ctx, book, today, 31);
+    let coming = coming_lines(ctx, book, today, gahshomar_core::events::COMING_UP_DAYS);
     if !coming.is_empty() {
         out.push_str("\n\n");
         out.push_str(&esc(strings(ctx.lang).coming));
@@ -244,5 +252,13 @@ mod tests {
         assert_eq!(lines[0], "Azar 1405");
         assert_eq!(lines[1], " Mo Tu We Th Fr Sa Su");
         assert_eq!(lines[6], " 23 24 25 26[27]28 29");
+        // Persian rows run left to right, Saturday on the right, whatever the paragraph direction.
+        let fa = Ctx::new(&Prefs::for_lang(Lang::Fa, false));
+        let t = month_text(&fa, &EventBook::new(), m, day, None);
+        let lines: Vec<&str> = t.lines().collect();
+        assert!(lines[1..].iter().all(|l| l.starts_with('\u{200E}')), "{lines:?}");
+        // 1 Azar 1405 is a Sunday: the first row ends with it (Saturday's cell, rightmost, is empty).
+        assert!(lines[2].ends_with(" ۱"), "{:?}", lines[2]);
+        assert!(lines[1].ends_with("\u{2066} ش\u{2069}"), "Saturday is the rightmost column: {:?}", lines[1]);
     }
 }

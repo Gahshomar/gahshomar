@@ -209,6 +209,12 @@ Item {
             then(() => { root.act("clearPins") })
             resize(1240, 720)
             grab(lang + "-nopins")
+            // no pins and nothing in the next 60 days: both empty texts, side by side and stacked
+            then(() => { root.act("setPref", { key: "occasions", value: false }); root.act("select", "2027-04-10") })
+            then(() => expect(root.v.list.length === 0, "nothing coming up"))
+            grab(lang + "-empty")
+            resize(440, 900)
+            grab(lang + "-empty-narrow")
         }
     }
 

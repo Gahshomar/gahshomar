@@ -94,12 +94,12 @@ PlasmaExtras.Representation {
         target: view.applet
         function onDateChanged() {
             view.goToday()
-            view.applet.call("ComingUp", [365, view.applet.lang], c => view.coming = c.slice(0, 6))
+            view.applet.call("ComingUp", [60, view.applet.lang], c => view.coming = c.slice(0, 6))
         }
     }
     Component.onCompleted: {
         goToday()
-        applet.call("ComingUp", [365, applet.lang], c => coming = c.slice(0, 6))
+        applet.call("ComingUp", [60, applet.lang], c => coming = c.slice(0, 6))
     }
 
     header: PlasmaExtras.PlasmoidHeading {

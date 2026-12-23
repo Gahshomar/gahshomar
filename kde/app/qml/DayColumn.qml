@@ -115,7 +115,7 @@ QQC2.Page {
             objectName: "c-events"
             Layout.fillWidth: true
             Layout.fillHeight: !col.embedded
-            Layout.preferredHeight: col.embedded ? Math.min(contentHeight, Kirigami.Units.gridUnit * 16) : -1
+            Layout.preferredHeight: col.embedded ? (count ? Math.min(contentHeight, Kirigami.Units.gridUnit * 16) : nothing.implicitHeight + Kirigami.Units.gridUnit * 2) : -1
             clip: true
             flickableDirection: Flickable.VerticalFlick
             boundsBehavior: Flickable.StopAtBounds
@@ -126,6 +126,7 @@ QQC2.Page {
             Connections { target: root; function onVChanged() { if (list.lastSel !== root.v.sel.iso) { list.lastSel = root.v.sel.iso; list.positionViewAtBeginning() } } }
             property string lastSel: ""
             Kirigami.PlaceholderMessage {
+                id: nothing
                 anchors.centerIn: parent
                 width: parent.width - Kirigami.Units.gridUnit * 2
                 visible: list.count === 0
