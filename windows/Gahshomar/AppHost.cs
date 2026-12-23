@@ -53,6 +53,15 @@ public sealed class AppHost
         timer.Tick += (_, _) => { if (Model.RefreshToday()) Changed?.Invoke(); };
         timer.Start();
 
+        // The data file was held when the app started: take the data back as soon as it is free.
+        if (Store.Unread)
+        {
+            var retry = DispatcherQueue.GetForCurrentThread().CreateTimer();
+            retry.Interval = TimeSpan.FromSeconds(1);
+            retry.Tick += (t, _) => { Reload(); if (!Store.Unread) t.Stop(); };
+            retry.Start();
+        }
+
         // The widget provider runs in this process too, but a second process (an older one still
         // closing) may write the file: pick that up.
         try

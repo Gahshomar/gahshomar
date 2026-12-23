@@ -33,6 +33,7 @@ public sealed class FileStore : IAppStore
     /// <summary>Changes that are not in the file yet (null: remove the key).</summary>
     readonly Dictionary<string, string?> pending = [];
     /// <summary>The file was there but could not be read at start: the app runs without its data.</summary>
+    public bool Unread { get { lock (gate) return unread; } }
     bool unread;
     string? written;
     bool external;

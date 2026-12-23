@@ -6,7 +6,7 @@ namespace Gahshomar.Kit.Tests;
 
 public class AppModelTests
 {
-    static AppModel Model(MemoryStore? store = null, string[]? langs = null, string today = "2026-12-18") =>
+    static AppModel Model(IAppStore? store = null, string[]? langs = null, string today = "2026-12-18") =>
         new(store ?? new MemoryStore(), langs ?? ["en-US"], () => today);
 
     [Fact]
@@ -335,6 +335,37 @@ public class AppModelTests
         store = new MemoryStore(new() { [AppModel.Keys.Prefs] = """{"lang":"en","later":1}""" });
         Model(store);
         Assert.Null(store.Get(AppModel.Keys.Prefs + ".unreadable"));
+    }
+
+    [Fact]
+    public void DataHeldAtStartComesBack()
+    {
+        var path = Path.Combine(Directory.CreateTempSubdirectory().FullName, "store.json");
+        const string pins = """["2026-12-21","2026-13-40"]""", prefs = """{"lang":"en","week":"Sunday","occasions":false}""";
+        var before = new FileStore(path);
+        before.Set(AppModel.Keys.Events, "not json");
+        before.Set(AppModel.Keys.Pins, pins);
+        before.Set(AppModel.Keys.Prefs, prefs);
+        FileStore store;
+        AppModel m;
+        using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            store = new FileStore(path);
+            m = Model(store);
+            Assert.True(store.Unread);
+            Assert.False(m.Reload());
+        }
+        // Free again: AppHost calls this every second until the store has its data.
+        Assert.True(m.Reload());
+        Assert.False(store.Unread);
+        Assert.Equal(["2026-12-21"], m.Pins);
+        Assert.False(m.Prefs.Occasions);
+        m.TogglePin();
+        // What could not be read in it was copied before that saved over it.
+        var again = new FileStore(path);
+        Assert.Equal(("not json", pins, prefs), (again.Get(AppModel.Keys.Events + ".unreadable"),
+            again.Get(AppModel.Keys.Pins + ".unreadable"), again.Get(AppModel.Keys.Prefs + ".unreadable")));
+        Assert.Equal(["2026-12-21", "2026-12-18"], Model(again).Pins);
     }
 
     [Fact]

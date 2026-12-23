@@ -1,4 +1,4 @@
-Gahshomar shows the Persian and the Gregorian calendar in one place, and keeps your yearly events on their Persian date.
+Gahshomar Persian Calendar shows the Persian and the Gregorian calendar in one place, and keeps your yearly events on their Persian date.
 
 ONE MONTH GRID, BOTH CALENDARS
 Switch the grid between Persian and Gregorian with one click, jump to any month or year, and pick a day to see it in the other calendar. Cultural occasions such as Yalda, Chaharshanbe Suri, Nowruz and Sizdah Bedar are marked, and you can hide them.
