@@ -1,7 +1,6 @@
 using Gahshomar.Kit;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Documents;
 using Windows.ApplicationModel;
 using Windows.Storage.Pickers;
 
@@ -48,7 +47,6 @@ public sealed partial class SettingsPage : UserControl
         RestoreButton.Content = t.Restore;
         HelpHeader.Text = t.Help;
         TourCard.Header = t.TourAgain;
-        ShowIconCredit(t.IconCredit);
         try
         {
             var task = await StartupTask.GetAsync("GahshomarStartup");
@@ -57,24 +55,6 @@ public sealed partial class SettingsPage : UserControl
         }
         catch (Exception) { StartupCard.Visibility = Visibility.Collapsed; }
         refreshing = false;
-    }
-
-    static readonly (string Text, string Link)[] CreditLinks =
-        [("Moka Icons", "https://snwh.org/moka"), ("CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/")];
-
-    void ShowIconCredit(string credit)
-    {
-        IconCredit.Inlines.Clear();
-        var at = 0;
-        foreach (var (text, link) in CreditLinks)
-        {
-            var i = credit.IndexOf(text, at, StringComparison.Ordinal);
-            IconCredit.Inlines.Add(new Run { Text = credit[at..i] });
-            var name = new Hyperlink { NavigateUri = new Uri(link) };
-            name.Inlines.Add(new Run { Text = text });
-            IconCredit.Inlines.Add(name);
-            at = i + text.Length;
-        }
     }
 
     void Language_Changed(object sender, SelectionChangedEventArgs e)

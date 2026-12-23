@@ -5,6 +5,9 @@
 Categories:
   - Time
 License: MIT
+AntiFeatures:
+  NonFreeAssets:
+    en-US: The app icon may be shared only as part of unmodified Gahshomar (data/icons/LICENSE).
 WebSite: https://gahshomar.org
 SourceCode: https://github.com/Gahshomar/gahshomar
 IssueTracker: https://github.com/Gahshomar/gahshomar/issues

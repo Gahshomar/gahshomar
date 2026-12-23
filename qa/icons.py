@@ -1,17 +1,18 @@
 """App icon checks for qa/check.py (rules icon-same-everywhere and touch-icons-full-bleed).
 
-The one Gahshomar icon is data/icons/hicolor/scalable/apps/org.gahshomar.Gahshomar.svg: an
-orange header band over a light page with the handwritten wordmark. Every platform's icon is a
-rendering of it, cropped or padded for that platform's mask. So a platform icon passes when
+The one Gahshomar icon is data/icons/hicolor/scalable/apps/org.gahshomar.Gahshomar.svg: an ibex
+whose round horn is the Persian year (red mark at the top) around a ring, the Gregorian year (blue
+mark), on a sand-coloured ground. data/icons/build.mjs writes every platform's icon from the same
+drawing, cropped or padded for that platform's mask. So a platform icon passes when
 
-  - its dark ink (the wordmark) has the same shape as the reference's, compared as blurred
-    images of the ink cropped to its own box (correlation >= MIN_SIMILAR), whatever the size,
-    padding or mask; and
-  - a full-colour variant also shows the orange band.
+  - its ink (the ibex, the horn and the ring) has the same shape as the reference's, compared as
+    blurred images of the ink cropped to its own box (correlation >= MIN_SIMILAR), whatever the
+    size, padding or mask; and
+  - a full-colour variant also shows the red and blue New Year marks.
 
 A made-up glyph (a letter in a circle, a calendar sign) has a different ink shape and fails.
-Sizes under MIN_SIDE px are hand-simplified and skipped. SVG icons must contain the wordmark's
-own path data.
+Sizes under MIN_SIDE px use a simpler drawing and are skipped. SVG icons must contain the
+ibex's own path data.
 """
 import fnmatch
 import os
@@ -23,7 +24,7 @@ from PIL import Image, ImageFilter
 REF_SVG = 'data/icons/hicolor/scalable/apps/org.gahshomar.Gahshomar.svg'
 REF_PNG = 'data/icons/hicolor/256x256/apps/org.gahshomar.Gahshomar.png'
 MIN_SIDE = 56
-MIN_SIMILAR = 0.6  # real renderings score 0.70-0.96, a letter in a circle about 0.16
+MIN_SIMILAR = 0.85  # real renderings score 0.98 or more, a letter in a circle or the old icon under 0.2
 
 # Every file that is an app icon somewhere. A new platform adds its icon paths here.
 APP_ICONS = [
@@ -40,17 +41,18 @@ APP_ICONS = [
 APP_ICON_SVGS = ['site/icon.svg', 'web/public/icon*.svg', 'kde/**/*Gahshomar*.svg', 'linux/**/*Gahshomar*.svg',
                  'kde/**/*gahshomar*.svg', 'linux/**/*gahshomar*.svg']
 
-# Icons the OS masks itself: must be opaque, edge to edge, orange band at the top corners.
+# Icons the OS masks itself: must be opaque, edge to edge, the icon's own ground in the top corners.
 MASKED = [
-    'ios/*/Assets.xcassets/AppIcon.appiconset/AppIcon.png',
+    'ios/*/Assets.xcassets/AppIcon.appiconset/AppIcon*.png',
     'web/public/apple-touch-icon.png', 'web/public/icon-maskable-*.png',
     'fastlane/metadata/android/*/images/icon.png',
 ]
-# Opaque layers (no band check): Android adaptive backgrounds.
+# Opaque layers (no corner check): Android adaptive backgrounds.
 OPAQUE = ['android/*/src/main/res/mipmap-*/ic_launcher_background.png']
 
-NOT_ICON = ('ic_launcher_background',)       # a plain layer, no wordmark
-INK_ONLY = ('_foreground', '_monochrome', 'unplated')  # layers or plates without the band
+NOT_ICON = ('ic_launcher_background',)       # a plain layer, no drawing
+LIGHT_INK = ('-dark', '-tinted')             # iOS dark and tinted icons: light ink on a dark ground
+NO_MARKS = ('-tinted', '_monochrome')        # drawn in one colour or in greys
 
 
 def _match(path, patterns):
@@ -69,63 +71,60 @@ def _load(path):
     return im.convert('RGBA')
 
 
-def ink_vector(im, alpha_only=False):
+def ink_vector(im, path=''):
     a = np.asarray(im).astype(np.float32)
-    al = a[..., 3] / 255
-    if alpha_only:
-        w = al
+    w = a[..., 3] / 255
+    if '_monochrome' in path:
+        w = np.clip(w * 2, 0, 1)  # the horn is half see-through
     else:
+        # Only solid pixels: a tile's soft edge over its shadow is dark too.
         lum = a[..., :3] @ np.array([.299, .587, .114], dtype=np.float32)
-        sat = a[..., :3].max(-1) - a[..., :3].min(-1)
-        w = al * np.clip((190 - lum) / 140, 0, 1) * (sat < 60)
+        w = (w > 0.98) * np.clip((lum - 70) / 40 if any(x in path for x in LIGHT_INK) else (170 - lum) / 40, 0, 1)
     ys, xs = np.nonzero(w > 0.5)
     if len(xs) < 20:
         return None
     crop = w[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
-    small = Image.fromarray((crop * 255).astype('uint8')).resize((128, 80), Image.LANCZOS)
+    small = Image.fromarray((crop * 255).astype('uint8')).resize((96, 120), Image.LANCZOS)
     v = np.asarray(small.filter(ImageFilter.GaussianBlur(2.5))).astype(np.float64).ravel()
     v -= v.mean()
     n = np.linalg.norm(v)
     return v / n if n else None
 
 
-def orange_share(im):
+def marks(im):
+    """How much of the opaque area is the red (Nowruz) and the blue (1 January) mark."""
     a = np.asarray(im).astype(int)
     r, g, b, al = a[..., 0], a[..., 1], a[..., 2], a[..., 3]
-    orange = (al > 200) & (r > 190) & (g > 70) & (g < 160) & (b < 90)
-    return orange.sum() / max(int((al > 200).sum()), 1)  # of the opaque area (wide tiles are mostly transparent)
-
-
-def similarity(ref, path):
-    im = _load(path)
-    v = ink_vector(im, alpha_only='_monochrome' in path)
-    return None if v is None else float(ref @ v), im
+    red = (al > 200) & (r > 190) & (g < 135) & (b < 90)
+    blue = (al > 200) & (b > 150) & (r < 130) & (b - r > 60)
+    n = max(int((al > 200).sum()), 1)
+    return red.sum() / n, blue.sum() / n
 
 
 def check_same(root, files):
     bad = []
     ref = ink_vector(_load(os.path.join(root, REF_PNG)))
     svg = open(os.path.join(root, REF_SVG), encoding='utf-8').read()
-    wordmark = max(re.findall(r'\sd="([^"]+)"', svg), key=len)
+    ibex = re.search(r'\sd="([^"]+)"', svg).group(1)  # the first path is the body
     for p in files:
         full = os.path.join(root, p)
         if _match(p, APP_ICON_SVGS) and p != REF_SVG:
-            if wordmark not in open(full, encoding='utf-8', errors='replace').read():
-                bad.append(f'{p}: does not contain the Gahshomar wordmark from {REF_SVG}')
+            if ibex not in open(full, encoding='utf-8', errors='replace').read():
+                bad.append(f'{p}: does not contain the ibex of {REF_SVG}')
             continue
         if not _match(p, APP_ICONS) or any(s in p for s in NOT_ICON):
             continue
         im = _load(full)
         if min(im.size) < MIN_SIDE:
             continue
-        v = ink_vector(im, alpha_only='_monochrome' in p)
+        v = ink_vector(im, p)
         score = None if v is None else float(ref @ v)
         if score is None or score < MIN_SIMILAR:
-            bad.append(f'{p}: not the Gahshomar icon (wordmark similarity {score if score is None else round(score, 2)}, '
-                       f'needs {MIN_SIMILAR}); render it from {REF_SVG}')
+            bad.append(f'{p}: not the Gahshomar icon (similarity {score if score is None else round(score, 2)}, '
+                       f'needs {MIN_SIMILAR}); write it with data/icons/build.mjs')
             continue
-        if not any(s in p for s in INK_ONLY) and orange_share(im) < 0.04:
-            bad.append(f'{p}: the orange header band of the Gahshomar icon is missing')
+        if not any(s in p for s in NO_MARKS) and min(marks(im)) < 0.003:
+            bad.append(f'{p}: the red or the blue New Year mark of the Gahshomar icon is missing')
     return bad
 
 
@@ -142,10 +141,11 @@ def check_full_bleed(root, files):
         if masked:
             h, w = a.shape[:2]
             k = max(2, w // 64)
+            dark = any(x in p for x in LIGHT_INK)
             for name, patch in (('top-left', a[:k, :k]), ('top-right', a[:k, -k:])):
                 r, g, b = (patch[..., i].mean() for i in range(3))
-                if not (r > 180 and 70 < g < 170 and b < 100):
-                    bad.append(f'{p}: {name} corner is rgb({r:.0f},{g:.0f},{b:.0f}), not the orange band: '
+                if not (max(r, g, b) < 70 if dark else r > 225 and 200 < g < 235 and 160 < b < 205):
+                    bad.append(f'{p}: {name} corner is rgb({r:.0f},{g:.0f},{b:.0f}), not the icon\'s ground: '
                                'the icon has its own margin or corners, which shows as a frame once the OS masks it')
                     break
     return bad

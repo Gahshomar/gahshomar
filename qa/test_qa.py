@@ -49,6 +49,17 @@ def test_made_up_icon_fails(tmp_path):
     assert out and 'not the Gahshomar icon' in out[0]
 
 
+def test_icon_without_its_marks_fails(tmp_path):
+    for p in (icons.REF_PNG, icons.REF_SVG, 'garmin/store/icon.png'):
+        os.makedirs(os.path.dirname(tmp_path / p), exist_ok=True)
+    shutil.copy(os.path.join(ROOT, icons.REF_PNG), tmp_path / icons.REF_PNG)
+    shutil.copy(os.path.join(ROOT, icons.REF_SVG), tmp_path / icons.REF_SVG)
+    grey = Image.open(os.path.join(ROOT, 'garmin/store/icon.png')).convert('LA').convert('RGBA')
+    grey.save(tmp_path / 'garmin/store/icon.png')
+    out = icons.check_same(str(tmp_path), ['garmin/store/icon.png'])
+    assert out and 'New Year mark' in out[0]
+
+
 def test_icon_with_margin_fails_full_bleed(tmp_path):
     os.makedirs(tmp_path / 'web/public')
     src = Image.open(os.path.join(ROOT, icons.REF_PNG)).convert('RGBA')

@@ -150,8 +150,19 @@ def manifests_mit(files):
                 bad.append(f'{p}: "license": "{m.group(1)}", should be MIT')
         elif p.endswith(('.metainfo.xml', '.appdata.xml')):
             m = re.search(r'<project_license>([^<]+)<', t)
-            if m and m.group(1).strip() != 'MIT':
-                bad.append(f'{p}: project_license {m.group(1)}, should be MIT')
+            if m and not re.fullmatch(r'MIT( AND LicenseRef-proprietary=\S+/data/icons/LICENSE)?', m.group(1).strip()):
+                bad.append(f'{p}: project_license {m.group(1)}, should be MIT (and the icon\'s own licence)')
+    return bad
+
+
+def icon_licence(files):
+    """The icon's own licence, and every place that has to point to it."""
+    notice = text_of('data/icons/LICENSE') or ''
+    bad = [f'data/icons/LICENSE: should say "{w}"' for w in ('All rights reserved', 'its own icon') if w not in notice]
+    for p in ('README.md', 'LICENSE', 'android/fdroid/org.gahshomar.gahshomar.yml',
+              'linux/data/org.gahshomar.Gahshomar.metainfo.xml', 'linux/packaging/aur/PKGBUILD'):
+        if 'data/icons/LICENSE' not in (text_of(p) or ''):
+            bad.append(f'{p}: should point to data/icons/LICENSE, the licence of the app icon')
     return bad
 
 
@@ -285,8 +296,8 @@ def ci_runs_what_changed(files):
 
 
 CHECKS = {f.__name__: f for f in [ci_runs_what_changed, icons_match_canonical, masked_icons_full_bleed, solar_hijri_only_secondary,
-                                  no_private_words, manifests_mit, no_notification_permission, coming_up_60_days,
-                                  site_pictures_current, videos_have_captions, week_start_order, full_app_name]}
+                                  no_private_words, manifests_mit, icon_licence, no_notification_permission,
+                                  coming_up_60_days, site_pictures_current, videos_have_captions, week_start_order, full_app_name]}
 
 # Rules that need the full git history or a slow tool; CI runs them, `--quick` skips them.
 SLOW = {'site_pictures_current'}
