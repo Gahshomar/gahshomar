@@ -26,10 +26,10 @@ import org.robolectric.annotation.GraphicsMode
 const val TODAY = "2026-12-18"
 const val SAMPLES = """[{"id":"s1","title":"تولد سارا","titleEn":"Sara's birthday","cal":"persian","m":9,"d":28,"y":1371,"alarm":1,"note":"","sample":true},{"id":"s3","title":"سالگرد پدربزرگ","titleEn":"Baba Bozorg's memorial","cal":"persian","m":11,"d":3,"y":1380,"alarm":3,"note":"","sample":true}]"""
 
-fun testStore(lang: Lang): Store {
+fun testStore(lang: Lang, events: String = SAMPLES): Store {
     val ctx = ApplicationProvider.getApplicationContext<Context>()
     val sp = ctx.getSharedPreferences("test-" + System.nanoTime(), Context.MODE_PRIVATE)
-    sp.edit().putString("events", SAMPLES).commit()
+    sp.edit().putString("events", events).commit()
     return Store.forTest(sp, listOf("en-US")).also {
         it.prefs = Prefs(lang, mainCalendar(lang), true, defaultWeek(lang), MonthNames.IRANIAN)
     }
@@ -251,4 +251,54 @@ class WearTileTest {
         java.io.File("build/screenshots").mkdirs()
         java.io.File("build/screenshots/wear-tile-icon.png").writeBytes(png)
     }
+
+    /** The real tile, drawn by the system's renderer on a small and a large round watch: names whole, nothing past the edge. */
+    private fun picture(name: String, lang: Lang, events: String = SAMPLES) {
+        org.gahshomar.shared.clock = { TODAY }
+        testStore(lang, events)
+        val s = org.robolectric.Robolectric.setupService(TodayTileService::class.java)
+        val tile: androidx.wear.tiles.TileBuilders.Tile =
+            call(s, "onTileRequest", androidx.wear.tiles.RequestBuilders.TileRequest.Builder().build())
+        val res: androidx.wear.protolayout.ResourceBuilders.Resources =
+            call(s, "onTileResourcesRequest", androidx.wear.tiles.RequestBuilders.ResourcesRequest.Builder().build())
+        val activity = org.robolectric.Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
+        val m = activity.resources.displayMetrics
+        val frame = android.widget.FrameLayout(activity).apply { setBackgroundColor(0xFF000000.toInt()) }
+        activity.setContentView(frame, android.widget.FrameLayout.LayoutParams(m.widthPixels, m.widthPixels))
+        val renderer = androidx.wear.tiles.renderer.TileRenderer(activity, java.util.concurrent.Executor { it.run() }) {}
+        val layout = tile.tileTimeline!!.timelineEntries[0].layout!!
+        val done = renderer.inflateAsync(layout, res, frame)
+        for (i in 0 until 50) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); if (done.isDone) break; Thread.sleep(20) }
+        done.get()
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        frame.captureRoboImage("build/screenshots/wear-tile-$name-${lang.name.lowercase()}-${(m.widthPixels / m.density).toInt()}.png")
+        fun all(v: android.view.View): List<android.view.View> =
+            listOf(v) + if (v is android.view.ViewGroup) (0 until v.childCount).flatMap { all(v.getChildAt(it)) } else emptyList()
+        val texts = all(frame).filterIsInstance<android.widget.TextView>()
+        org.junit.Assert.assertTrue("no text", texts.size >= 5)
+        val r = m.widthPixels / 2f
+        val bad = texts.filter { t ->
+            val l = t.layout
+            val at = IntArray(2).also { t.getLocationInWindow(it) }
+            val o = IntArray(2).also { frame.getLocationInWindow(it) }
+            val x = (at[0] - o[0]).toFloat(); val y = (at[1] - o[1]).toFloat()
+            // The ink's height, not the line's: a line box has empty space above and below its letters.
+            val inset = t.height * 0.2f / l.lineCount
+            val out = listOf(x to y + inset, x + t.width to y + inset, x to y + t.height - inset, x + t.width to y + t.height - inset)
+                .any { (px, py) -> Math.hypot((px - r).toDouble(), (py - r).toDouble()) > r }
+            out || (0 until l.lineCount).any { l.getEllipsisCount(it) > 0 } || l.height > t.height
+        }
+        org.junit.Assert.assertTrue("Cut: " + bad.map { it.text }, bad.isEmpty())
+    }
+
+    private val longFa = """[{"id":"x1","title":"سالگرد ازدواج عمو بهرام و خاله مهتاب در شیراز","cal":"persian","m":9,"d":28,"y":1371,"alarm":1,"note":""}]"""
+    private val longEn = """[{"id":"x1","title":"Wedding anniversary of Bahram and Mahtab in Shiraz","cal":"persian","m":9,"d":28,"y":1371,"alarm":1,"note":""}]"""
+
+    @Test @Config(qualifiers = "w192dp-h192dp-round-watch-xhdpi") fun smallEn() = picture("today", Lang.EN)
+    @Test @Config(qualifiers = "w192dp-h192dp-round-watch-xhdpi") fun smallFa() = picture("today", Lang.FA)
+    @Test @Config(qualifiers = "w192dp-h192dp-round-watch-xhdpi") fun smallLongEn() = picture("long", Lang.EN, longEn)
+    @Test @Config(qualifiers = "w192dp-h192dp-round-watch-xhdpi") fun smallLongFa() = picture("long", Lang.FA, longFa)
+    @Test @Config(qualifiers = "fa-rIR-ldrtl-w192dp-h192dp-round-watch-xhdpi") fun smallFaOnPersianWatch() = picture("persian-watch", Lang.FA)
+    @Test @Config(qualifiers = "w227dp-h227dp-round-watch-xhdpi") fun largeEn() = picture("today", Lang.EN)
+    @Test @Config(qualifiers = "w227dp-h227dp-round-watch-xhdpi") fun largeLongFa() = picture("long", Lang.FA, longFa)
 }

@@ -98,6 +98,46 @@ class WidgetLongNames {
     @Test @Config(qualifiers = "+fa-rIR-ldrtl") fun monthFa() = shot("widget-long-month-fa", Lang.FA, MonthWidget(), DpSize(360.dp, 500.dp))
 }
 
+/** The 12 months in the Month widget leave the "Coming up" list whole (a Glance column drops its 11th child). */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = PHONE)
+class WidgetMonthsMode {
+    private fun months(name: String, lang: Lang) = renderWidget(
+        "build/screenshots/$name.png", lang, MonthWidget(), DpSize(360.dp, 500.dp),
+        state = androidx.datastore.preferences.core.preferencesOf(
+            androidx.datastore.preferences.core.stringPreferencesKey("mode") to "months",
+            androidx.datastore.preferences.core.stringPreferencesKey("on") to TODAY,
+        ),
+    )
+
+    @Test fun en() {
+        val t = months("widget-months-en", Lang.EN)
+        org.junit.Assert.assertTrue(t.toString(), "Esfand" in t && "Coming up" in t && "Sara's birthday" in t.drop(t.indexOf("Coming up")))
+    }
+
+    @Test @Config(qualifiers = "+fa-rIR-ldrtl") fun fa() {
+        val t = months("widget-months-fa", Lang.FA)
+        org.junit.Assert.assertTrue(t.toString(), "اسفند" in t && "تولد سارا" in t)
+    }
+}
+
+/** Sources of the widget picker's pictures: scripts/widget-previews.py turns them into res/drawable*-nodpi/widget_*_preview.png. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = PHONE)
+class WidgetPreviews {
+    private fun all(lang: Lang) {
+        val l = lang.name.lowercase()
+        renderWidget("build/screenshots/preview-today-$l.png", lang, TodayWidget(), DpSize(170.dp, 170.dp))
+        renderWidget("build/screenshots/preview-coming-$l.png", lang, ComingUpWidget(), DpSize(360.dp, 170.dp))
+        renderWidget("build/screenshots/preview-month-$l.png", lang, MonthWidget(), DpSize(360.dp, 380.dp))
+    }
+
+    @Test fun en() = all(Lang.EN)
+    @Test @Config(qualifiers = "+fa-rIR-ldrtl") fun fa() = all(Lang.FA)
+}
+
 /** Every view of the last rendered widget. */
 private var views: List<android.view.View> = emptyList()
 
@@ -110,11 +150,11 @@ private fun texts(v: android.view.View): List<String> =
 
 /** Renders a widget from its real RemoteViews on a wallpaper-like frame into [path]; returns its texts. */
 @OptIn(ExperimentalGlanceRemoteViewsApi::class)
-fun renderWidget(path: String, lang: Lang, w: GlanceAppWidget, size: DpSize, events: String = SAMPLES): List<String> {
+fun renderWidget(path: String, lang: Lang, w: GlanceAppWidget, size: DpSize, events: String = SAMPLES, state: androidx.datastore.preferences.core.Preferences? = null): List<String> {
     clock = { TODAY }
     testState(lang, events)
     val ctx = ApplicationProvider.getApplicationContext<Context>()
-    val rv = runBlocking { w.compose(ctx, size = size) }
+    val rv = runBlocking { w.compose(ctx, size = size, state = state) }
     val activity = Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
     val frame = FrameLayout(activity)
     val d = activity.resources.displayMetrics.density

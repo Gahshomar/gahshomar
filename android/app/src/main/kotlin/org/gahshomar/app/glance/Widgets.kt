@@ -284,6 +284,8 @@ private fun MonthContent(context: Context, saved: Preferences) {
         val gridH = size.height.value - 24 - 44 - 46 - listRows * 38 - (if (listRows > 0) 22 else 0) - (if (f.rtl) 16 else 0)
         if (months) {
             val rowH = (gridH / 4).coerceAtMost(48f)
+            // Its own column, like the weeks below: a Glance column keeps at most 10 children.
+            Column(GlanceModifier.fillMaxWidth()) {
             for (r in 0 until 4) {
                 Row(GlanceModifier.fillMaxWidth().padding(vertical = 2.dp)) {
                     for (c in 0 until 3) {
@@ -302,6 +304,7 @@ private fun MonthContent(context: Context, saved: Preferences) {
                         }
                     }
                 }
+            }
             }
         } else {
             val grid = d.store.book.monthGrid(month, d.prefs.week, d.today, d.prefs.occasions)
@@ -361,7 +364,7 @@ private fun MonthContent(context: Context, saved: Preferences) {
         val up = d.store.book.comingUp(sel, d.prefs.occasions).take(listRows)
         val nameWidth = LocalSize.current.width.value - 130
         // With room for one short row only, a name of two lines is left to the header, which has it already.
-        if (listRows > 1 || up.isNotEmpty() && nameFits(context, d.title(up[0]), nameWidth)) {
+        if (up.isNotEmpty() && (listRows > 1 || nameFits(context, d.title(up[0]), nameWidth))) {
             Spacer(GlanceModifier.height(4.dp))
             Text(f.t.widgetComingUp, style = TextStyle(color = GlanceTheme.colors.primary, fontSize = 13.sp, fontWeight = FontWeight.Medium))
             ItemChips(d, up, context, nameWidth, room = listRows * 38f)

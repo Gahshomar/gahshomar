@@ -62,6 +62,8 @@ private fun millisToMidnight(): Long {
 /** The tile: app name, "Friday 27 Azar", the year, the next two items and Open. Persian date only. */
 private const val ICON_ID = "today_icon"
 private const val ICON_PX = 48
+private const val SHORT_NAME_DP = 92f
+private const val LONG_NAME_DP = 134f
 private val ACCENT = 0xFFB0C6FF.toInt()
 
 class TodayTileService : TileService() {
@@ -105,10 +107,10 @@ class TodayTileService : TileService() {
             "res"
         }
 
-    private fun text(s: String, size: Float, color: Int, bold: Boolean = false) =
+    private fun text(s: String, size: Float, color: Int, bold: Boolean = false, lines: Int = 1) =
         LayoutElementBuilders.Text.Builder()
             .setText(s)
-            .setMaxLines(1)
+            .setMaxLines(lines)
             .setFontStyle(
                 LayoutElementBuilders.FontStyle.Builder()
                     .setSize(sp(size))
@@ -118,13 +120,33 @@ class TodayTileService : TileService() {
             )
             .build()
 
+    /** Whether a name fits one line of the tile beside its countdown, also low on a small round screen. */
+    private fun short(name: String): Boolean {
+        val m = resources.displayMetrics
+        val paint = android.text.TextPaint().apply { textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 13f, m) }
+        return paint.measureText(name) <= SHORT_NAME_DP * m.density
+    }
+
     /** The day icon changes with the day and the digits, so both name its resources version. */
     private fun resVersion(g: Glance) = "day-" + g.day + "|" + persianDayNumber(g.fmt, g.day)
+
+    private fun gap(w: Float = 6f) = LayoutElementBuilders.Spacer.Builder().setWidth(dp(w)).build()
+
+    /** A row in the app's reading direction; the system lays rows out in the watch's. */
+    private fun row(f: Fmt, vararg parts: LayoutElementBuilders.LayoutElement): LayoutElementBuilders.Row {
+        val watchRtl = resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL
+        return LayoutElementBuilders.Row.Builder()
+            .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
+            .apply { (if (f.rtl == watchRtl) parts.toList() else parts.reversed()).forEach { addContent(it) } }
+            .build()
+    }
 
     private fun space(h: Float) = LayoutElementBuilders.Spacer.Builder().setHeight(dp(h)).build()
 
     private fun layout(g: Glance): LayoutElementBuilders.LayoutElement {
         val f = g.fmt
+        // Persian lines are taller and carry their own space; with less padding the tile fits a 192 dp watch.
+        val pad = if (f.rtl) 1f else 5f
         val open = ModifiersBuilders.Clickable.Builder()
             .setId("open")
             .setOnClick(
@@ -141,51 +163,55 @@ class TodayTileService : TileService() {
         val col = LayoutElementBuilders.Column.Builder()
             .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
             .addContent(
-                LayoutElementBuilders.Row.Builder()
-                    .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
-                    .addContent(
-                        LayoutElementBuilders.Image.Builder()
-                            .setResourceId(ICON_ID)
-                            .setWidth(dp(20f)).setHeight(dp(20f))
-                            .build(),
-                    )
-                    .addContent(LayoutElementBuilders.Spacer.Builder().setWidth(dp(4f)).build())
-                    .addContent(text(f.t.appName, 12f, ACCENT))
-                    .build(),
+                row(
+                    f,
+                    LayoutElementBuilders.Image.Builder()
+                        .setResourceId(ICON_ID)
+                        .setWidth(dp(20f)).setHeight(dp(20f))
+                        .build(),
+                    gap(4f),
+                    text(f.t.appName, 12f, ACCENT),
+                ),
             )
             .addContent(space(2f))
             .addContent(text(f.wday(g.day) + " " + f.dm(g.day, CalendarKind.PERSIAN), 18f, 0xFFFFFFFF.toInt(), bold = true))
             .addContent(text(f.num(g.ymd.year), 14f, 0xFFC4C6D0.toInt()))
-            .addContent(space(8f))
-        val chips = g.items.take(2)
+            .addContent(space(if (f.rtl) 1f else 8f))
+        // Two short names, or one long name on its own lines with the countdown under it.
+        val chips = g.items.take(2).let { l -> if (l.any { !short(g.title(it)) }) l.take(1) else l }
         if (chips.isEmpty()) col.addContent(text(f.t.nothingComingUp, 13f, 0xFFC4C6D0.toInt()))
         chips.forEach { i ->
-            val row = LayoutElementBuilders.Row.Builder()
-                .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
-                .addContent(
-                    LayoutElementBuilders.Box.Builder()
-                        .setWidth(dp(6f)).setHeight(dp(6f))
-                        .setModifiers(
-                            ModifiersBuilders.Modifiers.Builder()
-                                .setBackground(
-                                    ModifiersBuilders.Background.Builder()
-                                        .setColor(argb(itemColor(i.kind).toInt()))
-                                        .setCorner(ModifiersBuilders.Corner.Builder().setRadius(dp(3f)).build())
-                                        .build(),
-                                )
+            val name = g.title(i)
+            val left = text(f.countdownShort(g.day, i.date), 13f, 0xFFC4C6D0.toInt())
+            val dot = LayoutElementBuilders.Box.Builder()
+                .setWidth(dp(6f)).setHeight(dp(6f))
+                .setModifiers(
+                    ModifiersBuilders.Modifiers.Builder()
+                        .setBackground(
+                            ModifiersBuilders.Background.Builder()
+                                .setColor(argb(itemColor(i.kind).toInt()))
+                                .setCorner(ModifiersBuilders.Corner.Builder().setRadius(dp(3f)).build())
                                 .build(),
                         )
                         .build(),
                 )
-                .addContent(LayoutElementBuilders.Spacer.Builder().setWidth(dp(6f)).build())
-                .addContent(text(g.title(i).take(18), 13f, 0xFFFFFFFF.toInt()))
-                .addContent(LayoutElementBuilders.Spacer.Builder().setWidth(dp(6f)).build())
-                .addContent(text(f.countdownShort(g.day, i.date), 13f, 0xFFC4C6D0.toInt()))
+                .build()
+            val row = if (short(name)) {
+                row(f, dot, gap(), text(name, 13f, 0xFFFFFFFF.toInt()), gap(), left)
+            } else {
+                row(
+                    f, dot, gap(),
+                    LayoutElementBuilders.Column.Builder().setWidth(dp(LONG_NAME_DP))
+                        .addContent(text(name, 13f, 0xFFFFFFFF.toInt(), lines = 3))
+                        .addContent(left)
+                        .build(),
+                )
+            }
             col.addContent(
                 LayoutElementBuilders.Box.Builder()
                     .setModifiers(
                         ModifiersBuilders.Modifiers.Builder()
-                            .setPadding(ModifiersBuilders.Padding.Builder().setStart(dp(10f)).setEnd(dp(10f)).setTop(dp(5f)).setBottom(dp(5f)).build())
+                            .setPadding(ModifiersBuilders.Padding.Builder().setStart(dp(10f)).setEnd(dp(10f)).setTop(dp(pad)).setBottom(dp(pad)).build())
                             .setBackground(
                                 ModifiersBuilders.Background.Builder()
                                     .setColor(argb(0xFF2B2D35.toInt()))
@@ -194,7 +220,7 @@ class TodayTileService : TileService() {
                             )
                             .build(),
                     )
-                    .addContent(row.build())
+                    .addContent(row)
                     .build(),
             )
             col.addContent(space(4f))
@@ -205,7 +231,7 @@ class TodayTileService : TileService() {
                 .setModifiers(
                     ModifiersBuilders.Modifiers.Builder()
                         .setClickable(open)
-                        .setPadding(ModifiersBuilders.Padding.Builder().setStart(dp(18f)).setEnd(dp(18f)).setTop(dp(6f)).setBottom(dp(6f)).build())
+                        .setPadding(ModifiersBuilders.Padding.Builder().setStart(dp(18f)).setEnd(dp(18f)).setTop(dp(pad + 1f)).setBottom(dp(pad + 1f)).build())
                         .setBackground(
                             ModifiersBuilders.Background.Builder()
                                 .setColor(argb(0xFFB0C6FF.toInt()))
