@@ -397,6 +397,7 @@ PlasmaExtras.Representation {
                     implicitHeight: row.implicitHeight
                     // Only whole rows: one that does not fit yet appears once scrolled into view.
                     opacity: y - list.contentY > -2 && y + height - list.contentY < list.height + 2 ? 1 : 0
+                    enabled: opacity > 0
                     PC3.ItemDelegate {
                         id: row
                         readonly property var modelData: slot.modelData

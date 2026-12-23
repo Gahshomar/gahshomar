@@ -196,7 +196,9 @@ Item {
             then(() => exportDialog.close())
             then(() => root.settings(), 900)
             grab(lang + "-settings-general", () => settingsDialog.configViewItem ? settingsDialog.configViewItem.contentItem.children[0] : null)
-            then(() => settingsDialog.configViewItem.close(), 300)
+            then(() => { scope = settingsDialog.configViewItem.contentItem; find("prefWeek").popup.open() }, 300)
+            grab(lang + "-settings-week", () => find("prefWeek").popup.contentItem.parent)
+            then(() => { find("prefWeek").popup.close(); scope = null; settingsDialog.configViewItem.close() }, 300)
             then(() => settingsDialog.openDialog("events"), 900)
             grab(lang + "-settings-events", () => settingsDialog.configViewItem ? settingsDialog.configViewItem.contentItem.children[0] : null)
             then(() => settingsDialog.configViewItem.close(), 300)
@@ -382,12 +384,30 @@ Item {
                 const fa = lang === "fa"
                 root.act("saveEvent", { id: "", title: fa ? "سالگرد ازدواج مادربزرگ و پدربزرگ، ناهار با همهٔ خانواده در باغ دایی بهرام" : "Grandmother and Grandfather’s wedding anniversary, lunch with the whole family", cal: "persian", m: 11, d: 10, y: "1340", alarm: 1, note: "" })
             }, 300)
-            for (const [w, h] of [[360, 740], [600, 960], [1024, 768], [1280, 800]]) {
+            for (const [w, h] of [[360, 740], [360, 1180], [600, 960], [1024, 768], [1280, 800]]) {
                 resize(w, h)
-                then(() => { pinsScrolled = scrollToPins() }, 50)
+                // the whole name in Coming up, then in the pinned table
+                if (w < 900) {
+                    then(() => { if (scrollToPins()) pinsFlick.contentY = Math.max(0, find("c-events").mapToItem(pinsFlick.contentItem, 0, 0).y) }, 50)
+                    then(() => check(lang + " " + w + "x" + h + " long name coming up"), 300)
+                    then(() => grabNow("sweep-" + lang + "-" + w + "x" + h + "-long-name-coming-up"), 50)
+                    then(() => scrollBack(), 50)
+                }
+                then(() => {
+                    pinsScrolled = scrollToPins()
+                    if (pinsScrolled) pinsFlick.contentY = pinsFlick.contentHeight - pinsFlick.height
+                    else find("pinList").positionViewAtEnd()
+                }, 50)
                 then(() => { check(lang + " " + w + "x" + h + " long name"); if (!find("pin-2027-01-30")) fail("no pinned row for the long name") }, 300)
                 then(() => grabNow("sweep-" + lang + "-" + w + "x" + h + "-long-name"), 50)
                 then(() => scrollBack(), 50)
+            }
+            for (const [w, h] of [[360, 740], [360, 1180], [1280, 800]]) {
+                resize(w, h)
+                then(() => root.exportIcs(), 600)
+                then(() => { check(lang + " " + w + "x" + h + " long name export", exportDialog.background.parent) }, 50)
+                grab("sweep-" + lang + "-" + w + "x" + h + "-long-name-export")
+                then(() => exportDialog.close(), 300)
             }
             then(() => { for (const e of JSON.parse(Backend.export_info()).events) if (e.title.length > 60) root.act("deleteEvent", e.id) }, 300)
             // the dialogs, at a phone and a desktop size
@@ -680,9 +700,10 @@ Item {
     }
     function appletShows(lang) {
         const fa = lang === "fa"
-        waitFor(() => harness.svc.lang === lang && harness.view.coming.length > 2 && harness.svc.todayLabel === (fa ? "۲۸" : "28")
+        waitFor(() => harness.svc.lang === lang && harness.view.coming.length > 2 && harness.view.coming.some(e => e.title === (fa ? "تولد سارا" : "Sara’s birthday")) && !harness.view.coming.some(e => e.sample) && harness.svc.todayLabel === (fa ? "۲۸" : "28")
                 && harness.view.grid && harness.view.grid.monthName === (fa ? "آذر" : "Azar"),
                 lang + ": the applet shows today, the month and what is coming up")
+        then(() => {}, 700) // painted, before a film or a picture begins
     }
     // `filmed`: at human speed for the video, in one language (filmLang) and without the width checks.
     function plasmoid(filmed, filmLang, handover) {

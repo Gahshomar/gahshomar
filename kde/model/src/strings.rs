@@ -83,7 +83,7 @@ const TABLE: &[(&str, &str, &str)] = &[
     ("xYears", "Years ahead", "چند سال آینده"),
     ("xAl", "Include reminders", "با یادآوری‌ها"),
     ("xNone", "Pick at least one event.", "دست‌کم یک رویداد برگزینید."),
-    ("xSave", "Save .ics File…", "ذخیرهٔ فایل ‎.ics…"),
+    ("xSave", "Save .ics File…", "ذخیرهٔ فایل ICS…"),
     ("xClose", "Close", "بستن"),
     ("xFail", "Could not save the file.", "فایل ذخیره نشد."),
     ("xStep1", "<b>Google Calendar:</b> Settings, Import & export, Import.", "<b>تقویم گوگل:</b> تنظیمات، درون‌بُرد و برون‌بُرد، درون‌بُرد."),
