@@ -113,7 +113,8 @@ struct MonthPickerGrid: View {
                             if n == selected {
                                 Button { pick(n) } label: { label }.buttonStyle(.borderedProminent)
                             } else {
-                                Button { pick(n) } label: { label }.buttonStyle(.borderless).tint(.primary)
+                                // As tall as the filled button, so the rows are evenly spaced.
+                                Button { pick(n) } label: { label.frame(minHeight: 28) }.buttonStyle(.borderless).tint(.primary)
                             }
                         }
                         .controlSize(.large)

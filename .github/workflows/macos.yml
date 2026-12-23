@@ -86,6 +86,7 @@ jobs:
         env:
           TEST_RUNNER_SYSTEM_DARK: "1"
         run: |
+          set -o pipefail
           osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to true' \
             || { defaults write -g AppleInterfaceStyle Dark; killall Dock SystemUIServer ControlCenter; } || true
           sleep 3

@@ -1,7 +1,6 @@
 # Builds the Mac app (with its widgets, for Apple silicon and Intel) for the App Store and uploads it
 # to App Store Connect, where it goes to TestFlight and no further: nothing here submits to the App
-# Store. It runs when a new version is merged in ios/mac-testflight-version.txt, or on a tag like
-# mac-v6.0.0.
+# Store. It runs only when a new version is merged in ios/mac-testflight-version.txt.
 #
 # The Mac app shares the iPhone app's App Store Connect record, bundle IDs, App Group and the four
 # repository secrets described in ios-release.yml. Until the secrets exist it only builds and
@@ -13,7 +12,6 @@ on:
   push:
     branches: [master]
     paths: ['ios/mac-testflight-version.txt']
-    tags: ['mac-v*']
 
 permissions:
   contents: read
