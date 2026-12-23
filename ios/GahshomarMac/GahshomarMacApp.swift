@@ -26,8 +26,8 @@ struct GahshomarMacApp: App {
     static func prepare() {
         let args = LaunchOptions()
         // A test's reset happens in init; here it only means "no saved language".
-        let saved = args.reset ? nil : savedLanguage(DefaultsStore(Shared.defaults))
-        rightToLeftAtLaunch = (saved ?? AppLang.detect(Locale.preferredLanguages).lang) == .fa
+        let saved = args.reset ? nil : Shared.defaults.string(forKey: AppModel.Keys.prefs)
+        rightToLeftAtLaunch = Prefs.read(saved, defaults: .defaults(for: Locale.preferredLanguages)).lang.isRTL
         setWritingDirection(rightToLeft: rightToLeftAtLaunch)
     }
 
@@ -58,13 +58,6 @@ struct GahshomarMacApp: App {
         _model = State(initialValue: m)
         try? Tips.configure([.displayFrequency(.immediate)])
         AppDelegate.model = m
-    }
-
-    /// The language chosen in Settings, if any (read before the model exists).
-    private static func savedLanguage(_ store: AppStore) -> AppLang? {
-        guard let s = store.string(forKey: AppModel.Keys.prefs), let d = s.data(using: .utf8),
-              let p = try? JSONDecoder().decode(Prefs.self, from: d) else { return nil }
-        return p.lang
     }
 
     var body: some Scene {

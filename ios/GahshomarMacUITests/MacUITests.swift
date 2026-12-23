@@ -202,6 +202,22 @@ final class MacUITests: XCTestCase {
         settle()
     }
 
+    /// Gahshomar > About Gahshomar opens the standard About window, with the app's full name.
+    func testAbout() {
+        for lang in AppLang.allCases {
+            let t = launch(lang)
+            app.menuBars.menuBarItems.element(boundBy: 1).click() // the app's menu, after the Apple menu
+            let about = app.menuItems.matching(NSPredicate(format: "title CONTAINS %@", lang == .fa ? "دربارهٔ" : "About")).firstMatch
+            XCTAssertTrue(about.waitForExistence(timeout: 3), "no About in the app's menu")
+            about.click()
+            let name = app.staticTexts.matching(NSPredicate(format: "value == %@ OR label == %@", t.fullName, t.fullName)).firstMatch
+            XCTAssertTrue(name.waitForExistence(timeout: 5), "the About window does not show the full name")
+            settle()
+            snap("about-\(lang.rawValue)", screen: true)
+            app.terminate()
+        }
+    }
+
     /// The menu bar item and its panel show only the Persian date; the panel browses on its own.
     func testMenuBar() {
         for lang in AppLang.allCases {
@@ -282,17 +298,17 @@ final class MacUITests: XCTestCase {
         launch(.en)
         click("day-2026-12-24")
         click("newEventSide")
-        el("eventTitle").typeText("Nima’s birthday")
+        el("eventTitle").typeText("Violin exam")
         el("eventYear").click()
         el("eventYear").typeText("1380")
         XCTAssertTrue(text("eventPreview").contains("December 24, 2026"), text("eventPreview"))
         click("save")
         XCTAssertTrue(el("eventTitle").waitForNonExistence(timeout: 3))
-        let row = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Nima’s birthday")).firstMatch
+        let row = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Violin exam")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 3), "the new event is in the day's list")
         row.click()
         XCTAssertTrue(el("eventTitle").waitForExistence(timeout: 3))
-        XCTAssertEqual(el("eventTitle").value as? String, "Nima’s birthday")
+        XCTAssertEqual(el("eventTitle").value as? String, "Violin exam")
         click("deleteEvent")
         XCTAssertTrue(row.waitForNonExistence(timeout: 3))
     }
@@ -324,5 +340,154 @@ final class MacUITests: XCTestCase {
         click("day-2026-12-21")
         XCTAssertFalse(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "یلدا")).firstMatch.exists,
                        "occasions hidden")
+    }
+
+    /// Dragging a pinned row changes the order.
+    func testReorderPins() {
+        launch(.en)
+        let first = el("pin-2026-12-18"), second = el("pin-2027-03-21")
+        XCTAssertLessThan(first.frame.midY, second.frame.midY)
+        XCTContext.runActivity(named: "Drag the first pinned date below the second") { _ in
+            let from = first.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
+            let to = second.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.95))
+            from.click(forDuration: 0.6, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.6)
+        }
+        settle()
+        XCTAssertGreaterThan(el("pin-2026-12-18").frame.midY, el("pin-2027-03-21").frame.midY, "the pinned date did not move")
+        snap("pins-reordered")
+    }
+
+    // MARK: closing and reopening
+
+    /// Quits the app and opens it again on the data it saved, as after an update. The system
+    /// language stays English, so a language the app did not save would be lost too.
+    func reopen(size: String) {
+        app.terminate()
+        app.launchArguments = ["-GahshomarToday", "2026-12-18", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-GahshomarAppearance", "light", "-GahshomarWindow", size,
+                               "-NSQuitAlwaysKeepsWindows", "NO", "-ApplePersistenceIgnoreState", "YES"]
+        XCTContext.runActivity(named: "Open the app: again, on what it saved") { _ in app.launch() }
+        app.activate()
+        XCTAssertTrue(el("grid").waitForExistence(timeout: 20), "the window did not open again")
+        settle()
+    }
+
+    /// Opens Settings, runs `change` and closes Settings again.
+    func inSettings(_ change: () -> Void) {
+        app.typeKey(",", modifierFlags: .command)
+        XCTAssertTrue(el("language").waitForExistence(timeout: 5))
+        change()
+        settle()
+        app.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(el("language").waitForNonExistence(timeout: 5))
+    }
+
+    func choose(_ option: String, in picker: String) {
+        click(picker)
+        let item = app.menuItems[option].firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 3), "no option \(option)")
+        item.click()
+    }
+
+    /// Drags the divider at `x` by `dx` points.
+    func dragDivider(at x: CGFloat, by dx: CGFloat, _ what: String) {
+        let w = window, f = w.frame
+        XCTContext.runActivity(named: "Drag the divider: \(what)") { _ in
+            let from = w.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x - f.minX, dy: f.height / 2))
+            from.click(forDuration: 0.3, thenDragTo: from.withOffset(CGVector(dx: dx, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        settle()
+    }
+
+    /// The pinned dates from top to bottom, of the ones this test pins.
+    func pinOrder() -> [String] {
+        ["2026-12-18", "2026-12-21", "2027-03-21"].map { ($0, el("pin-\($0)")) }.filter { $0.1.exists }
+            .sorted { $0.1.frame.midY < $1.1.frame.midY }.map(\.0)
+    }
+
+    /// Pinned dates (order, removals, an emptied table), events (added, changed, deleted), every
+    /// setting, the calendar and the panes' widths are the same after the app was closed
+    /// (qa/decisions.yml: pinned-dates-kept, events-and-settings-kept).
+    func testKeptAfterReopening() {
+        let size = "1560x680" // three panes, so both dividers are there
+        let t = launch(.en, demo: false, size: size)
+        func row(_ title: String) -> XCUIElement {
+            app.buttons.containing(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        }
+
+        // Every setting away from its English default (the language comes last).
+        app.radioButtons[t.persian].firstMatch.click()
+        inSettings {
+            choose("Saturday", in: "weekStart")
+            choose(t.namesAfghan, in: "monthNames")
+            click("occasions")
+        }
+
+        // An event of one's own.
+        click("day-2026-12-21")
+        click("newEventSide")
+        XCTAssertTrue(el("eventTitle").waitForExistence(timeout: 3))
+        el("eventTitle").typeText("Violin")
+        click("save")
+        XCTAssertTrue(row("Violin").waitForExistence(timeout: 3))
+
+        // Today and Nowruz are pinned; pin a third, then today again, so it comes last.
+        click("pinButton")
+        click("day-2026-12-18")
+        click("pinButton")
+        XCTAssertTrue(el("pin-2026-12-18").waitForNonExistence(timeout: 3))
+        click("pinButton")
+        settle()
+        XCTAssertEqual(pinOrder(), ["2027-03-21", "2026-12-21", "2026-12-18"])
+
+        // Both panes wider.
+        let day = el("dayColumn").frame.minX, calendar = el("calendarPane").frame.maxX
+        dragDivider(at: day, by: -60, "a wider day column")
+        dragDivider(at: calendar, by: 40, "a wider month")
+        let dayWide = el("dayColumn").frame.minX, calendarWide = el("calendarPane").frame.maxX
+        XCTAssertLessThan(dayWide, day - 30, "the day column did not get wider")
+        XCTAssertGreaterThan(calendarWide, calendar + 20, "the month did not get wider")
+        snap("kept-before")
+
+        reopen(size: size)
+        snap("kept-after-reopening")
+        XCTAssertEqual(text("selectedDay"), "27 Qaws 1405", "the calendar or the month names are lost")
+        XCTAssertLessThan(el("day-2026-12-19").frame.minX, el("day-2026-12-18").frame.minX, "the week does not start on Saturday")
+        XCTAssertEqual(el("dayColumn").frame.minX, dayWide, accuracy: 2)
+        XCTAssertEqual(el("calendarPane").frame.maxX, calendarWide, accuracy: 2)
+        XCTAssertEqual(pinOrder(), ["2027-03-21", "2026-12-21", "2026-12-18"], "the pinned dates or their order are lost")
+        click("day-2026-12-21")
+        XCTAssertTrue(row("Violin").waitForExistence(timeout: 3), "the event is gone")
+        XCTAssertFalse(row("Yalda").exists, "cultural occasions are on again")
+
+        // Change the event, and remove a pinned date.
+        row("Violin").click()
+        XCTAssertTrue(el("eventTitle").waitForExistence(timeout: 3))
+        el("eventTitle").click()
+        app.typeKey("a", modifierFlags: .command)
+        el("eventTitle").typeText("Violin exam")
+        click("save")
+        XCTAssertTrue(row("Violin exam").waitForExistence(timeout: 3))
+        click("pinButton")
+        XCTAssertTrue(el("pin-2026-12-21").waitForNonExistence(timeout: 3))
+
+        reopen(size: size)
+        XCTAssertEqual(pinOrder(), ["2027-03-21", "2026-12-18"], "the removed date is back")
+        click("clearAll")
+        XCTAssertTrue(el("noPins").waitForExistence(timeout: 3))
+        click("day-2026-12-21")
+        XCTAssertTrue(row("Violin exam").waitForExistence(timeout: 3), "the changed title is lost")
+        row("Violin exam").click()
+        click("deleteEvent")
+        XCTAssertTrue(row("Violin exam").waitForNonExistence(timeout: 3))
+        inSettings { choose("فارسی", in: "language") }
+
+        reopen(size: size)
+        XCTAssertEqual(text("selectedDay"), "۲۷ قوس ۱۴۰۵", "the language is lost")
+        XCTAssertTrue(el("noPins").exists, "the emptied table is not empty")
+        click("day-2026-12-21")
+        XCTAssertFalse(row("Violin").exists, "the deleted event is back")
+        XCTAssertFalse(row("یلدا").exists, "cultural occasions are on again")
+        snap("kept-after-reopening-fa")
     }
 }

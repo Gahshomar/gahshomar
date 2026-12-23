@@ -16,6 +16,7 @@ import sys
 import time
 
 TESTS = {
+    'testAbout': 'The About window',
     'testAddEditDeleteEvent': 'Yearly event: add, edit, delete',
     'testCalendarSwitchAndMonths': 'Calendar switch and 3x4 months',
     'testExportSummary': 'Add to My Calendar',
@@ -26,6 +27,8 @@ TESTS = {
     'testSelectingADayConverts': 'A day in both calendars',
     'testSettings': 'Settings',
     'testWidgets': 'Desktop widgets',
+    'testKeptAfterReopening': 'Everything is kept after quitting',
+    'testReorderPins': 'Pinned dates: change the order',
     'testLayouts': 'Window widths, 800 pt to 1920 pt',
     'testSystemDark': 'Menu bar and Dock, the whole Mac dark',
 }
@@ -39,7 +42,7 @@ NAMES = {
     'deleteEvent': 'Delete', 'export': 'Add to My Calendar', 'close': 'Close', 'clearAll': 'Clear All',
     'pinButton': 'Pin', 'monthButton': 'month', 'yearButton': 'year', 'today': 'Today',
     'previousMonth': 'previous month', 'nextMonth': 'next month', 'calendarSwitch': 'calendar switch',
-    'otherDate': 'the date in the other calendar', 'language': 'Language', 'monthNames': 'month names',
+    'otherDate': 'the date in the other calendar', 'language': 'Language', 'monthNames': 'month names', 'weekStart': 'week starts on',
     'occasions': 'cultural occasions', 'panelNext': 'next month', 'panelPrevious': 'previous month',
     'panelToday': 'Today', 'panelOpen': 'Open Gahshomar', 'panelMonth': 'month', 'panelYear': 'year',
 }
@@ -76,6 +79,9 @@ def describe(action):
     m = re.match(r'Open the app: (.*)', action)
     if m:
         return 'Open the app: ' + m.group(1)
+    m = re.match(r'(Drag .*)', action)
+    if m:
+        return m.group(1)
     if action.startswith('Terminate '):
         return 'Quit the app'
     for label, word in (('Next', 'Next'), ('بعدی', 'Next'), ('Done', 'Done'), ('تمام', 'Done')):

@@ -119,6 +119,6 @@ extension UTType {
 
 extension MacWords {
     static func saveIcs(_ t: Strings) -> String {
-        t.app == AppLang.fa.strings.app ? "ذخیرهٔ فایل \u{2066}.ics\u{2069}" : "Save .ics File…"
+        t.app == AppLang.fa.strings.app ? "ذخیرهٔ فایل ICS…" : "Save .ics File…"
     }
 }
