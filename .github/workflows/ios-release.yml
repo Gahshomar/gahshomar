@@ -38,8 +38,10 @@ env:
 
 jobs:
   release:
-    runs-on: macos-15
-    timeout-minutes: 60
+    # An Intel Mac: GitHub is short of Apple silicon ones and dropped this job before it started
+    # (December 2026). Nothing here runs a simulator, which is what would need Apple silicon.
+    runs-on: macos-15-intel
+    timeout-minutes: 90
     steps:
       - name: Check the App Store Connect secrets
         id: ready
@@ -63,10 +65,10 @@ jobs:
         run: rustup toolchain install nightly --profile minimal --component rust-src
       - name: Build the core (iPhone, and Apple Watch arm64 + arm64_32)
         run: WATCH_ARM64_32=1 ios/scripts/build-core.sh release
+      - name: XcodeGen
+        run: ios/scripts/install-xcodegen.sh
       - name: Generate the Xcode project
-        run: |
-          brew install xcodegen
-          cd ios && xcodegen generate
+        run: cd ios && xcodegen generate
       - name: Archive
         run: |
           xcodebuild -version
