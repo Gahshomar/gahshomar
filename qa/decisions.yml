@@ -197,7 +197,7 @@ rules:
       desktop, portrait and landscape, Persian and English, and with large text. Names and dates
       are never shortened with "…" to fit: they wrap between words.
     exceptions: >-
-      On round watch screens a list row may pass under the round edge while it scrolls; at rest (first screen of each view, nothing scrolled) nothing may be cut.
+      On round watch screens a list row may pass under the round edge while it scrolls; at rest (first screen of each view, nothing scrolled) nothing may be cut. In the web app's month grid on wide screens, a long title in a day box is one line ending in "…", like iPad (decided 2026-12-20).
     applies: [all]
     review: In the width sweep pictures, is any control crushed, overlapping, clipped or cut off, especially at tablet-portrait widths?
 
