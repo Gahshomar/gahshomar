@@ -1,3 +1,4 @@
+import AppKit
 import GahshomarKit
 import SwiftUI
 
@@ -11,6 +12,13 @@ struct AppCommands: Commands {
 
     var body: some Commands {
         let t = model.t
+        // The standard About window, with the full name; the menu and the Dock keep the short one.
+        CommandGroup(replacing: .appInfo) {
+            Button(model.prefs.lang == .fa ? "دربارهٔ \(t.app)" : "About \(t.app)") {
+                NSApp.activate()
+                NSApp.orderFrontStandardAboutPanel(options: [.applicationName: t.fullName])
+            }
+        }
         CommandGroup(replacing: .newItem) {
             Button(t.newEvent + "…") {
                 openWindow(id: "main")

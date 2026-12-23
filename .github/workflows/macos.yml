@@ -3,7 +3,8 @@
 # English, light and dark, which also take the screenshots for the visual review (`mac-screenshots-*`)
 # while the screen is recorded (`mac-videos-*`). Two jobs side by side: `ui` (behaviour, every screen,
 # menu bar panel, widgets) and `layout` (window widths from the minimum to a large display, failing on
-# overlapping or clipped controls). Signed to run locally only: nothing is notarised or uploaded.
+# overlapping or clipped controls). Signed to run locally only: mac-release.yml makes the TestFlight build.
+# `ui` runs on macOS 26, whose controls look different, and `layout` on macOS 15.
 name: Mac app
 
 on:
@@ -21,18 +22,22 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  # The Xcode the TestFlight build uses (mac-release.yml), on both systems.
+  DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
   CARGO_PROFILE_RELEASE_LTO: "false"
   CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
 
 jobs:
   mac:
     name: ${{ matrix.suite }}
-    runs-on: macos-15
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        suite: [ui, layout]
+        include:
+          - { suite: ui, os: macos-26 }
+          - { suite: layout, os: macos-15 }
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -78,6 +83,21 @@ jobs:
           xcodebuild test-without-building -project ios/GahshomarMac.xcodeproj -scheme GahshomarMac \
             -destination "platform=macOS" -derivedDataPath ios/DerivedData -resultBundlePath ios/MacResults.xcresult \
             2>&1 | ios/scripts/mac-captions.py stamp ios/videos/raw/mac-ui-tests.log
+      - name: Menu bar and Dock with the whole Mac in dark mode
+        if: matrix.suite == 'ui'
+        env:
+          TEST_RUNNER_SYSTEM_DARK: "1"
+        run: |
+          set -o pipefail
+          osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to true' \
+            || { defaults write -g AppleInterfaceStyle Dark; killall Dock SystemUIServer ControlCenter; } || true
+          sleep 3
+          ios/scripts/record-mac.sh start ios/videos/raw/mac-system-dark.mp4
+          trap 'ios/scripts/record-mac.sh stop; osascript -e "tell application \"System Events\" to tell appearance preferences to set dark mode to false" || true' EXIT
+          xcodebuild test-without-building -project ios/GahshomarMac.xcodeproj -scheme GahshomarMac \
+            -destination "platform=macOS" -derivedDataPath ios/DerivedData \
+            -only-testing:GahshomarMacUITests/MacUITests/testSystemDark -resultBundlePath ios/MacDark.xcresult \
+            2>&1 | ios/scripts/mac-captions.py stamp ios/videos/raw/mac-system-dark.log
       - name: Layout sweep (window widths, both pane layouts)
         if: matrix.suite == 'layout'
         env:
@@ -100,10 +120,16 @@ jobs:
           for raw in ios/videos/raw/*.mp4; do
             [ -f "$raw" ] || continue
             name=$(basename "$raw" .mp4)
-            from=$(ios/scripts/mac-captions.py steps "ios/videos/raw/$name.log" "$raw.start" "ios/videos/raw/$name.json")
+            read -r from length < <(ios/scripts/mac-captions.py steps "ios/videos/raw/$name.log" "$raw.start" "ios/videos/raw/$name.json")
             # macOS dims the whole screen under its "Automation Running" notice while UI tests
-            # run (no setting turns it off); the levels below undo that dimming (white is at 40%).
-            ffmpeg -v error -y -ss "$from" -i "$raw" -vf "colorlevels=rimax=0.40:gimax=0.40:bimax=0.40" \
+            # run (no setting turns it off): find where white ended up (the middle of each
+            # second's brightest value; 16 to 235 in the video) and undo that dimming.
+            white=$(ffmpeg -v error -ss "$from" -t "$length" -i "$raw" -an \
+              -vf "fps=1,signalstats,metadata=print:key=lavfi.signalstats.YMAX:file=-" -f null - \
+              | sed -n 's/.*YMAX=//p' | sort -n \
+              | awk '{v[NR]=$1} END {w=(v[int((NR+1)/2)]-16)/219; printf "%.2f", NR==0||w>1 ? 1 : w<0.3 ? 0.3 : w}')
+            echo "$name: white at $white"
+            ffmpeg -v error -y -ss "$from" -t "$length" -i "$raw" -vf "colorlevels=rimax=$white:gimax=$white:bimax=$white" \
               -c:v libx264 -preset veryfast -crf 23 -pix_fmt yuv420p "ios/videos/raw/$name-cut.mp4"
             "$RUNNER_TEMP/cap/bin/python" qa/caption_video.py "ios/videos/raw/$name-cut.mp4" "ios/videos/raw/$name.json" \
               "ios/videos/$name.mp4" --lang en --font /System/Library/Fonts/Supplemental/Arial.ttf
@@ -113,6 +139,7 @@ jobs:
         if: always()
         run: |
           ios/scripts/xcresult-shots.py ios/MacResults.xcresult ios/screenshots/mac
+          ios/scripts/xcresult-shots.py ios/MacDark.xcresult ios/screenshots/mac
           ios/scripts/xcresult-shots.py ios/MacLayout.xcresult ios/screenshots/mac-layout
       - name: Website pictures
         if: matrix.suite == 'ui' && github.ref == 'refs/heads/master'
