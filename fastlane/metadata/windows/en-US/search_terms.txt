@@ -2,6 +2,6 @@ Persian calendar
 Shamsi
 Jalali
 Iranian calendar
-Solar Hijri
+Farsi calendar
 Nowruz
 date converter
