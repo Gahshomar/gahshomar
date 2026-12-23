@@ -82,7 +82,8 @@ jobs:
           trap 'ios/scripts/record.sh stop' EXIT
           xcodebuild test-without-building -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
             -destination "platform=iOS Simulator,id=$PAD" -derivedDataPath ios/DerivedData \
-            -only-testing:GahshomarUITests/GahshomarUITests/testTablet -resultBundlePath ios/TabletResults.xcresult
+            -only-testing:GahshomarUITests/GahshomarUITests/testTablet \
+            -only-testing:GahshomarUITests/GahshomarUITests/testTabletKeptAfterReopening -resultBundlePath ios/TabletResults.xcresult
       - name: Layout checks (small iPhone, 11-inch iPad, Split View widths, large text)
         if: matrix.suite == 'layout'
         env:

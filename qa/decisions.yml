@@ -172,6 +172,16 @@ rules:
     applies: [all]
     review: Does a test close the app, open it again and find the same pinned dates in the same order?
 
+  - id: events-and-settings-kept
+    since: 2026-12-23
+    rule: >-
+      Everything else the user enters or chooses is kept when the app is closed, killed or
+      updated: events (added, changed and deleted), every setting, the calendar shown and the
+      pane widths. Saved events or pinned dates that cannot be read at all are copied before
+      new ones are saved over them.
+    applies: [all]
+    review: Does a test close the app, open it again and find the same events, every changed setting and the same calendar?
+
   - id: big-screen-board
     since: 2026-12-19
     rule: >-
