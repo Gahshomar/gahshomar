@@ -13,12 +13,12 @@ Pin dates and count the days between
 Pin any days you are comparing: a deadline, a trip, Nowruz. Each one shows in both calendars with the days since the one before.
 
 Today's Persian date, without opening anything
-Home screen widgets (today, month, coming up), a Quick Settings tile and a launcher shortcut show today's Persian date. Your phone already shows the Gregorian one, so Gahshomar adds only what is missing. The Google Play version also has a Wear OS app with a tile and complications, and sends your events to the Gahshomar app on Garmin watches.
+Home screen widgets (today, month, coming up), a Quick Settings tile and a launcher shortcut show today's Persian date. Your phone already shows the Gregorian one, so Gahshomar adds only what is missing. The Google Play version also has a Wear OS app with a tile and the Persian date for watch faces, and sends your events to the Gahshomar app on Garmin watches.
 
 Made for your device
 Material You colours, light and dark, phones, tablets and foldables. Persian and English, with Afghan month names as an option.
 
 Private
-No account, no ads, no tracking. Your events never leave your device.
+No account, no ads, no tracking. Your events stay on your device and are never sent to us.
 
 Free and open source (MIT): https://github.com/Gahshomar/gahshomar
