@@ -153,8 +153,7 @@ private fun ComingUpUi(context: Context) {
     // Read inside the composition: an update of a running session recomposes it.
     val d = Data(context)
     GlanceTheme {
-        val h = LocalSize.current.height
-        val rows = (((h.value - 72) / 38).toInt()).coerceIn(1, 6)
+        val size = LocalSize.current
         Row(
             GlanceModifier.fillMaxSize().background(GlanceTheme.colors.widgetBackground).cornerRadius(24.dp).padding(16.dp)
                 .clickable(actionStartActivity(openIntent(context, MainActivity.ACTION_TODAY))),
@@ -172,25 +171,45 @@ private fun ComingUpUi(context: Context) {
                 }
                 Spacer(GlanceModifier.height(6.dp))
                 if (d.up.isEmpty()) Text(d.f.t.nothingComingUp, style = TextStyle(color = dim, fontSize = 13.sp))
-                d.up.take(rows).forEach { it -> ItemChip(d, it, context) }
+                // What the paddings, the date, the dot and the countdown leave for a name.
+                ItemChips(d, d.up.take(6), context, nameWidth = size.width.value - 200, room = size.height.value - 72)
             }
         }
     }
 }
 
+/** As many chips as fit [room] dp, at least one. */
 @Composable
-private fun ItemChip(d: Data, it: Item, context: Context) {
+private fun ItemChips(d: Data, items: List<Item>, context: Context, nameWidth: Float, room: Float) {
+    var left = room
+    for ((n, it) in items.withIndex()) {
+        val chip = if (nameFits(context, d.title(it), nameWidth)) 34 else 52
+        left -= chip + 4
+        if (n > 0 && left < 0) break
+        ItemChip(d, it, context, chip)
+    }
+}
+
+/** Whether a chip's name fits one line of [width] dp; a longer one gets a taller chip and two lines. */
+private fun nameFits(context: Context, name: String, width: Float): Boolean {
+    val m = context.resources.displayMetrics
+    val paint = android.text.TextPaint().apply { textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 13f, m) }
+    return paint.measureText(name) <= width * m.density
+}
+
+@Composable
+private fun ItemChip(d: Data, it: Item, context: Context, height: Int) {
     Row(
         GlanceModifier.fillMaxWidth().padding(bottom = 4.dp),
     ) {
         Row(
-            GlanceModifier.fillMaxWidth().height(34.dp).background(GlanceTheme.colors.secondaryContainer).cornerRadius(12.dp).padding(horizontal = 10.dp)
+            GlanceModifier.fillMaxWidth().height(height.dp).background(GlanceTheme.colors.secondaryContainer).cornerRadius(12.dp).padding(horizontal = 10.dp)
                 .clickable(actionStartActivity(openIntent(context, MainActivity.ACTION_DAY, it.date))),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Dot(it)
             Spacer(GlanceModifier.width(8.dp))
-            Text(d.title(it), GlanceModifier.defaultWeight(), maxLines = 1, style = TextStyle(color = GlanceTheme.colors.onSecondaryContainer, fontSize = 13.sp))
+            Text(d.title(it), GlanceModifier.defaultWeight(), maxLines = if (height > 34) 2 else 1, style = TextStyle(color = GlanceTheme.colors.onSecondaryContainer, fontSize = 13.sp))
             Text(d.f.countdownShort(d.today, it.date), style = TextStyle(color = GlanceTheme.colors.primary, fontSize = 12.sp, fontWeight = FontWeight.Medium))
         }
     }
@@ -243,7 +262,7 @@ private fun MonthContent(context: Context, saved: Preferences) {
             Column(GlanceModifier.defaultWeight().clickable(actionStartActivity(openIntent(context, MainActivity.ACTION_DAY, sel)))) {
                 Text(f.wday(sel) + " " + f.persianLong(sel), maxLines = 1, style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Medium))
                 val first = d.store.book.comingUp(sel, d.prefs.occasions).firstOrNull()
-                if (first != null) Text(d.title(first) + f.sep + f.countdown(sel, first.date, sel == d.today), maxLines = 1, style = TextStyle(color = dim, fontSize = 12.sp))
+                if (first != null) Text(d.title(first) + f.sep + f.countdown(sel, first.date, sel == d.today), maxLines = 2, style = TextStyle(color = dim, fontSize = 12.sp))
             }
             Seg(f.calName(CalendarKind.PERSIAN), cal == CalendarKind.PERSIAN, act(Nav.CAL, CalendarKind.PERSIAN.name))
             Seg(f.calName(CalendarKind.GREGORIAN), cal == CalendarKind.GREGORIAN, act(Nav.CAL, CalendarKind.GREGORIAN.name))
@@ -339,10 +358,13 @@ private fun MonthContent(context: Context, saved: Preferences) {
             }
             }
         }
-        if (listRows > 0) {
+        val up = d.store.book.comingUp(sel, d.prefs.occasions).take(listRows)
+        val nameWidth = LocalSize.current.width.value - 130
+        // With room for one short row only, a name of two lines is left to the header, which has it already.
+        if (listRows > 1 || up.isNotEmpty() && nameFits(context, d.title(up[0]), nameWidth)) {
             Spacer(GlanceModifier.height(4.dp))
             Text(f.t.widgetComingUp, style = TextStyle(color = GlanceTheme.colors.primary, fontSize = 13.sp, fontWeight = FontWeight.Medium))
-            d.store.book.comingUp(sel, d.prefs.occasions).take(listRows).forEach { ItemChip(d, it, context) }
+            ItemChips(d, up, context, nameWidth, room = listRows * 38f)
         }
     }
 }

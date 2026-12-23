@@ -78,6 +78,32 @@ class WidgetScreenshots {
     }
 }
 
+/** Long event names wrap in the widgets instead of ending in "…", on a phone in either language. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = PHONE)
+class WidgetLongNames {
+    private fun shot(name: String, lang: Lang, w: GlanceAppWidget, size: DpSize) {
+        val title = if (lang == Lang.FA) "سالگرد ازدواج عمو بهرام و خاله مهتاب در شیراز" else "Wedding anniversary of Bahram and Mahtab in Shiraz"
+        val events = """[{"id":"x1","title":"$title","cal":"persian","m":9,"d":28,"y":1371,"alarm":1,"note":""}]"""
+        renderWidget("build/screenshots/$name.png", lang, w, size, events)
+        val cut = views.filterIsInstance<android.widget.TextView>().filter { t -> t.layout != null && (0 until t.layout.lineCount).any { t.layout.getEllipsisCount(it) > 0 } || t.layout != null && t.layout.height > t.height || t.isShown && android.graphics.Rect().let { r -> !t.getLocalVisibleRect(r) || r.height() < t.height } }
+        org.junit.Assert.assertTrue("Cut: " + cut.map { it.text }, cut.isEmpty())
+    }
+
+    @Test fun comingUpEn() = shot("widget-long-coming-en", Lang.EN, ComingUpWidget(), DpSize(360.dp, 170.dp))
+    @Test @Config(qualifiers = "+fa-rIR-ldrtl") fun comingUpFa() = shot("widget-long-coming-fa", Lang.FA, ComingUpWidget(), DpSize(360.dp, 170.dp))
+    @Test fun monthShortEn() = shot("widget-long-month-short-en", Lang.EN, MonthWidget(), DpSize(360.dp, 380.dp))
+    @Test fun monthEn() = shot("widget-long-month-en", Lang.EN, MonthWidget(), DpSize(360.dp, 500.dp))
+    @Test @Config(qualifiers = "+fa-rIR-ldrtl") fun monthFa() = shot("widget-long-month-fa", Lang.FA, MonthWidget(), DpSize(360.dp, 500.dp))
+}
+
+/** Every view of the last rendered widget. */
+private var views: List<android.view.View> = emptyList()
+
+private fun all(v: android.view.View): List<android.view.View> =
+    listOf(v) + if (v is android.view.ViewGroup) (0 until v.childCount).flatMap { all(v.getChildAt(it)) } else emptyList()
+
 private fun texts(v: android.view.View): List<String> =
     if (v is android.view.ViewGroup) (0 until v.childCount).flatMap { texts(v.getChildAt(it)) }
     else listOfNotNull((v as? android.widget.TextView)?.text?.toString())
@@ -99,5 +125,6 @@ fun renderWidget(path: String, lang: Lang, w: GlanceAppWidget, size: DpSize, eve
     frame.addView(v, FrameLayout.LayoutParams((size.width.value * d).toInt(), (size.height.value * d).toInt()))
     activity.setContentView(frame, FrameLayout.LayoutParams((size.width.value * d).toInt() + 2 * pad, (size.height.value * d).toInt() + 2 * pad))
     frame.captureRoboImage(path)
+    views = all(frame)
     return texts(frame)
 }
