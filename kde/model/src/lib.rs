@@ -359,6 +359,7 @@ impl App {
             "lang": if f.lang == Lang::Fa { "fa" } else { "en" },
             "rtl": f.lang == Lang::Fa,
             "t": tr,
+            "version": fill(&f.t("version"), &[&format::localize_digits(env!("CARGO_PKG_VERSION"), f.lang)]),
             "cal": cal_key(cal),
             "calNames": {"persian": f.cal_name(CalendarKind::Persian), "gregorian": f.cal_name(CalendarKind::Gregorian)},
             "month": {

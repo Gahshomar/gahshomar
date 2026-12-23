@@ -10,6 +10,9 @@ home=$(mktemp -d)
 export HOME=$home XDG_CONFIG_HOME=$home/.config XDG_DATA_HOME=$home/.local/share XDG_STATE_HOME=$home/.local/state XDG_CACHE_HOME=$home/.cache
 export XDG_RUNTIME_DIR=$home/run; mkdir -p "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME"; chmod 700 "$XDG_RUNTIME_DIR"
 export GAHSHOMAR_TODAY=${GAHSHOMAR_TODAY:-2026-12-19}
+# The app's icon, as the package installs it (for About and the window).
+mkdir -p "$XDG_DATA_HOME/icons"
+cp -r "$(dirname "$0")/../../data/icons/hicolor" "$XDG_DATA_HOME/icons/"
 # No desktop portal: it only adds daemons that outlive the session.
 export QT_NO_XDG_DESKTOP_PORTAL=1 QT_QPA_PLATFORMTHEME=kde QT_QUICK_CONTROLS_STYLE=org.kde.desktop XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6
 export LANG=${LANG:-en_US.UTF-8}

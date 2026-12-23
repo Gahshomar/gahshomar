@@ -1,6 +1,6 @@
 // The selected day: its weekday, its date in the calendar on show, the same day in the other
 // calendar (click it to switch calendars) and Pin. Then one list: this day's events, then
-// what comes next in the year, counted in days from this day. Then the two actions.
+// what comes in the next 60 days, counted in days from this day. Then the two actions.
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
@@ -12,7 +12,7 @@ QQC2.Page {
     // In the narrow layout the column is part of one long scrolling page.
     property bool embedded: false
     readonly property var v: root.v
-    implicitHeight: embedded ? body.implicitHeight + header.implicitHeight + footer.implicitHeight : 0
+    implicitHeight: embedded ? body.implicitHeight + 2 * Kirigami.Units.largeSpacing + header.implicitHeight + footer.implicitHeight : 0
 
     Kirigami.Theme.colorSet: Kirigami.Theme.View
     Kirigami.Theme.inherit: false
@@ -117,6 +117,7 @@ QQC2.Page {
             Layout.fillHeight: !col.embedded
             // On narrow windows the whole page scrolls, so the list shows every row.
             interactive: !col.embedded
+            cacheBuffer: col.embedded ? 100000 : 320 // every row made, so contentHeight is exact
             Layout.preferredHeight: col.embedded ? (count ? contentHeight : nothing.implicitHeight + Kirigami.Units.gridUnit * 2) : -1
             clip: true
             flickableDirection: Flickable.VerticalFlick

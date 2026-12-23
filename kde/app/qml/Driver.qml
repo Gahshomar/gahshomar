@@ -200,6 +200,9 @@ Item {
             then(() => settingsDialog.openDialog("events"), 900)
             grab(lang + "-settings-events", () => settingsDialog.configViewItem ? settingsDialog.configViewItem.contentItem.children[0] : null)
             then(() => settingsDialog.configViewItem.close(), 300)
+            then(() => settingsDialog.openDialog("about"), 900)
+            grab(lang + "-settings-about", () => settingsDialog.configViewItem ? settingsDialog.configViewItem.contentItem.children[0] : null)
+            then(() => settingsDialog.configViewItem.close(), 300)
             then(() => { tour.begin(); tour.i = 7 }, 500)
             then(() => expect(tour.step && tour.step.title !== "" && tour.box.width > 0, "the tour names a control and frames it"))
             grab(lang + "-tour")
@@ -362,6 +365,11 @@ Item {
                 resize(w, h)
                 then(() => check(lang + " " + w + "x" + h), 50)
                 grab("sweep-" + lang + "-" + w + "x" + h)
+                then(() => {
+                    const l = find("c-events"), rows = l ? l.contentItem.children.filter(r => r.visible && r.height > 0 && r.modelData) : []
+                    if (l && !l.interactive && !(rows.length === root.v.list.length && rows.every(r => r.mapToItem(null, 0, r.height).y <= find("c-side").footer.mapToItem(null, 0, 0).y + 1)))
+                        fail(lang + " " + w + "x" + h + ": Coming up is cut on a narrow window")
+                }, 0)
                 // where the pinned table is below the fold, scroll to it and check and picture it too
                 then(() => { pinsScrolled = scrollToPins() }, 50)
                 then(() => { if (pinsScrolled) check(lang + " " + w + "x" + h + " pinned rows") }, 300)

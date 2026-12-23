@@ -375,43 +375,50 @@ PlasmaExtras.Representation {
                 interactive: contentHeight > height
                 PC3.ScrollBar.vertical: PC3.ScrollBar {}
                 model: view.coming
-                delegate: PC3.ItemDelegate {
-                    id: row
+                // The rows leave room for the scroll bar, which is on the left in Persian.
+                delegate: Item {
+                    id: slot
                     required property var modelData
                     readonly property real bar: list.PC3.ScrollBar.vertical.visible ? list.PC3.ScrollBar.vertical.width : 0
-                    width: ListView.view.width - bar
-                    x: view.rtl ? bar : 0
+                    width: ListView.view.width
+                    implicitHeight: row.implicitHeight
                     // Only whole rows: one that does not fit yet appears once scrolled into view.
                     opacity: y - list.contentY > -2 && y + height - list.contentY < list.height + 2 ? 1 : 0
-                    onClicked: view.applet.openApp(modelData.iso)
-                    contentItem: RowLayout {
-                        spacing: Kirigami.Units.smallSpacing
-                        Rectangle {
-                            Layout.alignment: Qt.AlignTop
-                            Layout.topMargin: Kirigami.Units.smallSpacing
-                            width: 3
-                            Layout.preferredHeight: titleCol.height - Kirigami.Units.smallSpacing
-                            radius: 1
-                            color: row.modelData.color
-                        }
-                        ColumnLayout {
-                            id: titleCol
-                            Layout.fillWidth: true
-                            spacing: 0
-                            // names and dates wrap rather than being cut short
-                            PC3.Label {
-                                objectName: "upTitle"
-                                Layout.fillWidth: true
-                                text: row.modelData.title
-                                wrapMode: Text.Wrap
+                    PC3.ItemDelegate {
+                        id: row
+                        readonly property var modelData: slot.modelData
+                        anchors.fill: parent
+                        anchors.rightMargin: slot.bar // mirrored to the left in Persian
+                        onClicked: view.applet.openApp(modelData.iso)
+                        contentItem: RowLayout {
+                            spacing: Kirigami.Units.smallSpacing
+                            Rectangle {
+                                Layout.alignment: Qt.AlignTop
+                                Layout.topMargin: Kirigami.Units.smallSpacing
+                                width: 3
+                                Layout.preferredHeight: titleCol.height - Kirigami.Units.smallSpacing
+                                radius: 1
+                                color: row.modelData.color
                             }
-                            PC3.Label {
-                                objectName: "upSub"
+                            ColumnLayout {
+                                id: titleCol
                                 Layout.fillWidth: true
-                                text: row.modelData.date + (view.applet.lang === "fa" ? "، " : " · ") + row.modelData.inText
-                                wrapMode: Text.Wrap
-                                opacity: 0.7
-                                font: Kirigami.Theme.smallFont
+                                spacing: 0
+                                // names and dates wrap rather than being cut short
+                                PC3.Label {
+                                    objectName: "upTitle"
+                                    Layout.fillWidth: true
+                                    text: row.modelData.title
+                                    wrapMode: Text.Wrap
+                                }
+                                PC3.Label {
+                                    objectName: "upSub"
+                                    Layout.fillWidth: true
+                                    text: row.modelData.date + (view.applet.lang === "fa" ? "، " : " · ") + row.modelData.inText
+                                    wrapMode: Text.Wrap
+                                    opacity: 0.7
+                                    font: Kirigami.Theme.smallFont
+                                }
                             }
                         }
                     }

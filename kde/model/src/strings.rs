@@ -99,6 +99,12 @@ const TABLE: &[(&str, &str, &str)] = &[
     ("bkNote", "Events are kept on this computer only. Save a backup to move them to another device.", "رویدادها فقط روی همین رایانه می‌مانند. برای بردن به دستگاه دیگر، پشتیبان بگیرید."),
     ("bkBad", "That file is not a Gahshomar backup.", "این فایل پشتیبان گاه‌شمار نیست."),
     ("help", "Help:", "راهنما:"),
+    ("about", "About", "درباره"),
+    ("version", "Version {}", "نسخهٔ {}"),
+    ("aboutB", "Persian and Gregorian dates, your yearly events and cultural occasions", "تاریخ‌های شمسی و میلادی، رویدادهای سالانهٔ شما و مناسبت‌های فرهنگی"),
+    ("aboutCode", "Free software under the MIT licence", "نرم‌افزار آزاد با پروانهٔ MIT"),
+    // the icon's credit (data/icons/LICENSE); {0} and {1} are its links
+    ("aboutIcon", "App icon adapted from {0} by Sam Hewitt, {1}", "نماد برنامه برگرفته از {0} اثر Sam Hewitt، با پروانهٔ {1}"),
     ("tourAgain", "Show the Tour Again", "دیدن دوبارهٔ راهنما"),
     ("tourNext", "Next", "بعدی"),
     ("tourPrev", "Back", "قبلی"),
