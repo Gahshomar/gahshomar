@@ -469,6 +469,24 @@ async fn sweep(ui: &Rc<Ui>, run: &Run) {
                         wait(300).await;
                         check_layout(ui, run, &format!("{at}-pinned"));
                         shot(ui, run, &format!("sweep-{at}-pinned"));
+                        // A short window folds the month to one week: its button shows the rest.
+                        let fold = || {
+                            find(&win(ui), |w| w.widget_name() == "whole-month" && showing(w))
+                                .and_downcast::<gtk::Button>()
+                        };
+                        run.check(fold().is_some() == ui.short.get(), || format!("{at}: wrong whole-month button"));
+                        if let Some(b) = fold() {
+                            b.emit_clicked();
+                            wait(300).await;
+                            let days = all(&win(ui)).iter().filter(|w| w.has_css_class("gs-day") && showing(w)).count();
+                            run.check(days >= 28, || format!("{at}: only {days} days after Show the whole month"));
+                            check_layout(ui, run, &format!("{at}-pinned-month"));
+                            shot(ui, run, &format!("sweep-{at}-pinned-month"));
+                            if let Some(b) = fold() {
+                                b.emit_clicked();
+                            }
+                            wait(200).await;
+                        }
                         s.set_visible_child_name("calendar");
                     }
                 }
@@ -592,11 +610,10 @@ async fn flows(ui: &Rc<Ui>, run: &Run) {
         act(ui, "today");
 
         // Pin the selected day and one more.
-        let d = today.add_days(12);
+        let d = today.add_days(if lang == Lang::Fa { 13 } else { 12 });
         ui.select(d);
-        let was = ui.st.borrow().pins.contains(&d);
         act(ui, "pin");
-        run.check(ui.st.borrow().pins.contains(&d) != was, || "Pin did not pin or unpin the day".into());
+        run.check(ui.st.borrow().pins.contains(&d), || "Pin did not pin the day".into());
         step(ui, run, &mut n, &format!("{ln}-pinned"), p).await;
 
         // A new yearly event.
@@ -700,10 +717,13 @@ async fn flows(ui: &Rc<Ui>, run: &Run) {
                 adw::prelude::ActionRowExt::activate(&c);
                 wait(600).await;
                 screen_shot(ui, run, &format!("settings-week-open-{ln}-light"));
-                set_dark(true);
-                wait(400).await;
-                screen_shot(ui, run, &format!("settings-week-open-{ln}-dark"));
-                set_dark(false);
+                // Not while filming: the film would flash dark.
+                if std::env::var("GAHSHOMAR_TEST_FILM").is_err() {
+                    set_dark(true);
+                    wait(400).await;
+                    screen_shot(ui, run, &format!("settings-week-open-{ln}-dark"));
+                    set_dark(false);
+                }
                 for p in popovers(&c.clone().upcast()) {
                     p.popdown();
                 }

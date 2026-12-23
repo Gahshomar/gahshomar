@@ -226,6 +226,9 @@ rules:
       Phones have separate Calendar and Pinned tabs. The Pinned tab keeps the quick controls
       and month grid on top; tapping a day there pins or unpins it.
     applies: [web, iphone, android-phone, gnome-phone]
+    exceptions: >-
+      On a short window (a phone on its side) the grid may fold to one week, with a button
+      that shows the whole month, so that the table is on screen.
     review: Does the phone Pinned tab show the month grid on top of the pinned table?
 
   - id: no-overlap-any-width

@@ -239,6 +239,7 @@ impl SideView {
             cd.add_css_class("caption");
             if it.in_days <= 1 && (it.in_days == 0 || sel == st.today) {
                 cd.add_css_class("now");
+                cd.add_css_class("accent");
             } else {
                 cd.add_css_class("dim-label");
             }

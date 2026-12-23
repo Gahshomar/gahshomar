@@ -64,6 +64,7 @@ sleep 1
 step "Clicking the date opens Gahshomar (the GTK app on Sway)" "با زدن تاریخ، گاه‌شمار باز می‌شود (برنامهٔ GTK در Sway)"
 click "$(mid "$DATE")" 15
 win_geom gahshomar >/dev/null
+hover 640 560   # off the date, so its tooltip closes
 sleep 3
 which_ui
 still app

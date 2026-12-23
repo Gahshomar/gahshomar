@@ -256,8 +256,9 @@ impl MonthGrid {
         }
         let other = st.cal().other();
         // On a short window the Pinned tab keeps only the week of the selected day (or
-        // of today), so the pinned table under it is on screen.
-        let one_week = self.mode == GridMode::Pin && self.ui.upgrade().is_some_and(|u| u.short.get());
+        // of today), so the pinned table under it is on screen; a button shows the rest.
+        let short = self.mode == GridMode::Pin && self.ui.upgrade().is_some_and(|u| u.short.get());
+        let one_week = short && !self.ui.upgrade().is_some_and(|u| u.whole_month.get());
         let week_of = |d: Day| v.days.iter().position(|c| c.iso == d.to_iso()).map(|i| i / 7);
         let week = week_of(st.sel).or_else(|| week_of(st.today)).unwrap_or(0);
         for (i, c) in v.days.iter().enumerate() {
@@ -278,6 +279,7 @@ impl MonthGrid {
             };
             if selected && !c.today {
                 num.add_css_class("selected");
+                num.add_css_class("accent");
             }
             if selected && c.today {
                 num.add_css_class("today-selected");
@@ -335,6 +337,23 @@ impl MonthGrid {
             });
             let r = if one_week { 1 } else { i / 7 + 1 };
             self.root.attach(&b, (i % 7) as i32, r as i32, 1, 1);
+        }
+        if short {
+            let tt = gahshomar_linux::i18n::strings(ctx.lang);
+            let (icon, text) =
+                if one_week { ("pan-down-symbolic", tt.whole_month) } else { ("pan-up-symbolic", tt.one_week) };
+            let b = gtk::Button::builder().icon_name(icon).tooltip_text(text).halign(gtk::Align::Center).build();
+            b.add_css_class("flat");
+            b.set_widget_name("whole-month");
+            b.update_property(&[gtk::accessible::Property::Label(text)]);
+            let w = self.ui.clone();
+            b.connect_clicked(move |_| {
+                with_ui(&w, |ui| {
+                    ui.whole_month.set(one_week);
+                    ui.refresh();
+                })
+            });
+            self.root.attach(&b, 0, 8, 7, 1);
         }
         if !self.narrow {
             self.watch_width(v.weekdays.clone(), v.weekdays_narrow.clone());

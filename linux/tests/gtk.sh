@@ -28,7 +28,10 @@ echo '{"lang":"en","tourSeen":true}' > "$HOME_DIR/prefs.json"
 export GAHSHOMAR_HOME=$HOME_DIR GAHSHOMAR_TODAY=${GAHSHOMAR_TODAY:-2026-12-19}
 export GAHSHOMAR_TEST=$WHAT GAHSHOMAR_TEST_OUT=$OUT
 export GSK_RENDERER=${GSK_RENDERER:-cairo} GTK_A11Y=${GTK_A11Y:-none} NO_AT_BRIDGE=1 GDK_BACKEND=x11
-export LANG=C.UTF-8 LC_ALL=C.UTF-8
+# An English desktop, where Pango knows the language ("C" tells it none, and it then draws
+# Persian in whichever font comes first).
+if locale -a 2>/dev/null | grep -qi '^en_US\.utf-\?8$'; then LC_ALL=en_US.UTF-8; else LC_ALL=C.UTF-8; fi
+export LC_ALL LANG=$LC_ALL
 DISP=:${DISPLAY_NUM:-77}
 Xvfb "$DISP" -screen 0 1920x1200x24 -nolisten tcp >/dev/null 2>&1 & XPID=$!
 KEEP_PID= CPID=
@@ -38,21 +41,23 @@ export DISPLAY=$DISP
 # A compositor, as every desktop has: without one, popovers' shadows are drawn black.
 if command -v xcompmgr >/dev/null; then xcompmgr >/dev/null 2>&1 & CPID=$!; sleep 0.3; fi
 FPID=
+SEEN_W=1920 SEEN_H=1200
+if [ -n "$VIDEO" ]; then SEEN_W=1600 SEEN_H=900; export GAHSHOMAR_TEST_FILM=1; fi
+# No window manager here, so GTK places a resized window wherever it likes, at
+# times partly off screen. Move it back into the corner (filmed or photographed) only then: a window
+# moved behind GTK's back opens its popovers where it used to be.
+if command -v xdotool >/dev/null; then
+  ( while sleep 0.2; do
+      for w in $(xdotool search --onlyvisible --class gahshomar 2>/dev/null); do
+        eval "$(xdotool getwindowgeometry --shell "$w" 2>/dev/null)" || continue
+        [ "${WIDTH:-0}" -gt 200 ] || continue
+        if [ "$X" -lt 0 ] || [ "$Y" -lt 0 ] || [ $((X + WIDTH)) -gt "$SEEN_W" ] || [ $((Y + HEIGHT)) -gt "$SEEN_H" ]; then
+          xdotool windowmove "$w" 0 0 2>/dev/null
+        fi
+      done
+    done ) & KEEP_PID=$!
+fi
 if [ -n "$VIDEO" ]; then
-  # No window manager here, so GTK places a resized window wherever it likes, at
-  # times partly off screen. Move it back into the filmed corner only then: a window
-  # moved behind GTK's back opens its popovers where it used to be.
-  if command -v xdotool >/dev/null; then
-    ( while sleep 0.2; do
-        for w in $(xdotool search --onlyvisible --class gahshomar 2>/dev/null); do
-          eval "$(xdotool getwindowgeometry --shell "$w" 2>/dev/null)" || continue
-          [ "${WIDTH:-0}" -gt 200 ] || continue
-          if [ "$X" -lt 0 ] || [ "$Y" -lt 0 ] || [ $((X + WIDTH)) -gt 1600 ] || [ $((Y + HEIGHT)) -gt 900 ]; then
-            xdotool windowmove "$w" 0 0 2>/dev/null
-          fi
-        done
-      done ) & KEEP_PID=$!
-  fi
   case "$VIDEO" in
     *.webm) CODEC=(-c:v libvpx-vp9 -deadline realtime -cpu-used 8 -b:v 0 -crf 40) ;;
     *) CODEC=(-c:v libx264 -preset veryfast -crf 28) ;;

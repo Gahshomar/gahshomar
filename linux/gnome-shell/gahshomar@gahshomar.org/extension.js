@@ -80,7 +80,6 @@ function callService(method, args, cancellable = null) {
     });
 }
 
-// Today, or the day GAHSHOMAR_TODAY (YYYY-MM-DD) names, for the tests.
 /// Tags every text under `actor` with the menu's language, so Persian is shaped as
 /// Persian (the digits ۴, ۵ and ۶ above all) on a desktop in another language too:
 /// otherwise Pango picks fonts and shapes by the desktop's own language. The tag is
@@ -102,6 +101,7 @@ function setTextLang(actor, lang) {
     walk(actor);
 }
 
+// Today, or the day GAHSHOMAR_TODAY (YYYY-MM-DD) names, for the tests.
 function today() {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(GLib.getenv('GAHSHOMAR_TODAY') ?? '');
     return m ? C.today(new Date(+m[1], +m[2] - 1, +m[3])) : C.today();
@@ -249,8 +249,10 @@ class GahshomarIndicator extends PanelMenu.Button {
 
         const row2 = new St.BoxLayout({style_class: 'gahshomar-row'});
         const icon = name => new St.Icon({icon_name: name, style_class: 'popup-menu-icon'});
-        const back = rtl ? 'go-next-symbolic' : 'go-previous-symbolic';
-        const fwd = rtl ? 'go-previous-symbolic' : 'go-next-symbolic';
+        // On a right-to-left desktop St mirrors these icons itself, whatever the menu's language.
+        const swap = rtl !== (Clutter.get_default_text_direction() === Clutter.TextDirection.RTL);
+        const back = swap ? 'go-next-symbolic' : 'go-previous-symbolic';
+        const fwd = swap ? 'go-previous-symbolic' : 'go-next-symbolic';
         this._prevBtn = this._button(null, 'gahshomar-arrow', () => this._step(-1), icon(back), this._s('prevMonth'));
         this._nextBtn = this._button(null, 'gahshomar-arrow', () => this._step(1), icon(fwd), this._s('nextMonth'));
         this._monthBtn = this._button('', 'gahshomar-pill gahshomar-picker', () => this._toggle('months'));

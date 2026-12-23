@@ -59,6 +59,8 @@ pub struct Ui {
     pub filling: Cell<bool>,
     /// The window is short (landscape phone): the Pinned tab's grid shows one week.
     pub short: Cell<bool>,
+    /// There, the user asked for the whole month.
+    pub whole_month: Cell<bool>,
 }
 
 pub fn t(st: &St) -> &'static Strings {
@@ -160,6 +162,7 @@ impl Ui {
             pages,
             filling: Cell::new(false),
             short: Cell::new(false),
+            whole_month: Cell::new(false),
         });
         *ui.me.borrow_mut() = Rc::downgrade(&ui);
         ui.install();
@@ -676,8 +679,6 @@ impl Ui {
     }
 }
 
-/// Phone controls: the calendar switch, then month and year, on one line when they fit
-/// and on two on the narrowest screens.
 /// A phone page: the quick controls stay at the top (always one tap away), and what
 /// is under them scrolls.
 fn fixed_top(controls: &gtk::FlowBox, body: &gtk::Box) -> gtk::Box {
@@ -698,6 +699,8 @@ fn fixed_top(controls: &gtk::FlowBox, body: &gtk::Box) -> gtk::Box {
     page
 }
 
+/// Phone controls: the calendar switch, then month and year, on one line when they fit
+/// and on two on the narrowest screens.
 fn controls_row(c: &Controls) -> gtk::FlowBox {
     let f = gtk::FlowBox::builder()
         .selection_mode(gtk::SelectionMode::None)

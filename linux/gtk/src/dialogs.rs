@@ -689,5 +689,15 @@ pub fn about(ui: &Ui) {
         .website("https://gahshomar.org")
         .issue_url("https://github.com/Gahshomar/gahshomar/issues")
         .build();
+    // The icon has its own licence (data/icons/LICENSE).
+    a.add_legal_section(
+        tt.icon,
+        Some(tt.icon_credit),
+        gtk::License::Custom,
+        Some(concat!(
+            "<a href=\"https://snwh.org/moka\">Moka Icons</a>\n",
+            "<a href=\"https://creativecommons.org/licenses/by-sa/4.0/\">CC BY-SA 4.0</a>"
+        )),
+    );
     a.present(Some(&ui.win));
 }
