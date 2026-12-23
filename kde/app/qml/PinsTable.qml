@@ -37,12 +37,13 @@ QQC2.Page {
     FontMetrics { id: fm; font: Kirigami.Theme.defaultFont }
     FontMetrics { id: fmb; font.family: Kirigami.Theme.defaultFont.family; font.pointSize: Kirigami.Theme.defaultFont.pointSize; font.weight: Font.DemiBold }
     function widest(m, key) { let x = 0; for (const p of pins) x = Math.max(x, m.advanceWidth(p[key])); return Math.ceil(x) + pad }
-    readonly property real wdNeed: widest(fm, "wd")
-    readonly property real mainNeed: widest(fmb, "main")
-    readonly property real otherNeed: widest(fm, "other")
+    // Each column is wide enough for its heading too, also when every value is short.
     FontMetrics { id: fms; font: Kirigami.Theme.smallFont }
-    // Wide enough for its heading too, also when every count is short.
-    readonly property real gapNeed: Math.max(widest(fm, "gap"), Math.ceil(fms.advanceWidth(root.t("gap"))) + pad, Kirigami.Units.gridUnit * 3)
+    function headW(text) { return Math.ceil(fms.advanceWidth(text)) + pad }
+    readonly property real wdNeed: Math.max(widest(fm, "wd"), headW(root.t("wdCol")))
+    readonly property real mainNeed: Math.max(widest(fmb, "main"), headW(root.v.pinHead.main))
+    readonly property real otherNeed: Math.max(widest(fm, "other"), headW(root.v.pinHead.other))
+    readonly property real gapNeed: Math.max(widest(fm, "gap"), headW(root.t("gap")), Kirigami.Units.gridUnit * 3)
     // Fit ordinary names in two lines. A very long title must not hide the entire column.
     readonly property real evNeed: widest(fm, "ev") + 8 + Kirigami.Units.smallSpacing * 3
     readonly property real wordNeed: { let x = 0; for (const p of pins) for (const word of p.ev.split(" ")) x = Math.max(x, fm.advanceWidth(word)); return Math.ceil(x) + 8 + Kirigami.Units.smallSpacing * 3 + pad }
@@ -65,7 +66,7 @@ QQC2.Page {
     readonly property bool gapUnder: gripW + xW + gapNeed + Math.max(mainNeed, otherNeed) > w
     readonly property real fixed: gripW + xW + (gapUnder ? 0 : gapNeed)
     readonly property bool merged: fixed + wdNeed + mainNeed + otherNeed + evMin > w
-    readonly property real dateNeed: Math.max(mainNeed, otherNeed)
+    readonly property real dateNeed: Math.max(mainNeed, otherNeed, headW(root.v.pinHead.both))
     readonly property bool showWd: !merged || fixed + wdNeed + dateNeed + evMin <= w
     readonly property bool showEv: fixed + dateNeed + evMin <= w
     // Event names that do not fit their column wrap onto a second line rather than being cut.

@@ -31,11 +31,11 @@ PlasmaExtras.Representation {
     // On the desktop the view is usually narrow and stacked: the month and a few coming days
     // must both show. (Not from `wide`: a minimum that follows the width would loop.)
     property bool onDesktop: false
-    readonly property real minHeight: Kirigami.Units.gridUnit * (onDesktop ? 29 : 22)
+    readonly property real minHeight: Kirigami.Units.gridUnit * (onDesktop ? 31 : 26)
     Layout.minimumWidth: minWidth
     Layout.minimumHeight: minHeight
     Layout.preferredWidth: Kirigami.Units.gridUnit * 34
-    Layout.preferredHeight: Kirigami.Units.gridUnit * 23
+    Layout.preferredHeight: Kirigami.Units.gridUnit * 26
     collapseMarginsHint: true
 
     LayoutMirroring.enabled: rtl
@@ -373,11 +373,16 @@ PlasmaExtras.Representation {
                 Layout.minimumHeight: Kirigami.Units.gridUnit * 4
                 clip: true
                 interactive: contentHeight > height
+                PC3.ScrollBar.vertical: PC3.ScrollBar {}
                 model: view.coming
                 delegate: PC3.ItemDelegate {
                     id: row
                     required property var modelData
-                    width: ListView.view.width
+                    readonly property real bar: list.PC3.ScrollBar.vertical.visible ? list.PC3.ScrollBar.vertical.width : 0
+                    width: ListView.view.width - bar
+                    x: view.rtl ? bar : 0
+                    // Only whole rows: one that does not fit yet appears once scrolled into view.
+                    opacity: y - list.contentY > -2 && y + height - list.contentY < list.height + 2 ? 1 : 0
                     onClicked: view.applet.openApp(modelData.iso)
                     contentItem: RowLayout {
                         spacing: Kirigami.Units.smallSpacing

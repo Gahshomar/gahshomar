@@ -201,6 +201,7 @@ Item {
             grab(lang + "-settings-events", () => settingsDialog.configViewItem ? settingsDialog.configViewItem.contentItem.children[0] : null)
             then(() => settingsDialog.configViewItem.close(), 300)
             then(() => { tour.begin(); tour.i = 7 }, 500)
+            then(() => expect(tour.step && tour.step.title !== "" && tour.box.width > 0, "the tour names a control and frames it"))
             grab(lang + "-tour")
             then(() => { tour.running = false })
             resize(1600, 820)
@@ -214,7 +215,7 @@ Item {
             then(() => { root.act("setPref", { key: "occasions", value: false }); root.act("select", "2027-04-10") })
             then(() => expect(root.v.list.length === 0, "nothing coming up"))
             grab(lang + "-empty")
-            resize(440, 900)
+            resize(440, 1000)
             grab(lang + "-empty-narrow")
         }
     }

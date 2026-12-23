@@ -23,7 +23,8 @@ Kirigami.ApplicationWindow {
 
     // Items the tour and the UI tests point at, by name.
     property var targets: ({})
-    function register(name, item) { const m = targets; m[name] = item; targets = m }
+    // A new object each time, so what depends on it (the tour's steps) follows a new layout.
+    function register(name, item) { const m = Object.assign({}, targets); m[name] = item; targets = m }
 
     title: t("app")
     // The same name for dialogs and the task manager; Qt adds a differing one to every title.

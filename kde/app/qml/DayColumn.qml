@@ -115,7 +115,9 @@ QQC2.Page {
             objectName: "c-events"
             Layout.fillWidth: true
             Layout.fillHeight: !col.embedded
-            Layout.preferredHeight: col.embedded ? (count ? Math.min(contentHeight, Kirigami.Units.gridUnit * 16) : nothing.implicitHeight + Kirigami.Units.gridUnit * 2) : -1
+            // On narrow windows the whole page scrolls, so the list shows every row.
+            interactive: !col.embedded
+            Layout.preferredHeight: col.embedded ? (count ? contentHeight : nothing.implicitHeight + Kirigami.Units.gridUnit * 2) : -1
             clip: true
             flickableDirection: Flickable.VerticalFlick
             boundsBehavior: Flickable.StopAtBounds
