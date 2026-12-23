@@ -189,7 +189,11 @@ fn main() {
                 // macOS and Windows: what the Mac or Windows app saved, read on every call.
                 None if store.native => gahshomar_mcp::serve_stdio_with(
                     Some(gahshomar_mcp::Events::Load(std::sync::Arc::new(move || {
-                        Ok(store.load_book(clock::today(), false))
+                        // An error, not an empty list: the assistant must not say there are no events.
+                        match gahshomar_linux::native::problem() {
+                            Some(why) => Err(why),
+                            None => Ok(store.load_book(clock::today(), false)),
+                        }
                     }))),
                     prefs.month_names,
                 ),
@@ -216,8 +220,8 @@ fn main() {
             let (prefs, _) = store.load_prefs();
             let book = store.load_book(today, false);
             if store.native {
-                if let Some(hint) = gahshomar_linux::native::access_hint() {
-                    eprintln!("{hint}");
+                if let Some(why) = gahshomar_linux::native::problem() {
+                    eprintln!("gahshomar: {why}");
                 }
             }
             let ctx = Ctx::new(&prefs).with_lang(lang);

@@ -16,7 +16,7 @@
 
 use std::path::{Path, PathBuf};
 
-use gahshomar_core::{CalendarKind, Lang, MonthNames, Weekday};
+use gahshomar_core::{CalendarKind, EventBook, Lang, MonthNames, Weekday};
 
 use crate::prefs::{detect_lang, locale_tags, Prefs, WEEK_STARTS};
 
@@ -72,17 +72,28 @@ pub fn mac_blocked(home: &Path) -> Option<PathBuf> {
         .find(|p| matches!(std::fs::File::open(p), Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied))
 }
 
-/// When nothing of the app's could be read and macOS refused access: what to tell the user.
-pub fn access_hint() -> Option<String> {
-    if !cfg!(target_os = "macos") || read_installed_app().is_some() {
+/// Why the app's events can't be shown, in words for the user: macOS refused access, or what
+/// the app saved is not a list of events this version can read. `None` when all is well, also
+/// when the app saved nothing yet.
+pub fn problem() -> Option<String> {
+    if let Some(saved) = read_installed_app() {
+        return unreadable(&saved);
+    }
+    if !cfg!(target_os = "macos") {
         return None;
     }
     let p = mac_blocked(&PathBuf::from(std::env::var_os("HOME")?))?;
     Some(format!(
-        "gahshomar: macOS did not let this terminal read the Gahshomar app's events ({}). \
-         Allow it in System Settings > Privacy & Security, then run the command again.",
+        "macOS did not let this program read the Gahshomar app's events ({}). \
+         Allow it in System Settings > Privacy & Security, then try again.",
         p.display()
     ))
+}
+
+fn unreadable(saved: &Saved) -> Option<String> {
+    let events = saved.events.as_deref()?;
+    let e = EventBook::from_json(events).err()?;
+    Some(format!("the events saved by the Gahshomar app could not be read ({e}). Is this command older than the app?"))
 }
 
 /// Where the Windows app of package family `family` keeps its values, from `%LOCALAPPDATA%`.
@@ -238,6 +249,14 @@ mod tests {
     use super::*;
 
     const EVENTS: &str = r#"{"app":"gahshomar","v":2,"events":[{"id":"a","title":"تولد","cal":"persian","m":9,"d":30,"alarm":0,"note":""}]}"#;
+    #[test]
+    fn says_when_the_saved_events_cannot_be_read() {
+        let saved = |events: Option<&str>| Saved { events: events.map(str::to_string), prefs: None };
+        assert_eq!(unreadable(&saved(None)), None);
+        assert_eq!(unreadable(&saved(Some(EVENTS))), None);
+        assert!(unreadable(&saved(Some("not json"))).unwrap().contains("could not be read"));
+    }
+
     const PREFS: &str = r#"{"lang":"fa","calendar":"gregorian","occasions":false,"week":1,"afghanNames":true}"#;
 
     #[test]
