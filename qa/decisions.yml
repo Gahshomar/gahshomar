@@ -191,14 +191,6 @@ rules:
     applies: [all]
     review: At every width shown (phone, tablet portrait and landscape, desktop), does each pinned row show both dates, and does a merged column's header name both calendars?
 
-  - id: full-name
-    since: 2026-12-23
-    rule: >-
-      The full name is "Gahshomar Persian Calendar" (Persian: گاه‌شمار، تقویم شمسی) in stores,
-      About and titles. Labels under icons stay "Gahshomar" (گاه‌شمار); ids don't change.
-    applies: [all]
-    review: Do About and the store listing show the full name, and icon labels the short one?
-
   - id: pinned-dates-kept
     since: 2026-12-23
     rule: >-

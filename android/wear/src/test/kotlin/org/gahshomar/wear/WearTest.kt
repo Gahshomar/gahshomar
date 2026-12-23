@@ -164,15 +164,20 @@ class WearScreenshots {
         shot("wear-coming-en")
     }
 
-    @Test fun monthsFa() = months("wear-months-fa")
+    @Test fun monthsFa() = months("wear-months-fa", Lang.FA)
+    @Test fun monthsEn() = months("wear-months-en", Lang.EN)
 
     @Test @Config(qualifiers = "w192dp-h192dp-round-watch-xhdpi")
-    fun monthsOnSmallWatch() = months("wear-months-small-fa")
+    fun monthsSmallFa() = months("wear-months-small-fa", Lang.FA)
 
-    private fun months(name: String) {
-        val s = testStore(Lang.FA)
-        val f = Fmt(Lang.FA, MonthNames.IRANIAN)
-        rule.setContent { WearTheme(true) { androidx.wear.compose.material3.AppScaffold(timeText = { WearTimeText(f) }) { MonthScreen(s, f, TODAY, CalendarKind.PERSIAN, 0, startInMonths = true) } } }
+    @Test @Config(qualifiers = "w192dp-h192dp-round-watch-xhdpi")
+    fun monthsSmallEn() = months("wear-months-small-en", Lang.EN)
+
+    private fun months(name: String, lang: Lang) {
+        val s = testStore(lang)
+        val f = Fmt(lang, MonthNames.IRANIAN)
+        val cal = if (lang == Lang.FA) CalendarKind.PERSIAN else CalendarKind.GREGORIAN
+        rule.setContent { WearTheme(lang == Lang.FA) { androidx.wear.compose.material3.AppScaffold(timeText = { WearTimeText(f) }) { MonthScreen(s, f, TODAY, cal, 0, startInMonths = true) } } }
         shot(name)
         assertNothingCutAtRest()
     }
