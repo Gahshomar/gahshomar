@@ -198,6 +198,7 @@ for (const l of LANGS) {
 
     test('exports a calendar file', async ({ page }) => {
       await page.locator('#expBtn').click();
+      if (l.lang === 'fa') await expect(page.locator('ol.steps')).toHaveCSS('list-style-type', 'persian');
       const dlg = page.locator('dialog[open]');
       await expect(dlg.locator('.prev')).toContainText(l.lang === 'fa' ? '۵ رویداد، ۱۰۰ تاریخ' : '5 events, 100 dates');
       const [dl] = await Promise.all([page.waitForEvent('download'), dlg.getByRole('button', { name: l.download }).click()]);
