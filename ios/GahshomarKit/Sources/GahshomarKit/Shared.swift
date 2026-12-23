@@ -19,11 +19,7 @@ public struct GlanceData {
     public let book: EventBook
 
     public init(store: AppStore = DefaultsStore(Shared.defaults), languages: [String] = Locale.preferredLanguages) {
-        var p = Prefs.defaults(for: languages)
-        if let s = store.string(forKey: AppModel.Keys.prefs), let d = s.data(using: .utf8),
-           let saved = try? JSONDecoder().decode(Prefs.self, from: d) {
-            p = saved
-        }
+        let p = Prefs.read(store.string(forKey: AppModel.Keys.prefs), defaults: Prefs.defaults(for: languages))
         lang = p.lang
         fmt = Fmt(lang: p.lang, names: p.names)
         weekStart = .from(index: p.week)

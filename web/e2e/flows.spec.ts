@@ -13,8 +13,8 @@ test.skip(!process.env.RECORD, 'videos are made with RECORD=1 (npm run videos)')
 
 type Lang = 'fa' | 'en';
 const WORDS = {
-  en: { tour: 'Guided tour', cal: 'Switch Persian / Gregorian', month: 'Pick a month (3×4 grid)', year: 'Pick a year', typeYear: 'Type a year', arrows: 'Next and previous month', today: 'Back to today', day: 'Choose a day', pin: 'Pin dates', pinsTab: 'Pinned tab', tapPin: 'Pinned tab: tap days to pin them', fold: 'Many pins: the month folds to one week; pull it open', reorder: 'Reorder pinned dates', unpin: 'Unpin', ev: 'New yearly event', exp: 'Add to my calendar', side: 'Resize the side column', menu: 'Settings', title: 'Mum’s birthday', sLang: 'Settings: language', sWeek: 'Settings: week starts on', sNames: 'Settings: Afghan month names', sOcc: 'Settings: cultural occasions off and on', sBackup: 'Settings: download a backup', sDel: 'Delete the event', sRestore: 'Settings: restore the backup', sTheme: 'Dark mode follows the system', sTour: 'Settings: show the tour again', yalda: 'Yalda night' },
-  fa: { tour: 'راهنمای آغاز', cal: 'شمسی / میلادی', month: 'انتخاب ماه (جدول ۳×۴)', year: 'انتخاب سال', typeYear: 'نوشتن سال', arrows: 'ماه بعد و قبل', today: 'بازگشت به امروز', day: 'انتخاب روز', pin: 'سنجاق کردن', pinsTab: 'زبانهٔ سنجاق‌شده', tapPin: 'زبانهٔ سنجاق‌شده: روزها را بزنید تا سنجاق شوند', fold: 'سنجاق‌های زیاد: ماه به یک هفته جمع می‌شود؛ بکشید تا باز شود', reorder: 'جابه‌جایی سنجاق‌ها', unpin: 'برداشتن سنجاق', ev: 'رویداد سالانهٔ تازه', exp: 'افزودن به تقویم خودم', side: 'پهنای ستون کناری', menu: 'تنظیمات', title: 'تولد مامان', sLang: 'تنظیمات: زبان', sWeek: 'تنظیمات: آغاز هفته', sNames: 'تنظیمات: نام ماه‌های افغانستان', sOcc: 'تنظیمات: مناسبت‌ها خاموش و روشن', sBackup: 'تنظیمات: دریافت پشتیبان', sDel: 'حذف رویداد', sRestore: 'تنظیمات: بازگردانی پشتیبان', sTheme: 'حالت تیره از سیستم پیروی می‌کند', sTour: 'تنظیمات: نمایش دوبارهٔ راهنما', yalda: 'شب یلدا' },
+  en: { tour: 'Guided tour', cal: 'Switch Persian / Gregorian', month: 'Pick a month (3×4 grid)', year: 'Pick a year', typeYear: 'Type a year', arrows: 'Next and previous month', today: 'Back to today', day: 'Choose a day', pin: 'Pin dates', pinsTab: 'Pinned tab', tapPin: 'Pinned tab: tap days to pin them', fold: 'Many pins: the month folds to one week; pull it open', reorder: 'Reorder pinned dates', unpin: 'Unpin', keep: 'Close and open again: pinned dates are kept', ev: 'New yearly event', exp: 'Add to my calendar', side: 'Resize the side column', menu: 'Settings', title: 'Mum’s birthday', sLang: 'Settings: language', sWeek: 'Settings: week starts on', sNames: 'Settings: Afghan month names', sOcc: 'Settings: cultural occasions off and on', sBackup: 'Settings: download a backup', sDel: 'Delete the event', sRestore: 'Settings: restore the backup', sTheme: 'Dark mode follows the system', sTour: 'Settings: show the tour again', yalda: 'Yalda night' },
+  fa: { tour: 'راهنمای آغاز', cal: 'شمسی / میلادی', month: 'انتخاب ماه (جدول ۳×۴)', year: 'انتخاب سال', typeYear: 'نوشتن سال', arrows: 'ماه بعد و قبل', today: 'بازگشت به امروز', day: 'انتخاب روز', pin: 'سنجاق کردن', pinsTab: 'زبانهٔ سنجاق‌شده', tapPin: 'زبانهٔ سنجاق‌شده: روزها را بزنید تا سنجاق شوند', fold: 'سنجاق‌های زیاد: ماه به یک هفته جمع می‌شود؛ بکشید تا باز شود', reorder: 'جابه‌جایی سنجاق‌ها', unpin: 'برداشتن سنجاق', keep: 'بستن و باز کردن دوباره: سنجاق‌ها می‌مانند', ev: 'رویداد سالانهٔ تازه', exp: 'افزودن به تقویم خودم', side: 'پهنای ستون کناری', menu: 'تنظیمات', title: 'تولد مامان', sLang: 'تنظیمات: زبان', sWeek: 'تنظیمات: آغاز هفته', sNames: 'تنظیمات: نام ماه‌های افغانستان', sOcc: 'تنظیمات: مناسبت‌ها خاموش و روشن', sBackup: 'تنظیمات: دریافت پشتیبان', sDel: 'حذف رویداد', sRestore: 'تنظیمات: بازگردانی پشتیبان', sTheme: 'حالت تیره از سیستم پیروی می‌کند', sTour: 'تنظیمات: نمایش دوبارهٔ راهنما', yalda: 'شب یلدا' },
 };
 
 // A caption naming the step, and a ring wherever the pointer goes down: drawn by the page,
@@ -166,6 +166,19 @@ async function walkthrough(page: Page, lang: Lang, kind: 'phone' | 'tablet' | 'd
   await say(page, w.unpin);
   await tap(page, page.locator('#pins [data-rm]').last());
   await expect(pinRows).toHaveCount(pinned + 1 + extra);
+
+  // Starting the app again keeps the pinned dates, in the same order.
+  await say(page, w.keep);
+  const order = () => pinRows.evaluateAll((trs) => trs.map((tr) => (tr as HTMLElement).dataset.go));
+  const before = await order();
+  await page.reload();
+  await expect(page.locator('#grid .day.today')).toHaveCount(1);
+  await page.evaluate(() => document.fonts.ready);
+  await say(page, w.keep);
+  if (phone) await tap(page, '#pinsTab');
+  await page.locator('#pins').evaluate((el) => el.scrollIntoView({ block: 'end' }));
+  await page.waitForTimeout(PAUSE);
+  expect(await order()).toEqual(before);
   if (phone) await tap(page, '#calTab');
 
   await say(page, w.ev);

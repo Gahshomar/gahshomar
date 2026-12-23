@@ -39,6 +39,14 @@ async function problems(page: Page, cals: string[]) {
     for (const el of document.querySelectorAll<HTMLElement>('button, .dbtn, .pill, h1, th, td')) {
       if (seen(el) && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).textOverflow !== 'ellipsis') out.push(`text does not fit: ${name(el)}`);
     }
+    // Coming up: names and dates wrap, never shortened with "…" (the month's day boxes may be).
+    for (const el of document.querySelectorAll<HTMLElement>('#evList .ut b, #evList .ut small')) {
+      const s = getComputedStyle(el);
+      if (seen(el) && (s.textOverflow === 'ellipsis' || el.scrollWidth > el.clientWidth + 1)) out.push(`Coming up cuts: ${name(el)}`);
+    }
+    for (const el of document.querySelectorAll<HTMLElement>('#evList .ur')) {
+      if (seen(el) && el.querySelector('.ut')!.getBoundingClientRect().height > el.clientHeight) out.push(`Coming up text spills out of its row: ${name(el)}`);
+    }
     const card = document.querySelector<HTMLElement>('#pins .card');
     if (card && seen(card) && card.scrollWidth > card.clientWidth + 1) out.push('pinned dates scroll sideways');
     // Pinned dates always show both dates, and the headings name both calendars (Amir: that is

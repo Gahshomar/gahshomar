@@ -23,6 +23,28 @@ public struct Prefs: Codable, Equatable, Sendable {
         set { calendar = newValue == .gregorian ? "gregorian" : "persian" }
     }
     public var names: MonthNames { afghanNames ? .afghan : .iranian }
+
+    /// Reads saved settings one by one, so one that is missing or unreadable (saved by another
+    /// version of the app) falls back alone and the others are kept.
+    public static func read(_ json: String?, defaults: Prefs) -> Prefs {
+        guard let d = json?.data(using: .utf8), let saved = try? JSONDecoder().decode(Saved.self, from: d) else { return defaults }
+        return Prefs(lang: saved.lang ?? defaults.lang, calendar: saved.calendar ?? defaults.calendar,
+                     occasions: saved.occasions ?? defaults.occasions, week: saved.week ?? defaults.week,
+                     afghanNames: saved.afghanNames ?? defaults.afghanNames)
+    }
+
+    private struct Saved: Decodable {
+        let lang: AppLang?, calendar: String?, occasions: Bool?, week: Int?, afghanNames: Bool?
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            lang = try? c.decode(AppLang.self, forKey: .lang)
+            calendar = try? c.decode(String.self, forKey: .calendar)
+            occasions = try? c.decode(Bool.self, forKey: .occasions)
+            week = try? c.decode(Int.self, forKey: .week)
+            afghanNames = try? c.decode(Bool.self, forKey: .afghanNames)
+        }
+    }
 }
 
 /// Where the app keeps its data: the events (as the core's JSON), settings and pins.
@@ -47,6 +69,22 @@ public final class MemoryStore: AppStore {
     public init(_ values: [String: String] = [:]) { self.values = values }
     public func string(forKey key: String) -> String? { values[key] }
     public func set(_ value: String?, forKey key: String) { values[key] = value }
+}
+
+/// What the iPhone sent to the Apple Watch app.
+public enum PhoneData {
+    /// Keeps what is new since the last time. watchOS hands over the same last copy again at every
+    /// launch: applying it again would undo a choice made on the watch (its calendar).
+    /// Returns whether anything changed.
+    public static func receive(_ values: [String: String], into store: AppStore) -> Bool {
+        var changed = false
+        for (key, value) in values where store.string(forKey: "fromPhone." + key) != value {
+            store.set(value, forKey: "fromPhone." + key)
+            store.set(value, forKey: key)
+            changed = true
+        }
+        return changed
+    }
 }
 
 /// One row of the selected day's list: something on that day or after it.
@@ -127,20 +165,16 @@ public final class AppModel {
             book = (try? EventBook.withWelcome(today: today)) ?? EventBook()
         }
 
-        var p = Prefs.defaults(for: languages)
-        if let s = store.string(forKey: Keys.prefs), let d = s.data(using: .utf8),
-           let saved = try? JSONDecoder().decode(Prefs.self, from: d) {
-            p = saved
-        }
+        let p = Prefs.read(store.string(forKey: Keys.prefs), defaults: Prefs.defaults(for: languages))
         prefs = p
         selected = today
         month = (try? monthOf(calendar: p.cal, iso: today)) ?? (try! makeMonth(calendar: .persian, year: 1405, month: 1))
 
-        if let s = store.string(forKey: Keys.pins), let d = s.data(using: .utf8),
-           let saved = try? JSONDecoder().decode([String].self, from: d),
-           saved.allSatisfy({ (try? weekdayOf(iso: $0)) != nil }) {
+        let savedPins = store.string(forKey: Keys.pins)
+        if let saved = Self.readPins(savedPins) {
             pins = saved
         } else {
+            if let savedPins { store.set(savedPins, forKey: Keys.pins + ".unreadable") }
             // Start with today and the next Nowruz pinned, to show what the table is for.
             let y = (try? ymdOf(iso: today, calendar: .persian).year) ?? 1405
             pins = [today] + [(try? fromYmd(calendar: .persian, year: y + 1, month: 1, dayOfMonth: 1))].compactMap { $0 }
@@ -217,16 +251,11 @@ public final class AppModel {
     /// screen (the Apple Watch app calls this when the iPhone sends new data).
     public func reload() {
         if let s = store.string(forKey: Keys.events), let b = try? EventBook.fromJson(json: s) { book = b }
-        if let s = store.string(forKey: Keys.prefs), let d = s.data(using: .utf8),
-           let saved = try? JSONDecoder().decode(Prefs.self, from: d) {
-            let calendarChanged = saved.cal != prefs.cal
-            prefs = saved
-            if calendarChanged, let m = try? monthOf(calendar: saved.cal, iso: selected) { month = m }
-        }
-        if let s = store.string(forKey: Keys.pins), let d = s.data(using: .utf8),
-           let saved = try? JSONDecoder().decode([String].self, from: d) {
-            pins = saved
-        }
+        let saved = Prefs.read(store.string(forKey: Keys.prefs), defaults: prefs)
+        let calendarChanged = saved.cal != prefs.cal
+        prefs = saved
+        if calendarChanged, let m = try? monthOf(calendar: saved.cal, iso: selected) { month = m }
+        pins = Self.readPins(store.string(forKey: Keys.pins)) ?? pins
         revision += 1
     }
 
@@ -386,9 +415,19 @@ public final class AppModel {
         save()
     }
 
+    /// The saved pinned dates in their order, without any that is not a date; nil when there are none
+    /// saved or they cannot be read.
+    private static func readPins(_ json: String?) -> [String]? {
+        guard let d = json?.data(using: .utf8), let saved = try? JSONDecoder().decode([String].self, from: d) else { return nil }
+        return saved.filter { (try? weekdayOf(iso: $0)) != nil }
+    }
+
     private func save() {
+        // Sorted keys: the same settings always give the same text (PhoneData compares it).
+        let json = JSONEncoder()
+        json.outputFormatting = .sortedKeys
         store.set(book.toJson(), forKey: Keys.events)
-        if let d = try? JSONEncoder().encode(prefs) { store.set(String(decoding: d, as: UTF8.self), forKey: Keys.prefs) }
-        if let d = try? JSONEncoder().encode(pins) { store.set(String(decoding: d, as: UTF8.self), forKey: Keys.pins) }
+        if let d = try? json.encode(prefs) { store.set(String(decoding: d, as: UTF8.self), forKey: Keys.prefs) }
+        if let d = try? json.encode(pins) { store.set(String(decoding: d, as: UTF8.self), forKey: Keys.pins) }
     }
 }
