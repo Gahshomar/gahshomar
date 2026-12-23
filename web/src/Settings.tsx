@@ -73,10 +73,6 @@ export function Settings(p: Props) {
       <div className="row">
         <button className="pill" id="tourBtn" onClick={p.tour}>{t.tourAgain}</button>
       </div>
-      {/* the icon's licence asks for this credit (data/icons/LICENSE) */}
-      <p className="note" id="iconBy" style={{ marginTop: 14 }}>
-        {t.iconBy[0]} <a href="https://snwh.org/moka" target="_blank" rel="noopener">Moka Icons</a> {t.iconBy[1]} <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>
-      </p>
     </div>
   );
 }

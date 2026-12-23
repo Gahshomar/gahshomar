@@ -63,7 +63,7 @@ targets:
         LSApplicationCategoryType: public.app-category.productivity
         LSMinimumSystemVersion: "14.0"
         ITSAppUsesNonExemptEncryption: false
-        NSHumanReadableCopyright: "MIT licence"
+        NSHumanReadableCopyright: "© Gahshomar. Code under the MIT licence; app icon, all rights reserved."
   GahshomarMacWidgets:
     type: app-extension
     platform: macOS
