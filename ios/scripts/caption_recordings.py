@@ -98,7 +98,7 @@ def main(src, dst):
                     filters = r'fps=15:start_time=0,scale=-2:min(1440\,ih)'
                     if f.startswith('ipad-') and test == 'testTablet':
                         filters += ',transpose=cclock'
-                    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{t0:.2f}', '-fflags', '+igndts', '-i', video, '-t', f'{t1 - t0:.2f}',
+                    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{t0:.2f}', '-fflags', '+igndts', '-noaccurate_seek', '-i', video, '-t', f'{t1 - t0:.2f}',
                                     '-vf', filters, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '26', '-pix_fmt', 'yuv420p', '-an', cut], check=True)
                     sj = os.path.join(tmp, 'steps.json')
                     json.dump(ss, open(sj, 'w', encoding='utf-8'), ensure_ascii=False)
