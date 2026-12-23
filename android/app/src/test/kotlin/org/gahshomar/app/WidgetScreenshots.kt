@@ -164,6 +164,8 @@ fun renderWidget(path: String, lang: Lang, w: GlanceAppWidget, size: DpSize, eve
     val v = rv.apply(activity, frame)
     frame.addView(v, FrameLayout.LayoutParams((size.width.value * d).toInt(), (size.height.value * d).toInt()))
     activity.setContentView(frame, FrameLayout.LayoutParams((size.width.value * d).toInt() + 2 * pad, (size.height.value * d).toInt() + 2 * pad))
+    // Lay out now: the capture does it only when pictures are recorded, and the checks run either way.
+    org.robolectric.shadows.ShadowLooper.idleMainLooper()
     frame.captureRoboImage(path)
     views = all(frame)
     return texts(frame)
