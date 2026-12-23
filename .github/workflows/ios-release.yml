@@ -1,7 +1,7 @@
 # Builds the iPhone app (with its widgets and Apple Watch app) for the App Store and uploads it to
 # App Store Connect, where it goes to TestFlight. Run it by pushing a tag like ios-v6.0.0.
 #
-# It does nothing until these repository secrets exist (Settings > Secrets and variables > Actions):
+# Until these repository secrets exist it only builds and checks the archive (Settings > Secrets and variables > Actions):
 #   APPLE_TEAM_ID       the 10-character Team ID (developer.apple.com > Account > Membership details)
 #   ASC_KEY_ID          an App Store Connect API key's Key ID (App Store Connect > Users and Access >
 #   ASC_ISSUER_ID         Integrations > App Store Connect API; the Issuer ID is above the key list;
@@ -9,8 +9,11 @@
 #                         profiles itself), and the downloaded AuthKey_XXXX.p8 file's whole text
 # and an app record exists in App Store Connect with the bundle ID org.gahshomar.Gahshomar.
 #
-# Signing is automatic: with the API key, Xcode registers the bundle IDs and the App Group
-# group.org.gahshomar.Gahshomar, and makes the certificate and profiles. Nothing is kept here.
+# The archive is signed "to run locally" (ios/scripts/adhoc-sign.sh, which only records each
+# bundle's entitlements), and signed for the App Store when it is exported: with the API key, Xcode
+# registers the bundle IDs and the App Group and makes the certificate and profiles. Archiving with
+# automatic signing would ask for a development profile, which Apple gives only to a team with a
+# registered device. Nothing is kept here.
 name: iOS release
 
 on:
@@ -26,6 +29,8 @@ concurrency:
 
 env:
   CARGO_PROFILE_RELEASE_LTO: "false"
+  # App Store Connect takes only builds made with Xcode 26 or later; the runner's default is 16.4.
+  DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
 
 jobs:
   release:
@@ -41,29 +46,45 @@ jobs:
           P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
           if [ -z "$TEAM" ] || [ -z "$KEY" ] || [ -z "$ISSUER" ] || [ -z "$P8" ]; then
-            echo "::notice::App Store secrets not set yet (APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8): nothing to do. See the top of .github/workflows/ios-release.yml."
+            echo "::notice::App Store secrets not set yet (APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8): building without uploading. See the top of .github/workflows/ios-release.yml."
             echo "ok=false" >> "$GITHUB_OUTPUT"
           else
             echo "ok=true" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/checkout@v4
-        if: steps.ready.outputs.ok == 'true'
       - uses: dtolnay/rust-toolchain@stable
-        if: steps.ready.outputs.ok == 'true'
         with:
           targets: aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-apple-watchos,aarch64-apple-watchos-sim
       - name: Nightly Rust for the arm64_32 watch slice
-        if: steps.ready.outputs.ok == 'true'
         run: rustup toolchain install nightly --profile minimal --component rust-src
       - name: Build the core (iPhone, and Apple Watch arm64 + arm64_32)
-        if: steps.ready.outputs.ok == 'true'
         run: WATCH_ARM64_32=1 ios/scripts/build-core.sh release
       - name: Generate the Xcode project
-        if: steps.ready.outputs.ok == 'true'
         run: |
           brew install xcodegen
           cd ios && xcodegen generate
       - name: Archive
+        run: |
+          xcodebuild -version
+          # Build number: this workflow's run number, so every upload is new.
+          xcodebuild archive -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
+            -destination "generic/platform=iOS" -archivePath "$RUNNER_TEMP/Gahshomar.xcarchive" -quiet \
+            CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            WATCH_DEVICE_ARCHS="arm64 arm64_32"
+          ios/scripts/adhoc-sign.sh "$RUNNER_TEMP/Gahshomar.xcarchive/Products/Applications/Gahshomar.app"
+      - name: Check the archive (embedded watch app, both watch architectures, privacy manifests, entitlements)
+        run: |
+          app="$RUNNER_TEMP/Gahshomar.xcarchive/Products/Applications/Gahshomar.app"
+          watch="$app/Watch/GahshomarWatch.app"
+          test -d "$app/PlugIns/GahshomarWidgets.appex"
+          test -d "$watch"
+          lipo -info "$watch/GahshomarWatch" | tee /dev/stderr | grep -q arm64_32
+          for b in "$app" "$app/PlugIns/GahshomarWidgets.appex" "$watch" "$watch/PlugIns/GahshomarWatchWidgets.appex"; do
+            test -f "$b/PrivacyInfo.xcprivacy"
+            codesign -d --entitlements - --xml "$b" 2> /dev/null | grep -q group.org.gahshomar.Gahshomar
+          done
+          codesign --verify --deep --strict "$app"
+      - name: Upload to App Store Connect (TestFlight)
         if: steps.ready.outputs.ok == 'true'
         env:
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
@@ -72,29 +93,6 @@ jobs:
           P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
           printf '%s\n' "$P8" > "$RUNNER_TEMP/AuthKey.p8"
-          # Build number: this workflow's run number, so every upload is new.
-          xcodebuild archive -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
-            -destination "generic/platform=iOS" -archivePath "$RUNNER_TEMP/Gahshomar.xcarchive" \
-            DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION=${{ github.run_number }} \
-            WATCH_DEVICE_ARCHS="arm64 arm64_32" \
-            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
-            -authenticationKeyID "$KEY" -authenticationKeyIssuerID "$ISSUER"
-      - name: Check the archive (embedded watch app, both watch architectures, privacy manifests)
-        if: steps.ready.outputs.ok == 'true'
-        run: |
-          app="$RUNNER_TEMP/Gahshomar.xcarchive/Products/Applications/Gahshomar.app"
-          watch="$app/Watch/GahshomarWatch.app"
-          test -d "$app/PlugIns/GahshomarWidgets.appex"
-          test -d "$watch"
-          lipo -info "$watch/GahshomarWatch" | tee /dev/stderr | grep -q arm64_32
-          for b in "$app" "$app/PlugIns/GahshomarWidgets.appex" "$watch"; do test -f "$b/PrivacyInfo.xcprivacy"; done
-      - name: Upload to App Store Connect (TestFlight)
-        if: steps.ready.outputs.ok == 'true'
-        env:
-          TEAM: ${{ secrets.APPLE_TEAM_ID }}
-          KEY: ${{ secrets.ASC_KEY_ID }}
-          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
-        run: |
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
