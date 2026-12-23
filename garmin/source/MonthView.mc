@@ -105,36 +105,50 @@ class MonthView extends WatchUi.View {
         }
         if (total > avail) {
             // Rows closer than the font's line height: the digits themselves are shorter.
-            cellH = (avail - titleH - hS * 3 / 4 - switchH) / rows;
+            cellH = (avail - titleH - hS - switchH) / rows;
             var least = Txt.height(dc, day) * 2 / 3;
             if (cellH < least) {
                 cellH = least;
             }
-            total = titleH + hS * 3 / 4 + rows * cellH + switchH;
+            total = titleH + hS + rows * cellH + switchH;
         }
+        var titleF = Txt.L;
         if (head == null) {
             // On a round screen the switch under the grid must fit the screen's
-            // width at its lower edge: rows come closer until it does.
+            // width at its lower edge. First the rows come closer (not below the
+            // digits' own height), then the title gets smaller, and only then do
+            // the rows come closer still.
             var half = switchWidth(dc, hS) / 2 + 4;
-            var minH = Txt.height(dc, day) * 2 / 3;
-            for (var n = 0; n < 60; n++) {
-                var gap = cellH < Txt.height(dc, day) ? hS * 3 / 4 : hS;
-                var bottom = Sub.center(h, total) + titleH + gap + rows * cellH + hS / 2 + hS + hS / 4;
-                if (Ui.halfChord(w, h, bottom) >= half || cellH <= minH) {
+            var dayH = Txt.height(dc, day);
+            var floors = [dayH * 4 / 5, dayH * 4 / 5, dayH * 2 / 3] as Array<Number>;
+            for (var stage = 0; stage < 3; stage++) {
+                if (stage == 1) {
+                    titleF = Txt.M;
+                    titleH = Txt.height(dc, titleF);
+                    total = titleH + hS + rows * cellH + switchH;
+                }
+                for (var n = 0; n < 60; n++) {
+                    var bottom = Sub.center(h, total) + titleH + hS + rows * cellH + hS / 2 + hS + hS / 4;
+                    if (Ui.halfChord(w, h, bottom) >= half || cellH <= floors[stage]) {
+                        break;
+                    }
+                    cellH -= 1;
+                    total = titleH + hS + rows * cellH + switchH;
+                }
+                var end = Sub.center(h, total) + titleH + hS + rows * cellH + hS / 2 + hS + hS / 4;
+                if (Ui.halfChord(w, h, end) >= half) {
                     break;
                 }
-                cellH -= 1;
-                total = titleH + (cellH < Txt.height(dc, day) ? hS * 3 / 4 : hS) + rows * cellH + switchH;
             }
         }
         var y = Sub.center(h, total);
         var title = Words.monthName(cal, month) + " " + Txt.num(year);
         dc.setColor(Ui.FG, Graphics.COLOR_TRANSPARENT);
         if (head == null) {
-            Txt.draw(dc, w / 2, y, Txt.L, title, Graphics.TEXT_JUSTIFY_CENTER);
-            var tw = Txt.width(dc, Txt.L, title);
-            titleBox = [w / 2 - tw / 2 - 10, y, w / 2 + tw / 2 + 10, y + hT];
-            y += hT;
+            Txt.draw(dc, w / 2, y, titleF, title, Graphics.TEXT_JUSTIFY_CENTER);
+            var tw = Txt.width(dc, titleF, title);
+            titleBox = [w / 2 - tw / 2 - 10, y, w / 2 + tw / 2 + 10, y + titleH];
+            y += titleH;
         } else {
             var hm = Txt.height(dc, Txt.M);
             Txt.draw(dc, head[0], head[1], Txt.M, Txt.fit(dc, Txt.M, title, Sub.headerWidth()), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
@@ -148,11 +162,20 @@ class MonthView extends WatchUi.View {
             var col = fa ? 6 - c : c;
             Txt.draw(dc, x0 + col * cellW + cellW / 2, y, Txt.S, heads[(c + weekStart) % 7], Graphics.TEXT_JUSTIFY_CENTER);
         }
-        y += cellH < Txt.height(dc, day) ? hS * 3 / 4 : hS;
+        y += hS;
         var items = Store.between(first, first + len - 1);
         var r = cellH / 2 - 1;
         if (r > cellW / 2 - 1) {
             r = cellW / 2 - 1;
+        }
+        // Today's mark is a pill at least as wide as two digits: with rows closer
+        // than the font's line height a circle would be narrower than "28".
+        var markW = Txt.width(dc, day, Txt.num(28)) + 6;
+        if (markW < r * 2) {
+            markW = r * 2;
+        }
+        if (markW > cellW - 2) {
+            markW = cellW - 2;
         }
         for (var i = 0; i < rows * 7; i++) {
             var dayIdx = i - lead; // 0-based day of this month
@@ -170,7 +193,7 @@ class MonthView extends WatchUi.View {
             }
             if (z == today) {
                 dc.setColor(Ui.FG, Graphics.COLOR_TRANSPARENT);
-                dc.fillCircle(cx, cy - 1, r);
+                dc.fillRoundedRectangle(cx - markW / 2, cy - 1 - r, markW, r * 2, r);
                 dc.setColor(Ui.BG, Graphics.COLOR_TRANSPARENT);
             } else {
                 dc.setColor(outside ? Ui.FAINT : Ui.FG, Graphics.COLOR_TRANSPARENT);

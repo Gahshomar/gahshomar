@@ -1,5 +1,6 @@
 import Toybox.Lang;
 import Toybox.Application;
+import Toybox.Graphics;
 import Toybox.Test;
 
 //! Unit tests, run in the simulator: monkeydo gahshomar-test.prg DEVICE -t
@@ -160,6 +161,36 @@ module Tests {
         ok = eq(logger, "fa digits", Fa.digits(1405), "۱۴۰۵") && ok;
         // A tashdid is dropped and the letters around it still join: "بّد" = "بد".
         ok = eq(logger, "harakat", codes(Fa.visual("بّد")), codes(Fa.visual("بد"))) && ok;
+        return ok;
+    }
+
+    //! Long names wrap between words: nothing is lost and no line is too wide.
+    (:test)
+    function wrapping(logger as Logger) as Boolean {
+        var dc = (Graphics.createBufferedBitmap({:width => 50, :height => 50}).get() as Graphics.BufferedBitmap).getDc();
+        var ok = true;
+        var names = {"en" => "Mum and Dad's wedding anniversary", "fa" => "سالگرد ازدواج مامان و بابا"};
+        var langs = ["en", "fa"];
+        for (var i = 0; i < 2; i++) {
+            Store.set("langSet", langs[i]);
+            Txt.release();
+            var name = names[langs[i]] as String;
+            var max = Txt.width(dc, Txt.S, name) / 2;
+            var l = Wrap.lines(dc, Txt.S, name, max);
+            var joined = "";
+            for (var k = 0; k < l.size(); k++) {
+                joined += (k == 0 ? "" : " ") + l[k];
+                ok = eq(logger, "line fits", Txt.width(dc, Txt.S, l[k]) <= max, true) && ok;
+            }
+            ok = eq(logger, "all words kept", joined, name) && ok;
+            ok = eq(logger, "needs lines", Wrap.fits(dc, Txt.S, name, max, 1), false) && ok;
+            ok = eq(logger, "fits", Wrap.fits(dc, Txt.S, name, max, l.size()), true) && ok;
+            // A word wider than the line is broken, not lost; spaces at the end are ignored.
+            ok = eq(logger, "wide word", Wrap.fits(dc, Txt.S, name, 5, 99), false) && ok;
+            ok = eq(logger, "end space", Wrap.words(name + "  ").size(), Wrap.words(name).size()) && ok;
+        }
+        Store.set("langSet", null);
+        Txt.release();
         return ok;
     }
 }
