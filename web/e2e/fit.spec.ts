@@ -187,3 +187,66 @@ for (const lang of ['fa', 'en'] as const) {
     expect([...bad]).toEqual([]);
   });
 }
+
+// Event names in the pinned dates wrap at every width, never shortened with "…"; the row grows,
+// and dragging still lands where it was dropped when the rows differ in height.
+for (const lang of ['fa', 'en'] as const) {
+  test(`long names wrap in the pinned dates, ${lang}`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'the widths are set here, so one run is enough');
+    test.setTimeout(120_000);
+    await page.clock.setFixedTime(TODAY);
+    const prefs = lang === 'en' ? { lang: 'en', cal: 'gregorian', week: 1 } : { lang: 'fa' };
+    const title = lang === 'en' ? "Baba Bozorg and Maman Bozorg's wedding anniversary, dinner at their home" : 'سالگرد ازدواج پدربزرگ و مادربزرگ، شام در خانهٔ آن‌ها همراه با همهٔ خانواده';
+    const pins = ['2026-12-19', '2026-12-21', '2027-03-21'];
+    await page.addInitScript(([k, r]) => {
+      localStorage.setItem(k, r);
+      localStorage.setItem('gahshomar.webapp.tour', 'done');
+    }, [KEY, JSON.stringify({ v: 2, prefs, pins, events: [{ id: 'long', title, cal: 'persian', m: 9, d: 28, y: null, alarm: 1, note: '' }] })]);
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await page.goto('./');
+    const rows = page.locator('#pins tbody tr');
+    const bad: string[] = [];
+    for (const w of WIDTHS) {
+      await page.setViewportSize({ width: w, height: 1000 });
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      const tab = page.locator('#pinsTab'), phone = await tab.isVisible();
+      if (phone) await tab.click();
+      await expect(rows).toHaveCount(3);
+      for (const p of await page.evaluate((title) => {
+        const out: string[] = [], td = document.querySelector<HTMLElement>('#pins tbody td.d')!, tr = td.closest('tr')!;
+        const range = document.createRange(); range.selectNodeContents(td);
+        const text = range.getBoundingClientRect(), cell = td.getBoundingClientRect(), row = tr.getBoundingClientRect(), card = document.querySelector('#pins .card')!;
+        if (!td.innerText.includes(title)) out.push('the name is not there');
+        if (text.left < cell.left - 1 || text.right > cell.right + 1 || text.bottom > row.bottom + 1 || text.top < row.top - 1) out.push('the name is cut off');
+        if (card.scrollWidth > card.clientWidth + 1) out.push('the pinned dates scroll sideways');
+        // both dates of every row too, beside the days from the row before
+        for (const d of document.querySelectorAll('#pins td.f, #pins td.o')) if (d.scrollWidth > d.clientWidth + 1) out.push('a date is cut off: ' + d.textContent);
+        return out;
+      }, title)) bad.push(`${w}px: ${p}`);
+      if (phone) await page.locator('#calTab').click();
+    }
+    expect(bad).toEqual([]);
+
+    // at 800 px the rows are a list and the first one is taller
+    await page.setViewportSize({ width: 800, height: 1000 });
+    await expect(page.locator('#pins')).toHaveClass(/plist/);
+    const h = async (i: number) => (await rows.nth(i).boundingBox())!;
+    // (the page has settled into the new width once the first row is the taller one)
+    await expect.poll(async () => { const a = await rows.nth(0).boundingBox(), b = await rows.nth(1).boundingBox(); return a && b ? a.height - b.height : 0; }).toBeGreaterThan(0);
+    const grip = (await rows.first().locator('td.g').boundingBox())!;
+    const x = grip.x + grip.width / 2, y = grip.y + grip.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + (await h(1)).height, { steps: 10 }); // one row down
+    await page.mouse.up();
+    await expect(rows.nth(1)).toHaveAttribute('data-go', pins[0]);
+    await expect(rows.first()).toHaveAttribute('data-go', pins[1]);
+    await expect(page.locator('body')).not.toHaveClass(/dragging/);
+    const top = (await rows.nth(1).locator('td.g').boundingBox())!;
+    await page.mouse.move(x, top.y + top.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x, top.y + top.height / 2 - (await h(0)).height, { steps: 10 }); // and back
+    await page.mouse.up();
+    await expect(rows.first()).toHaveAttribute('data-go', pins[0]);
+  });
+}
