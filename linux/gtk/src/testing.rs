@@ -599,14 +599,17 @@ async fn flows(ui: &Rc<Ui>, run: &Run) {
             None => run.fail(format!("month grid lacks {target}")),
         }
         run.check(ui.st.borrow().view.month == 1, || "month grid did not pick the month".into());
+        wait(p.max(600)).await;
         screen_shot(ui, run, &format!("flow-{n:02}-{ln}-month-picked"));
-        wait(p).await;
 
-        // Gregorian and back.
-        greg.set_active(true);
-        run.check(ui.st.borrow().cal() == CalendarKind::Gregorian, || "Gregorian switch did nothing".into());
-        step(ui, run, &mut n, &format!("{ln}-gregorian"), p).await;
-        pers.set_active(true);
+        // The other calendar and back.
+        let own = ui.st.borrow().cal();
+        let (there, back) = if own == CalendarKind::Gregorian { (&pers, &greg) } else { (&greg, &pers) };
+        there.set_active(true);
+        run.check(ui.st.borrow().cal() != own, || "the calendar switch did nothing".into());
+        step(ui, run, &mut n, &format!("{ln}-other-calendar"), p).await;
+        back.set_active(true);
+        run.check(ui.st.borrow().cal() == own, || "the calendar did not switch back".into());
         act(ui, "today");
 
         // Pin the selected day and one more.

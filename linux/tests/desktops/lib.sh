@@ -115,8 +115,11 @@ start_sway() {
 T0=
 STEPS=()
 film_x() {
+  rm -f "$OUT/$NAME.raw.mkv"
   ffmpeg -loglevel error -y -f x11grab -draw_mouse 1 -framerate 15 -video_size "${W}x${H}" -i "$DISPLAY" \
     -c:v ffv1 "$OUT/$NAME.raw.mkv" & FILM=$!
+  # The film starts when ffmpeg has opened the screen and made its file.
+  for _ in $(seq 100); do [ -e "$OUT/$NAME.raw.mkv" ] && break; sleep 0.02; done
   T0=$(date +%s.%N)
 }
 # step "English caption" "Persian caption": the caption from now until the next step.

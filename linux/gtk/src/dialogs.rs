@@ -3,7 +3,7 @@
 use adw::prelude::*;
 use gahshomar_core::day::max_month_length;
 use gahshomar_core::events::{EventProblem, ALARMS};
-use gahshomar_core::format::{normalize_digits, years_text};
+use gahshomar_core::format::{localize_digits, normalize_digits, years_text};
 use gahshomar_core::ics::{export_ics, IcsOptions, DEFAULT_EXPORT_YEARS, EXPORT_YEARS};
 use gahshomar_core::{CalendarKind, Lang, MonthNames, YearlyEvent};
 use gahshomar_linux::panel::{panel_text, PanelStyle};
@@ -683,7 +683,7 @@ pub fn about(ui: &Ui) {
     let a = adw::AboutDialog::builder()
         .application_name(tt.app_full)
         .application_icon(crate::APP_ID)
-        .version(env!("CARGO_PKG_VERSION"))
+        .version(localize_digits(env!("CARGO_PKG_VERSION"), st.prefs.lang))
         .developer_name("Gahshomar contributors")
         .license_type(gtk::License::MitX11)
         .website("https://gahshomar.org")
