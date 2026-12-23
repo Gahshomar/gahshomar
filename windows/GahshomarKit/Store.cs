@@ -22,8 +22,9 @@ public sealed class MemoryStore(Dictionary<string, string>? values = null) : IAp
 
 /// <summary>The app's store on the PC: one JSON file of keys and texts. The app, its tray and its
 /// widget provider (all in one process) share it; writes go to a temporary file first, so a crash
-/// never leaves half a file. Data that could not be read is copied aside (.unreadable) before
-/// anything is saved over it; as long as there is no copy, changes wait in memory.</summary>
+/// never leaves half a file. A broken file is copied aside (.unreadable) before anything is saved
+/// over it; as long as there is no copy, changes wait in memory. When the file could not be read at
+/// start, nothing is saved until <see cref="Reload"/> has read it.</summary>
 public sealed class FileStore : IAppStore
 {
     readonly string path;
@@ -92,17 +93,11 @@ public sealed class FileStore : IAppStore
     /// is saved with the next change.</summary>
     void Save()
     {
+        if (unread) { Apply(values); return; }
         // Another process (an older instance still closing) may have written since: start from
         // what is on disk, so its keys are kept.
         var disk = Read(attempts: 5, out var broken);
         if (disk is null) { Apply(values); return; }
-        if (unread && disk.Count > 0)
-        {
-            // The data that could not be read at start is about to be saved over.
-            try { KeepCopy(); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Apply(values); return; }
-        }
-        unread = false;
         // Broken while the app runs: the app still has what it held.
         if (broken) disk = new(values);
         if (!SameAs(disk)) external = true;
@@ -150,6 +145,16 @@ public sealed class FileStore : IAppStore
     {
         lock (gate)
         {
+            if (unread)
+            {
+                if (Read(attempts: 1, out _) is not { } late) return false;
+                unread = false;
+                // The user's data counts, not what the app began with instead.
+                if (late.Count > 0) { pending.Clear(); values = late; return true; }
+                // There was none, or it was broken and is copied: go on with what the app has.
+                Save();
+                return false;
+            }
             string text;
             try { text = File.Exists(path) ? File.ReadAllText(path) : ""; }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
@@ -157,9 +162,6 @@ public sealed class FileStore : IAppStore
             external = false;
             if (text != written && Read(attempts: 1, out var broken) is { } disk && !broken)
             {
-                // The app started without its data: that data counts, not what the app began with.
-                if (unread) pending.Clear();
-                unread = false;
                 Apply(disk);
                 changed |= !SameAs(disk);
                 values = disk;

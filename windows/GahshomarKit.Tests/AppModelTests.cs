@@ -398,13 +398,6 @@ public class AppModelTests
         await Task.Delay(300, TestContext.Current.CancellationToken);
         held.Dispose();
         Assert.Equal("v", (await opening).Get("k"));
-        // Held for longer than the app waits: what was there is copied before it is saved over.
-        held = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-        var late = new FileStore(path);
-        held.Dispose();
-        Assert.Null(late.Get("k"));
-        late.Set("k", "new");
-        Assert.Contains("\"v\"", File.ReadAllText(path + ".unreadable"));
     }
 
     [Fact]
@@ -413,22 +406,30 @@ public class AppModelTests
         var path = Path.Combine(Directory.CreateTempSubdirectory().FullName, "store.json");
         new FileStore(path).Set("k", "v");
         FileStore late;
-        using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
-        {
-            late = new FileStore(path);
-            // Still held when the app saves for the first time: the change waits in memory.
-            late.Set("k", "default");
-            Assert.Equal("default", late.Get("k"));
-        }
-        Assert.Contains("\"v\"", File.ReadAllText(path));
-        // Free again: the app takes back what was there...
-        Assert.True(late.Reload());
-        Assert.Equal("v", late.Get("k"));
-        // ...or, if it saves first, a copy is kept.
         using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) late = new FileStore(path);
+        // Free now, but the app does not have its data yet: its first save waits.
+        late.Set("k", "default");
+        Assert.Equal("default", late.Get("k"));
+        Assert.Equal("v", new FileStore(path).Get("k"));
+        Assert.True(late.Reload());
+        Assert.False(late.Unread);
+        Assert.Equal("v", late.Get("k"));
         late.Set("k", "new");
-        Assert.Contains("\"new\"", File.ReadAllText(path));
-        Assert.Contains("\"v\"", File.ReadAllText(path + ".unreadable"));
+        Assert.Equal("new", new FileStore(path).Get("k"));
+    }
+
+    [Fact]
+    public void FileHeldAtStartThatHoldsNothingIsSavedTo()
+    {
+        var path = Path.Combine(Directory.CreateTempSubdirectory().FullName, "store.json");
+        File.WriteAllText(path, "{ broken");
+        FileStore late;
+        using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) late = new FileStore(path);
+        late.Set("k", "default");
+        Assert.False(late.Reload());
+        Assert.False(late.Unread);
+        Assert.Equal("{ broken", File.ReadAllText(path + ".unreadable"));
+        Assert.Equal("default", new FileStore(path).Get("k"));
     }
 
     [Fact]
