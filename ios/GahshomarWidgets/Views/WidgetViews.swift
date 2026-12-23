@@ -3,7 +3,8 @@ import SwiftUI
 import AppIntents
 import WidgetKit
 
-// The widgets' views, also compiled into the app for its widget gallery (UI test screenshots).
+// The widgets' views, also compiled into the app for its widget gallery (UI test screenshots),
+// and shared by the iPhone and Mac widgets.
 
 struct DayEntry: TimelineEntry {
     let date: Date
@@ -21,7 +22,9 @@ struct DayProvider: TimelineProvider {
         // One entry for today and a new timeline at midnight, which is also when the Control
         // Center control (which has no timeline of its own) is told to show the new day.
         let midnight = cal.date(byAdding: .day, value: 1, to: start) ?? Date().addingTimeInterval(86_400)
+        #if os(iOS)
         if #available(iOS 18.0, *) { ControlCenter.shared.reloadAllControls() }
+        #endif
         completion(Timeline(entries: [entry(Date())], policy: .after(midnight)))
     }
 
@@ -96,10 +99,10 @@ struct TodayView: View {
                     Spacer(minLength: 0)
                 }
             } else {
+                // Small: a glance, so only today's Persian date (events start at medium).
                 VStack(alignment: .leading, spacing: 6) {
                     BigDate(data: data, iso: entry.iso)
                     Spacer(minLength: 0)
-                    UpcomingList(items: data.upcoming(from: entry.iso, count: 1), compact: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
