@@ -9,7 +9,6 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -18,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -211,9 +211,10 @@ fun MonthScreen(store: Store, fmt: Fmt, day: String, cal: CalendarKind, rev: Int
             val title = if (months) fmt.num(view.year) else fmt.monthTitle(view)
             Text(
                 title + " ⌄",
-                style = MaterialTheme.typography.titleSmall,
+                // Near the top of a small round screen there is less width for "September 2026".
+                style = MaterialTheme.typography.titleSmall.let { if (LocalConfiguration.current.screenWidthDp < 210) it.copy(fontSize = 12.sp, letterSpacing = 0.sp) else it },
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { months = !months }.padding(horizontal = 8.dp, vertical = 2.dp)
+                modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { months = !months }.padding(horizontal = 4.dp, vertical = 2.dp)
                     .semantics { contentDescription = if (months) fmt.t.months else title },
             )
             Spacer(Modifier.height(4.dp))
@@ -258,17 +259,29 @@ private fun MonthsOfYear(fmt: Fmt, view: Month, modifier: Modifier, pick: (Month
     }
 }
 
-/** Like the months, the weeks share the height there is. A sixth week sits so low on the round screen that
- *  its outer days would be cut, so those months are drawn a little smaller. */
+/** Room above the first week: the clock, the title and the weekday letters. */
+private const val WEEKS_TOP = 74f
+
+/**
+ * One day's width and height: the largest at which the outer days of the last week stay inside the
+ * round screen. Small watches and months of six weeks get slightly smaller days.
+ */
+internal fun dayCell(screen: Float, weeks: Int): Pair<Float, Float> {
+    val r = screen / 2
+    val full = (screen - 44) / 7
+    val scale = (100 downTo 60).map { it / 100f }.firstOrNull { k ->
+        val x = 3 * full * k + 7 // the outer day's text
+        val y = WEEKS_TOP + (weeks - 0.5f) * 22 * k + 10 - r
+        x * x + y * y <= r * r
+    } ?: 0.6f
+    return full * scale to 22 * scale
+}
+
 @Composable
-private fun ColumnScope.Grid(store: Store, fmt: Fmt, view: Month, day: String, rev: Int) {
+private fun Grid(store: Store, fmt: Fmt, view: Month, day: String, rev: Int) {
     val grid = remember(view, rev, day) { store.book.monthGrid(view, store.prefs.week, day, store.prefs.occasions) }
-    val screen = LocalConfiguration.current.screenWidthDp.dp
-    val six = grid.days.size > 35
-    Column(
-        Modifier.weight(1f, fill = false)
-            .padding(start = if (six) screen * 0.06f else 0.dp, end = if (six) screen * 0.06f else 0.dp, bottom = if (six) screen * 0.13f else 0.dp),
-    ) {
+    val (w, h) = dayCell(LocalConfiguration.current.screenWidthDp.toFloat(), grid.days.size / 7)
+    Column(Modifier.width((w * 7).dp)) {
         Row(Modifier.fillMaxWidth()) {
             grid.weekdays.forEach { w ->
                 Text(
@@ -278,12 +291,12 @@ private fun ColumnScope.Grid(store: Store, fmt: Fmt, view: Month, day: String, r
             }
         }
         grid.days.chunked(7).forEach { week ->
-            Row(Modifier.fillMaxWidth().weight(1f, fill = false)) {
+            Row(Modifier.fillMaxWidth()) {
                 week.forEach { d ->
-                    Box(Modifier.weight(1f).heightIn(max = 22.dp).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                    Box(Modifier.weight(1f).height(h.dp), contentAlignment = Alignment.Center) {
                         if (d.inMonth) {
                             val bg = if (d.isToday) MaterialTheme.colorScheme.primary else Color.Transparent
-                            Box(Modifier.size(21.dp).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
+                            Box(Modifier.requiredSize((h - 1).dp).background(bg, CircleShape), contentAlignment = Alignment.Center) {
                                 Text(
                                     fmt.num(d.dayOfMonth.toInt()), modifier = Modifier.wrapContentHeight(unbounded = true), fontSize = 11.sp,
                                     fontWeight = if (d.isToday) FontWeight.Bold else FontWeight.Normal,

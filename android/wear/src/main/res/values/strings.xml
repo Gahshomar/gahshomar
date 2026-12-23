@@ -4,6 +4,4 @@
     <string name="tile_label">Gahshomar</string>
     <string name="tile_desc">Today’s Persian date and what is coming</string>
     <string name="comp_date">Persian date</string>
-    <string name="comp_next">Next event</string>
-    <string name="comp_occasion">Days to the next occasion</string>
 </resources>

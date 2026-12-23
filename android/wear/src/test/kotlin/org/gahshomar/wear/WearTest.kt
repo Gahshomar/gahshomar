@@ -101,17 +101,27 @@ class WearScreenshots {
         assertNothingCutAtRest()
     }
 
-    /** Khordad 1405 starts on a Friday: six weeks, the last one low on the round screen. */
-    @Test fun sixWeeks() = sixWeeks("wear-month-six-fa")
+    /** Every month of a year fits the round screen, also with a sixth week and on the smallest watch. */
+    @Test fun everyMonthFa() = everyMonth("wear-year", Lang.FA)
+    @Test fun everyMonthEn() = everyMonth("wear-year", Lang.EN)
 
     @Test @Config(qualifiers = "w192dp-h192dp-round-watch-xhdpi")
-    fun sixWeeksOnSmallWatch() = sixWeeks("wear-month-six-small-fa")
+    fun everyMonthSmallFa() = everyMonth("wear-year-small", Lang.FA)
 
-    private fun sixWeeks(name: String) {
-        val s = testStore(Lang.FA)
-        rule.setContent { WearApp(s, "2026-05-25", start = "month") }
-        shot(name)
-        assertNothingCutAtRest()
+    @Test @Config(qualifiers = "w192dp-h192dp-round-watch-xhdpi")
+    fun everyMonthSmallEn() = everyMonth("wear-year-small", Lang.EN)
+
+    private fun everyMonth(name: String, lang: Lang) {
+        val s = testStore(lang)
+        val f = Fmt(lang, MonthNames.IRANIAN)
+        val cal = if (lang == Lang.FA) CalendarKind.PERSIAN else CalendarKind.GREGORIAN
+        val day = androidx.compose.runtime.mutableStateOf("2026-04-10")
+        rule.setContent { WearTheme(lang == Lang.FA) { androidx.wear.compose.material3.AppScaffold(timeText = { WearTimeText(f) }) { androidx.compose.runtime.key(day.value) { MonthScreen(s, f, day.value, cal, 0) } } } }
+        for (n in 0L until 12L) {
+            day.value = java.time.LocalDate.parse("2026-04-10").plusMonths(n).toString()
+            shot("$name-${lang.name.lowercase()}-${day.value.take(7)}")
+            assertNothingCutAtRest()
+        }
     }
 
     // gahshomar.org's pictures (CI artifact `website-shots`; names are the site's contract).
@@ -175,7 +185,6 @@ class WearDataTest {
         testStore(Lang.EN)
         val g = Glance(ApplicationProvider.getApplicationContext(), TODAY)
         assertEquals("27 Azar 1405", g.fmt.persianLong(TODAY))
-        assertEquals("Yalda", g.title(g.nextOccasion!!).substringBefore(" "))
         assertEquals("s1", g.items.first().id)
     }
 

@@ -21,14 +21,11 @@ import androidx.wear.watchface.complications.data.ComplicationData
 import androidx.wear.watchface.complications.data.ComplicationType
 import androidx.wear.watchface.complications.data.LongTextComplicationData
 import androidx.wear.watchface.complications.data.PlainComplicationText
-import androidx.wear.watchface.complications.data.RangedValueComplicationData
 import androidx.wear.watchface.complications.data.ShortTextComplicationData
 import androidx.wear.watchface.complications.datasource.ComplicationRequest
 import androidx.wear.watchface.complications.datasource.SuspendingComplicationDataSourceService
 import com.google.common.util.concurrent.ListenableFuture
 import org.gahshomar.core.CalendarKind
-import org.gahshomar.core.ItemKind
-import org.gahshomar.core.daysBetween
 import org.gahshomar.core.ymdOf
 import org.gahshomar.shared.Fmt
 import org.gahshomar.shared.Store
@@ -47,10 +44,6 @@ class Glance(context: Context, val day: String = today()) {
     val fmt = Fmt(store.prefs.lang, store.prefs.names)
     val ymd = ymdOf(day, CalendarKind.PERSIAN)
     val items = store.book.comingUp(day, store.prefs.occasions)
-    // The next-event countdown shows the next one however far (up to a year), not only Coming up's 60 days.
-    val next = store.book.comingUp(day, store.prefs.occasions, 366).firstOrNull()
-    // The occasion countdown shows the next one however far (up to a year), not only Coming up's 60 days.
-    val nextOccasion = store.book.comingUp(day, true, 366).firstOrNull { it.kind == ItemKind.OCCASION }
     fun title(i: org.gahshomar.core.Item) = fmt.itemTitle(i, store.book)
 }
 
@@ -249,47 +242,6 @@ class DateComplicationService : SuspendingComplicationDataSourceService() {
             ComplicationType.LONG_TEXT -> LongTextComplicationData.Builder(plain(long), plain(long))
                 .setTitle(plain(f.wday(g.day)))
                 .setTapAction(openApp(this)).build()
-            else -> null
-        }
-    }
-}
-
-/** LONG_TEXT: the next event or occasion with its countdown; SHORT_TEXT: the countdown alone. */
-class NextEventComplicationService : SuspendingComplicationDataSourceService() {
-    override suspend fun onComplicationRequest(request: ComplicationRequest) = data(request.complicationType, Glance(this))
-    override fun getPreviewData(type: ComplicationType) = data(type, Glance(this))
-
-    private fun data(type: ComplicationType, g: Glance): ComplicationData? {
-        val f = g.fmt
-        val i = g.next
-        val title = i?.let { g.title(it) } ?: f.t.nothingComingUp
-        val count = i?.let { f.countdownShort(g.day, it.date) } ?: "–"
-        return when (type) {
-            ComplicationType.LONG_TEXT -> LongTextComplicationData.Builder(plain(title), plain("$title, $count"))
-                .setTitle(plain(count)).setTapAction(openApp(this)).build()
-            ComplicationType.SHORT_TEXT -> ShortTextComplicationData.Builder(plain(count), plain("$title, $count"))
-                .setTitle(plain(title.take(7))).setTapAction(openApp(this)).build()
-            else -> null
-        }
-    }
-}
-
-/** RANGED_VALUE: days to the next cultural occasion; the ring fills as it comes closer. */
-class OccasionComplicationService : SuspendingComplicationDataSourceService() {
-    override suspend fun onComplicationRequest(request: ComplicationRequest) = data(request.complicationType, Glance(this))
-    override fun getPreviewData(type: ComplicationType) = data(type, Glance(this))
-
-    private fun data(type: ComplicationType, g: Glance): ComplicationData? {
-        val f = g.fmt
-        val o = g.nextOccasion ?: return null
-        val n = daysBetween(g.day, o.date)
-        val name = g.title(o)
-        val desc = plain("$name, ${f.countdown(g.day, o.date, true)}")
-        return when (type) {
-            ComplicationType.RANGED_VALUE -> RangedValueComplicationData.Builder((365 - n).coerceAtLeast(0).toFloat(), 0f, 365f, desc)
-                .setText(plain(f.num(n))).setTitle(plain(name.take(7))).setTapAction(openApp(this)).build()
-            ComplicationType.SHORT_TEXT -> ShortTextComplicationData.Builder(plain(f.num(n)), desc)
-                .setTitle(plain(name.take(7))).setTapAction(openApp(this)).build()
             else -> null
         }
     }

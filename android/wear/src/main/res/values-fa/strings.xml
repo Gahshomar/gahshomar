@@ -4,6 +4,4 @@
     <string name="tile_label">گاه‌شمار</string>
     <string name="tile_desc">تاریخ شمسی امروز و آنچه در پیش است</string>
     <string name="comp_date">تاریخ شمسی</string>
-    <string name="comp_next">رویداد بعدی</string>
-    <string name="comp_occasion">روزها تا مناسبت بعدی</string>
 </resources>
