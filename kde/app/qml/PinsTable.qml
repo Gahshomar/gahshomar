@@ -62,7 +62,7 @@ QQC2.Page {
         }
         return Math.ceil(x) + 8 + Kirigami.Units.smallSpacing * 3 + pad + 2
     }
-    readonly property real evMin: Math.max(Kirigami.Units.gridUnit * 5, Math.min(evNeed, Math.max(twoLineNeed, wordNeed)))
+    readonly property real evMin: Math.max(Kirigami.Units.gridUnit * 5, Math.min(evNeed, Math.max(Math.min(twoLineNeed, Kirigami.Units.gridUnit * 14), wordNeed)))
     readonly property real gripW: Kirigami.Units.gridUnit * 1.6
     readonly property real xW: Kirigami.Units.gridUnit * 1.9
     // The narrowest tables put the day count under the dates too.
@@ -83,6 +83,10 @@ QQC2.Page {
     Text { id: lineProbe; visible: false; font: Kirigami.Theme.defaultFont; text: tbl.pins.map(p => p.main + p.other + p.ev).join(" ") || "x" }
     readonly property real lineH: Math.max(fm.height, lineProbe.implicitHeight)
     readonly property real rowH: lines > 1 ? lineH * lines + Kirigami.Units.smallSpacing * 3 : Math.max(lineH + Kirigami.Units.smallSpacing * 3, Kirigami.Units.gridUnit * 1.8)
+    // The room an event name has, not counting its dot. A name that needs more lines than the
+    // others makes its own row taller: names are never cut.
+    readonly property real evTextW: Math.max(1, colW(showEv ? 3 : 1, fitW) - 8 - Kirigami.Units.smallSpacing * 4)
+    readonly property int dateLines: 1 + (merged ? 1 : 0) + (gapUnder ? 1 : 0)
     // Widths of: weekday, main date (both dates when merged), other date, events, gap.
     // Spare room goes to the events column, or spreads over the dates when it is hidden.
     function colW(i, width) {
@@ -194,13 +198,25 @@ QQC2.Page {
                 readonly property real barW: vbar.visible && vbar.size < 1 ? vbar.width : 0
                 property int dragFrom: -1
                 property int dropAt: -1
+                // Before which row a drop at this height lands (rows can differ in height).
+                function rowAt(y) {
+                    let to = 0
+                    for (let i = 0; i < count; i++) {
+                        const it = itemAtIndex(i)
+                        if (it && y > it.y + it.height / 2) to = i + 1
+                    }
+                    return to
+                }
 
                 // Where a dragged row would land.
                 Rectangle {
                     visible: list.dropAt >= 0
                     width: list.width; height: 2
                     color: Kirigami.Theme.highlightColor
-                    y: list.dropAt * tbl.rowH - list.contentY - 1
+                    y: {
+                        const at = list.itemAtIndex(list.dropAt), last = list.itemAtIndex(list.dropAt - 1)
+                        return (at ? at.y : last ? last.y + last.height : 0) - list.contentY - 1
+                    }
                     z: 2
                 }
 
@@ -211,7 +227,9 @@ QQC2.Page {
                     readonly property var modelData: JSON.parse(j)
                     objectName: "pin-" + modelData.iso
                     width: ListView.view.width
-                    height: tbl.rowH
+                    height: Math.max(tbl.rowH, tbl.lineH * (tbl.evUnder ? tbl.dateLines + evLines : Math.max(tbl.dateLines, evLines)) + Kirigami.Units.smallSpacing * 3)
+                    readonly property int evLines: modelData.ev === "" ? 0 : evProbe.lineCount
+                    Text { id: evProbe; visible: false; text: r.modelData.ev; font: Kirigami.Theme.defaultFont; wrapMode: Text.Wrap; width: tbl.evTextW }
                     color: modelData.sel ? Qt.alpha(Kirigami.Theme.highlightColor, 0.2)
                          : index % 2 ? Kirigami.Theme.alternateBackgroundColor : Kirigami.Theme.backgroundColor
                     activeFocusOnTab: true
@@ -243,7 +261,7 @@ QQC2.Page {
                                 onPressed: list.dragFrom = r.index
                                 onPositionChanged: (m) => {
                                     const y = mapToItem(list.contentItem, m.x, m.y).y
-                                    list.dropAt = Math.max(0, Math.min(tbl.pins.length, Math.round(y / tbl.rowH)))
+                                    list.dropAt = list.rowAt(y)
                                 }
                                 onReleased: {
                                     let to = list.dropAt
@@ -286,7 +304,7 @@ QQC2.Page {
                                 spacing: Kirigami.Units.smallSpacing
                                 Item { width: Kirigami.Units.smallSpacing - parent.spacing; height: 1 }
                                 Rectangle { visible: r.modelData.evColor !== ""; width: 8; height: 8; radius: 4; color: r.modelData.evColor || "transparent" }
-                                QQC2.Label { objectName: "pinEv"; text: r.modelData.ev; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; Layout.fillWidth: true; rightPadding: Kirigami.Units.smallSpacing }
+                                QQC2.Label { objectName: "pinEv"; text: r.modelData.ev; wrapMode: Text.Wrap; Layout.fillWidth: true; rightPadding: Kirigami.Units.smallSpacing }
                             }
                             QQC2.Label {
                                 visible: tbl.gapUnder && text !== ""
@@ -314,7 +332,7 @@ QQC2.Page {
                                 anchors.leftMargin: Kirigami.Units.smallSpacing; anchors.rightMargin: Kirigami.Units.smallSpacing
                                 spacing: Kirigami.Units.smallSpacing
                                 Rectangle { visible: r.modelData.evColor !== ""; width: 8; height: 8; radius: 4; color: r.modelData.evColor || "transparent" }
-                                QQC2.Label { objectName: "pinEv"; text: r.modelData.ev; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; Layout.fillWidth: true }
+                                QQC2.Label { objectName: "pinEv"; text: r.modelData.ev; wrapMode: Text.Wrap; Layout.fillWidth: true }
                             }
                         }
                         QQC2.Label {

@@ -12,13 +12,14 @@ kept() { sed -n "s/.*\\[drive\\] $2 \\({.*\\)/\\1/p" "$out/log-$1.txt" | tail -1
 run() { # number, how it ends: close | kill | end
     local log=$out/log-$1.txt; : > "$log"
     GAHSHOMAR_DRIVE="restart-$1:$out" QT_FORCE_STDERR_LOGGING=1 timeout 120 "$app" 2> "$log" & local job=$!
-    local pid=""; dragged=""
+    local pid="" dragged=0
     while kill -0 "$job" 2>/dev/null; do
         [ -n "$pid" ] || pid=$(pgrep -P "$job" || true)
-        if [ -z "$dragged" ] && grep -q '\[drive\] drag ' "$log"; then
-            read -r x y < <(sed -n 's/.*\[drive\] drag //p' "$log")
-            xdotool mousemove "$x" "$y" sleep 0.3 mousedown 1 sleep 0.2 mousemove "$((x + 40))" "$y" sleep 0.2 mousemove "$((x + 60))" "$y" sleep 0.2 mouseup 1
-            dragged=1
+        # Each "drag x y x2 y2" the app asks for, with the real pointer.
+        if [ "$(grep -c '\[drive\] drag [0-9]' "$log")" -gt "$dragged" ]; then
+            dragged=$((dragged + 1))
+            read -r x y x2 y2 < <(sed -n 's/.*\[drive\] drag \([0-9]\)/\1/p' "$log" | sed -n "${dragged}p")
+            xdotool mousemove "$x" "$y" sleep 0.3 mousedown 1 sleep 0.2 mousemove "$(((x + 2 * x2) / 3))" "$(((y + 2 * y2) / 3))" sleep 0.2 mousemove "$x2" "$y2" sleep 0.2 mouseup 1
         fi
         if [ "$2" = kill ] && grep -q '\[drive\] kill' "$log"; then kill -9 "$pid"; break; fi
         sleep 0.05

@@ -18,8 +18,8 @@ export QT_NO_XDG_DESKTOP_PORTAL=1 QT_QPA_PLATFORMTHEME=kde QT_QUICK_CONTROLS_STY
 export LANG=${LANG:-en_US.UTF-8}
 colors=/usr/share/color-schemes/Breeze$([ "$scheme" = dark ] && echo Dark || echo Light).colors
 pt=$([ "$size" = large ] && echo 14 || echo 10)
-{ cat "$colors"; printf '\n[General]\nColorScheme=Breeze%s\nfont=Noto Sans,%s,-1,5,400,0,0,0,0,0,0,0,0,0,0,1\nsmallestReadableFont=Noto Sans,%s,-1,5,400,0,0,0,0,0,0,0,0,0,0,1\n[KDE]\nwidgetStyle=Breeze\n[Icons]\nTheme=breeze%s\n' \
-  "$([ "$scheme" = dark ] && echo Dark || echo Light)" "$pt" "$((pt-2))" "$([ "$scheme" = dark ] && echo -dark || true)"; } > "$XDG_CONFIG_HOME/kdeglobals"
+{ cat "$colors"; printf '\n[General]\nColorScheme=Breeze%s\nfont=Noto Sans,%s,-1,5,400,0,0,0,0,0,0,0,0,0,0,1\nsmallestReadableFont=Noto Sans,%s,-1,5,400,0,0,0,0,0,0,0,0,0,0,1\ntoolBarFont=Noto Sans,%s,-1,5,400,0,0,0,0,0,0,0,0,0,0,1\nmenuFont=Noto Sans,%s,-1,5,400,0,0,0,0,0,0,0,0,0,0,1\n[KDE]\nwidgetStyle=Breeze\n[Icons]\nTheme=breeze%s\n' \
+  "$([ "$scheme" = dark ] && echo Dark || echo Light)" "$pt" "$((pt-2))" "$pt" "$pt" "$([ "$scheme" = dark ] && echo -dark || true)"; } > "$XDG_CONFIG_HOME/kdeglobals"
 # A display of its own (from this shell's process id), so several runs can go side by side.
 n=$((100 + $$ % 5000)); while [ -e "/tmp/.X$n-lock" ]; do n=$((n + 1)); done
 display=:$n

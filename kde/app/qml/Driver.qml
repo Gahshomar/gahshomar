@@ -327,7 +327,8 @@ Item {
         // 5. a pinned row holds all its lines (dates, event, days)
         for (const { it } of leaves(top)) {
             const col = it.parent
-            if (col && col.objectName === "pinDates" && root.targets.pins && col.implicitHeight > root.targets.pins.rowH + 1) {
+            const tall = col && col.objectName === "pinDates" && col.implicitHeight > col.parent.height + 1
+            if (tall || it.objectName === "pinEv" && it.contentHeight > col.height + 1) {
                 fail(tag + ": pinned row too short for its lines: '" + it.text + "'"); n++
                 break
             }
@@ -376,6 +377,19 @@ Item {
                 then(() => { if (pinsScrolled) grabNow("sweep-" + lang + "-" + w + "x" + h + "-pins") }, 50)
                 then(() => scrollBack(), 50)
             }
+            // a very long event name: whole in the pinned table and in Coming up at every width
+            then(() => {
+                const fa = lang === "fa"
+                root.act("saveEvent", { id: "", title: fa ? "سالگرد ازدواج مادربزرگ و پدربزرگ، ناهار با همهٔ خانواده در باغ دایی بهرام" : "Grandmother and Grandfather’s wedding anniversary, lunch with the whole family", cal: "persian", m: 11, d: 10, y: "1340", alarm: 1, note: "" })
+            }, 300)
+            for (const [w, h] of [[360, 740], [600, 960], [1024, 768], [1280, 800]]) {
+                resize(w, h)
+                then(() => { pinsScrolled = scrollToPins() }, 50)
+                then(() => { check(lang + " " + w + "x" + h + " long name"); if (!find("pin-2027-01-30")) fail("no pinned row for the long name") }, 300)
+                then(() => grabNow("sweep-" + lang + "-" + w + "x" + h + "-long-name"), 50)
+                then(() => scrollBack(), 50)
+            }
+            then(() => { for (const e of JSON.parse(Backend.export_info()).events) if (e.title.length > 60) root.act("deleteEvent", e.id) }, 300)
             // the dialogs, at a phone and a desktop size
             for (const [w, h] of [[360, 740], [1280, 800]]) {
                 resize(w, h)
@@ -592,7 +606,13 @@ Item {
             then(() => tour.end())
             for (const iso of ["2026-12-25", "2027-03-21", "2027-01-23", "2026-12-21"]) pinDay(iso)
             press("unpin-2027-01-23")
-            then(() => root.act("movePin", { from: 2, to: 0 }))
+            // the last row, dragged by its grip to the top with the real pointer by the shell
+            then(() => {
+                const row = n => find("pin-" + root.v.pins[n].iso), x = root.targets.pins.gripW / 2
+                const a = row(2).mapToGlobal(x, row(2).height / 2), b = row(0).mapToGlobal(x, 3)
+                log("drag " + [a.x, a.y, b.x, b.y].map(Math.round).join(" "))
+            }, 300)
+            waitFor(() => root.v.pins[0].iso === "2026-12-21", "drag the last pinned row to the top")
             addEvent("Sara’s birthday", "1371", "Cake")
             addEvent("Book club", "", "")
             addEvent("To delete", "", "")
@@ -608,7 +628,7 @@ Item {
                 pick("prefLang", "fa")
             })
             // the divider, dragged with the real pointer by the shell
-            then(() => { const side = find("c-side"), p = side.mapToGlobal(root.v.rtl ? side.width : 0, side.height / 2); log("drag " + Math.round(p.x) + " " + Math.round(p.y)) }, 0)
+            then(() => { const side = find("c-side"), p = side.mapToGlobal(root.v.rtl ? side.width : 0, side.height / 2); log("drag " + [p.x, p.y, p.x + 60, p.y].map(Math.round).join(" ")) }, 0)
             waitFor(() => root.v.state.side > 0, "drag the divider")
             then(() => {
                 const v = root.v

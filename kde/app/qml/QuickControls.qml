@@ -48,6 +48,7 @@ QQC2.ToolBar {
             visible: bar.stackNav
             text: root.t("today")
             icon.name: "go-jump-today"
+            height: Math.max(implicitHeight, monthBtn.height)
             enabled: !(bar.v.sel.isToday && bar.v.month.isToday)
             onClicked: root.act("today")
         }
@@ -75,6 +76,7 @@ QQC2.ToolBar {
                 textRole: "text"
                 valueRole: "y"
                 currentIndex: 60
+                height: Math.max(implicitHeight, monthBtn.height)
                 width: Math.max(implicitWidth, Kirigami.Units.gridUnit * 5)
                 Accessible.name: root.t("year")
                 onActivated: root.act("setYear", currentValue)
@@ -92,6 +94,7 @@ QQC2.ToolBar {
                 objectName: "prevBtn"
                 icon.name: root.v.rtl ? "go-next" : "go-previous"
                 display: QQC2.AbstractButton.IconOnly
+                height: Math.max(implicitHeight, monthBtn.height)
                 text: root.t("prevMonth")
                 QQC2.ToolTip.text: text
                 QQC2.ToolTip.visible: hovered
@@ -102,6 +105,7 @@ QQC2.ToolBar {
                 objectName: "nextBtn"
                 icon.name: root.v.rtl ? "go-previous" : "go-next"
                 display: QQC2.AbstractButton.IconOnly
+                height: Math.max(implicitHeight, monthBtn.height)
                 text: root.t("nextMonth")
                 QQC2.ToolTip.text: text
                 QQC2.ToolTip.visible: hovered
@@ -122,6 +126,7 @@ QQC2.ToolBar {
             visible: bar.showToday && !bar.stackNav
             text: root.t("today")
             icon.name: "go-jump-today"
+            height: Math.max(implicitHeight, monthBtn.height)
             enabled: !(bar.v.sel.isToday && bar.v.month.isToday)
             onClicked: root.act("today")
         }
