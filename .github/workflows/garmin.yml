@@ -23,6 +23,8 @@ concurrency:
 
 env:
   SDK_VERSION: 9.3.1
+  # The private beta's own app id; the phone apps send to it as well as to the release's.
+  BETA_APP_ID: 3cb8784e-b74d-430a-b185-60c18885ebde
   SDK_ZIP: connectiq-sdk-lin-9.3.1-2026-12-07-7ab200325.zip
   SDK_MANAGER: github.com/lindell/connect-iq-sdk-manager-cli@v0.8.4
 
@@ -84,7 +86,7 @@ jobs:
     name: Build and unit tests
     needs: devices
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Watch definitions (from the devices job's cache)
@@ -163,6 +165,26 @@ jobs:
           path: out/
           if-no-files-found: ignore
 
+  more-models:
+    # The other fēnix 8 sizes and the smallest screens, on every push too: the
+    # widths where text runs out of room first, and the watch the app is tried on.
+    name: Screenshots of more watches
+    needs: devices
+    if: ${{ !cancelled() && needs.devices.result != 'failure' && github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/garmin-sim
+      - name: Screenshots
+        run: xvfb-run -a -s "-screen 0 1600x1200x24" garmin/tools/ci-shots.sh /tmp/key.der shots fenix843mm fenix8pro47mm fenix8solar47mm fenix8solar51mm fr255s vivoactive6
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: garmin-screenshots-more
+          path: shots/
+          if-no-files-found: ignore
+
   all-models:
     # Every watch in the manifest, each screen in English and Persian plus a
     # video, for visual review across models. Weekly (it takes a while).
@@ -191,8 +213,8 @@ jobs:
           if-no-files-found: ignore
 
   store:
-    # What the Connect IQ Store upload needs: Gahshomar.iq signed with the
-    # permanent release key, the icon, descriptions and screenshots. Master
+    # What the Connect IQ Store upload needs: Gahshomar.iq and the private beta
+    # Gahshomar-beta.iq, signed with the permanent release key, the icon, descriptions and screenshots. Master
     # master pushes only, so pull requests (and forks) never see the key.
     name: Store package
     needs: devices
@@ -222,12 +244,19 @@ jobs:
         run: |
           mkdir -p store
           monkeyc -e -r -w -o store/Gahshomar.iq -f garmin/monkey.jungle -y /tmp/release.der
+          # The private beta: the same app under its own id. Garmin wants a separate id
+          # for betas, which can never become the public release.
+          sed "s/$(grep -oP '<iq:application id="\K[^"]+' garmin/manifest.xml)/$BETA_APP_ID/" garmin/manifest.xml > garmin/beta-manifest.xml
+          grep -q "id=\"$BETA_APP_ID\"" garmin/beta-manifest.xml
+          sed 's/manifest.xml/beta-manifest.xml/' garmin/monkey.jungle > garmin/beta.jungle
+          monkeyc -e -r -w -o store/Gahshomar-beta.iq -f garmin/beta.jungle -y /tmp/release.der
           # For the release review: which key signed it, and which watches it holds.
           sha256sum /tmp/release.der | cut -c1-64 > store/release-key.sha256.txt
           rm -f /tmp/release.der
           # The .iq is a 7-Zip archive: a folder per part number, plus the manifest.
           7z l store/Gahshomar.iq > store/iq-contents.txt
           7z e -so store/Gahshomar.iq manifest.xml > store/iq-manifest.xml || true
+          7z e -so store/Gahshomar-beta.iq manifest.xml > store/iq-beta-manifest.xml || true
           ls -la store
       - name: Screenshots
         if: steps.key.outputs.ok == 'true'
