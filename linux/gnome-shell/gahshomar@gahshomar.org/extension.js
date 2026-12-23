@@ -81,6 +81,27 @@ function callService(method, args, cancellable = null) {
 }
 
 // Today, or the day GAHSHOMAR_TODAY (YYYY-MM-DD) names, for the tests.
+/// Tags every text under `actor` with the menu's language, so Persian is shaped as
+/// Persian (the digits ۴, ۵ and ۶ above all) on a desktop in another language too:
+/// otherwise Pango picks fonts and shapes by the desktop's own language. The tag is
+/// markup, because St replaces a text's attribute list whenever its style changes.
+function setTextLang(actor, lang) {
+    const tag = lang === 'fa' ? 'fa' : 'en';
+    const walk = a => {
+        if (a instanceof Clutter.Text) {
+            const text = a.get_text();
+            if (text && (a._gahshomarLang !== tag || a._gahshomarText !== text)) {
+                a.set_markup(`<span lang="${tag}">${GLib.markup_escape_text(text, -1)}</span>`);
+                a._gahshomarLang = tag;
+                a._gahshomarText = a.get_text();
+            }
+        }
+        for (const c of a.get_children())
+            walk(c);
+    };
+    walk(actor);
+}
+
 function today() {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(GLib.getenv('GAHSHOMAR_TODAY') ?? '');
     return m ? C.today(new Date(+m[1], +m[2] - 1, +m[3])) : C.today();
@@ -170,6 +191,7 @@ class GahshomarIndicator extends PanelMenu.Button {
     _updateLabel() {
         const p = this._prefs;
         this._label.text = C.inRange(this._today) ? C.panelText(this._today, p.panelStyle, p.lang, p.monthNames) : '';
+        setTextLang(this._label, p.lang);
     }
 
     /// Back to today's Persian month (glance surfaces open on the Persian date).
@@ -478,6 +500,7 @@ class GahshomarIndicator extends PanelMenu.Button {
         const app = this._app !== null;
         for (const it of [this._appSep, ...this._appItems])
             it.visible = app;
+        setTextLang(this.menu.box, lang);
     }
 
     // ---- the app ----

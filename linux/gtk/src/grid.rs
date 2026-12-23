@@ -1,7 +1,8 @@
 //! The quick date controls (Persian/Gregorian, month as a 3x4 grid, year,
 //! previous and next, Today) and the month grid.
 
-use std::rc::Weak;
+use std::cell::Cell;
+use std::rc::{Rc, Weak};
 
 use adw::prelude::*;
 use gahshomar_core::{CalendarKind, Day, Month};
@@ -73,6 +74,7 @@ impl Controls {
         let pop = gtk::Popover::builder().child(&month_grid).build();
         let month_btn = gtk::MenuButton::builder().popover(&pop).always_show_arrow(true).tooltip_text(tt.month).build();
         month_btn.add_css_class("gs-month-btn");
+        keep_inside(&pop, &month_btn);
         let years = gtk::StringList::new(&[]);
         let year_dd = gtk::DropDown::builder().model(&years).enable_search(false).tooltip_text(tt.year).build();
         year_dd.add_css_class("gs-year-btn");
@@ -184,6 +186,8 @@ pub struct MonthGrid {
     pub root: gtk::Grid,
     mode: GridMode,
     narrow: bool,
+    /// The weekday names are too wide for the columns: the short ones are shown.
+    tight: Rc<Cell<bool>>,
     ui: Weak<Ui>,
 }
 
@@ -221,7 +225,7 @@ impl MonthGrid {
             gtk::glib::Propagation::Stop
         });
         root.add_controller(keys);
-        MonthGrid { root, mode, narrow, ui: w }
+        MonthGrid { root, mode, narrow, tight: Rc::new(Cell::new(false)), ui: w }
     }
 
     /// Moves keyboard focus to a day's button.
@@ -244,13 +248,22 @@ impl MonthGrid {
             self.root.remove(&c);
         }
         for (i, w) in v.weekdays.iter().enumerate() {
-            let l = gtk::Label::new(Some(if self.narrow { &v.weekdays_narrow[i] } else { w }));
+            let short = self.narrow || self.tight.get();
+            let l = gtk::Label::new(Some(if short { &v.weekdays_narrow[i] } else { w }));
             l.add_css_class("gs-wd");
             l.add_css_class("dim-label");
             self.root.attach(&l, i as i32, 0, 1, 1);
         }
         let other = st.cal().other();
+        // On a short window the Pinned tab keeps only the week of the selected day (or
+        // of today), so the pinned table under it is on screen.
+        let one_week = self.mode == GridMode::Pin && self.ui.upgrade().is_some_and(|u| u.short.get());
+        let week_of = |d: Day| v.days.iter().position(|c| c.iso == d.to_iso()).map(|i| i / 7);
+        let week = week_of(st.sel).or_else(|| week_of(st.today)).unwrap_or(0);
         for (i, c) in v.days.iter().enumerate() {
+            if one_week && i / 7 != week {
+                continue;
+            }
             let d = Day::parse_iso(&c.iso).unwrap();
             let num = gtk::Label::new(Some(&c.label));
             num.add_css_class("gs-num");
@@ -320,8 +333,11 @@ impl MonthGrid {
                     GridMode::Pin => ui.toggle_pin(d),
                 });
             });
-            let r = i / 7 + 1;
+            let r = if one_week { 1 } else { i / 7 + 1 };
             self.root.attach(&b, (i % 7) as i32, r as i32, 1, 1);
+        }
+        if !self.narrow {
+            self.watch_width(v.weekdays.clone(), v.weekdays_narrow.clone());
         }
         if let Some(f) = focused {
             if let Ok(d) = Day::parse_iso(&f) {
@@ -330,4 +346,64 @@ impl MonthGrid {
             }
         }
     }
+
+    /// Watches the grid's width (an empty strip under the days tells it) and swaps the
+    /// weekday names for their short forms when the long ones would run together.
+    fn watch_width(&self, long: Vec<String>, short: Vec<String>) {
+        let strip = gtk::DrawingArea::builder().content_height(0).hexpand(true).build();
+        strip.set_can_target(false);
+        self.root.attach(&strip, 0, 20, 7, 1);
+        let (grid, tight) = (self.root.clone(), self.tight.clone());
+        strip.connect_resize(move |_, w, _| {
+            let labels: Vec<gtk::Label> = {
+                let mut v = vec![];
+                let mut c = grid.first_child();
+                while let Some(x) = c {
+                    c = x.next_sibling();
+                    if x.has_css_class("gs-wd") {
+                        if let Ok(l) = x.downcast::<gtk::Label>() {
+                            v.push(l);
+                        }
+                    }
+                }
+                v
+            };
+            let Some(first) = labels.first() else { return };
+            let widest = long.iter().map(|n| first.create_pango_layout(Some(n)).pixel_size().0).max().unwrap_or(0);
+            let want = (widest + 10) * 7 > w;
+            if want == tight.get() {
+                return;
+            }
+            tight.set(want);
+            let (long, short) = (long.clone(), short.clone());
+            gtk::glib::idle_add_local_once(move || {
+                for (i, l) in labels.iter().enumerate() {
+                    l.set_text(if want { &short[i] } else { &long[i] });
+                }
+            });
+        });
+    }
+}
+
+/// Shifts a menu button's popover sideways so it stays inside the window: a button at
+/// the window's edge (the month in Persian) would otherwise centre it half outside.
+pub fn keep_inside(pop: &gtk::Popover, btn: &impl IsA<gtk::Widget>) {
+    let btn = btn.clone().upcast::<gtk::Widget>();
+    pop.connect_show(move |pop| {
+        let Some(root) = btn.root() else { return };
+        let root: gtk::Widget = root.upcast();
+        let Some(b) = btn.compute_bounds(&root) else { return };
+        let pw = pop.measure(gtk::Orientation::Horizontal, -1).1 as f32;
+        let (ww, m) = (root.width() as f32, 6.0);
+        let centre = b.x() + b.width() / 2.0;
+        let (left, right) = (centre - pw / 2.0, centre + pw / 2.0);
+        let shift = if right > ww - m {
+            ww - m - right
+        } else if left < m {
+            m - left
+        } else {
+            0.0
+        };
+        pop.set_offset(shift.round() as i32, 0);
+    });
 }

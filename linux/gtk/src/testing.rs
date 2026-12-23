@@ -140,11 +140,57 @@ fn shot(ui: &Ui, run: &Run, name: &str) {
     }
 }
 
+/// A popover must open inside the window, not past its edge.
+fn popover_inside(ui: &Ui, run: &Run, pop: &gtk::Popover, what: &str) {
+    let win: gtk::Widget = ui.win.clone().upcast();
+    match pop.compute_bounds(&win) {
+        Some(r) => run.check(r.x() >= -1.0 && r.x() + r.width() <= win.width() as f32 + 1.0, || {
+            format!(
+                "{what}: popover from x {} to {} leaves the window (width {})",
+                r.x(),
+                r.x() + r.width(),
+                win.width()
+            )
+        }),
+        None => run.fail(format!("{what}: popover not shown")),
+    }
+}
+
+/// Where the window is on the screen, as the X server says (GTK places it itself here,
+/// with no window manager, not always in the corner).
+fn window_origin() -> Option<(i32, i32)> {
+    let out = std::process::Command::new("xdotool")
+        .args(["search", "--onlyvisible", "--class", "gahshomar", "getwindowgeometry", "--shell", "%@"])
+        .output()
+        .ok()?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    let (mut best, mut cur) = (None, (0, 0, 0));
+    for line in text.lines() {
+        let (k, v) = line.split_once('=')?;
+        let v: i32 = v.trim().parse().unwrap_or(0);
+        match k {
+            "X" => cur.0 = v,
+            "Y" => cur.1 = v,
+            "WIDTH" => cur.2 = v,
+            "SCREEN" if cur.2 > 200 && best.is_none_or(|(_, _, w)| cur.2 > w) => best = Some(cur),
+            _ => {}
+        }
+    }
+    best.map(|(x, y, _)| (x, y))
+}
+
 /// A picture of the whole X screen, popovers included (the tour), when `import` is there.
 fn screen_shot(ui: &Ui, run: &Run, name: &str) {
+    screen_shot_pad(ui, run, name, 0);
+}
+
+/// The same, taking in `pad` more pixels to the right and below the window, where a
+/// popover can stick out of it.
+fn screen_shot_pad(ui: &Ui, run: &Run, name: &str, pad: i32) {
     let path = run.out.join(format!("{name}.png"));
     let m = margin(ui);
-    let geom = format!("{}x{}+{m}+{m}", ui.win.width(), ui.win.height());
+    let (x, y) = window_origin().unwrap_or((0, 0));
+    let geom = format!("{}x{}+{}+{}", ui.win.width() + pad, ui.win.height() + pad, (x + m).max(0), (y + m).max(0));
     let ok = std::process::Command::new("import")
         .args(["-window", "root", "-crop", &geom])
         .arg(&path)
@@ -382,6 +428,35 @@ async fn sweep(ui: &Rc<Ui>, run: &Run) {
                 if ui.mode.get() == Mode::Narrow {
                     let stack = ui.parts.borrow().as_ref().and_then(|p| p.stack.clone());
                     if let Some(s) = stack {
+                        // Scrolled to the end, the day's buttons are whole, above the tab bar.
+                        let page = s
+                            .visible_child()
+                            .and_then(|c| find(&c, |w| w.is::<gtk::ScrolledWindow>()))
+                            .and_downcast::<gtk::ScrolledWindow>();
+                        if let Some(page) = page {
+                            let adj = page.vadjustment();
+                            adj.set_value(adj.upper() - adj.page_size());
+                            wait(300).await;
+                            let pw: gtk::Widget = page.clone().upcast();
+                            let label = t(&ui.st.borrow()).new_ev;
+                            match find(&pw, |w| {
+                                w.downcast_ref::<gtk::Button>().and_then(|b| b.label()).is_some_and(|l| l == label)
+                            }) {
+                                Some(b) => {
+                                    let r = rect(&b, &pw);
+                                    let inside = r.is_some_and(|r| {
+                                        r.y() >= -1.0 && r.y() + r.height() <= pw.height() as f32 + 1.0
+                                    });
+                                    run.check(inside, || {
+                                        format!("{at}: \"{label}\" is cut off at the end of the Calendar tab")
+                                    });
+                                }
+                                None => run.fail(format!("{at}: no \"{label}\" button on the Calendar tab")),
+                            }
+                            check_layout(ui, run, &format!("{at}-end"));
+                            shot(ui, run, &format!("sweep-{at}-end"));
+                            adj.set_value(0.0);
+                        }
                         s.set_visible_child_name("pinned");
                         wait(300).await;
                         check_layout(ui, run, &format!("{at}-pinned"));
@@ -415,7 +490,8 @@ async fn step(ui: &Ui, run: &Run, n: &mut u32, name: &str, pause: u64) {
     // Dialogs slide in: wait for that even in fast runs.
     wait(pause.max(600)).await;
     check_layout(ui, run, &format!("flow {name}"));
-    shot(ui, run, &format!("flow-{n:02}-{name}"));
+    // The whole screen: popovers and dialogs are windows of their own.
+    screen_shot_pad(ui, run, &format!("flow-{n:02}-{name}"), 240);
 }
 
 fn win(ui: &Ui) -> gtk::Widget {
@@ -487,6 +563,7 @@ async fn flows(ui: &Rc<Ui>, run: &Run) {
         month_btn.popup();
         step(ui, run, &mut n, &format!("{ln}-month-grid"), p).await;
         let pop = month_btn.popover().unwrap();
+        popover_inside(ui, run, &pop, &format!("{ln} month grid"));
         let target = {
             let st = ui.st.borrow();
             st.ctx().month_name(st.view.calendar, 1).to_string()
@@ -523,12 +600,36 @@ async fn flows(ui: &Rc<Ui>, run: &Run) {
             None => run.fail("no title field in the editor".into()),
         }
         step(ui, run, &mut n, &format!("{ln}-new-event"), p).await;
+        // Its month comes from a 3x4 grid too.
+        let mb = dialog(ui).and_then(|d| find(&d.upcast(), |w| w.has_css_class("gs-edit-month")));
+        let want = {
+            let st = ui.st.borrow();
+            st.ctx().month_name(st.cal(), 11).to_string()
+        };
+        match mb.and_downcast::<gtk::MenuButton>() {
+            Some(mb) => {
+                mb.popup();
+                step(ui, run, &mut n, &format!("{ln}-event-month-grid"), p).await;
+                if let Some(pop) = mb.popover() {
+                    popover_inside(ui, run, &pop, &format!("{ln} editor's month grid"));
+                }
+                match mb.popover().and_then(|pop| button_labelled(&pop.upcast(), &want)) {
+                    Some(b) => b.emit_clicked(),
+                    None => run.fail(format!("the editor's month grid lacks {want}")),
+                }
+                run.check(mb.label().is_some_and(|l| l == want), || "the editor's month did not change".into());
+            }
+            None => run.fail("no month button in the editor".into()),
+        }
         if let Some(b) = dialog_button(ui, run, tt.save) {
             b.emit_clicked();
         }
         wait(300).await;
         let id = ui.st.borrow().book.events().iter().find(|e| e.title == title).map(|e| e.id.clone());
         run.check(id.is_some(), || "saved event is not in the book".into());
+        run.check(ui.st.borrow().book.events().iter().any(|e| e.title == title && e.month == 11), || {
+            "the event was not saved in the month picked from the grid".into()
+        });
         run.check(dialog(ui).is_none(), || "editor stayed open".into());
         step(ui, run, &mut n, &format!("{ln}-event-saved"), p).await;
 

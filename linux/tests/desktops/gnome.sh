@@ -17,6 +17,9 @@ gsettings set org.gnome.shell enabled-extensions "['$EXT']"
 gsettings set org.gnome.shell disable-user-extensions false
 gsettings set org.gnome.shell welcome-dialog-last-shown-version '999'
 gsettings set org.gnome.desktop.interface clock-show-date true
+# The shell follows the colour scheme.
+if [ "$THEME" = dark ]; then gsettings set org.gnome.desktop.interface color-scheme prefer-dark
+else gsettings set org.gnome.desktop.interface color-scheme prefer-light; fi
 # This container also holds the other desktops: keep their apps out of the app grid.
 mkdir -p "$XDG_DATA_HOME/applications"
 for f in /usr/share/applications/*.desktop; do

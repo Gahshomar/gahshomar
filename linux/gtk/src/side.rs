@@ -71,6 +71,8 @@ impl SideView {
         }
         let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).build();
         list.add_css_class("boxed-list");
+        // The card wraps its rows; it does not stretch down the column.
+        list.set_valign(gtk::Align::Start);
         list.set_widget_name("evList");
         list.update_property(&[gtk::accessible::Property::Label(tt.coming)]);
         let lw = w.clone();
@@ -202,7 +204,8 @@ impl SideView {
         while let Some(c) = self.list.first_child() {
             self.list.remove(&c);
         }
-        let items = coming_up(&ctx, &st.book, sel, 365, cal, st.today);
+        // Coming up covers the next 60 days, as in every Gahshomar app.
+        let items = coming_up(&ctx, &st.book, sel, 60, cal, st.today);
         if items.is_empty() {
             let l = gtk::Label::builder().label(tt.no_up).margin_top(14).margin_bottom(14).build();
             l.add_css_class("dim-label");
