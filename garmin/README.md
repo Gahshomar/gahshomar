@@ -13,10 +13,13 @@ Events come from the Gahshomar phone app.
   `source/FaGlyphs.mc`; `source/Fa.mc` shapes and orders Persian text.
 - Build: `monkeyc -f monkey.jungle -d fr965 -y key.der -o gahshomar.prg`.
   Tests: `tools/ci-test.sh fr965 key.der` (needs the simulator).
-- CI: `.github/workflows/garmin.yml`.
+- CI: `.github/workflows/garmin.yml`. Its `store` job makes the store package and
+  `Gahshomar-beta.iq`, the same app under its own id for private betas: Garmin
+  never turns a beta into a public release.
 - Screenshots and videos: `tools/ci-shots.sh` drives the simulator by clicking
-  each watch's own buttons (`tools/sim-button.py`). CI runs it for five watches
-  on every push and for every watch weekly or on demand (`all-models` job).
+  each watch's own buttons (`tools/sim-button.py`). CI runs it for a dozen
+  watches (every fēnix 8 among them) on every push to master and for every watch
+  weekly (`all-models` job).
 - Instinct 3 Solar (176 px with a sub-window, 32 KB for glances) is left out
   for now: its month grid and month picker still overlap the sub-window.
 

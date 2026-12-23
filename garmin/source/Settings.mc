@@ -69,8 +69,15 @@ class SettingsTitle extends WatchUi.Drawable {
         // Beside the sub-window on watches that have one.
         var head = Sub.header();
         var x = head == null ? dc.getWidth() / 2 : head[0];
-        var max = head == null ? dc.getWidth() * 6 / 10 : Sub.headerWidth();
-        Txt.draw(dc, x, dc.getHeight() / 2, Txt.S, Txt.fit(dc, Txt.S, Words.get(:app), max), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        var y = dc.getHeight() / 2;
+        if (head == null) {
+            // The app's full name, on two lines: "Gahshomar", "Persian Calendar".
+            var hS = Txt.height(dc, Txt.S);
+            Txt.draw(dc, x, y - hS, Txt.S, Words.get(:app), Graphics.TEXT_JUSTIFY_CENTER);
+            Txt.draw(dc, x, y, Txt.S, Words.get(:subtitle), Graphics.TEXT_JUSTIFY_CENTER);
+            return;
+        }
+        Txt.draw(dc, x, y, Txt.S, Txt.fit(dc, Txt.S, Words.get(:app), Sub.headerWidth()), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 }
 
@@ -87,14 +94,14 @@ class SettingsItem extends WatchUi.CustomMenuItem {
         var label = Words.get(id);
         // Room inside the round screen, at the side the text starts from.
         var max = w * 66 / 100;
-        var big = focus ? Txt.L : Txt.M;
-        if (focus && Txt.width(dc, big, label) > max) {
-            big = Txt.M;
+        // One size for every row: medium when all the labels fit, else small.
+        var big = Txt.M;
+        var all = [:monthCal, :occasions, :afghan, :language] as Array<Symbol>;
+        for (var i = 0; i < all.size(); i++) {
+            if (Txt.width(dc, Txt.M, Words.get(all[i])) > max) {
+                big = Txt.S;
+            }
         }
-        if (Txt.width(dc, big, label) > max) {
-            big = Txt.S;
-        }
-        label = Txt.fit(dc, big, label, max);
         var hb = Txt.height(dc, big);
         var hs = Txt.height(dc, Txt.S);
         var y = (h - hb - hs) / 2;
