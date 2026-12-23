@@ -55,6 +55,8 @@ open class Strings {
     open val close = "Close"
     open val open = "Open"
     open val appName = "Gahshomar"
+    /** The full name, in About and the stores; labels under icons stay [appName]. */
+    open val fullName = "Gahshomar Persian Calendar"
     open val months = "Months"
     // event editor
     open val editorNew = "New yearly event"
@@ -97,7 +99,7 @@ open class Strings {
     open val yourEvents = "Your events"
     open val backupSave = "Save a backup"
     open val backupRestore = "Restore…"
-    open val backupNote = "Events stay on this device only. Save a backup to move them to another device."
+    open val backupNote = "Events are saved on this device. Save a backup to move them to another device."
     open fun backupAdded(n: String) = "$n events added"
     open val backupBad = "That file is not a Gahshomar backup."
     // help and tour
@@ -117,7 +119,7 @@ open class Strings {
         TourStep.Other to ("The other calendar" to "The same day in the other calendar. Tap it to switch the month to that calendar."),
         TourStep.Events to ("What’s coming" to "This day’s events, then what comes next: your yearly events and cultural occasions, counted in days. Tap one of your events to change it."),
         TourStep.New to ("New yearly event" to "Add a birthday, anniversary or memorial. It repeats every year on the same Persian date, even when the Gregorian date moves."),
-        TourStep.Export to ("Into your own calendar" to "Save your events for Google, Samsung or Outlook calendar, with reminders. There is no account: everything stays on this device."),
+        TourStep.Export to ("Into your own calendar" to "Save your events for Google, Samsung or Outlook calendar, with reminders. There is no account, and nothing is sent to us."),
         TourStep.Pin to ("Pin" to "Pin the selected day to keep it in the table of pinned dates."),
         TourStep.Pins to ("Pinned dates" to "Your pinned dates side by side in both calendars, with the days from each one to the one before it. Drag rows to change the order."),
         TourStep.Settings to ("Settings" to "Language, first day of the week, Afghan month names, cultural occasions, backups, and this tour again."),
@@ -181,6 +183,7 @@ object Fa : Strings() {
     override val close = "بستن"
     override val open = "باز کردن"
     override val appName = "گاه‌شمار"
+    override val fullName = "گاه‌شمار، تقویم شمسی"
     override val months = "ماه‌ها"
     override val editorNew = "رویداد سالانهٔ تازه"
     override val editorEdit = "ویرایش رویداد سالانه"
@@ -220,7 +223,7 @@ object Fa : Strings() {
     override val yourEvents = "رویدادهای شما"
     override val backupSave = "ذخیرهٔ پشتیبان"
     override val backupRestore = "بازگردانی…"
-    override val backupNote = "رویدادها فقط روی همین دستگاه می‌مانند. برای بردن به دستگاه دیگر، پشتیبان بگیرید."
+    override val backupNote = "رویدادها روی همین دستگاه ذخیره می‌شوند. برای بردن به دستگاه دیگر، پشتیبان بگیرید."
     override fun backupAdded(n: String) = "$n رویداد افزوده شد"
     override val backupBad = "این فایل پشتیبان گاه‌شمار نیست."
     override val help = "راهنما"
@@ -239,7 +242,7 @@ object Fa : Strings() {
         TourStep.Other to ("تقویم دیگر" to "همین روز در تقویم دیگر. آن را بزنید تا ماه به همان تقویم نشان داده شود."),
         TourStep.Events to ("آنچه در پیش است" to "رویدادهای همین روز و سپس آنچه در پیش است: رویدادهای سالانهٔ شما و مناسبت‌ها، با شمار روزها تا هر کدام. برای ویرایش، رویداد خودتان را بزنید."),
         TourStep.New to ("رویداد سالانهٔ تازه" to "تولد، سالگرد ازدواج یا سالگرد درگذشت را بیفزایید. هر سال در همان روز شمسی تکرار می‌شود، حتی وقتی روز میلادی جابه‌جا می‌شود."),
-        TourStep.Export to ("به تقویم خودتان" to "رویدادهایتان را با یادآوری برای تقویم گوگل، سامسونگ یا اوتلوک ذخیره کنید. حسابی در کار نیست: همه چیز روی همین دستگاه می‌ماند."),
+        TourStep.Export to ("به تقویم خودتان" to "رویدادهایتان را با یادآوری برای تقویم گوگل، سامسونگ یا اوتلوک ذخیره کنید. حسابی در کار نیست و چیزی برای ما فرستاده نمی‌شود."),
         TourStep.Pin to ("سنجاق" to "روز برگزیده را سنجاق کنید تا در جدول تاریخ‌های سنجاق‌شده بماند."),
         TourStep.Pins to ("تاریخ‌های سنجاق‌شده" to "تاریخ‌های سنجاق‌شده کنار هم در هر دو تقویم، با شمار روزها از هر کدام تا تاریخ پیش از آن. برای جابه‌جایی، ردیف‌ها را بکشید."),
         TourStep.Settings to ("تنظیمات" to "زبان، آغاز هفته، نام ماه‌های افغانستان، مناسبت‌ها، پشتیبان‌گیری و دیدن دوبارهٔ همین راهنما."),

@@ -17,8 +17,9 @@ import org.gahshomar.shared.Store
  * Garmin watch or the watch app, this does nothing and shows nothing.
  */
 object GarminSync {
-    /** The watch app's id (garmin/manifest.xml). */
-    const val APP_ID = "4a1f6c0e-9b3d-4e57-8a2c-6d1e0f5b7c93"
+    /** The watch app's id (garmin/manifest.xml), and the id of its private beta: Garmin never
+     *  turns a beta into the public app, so the beta has its own. */
+    val APP_IDS = listOf("4a1f6c0e-9b3d-4e57-8a2c-6d1e0f5b7c93", "3cb8784e-b74d-430a-b185-60c18885ebde")
 
     private var ciq: ConnectIQ? = null
     private var ready = false
@@ -83,8 +84,8 @@ object GarminSync {
     }
 
     private fun deliver(c: ConnectIQ, msg: Map<String, Any>) {
-        for (device in c.connectedDevices.orEmpty()) {
-            c.getApplicationInfo(APP_ID, device, object : ConnectIQ.IQApplicationInfoListener {
+        for (device in c.connectedDevices.orEmpty()) for (id in APP_IDS) runCatching {
+            c.getApplicationInfo(id, device, object : ConnectIQ.IQApplicationInfoListener {
                 override fun onApplicationInfoReceived(app: IQApp) {
                     runCatching { c.sendMessage(device, app, msg) { _: IQDevice, _: IQApp, _: ConnectIQ.IQMessageStatus -> } }
                 }
