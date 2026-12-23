@@ -78,13 +78,13 @@ class WearScreenshots {
             if (b.top < -1f || b.bottom > size.height + 1f || out) label else null
         }
         org.junit.Assert.assertTrue("Text cut by the round edge at rest: $bad", bad.isEmpty())
-        // Names and dates wrap, never shortened with "…".
+        // No text squeezed into less height than its line, and none shortened with "…".
         val short = all(root).filter { it.config.contains(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) }.flatMap { n ->
             val rs = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
             n.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(rs)
-            rs.filter { r -> (0 until r.lineCount).any { r.isLineEllipsized(it) } }.map { it.layoutInput.text.text }
+            rs.filter { r -> r.didOverflowHeight || (0 until r.lineCount).any { r.isLineEllipsized(it) } }.map { it.layoutInput.text.text }
         }
-        org.junit.Assert.assertTrue("Text shortened with an ellipsis: $short", short.isEmpty())
+        org.junit.Assert.assertTrue("Text cut or shortened: $short", short.isEmpty())
     }
 
     @Test fun monthEn() {
@@ -98,6 +98,19 @@ class WearScreenshots {
         val s = testStore(Lang.FA)
         rule.setContent { WearApp(s, TODAY, start = "month") }
         shot("wear-month-fa")
+        assertNothingCutAtRest()
+    }
+
+    /** Khordad 1405 starts on a Friday: six weeks, the last one low on the round screen. */
+    @Test fun sixWeeks() = sixWeeks("wear-month-six-fa")
+
+    @Test @Config(qualifiers = "w192dp-h192dp-round-watch-xhdpi")
+    fun sixWeeksOnSmallWatch() = sixWeeks("wear-month-six-small-fa")
+
+    private fun sixWeeks(name: String) {
+        val s = testStore(Lang.FA)
+        rule.setContent { WearApp(s, "2026-05-25", start = "month") }
+        shot(name)
         assertNothingCutAtRest()
     }
 
@@ -141,11 +154,16 @@ class WearScreenshots {
         shot("wear-coming-en")
     }
 
-    @Test fun monthsFa() {
+    @Test fun monthsFa() = months("wear-months-fa")
+
+    @Test @Config(qualifiers = "w192dp-h192dp-round-watch-xhdpi")
+    fun monthsOnSmallWatch() = months("wear-months-small-fa")
+
+    private fun months(name: String) {
         val s = testStore(Lang.FA)
         val f = Fmt(Lang.FA, MonthNames.IRANIAN)
         rule.setContent { WearTheme(true) { androidx.wear.compose.material3.AppScaffold(timeText = { WearTimeText(f) }) { MonthScreen(s, f, TODAY, CalendarKind.PERSIAN, 0, startInMonths = true) } } }
-        shot("wear-months-fa")
+        shot(name)
         assertNothingCutAtRest()
     }
 }
