@@ -44,6 +44,15 @@ struct EventEditor: View {
 
     private var maxDays: Int { Int(maxMonthLength(calendar: original.calendar, month: UInt8(month))) }
 
+    /// Puts the keyboard away first: above it there is no room for all twelve months.
+    private func openMonths() {
+        let typing = UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        Task { @MainActor in
+            if typing { try? await Task.sleep(for: .milliseconds(400)) }
+            monthsOpen = true
+        }
+    }
+
     var body: some View {
         let t = model.t, f = model.fmt
         let problem = model.validate(draft)
@@ -64,7 +73,7 @@ struct EventEditor: View {
                     .accessibilityIdentifier("eventDay")
                     LabeledContent(t.monthLabel) {
                         Button {
-                            monthsOpen = true
+                            openMonths()
                         } label: {
                             HStack(spacing: 4) {
                                 Text(f.monthName(original.calendar, month))

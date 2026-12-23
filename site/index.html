@@ -168,6 +168,13 @@ header .sugg{min-height:40px;padding:0 16px;font-size:15px}
 .orow{margin-top:16px;display:flex;flex-wrap:wrap;gap:10px}
 .orow .pill{white-space:normal;text-align:start;padding-block:8px}.orow .pill svg{width:20px;height:20px}
 [dir=rtl] .flipx{display:inline-block;transform:scaleX(-1)}
+/* the idea behind the icon */
+#icon{padding-block:clamp(40px,6vw,72px)}
+#icon h2{font-size:clamp(24px,3vw,32px);font-weight:800}
+#icon p{margin-top:12px;color:var(--dim);font-size:17px;max-width:46em}
+.icon{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(24px,5vw,64px);align-items:center}
+.icon img{width:clamp(140px,20vw,220px);height:auto}
+@media(max-width:760px){.icon{grid-template-columns:minmax(0,1fr)}}
 /* open source + footer */
 .os{background:var(--bar);border-top:1px solid var(--sep);padding-block:clamp(40px,6vw,72px)}
 .os .w{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:center}
@@ -287,11 +294,22 @@ footer .sp{flex:1}
   </div>
 </section>
 
+<section id="icon">
+  <div class="w icon">
+    <img src="icon.svg" width="256" height="256" data-alt="altIcon" alt="The Gahshomar icon">
+    <div>
+      <h2 data-t="ih">A year in the horn of an ibex</h2>
+      <p data-t="ip">The ibex in our icon comes from the painted cups of Susa, in the southwest of Iran, made about 6,000 years ago. Its great round horn is the Persian year, running clockwise from the red mark at the top: 1 Farvardin, Nowruz.</p>
+      <p data-t="ip2">The ring inside is the Gregorian year. The blue mark is 1 January, at its place in the Persian year, 79 days before Nowruz.</p>
+    </div>
+  </div>
+</section>
+
 <section class="os" id="source">
   <div class="w">
     <div>
       <h2 data-t="sh">Free and open source</h2>
-      <p data-t="sp">Gahshomar has been made in the open since 2014. Version 6 is MIT licensed. Translations, bug reports and code are welcome.</p>
+      <p data-t="sp">Gahshomar has been made in the open since 2014. The code of version 6 is MIT licensed. Translations, bug reports and code are welcome.</p>
     </div>
     <div class="cta">
       <a class="pill" href="https://github.com/Gahshomar/gahshomar" data-t="gh">Source on GitHub</a>
@@ -303,8 +321,7 @@ footer .sp{flex:1}
 
 <footer>
   <div class="w">
-    <span data-t="foot">Gahshomar Persian Calendar · MIT licence · No account, and no server that receives your events.</span>
-    <span><span data-t="ic1">App icon adapted from</span> <a href="https://snwh.org/moka">Moka Icons</a> <span data-t="ic2">by Sam Hewitt,</span> <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></span>
+    <span data-t="foot">Gahshomar Persian Calendar · MIT-licensed code, icon © Gahshomar · No account, and no server that receives your events.</span>
     <span class="sp"></span>
     <a href="privacy/" data-t="priv">Privacy</a>
     <a href="code-signing/" data-t="sign">Code signing policy</a>
@@ -330,8 +347,11 @@ const T = {
     f4p: 'Widgets, a Quick Settings tile, Apple Watch, Wear OS and Garmin watches, the menu bar and desktop panels show today’s Persian date. Your phone already shows the Gregorian one, so Gahshomar adds only what is missing.',
     dh: 'Where you can use it',
     dp: 'Every app is built with its own system’s controls, so it looks and feels like it came with your device. They share one date engine, so every device gives the same answer.',
-    sh: 'Free and open source', sp: 'Gahshomar has been made in the open since 2014. Version 6 is MIT licensed. Translations, bug reports and code are welcome.',
-    gh: 'Source on GitHub', bug: 'Report a problem', ic1: 'App icon adapted from', ic2: 'by Sam Hewitt,', foot: 'Gahshomar Persian Calendar · MIT licence · No account, and no server that receives your events.', v5: 'Looking for version 5?', priv: 'Privacy', sign: 'Code signing policy',
+    ih: 'A year in the horn of an ibex',
+    ip: 'The ibex in our icon comes from the painted cups of Susa, in the southwest of Iran, made about 6,000 years ago. Its great round horn is the Persian year, running clockwise from the red mark at the top: 1 Farvardin, Nowruz.',
+    ip2: 'The ring inside is the Gregorian year. The blue mark is 1 January, at its place in the Persian year, 79 days before Nowruz.', altIcon: 'The Gahshomar icon: an ibex with a round horn',
+    sh: 'Free and open source', sp: 'Gahshomar has been made in the open since 2014. The code of version 6 is MIT licensed. Translations, bug reports and code are welcome.',
+    gh: 'Source on GitHub', bug: 'Report a problem', foot: 'Gahshomar Persian Calendar · MIT-licensed code, icon © Gahshomar · No account, and no server that receives your events.', v5: 'Looking for version 5?', priv: 'Privacy', sign: 'Code signing policy',
     altWeb: 'The Gahshomar web app: a December month grid, pinned dates and upcoming events', altPhone: 'Gahshomar on iPhone', altWatch: 'Today’s Persian date on a Wear OS watch',
     altTablet: 'Gahshomar on an Android tablet: month grid, pinned dates and coming-up list', altExport: 'Adding yearly events to Google, Apple or Outlook', altPinned: 'Pinned dates with days between them',
     altWidgets: 'Home screen widgets on iPhone', altTile: 'Today widget on Android', altGarmin: 'Today on a Garmin fēnix watch', altGarminToday: 'Today on a Garmin fēnix watch', altAWatch: 'Today on Apple Watch',
@@ -365,8 +385,11 @@ const T = {
     f4p: 'ابزارک‌ها، کاشی تنظیمات سریع، اپل واچ، ساعت‌های Wear OS و گارمین، نوار منو و پنل‌های رومیزی تاریخ شمسی امروز را نشان می‌دهند. تاریخ میلادی را دستگاهتان خودش نشان می‌دهد؛ گاه‌شمار فقط آنچه را کم است می‌افزاید.',
     dh: 'کجا می‌توانید از آن استفاده کنید',
     dp: 'هر برنامه با کنترل‌های خود همان سیستم ساخته شده، پس انگار از اول همراه دستگاهتان بوده است. همه یک موتور تاریخ مشترک دارند و روی هر دستگاه یک پاسخ می‌دهند.',
-    sh: 'رایگان و متن‌باز', sp: 'گاه‌شمار از سال ۲۰۱۴ آشکارا ساخته می‌شود. نسخهٔ ۶ با پروانهٔ MIT منتشر می‌شود. ترجمه، گزارش اشکال و کد شما خوشایند است.',
-    gh: 'کد در گیت‌هاب', bug: 'گزارش اشکال', ic1: 'نماد برنامه برگرفته از', ic2: 'اثر Sam Hewitt، با پروانهٔ', foot: 'گاه‌شمار، تقویم شمسی. پروانهٔ MIT. بدون حساب کاربری و بدون سروری که رویدادهای شما را دریافت کند.', priv: 'حریم خصوصی', sign: 'سیاست امضای کد', v5: 'دنبال نسخهٔ ۵ می‌گردید؟',
+    ih: 'یک سال در شاخ یک بز کوهی',
+    ip: 'بز کوهیِ نماد ما از جام‌های نقاشی‌شدهٔ شوش آمده است که حدود ۶۰۰۰ سال پیش ساخته شده‌اند. شاخ بزرگ و گرد آن سال شمسی است و از نشان سرخ بالا، یعنی ۱ فروردین و نوروز، در جهت عقربه‌های ساعت پیش می‌رود.',
+    ip2: 'حلقهٔ درون شاخ سال میلادی است. نشان آبی ۱ ژانویه است، در جای خودش در سال شمسی، ۷۹ روز پیش از نوروز.', altIcon: 'نماد گاه‌شمار: بز کوهی با شاخی گرد',
+    sh: 'رایگان و متن‌باز', sp: 'گاه‌شمار از سال ۲۰۱۴ آشکارا ساخته می‌شود. کد نسخهٔ ۶ با پروانهٔ MIT منتشر می‌شود. ترجمه، گزارش اشکال و کد شما خوشایند است.',
+    gh: 'کد در گیت‌هاب', bug: 'گزارش اشکال', foot: 'گاه‌شمار، تقویم شمسی. کد با پروانهٔ MIT، نماد برنامه © گاه‌شمار. بدون حساب کاربری و بدون سروری که رویدادهای شما را دریافت کند.', priv: 'حریم خصوصی', sign: 'سیاست امضای کد', v5: 'دنبال نسخهٔ ۵ می‌گردید؟',
     altWeb: 'برنامهٔ وب گاه‌شمار: جدول ماه آذر، تاریخ‌های سنجاق‌شده و رویدادهای پیش رو', altPhone: 'گاه‌شمار روی آیفون', altWatch: 'تاریخ شمسی امروز روی ساعت Wear OS',
     altTablet: 'گاه‌شمار روی تبلت اندروید: جدول ماه، تاریخ‌های سنجاق‌شده و پیش رو', altExport: 'افزودن رویدادهای سالانه به تقویم گوگل، اپل یا اوتلوک', altPinned: 'تاریخ‌های سنجاق‌شده با فاصلهٔ روزها',
     altWidgets: 'ابزارک‌های صفحهٔ اصلی آیفون', altTile: 'ابزارک امروز در اندروید', altGarmin: 'امروز روی ساعت گارمین fēnix', altGarminToday: 'امروز روی ساعت گارمین fēnix', altAWatch: 'امروز روی اپل واچ',
@@ -586,6 +609,7 @@ function render(lang) {
   root.lang = lang; root.dir = lang === 'fa' ? 'rtl' : 'ltr';
   document.title = FULL[lang];
   for (const el of document.querySelectorAll('[data-t]')) if (t[el.dataset.t]) el.textContent = t[el.dataset.t];
+  for (const el of document.querySelectorAll('img[data-alt]')) el.alt = t[el.dataset.alt] || '';
   const b = document.getElementById('langBtn');
   b.textContent = lang === 'fa' ? 'English' : 'فارسی'; b.lang = lang === 'fa' ? 'en' : 'fa';
   b.setAttribute('aria-label', lang === 'fa' ? 'Read this page in English' : 'این صفحه به فارسی');

@@ -121,7 +121,7 @@ struct MonthPage: View {
 
     var body: some View {
         let f = model.fmt, m = model.month
-        VStack(spacing: 4) {
+        VStack(spacing: 2) {
             // The title sits in the page, not the toolbar: next to the clock a month name runs into the time.
             Button {
                 withAnimation { showMonths.toggle() }
@@ -136,17 +136,18 @@ struct MonthPage: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("monthButton")
             if showMonths { months(f, m) } else { days(f) }
-            HStack {
-                Button(model.t.today) { withAnimation { model.goToday(); showMonths = false } }
-                    .buttonStyle(.bordered).controlSize(.small)
+            // Stock buttons in their smallest size, on one line ("Gregorian"), so that a month of six
+            // weeks fits above them on the smallest watch.
+            HStack(spacing: 4) {
+                Button { withAnimation { model.goToday(); showMonths = false } } label: { bottomLabel(model.t.today) }
                     .accessibilityIdentifier("today")
-                Spacer(minLength: 4)
-                Button(model.cal == .persian ? model.t.gregorian : model.t.persian) {
+                Button {
                     withAnimation { model.setCalendar(model.cal == .persian ? .gregorian : .persian) }
-                }
-                .buttonStyle(.bordered).controlSize(.small)
-                .accessibilityIdentifier("calendarToggle")
+                } label: { bottomLabel(model.cal == .persian ? model.t.gregorian : model.t.persian) }
+                    .accessibilityIdentifier("calendarToggle")
             }
+            .buttonStyle(.bordered)
+            .controlSize(.mini)
         }
         .focusable()
         .digitalCrownRotation($crown, from: -1000, through: 1000, by: 1, sensitivity: .low, isContinuous: true)
@@ -161,13 +162,17 @@ struct MonthPage: View {
         .onAppear { if startWithMonths { showMonths = true } }
     }
 
+    private func bottomLabel(_ title: String) -> some View {
+        Text(title).lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity)
+    }
+
     /// The days fill whatever height is left between the title and the buttons, so the page fits
     /// the smallest watch (40 mm) without running up under the clock.
     private func days(_ f: Fmt) -> some View {
         let g = model.grid
         let rows = CGFloat(max(g.days.count / 7, 1))
         return GeometryReader { geo in
-            let rowH = max(12, (geo.size.height - 12) / rows)
+            let rowH = max(10, (geo.size.height - 12) / rows)
             let dot = min(20, rowH - 1)
             dayGrid(f, g, rowH: rowH, circle: dot)
         }

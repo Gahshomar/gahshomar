@@ -1,16 +1,26 @@
 The Gahshomar app icon
 
-Adapted from the calendar icon of Moka Icons by Sam Hewitt
-(https://snwh.org/moka, https://github.com/snwh/moka-icon-theme).
-Changes: an orange header band, and the handwritten word گاه‌شمار in place of the grid.
+© 2026 Gahshomar. All rights reserved.
 
-The icon is licensed under the Creative Commons Attribution-ShareAlike 4.0
-International licence (CC BY-SA 4.0), as Moka Icons is:
-https://creativecommons.org/licenses/by-sa/4.0/
+The icon is not covered by the MIT licence of the code in this repository.
 
-This covers the files in this folder and every app icon in this repository made from
-them. The MIT licence at the top of the repository covers the code, not the icon.
+You may copy and share the icon only as part of Gahshomar itself: in this repository and
+its copies, and in unmodified releases or builds of Gahshomar, including those of app
+stores and Linux distributions, and to show or link to Gahshomar.
 
-Credit line for the apps to show (About screen, or Settings; else the store description):
-  App icon adapted from Moka Icons by Sam Hewitt, CC BY-SA 4.0
-  نماد برنامه برگرفته از Moka Icons اثر Sam Hewitt، با پروانهٔ CC BY-SA 4.0
+If you change Gahshomar and publish your version, or use its code in another app, give it
+its own name and its own icon. Any other use of the icon needs our permission:
+https://github.com/Gahshomar/gahshomar/issues
+
+This covers the drawing in build.mjs in this folder and every picture it writes:
+
+- data/icons/hicolor/ and data/icons/HighContrast/
+- ios/*/Assets.xcassets/AppIcon.appiconset/
+- android/*/src/main/res/mipmap-xxxhdpi/ic_launcher_*
+- fastlane/metadata/android/en-US/images/icon.png and featureGraphic.png,
+  fastlane/metadata/windows/icon.png
+- web/public/icon*, web/public/apple-touch-icon.png, web/public/favicon.ico, site/icon.svg
+- garmin/resources/drawables/launcher_icon.png and date_icon.svg, garmin/store/icon.png
+- windows/Gahshomar/Assets/AppIcon.ico, Square*Logo*, StoreLogo* and Wide*Logo*
+
+and the icon wherever it shows in a picture of the apps.

@@ -59,7 +59,7 @@
         "android/app/src/main",
         "android/core/src/main"
       ],
-      "commit": "0260738ec3123c67ef7ae0eea67f36b4d8633c6e",
+      "commit": "465f13ce59aab9aad3219df2db7fd439e60f28e8",
       "shots": [
         "and-phone-fa",
         "and-phone-en",
@@ -79,7 +79,7 @@
       "paths": [
         "android/wear/src/main"
       ],
-      "commit": "0260738ec3123c67ef7ae0eea67f36b4d8633c6e",
+      "commit": "465f13ce59aab9aad3219df2db7fd439e60f28e8",
       "shots": [
         "wear-fa",
         "wear-en",

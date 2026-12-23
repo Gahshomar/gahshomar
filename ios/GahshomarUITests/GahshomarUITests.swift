@@ -217,7 +217,10 @@ final class GahshomarUITests: XCTestCase {
             settle()
             snap("editor-new-\(tag)")
             tap("eventMonth")
+            // All twelve months are in view, also when the keyboard was open.
+            XCTAssertTrue(el("month-1").waitForExistence(timeout: 3))
             settle()
+            XCTAssertTrue(el("month-1").isHittable && el("month-12").isHittable, "the month grid is cut")
             snap("editor-month-grid-\(tag)")
             tap("month-9")
             XCTAssertTrue(el("month-9").waitForNonExistence(timeout: 3))
@@ -693,18 +696,22 @@ final class GahshomarUITests: XCTestCase {
                 // The tip sits next to its control, not somewhere else on the screen.
                 let target = el(targets[step]!)
                 XCTAssertTrue(target.exists, "no target for \(step)")
-                // Measured from the tip's nearest text (title on top, body below), so tall tips above a
-                // bottom-bar control count as next to it.
+                // Measured from the tip's nearest part (title on top, buttons at the bottom), so tall tips
+                // above a bottom-bar control count as next to it.
                 let body = app.staticTexts.matching(NSPredicate(format: "label == %@", t.tour(step).body)).firstMatch
-                let tf = title.frame.union(body.frame), gf = target.frame
+                let last = step == TourStep.allCases.last
+                let next = app.buttons[last ? t.tourDone : t.tourNext].firstMatch
+                XCTAssertTrue(next.exists)
+                var tf = title.frame.union(body.frame).union(next.frame)
+                let skip = app.buttons[t.tourSkip].firstMatch
+                if !last && skip.exists { tf = tf.union(skip.frame) }
+                let gf = target.frame
                 let gap = max(tf.minY - gf.maxY, gf.minY - tf.maxY, 0)
                 if step != .events && step != .grid {
                     XCTAssertLessThan(gap, 140, "\(lang) step \(step): tip is \(gap) pt from its control")
                 }
                 settle()
                 snap("tour-\(lang.rawValue)-\(step.rawValue + 1)-\(step)")
-                let next = app.buttons[step == TourStep.allCases.last ? t.tourDone : t.tourNext].firstMatch
-                XCTAssertTrue(next.exists)
                 next.tap()
             }
             XCTAssertFalse(app.staticTexts[t.tour(.settings).title].waitForExistence(timeout: 1))
