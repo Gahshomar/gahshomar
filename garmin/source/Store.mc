@@ -112,9 +112,18 @@ module Store {
         return true;
     }
 
+    (:realEvents)
     function events() as Array<Dictionary> {
         var e = _get("events");
         return e instanceof Array ? e as Array<Dictionary> : [] as Array<Dictionary>;
+    }
+
+    //! For the screenshots of long names only (tools/ci-shots.sh): a long name tomorrow.
+    (:demoEvents)
+    function events() as Array<Dictionary> {
+        var d = Cal.toGregorian(Cal.today() + 1);
+        var t = isFa() ? "سالگرد ازدواج مامان و بابا" : "Mum and Dad's wedding anniversary";
+        return [{"t" => t, "c" => 1, "m" => d[1], "d" => d[2]}] as Array<Dictionary>;
     }
 
     //! The day an event falls on in `year` of its calendar, or null.

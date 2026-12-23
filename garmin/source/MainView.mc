@@ -31,17 +31,50 @@ class MainView extends WatchUi.View {
             return;
         }
         var hS = Txt.height(dc, Txt.M);
-        var big = Txt.XL;
-        var mid = Txt.L;
+        var date = Words.date(Cal.PERSIAN, today, false);
+        // The date is never cut: a long month name takes a smaller size.
+        var top = Txt.XL;
+        while (top < Txt.S && Txt.width(dc, top, date) > w * 9 / 10) {
+            top += 1;
+        }
+        var big = top;
+        var mid = big < Txt.L ? Txt.L : Txt.M;
         var head = Sub.header();
         var next = Store.upcoming(today, 1);
-        var nextH = next.size() > 0 ? hS * 3 / 2 : 0;
-        var total = (head == null ? hS : 0) + Txt.height(dc, big) + Txt.height(dc, mid) + nextH;
-        if (total > (h - Sub.top()) * 9 / 10) {
-            // Small screens (Instinct below its sub-window): one size down.
-            big = Txt.L;
-            mid = Txt.M;
-            total = (head == null ? hS : 0) + Txt.height(dc, big) + Txt.height(dc, mid) + nextH;
+        var dot = hS / 5;
+        var f = Txt.M;
+        var lines = [] as Array<String>;
+        var fixed = head == null ? hS : 0;
+        var total = fixed + Txt.height(dc, big) + Txt.height(dc, mid);
+        if (next.size() > 0) {
+            var text = (next[0][1] as String) + (Store.isFa() ? "، " : " · ") + Words.until((next[0][0] as Number) - today);
+            // As wide as the screen allows at the last line's height (round screens
+            // narrow towards the bottom): one line, then the small size, then more
+            // lines, with the date smaller to make room.
+            for (var n = 1; n <= 5; n++) {
+                var step = n < 3 ? Txt.XL : n == 3 ? Txt.L : Txt.M;
+                if (n == 1 && total + hS * 3 / 2 > (h - Sub.top()) * 9 / 10) {
+                    step = Txt.L;
+                }
+                big = step > top ? step : top;
+                mid = big < Txt.L ? Txt.L : big < Txt.M ? Txt.M : Txt.S;
+                var room = 0;
+                for (var k = n == 1 ? 0 : 1; k < 2; k++) {
+                    f = k == 0 ? Txt.M : Txt.S;
+                    total = fixed + Txt.height(dc, big) + Txt.height(dc, mid) + hS / 2 + (n == 1 ? hS : n * Txt.height(dc, f));
+                    room = Ui.halfChord(w, h, Sub.center(h, total) + total) * 2 - dot * 3 - 12;
+                    if (room < w / 3) {
+                        room = w / 3;
+                    }
+                    lines = Wrap.lines(dc, f, text, room);
+                    if (lines.size() <= n) {
+                        break;
+                    }
+                }
+                if (lines.size() <= n) {
+                    break;
+                }
+            }
         }
         var y = Sub.center(h, total);
         var cx = w / 2;
@@ -53,28 +86,28 @@ class MainView extends WatchUi.View {
             Txt.draw(dc, head[0], head[1], Txt.M, Txt.fit(dc, Txt.M, Words.weekday(today), Sub.headerWidth()), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         }
         dc.setColor(Ui.FG, Graphics.COLOR_TRANSPARENT);
-        Txt.draw(dc, cx, y, big, Txt.fit(dc, big, Words.date(Cal.PERSIAN, today, false), w - 20), Graphics.TEXT_JUSTIFY_CENTER);
+        Txt.draw(dc, cx, y, big, date, Graphics.TEXT_JUSTIFY_CENTER);
         y += Txt.height(dc, big);
         dc.setColor(Ui.DIM, Graphics.COLOR_TRANSPARENT);
         Txt.draw(dc, cx, y, mid, Txt.num(p[0]), Graphics.TEXT_JUSTIFY_CENTER);
         y += Txt.height(dc, mid) + hS / 2;
         if (next.size() > 0) {
             var it = next[0];
-            var line = it[1] + (Store.isFa() ? "، " : " · ") + Words.until((it[0] as Number) - today);
-            // As wide as the screen allows at this height (round screens narrow
-            // towards the bottom), in the small size before anything is cut.
-            var dot0 = hS / 5;
-            var room = Ui.halfChord(w, h, y + hS) * 2 - dot0 * 3 - 12;
-            var f = Txt.width(dc, Txt.M, line) <= room ? Txt.M : Txt.S;
-            line = Txt.fit(dc, f, line, room);
-            var tw = Txt.width(dc, f, line);
-            var dot = hS / 5;
-            var startX = cx - (tw + dot * 3) / 2;
             var fa = Store.isFa();
+            var lh = Txt.height(dc, f);
+            var tw = 0;
+            for (var i = 0; i < lines.size(); i++) {
+                var lw = Txt.width(dc, f, lines[i]);
+                tw = lw > tw ? lw : tw;
+            }
+            var startX = cx - (tw + dot * 3) / 2;
+            var first = lines.size() == 1 ? y + (hS - lh) / 2 : y;
             dc.setColor(Ui.kindColor(it[2] as Number), Graphics.COLOR_TRANSPARENT);
-            dc.fillCircle(fa ? startX + tw + dot * 2 : startX + dot, y + hS / 2, dot);
+            dc.fillCircle(fa ? startX + tw + dot * 2 : startX + dot, first + lh / 2, dot);
             dc.setColor(Ui.FG, Graphics.COLOR_TRANSPARENT);
-            Txt.draw(dc, fa ? startX : startX + dot * 3, y + (hS - Txt.height(dc, f)) / 2, f, line, Graphics.TEXT_JUSTIFY_LEFT);
+            for (var i = 0; i < lines.size(); i++) {
+                Txt.draw(dc, fa ? startX + tw : startX + dot * 3, first + i * lh, f, lines[i], Txt.start());
+            }
         }
     }
 
@@ -96,7 +129,8 @@ class MainView extends WatchUi.View {
             Txt.draw(dc, head[0], head[1], Txt.S, Txt.fit(dc, Txt.S, Words.get(:upcoming), Sub.headerWidth()), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
             y = Sub.top();
         }
-        var count = (h - y - h / 10) / rowH;
+        var bottom = h - h / 10;
+        var count = (bottom - y) / rowH;
         if (count < 1) {
             count = 1;
         }
@@ -110,25 +144,67 @@ class MainView extends WatchUi.View {
         }
         var left = w * 3 / 20;
         var right = w - left;
+        var dot = hM / 6;
+        // Beside its countdown each name gets one line in the medium size or up to two
+        // in the small one. When a name needs more, every row puts the countdown after
+        // the date instead, and the names use the whole width.
+        var size = Txt.M;
+        var beside = true;
+        for (var i = 0; i < items.size(); i++) {
+            var name = items[i][1] as String;
+            var z = items[i][0] as Number;
+            var u = Txt.width(dc, Txt.M, Words.until(z - today));
+            var room = right - left - u - dot * 5;
+            if (Txt.width(dc, Txt.M, name) > room) {
+                size = Txt.S;
+                if (!Wrap.fits(dc, Txt.S, name, room, 2)) {
+                    beside = false;
+                }
+            }
+            if (Txt.width(dc, Txt.S, Words.date(Cal.PERSIAN, z, false)) > room) {
+                beside = false;
+            }
+        }
+        var hN = Txt.height(dc, size);
         for (var i = 0; i < items.size(); i++) {
             var it = items[i];
             var z = it[0] as Number;
             var rel = Words.until(z - today);
-            var relW = Txt.width(dc, Txt.M, rel);
-            var dot = hM / 6;
-            var titleMax = right - left - relW - dot * 4;
-            var cy = y + rowH / 2;
+            var when = Words.date(Cal.PERSIAN, z, false);
+            var room = right - left - dot * 3;
+            if (beside) {
+                room -= Txt.width(dc, Txt.M, rel) + dot * 2;
+            } else {
+                when += (fa ? "، " : " · ") + rel;
+            }
+            var names = Wrap.lines(dc, size, it[1] as String, room);
+            var dates = Wrap.lines(dc, Txt.S, when, room);
+            var textH = names.size() * hN + dates.size() * hS;
+            var rh = textH + hS / 2 > rowH ? textH + hS / 2 : rowH;
+            if (i > 0 && y + rh > bottom) {
+                break;
+            }
+            var cy = y + rh / 2;
             // Dot at the start side, countdown at the end side.
             dc.setColor(Ui.kindColor(it[2] as Number), Graphics.COLOR_TRANSPARENT);
             dc.fillCircle(fa ? right - dot : left + dot, cy, dot);
             var tx = fa ? right - dot * 3 : left + dot * 3;
+            var ty = cy - textH / 2;
             dc.setColor(Ui.FG, Graphics.COLOR_TRANSPARENT);
-            Txt.draw(dc, tx, cy - (hM + hS) / 2, Txt.M, Txt.fit(dc, Txt.M, it[1] as String, titleMax), Txt.start());
+            for (var k = 0; k < names.size(); k++) {
+                Txt.draw(dc, tx, ty, size, names[k], Txt.start());
+                ty += hN;
+            }
             dc.setColor(Ui.DIM, Graphics.COLOR_TRANSPARENT);
-            Txt.draw(dc, tx, cy - (hM + hS) / 2 + hM, Txt.S, Words.date(Cal.PERSIAN, z, false), Txt.start());
-            dc.setColor(Ui.FG, Graphics.COLOR_TRANSPARENT);
-            Txt.draw(dc, fa ? left : right, cy - hM / 2, Txt.M, rel, fa ? Graphics.TEXT_JUSTIFY_LEFT : Graphics.TEXT_JUSTIFY_RIGHT);
-            y += rowH;
+            for (var k = 0; k < dates.size(); k++) {
+                Txt.draw(dc, tx, ty, Txt.S, dates[k], Txt.start());
+                ty += hS;
+            }
+            if (beside) {
+                dc.setColor(Ui.FG, Graphics.COLOR_TRANSPARENT);
+                Txt.draw(dc, fa ? left : right, cy - hM / 2, Txt.M, rel, fa ? Graphics.TEXT_JUSTIFY_LEFT : Graphics.TEXT_JUSTIFY_RIGHT);
+            }
+            y += rh;
             dc.setColor(Ui.FAINT, Graphics.COLOR_TRANSPARENT);
             dc.setPenWidth(1);
             dc.drawLine(left, y, right, y);
