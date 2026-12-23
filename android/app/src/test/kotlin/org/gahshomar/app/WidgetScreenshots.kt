@@ -72,6 +72,9 @@ class WidgetScreenshots {
         shot("widget-month-fa-dark", Lang.FA, MonthWidget(), DpSize(360.dp, 380.dp))
     }
 
+    @Test @Config(qualifiers = "+night") fun monthEnDark() { shot("widget-month-en-dark", Lang.EN, MonthWidget(), DpSize(360.dp, 380.dp)) }
+    @Test @Config(qualifiers = "+night") fun todayEnDark() { shot("widget-today-en-dark", Lang.EN, TodayWidget(), DpSize(170.dp, 170.dp)) }
+
     @Test fun monthTallEn() {
         val t = shot("widget-month-tall-en", Lang.EN, MonthWidget(), DpSize(360.dp, 500.dp))
         org.junit.Assert.assertTrue(t.toString(), t.any { it.startsWith("30") && !it.contains(" ") })
@@ -95,6 +98,8 @@ class WidgetLongNames {
     @Test @Config(qualifiers = "+fa-rIR-ldrtl") fun comingUpFa() = shot("widget-long-coming-fa", Lang.FA, ComingUpWidget(), DpSize(360.dp, 170.dp))
     @Test fun monthShortEn() = shot("widget-long-month-short-en", Lang.EN, MonthWidget(), DpSize(360.dp, 380.dp))
     @Test fun monthEn() = shot("widget-long-month-en", Lang.EN, MonthWidget(), DpSize(360.dp, 500.dp))
+    @Test @Config(qualifiers = "+fa-rIR-ldrtl-night") fun comingUpFaDark() = shot("widget-long-coming-fa-dark", Lang.FA, ComingUpWidget(), DpSize(360.dp, 170.dp))
+    @Test @Config(qualifiers = "+night") fun monthEnDark() = shot("widget-long-month-en-dark", Lang.EN, MonthWidget(), DpSize(360.dp, 500.dp))
     @Test @Config(qualifiers = "+fa-rIR-ldrtl") fun monthFa() = shot("widget-long-month-fa", Lang.FA, MonthWidget(), DpSize(360.dp, 500.dp))
 }
 
@@ -115,6 +120,10 @@ class WidgetMonthsMode {
         val t = months("widget-months-en", Lang.EN)
         org.junit.Assert.assertTrue(t.toString(), "Esfand" in t && "Coming up" in t && "Sara's birthday" in t.drop(t.indexOf("Coming up")))
     }
+
+    @Test @Config(qualifiers = "+night") fun enDark() { months("widget-months-en-dark", Lang.EN) }
+
+    @Test @Config(qualifiers = "+fa-rIR-ldrtl-night") fun faDark() { months("widget-months-fa-dark", Lang.FA) }
 
     @Test @Config(qualifiers = "+fa-rIR-ldrtl") fun fa() {
         val t = months("widget-months-fa", Lang.FA)

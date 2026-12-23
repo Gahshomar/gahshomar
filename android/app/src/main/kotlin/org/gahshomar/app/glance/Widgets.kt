@@ -172,7 +172,7 @@ private fun ComingUpUi(context: Context) {
                 Spacer(GlanceModifier.height(6.dp))
                 if (d.up.isEmpty()) Text(d.f.t.nothingComingUp, style = TextStyle(color = dim, fontSize = 13.sp))
                 // What the paddings, the date, the dot and the countdown leave for a name.
-                ItemChips(d, d.up.take(6), context, nameWidth = size.width.value - 200, room = size.height.value - 72)
+                ItemChips(d, d.up.take(6), context, nameWidth = size.width.value - 208, room = size.height.value - 72)
             }
         }
     }
@@ -183,33 +183,36 @@ private fun ComingUpUi(context: Context) {
 private fun ItemChips(d: Data, items: List<Item>, context: Context, nameWidth: Float, room: Float) {
     var left = room
     for ((n, it) in items.withIndex()) {
-        val chip = if (nameFits(context, d.title(it), nameWidth)) 34 else 52
-        left -= chip + 4
+        val lines = nameLines(context, d.title(it), nameWidth)
+        left -= chipHeight(lines) + 4
         if (n > 0 && left < 0) break
-        ItemChip(d, it, context, chip)
+        ItemChip(d, it, context, lines)
     }
 }
 
-/** Whether a chip's name fits one line of [width] dp; a longer one gets a taller chip and two lines. */
-private fun nameFits(context: Context, name: String, width: Float): Boolean {
+private fun chipHeight(lines: Int) = 16 + 18 * lines
+
+/** How many lines a chip's name takes in [width] dp, up to three; a longer name gets a taller chip. */
+private fun nameLines(context: Context, name: String, width: Float): Int {
     val m = context.resources.displayMetrics
     val paint = android.text.TextPaint().apply { textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 13f, m) }
-    return paint.measureText(name) <= width * m.density
+    return android.text.StaticLayout.Builder.obtain(name, 0, name.length, paint, (width * m.density).toInt().coerceAtLeast(1)).build().lineCount.coerceAtMost(3)
 }
 
 @Composable
-private fun ItemChip(d: Data, it: Item, context: Context, height: Int) {
+private fun ItemChip(d: Data, it: Item, context: Context, lines: Int) {
     Row(
         GlanceModifier.fillMaxWidth().padding(bottom = 4.dp),
     ) {
         Row(
-            GlanceModifier.fillMaxWidth().height(height.dp).background(GlanceTheme.colors.secondaryContainer).cornerRadius(12.dp).padding(horizontal = 10.dp)
+            GlanceModifier.fillMaxWidth().height(chipHeight(lines).dp).background(GlanceTheme.colors.secondaryContainer).cornerRadius(12.dp).padding(horizontal = 10.dp)
                 .clickable(actionStartActivity(openIntent(context, MainActivity.ACTION_DAY, it.date))),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Dot(it)
             Spacer(GlanceModifier.width(8.dp))
-            Text(d.title(it), GlanceModifier.defaultWeight(), maxLines = if (height > 34) 2 else 1, style = TextStyle(color = GlanceTheme.colors.onSecondaryContainer, fontSize = 13.sp))
+            Text(d.title(it), GlanceModifier.defaultWeight(), maxLines = lines, style = TextStyle(color = GlanceTheme.colors.onSecondaryContainer, fontSize = 13.sp))
+            Spacer(GlanceModifier.width(8.dp))
             Text(d.f.countdownShort(d.today, it.date), style = TextStyle(color = GlanceTheme.colors.primary, fontSize = 12.sp, fontWeight = FontWeight.Medium))
         }
     }
@@ -362,9 +365,9 @@ private fun MonthContent(context: Context, saved: Preferences) {
             }
         }
         val up = d.store.book.comingUp(sel, d.prefs.occasions).take(listRows)
-        val nameWidth = LocalSize.current.width.value - 130
+        val nameWidth = LocalSize.current.width.value - 138
         // With room for one short row only, a name of two lines is left to the header, which has it already.
-        if (up.isNotEmpty() && (listRows > 1 || nameFits(context, d.title(up[0]), nameWidth))) {
+        if (up.isNotEmpty() && (listRows > 1 || nameLines(context, d.title(up[0]), nameWidth) == 1)) {
             Spacer(GlanceModifier.height(4.dp))
             Text(f.t.widgetComingUp, style = TextStyle(color = GlanceTheme.colors.primary, fontSize = 13.sp, fontWeight = FontWeight.Medium))
             ItemChips(d, up, context, nameWidth, room = listRows * 38f)
