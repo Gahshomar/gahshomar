@@ -47,10 +47,12 @@ class MainView extends WatchUi.View {
         var fixed = head == null ? hS : 0;
         var total = fixed + Txt.height(dc, big) + Txt.height(dc, mid);
         if (next.size() > 0) {
-            var text = (next[0][1] as String) + (Store.isFa() ? "، " : " · ") + Words.until((next[0][0] as Number) - today);
+            var name = next[0][1] as String;
+            var rel = Words.until((next[0][0] as Number) - today);
+            var text = name + (Store.isFa() ? "، " : " · ") + rel;
             // As wide as the screen allows at the last line's height (round screens
             // narrow towards the bottom): one line, then the small size, then more
-            // lines, with the date smaller to make room.
+            // lines (the name, then the countdown on its own), with the date smaller to make room.
             for (var n = 1; n <= 5; n++) {
                 var step = n < 3 ? Txt.XL : n == 3 ? Txt.L : Txt.M;
                 if (n == 1 && total + hS * 3 / 2 > (h - Sub.top()) * 9 / 10) {
@@ -66,7 +68,12 @@ class MainView extends WatchUi.View {
                     if (room < w / 3) {
                         room = w / 3;
                     }
-                    lines = Wrap.lines(dc, f, text, room);
+                    if (n == 1) {
+                        lines = Wrap.lines(dc, f, text, room);
+                    } else {
+                        lines = Wrap.lines(dc, f, name, room);
+                        lines.add(rel);
+                    }
                     if (lines.size() <= n) {
                         break;
                     }
@@ -106,6 +113,9 @@ class MainView extends WatchUi.View {
             dc.fillCircle(fa ? startX + tw + dot * 2 : startX + dot, first + lh / 2, dot);
             dc.setColor(Ui.FG, Graphics.COLOR_TRANSPARENT);
             for (var i = 0; i < lines.size(); i++) {
+                if (i > 0 && i == lines.size() - 1) {
+                    dc.setColor(Ui.DIM, Graphics.COLOR_TRANSPARENT); // the countdown
+                }
                 Txt.draw(dc, fa ? startX + tw : startX + dot * 3, first + i * lh, f, lines[i], Txt.start());
             }
         }
