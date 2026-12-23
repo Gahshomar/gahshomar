@@ -39,7 +39,10 @@ QQC2.Page {
     readonly property real mainNeed: widest(fmb, "main")
     readonly property real otherNeed: widest(fm, "other")
     readonly property real gapNeed: Math.max(widest(fm, "gap"), Kirigami.Units.gridUnit * 3)
-    readonly property real evMin: Kirigami.Units.gridUnit * 5
+    // Fit ordinary names in two lines. A very long title must not hide the entire column.
+    readonly property real evNeed: widest(fm, "ev") + 8 + Kirigami.Units.smallSpacing * 3
+    readonly property real wordNeed: { let x = 0; for (const p of pins) for (const word of p.ev.split(" ")) x = Math.max(x, fm.advanceWidth(word)); return Math.ceil(x) + 8 + Kirigami.Units.smallSpacing * 3 + pad }
+    readonly property real evMin: Math.max(Kirigami.Units.gridUnit * 5, Math.min(Kirigami.Units.gridUnit * 10, evNeed, Math.max(evNeed * 0.6, wordNeed)))
     readonly property real gripW: Kirigami.Units.gridUnit * 1.6
     readonly property real xW: Kirigami.Units.gridUnit * 1.9
     // The narrowest tables put the day count under the dates too.
@@ -49,7 +52,9 @@ QQC2.Page {
     readonly property real dateNeed: Math.max(mainNeed, otherNeed)
     readonly property bool showWd: !merged || fixed + wdNeed + dateNeed + evMin <= w
     readonly property bool showEv: fixed + dateNeed + evMin <= w
-    readonly property real rowH: gapUnder ? fm.height * 3 + Kirigami.Units.smallSpacing * 3 : merged ? fm.height * 2 + Kirigami.Units.smallSpacing * 3 : Math.max(fm.height + Kirigami.Units.smallSpacing * 3, Kirigami.Units.gridUnit * 1.8)
+    // Event names that do not fit their column wrap onto a second line rather than being cut.
+    readonly property bool evWraps: showEv && colW(3) < evNeed
+    readonly property real rowH: gapUnder ? fm.height * 3 + Kirigami.Units.smallSpacing * 3 : merged || evWraps ? fm.height * 2 + Kirigami.Units.smallSpacing * 3 : Math.max(fm.height + Kirigami.Units.smallSpacing * 3, Kirigami.Units.gridUnit * 1.8)
     // Widths of: weekday, main date (both dates when merged), other date, events, gap.
     // Spare room goes to the events column, or spreads over the dates when it is hidden.
     function colW(i) {
@@ -260,7 +265,7 @@ QQC2.Page {
                                 anchors.leftMargin: Kirigami.Units.smallSpacing; anchors.rightMargin: Kirigami.Units.smallSpacing
                                 spacing: Kirigami.Units.smallSpacing
                                 Rectangle { visible: r.modelData.evColor !== ""; width: 8; height: 8; radius: 4; color: r.modelData.evColor || "transparent" }
-                                QQC2.Label { text: r.modelData.ev; elide: Text.ElideRight; Layout.fillWidth: true }
+                                QQC2.Label { objectName: "pinEv"; text: r.modelData.ev; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; Layout.fillWidth: true }
                             }
                         }
                         QQC2.Label {
