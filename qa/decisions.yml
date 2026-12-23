@@ -53,6 +53,17 @@ rules:
     applies: [web]
     review: Does the web app at phone width look like the iPhone app pictures, and at tablet and desktop width like the iPad app pictures?
 
+  - id: full-app-name
+    since: 2026-12-23
+    rule: >-
+      Where an app is named in full (store listings, About, page titles, the website, the web
+      app's manifest name) it is "Gahshomar Persian Calendar", in Persian "گاه‌شمار، تقویم شمسی". Labels under
+      icons stay "Gahshomar" / "گاه‌شمار", because phones cut long names there. App IDs do not
+      change.
+    applies: [all]
+    auto: full_app_name
+    review: Does every store listing, About window and page title shown use the full name, and every label under an icon the short one?
+
   - id: calendar-names
     since: 2026-12-16
     rule: >-
@@ -113,6 +124,9 @@ rules:
     rule: >-
       Conversion is by picking a day in the month grid. No typed or pasted date input field
       for conversion, and no copy-as-text buttons.
+    exceptions: >-
+      The `gahshomar` terminal command (`gahshomar convert 1405-01-01`) takes a typed date: a
+      terminal has no grid. This is about app windows, panels and widgets.
     applies: [all]
     review: Is there a date text field, paste button or copy button for converting dates?
 
@@ -320,6 +334,16 @@ rules:
     applies: [all]
     review: Is there a passing review verdict for this release, written by someone other than the builder?
 
+  - id: cli-on-every-desktop
+    since: 2026-12-19
+    rule: >-
+      The `gahshomar` terminal command ships on Linux, macOS (Homebrew) and Windows (inside the
+      Store package, through an App Execution Alias). On macOS and Windows it shows the events
+      saved in the Mac or Windows app and never writes them. The D-Bus service, the tray icon
+      and the Linux panel formats stay Linux only.
+    applies: [linux, mac, windows]
+    review: In the macOS and Windows terminal films, does `gahshomar upcoming` list the events the app saved (Sara's birthday, Baba Bozorg's memorial) and does `gahshomar` start from a plain terminal?
+
   - id: publish-after-reviewed-videos
     since: 2026-12-19
     rule: >-
@@ -354,6 +378,12 @@ rules:
       including through dependencies between projects (the Rust crates it uses, the Garmin
       message the phone apps send, shared CI actions). qa/ci_paths.py is the map, and the check
       fails when a workflow's path filter would miss a dependency.
+    exceptions: >-
+      CI must also be efficient (2026-12-23). Two workflows repeat, on more systems, what each
+      app's own workflow already tests on every change, so they run weekly: devices.yml (the wide
+      device matrix) only weekly, and linux-packages.yml weekly and when something that shapes a
+      package changes. The slowest Android jobs (all six tablet videos, the reproducible build)
+      run weekly and on release tags.
     applies: [all]
     auto: ci_runs_what_changed
 

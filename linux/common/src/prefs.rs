@@ -141,8 +141,14 @@ impl Prefs {
 
 /// The desktop's preferred languages, most wanted first: `LANGUAGE` (a colon
 /// list), then `LC_ALL`, `LC_MESSAGES` and `LANG`.
+///
+/// On macOS and Windows the system's preferred languages come first (a
+/// terminal's `LANG` often says English whatever the system language is).
 pub fn locale_tags() -> Vec<String> {
     let mut out = Vec::new();
+    if cfg!(any(target_os = "macos", windows)) {
+        out.extend(sys_locale::get_locales());
+    }
     if let Ok(l) = std::env::var("LANGUAGE") {
         out.extend(l.split(':').filter(|s| !s.is_empty()).map(str::to_string));
     }

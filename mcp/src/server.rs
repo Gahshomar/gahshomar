@@ -24,10 +24,10 @@ use serde::{Deserialize, Serialize};
 use crate::today;
 
 /// Runs the server on standard input and output until the client hangs up.
-pub(crate) fn serve(events: Option<PathBuf>, month_names: MonthNames) -> Result<(), Box<dyn std::error::Error>> {
+pub(crate) fn serve(events: Option<Events>, month_names: MonthNames) -> Result<(), Box<dyn std::error::Error>> {
     let rt = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
     rt.block_on(async {
-        let server = Gahshomar::new(events, month_names, None);
+        let server = Gahshomar::with_events(events, month_names, None);
         server.serve(rmcp::transport::stdio()).await?.waiting().await?;
         Ok(())
     })
@@ -53,9 +53,27 @@ const MAX_COUNT: u32 = 100;
 /// Longest .ics export, in years.
 const MAX_EXPORT_YEARS: u32 = 50;
 
+/// Where the user's events come from; read again on every call, never written.
+#[derive(Clone)]
+pub enum Events {
+    /// A Gahshomar backup or event list on disk.
+    File(PathBuf),
+    /// Read by the caller (the Mac and Windows apps keep them in their own stores).
+    Load(std::sync::Arc<dyn Fn() -> Result<EventBook, String> + Send + Sync>),
+}
+
+impl Events {
+    fn read(&self) -> Result<EventBook, String> {
+        match self {
+            Events::File(path) => read_book(path),
+            Events::Load(f) => f(),
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct Gahshomar {
-    events: Option<PathBuf>,
+    events: Option<Events>,
     names: MonthNames,
     /// A fixed "today" for tests; the clock otherwise.
     fixed_today: Option<Day>,
@@ -502,6 +520,10 @@ fn portable(schema: serde_json::Map<String, serde_json::Value>) -> serde_json::M
 #[tool_router]
 impl Gahshomar {
     pub fn new(events: Option<PathBuf>, names: MonthNames, fixed_today: Option<Day>) -> Self {
+        Self::with_events(events.map(Events::File), names, fixed_today)
+    }
+
+    pub fn with_events(events: Option<Events>, names: MonthNames, fixed_today: Option<Day>) -> Self {
         let mut tool_router = Self::tool_router();
         for route in tool_router.map.values_mut() {
             let tool = &mut route.attr;
@@ -669,7 +691,7 @@ impl Gahshomar {
         let today = self.today();
         let days = p.days.unwrap_or(gahshomar_core::events::COMING_UP_DAYS).clamp(1, MAX_RANGE_DAYS as u32);
         let book = match &self.events {
-            Some(path) => Some(read_book(path)?),
+            Some(e) => Some(e.read()?),
             None => None,
         };
         let filter = Filter { occasions: p.occasions.unwrap_or(true) };
@@ -711,10 +733,10 @@ impl Gahshomar {
         let today = self.today();
         let mut events: Vec<YearlyEvent> = Vec::new();
         if p.include_saved_events {
-            let Some(path) = &self.events else {
+            let Some(source) = &self.events else {
                 return Err("the server was started without the user's events file (--events)".into());
             };
-            events.extend(read_book(path)?.events().iter().cloned());
+            events.extend(source.read()?.events().iter().cloned());
         }
         for (i, e) in p.events.iter().enumerate() {
             let ev = YearlyEvent {
