@@ -87,6 +87,7 @@ jobs:
           test -d "$app/PlugIns/GahshomarWidgets.appex"
           test -d "$watch"
           lipo -info "$watch/GahshomarWatch" | tee /dev/stderr | grep -q arm64_32
+          trap 'echo "::error::Archive check failed: $BASH_COMMAND (${b:-app})"' ERR
           for b in "$app" "$app/PlugIns/GahshomarWidgets.appex" "$watch" "$watch/PlugIns/GahshomarWatchWidgets.appex"; do
             test -f "$b/PrivacyInfo.xcprivacy"
             test "$(plutil -extract CFBundleVersion raw "$b/Info.plist")" = "${{ github.run_number }}"

@@ -39,6 +39,9 @@ targets:
       - target: GahshomarWatch # embedded as the iPhone app's companion
     entitlements:
       path: Gahshomar/Gahshomar.entitlements
+      # XcodeGen writes the file from these: without them it empties it.
+      properties:
+        com.apple.security.application-groups: [group.org.gahshomar.Gahshomar]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.gahshomar.Gahshomar
@@ -82,6 +85,8 @@ targets:
       - package: GahshomarKit
     entitlements:
       path: GahshomarWidgets/GahshomarWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.org.gahshomar.Gahshomar]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.gahshomar.Gahshomar.Widgets
