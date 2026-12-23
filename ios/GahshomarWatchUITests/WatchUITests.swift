@@ -115,6 +115,9 @@ final class WatchUITests: XCTestCase {
             sleep(2)
             swipeToMonth()
             XCTAssertEqual(title.label, chosen, "the calendar chosen on the watch is lost")
+            // The month's last week (Azar 1405 has six) stays clear of the buttons, the smallest watch included.
+            let last = app.staticTexts.matching(NSPredicate(format: "label == %@", fa ? "۳۰" : "30")).allElementsBoundByIndex.map(\.frame.maxY).max()
+            XCTAssertLessThanOrEqual(last ?? .infinity, el("today").frame.minY + 1, "the buttons cover the last week")
             step("The calendar chosen on the watch is kept", "تقویم برگزیده روی ساعت مانده است")
             sleep(2)
         }
