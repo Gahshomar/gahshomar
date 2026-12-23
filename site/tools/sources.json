@@ -137,7 +137,7 @@
         "win-tray-fa",
         "win-tray-en"
       ],
-      "commit": "d34aadb6e5c8fa58e3acdc182dec49bfc513d5da"
+      "commit": "94f550f8267d5b7511f7c8dd217c32d810c4785b"
     },
     "design": {
       "from": "mockups canvas boards, rendered by a Claude session (CI cannot open the canvas); checked by the scheduled sync audit",
@@ -168,7 +168,7 @@
         "linux/common",
         "linux/data"
       ],
-      "commit": "94f550f8267d5b7511f7c8dd217c32d810c4785b",
+      "commit": "39dd8bdd3002acb5eb97c5c0478aed4629fa9fac",
       "shots": [
         "linux-desktop-en",
         "linux-phone-fa"
@@ -182,7 +182,7 @@
         "kde/model",
         "kde/data"
       ],
-      "commit": "94f550f8267d5b7511f7c8dd217c32d810c4785b",
+      "commit": "39dd8bdd3002acb5eb97c5c0478aed4629fa9fac",
       "shots": [
         "kde-fa",
         "kde-en"
