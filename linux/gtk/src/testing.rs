@@ -150,18 +150,18 @@ fn shot(ui: &Ui, run: &Run, name: &str) {
 
 /// A popover must open inside the window, not past its edge.
 fn popover_inside(ui: &Ui, run: &Run, pop: &gtk::Popover, what: &str) {
-    let win: gtk::Widget = ui.win.clone().upcast();
-    match pop.compute_bounds(&win) {
-        Some(r) => run.check(r.x() >= -1.0 && r.x() + r.width() <= win.width() as f32 + 1.0, || {
-            format!(
-                "{what}: popover from x {} to {} leaves the window (width {})",
-                r.x(),
-                r.x() + r.width(),
-                win.width()
-            )
-        }),
-        None => run.fail(format!("{what}: popover not shown")),
+    if !pop.is_mapped() {
+        return run.fail(format!("{what}: popover not shown"));
     }
+    let Some(popup) = pop.surface().and_downcast::<gtk::gdk::Popup>() else {
+        return run.fail(format!("{what}: popover has no surface"));
+    };
+    // From the surfaces' places: GTK 4.14 cannot compute a popover's bounds in its window.
+    let x = popup.position_x() as f64 + pop.surface_transform().0 - ui.win.surface_transform().0;
+    let (end, width) = (x + pop.width() as f64, ui.win.width());
+    run.check(x >= -1.0 && end <= width as f64 + 1.0, || {
+        format!("{what}: popover from x {x} to {end} leaves the window (width {width})")
+    });
 }
 
 /// Where the window is on the screen, as the X server says (GTK places it itself here,
