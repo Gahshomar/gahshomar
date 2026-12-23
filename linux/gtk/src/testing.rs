@@ -632,7 +632,7 @@ async fn flows(ui: &Rc<Ui>, run: &Run) {
         let mb = dialog(ui).and_then(|d| find(&d.upcast(), |w| w.has_css_class("gs-edit-month")));
         let want = {
             let st = ui.st.borrow();
-            st.ctx().month_name(st.cal(), 11).to_string()
+            st.ctx().month_name(CalendarKind::Persian, 11).to_string()
         };
         match mb.and_downcast::<gtk::MenuButton>() {
             Some(mb) => {
