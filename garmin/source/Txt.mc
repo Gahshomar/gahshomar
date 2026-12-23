@@ -76,6 +76,76 @@ module Txt {
     }
 }
 
+//! Names are never shortened: they wrap between words, like in the other apps.
+module Wrap {
+    function words(s as String) as Array<String> {
+        var out = [] as Array<String>;
+        var rest = s;
+        while (rest.length() > 0) {
+            var space = rest.find(" ");
+            if (space == null) {
+                out.add(rest);
+                break;
+            }
+            if (space > 0) {
+                out.add(rest.substring(0, space) as String);
+            }
+            rest = space + 1 < rest.length() ? rest.substring(space + 1, rest.length()) as String : "";
+        }
+        return out;
+    }
+
+    //! `s` in lines of at most `max` pixels, broken between words. Only a single
+    //! word wider than a whole line is broken inside.
+    function lines(dc as Dc, size as Number, s as String, max as Number) as Array<String> {
+        var out = [] as Array<String>;
+        var line = "";
+        var all = words(s);
+        for (var i = 0; i < all.size(); i++) {
+            var word = all[i];
+            var joined = line.length() == 0 ? word : line + " " + word;
+            if (Txt.width(dc, size, joined) <= max) {
+                line = joined;
+                continue;
+            }
+            if (line.length() > 0) {
+                out.add(line);
+            }
+            while (word.length() > 1 && Txt.width(dc, size, word) > max) {
+                // Longest part that fits, by halving: each width shapes the text again.
+                var lo = 1;
+                var hi = word.length() - 1;
+                while (lo < hi) {
+                    var mid = (lo + hi + 1) / 2;
+                    if (Txt.width(dc, size, word.substring(0, mid) as String) <= max) {
+                        lo = mid;
+                    } else {
+                        hi = mid - 1;
+                    }
+                }
+                out.add(word.substring(0, lo) as String);
+                word = word.substring(lo, word.length()) as String;
+            }
+            line = word;
+        }
+        if (line.length() > 0) {
+            out.add(line);
+        }
+        return out;
+    }
+
+    //! Whether `s` fits in `count` lines of `max` pixels without breaking a word.
+    function fits(dc as Dc, size as Number, s as String, max as Number, count as Number) as Boolean {
+        var all = words(s);
+        for (var i = 0; i < all.size(); i++) {
+            if (Txt.width(dc, size, all[i]) > max) {
+                return false;
+            }
+        }
+        return lines(dc, size, s, max).size() <= count;
+    }
+}
+
 //! Words and dates in the user's language.
 (:glance)
 module Words {
@@ -124,6 +194,7 @@ module Words {
         var fa = Store.isFa();
         switch (key) {
             case :app: return fa ? "گاه‌شمار" : "Gahshomar";
+            case :subtitle: return fa ? "تقویم شمسی" : "Persian Calendar";
             case :upcoming: return fa ? "پیش رو" : "Coming up";
             case :today: return fa ? "امروز" : "Today";
             case :nothing: return fa ? "رویدادی نیست" : "Nothing coming up";
