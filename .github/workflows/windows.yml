@@ -108,6 +108,21 @@ jobs:
         run: |
           mkdir -p screenshots videos cli-films
           dotnet test --project Gahshomar.UITests
+      # Temporary: which way of writing Persian does Windows Terminal draw well (for visual.rs)?
+      - name: Persian in Windows Terminal, several ways
+        continue-on-error: true
+        timeout-minutes: 3
+        shell: pwsh
+        run: |
+          pip install --quiet arabic-reshaper pillow
+          $py = (Get-Command python).Source
+          Set-Content probe.cmd "@echo off`r`nchcp 65001 > nul`r`n`"$py`" `"$PWD\linux\cli\tests\persian_probe.py`"`r`nping -n 30 127.0.0.1 > nul`r`n"
+          Start-Process wt -ArgumentList '-w', 'new', '--maximized', 'cmd.exe', '/c', "$PWD\probe.cmd"
+          Start-Sleep 12
+          python -c "from PIL import ImageGrab; ImageGrab.grab().save('windows/cli-films/probe-terminal.png')"
+          Start-Process conhost.exe -ArgumentList 'cmd.exe', '/c', "$PWD\probe.cmd" -WindowStyle Maximized
+          Start-Sleep 6
+          python -c "from PIL import ImageGrab; ImageGrab.grab().save('windows/cli-films/probe-conhost.png')"
       - name: Website tray picture (flyouts beside the widgets)
         shell: bash
         run: |
