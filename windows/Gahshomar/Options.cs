@@ -23,7 +23,6 @@ public sealed record Options
     public string? Theme { get; init; }
     public (int W, int H)? Size { get; init; }
     public string? Data { get; init; }
-    public double? TextScale { get; init; }
     /// <summary>Dates to pin at start (comma separated, ISO).</summary>
     public string[]? Pins { get; init; }
 
@@ -52,7 +51,6 @@ public sealed record Options
                 "--size" when v?.Split('x') is [var w, var h] => o with { Size = (int.Parse(w), int.Parse(h)) },
                 "--data" => o with { Data = v },
                 "--pins" => o with { Pins = v?.Split(',', StringSplitOptions.RemoveEmptyEntries) },
-                "--text-scale" => o with { TextScale = double.Parse(v ?? "1", System.Globalization.CultureInfo.InvariantCulture) },
                 _ => o,
             };
         }

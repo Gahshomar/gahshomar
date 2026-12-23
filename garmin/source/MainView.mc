@@ -61,15 +61,20 @@ class MainView extends WatchUi.View {
         if (next.size() > 0) {
             var it = next[0];
             var line = it[1] + (Store.isFa() ? "، " : " · ") + Words.until((it[0] as Number) - today);
-            line = Txt.fit(dc, Txt.M, line, w * 7 / 10);
-            var tw = Txt.width(dc, Txt.M, line);
+            // As wide as the screen allows at this height (round screens narrow
+            // towards the bottom), in the small size before anything is cut.
+            var dot0 = hS / 5;
+            var room = Ui.halfChord(w, h, y + hS) * 2 - dot0 * 3 - 12;
+            var f = Txt.width(dc, Txt.M, line) <= room ? Txt.M : Txt.S;
+            line = Txt.fit(dc, f, line, room);
+            var tw = Txt.width(dc, f, line);
             var dot = hS / 5;
             var startX = cx - (tw + dot * 3) / 2;
             var fa = Store.isFa();
             dc.setColor(Ui.kindColor(it[2] as Number), Graphics.COLOR_TRANSPARENT);
             dc.fillCircle(fa ? startX + tw + dot * 2 : startX + dot, y + hS / 2, dot);
             dc.setColor(Ui.FG, Graphics.COLOR_TRANSPARENT);
-            Txt.draw(dc, fa ? startX : startX + dot * 3, y, Txt.M, line, Graphics.TEXT_JUSTIFY_LEFT);
+            Txt.draw(dc, fa ? startX : startX + dot * 3, y + (hS - Txt.height(dc, f)) / 2, f, line, Graphics.TEXT_JUSTIFY_LEFT);
         }
     }
 

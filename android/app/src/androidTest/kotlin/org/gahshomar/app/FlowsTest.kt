@@ -180,14 +180,14 @@ class FlowsTest {
         // Week start: the grid's first column changes; then back.
         step("Settings: week starts on another day; then back", "تنظیمات: آغاز هفته از روزی دیگر؛ سپس بازگشت")
         val week = store.prefs.week
-        val other = if (week == org.gahshomar.core.Weekday.SUNDAY) 0 else 2
+        val other = if (week == org.gahshomar.core.Weekday.SATURDAY) 2 else 0
         openSettings()
         choose(t.weekStart, t.weekDays[other])
         closeSettings()
         beat(1200)
         assertTrue(store.prefs.week != week)
         openSettings()
-        choose(t.weekStart, t.weekDays[listOf(org.gahshomar.core.Weekday.SATURDAY, org.gahshomar.core.Weekday.MONDAY, org.gahshomar.core.Weekday.SUNDAY).indexOf(week)])
+        choose(t.weekStart, t.weekDays[listOf(org.gahshomar.core.Weekday.SATURDAY, org.gahshomar.core.Weekday.SUNDAY, org.gahshomar.core.Weekday.MONDAY).indexOf(week)])
         closeSettings()
         assertEquals(week, store.prefs.week)
 

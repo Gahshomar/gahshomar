@@ -147,11 +147,18 @@ if runs garmin.yml; then
   cionly "garmin: compile, simulator tests, screenshots" "watch definitions need the Garmin login secret"
 fi
 
+if runs devices.yml; then
+  check "devices: script syntax" bash -c 'for script in .github/scripts/{contact-sheet,firebase-test-lab}.sh ios/scripts/watch-pages.sh android/scripts/record-flows.sh; do bash -n "$script" || exit 1; done'
+  cionly "Device matrix: Android, iOS, watches and weekly physical devices" "KVM, macOS and Firebase"
+fi
 runs ios.yml && cionly "iOS: logic, UI, layout and watch tests" "macOS"
 runs windows.yml && cionly "Windows: build and UI tests" "Windows"
 runs cli.yml && cionly "Command line on macOS: Homebrew, films" "macOS"
 runs site.yml && cionly "Website pictures" "uses other workflows' artifacts"
-[ -f .github/workflows/mac.yml ] && cionly "Mac app" "macOS (if your change touches ios/)"
+if runs macos.yml; then
+  check "macOS: script syntax" bash -c 'for script in ios/scripts/{build-core,mac-display,record-mac}.sh; do bash -n "$script" || exit 1; done && python3 -m py_compile ios/scripts/{mac-captions,xcresult-shots}.py'
+  cionly "Mac app: widgets, UI and layout tests" "macOS"
+fi
 
 echo
 echo "== Summary of $(git rev-parse --short HEAD) vs $BASE (logs in $OUT)"

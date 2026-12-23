@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Identity Name and Publisher are replaced by the Store's values when building for the Store
-     (windows/scripts/package.ps1); the ones here are for test and sideload builds. -->
+<!-- The identity reserved in Partner Center (Product identity of "Gahshomar Persian Calendar",
+     Store ID 9NMPDST1BNHD). Test builds are signed with a throwaway certificate of the same
+     publisher name. -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
@@ -11,10 +12,10 @@
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   IgnorableNamespaces="uap uap3 uap5 desktop4 com rescap">
 
-  <Identity Name="Gahshomar" Publisher="CN=Gahshomar" Version="6.0.0.0" />
+  <Identity Name="Gahshomar.GahshomarPersianCalendar" Publisher="CN=5DF3D09D-1E14-498B-A761-68794FB38FDC" Version="6.0.0.0" />
 
   <Properties>
-    <DisplayName>Gahshomar</DisplayName>
+    <DisplayName>Gahshomar Persian Calendar</DisplayName>
     <PublisherDisplayName>Gahshomar</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>

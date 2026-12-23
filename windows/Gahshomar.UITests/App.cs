@@ -42,7 +42,7 @@ public sealed class App : IDisposable
     /// test folder: what the `gahshomar` command reads.</param>
     public App(string lang = "en", string theme = "light", int width = 1240, int height = 760,
         bool tour = false, bool demo = true, string? pins = null, double textScale = 1, string? extra = null, string? video = null,
-        bool ownData = false)
+        string today = Today, bool ownData = false)
     {
         Lang = lang;
         // One start-up fault fails every test, each after a long wait: give up after three.
@@ -50,17 +50,18 @@ public sealed class App : IDisposable
         KillAll();
         DataDir = Path.Combine(Path.GetTempPath(), "gahshomar-ui", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(DataDir);
-        var args = new List<string> { "--reset", $"--today={Today}", $"--lang={lang}", $"--theme={theme}", $"--size={width}x{height}" };
+        var args = new List<string> { "--reset", $"--today={today}", $"--lang={lang}",
+            $"--theme={theme}", $"--size={width}x{height}" };
         if (!ownData) args.Insert(1, $"--data=\"{DataDir}\"");
         if (!tour) args.Add("--no-tour");
         if (demo) args.Add("--demo");
         if (pins is not null) args.Add($"--pins={pins}");
-        if (textScale != 1) args.Add(FormattableString.Invariant($"--text-scale={textScale}"));
+        // Large text as a user sets it (Settings, Accessibility, Text size): apps read it at start.
         if (extra is not null) args.Add(extra);
-        if (video is not null) recorder = new Recorder(Path.Combine(Videos, video + ".mp4"));
-        Process = Application.LaunchStoreApp(Aumid, string.Join(' ', args));
         try
         {
+            SetTextScale(textScale);
+            Process = Application.LaunchStoreApp(Aumid, string.Join(' ', args));
             Window = Retry.WhileNull(() => Process.GetMainWindow(Automation, TimeSpan.FromSeconds(2)),
                 TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(500), throwOnTimeout: true).Result!;
             if (extra?.Contains("--tray") == true) Find("TrayDate", 20);
@@ -71,6 +72,13 @@ public sealed class App : IDisposable
                 Window.SetForeground();
                 Find("TodayButton", 20);
             }
+            // The video shows the app's window only, from when it is drawn.
+            if (video is not null)
+            {
+                Settle(800);
+                recorder = new Recorder(Path.Combine(Videos, video + ".mp4"), Window.BoundingRectangle);
+            }
+            Wait.UntilInputIsProcessed(TimeSpan.FromMilliseconds(400));
         }
         catch (Exception)
         {
@@ -79,7 +87,6 @@ public sealed class App : IDisposable
             Dispose();
             throw;
         }
-        Wait.UntilInputIsProcessed(TimeSpan.FromMilliseconds(400));
     }
 
     /// <summary>On a failure: a picture of the whole screen and the app's UI Automation tree, in
@@ -210,16 +217,43 @@ public sealed class App : IDisposable
         "Days" => Window.FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
             .Where(e => e.Properties.AutomationId.ValueOrDefault?.StartsWith("day-") == true)
             .Select(e => e.BoundingRectangle).Aggregate(Rectangle.Union),
+        "DayHeading" => Rectangle.Union(Find("DayWeekday").BoundingRectangle, Find("DayTitle").BoundingRectangle),
+        "Pinned" => Rectangle.Union(Find("PinnedTitle").BoundingRectangle, Find("PinnedList").BoundingRectangle),
         "NavSettings" => (TryFind("NavSettings") ?? ByName(Lang == "fa" ? Gahshomar.Kit.Strings.Fa.Settings : Gahshomar.Kit.Strings.En.Settings))!.BoundingRectangle,
         _ => Find(id).BoundingRectangle,
     };
 
+    /// <summary>Names the step that starts now, for the video's caption band (in the app's
+    /// language, from the start of the recording).</summary>
+    public void Step(string en, string fa) => recorder?.Step(Lang == "fa" ? fa : en);
+
+    /// <summary>Windows' text size (100 = default), which WinUI applies to every text.</summary>
+    Action? restoreTextScale;
+
+    void SetTextScale(double scale)
+    {
+        using var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Accessibility");
+        const string name = "TextScaleFactor";
+        var original = k.GetValue(name, null, Microsoft.Win32.RegistryValueOptions.DoNotExpandEnvironmentNames);
+        var kind = original is null ? Microsoft.Win32.RegistryValueKind.None : k.GetValueKind(name);
+        restoreTextScale = () =>
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Accessibility");
+            if (original is null) key.DeleteValue(name, throwOnMissingValue: false);
+            else key.SetValue(name, original, kind);
+        };
+        if (scale == 1) k.DeleteValue(name, throwOnMissingValue: false);
+        else k.SetValue(name, (int)Math.Round(scale * 100), Microsoft.Win32.RegistryValueKind.DWord);
+    }
+
     public void Dispose()
     {
-        try { Process.Kill(); } catch (Exception) { }
-        Process.Dispose();
+        // The video ends on the app, before it is closed.
+        try { recorder?.Dispose(); }
+        finally { restoreTextScale?.Invoke(); }
+        try { Process?.Kill(); } catch (Exception) { }
+        Process?.Dispose();
         Automation.Dispose();
-        recorder?.Dispose();
         try { Directory.Delete(DataDir, true); } catch (Exception) { }
     }
 }
@@ -228,24 +262,38 @@ public sealed class App : IDisposable
 public sealed class Recorder : IDisposable
 {
     readonly Process? ffmpeg;
+    readonly string path;
+    readonly Stopwatch clock = new();
+    readonly List<(double T, string Text)> steps = [];
 
-    public Recorder(string path)
+    /// <param name="area">The part of the screen to record (the app's window).</param>
+    public Recorder(string path, Rectangle area)
     {
+        this.path = path;
         if (Environment.GetEnvironmentVariable("GAHSHOMAR_VIDEOS") is null) return;
+        // x264 wants even sizes.
+        var w = area.Width & ~1; var h = area.Height & ~1;
         ffmpeg = System.Diagnostics.Process.Start(new ProcessStartInfo("ffmpeg",
-            $"-hide_banner -loglevel error -y -f gdigrab -framerate 15 -draw_mouse 1 -i desktop -c:v libx264 -preset veryfast -pix_fmt yuv420p -crf 28 \"{path}\"")
+            $"-hide_banner -loglevel error -y -f gdigrab -framerate 15 -draw_mouse 1 -offset_x {area.Left} -offset_y {area.Top} -video_size {w}x{h} -i desktop -c:v libx264 -preset veryfast -pix_fmt yuv420p -crf 26 \"{path}\"")
         {
             RedirectStandardInput = true,
             UseShellExecute = false,
             CreateNoWindow = true,
         });
-        Thread.Sleep(800);
+        clock.Start();
+        Thread.Sleep(600);
+    }
+
+    public void Step(string text)
+    {
+        if (ffmpeg is null) return;
+        steps.Add((clock.Elapsed.TotalSeconds, text));
     }
 
     public void Dispose()
     {
         if (ffmpeg is null) return;
-        Thread.Sleep(600);
+        Thread.Sleep(900);
         try
         {
             ffmpeg.StandardInput.Write('q');
@@ -254,6 +302,13 @@ public sealed class Recorder : IDisposable
         }
         catch (Exception) { }
         ffmpeg.Dispose();
+        // The captions (qa/caption_video.py): each step from its time until the next.
+        var json = new System.Text.Json.Nodes.JsonArray(steps.Select(s => (System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject
+        {
+            ["t"] = Math.Round(s.T, 2),
+            ["text"] = s.Text,
+        }).ToArray());
+        File.WriteAllText(Path.ChangeExtension(path, ".steps.json"), json.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
     }
 }
 

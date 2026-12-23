@@ -12,6 +12,11 @@ here=$(cd "$(dirname "$0")/.." && pwd)
 mkdir -p "$outdir"
 simulator >/tmp/simulator-shots.log 2>&1 &
 sim=$!
+# The complication test face runs on every watch the app does.
+face=$here/tools/complication-face
+grep '<iq:product ' "$here/manifest.xml" > "$face/products.tmp"
+sed -e "/<!-- PRODUCTS -->/r $face/products.tmp" -e '/<!-- PRODUCTS -->/d' "$face/manifest.in.xml" > "$face/manifest.xml"
+rm -f "$face/products.tmp"
 trap 'kill $sim 2>/dev/null || true' EXIT
 sleep 8
 
@@ -72,6 +77,8 @@ record() {
   local w
   w=$(win)
   [ "$w" = root ] || eval "$(xdotool getwindowgeometry --shell "$w")"
+  t0=$(date +%s.%N)
+  echo "[" > "$outdir/$1.steps.json"
   ffmpeg -loglevel error -y -f x11grab -framerate 15 -video_size "$((WIDTH / 2 * 2))x$((HEIGHT / 2 * 2))" \
     -i "$DISPLAY+$X,$Y" -c:v libx264 -pix_fmt yuv420p -preset veryfast "$outdir/$1.mp4" &
   rec=$!
@@ -79,17 +86,32 @@ record() {
 stop() {
   kill -INT $rec 2>/dev/null
   wait $rec 2>/dev/null
+  sed -i '$ s/,$//' "$outdir/$1.steps.json"
+  echo "]" >> "$outdir/$1.steps.json"
+}
+step() {
+  # A caption for the video from now on (qa/caption_video.py): English, then Persian.
+  local text=$1
+  [ "$lang" = fa ] && text=$2
+  printf '  {"t": %s, "text": "%s"},\n' "$(awk "BEGIN{print $(date +%s.%N) - $t0}")" "$text" >> "$outdir/$device-$lang.steps.json"
 }
 walk() {
   # Today -> Coming up -> month (next month and back) -> month picker -> back -> settings.
   local p=$device-$1
+  step "Today: weekday, Persian date, next event" "امروز: روز هفته، تاریخ شمسی، رویداد بعدی"
   shot "$p-1-today"
+  step "Down: coming up" "پایین: پیش رو"
   press down;  shot "$p-2-coming"
+  step "Down: the month grid" "پایین: جدول ماه"
   press down;  shot "$p-3-month"
+  step "Down, Up: next month and back" "پایین، بالا: ماه بعد و برگشت"
   press down;  press up
+  step "Start: pick a month (3×4)" "شروع: انتخاب ماه (۳ در ۴)"
   press enter; shot "$p-4-picker"
+  step "Back to the month, then to Today" "برگشت به ماه، سپس امروز"
   press esc
   press esc
+  step "Menu: settings" "منو: تنظیمات"
   press menu;  shot "$p-5-settings"
   press down;  sleep 1
   press esc
@@ -106,14 +128,23 @@ for device in "$@"; do
     monkeyc -f "$app" -d "$device" -y "$key" -w -o "$dir/app-$lang.prg" || continue 2
     run "$dir/glance-$lang.prg" "$device" "glance-$lang" || { echo "$device: simulator did not take the app"; continue 2; }
     sleep 10
+    # One video per watch and language: the glance (launcher icon and date), the
+    # app's pages, then the complication on a watch face.
+    record "$device-$lang"
+    step "Glance list: Gahshomar icon and today's Persian date" "فهرست نگاه سریع: نماد گاه‌شمار و تاریخ شمسی امروز"
+    sleep 2
     # The glance list opens with ours at the top; one step brings it to the middle.
     press down
     shot "$device-$lang-0-glance"
-    run "$dir/app-$lang.prg" "$device" "app-$lang" || continue 2
+    step "Opening Gahshomar" "باز کردن گاه‌شمار"
+    run "$dir/app-$lang.prg" "$device" "app-$lang" || { stop "$device-$lang"; continue 2; }
     sleep 8
-    record "$device-$lang"
     walk $lang
-    stop
+    if [ -f "$dir/face.prg" ] || monkeyc -f "$here/tools/complication-face/monkey.jungle" -d "$device" -y "$key" -w -o "$dir/face.prg"; then
+      step "Watch face with the “Persian date” complication" "صفحه‌ساعت با کمپلیکیشن «تاریخ شمسی»"
+      run "$dir/face.prg" "$device" "face-$lang" && { sleep 6; shot "$device-$lang-6-complication"; sleep 2; }
+    fi
+    stop "$device-$lang"
   done
 done
 find /tmp -maxdepth 7 -ipath "*connectiq*" 2>/dev/null | head -80 > "$outdir/simulator-files.txt"

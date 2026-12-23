@@ -10,7 +10,7 @@ namespace Gahshomar.Views;
 
 /// <summary>The pinned dates as a table: always both calendars on every row (the shown calendar
 /// first), the events of each day and the days from the row before. Rows drag to reorder (grip or
-/// the whole row), × removes one, a click selects that day. Under 640 epx the two dates share one
+/// the whole row), × removes one, a click selects that day. Under 720 epx the two dates share one
 /// column whose header names both calendars.</summary>
 public sealed class PinnedTable : UserControl
 {
@@ -55,7 +55,8 @@ public sealed class PinnedTable : UserControl
         AutomationProperties.SetAutomationId(list, "PinnedList");
         SizeChanged += (_, e) =>
         {
-            var w = e.NewSize.Width >= 640;
+            // The seven columns need 692 epx plus margins, borders and the scrollbar.
+            var w = e.NewSize.Width >= 720;
             if (w != wide) { wide = w; Build(); }
         };
     }
@@ -91,7 +92,7 @@ public sealed class PinnedTable : UserControl
     // column sets: grip, weekday, first date, second date, events, from previous, remove
     ColumnDefinition[] Columns() => wide
         ? [Px(32), Px(104), Star(1.1, 150), Star(1, 140), Star(1.2, 110), Px(116), Px(40)]
-        : [Px(32), Star(1, 140), Px(108), Px(40)];
+        : [Px(28), Star(1, 100), Px(96), Px(36)];
 
     static ColumnDefinition Px(double w) => new() { Width = new GridLength(w) };
     static ColumnDefinition Star(double s, double min) => new() { Width = new GridLength(s, GridUnitType.Star), MinWidth = min };
@@ -116,8 +117,10 @@ public sealed class PinnedTable : UserControl
             var h = new TextBlock
             {
                 Text = titles[i], Style = (Style)res["CaptionTextBlockStyle"], Foreground = (Brush)res["TextFillColorSecondaryBrush"],
-                TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 8, 0),
+                Margin = new Thickness(0, 0, 8, 0),
             };
+            // Titles wrap, never end in "…".
+            h.TextWrapping = TextWrapping.WrapWholeWords;
             AutomationProperties.SetAutomationId(h, "PinHead" + i);
             Grid.SetColumn(h, i);
             header.Children.Add(h);
@@ -151,7 +154,7 @@ public sealed class PinnedTable : UserControl
             var tb = new TextBlock
             {
                 Text = s, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0),
-                TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1,
+                TextWrapping = TextWrapping.WrapWholeWords,
                 FontWeight = strong ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal,
             };
             if (secondary) tb.Foreground = (Brush)res["TextFillColorSecondaryBrush"];
@@ -165,17 +168,18 @@ public sealed class PinnedTable : UserControl
         if (wide)
         {
             Cell(r.Weekday, 1);
-            // Dates never truncate: their columns have room for the longest date (MinWidth).
-            Cell(firstDate, 2, strong: true).TextTrimming = TextTrimming.None;
-            Cell(secondDate, 3).TextTrimming = TextTrimming.None;
+            // Cells wrap onto more lines with large text; nothing is cut.
+            Cell(firstDate, 2, strong: true);
+            Cell(secondDate, 3);
             if (dot is not null)
             {
-                // A grid, not a stack: the name gets the column's width and ends in "…" when longer.
+                // A grid, not a stack: the name gets the column's width and wraps inside it.
                 var ev = new Grid { ColumnSpacing = 6, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
                 ev.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 ev.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 ev.Children.Add(new Ellipse { Width = 7, Height = 7, Fill = dot });
-                var name = new TextBlock { Text = events, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 };
+                // Wraps rather than ending in "…": the table cuts no text.
+                var name = new TextBlock { Text = events, TextWrapping = TextWrapping.WrapWholeWords };
                 Grid.SetColumn(name, 1);
                 ev.Children.Add(name);
                 ToolTipService.SetToolTip(ev, events);
@@ -202,7 +206,7 @@ public sealed class PinnedTable : UserControl
             }
             Grid.SetColumn(stack, 1);
             g.Children.Add(stack);
-            Cell(r.FromPrevious, 2).TextWrapping = TextWrapping.WrapWholeWords;
+            Cell(r.FromPrevious, 2);
         }
 
         var x = new Button

@@ -13,17 +13,14 @@ name: KDE app
 on:
   push:
     branches: [master]
-    paths: &paths ['kde/**', 'core/**', 'linux/**', 'mcp/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/kde.yml']
-  pull_request:
-    paths: *paths
-  workflow_dispatch:
+    paths: ['kde/**', 'core/**', 'linux/**', 'mcp/**', 'qa/caption_video.py', 'qa/media.py', 'Cargo.toml', 'Cargo.lock', '.github/workflows/kde.yml']
 
 permissions:
   contents: read
 
 concurrency:
   group: kde-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 jobs:
   kde:
@@ -39,7 +36,8 @@ jobs:
         run: |
           pacman -Syu --noconfirm --needed base-devel git rustup clang cmake dbus xorg-server-xvfb ffmpeg python \
             qt6-base qt6-declarative qt6-svg qt6-tools kirigami kirigami-addons qqc2-desktop-style plasma-integration \
-            breeze breeze-icons noto-fonts imagemagick plasma-workspace plasma-desktop plasma-sdk krunner glib2
+            breeze breeze-icons noto-fonts imagemagick plasma-workspace plasma-desktop plasma-sdk krunner glib2 \
+            xorg-xsetroot python-pillow python-numpy tesseract tesseract-data-eng tesseract-data-fas
           rustup default stable
           rustup component add clippy rustfmt
       - uses: actions/checkout@v4
@@ -101,8 +99,11 @@ jobs:
           GAHSHOMAR_CLI: ${{ github.workspace }}/target/debug/gahshomar
         run: |
           mkdir -p "$OUT/videos"
-          VIDEO_SIZE=1600x900 scripts/ui-env.sh light normal scripts/drive.sh flows "$OUT/flows" "$OUT/videos/kde-app-flows.mp4"
-          VIDEO_SIZE=640x720 scripts/ui-env.sh light normal scripts/drive.sh plasmoidflows "$OUT/applet-flows" "$OUT/videos/kde-applet-flows.mp4"
+          VIDEO_SIZE=1600x900 scripts/ui-env.sh light normal scripts/drive.sh flows-fa "$OUT/flows-fa" "$OUT/videos/kde-app-flows-fa.mp4"
+          VIDEO_SIZE=1600x900 scripts/ui-env.sh light normal scripts/drive.sh flows-en "$OUT/flows-en" "$OUT/videos/kde-app-flows-en.mp4"
+          VIDEO_SIZE=640x720 scripts/ui-env.sh light normal scripts/drive.sh plasmoidflows "$OUT/applet-flows" "$OUT/videos/kde-applet-flows-fa.mp4"
+      - name: Captions on every film (qa/media.py)
+        run: python3 qa/media.py videos "$OUT/videos"
       - name: Collect pictures
         if: always()
         run: |

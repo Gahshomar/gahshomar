@@ -9,8 +9,8 @@ public class TourTests
 {
     static readonly string[] Targets =
     [
-        "CalendarSwitch", "TodayButton", "MonthButton", "Days", "DayTitle", "OtherCalendar",
-        "ComingUp", "NewEvent", "Export", "PinButton", "PinnedTitle", "NavSettings",
+        "CalendarSwitch", "TodayButton", "MonthButton", "Days", "DayHeading", "OtherCalendar",
+        "ComingUp", "NewEvent", "Export", "PinButton", "Pinned", "NavSettings",
     ];
 
     [Theory]
@@ -30,6 +30,8 @@ public class TourTests
             AutomationElement count;
             try { count = app.Find("TourCount"); }
             catch (TimeoutException) { app.Dump($"tour-{lang}-{width}-step{i + 1}"); throw; }
+            var stepTitle = t.Tour[(Gahshomar.Kit.TourStep)i].Title;
+            app.Step($"Tour {i + 1} of 12: {stepTitle}", $"راهنما {Digits(i + 1)} از ۱۲: {stepTitle}");
             var expected = lang == "fa" ? $"{Digits(i + 1)} از ۱۲" : $"{i + 1} of 12";
             Assert.Equal(expected, count.N());
             var target = app.Rect(Targets[i]);
@@ -41,10 +43,16 @@ public class TourTests
             if (titleText is not null) tip = Rectangle.Union(tip, titleText.BoundingRectangle);
             var gap = Gap(tip, target);
             var cover = Rectangle.Intersect(tip, target);
-            if (gap > 90) problems.Add($"step {i + 1}: tip {tip} is {gap}px away from {Targets[i]} {target}");
+            // Under 600 epx the tip sits at the window's edge and the spotlight marks the control.
+            if (width >= 600 && gap > 90) problems.Add($"step {i + 1}: tip {tip} is {gap}px away from {Targets[i]} {target}");
             if (cover.Width * cover.Height > target.Width * target.Height / 3)
                 problems.Add($"step {i + 1}: tip {tip} covers {Targets[i]} {target}");
+            var win = app.Window.BoundingRectangle;
+            if (!Rectangle.Inflate(win, 1, 1).Contains(tip))
+                problems.Add($"step {i + 1}: tip {tip} leaves the window {win}");
+            App.Settle(400);
             app.Shot($"tour-{i + 1:00}-{lang}-{width}");
+            App.Settle(1200);
             button.Click();
             App.Settle(500);
         }

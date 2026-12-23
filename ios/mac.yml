@@ -1,0 +1,107 @@
+# The Mac app's Xcode project, generated with XcodeGen: `xcodegen generate --spec mac.yml` in ios/
+# (writes GahshomarMac.xcodeproj, not committed). Build the Rust core first: scripts/build-core.sh.
+# It shares GahshomarKit (the core and the app's logic), the App Intents and the widget views with
+# the iPhone app; its windows, menu bar extra and Dock tile are its own (GahshomarMac/).
+name: GahshomarMac
+options:
+  bundleIdPrefix: org.gahshomar
+  deploymentTarget:
+    macOS: "14.0"
+  developmentLanguage: en
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "6.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+    # Signed to run locally until there is a paid Apple developer account.
+    CODE_SIGN_IDENTITY: "-"
+    ENABLE_HARDENED_RUNTIME: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: NO
+packages:
+  GahshomarKit:
+    path: GahshomarKit
+targets:
+  GahshomarMac:
+    type: application
+    platform: macOS
+    sources:
+      - path: GahshomarMac
+      - path: Gahshomar/Intents.swift
+      - path: GahshomarWidgets/Views
+      - path: Gahshomar/en.lproj
+      - path: Gahshomar/fa.lproj
+    dependencies:
+      - package: GahshomarKit
+      - target: GahshomarMacWidgets
+    entitlements:
+      path: GahshomarMac/GahshomarMac.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.files.user-selected.read-write: true
+        com.apple.security.application-groups: [group.org.gahshomar.Gahshomar]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.gahshomar.Gahshomar
+        PRODUCT_NAME: Gahshomar
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        COMBINE_HIDPI_IMAGES: YES
+    info:
+      path: GahshomarMac/Info.plist
+      properties:
+        CFBundleDisplayName: Gahshomar
+        CFBundleName: Gahshomar
+        CFBundleLocalizations: [en, fa]
+        CFBundleDevelopmentRegion: en
+        LSApplicationCategoryType: public.app-category.productivity
+        LSMinimumSystemVersion: "14.0"
+        ITSAppUsesNonExemptEncryption: false
+        NSHumanReadableCopyright: "MIT licence"
+  GahshomarMacWidgets:
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: GahshomarMacWidgets
+      - path: GahshomarWidgets/Views
+    dependencies:
+      - package: GahshomarKit
+    entitlements:
+      path: GahshomarMacWidgets/GahshomarMacWidgets.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.application-groups: [group.org.gahshomar.Gahshomar]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.gahshomar.Gahshomar.Widgets
+    info:
+      path: GahshomarMacWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Gahshomar
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  GahshomarMacUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - path: GahshomarMacUITests
+    dependencies:
+      - target: GahshomarMac
+      - package: GahshomarKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.gahshomar.GahshomarMacUITests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: GahshomarMac
+schemes:
+  GahshomarMac:
+    build:
+      targets:
+        GahshomarMac: all
+        GahshomarMacUITests: [test]
+    test:
+      targets:
+        - GahshomarMacUITests
+      gatherCoverageData: false

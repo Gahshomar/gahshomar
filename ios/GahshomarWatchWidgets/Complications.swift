@@ -2,13 +2,13 @@ import GahshomarKit
 import SwiftUI
 import WidgetKit
 
-/// Watch face complications and the Smart Stack widget: today's Persian day and month, days until
-/// the next event or occasion, and the next items. Tapping any of them opens the app.
+/// Watch face complications and the Smart Stack widget: only today's Persian date (qa/decisions.yml
+/// glance-persian-only: no event or countdown). Tapping any of them opens the app, which lists what
+/// is coming up.
 @main
 struct GahshomarComplications: WidgetBundle {
     var body: some Widget {
         PersianDayComplication()
-        CountdownComplication()
         NextComplication()
     }
 }
@@ -49,24 +49,13 @@ struct PersianDayComplication: Widget {
     }
 }
 
-struct CountdownComplication: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "org.gahshomar.watch.countdown", provider: WatchProvider()) { e in
-            ComplicationReader { CountdownComplicationView(iso: e.iso, family: $0) }.containerBackground(.clear, for: .widget)
-        }
-        .configurationDisplayName(name("روزشمار", "Countdown"))
-        .description(name("چند روز تا رویداد یا مناسبت بعدی.", "Days until the next event or occasion."))
-        .supportedFamilies([.accessoryCircular, .accessoryCorner])
-    }
-}
-
 struct NextComplication: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "org.gahshomar.watch.next", provider: WatchProvider()) { e in
             NextView(iso: e.iso).containerBackground(.clear, for: .widget)
         }
-        .configurationDisplayName(name("امروز و پیش رو", "Today and coming up"))
-        .description(name("تاریخ شمسی امروز و آنچه در پیش است.", "Today’s Persian date and what’s coming up."))
+        .configurationDisplayName(name("امروز", "Today"))
+        .description(name("روز هفته و تاریخ شمسی امروز.", "Today’s weekday and Persian date."))
         .supportedFamilies([.accessoryRectangular])
     }
 }

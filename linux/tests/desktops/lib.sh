@@ -1,0 +1,160 @@
+# Shared by the desktop films (linux/tests/desktops/*.sh), sourced at their top.
+# Each film runs as root in a throwaway container (linux/tests/desktops/Dockerfile):
+#   linux/tests/desktops/<desktop>.sh fa|en OUT_DIR [BIN_DIR]
+# It installs Gahshomar the way a package does (linux/install.sh, PREFIX=/usr),
+# starts the desktop on a virtual screen with the real date and time (so the
+# desktop's clock and Gahshomar agree), uses it with the mouse while filming,
+# and writes OUT_DIR/<desktop>-<lang>.raw.mkv plus <desktop>-<lang>.steps.json:
+# one caption per step, in the film's language. qa/caption_video.py turns the
+# two into the captioned <desktop>-<lang>.mp4 (run.sh does that).
+set -euo pipefail
+LANGC=${1:?fa or en}
+OUT=$(realpath -m "${2:?output dir}")
+BIN_DIR=$(realpath "${3:-target/release}")
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
+DESK=$(basename "$0" .sh)
+NAME=$DESK-$LANGC
+mkdir -p "$OUT"
+W=${SCREEN_W:-1280} H=${SCREEN_H:-800}
+
+PREFIX=/usr "$ROOT/linux/install.sh" "$BIN_DIR" >/dev/null
+export HOME=$(mktemp -d) XDG_RUNTIME_DIR=$(mktemp -d)
+chmod 700 "$XDG_RUNTIME_DIR"
+export XDG_CONFIG_HOME=$HOME/.config XDG_DATA_HOME=$HOME/.local/share
+mkdir -p "$XDG_CONFIG_HOME/gahshomar" "$XDG_DATA_HOME/gahshomar"
+if [ "$LANGC" = fa ]; then export LANG=fa_IR.UTF-8; else export LANG=en_US.UTF-8; fi
+export LC_ALL=$LANG GSK_RENDERER=cairo GTK_A11Y=none NO_AT_BRIDGE=1
+TODAY=$(gahshomar --lang en panel --format json)
+jq_() { python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print(eval(sys.argv[2], {}, d))' "$TODAY" "$1"; }
+PM=$(jq_ "persian['m']") PD=$(jq_ "persian['d']")
+# Unless the film is of the first start: the language chosen, the tour seen, and
+# one event of the user's on today.
+if [ -z "${FIRST_RUN:-}" ]; then
+  echo "{\"lang\":\"$LANGC\",\"tourSeen\":true}" > "$XDG_CONFIG_HOME/gahshomar/prefs.json"
+  if [ "$LANGC" = fa ]; then EV="تولد سارا"; else EV="Sara's birthday"; fi
+  cat > "$XDG_DATA_HOME/gahshomar/events.json" <<JSON
+{"app":"gahshomar","v":2,"events":[{"id":"sara","title":"$EV","cal":"persian","m":$PM,"d":$PD,"y":1371,"alarm":1,"note":""}]}
+JSON
+fi
+PIDS=()
+cleanup() { for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null || true; done; }
+trap cleanup EXIT
+bg() { "$@" >>"$OUT/$NAME.log" 2>&1 & PIDS+=($!); }
+
+# ---- an X screen (Xfce, i3) ----
+start_x() {
+  Xvfb :9 -screen 0 "${W}x${H}x24" -nolisten tcp >/dev/null 2>&1 & PIDS+=($!)
+  for _ in $(seq 50); do [ -e /tmp/.X11-unix/X9 ] && break; sleep 0.1; done
+  export DISPLAY=:9
+  eval "$(dbus-launch --sh-syntax)"
+  PIDS+=("$DBUS_SESSION_BUS_PID")
+}
+shot_root() { import -window root "$1"; }
+click() { xdotool mousemove "$1" "$2"; sleep 0.4; xdotool click "${3:-1}"; }
+hover() { xdotool mousemove "$1" "$2"; }
+key() { xdotool key "$@"; }
+# The window whose class matches, as "x y w h", once it is mapped.
+win_geom() {
+  local w
+  for _ in $(seq 100); do
+    w=$(xdotool search --onlyvisible --class "$1" 2>/dev/null | tail -1) && [ -n "$w" ] && break
+    sleep 0.1
+  done
+  [ -n "$w" ] || { echo "no window $1" >&2; return 1; }
+  eval "$(xdotool getwindowgeometry --shell "$w")"
+  echo "$X $Y $WIDTH $HEIGHT"
+}
+
+# ---- Sway, in a window on the X screen ----
+# Headless Sway has no pointer that clients see (a virtual one only lives while
+# wlrctl runs), so Sway runs on the X screen instead, filling it, and xdotool's
+# clicks reach it as a real mouse. Pictures and film come from Sway itself (grim).
+start_sway() {
+  start_x
+  export WLR_BACKENDS=x11 WLR_RENDERER=pixman XDG_SESSION_TYPE=wayland
+  # A copy: the packaged sway carries a file capability that containers refuse to run.
+  local sway; sway=$(mktemp); cp "$(command -v sway)" "$sway"; chmod +x "$sway"
+  "$sway" -c "$1" >>"$OUT/$NAME.log" 2>&1 & PIDS+=($!)
+  for _ in $(seq 100); do
+    WAYLAND_DISPLAY=$(cd "$XDG_RUNTIME_DIR" && ls wayland-* 2>/dev/null | grep -v lock | head -1) && [ -n "$WAYLAND_DISPLAY" ] && break
+    sleep 0.1
+  done
+  export WAYLAND_DISPLAY SWAYSOCK=$(ls "$XDG_RUNTIME_DIR"/sway-ipc.* | head -1)
+  shot_root() { grim "$1"; }
+  win_geom() {
+    for _ in $(seq 100); do
+      swaymsg -t get_tree | grep -q "\"app_id\": \"[^\"]*$1" && { echo "0 0 $W $H"; return 0; }
+      sleep 0.1
+    done
+    echo "no window $1" >&2; return 1
+  }
+  film_x() {
+    wf-recorder -y -r 15 -c ffv1 -m matroska -f "$OUT/$NAME.raw.mkv" >>"$OUT/$NAME.log" 2>&1 & FILM=$!
+    T0=$(date +%s.%N)
+  }
+}
+
+# ---- filming and captions ----
+T0=
+STEPS=()
+film_x() {
+  ffmpeg -loglevel error -y -f x11grab -draw_mouse 1 -framerate 15 -video_size "${W}x${H}" -i "$DISPLAY" \
+    -c:v ffv1 "$OUT/$NAME.raw.mkv" & FILM=$!
+  T0=$(date +%s.%N)
+}
+# step "English caption" "Persian caption": the caption from now until the next step.
+step() {
+  local text=$1
+  [ "$LANGC" = fa ] && text=$2
+  local t
+  t=$(python3 -c "import sys; print(max(0.0, float(sys.argv[1]) - float(sys.argv[2])))" "$(date +%s.%N)" "$T0")
+  STEPS+=("$(python3 -c 'import json,sys; print(json.dumps({"t": round(float(sys.argv[1]), 2), "text": sys.argv[2]}, ensure_ascii=False))' "$t" "$text")")
+  echo "step $t: $text"
+}
+# A still for the review folder.
+still() { shot_root "$OUT/$NAME-$1.png"; }
+stop_film() {
+  sleep 1.5
+  kill -INT "$FILM" 2>/dev/null || true
+  wait "$FILM" 2>/dev/null || true
+  (IFS=,; echo "[${STEPS[*]}]") > "$OUT/$NAME.steps.json"
+  echo "film: $OUT/$NAME.raw.mkv"
+}
+
+# The things drawn on a bar, left to right, as "x0 x1" pairs: columns of the
+# strip from y0 to y1 that differ from the bar's own colour, joined when closer
+# than GAP pixels. Used to find the tray icon and the date on bars whose items
+# have no windows of their own.
+bar_items() { # bar_items Y0 Y1 [GAP]
+  local f; f=$(mktemp --suffix .png)
+  shot_root "$f"
+  mogrify -crop "${W}x$(($2 - $1))+0+$1" +repage "$f"
+  python3 - "$f" "${3:-12}" <<'PY'
+import sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert('L'); gap = int(sys.argv[2])
+w, h = im.size; px = im.load()
+bg = sorted(px[x, h // 2] for x in range(w))[w // 2]
+cols = [any(abs(px[x, y] - bg) > 40 for y in range(2, h - 2)) for x in range(w)]
+items, start, last = [], None, -99
+for x, on in enumerate(cols):
+    if on:
+        if start is None or x - last > gap:
+            if start is not None: items.append((start, last))
+            start = x
+        last = x
+if start is not None: items.append((start, last))
+print(' '.join(f'{a}:{b}' for a, b in items))
+PY
+  rm -f "$f"
+}
+
+# Records which app `gahshomar open` started (OUT/<name>.ui.txt); fails if not the GTK one.
+which_ui() {
+  local want=${1:-gahshomar-gtk} found=
+  for c in /proc/[0-9]*/comm; do
+    case "$(cat "$c" 2>/dev/null)" in gahshomar-gtk|gahshomar-kde) found="$found $(cat "$c")" ;; esac
+  done
+  echo "desktop $DESK (XDG_CURRENT_DESKTOP=${XDG_CURRENT_DESKTOP:-}): gahshomar open started:$found" | tee "$OUT/$NAME.ui.txt"
+  case "$found" in *"$want"*) ;; *) echo "FAIL: expected $want"; exit 1 ;; esac
+}

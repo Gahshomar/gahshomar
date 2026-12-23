@@ -7,18 +7,14 @@ name: Command line (macOS)
 on:
   push:
     branches: [master]
-    paths: &paths ['core/**', 'mcp/**', 'linux/cli/**', 'linux/common/**', 'HomebrewFormula/**', 'qa/caption_video.py', 'qa/media.py', 'Cargo.toml', 'Cargo.lock', 'qa/ci_paths.py', '.github/workflows/cli.yml']
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths: *paths
-  workflow_dispatch:
+    paths: ['core/**', 'mcp/**', 'linux/cli/**', 'linux/common/**', 'HomebrewFormula/**', 'qa/caption_video.py', 'qa/media.py', 'Cargo.toml', 'Cargo.lock', 'qa/ci_paths.py', '.github/workflows/cli.yml']
 
 permissions:
   contents: read
 
 concurrency:
   group: cli-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 env:
   CARGO_PROFILE_RELEASE_LTO: "false"
@@ -26,8 +22,6 @@ env:
 
 jobs:
   mac:
-    # Mac runners are scarce: draft pull requests wait until they are marked ready.
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: macos-15
     timeout-minutes: 40
     steps:
@@ -85,7 +79,7 @@ jobs:
             echo "> gahshomar mcp (tools/call upcoming)"; echo "$mcp"; echo; $g --help; } > films/cli-mac.txt
       - name: Homebrew formula, installed from this commit
         run: |
-          # A local branch at the commit being checked (pull requests check out a detached merge).
+          # A local branch at the commit being checked, for the formula to clone.
           git -C "$GITHUB_WORKSPACE" checkout -B ci-head
           brew tap-new --no-git gahshomar/local
           tap="$(brew --repository)/Library/Taps/gahshomar/homebrew-local"

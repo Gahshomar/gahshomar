@@ -22,7 +22,7 @@ Item {
     property int failures: 0
     property var scope: null      // where find() looks first (the applet harness)
     property string appletDir: ""
-    property bool slow: script === "flows" || script === "plasmoidflows"
+    property bool slow: script.startsWith("flows") || script.startsWith("plasmoidflows")
     parent: QQC2.Overlay.overlay
     anchors.fill: parent
     z: 2000
@@ -42,9 +42,9 @@ Item {
         root.requestActivate() // inactive windows draw selections pale
         if (script === "shots") shots()
         else if (script === "sweep") sweep()
-        else if (script === "flows") flows()
+        else if (script === "flows-fa" || script === "flows-en") flows(script.slice(6))
         else if (script === "plasmoid") plasmoid(false)
-        else if (script === "plasmoidflows") plasmoid(true)
+        else if (script === "plasmoidflows" || script === "plasmoidflows-en") plasmoid(true, script.endsWith("-en") ? "en" : "fa")
         else { fail("unknown script " + script) }
         then(() => { log("done, failures: " + failures); Qt.exit(failures ? 1 : 0) })
         next()
@@ -225,7 +225,7 @@ Item {
     function rectOf(it) { const p = it.mapToItem(null, 0, 0); return Qt.rect(p.x, p.y, it.width, it.height) }
     function overlap(a, b) { return a.x + 1 < b.x + b.width && b.x + 1 < a.x + a.width && a.y + 1 < b.y + b.height && b.y + 1 < a.y + a.height }
     // Dates and the month must never be cut short.
-    readonly property var keep: ["pinMain", "pinOther", "pinOther2", "selLong", "selWday", "wdHead", "monthBtn"]
+    readonly property var keep: ["pinMain", "pinOther", "pinOther2", "pinEv", "selLong", "selWday", "wdHead", "monthBtn"]
 
     function check(tag, top) {
         top = top || QQC2.Overlay.overlay.parent
@@ -316,75 +316,131 @@ Item {
         }
     }
 
-    function flows() {
-        seed("fa")
-        resize(1240, 720)
-        then(() => root.act("select", "2026-12-18"))
-        // switch calendar both ways
-        press("cal-gregorian")
-        then(() => expect(root.v.cal === "gregorian", "switch to Gregorian"))
-        press("cal-persian")
-        then(() => expect(root.v.cal === "persian", "switch to Persian"))
-        // month grid, year, arrows, today
+    // Names the step about to happen, in the video's language, for its caption (drive.sh).
+    property string capLang: "en"
+    function step(fa, en) { then(() => log("step " + (capLang === "fa" ? fa : en)), 0) }
+    // Lets the result of a step stay on screen before the next caption.
+    function hold(ms) { then(() => {}, ms || 1600) }
+
+    function flows(lang) {
+        const fa = lang === "fa"
+        capLang = lang
+        seed(lang)
+        resize(1400, 900) // two panes; the wide three-pane layout comes at the end
+        then(() => root.act("today"), 1200)
+        step("امروز: ۲۸ آذر ۱۴۰۵، شنبه ۱۹ دسامبر ۲۰۲۶", "Today: 28 Azar 1405, Saturday December 19, 2026")
+        hold(2200)
+        step("رفتن به ماه میلادی", "Switch the month to Persian")
+        press(fa ? "cal-gregorian" : "cal-persian")
+        then(() => expect(root.v.cal === (fa ? "gregorian" : "persian"), "switch calendar"))
+        hold()
+        step("برگشت به ماه شمسی", "Back to the Gregorian month")
+        press(fa ? "cal-persian" : "cal-gregorian")
+        then(() => expect(root.v.cal === (fa ? "persian" : "gregorian"), "switch back"))
+        hold()
+        step("انتخاب ماه از جدول ماه‌ها، سه در چهار", "Pick a month from the 3×4 grid")
         press("monthBtn")
+        hold(900)
         press("month-1")
-        then(() => expect(root.v.month.num === 1, "pick Farvardin from the 3×4 grid"))
+        then(() => expect(root.v.month.num === 1, "pick the first month from the 3×4 grid"))
+        hold()
+        step("ماه بعد", "Next month")
         press("nextBtn")
         then(() => expect(root.v.month.num === 2, "next month"))
+        hold()
+        step("دو ماه قبل، به سال پیش", "Two months back, into last year")
         press("prevBtn")
         press("prevBtn")
         then(() => expect(root.v.month.num === 12, "previous month twice"))
+        hold()
+        step("برگشت به امروز", "Back to today")
         press("c-todayEnd")
         then(() => expect(root.v.month.isToday && root.v.sel.isToday, "back to today"))
-        // pick a day and pin it, then unpin it
+        hold()
+        step("انتخاب یک روز: ۴ دی ۱۴۰۵", "Pick a day: Friday December 25")
         press("day-2026-12-25")
         then(() => expect(root.v.sel.iso === "2026-12-25", "select a day"))
+        hold()
+        step("سنجاق کردن روز در جدول تاریخ‌ها", "Pin the day to the dates table")
         press("pinBtn")
         then(() => expect(root.v.pins.some(p => p.iso === "2026-12-25"), "pin the day"))
+        hold()
+        step("بردن ردیف سنجاق‌شده به بالای جدول", "Move the pinned row to the top")
         then(() => root.act("movePin", { from: root.v.pins.length - 1, to: 0 }))
         then(() => expect(root.v.pins[0].iso === "2026-12-25", "move the pinned row to the top"))
+        hold()
+        step("برداشتن سنجاق از جدول", "Unpin it from the table")
         press("unpin-2026-12-25")
         then(() => expect(!root.v.pins.some(p => p.iso === "2026-12-25"), "unpin from the table"))
+        hold()
+        step("کلیک روی تاریخ تقویم دیگر، ماه آن را نشان می‌دهد", "Click the date in the other calendar to show its month")
         press("altDate")
-        then(() => expect(root.v.cal === "gregorian", "click the other calendar's date to switch"))
-        press("cal-persian")
-        // new event
+        then(() => expect(root.v.cal === (fa ? "gregorian" : "persian"), "click the other calendar's date to switch"))
+        hold()
+        press(fa ? "cal-persian" : "cal-gregorian")
+        step("رویداد سالانه‌ی تازه: تولد آرش", "New yearly event: Arash’s birthday")
         press("newBtn")
-        then(() => { const f = find("edTitle"); if (f) { f.text = ""; typing.target = f; typing.text = "تولد آرش"; typing.start() } }, 1800)
-        then(() => { const y = find("edYear"); if (y) y.text = "1398" }, 900)
+        then(() => { const f = find("edTitle"); if (f) { f.text = ""; typing.target = f; typing.text = fa ? "تولد آرش" : "Arash’s birthday"; typing.start() } }, 2200)
+        then(() => { const y = find("edYear"); if (y) y.text = fa ? "۱۳۹۸" : "1398" }, 1000)
+        step("ذخیره‌ی رویداد", "Save the event")
         press("edSave")
-        then(() => expect(JSON.parse(Backend.export_info()).events.some(e => e.title === "تولد آرش"), "save a new yearly event"))
-        // edit it from the list
-        then(() => { const e = JSON.parse(Backend.export_info()).events.find(e => e.title === "تولد آرش"); root.editEvent(e.id) }, 1200)
-        then(() => eventDialog.close(), 900)
-        // export
+        then(() => expect(JSON.parse(Backend.export_info()).events.some(e => e.title === (fa ? "تولد آرش" : "Arash’s birthday")), "save a new yearly event"))
+        hold(2000)
+        step("افزودن به تقویم خودم: یک پرونده‌ی تقویم", "Add to my calendar: an ICS file")
         press("expBtn")
-        then(() => expect(find("xSum") && find("xSum").text !== "", "export summary shown"), 1500)
-        then(() => exportDialog.close())
-        // settings: every one, with its effect
-        then(() => root.settings(), 1200)
-        then(() => root.act("setPref", { key: "occasions", value: false }), 900)
+        then(() => expect(find("xSum") && find("xSum").text !== "", "export summary shown"), 2200)
+        then(() => exportDialog.close(), 600)
+        // settings, each with its effect on the main window beside it
+        step("باز کردن تنظیمات", "Open the settings")
+        resize(1050, 900)
+        then(() => {
+            root.settings()
+            const w = settingsDialog.configViewItem
+            if (w && w.x !== undefined) { w.x = 1050; w.y = 0; w.width = 550; w.height = 900 }
+        }, 2300)
+        step("پنهان کردن مناسبت‌های فرهنگی", "Hide cultural occasions")
+        then(() => root.act("setPref", { key: "occasions", value: false }), 300)
         then(() => expect(root.v.list.every(x => x.event), "hide cultural occasions"))
-        then(() => root.act("setPref", { key: "occasions", value: true }), 900)
-        then(() => root.act("setPref", { key: "monthNames", value: "afghan" }), 900)
-        then(() => expect(root.v.monthNames[8] === "قوس" && root.v.monthNames[0] === "حمل", "Afghan month names"))
-        then(() => root.act("setPref", { key: "monthNames", value: "iranian" }), 900)
-        then(() => root.act("setPref", { key: "weekStart", value: "monday" }), 900)
-        then(() => expect(root.v.weekdays[0].long === "دوشنبه", "week starts on Monday"))
-        then(() => root.act("setPref", { key: "weekStart", value: "saturday" }), 900)
-        then(() => root.act("setPref", { key: "lang", value: "en" }), 1200)
-        then(() => expect(root.v.lang === "en" && root.v.rtl === false, "switch to English"))
-        then(() => root.act("setPref", { key: "lang", value: "fa" }), 1200)
-        then(() => settingsDialog.configViewItem && settingsDialog.configViewItem.close(), 900)
-        // the tour, step by step
-        then(() => tour.begin(), 1200)
-        for (let k = 0; k < 13; k++) then(() => tour.go(1), 1300)
+        hold(2000)
+        step("نشان دادن دوباره‌ی مناسبت‌ها", "Show the occasions again")
+        then(() => root.act("setPref", { key: "occasions", value: true }))
+        hold()
+        step("نام ماه‌های افغانستان: حمل، ثور، جوزا", "Afghan month names: Hamal, Sawr, Jawza")
+        then(() => { root.act("setPref", { key: "monthNames", value: "afghan" }); root.act("setCal", "persian") }, 300)
+        then(() => expect(root.v.monthNames[8] === (fa ? "قوس" : "Qaws") && root.v.monthNames[0] === (fa ? "حمل" : "Hamal"), "Afghan month names"))
+        hold(2000)
+        step("برگشت به نام ماه‌های ایران", "Back to the Iranian month names")
+        then(() => { root.act("setPref", { key: "monthNames", value: "iranian" }); root.act("setCal", fa ? "persian" : "gregorian") })
+        hold()
+        step("شروع هفته از دوشنبه", "Week starts on Saturday")
+        then(() => root.act("setPref", { key: "weekStart", value: fa ? "monday" : "saturday" }), 300)
+        then(() => expect(root.v.weekdays[0].long === (fa ? "دوشنبه" : "Saturday"), "week start changed"))
+        hold(2000)
+        step("برگشت به شنبه", "Back to Monday")
+        then(() => root.act("setPref", { key: "weekStart", value: fa ? "saturday" : "monday" }))
+        hold()
+        step("زبان: انگلیسی", "Language: Persian")
+        then(() => root.act("setPref", { key: "lang", value: fa ? "en" : "fa" }), 300)
+        then(() => expect(root.v.lang === (fa ? "en" : "fa"), "switch the language"))
+        hold(2500)
+        step("زبان: برگشت به فارسی", "Language: back to English")
+        then(() => root.act("setPref", { key: "lang", value: lang }), 300)
+        then(() => expect(root.v.lang === lang, "switch the language back"))
+        hold(2000)
+        then(() => settingsDialog.configViewItem && settingsDialog.configViewItem.close(), 600)
+        resize(1400, 900)
+        // the tour, step by step, each captioned with its own title
+        const tourCap = () => { if (tour.running) log("step " + tour.step.title + (capLang === "fa" ? "، " : ", ") + tour.step.count) }
+        then(() => { tour.begin(); tourCap() }, 2300)
+        for (let k = 0; k < 13; k++) then(() => { tour.go(1); tourCap() }, 2300)
         then(() => expect(!tour.running, "tour runs to the end"))
-        // narrow and wide layouts
-        resize(440, 860)
-        then(() => {}, 1500)
-        resize(1600, 860)
-        then(() => {}, 1500)
+        resize(440, 900)
+        step("پنجره‌ی باریک: تقویم و تاریخ‌ها زیر هم", "Narrow window: everything in one column")
+        hold(2200)
+        resize(1600, 900)
+        hold(600)
+        step("پنجره‌ی پهن: سه ستون", "Wide window: three panes")
+        hold(2500)
     }
 
     // ---- the Plasma applet ----
@@ -411,8 +467,8 @@ Item {
                 && harness.view.grid && harness.view.grid.monthName === (fa ? "آذر" : "Azar"),
                 lang + ": the applet shows today, the month and what is coming up")
     }
-    // `filmed`: at human speed for the video, in Persian only and without the width checks.
-    function plasmoid(filmed) {
+    // `filmed`: at human speed for the video, in one language (filmLang) and without the width checks.
+    function plasmoid(filmed, filmLang) {
         then(() => {
             const c = Qt.createComponent("file://" + appletDir + "/tests/Harness.qml")
             if (c.status !== Component.Ready) { fail("applet harness: " + c.errorString()); return }
@@ -422,44 +478,72 @@ Item {
             scope = harness
         })
         const v = () => harness.view
-        for (const lang of filmed ? ["fa"] : ["fa", "en"]) {
+        if (filmed) {
+            capLang = filmLang
+            step("ابزارک پلاسما در قاب آزمایشی؛ پنل واقعی پلاسما بدون کارت گرافیک اجرا نمی‌شود", "The Plasma applet in a test frame (a real Plasma panel cannot run without a GPU)")
+            hold(3000)
+        }
+        for (const lang of filmed ? [filmLang] : ["fa", "en"]) {
             const fa = lang === "fa"
             seed(lang)
             frameSize(34, 23)
             appletShows(lang)
+            step("نماد پنل: روز امروز در تقویم شمسی، در هر اندازه", "The panel icon: today's Persian day, at every size")
             then(() => expect(v().heading === (fa ? "شنبه ۲۸ آذر ۱۴۰۵" : "Saturday 28 Azar 1405"), lang + ": heading is today's Persian date"))
             then(() => expect([16, 22, 24, 32, 48].every(px => find("page-" + px) && find("datePageDay", find("page-" + px)).text === (fa ? "۲۸" : "28")), lang + ": the date page shows today's Persian day at every size"))
             grab(lang + "-applet-icons", () => harness.pages)
             grab(lang + "-applet-popup")
+            if (filmed) hold(1800)
+            step("انتخاب فروردین از جدول ماه‌ها، سه در چهار", "Pick Farvardin from the 3×4 month grid")
             press("monthBtn")
             grab(lang + "-applet-month")
+            if (filmed) hold(800)
             press("month-1")
             waitFor(() => v().grid.month === 1 && v().grid.calendar === "persian", lang + ": pick Farvardin from the 3×4 grid")
+            if (filmed) hold()
+            step("ماه بعد", "Next month")
             press("nextBtn")
             waitFor(() => v().grid.month === 2, lang + ": next month")
+            if (filmed) hold()
+            step("دو ماه قبل، به سال ۱۴۰۴", "Two months back, into 1404")
             press("prevBtn")
             press("prevBtn")
             waitFor(() => v().grid.month === 12 && v().grid.year === 1404, lang + ": previous month across the year")
+            if (filmed) hold()
+            step("برگشت به ماه امروز", "Back to today's month")
             press("todayBtn")
             waitFor(() => v().grid.month === 9 && v().grid.year === 1405, lang + ": back to today's month")
+            if (filmed) hold()
+            step("انتخاب سال بعد از فهرست سال‌ها", "Pick next year from the year list")
             press("yearBox")
             then(() => { const y = find("yearBox"); y.popup.close(); y.activated(61) })
             waitFor(() => v().grid.month === 9 && v().grid.year === 1406, lang + ": pick next year from the year list")
+            if (filmed) hold()
             press("todayBtn")
+            step("زدن روی ۳۰ آذر: تاریخش در عنوان", "Tap 30 Azar: its date in the heading")
             press("day-2026-12-21")
             waitFor(() => v().heading === (fa ? "دوشنبه ۳۰ آذر ۱۴۰۵" : "Monday 30 Azar 1405"), lang + ": a tapped day's Persian date in the heading")
             grab(lang + "-applet-day")
+            if (filmed) hold()
+            step("ماه میلادی همان روز؛ عنوان شمسی می‌ماند", "The day's Gregorian month; the heading stays Persian")
             press("cal-gregorian")
             waitFor(() => v().grid.calendar === "gregorian" && v().grid.month === 12 && v().grid.year === 2026, lang + ": Gregorian month of the tapped day")
             then(() => expect(v().heading === (fa ? "دوشنبه ۳۰ آذر ۱۴۰۵" : "Monday 30 Azar 1405"), lang + ": heading stays Persian in the Gregorian month"))
             grab(lang + "-applet-gregorian")
+            if (filmed) hold()
+            step("زدن روی ۲۵ دسامبر: در عنوان، ۴ دی", "Tap December 25: the heading says 4 Dey")
             press("day-2026-12-25")
             waitFor(() => v().heading === (fa ? "جمعه ۴ دی ۱۴۰۵" : "Friday 4 Dey 1405"), lang + ": a day tapped in the Gregorian month, in Persian")
+            if (filmed) hold()
+            step("برگشت به شمسی، روی ماه همان روز", "Back to Persian, on that day's month")
             press("cal-persian")
             waitFor(() => v().grid.calendar === "persian" && v().grid.month === 10 && v().grid.year === 1405, lang + ": back to Persian on the tapped day's month")
+            if (filmed) hold()
+            step("ابزارک روی میز کار", "The widget on the desktop")
             press("todayBtn")
             frameSize(18, 28)
             grab(lang + "-applet-desktop")
+            if (filmed) hold(2000)
         }
         // Width checks: from the narrowest the applet allows to a wide desktop widget.
         for (const lang of filmed ? [] : ["fa", "en"]) {
@@ -471,20 +555,27 @@ Item {
                 grab("applet-sweep-" + lang + "-" + w + "x" + h, () => harness.frame)
             }
         }
-        // Its buttons start the app; a running app takes the request instead (start.cpp).
+        // Its buttons start the app; a running app takes the request instead (start.cpp). In the
+        // video the applet steps aside while the app's window shows the result.
         frameSize(34, 23)
+        step("«رویداد سالانه‌ی تازه» در ابزارک، ویرایشگر برنامه را باز می‌کند", "New Yearly Event in the applet opens the app's editor")
         press("newBtn")
         waitFor(() => eventDialog.visible, "New Yearly Event in the applet opens the app's editor")
-        then(() => eventDialog.close(), 600)
+        if (filmed) then(() => { harness.visible = false }, 2500)
+        then(() => { eventDialog.close(); harness.visible = true }, 600)
+        step("«باز کردن گاه‌شمار» برنامه را روی روز انتخاب‌شده باز می‌کند", "Open Gahshomar shows the picked day in the app")
         press("day-2026-12-25")
         press("openBtn")
         waitFor(() => root.v.sel.iso === "2026-12-25", "Open Gahshomar shows the tapped day in the app")
-        if (filmed) {
-            then(() => { harness.visible = false }, 3000) // let the video show the app on that day
-            then(() => { harness.visible = true })
-        }
+        if (filmed) then(() => { harness.visible = false }, 2500)
+        then(() => { harness.visible = true })
+        step("دکمه‌ی تنظیمات ابزارک، تنظیمات برنامه را باز می‌کند", "The applet's settings button opens the app's settings")
         press("settingsBtn")
         waitFor(() => settingsDialog.configViewItem && settingsDialog.configViewItem.visible, "the applet's settings button opens the app's settings")
+        if (filmed) then(() => {
+            const w = settingsDialog.configViewItem
+            if (w.x !== undefined) { w.x = 20; w.y = 60; w.width = 600; w.height = 560; w.raise() }
+        }, 2500)
         then(() => settingsDialog.configViewItem.close(), 600)
     }
 

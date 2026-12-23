@@ -125,6 +125,26 @@ def similar(a, b):
     return common / max(len(a), len(b)) > 0.7
 
 
+def read_band(band, langs):
+    """The caption text of one band. Tesseract's results differ between CPUs (SIMD paths) and it
+    misses some clear Persian lines at one size but reads them at another (e.g.
+    "تاریخ‌های سنجاق‌شده" at 2x), so a few readings are tried and the first with letters wins."""
+    g = band.convert('L').point(lambda v: 255 - v)
+    s = ''
+    for scale, psm in ((2, 6), (2, 7), (1, 7), (1, 13), (3, 7)):
+        img = g.resize((g.width * scale, g.height * scale), Image.LANCZOS) if scale > 1 else g
+        s = ocr(img, langs, psm=psm)
+        if ARABIC.search(s) or LATIN_WORD.search(s):
+            return s
+    # Preserve the high-contrast fallback for low-contrast or compressed captions.
+    bw = img.point(lambda v: 0 if v < 140 else 255)
+    for psm in (6, 7):
+        s = ocr(bw, langs, psm=psm)
+        if ARABIC.search(s) or LATIN_WORD.search(s):
+            break
+    return s
+
+
 def check_video(path):
     name = os.path.basename(path)
     persian = bool(re.search(r'(^|[-_.])fa([-_.]|$)', os.path.splitext(name)[0]))
@@ -147,13 +167,7 @@ def check_video(path):
     langs = 'fas+eng' if persian else 'eng'
     texts = []
     for t, im, (y0, y1) in pick:
-        crop = im.crop((0, y0, im.width, y1)).convert('L').point(lambda v: 255 - v)
-        crop = crop.resize((crop.width * 2, crop.height * 2), Image.LANCZOS)
-        text = ocr(crop, langs, psm=6)
-        if not (ARABIC.search(text) or LATIN_WORD.search(text)):
-            # Tesseract's results differ between CPUs (SIMD paths); read once more as one line
-            text = ocr(crop, langs, psm=7)
-        texts.append((t, text))
+        texts.append((t, read_band(im.crop((0, y0, im.width, y1)), langs)))
     unread = [f'{t:.0f}s' for t, s in texts if not (ARABIC.search(s) or LATIN_WORD.search(s))]
     if len(unread) > len(texts) // 4:
         bad.append(f'{path}: caption band has no readable text at {", ".join(unread)}')

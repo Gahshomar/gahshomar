@@ -44,7 +44,7 @@ export function Settings(p: Props) {
       </div>
       <label className="h">{t.week}</label>
       <div className="seg">
-        {[6, 1, 0].map((w, i) => <button key={w} aria-pressed={p.prefs.week === w} onClick={() => p.setWeek(w)}>{t.wk[i]}</button>)}
+        {[6, 0, 1].map((w, i) => <button key={w} aria-pressed={p.prefs.week === w} onClick={() => p.setWeek(w)}>{t.wk[i]}</button>)}
       </div>
       <label className="h">{t.names}</label>
       <div className="seg">

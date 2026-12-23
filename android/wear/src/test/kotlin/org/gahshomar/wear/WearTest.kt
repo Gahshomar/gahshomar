@@ -3,6 +3,7 @@ package org.gahshomar.wear
 import android.content.Context
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.google.android.gms.wearable.DataMap
@@ -50,24 +51,54 @@ class WearScreenshots {
         val s = testStore(Lang.FA)
         rule.setContent { WearApp(s, TODAY) }
         shot("wear-today-fa")
+        assertNothingCutAtRest()
     }
 
     @Test fun todayEn() {
         val s = testStore(Lang.EN)
         rule.setContent { WearApp(s, TODAY) }
         shot("wear-today-en")
+        assertNothingCutAtRest()
+    }
+
+    /** Rule no-overlap-any-width (round watches): at rest no text is cut by the screen's edge or
+     *  its round corners. Text wholly off screen (further down the list) is fine. */
+    private fun assertNothingCutAtRest() {
+        val root = rule.onRoot().fetchSemanticsNode()
+        val size = root.size
+        val r = size.width / 2f
+        fun all(n: androidx.compose.ui.semantics.SemanticsNode): List<androidx.compose.ui.semantics.SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
+        val bad = all(root).filter { it.config.contains(androidx.compose.ui.semantics.SemanticsProperties.Text) }.mapNotNull { n ->
+            val b = n.boundsInRoot
+            if (b.bottom <= 0f || b.top >= size.height) return@mapNotNull null
+            val label = n.config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString { it.text }
+            val corners = listOf(b.topLeft, b.topRight, b.bottomLeft, b.bottomRight)
+            // A little slack: glyph boxes have empty corners.
+            val out = corners.any { (it.x - r) * (it.x - r) + (it.y - r) * (it.y - r) > (r + 4f) * (r + 4f) }
+            if (b.top < -1f || b.bottom > size.height + 1f || out) label else null
+        }
+        org.junit.Assert.assertTrue("Text cut by the round edge at rest: $bad", bad.isEmpty())
+        // Names and dates wrap, never shortened with "…".
+        val short = all(root).filter { it.config.contains(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) }.flatMap { n ->
+            val rs = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            n.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(rs)
+            rs.filter { r -> (0 until r.lineCount).any { r.isLineEllipsized(it) } }.map { it.layoutInput.text.text }
+        }
+        org.junit.Assert.assertTrue("Text shortened with an ellipsis: $short", short.isEmpty())
     }
 
     @Test fun monthEn() {
         val s = testStore(Lang.EN)
         rule.setContent { WearApp(s, TODAY, start = "month") }
         shot("wear-month-en")
+        assertNothingCutAtRest()
     }
 
     @Test fun monthFa() {
         val s = testStore(Lang.FA)
         rule.setContent { WearApp(s, TODAY, start = "month") }
         shot("wear-month-fa")
+        assertNothingCutAtRest()
     }
 
     // gahshomar.org's pictures (CI artifact `website-shots`; names are the site's contract).
@@ -95,11 +126,27 @@ class WearScreenshots {
     @Test fun storeMonthFa() = store(Lang.FA, 2, "month")
     @Test fun storeMonthEn() = store(Lang.EN, 2, "month")
 
+    /** Coming up, one scroll down: two-line rows with the Persian date and the countdown. */
+    @Test fun comingUpFa() {
+        val s = testStore(Lang.FA)
+        rule.setContent { WearApp(s, TODAY) }
+        rule.onNode(androidx.compose.ui.test.hasScrollToIndexAction()).performScrollToIndex(2)
+        shot("wear-coming-fa")
+    }
+
+    @Test fun comingUpEn() {
+        val s = testStore(Lang.EN)
+        rule.setContent { WearApp(s, TODAY) }
+        rule.onNode(androidx.compose.ui.test.hasScrollToIndexAction()).performScrollToIndex(2)
+        shot("wear-coming-en")
+    }
+
     @Test fun monthsFa() {
         val s = testStore(Lang.FA)
         val f = Fmt(Lang.FA, MonthNames.IRANIAN)
-        rule.setContent { WearTheme(true) { androidx.wear.compose.material3.AppScaffold { MonthScreen(s, f, TODAY, CalendarKind.PERSIAN, 0, startInMonths = true) } } }
+        rule.setContent { WearTheme(true) { androidx.wear.compose.material3.AppScaffold(timeText = { WearTimeText(f) }) { MonthScreen(s, f, TODAY, CalendarKind.PERSIAN, 0, startInMonths = true) } } }
         shot("wear-months-fa")
+        assertNothingCutAtRest()
     }
 }
 
@@ -157,6 +204,7 @@ class WearTileTest {
     }
 
     @Test fun headerIconIsTodaysDay() {
+        org.gahshomar.shared.clock = { TODAY }
         testStore(Lang.FA)
         val s = org.robolectric.Robolectric.setupService(TodayTileService::class.java)
         val tile: androidx.wear.tiles.TileBuilders.Tile =
