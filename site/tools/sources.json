@@ -59,7 +59,7 @@
         "android/app/src/main",
         "android/core/src/main"
       ],
-      "commit": "0d660476056fe40d885df6602316e599a87e5adc",
+      "commit": "d34aadb6e5c8fa58e3acdc182dec49bfc513d5da",
       "shots": [
         "and-phone-fa",
         "and-phone-en",
@@ -79,7 +79,7 @@
       "paths": [
         "android/wear/src/main"
       ],
-      "commit": "0d660476056fe40d885df6602316e599a87e5adc",
+      "commit": "d34aadb6e5c8fa58e3acdc182dec49bfc513d5da",
       "shots": [
         "wear-fa",
         "wear-en",
@@ -137,7 +137,7 @@
         "win-tray-fa",
         "win-tray-en"
       ],
-      "commit": "0d660476056fe40d885df6602316e599a87e5adc"
+      "commit": "d34aadb6e5c8fa58e3acdc182dec49bfc513d5da"
     },
     "design": {
       "from": "mockups canvas boards, rendered by a Claude session (CI cannot open the canvas); checked by the scheduled sync audit",
