@@ -31,9 +31,9 @@ This project is tested with BrowserStack.
 
 ## Licence
 
-The code is [MIT](LICENSE) licensed. The app icon is adapted from
-[Moka Icons](https://github.com/snwh/moka-icon-theme) by Sam Hewitt, licensed under
-[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Versions up to 5 were released
+The code is [MIT](LICENSE) licensed. The app icon, adapted from
+[Moka Icons](https://github.com/snwh/moka-icon-theme) by Sam Hewitt, is licensed under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) ([details](data/icons/LICENSE)). Versions up to 5 were released
 under the GPL 3.0 and stay so at their tags.
 
 Found a problem? [Open an issue](https://github.com/Gahshomar/gahshomar/issues).
