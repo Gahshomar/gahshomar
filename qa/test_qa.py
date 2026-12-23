@@ -149,6 +149,66 @@ def test_ci_paths_dependency_in_a_folder_is_covered():
     assert not ci_paths._covered('garmin/source/Store.mc', ['ios/**'])
 
 
+def test_ci_paths_last_matching_pattern_decides():
+    import ci_paths
+    paths = ['ios/**', '!ios/Gahshomar/**', 'ios/Gahshomar/Intents.swift']
+    assert ci_paths._covered('ios/GahshomarKit/**', paths)
+    assert not ci_paths._covered('ios/Gahshomar/RootView.swift', paths)
+    assert ci_paths._covered('ios/Gahshomar/Intents.swift', paths)
+
+
+def test_mac_runners_start_only_for_the_app_that_changed():
+    import ci_paths
+    import yaml
+    paths = {wf: yaml.safe_load(open(os.path.join(ROOT, '.github/workflows', wf)))[True]['push']['paths']
+             for wf in ('ios.yml', 'macos.yml')}
+    for path, ios, mac in [
+        ('ios/Gahshomar/RootView.swift', True, False),
+        ('ios/GahshomarUITests/LayoutChecks.swift', True, False),
+        ('ios/GahshomarWatch/ComplicationViews.swift', True, False),
+        ('ios/GahshomarMac/MainView.swift', False, True),
+        ('ios/mac.yml', False, True),
+        ('ios/scripts/mac-captions.py', False, True),
+        ('ios/scripts/xcresult-shots.py', False, True),
+        ('ios/scripts/record.sh', True, False),
+        ('ios/scripts/build-core.sh', True, True),
+        ('ios/scripts/adhoc-sign.sh', False, False),
+        ('ios/GahshomarKit/Sources/GahshomarKit/Prefs.swift', True, True),
+        ('ios/GahshomarWidgets/Views/Month.swift', True, True),
+        ('ios/Gahshomar/Intents.swift', True, True),
+        ('ios/Gahshomar/fa.lproj/Localizable.strings', True, True),
+        # A version number for TestFlight changes nothing these two test.
+        ('ios/testflight-version.txt', False, False),
+        ('ios/mac-testflight-version.txt', False, False),
+        ('android/app/build.gradle.kts', False, False),
+    ]:
+        assert ci_paths._covered(path, paths['ios.yml']) == ios, path
+        assert ci_paths._covered(path, paths['macos.yml']) == mac, path
+
+
+def test_website_pictures_wait_only_for_a_build_that_can_still_bring_them(monkeypatch):
+    import datetime
+    import runpy
+    import subprocess
+    waiting = runpy.run_path(os.path.join(ROOT, 'site/tools/check_sync.py'), run_name='test')['waiting']
+    head = subprocess.run(['git', '-C', ROOT, 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
+
+    def run(status, conclusion=None, minutes=0):
+        at = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=minutes)
+        return {'status': status, 'conclusion': conclusion, 'head_sha': head, 'html_url': 'run',
+                'updated_at': at.strftime('%Y-%m-%dT%H:%M:%SZ')}
+
+    assert waiting([run('queued')], head, 30)
+    assert waiting([run('in_progress'), run('completed', 'failure', 90)], head, 30)
+    assert waiting([run('completed', 'success', 5)], head, 30)
+    # Finished, and the pictures are still old: that fails, whatever else runs.
+    assert not waiting([run('completed', 'success', 5)], head, 0)
+    assert not waiting([run('completed', 'success', 90)], head, 30)
+    assert not waiting([run('in_progress'), run('completed', 'success', 90)], head, 30)
+    assert not waiting([run('completed', 'failure', 90)], head, 30)
+    assert not waiting([run('completed', 'cancelled', 90)], head, 30)
+
+
 def test_automatic_branch_ci_only_runs_on_master():
     from pathlib import Path
     import yaml
