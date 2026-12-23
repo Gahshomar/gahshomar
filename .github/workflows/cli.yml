@@ -1,7 +1,8 @@
 # The `gahshomar` command on macOS (linux/cli; Linux is checked in linux.yml, Windows inside the
-# Store package in windows.yml): unit tests on a Mac, a universal binary, reading what the Mac app
-# saved in its App Group, the Homebrew formula installed from this commit, and films of it in
-# Terminal for the visual review.
+# Store package in windows.yml). Everything that a Linux runner can check runs there (job `lint`:
+# the Mac code compiles and is lint-free). The Mac job runs only when the command, the Homebrew
+# formula or this file changed: one build, by Homebrew from this commit, then that command reads
+# what the Mac app saved in its App Group and is filmed in Terminal for the visual review.
 name: Command line (macOS)
 
 on:
@@ -16,36 +17,59 @@ concurrency:
   group: cli-${{ github.ref }}
   cancel-in-progress: false
 
-env:
-  CARGO_PROFILE_RELEASE_LTO: "false"
-  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
-
 jobs:
-  mac:
-    runs-on: macos-15
-    timeout-minutes: 40
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      mac: ${{ steps.changes.outputs.mac }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Does the change need a Mac?
+        id: changes
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # An unknown previous commit (a rewritten branch) counts as a change.
+          files=$(git diff --name-only "$BEFORE" HEAD || echo .github/workflows/cli.yml)
+          if grep -E '^(linux/(cli|common)/|HomebrewFormula/|\.github/workflows/cli\.yml$)' <<< "$files"; then mac=true; else mac=false; fi
+          echo "mac=$mac" | tee -a "$GITHUB_OUTPUT"
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
           components: clippy
       - uses: Swatinem/rust-cache@v2
         with:
-          key: cli-mac
-          save-if: ${{ github.ref == 'refs/heads/master' }}
-      - run: cargo clippy -p gahshomar-linux -p gahshomar-cli --all-targets -- -D warnings
-      - run: cargo test -p gahshomar-linux -p gahshomar-cli
-      - name: Universal binary (Apple silicon and Intel)
+          key: cli-mac-lint
+      - name: The Mac code compiles, Apple silicon and Intel
         run: |
-          for t in aarch64-apple-darwin x86_64-apple-darwin; do cargo build --release -p gahshomar-cli --target $t; done
-          mkdir -p dist
-          lipo -create -output dist/gahshomar target/aarch64-apple-darwin/release/gahshomar target/x86_64-apple-darwin/release/gahshomar
-          lipo -info dist/gahshomar
+          cargo clippy -p gahshomar-linux -p gahshomar-cli --all-targets --target aarch64-apple-darwin -- -D warnings
+          cargo check -p gahshomar-cli --target x86_64-apple-darwin
+
+  mac:
+    needs: lint
+    if: needs.lint.outputs.mac == 'true'
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Homebrew formula, installed from this commit
+        run: |
+          # A local branch at the commit being checked, for the formula to clone.
+          git -C "$GITHUB_WORKSPACE" checkout -B ci-head
+          brew tap-new --no-git gahshomar/local
+          tap="$(brew --repository)/Library/Taps/gahshomar/homebrew-local"
+          sed "s|head \"https://github.com/Gahshomar/gahshomar.git\", branch: \"master\"|head \"file://$GITHUB_WORKSPACE\", branch: \"ci-head\", using: :git|" \
+            HomebrewFormula/gahshomar.rb > "$tap/Formula/gahshomar.rb"
+          grep -q 'branch: "ci-head"' "$tap/Formula/gahshomar.rb"
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install --HEAD gahshomar/local/gahshomar
+          brew test gahshomar/local/gahshomar
       - name: Reads what the Mac app saved
         run: |
           set -x
-          g=dist/gahshomar
+          g="$(brew --prefix)/bin/gahshomar"
           export GAHSHOMAR_TODAY=2026-12-18
           test "$($g --lang en panel)" = "27 Azar 1405"
           test "$($g --lang fa panel --style numeric)" = "۱۴۰۵/۰۹/۲۷"
@@ -77,20 +101,9 @@ jobs:
           done
           mkdir -p films && { for c in "--lang en upcoming" "panel --style numeric" "--lang en month"; do echo "> gahshomar $c"; $g $c; echo; done
             echo "> gahshomar mcp (tools/call upcoming)"; echo "$mcp"; echo; $g --help; } > films/cli-mac.txt
-      - name: Homebrew formula, installed from this commit
-        run: |
-          # A local branch at the commit being checked, for the formula to clone.
-          git -C "$GITHUB_WORKSPACE" checkout -B ci-head
-          brew tap-new --no-git gahshomar/local
-          tap="$(brew --repository)/Library/Taps/gahshomar/homebrew-local"
-          sed "s|head \"https://github.com/Gahshomar/gahshomar.git\", branch: \"master\"|head \"file://$GITHUB_WORKSPACE\", branch: \"ci-head\", using: :git|" \
-            HomebrewFormula/gahshomar.rb > "$tap/Formula/gahshomar.rb"
-          grep -q 'branch: "ci-head"' "$tap/Formula/gahshomar.rb"
-          HOMEBREW_NO_AUTO_UPDATE=1 brew install --HEAD gahshomar/local/gahshomar
-          brew test gahshomar/local/gahshomar
-          GAHSHOMAR_TODAY=2026-12-18 "$(brew --prefix)/bin/gahshomar" --lang en upcoming | grep -q "Sara’s birthday"
       - name: Film it in Terminal
         run: |
+          g="$(brew --prefix)/bin/gahshomar"
           brew list ffmpeg > /dev/null 2>&1 || brew install ffmpeg
           domain="$HOME/Library/Group Containers/group.org.gahshomar.Gahshomar/Library/Preferences/group.org.gahshomar.Gahshomar"
           # The app's example events, titled in the film's language (as the app saves them).
@@ -98,16 +111,12 @@ jobs:
           defaults write "$domain" events.v2 -string "$(ev 'Sara’s birthday' 'Baba Bozorg’s memorial' 'Maman’s birthday')"
           # The Dock's Calendar icon shows the real date; the films run on a fixed day.
           defaults write com.apple.dock autohide -bool true && killall Dock && sleep 2
-          python3 linux/cli/tests/terminal_demo.py dist/gahshomar en films/cli-mac-en.mp4
+          python3 linux/cli/tests/terminal_demo.py "$g" en films/cli-mac-en.mp4
           defaults write "$domain" events.v2 -string "$(ev 'تولد سارا' 'سالگرد پدربزرگ' 'تولد مامان')"
           # On the films' day (the step itself runs on the real date).
-          out=$(GAHSHOMAR_TODAY=2026-12-18 dist/gahshomar --lang fa upcoming); echo "$out"
+          out=$(GAHSHOMAR_TODAY=2026-12-18 "$g" --lang fa upcoming); echo "$out"
           echo "$out" | grep -q "تولد سارا"
-          python3 linux/cli/tests/terminal_demo.py dist/gahshomar fa films/cli-mac-fa.mp4
-      - uses: actions/upload-artifact@v4
-        with:
-          name: mac-cli-binary
-          path: dist/gahshomar
+          python3 linux/cli/tests/terminal_demo.py "$g" fa films/cli-mac-fa.mp4
       - uses: actions/upload-artifact@v4
         if: success() || failure()
         with:
