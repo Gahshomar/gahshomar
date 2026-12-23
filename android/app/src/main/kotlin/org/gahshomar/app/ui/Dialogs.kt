@@ -381,7 +381,7 @@ fun SettingsScreen(s: AppState) {
             SectionHeader(t.help)
             ListItem(headlineContent = { Text(t.tourAgain) }, modifier = Modifier.clickable { s.settings = false; s.tab = Tab.Calendar; s.tour = TOUR_STEPS.first() })
             Text(
-                t.appName + " " + f.digits(appVersion(ctx)) + f.sep + "MIT", Modifier.padding(16.dp),
+                t.fullName + " " + f.digits(appVersion(ctx)) + f.sep + "MIT", Modifier.padding(16.dp),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

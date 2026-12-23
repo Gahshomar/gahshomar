@@ -13,6 +13,7 @@ import org.gahshomar.core.MonthNames
 import org.gahshomar.core.Weekday
 import org.gahshomar.core.YearlyEvent
 import org.gahshomar.core.fromYmd
+import org.gahshomar.core.weekdayOf
 import org.gahshomar.core.ymdOf
 import java.time.LocalDate
 
@@ -70,13 +71,29 @@ class Store private constructor(private val sp: SharedPreferences, deviceTags: (
                 EventBook.fromJson(json)
             } catch (e: CoreException) {
                 // Keep what could not be read, then start empty rather than lose it on the next save.
-                sp.edit().putString(K_EVENTS + ".unreadable." + System.currentTimeMillis(), json).apply()
-                EventBook()
+                EventBook().also {
+                    sp.edit().putString(K_EVENTS + ".unreadable." + System.currentTimeMillis(), json)
+                        .putString(K_EVENTS, it.toJson()).apply()
+                }
             }
         }
         if (!sp.contains(K_LANG)) {
             val (lang, names) = detectLang(deviceTags())
             sp.edit().putString(K_LANG, lang.name).putString(K_NAMES, names.name).apply()
+        }
+        val saved = sp.getString(K_PINS, null)
+        if (saved == null) {
+            // Saved at once: worked out again at every start, "today" would be another day tomorrow.
+            val t = today()
+            writePins(listOf(t, fromYmd(CalendarKind.PERSIAN, ymdOf(t, CalendarKind.PERSIAN).year + 1, 1u, 1u)))
+        } else {
+            // A saved pin that is not a date is dropped alone; if none can be read, all are copied.
+            val days = saved.split(',').filter { it.isNotBlank() }
+            val good = days.filter { d -> runCatching { weekdayOf(d) }.isSuccess }
+            if (good.size < days.size) {
+                if (good.isEmpty()) sp.edit().putString(K_PINS + ".unreadable." + System.currentTimeMillis(), saved).apply()
+                writePins(good)
+            }
         }
     }
 
@@ -104,18 +121,13 @@ class Store private constructor(private val sp: SharedPreferences, deviceTags: (
 
     /** Pinned dates in the user's order. A first run starts with today and the next Nowruz. */
     var pins: List<String>
-        get() {
-            val s = sp.getString(K_PINS, null)
-            if (s == null) {
-                val t = today()
-                return listOf(t, fromYmd(CalendarKind.PERSIAN, ymdOf(t, CalendarKind.PERSIAN).year + 1, 1u, 1u))
-            }
-            return s.split(',').filter { it.isNotBlank() }
-        }
+        get() = sp.getString(K_PINS, "")!!.split(',').filter { it.isNotBlank() }
         set(v) {
-            sp.edit().putString(K_PINS, v.joinToString(",")).apply()
+            writePins(v)
             changed()
         }
+
+    private fun writePins(v: List<String>) = sp.edit().putString(K_PINS, v.joinToString(",")).apply()
 
     fun togglePin(day: String) {
         val p = pins
