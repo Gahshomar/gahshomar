@@ -9,7 +9,7 @@ name: iOS app
 on:
   push:
     branches: [master]
-    paths: ['core/**', 'ffi/**', 'ios/**', 'garmin/source/Store.mc', 'garmin/manifest.xml', 'Cargo.toml', 'Cargo.lock', 'qa/ci_paths.py', '.github/workflows/ios.yml']
+    paths: ['core/**', 'ffi/**', 'ios/**', 'garmin/source/Store.mc', 'garmin/manifest.xml', 'Cargo.toml', 'Cargo.lock', 'qa/ci_paths.py', 'qa/caption_video.py', 'qa/media.py', '.github/workflows/ios.yml']
 
 permissions:
   contents: read
@@ -62,6 +62,7 @@ jobs:
         if: matrix.suite == 'ui'
         env:
           TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots
+          TEST_RUNNER_STEPS_FILE: ${{ github.workspace }}/ios/videos/iphone-ui-tests.steps.jsonl
         run: |
           SIM=$(ios/scripts/simulator.sh)
           ios/scripts/record.sh start "$SIM" ios/videos/iphone-ui-tests.mp4
@@ -73,6 +74,7 @@ jobs:
         if: matrix.suite == 'ui' && (success() || failure())
         env:
           TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots
+          TEST_RUNNER_STEPS_FILE: ${{ github.workspace }}/ios/videos/ipad-ui-tests.steps.jsonl
         run: |
           xcrun simctl shutdown all || true
           PAD=$(ios/scripts/simulator.sh iPad)
@@ -102,6 +104,7 @@ jobs:
         if: matrix.suite == 'layout' && (success() || failure())
         env:
           TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots/iphone-se
+          TEST_RUNNER_STEPS_FILE: ${{ github.workspace }}/ios/videos/iphone-se-ui-tests.steps.jsonl
         run: |
           SIM=$(ios/scripts/simulator.sh small-oldest)
           xcrun simctl list devices | grep "$SIM"
@@ -116,6 +119,8 @@ jobs:
         run: cat ios/screenshots/layout/problems.txt || true
       - name: Apple Watch app (build, screenshots, UI test)
         if: matrix.suite == 'watch'
+        env:
+          TEST_RUNNER_STEPS_FILE: ${{ github.workspace }}/ios/videos/watch-ui-tests.steps.jsonl
         run: |
           xcodebuild build-for-testing -project ios/Gahshomar.xcodeproj -scheme GahshomarWatch \
             -destination "generic/platform=watchOS Simulator" -derivedDataPath ios/DerivedData -quiet ARCHS=arm64
@@ -132,6 +137,8 @@ jobs:
           xcrun simctl shutdown "$W" || true
       - name: Apple Watch UI test on the smallest watch (40 mm)
         if: matrix.suite == 'watch' && (success() || failure())
+        env:
+          TEST_RUNNER_STEPS_FILE: ${{ github.workspace }}/ios/videos/watch-40mm-ui-tests.steps.jsonl
         run: |
           W=$(ios/scripts/simulator.sh watch-small)
           xcrun simctl list devices | grep "$W"
@@ -171,11 +178,11 @@ jobs:
         with:
           name: website-shots-${{ matrix.suite }}
           path: ios/website-shots
-      - name: Upload videos
+      - name: Upload recordings (with their steps, captioned by the videos job)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ios-videos-${{ matrix.suite }}
+          name: ios-recordings-${{ matrix.suite }}
           path: ios/videos
           if-no-files-found: ignore
       - name: Upload screenshots
@@ -194,8 +201,10 @@ jobs:
           if-no-files-found: ignore
 
   website-shots:
-    # One artifact, `website-shots`, with the phone, iPad and watch pictures for gahshomar.org.
+    # One artifact, `website-shots`, with the phone, iPad and watch pictures for gahshomar.org. It
+    # comes from the ui and watch jobs, so a layout failure does not hold it back.
     needs: ios
+    if: always() && (needs.ios.result == 'success' || needs.ios.result == 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -204,3 +213,33 @@ jobs:
           name: website-shots
           pattern: website-shots-*
           delete-merged: true
+
+  videos:
+    # One clip per test and language from the recordings, each with the caption band naming every
+    # step (qa/caption_video.py), checked by qa/media.py. Artifact `ios-videos`.
+    needs: ios
+    if: always() && (needs.ios.result == 'success' || needs.ios.result == 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ios-recordings-*
+          path: recordings
+      - name: Tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ffmpeg fonts-vazirmatn tesseract-ocr tesseract-ocr-fas libfribidi0
+          pip install --quiet numpy pillow
+          python3 -c "from PIL import features; assert features.check('raqm'), 'Pillow without raqm: Persian captions would not be shaped'"
+      - name: Cut and caption
+        run: python3 ios/scripts/caption_recordings.py recordings videos
+      - name: Check the captions
+        run: python3 qa/media.py videos videos
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-videos
+          path: videos
+          if-no-files-found: ignore
