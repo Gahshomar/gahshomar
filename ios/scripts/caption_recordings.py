@@ -11,6 +11,7 @@ Consecutive steps of the same test and language make one clip, from its first st
 marker (at most 8 s after its last step), named X-<test>-<lang>.mp4 and captioned with
 qa/caption_video.py. Recordings without steps are left out.
 """
+from datetime import datetime
 import json
 import os
 import subprocess
@@ -20,10 +21,21 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
-def duration(path):
-    r = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', path],
+def timeline(path, logged_start):
+    """simctl stamps the video track before the recorder prints its start message.
+    The log can lag by several seconds on a busy simulator. The movie container
+    may be created earlier, so read the first video track's timestamp instead.
+    """
+    r = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries',
+                        'stream_tags=creation_time:format=duration', '-of', 'json', path],
                        capture_output=True, text=True, check=True)
-    return float(r.stdout.strip())
+    info = json.loads(r.stdout)
+    created = info['streams'][0].get('tags', {}).get('creation_time')
+    if created:
+        timestamp = datetime.fromisoformat(created.replace('Z', '+00:00')).timestamp()
+        if abs(timestamp - logged_start) <= 60:
+            logged_start = timestamp
+    return logged_start, float(info['format']['duration'])
 
 
 def clips(steps, start, dur):
@@ -51,8 +63,6 @@ def clips(steps, start, dur):
         # Ends at its end marker, but at most 8 s after its last step (a long tail would show one
         # stale caption).
         t1 = min(end if end is not None else dur, ss[-1]['t'] + 8)
-        # Begin half a second early so the first caption is up as the action starts.
-        t0 = max(0.0, t0 - 0.5)
         if t1 - t0 >= 3:
             res.append((key[0], key[1], t0, t1, [{'t': max(0.0, x['t'] - t0), 'text': x['text']} for x in ss]))
     return res
@@ -70,15 +80,7 @@ def main(src, dst):
                 print(f'{f}: no steps, left out')
                 continue
             video = base + '.mp4'
-            dur = duration(video)
-            # record.sh writes X.start once simctl says "Recording started" (X.log): the video's
-            # first frame. Older recordings wrote it as soon as simctl was launched, often many
-            # seconds early; for those the stop time minus the length is the better guess.
-            started = os.path.exists(base + '.log') and 'Recording started' in open(base + '.log', errors='replace').read()
-            if not started and os.path.exists(base + '.stop'):
-                start = float(open(base + '.stop').read()) - dur
-            else:
-                start = float(open(base + '.start').read())
+            start, dur = timeline(video, float(open(base + '.start').read()))
             steps = [json.loads(line) for line in open(base + '.steps.jsonl', encoding='utf-8') if line.strip()]
             for test, lang, t0, t1, ss in clips(sorted(steps, key=lambda s: s['wall']), start, dur):
                 # e.g. iphone-ui-tests-screens-fa.mp4; a second clip of the same test and language
@@ -90,8 +92,12 @@ def main(src, dst):
                     n += 1
                 with tempfile.TemporaryDirectory() as tmp:
                     cut = os.path.join(tmp, 'cut.mp4')
+                    # testTablet ends before the rotation. testTabletPortrait is upright already.
+                    filters = r'fps=15,scale=-2:min(1440\,ih)'
+                    if f.startswith('ipad-') and test == 'testTablet':
+                        filters += ',transpose=cclock'
                     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{t0:.2f}', '-i', video, '-t', f'{t1 - t0:.2f}',
-                                    '-c:v', 'libx264', '-crf', '26', '-pix_fmt', 'yuv420p', '-an', cut], check=True)
+                                    '-vf', filters, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '26', '-pix_fmt', 'yuv420p', '-an', cut], check=True)
                     sj = os.path.join(tmp, 'steps.json')
                     json.dump(ss, open(sj, 'w', encoding='utf-8'), ensure_ascii=False)
                     subprocess.run([sys.executable, os.path.join(ROOT, 'qa', 'caption_video.py'), cut, sj, out,

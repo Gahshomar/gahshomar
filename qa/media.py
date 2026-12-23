@@ -131,7 +131,7 @@ def read_band(band, langs):
     "تاریخ‌های سنجاق‌شده" at 2x), so a few readings are tried and the first with letters wins."""
     g = band.convert('L').point(lambda v: 255 - v)
     s = ''
-    for scale, psm in ((2, 6), (2, 7), (1, 7), (3, 7)):
+    for scale, psm in ((2, 6), (2, 7), (1, 7), (1, 13), (3, 7)):
         img = g.resize((g.width * scale, g.height * scale), Image.LANCZOS) if scale > 1 else g
         s = ocr(img, langs, psm=psm)
         if ARABIC.search(s) or LATIN_WORD.search(s):

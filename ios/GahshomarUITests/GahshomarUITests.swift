@@ -299,9 +299,13 @@ final class GahshomarUITests: XCTestCase {
             snap("ipad-landscape-\(lang.rawValue)-\(dark ? "dark" : "light")")
             XCTAssertTrue(el("pin-2026-12-21").exists)
             XCTAssertTrue(el("otherDate").label.contains(lang == .fa ? "۲۱" : "30 Azar 1405"))
-            step("Turn the iPad to portrait", "چرخاندن آیپد به حالت عمودی")
+            endClip() // simctl records portrait and landscape on the same portrait canvas
             XCUIDevice.shared.orientation = .portrait
             settle()
+            if recording {
+                writeStep(["text": lang == .fa ? "آیپد در حالت عمودی" : "iPad in portrait", "test": "testTabletPortrait"])
+                sleep(4)
+            }
             // Portrait keeps the board from 800 points (11-inch and larger); an iPad mini (744)
             // gets the phone layout, with the pinned dates behind the toolbar's Pinned button.
             if app.windows.firstMatch.frame.width >= 800 {

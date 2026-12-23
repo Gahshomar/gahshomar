@@ -158,7 +158,7 @@ def test_automatic_branch_ci_only_runs_on_master():
 def test_persian_caption_retries_at_original_size(monkeypatch):
     def read(img, langs, psm):
         assert langs == 'fas+eng'
-        return 'تاریخ‌های سنجاق‌شده' if img.width == 240 and psm == 7 else ''
+        return 'تاریخ‌های سنجاق‌شده' if img.width == 240 and psm == 13 else ''
 
     monkeypatch.setattr(media, 'ocr', read)
     assert media.read_band(Image.new('L', (240, 28)), 'fas+eng') == 'تاریخ‌های سنجاق‌شده'
@@ -174,6 +174,17 @@ def test_ios_clips_separate_launches_and_languages():
         {'wall': 110, 'test': 'testTour', 'lang': 'en', 'text': 'Today'},
     ]
     assert clips(steps, 100, 30) == [
-        ('testTour', 'fa', 0.5, 6, [{'t': 0.5, 'text': 'امروز'}, {'t': 2.5, 'text': 'ماه بعد'}]),
-        ('testTour', 'en', 9.5, 18, [{'t': 0.5, 'text': 'Today'}]),
+        ('testTour', 'fa', 1, 6, [{'t': 0, 'text': 'امروز'}, {'t': 2, 'text': 'ماه بعد'}]),
+        ('testTour', 'en', 10, 18, [{'t': 0, 'text': 'Today'}]),
     ]
+
+
+def test_ios_clip_uses_video_track_time(monkeypatch):
+    import runpy
+    from types import SimpleNamespace
+    timeline = runpy.run_path(os.path.join(ROOT, 'ios/scripts/caption_recordings.py'))['timeline']
+    info = {'streams': [{'tags': {'creation_time': '2026-12-20T06:35:24Z'}}], 'format': {'duration': '855'}}
+    monkeypatch.setattr(subprocess, 'run', lambda *a, **kw: SimpleNamespace(stdout=json.dumps(info)))
+    assert timeline('video.mp4', 1797748532.36) == (1797748524, 855)
+    info['streams'] = [{}]
+    assert timeline('video.mp4', 1797748532.36) == (1797748532.36, 855)
