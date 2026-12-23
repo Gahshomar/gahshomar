@@ -7,7 +7,7 @@
     <string name="shortcut_today">Today</string>
     <string name="shortcut_pinned">Pinned dates</string>
     <string name="widget_today">Today</string>
-    <string name="widget_today_desc">Today’s Persian date and what comes next</string>
+    <string name="widget_today_desc">Today’s Persian date</string>
     <string name="widget_coming">Coming up</string>
     <string name="widget_coming_desc">Today’s Persian date and your next events</string>
     <string name="widget_month">Month</string>

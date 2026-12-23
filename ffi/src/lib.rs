@@ -435,6 +435,12 @@ pub fn weekday_of(iso: &str) -> R<Weekday> {
     Ok(day(iso)?.weekday().into())
 }
 
+/// How far ahead the Coming up list looks, in days.
+#[uniffi::export]
+pub fn coming_up_days() -> u32 {
+    gahshomar_core::events::COMING_UP_DAYS
+}
+
 #[uniffi::export]
 pub fn add_days(iso: &str, n: i32) -> R<String> {
     Ok(day(iso)?.add_days(n).to_iso())

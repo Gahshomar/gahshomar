@@ -195,9 +195,12 @@ module Store {
         return out;
     }
 
-    //! The next `count` items from `from` on, looking a year ahead.
+    //! How far ahead Coming up looks, in days (the core's COMING_UP_DAYS).
+    const COMING_UP_DAYS = 60;
+
+    //! The next `count` items from `from` on, looking COMING_UP_DAYS ahead.
     function upcoming(from as Number, count as Number) as Array<Array> {
-        var l = between(from, from + 366);
+        var l = between(from, from + COMING_UP_DAYS);
         return l.size() > count ? l.slice(0, count) : l;
     }
 }
