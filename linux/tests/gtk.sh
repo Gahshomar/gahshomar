@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Runs the GTK app's own tests under a virtual X screen:
-#   linux/tests/gtk.sh sweep|flows|tour OUT_DIR [video.mp4|video.webm]
+#   linux/tests/gtk.sh sweep|flows|tour|restart OUT_DIR [video.mp4|video.webm]
 # sweep: every window size x fa/en x normal/large text (+ dark), checked for
 #        overlap, clipping, sideways scrolling and cut text; a picture of each.
 # flows: the main tasks, then the tour, checked step by step; filmed when a
 #        video path is given (needs ffmpeg).
+# restart: changes pinned dates, events and every setting, kills the app, and opens
+#        it again twice to see that all of it is still there.
 # Fails on any FAIL line, on a crash, and on GTK warnings or criticals.
 set -euo pipefail
-WHAT=${1:?sweep or flows}
+WHAT=${1:?sweep, flows, tour or restart}
 OUT=$(realpath -m "${2:?output dir}")
 VIDEO=${3:-}
 BIN=${GAHSHOMAR_GTK:-$(dirname "$0")/../../target/debug/gahshomar-gtk}
@@ -58,10 +60,24 @@ if [ -n "$VIDEO" ]; then
   ffmpeg -loglevel error -y -f x11grab -draw_mouse 0 -framerate 15 -video_size 1600x900 -i "$DISP" \
     "${CODEC[@]}" -pix_fmt yuv420p "$VIDEO" & FPID=$!
 fi
-set +e
-timeout 900 "$BIN" > "$OUT/$WHAT.log" 2>&1
-CODE=$?
-set -e
+CODE=0
+if [ "$WHAT" = restart ]; then
+  # First run: change everything, then die without a chance to save.
+  GAHSHOMAR_TEST=restart-change timeout 120 "$BIN" > "$OUT/$WHAT.log" 2>&1 & APP=$!
+  for _ in $(seq 600); do
+    grep -q '^READY$' "$OUT/$WHAT.log" && break
+    kill -0 "$APP" 2>/dev/null || break
+    sleep 0.1
+  done
+  if grep -q '^READY$' "$OUT/$WHAT.log"; then pkill -KILL -P "$APP"; else CODE=1; fi
+  wait "$APP" 2>/dev/null || true
+  for part in restart-check restart-empty; do
+    echo "== $part" >> "$OUT/$WHAT.log"
+    GAHSHOMAR_TEST=$part timeout 120 "$BIN" >> "$OUT/$WHAT.log" 2>&1 || CODE=1
+  done
+else
+  timeout 900 "$BIN" > "$OUT/$WHAT.log" 2>&1 || CODE=$?
+fi
 if [ -n "$FPID" ]; then kill -INT "$FPID"; wait "$FPID" || true; fi
 cat "$OUT/$WHAT.log"
 if grep -E "Gtk-(WARNING|CRITICAL)|Adwaita-(WARNING|CRITICAL)|GLib-(GObject-)?CRITICAL" "$OUT/$WHAT.log"; then

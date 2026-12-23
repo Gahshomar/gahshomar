@@ -3,8 +3,8 @@
   <id>org.gahshomar.Gahshomar</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
-  <name>Gahshomar</name>
-  <name xml:lang="fa">گاه‌شمار</name>
+  <name>Gahshomar Persian Calendar</name>
+  <name xml:lang="fa">گاه‌شمار، تقویم شمسی</name>
   <summary>Persian and Gregorian dates, with your yearly events</summary>
   <summary xml:lang="fa">تاریخ شمسی و میلادی، با رویدادهای سالانهٔ شما</summary>
   <developer id="org.gahshomar">

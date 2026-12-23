@@ -247,7 +247,7 @@ impl Ui {
     /// Redraws everything from the state.
     pub fn refresh(&self) {
         let st = self.st.borrow();
-        self.win.set_title(Some(t(&st).app));
+        self.win.set_title(Some(t(&st).app_full));
         self.filling.set(true);
         if let Some(p) = self.parts.borrow().as_ref() {
             for c in &p.controls {

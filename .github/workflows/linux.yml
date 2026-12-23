@@ -69,7 +69,7 @@ jobs:
         run: >
           dnf -y -q install gtk4-devel libadwaita-devel gcc git tar zstd
           rust cargo clippy rustfmt
-          xorg-x11-server-Xvfb ImageMagick ffmpeg-free xdotool
+          xorg-x11-server-Xvfb ImageMagick ffmpeg-free xdotool xcompmgr procps-ng
           adwaita-sans-fonts adwaita-mono-fonts vazirmatn-fonts
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
@@ -80,6 +80,9 @@ jobs:
       - run: cargo build -p gahshomar-gtk
       - name: Width sweep
         run: linux/tests/gtk.sh sweep "$RUNNER_TEMP/gtk/sweep"
+      - name: Pins, events and settings survive a kill and a restart
+        if: ${{ !cancelled() }}
+        run: linux/tests/gtk.sh restart "$RUNNER_TEMP/gtk/restart"
       - name: Flows and tour (filmed)
         if: ${{ !cancelled() }}
         run: linux/tests/gtk.sh flows "$RUNNER_TEMP/gtk/flows" "$RUNNER_TEMP/gtk/gtk-flows.webm"
@@ -90,6 +93,7 @@ jobs:
           path: |
             ${{ runner.temp }}/gtk/sweep
             ${{ runner.temp }}/gtk/flows
+            ${{ runner.temp }}/gtk/restart
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:

@@ -3,6 +3,7 @@
 //! through `Ui::act`, which saves and redraws.
 
 use gahshomar_core::{CalendarKind, Day, EventBook, Month};
+use gahshomar_linux::store::pins_to_json;
 use gahshomar_linux::view::Ctx;
 use gahshomar_linux::{clock, Prefs, Store};
 
@@ -13,11 +14,19 @@ pub struct St {
     pub today: Day,
     pub sel: Day,
     pub view: Month,
-    /// Pinned dates, in the user's order. Kept for this run only, like the web app.
+    /// Pinned dates, in the user's order.
     pub pins: Vec<Day>,
-    /// What is on disk, so `save` writes only what changed (each write wakes the
-    /// panels through the D-Bus service).
-    saved: std::cell::RefCell<(String, String)>,
+    /// What is on disk, so `save` writes only what changed (events and settings wake
+    /// the panels through the D-Bus service).
+    saved: std::cell::RefCell<Saved>,
+}
+
+/// The text of each file, as last read or written (empty: not there yet).
+#[derive(Default)]
+struct Saved {
+    book: String,
+    prefs: String,
+    pins: String,
 }
 
 impl St {
@@ -28,16 +37,15 @@ impl St {
         let sel = open_on.unwrap_or(today);
         let view = Month::containing(l.prefs.cal, sel)
             .unwrap_or_else(|_| Month::containing(CalendarKind::Persian, today).unwrap());
-        // Start with today and next Nowruz pinned, to show what the table is for.
-        let nowruz = Day::from_persian(today.persian().year + 1, 1, 1).ok();
-        let pins = std::iter::once(today).chain(nowruz).collect();
-        let saved = std::cell::RefCell::new((String::new(), String::new()));
-        let st = St { store, prefs: l.prefs, book: l.book, today, sel, view, pins, saved };
+        let mut saved = Saved::default();
         // A first start writes nothing until something changes; later starts know the files.
         if !l.first_run {
-            *st.saved.borrow_mut() = (st.book.to_backup_json(), st.prefs.to_json());
+            (saved.book, saved.prefs) = (l.book.to_backup_json(), l.prefs.to_json());
         }
-        st
+        if l.pins_saved {
+            saved.pins = pins_to_json(&l.pins);
+        }
+        St { store, prefs: l.prefs, book: l.book, today, sel, view, pins: l.pins, saved: saved.into() }
     }
 
     pub fn ctx(&self) -> Ctx {
@@ -48,22 +56,21 @@ impl St {
         self.prefs.cal
     }
 
-    /// Writes the events and the settings, each only when it changed.
+    /// Writes the events, the settings and the pinned dates, each only when it changed.
     pub fn save(&self) {
-        let (book, prefs) = (self.book.to_backup_json(), self.prefs.to_json());
         let mut saved = self.saved.borrow_mut();
-        if book != saved.0 {
-            match self.store.save_book(&self.book) {
-                Ok(()) => saved.0 = book,
-                Err(e) => eprintln!("gahshomar: could not save events: {e}"),
+        let Saved { book, prefs, pins } = &mut *saved;
+        let write = |old: &mut String, new: String, what: &str, save: &dyn Fn() -> std::io::Result<()>| {
+            if *old != new {
+                match save() {
+                    Ok(()) => *old = new,
+                    Err(e) => eprintln!("gahshomar: could not save {what}: {e}"),
+                }
             }
-        }
-        if prefs != saved.1 {
-            match self.store.save_prefs(&self.prefs) {
-                Ok(()) => saved.1 = prefs,
-                Err(e) => eprintln!("gahshomar: could not save settings: {e}"),
-            }
-        }
+        };
+        write(book, self.book.to_backup_json(), "events", &|| self.store.save_book(&self.book));
+        write(prefs, self.prefs.to_json(), "settings", &|| self.store.save_prefs(&self.prefs));
+        write(pins, pins_to_json(&self.pins), "pinned dates", &|| self.store.save_pins(&self.pins));
     }
 
     /// Selects a day and shows its month.

@@ -681,7 +681,7 @@ pub fn about(ui: &Ui) {
     let st = ui.st.borrow();
     let tt = t(&st);
     let a = adw::AboutDialog::builder()
-        .application_name(tt.app)
+        .application_name(tt.app_full)
         .application_icon(crate::APP_ID)
         .version(env!("CARGO_PKG_VERSION"))
         .developer_name("Gahshomar contributors")

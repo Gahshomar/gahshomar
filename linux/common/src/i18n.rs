@@ -12,6 +12,8 @@ use gahshomar_core::Lang;
 pub struct Strings {
     pub lang: Lang,
     pub app: &'static str,
+    /// The full name, for the window title and About (icon labels say `app`).
+    pub app_full: &'static str,
     pub today: &'static str,
     pub tab_cal: &'static str,
     pub tab_pin: &'static str,
@@ -176,6 +178,7 @@ pub fn strings(lang: Lang) -> &'static Strings {
 pub static EN: Strings = Strings {
     lang: Lang::En,
     app: "Gahshomar",
+    app_full: "Gahshomar Persian Calendar",
     today: "Today",
     tab_cal: "Calendar",
     tab_pin: "Pinned",
@@ -290,6 +293,7 @@ pub static EN: Strings = Strings {
 pub static FA: Strings = Strings {
     lang: Lang::Fa,
     app: "گاه‌شمار",
+    app_full: "گاه‌شمار، تقویم شمسی",
     today: "امروز",
     tab_cal: "تقویم",
     tab_pin: "سنجاق‌شده",

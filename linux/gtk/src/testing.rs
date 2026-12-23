@@ -74,10 +74,18 @@ pub fn run_if_asked(ui: &Rc<Ui>) -> bool {
                 tour(&ui, &run).await;
             }
             "tour" => tour(&ui, &run).await,
+            "restart-change" => restart_change(&ui, &run).await,
+            "restart-check" => restart_check(&ui, &run).await,
+            "restart-empty" => restart_empty(&ui, &run).await,
             other => run.fail(format!("unknown test {other}")),
         }
         let n = run.fails.borrow().len();
         println!("{} problem(s)", n);
+        // The app is about to be killed (`kill -9`), so nothing can be saved on the way out.
+        if what == "restart-change" && n == 0 {
+            println!("READY");
+            return;
+        }
         std::process::exit(if n == 0 { 0 } else { 1 });
     });
     true
@@ -778,4 +786,174 @@ async fn tour(ui: &Rc<Ui>, run: &Run) {
         run.check(shown == want, || format!("{ln}: tour showed {shown} of {want} steps"));
         run.check(ui.st.borrow().prefs.tour_seen, || "finishing the tour did not mark it seen".into());
     }
+}
+
+// ---- the restart test: what the user entered is there when the app opens again ----
+
+/// The title of the event `restart_change` adds, and the new title of the one it edits.
+const ADDED: &str = "Mum's birthday";
+const EDITED: &str = "تولد سارا جان";
+
+/// The pinned dates after `restart_change`, in order: neither the starting ones nor sorted.
+fn restart_pins(today: Day) -> Vec<Day> {
+    vec![today.add_days(12), today.add_days(-400), today.add_days(5)]
+}
+
+/// The settings after `restart_change`: every one differs from what the app starts with.
+fn restart_prefs() -> gahshomar_linux::Prefs {
+    gahshomar_linux::Prefs {
+        lang: Lang::Fa,
+        cal: CalendarKind::Gregorian,
+        week_start: gahshomar_core::Weekday::Sunday,
+        month_names: gahshomar_core::MonthNames::Afghan,
+        occasions: false,
+        tour_seen: true,
+        side: 400,
+        month3: 520,
+        side3: 380,
+        panel_style: gahshomar_linux::panel::PanelStyle::Numeric,
+    }
+}
+
+fn dialog_row<T: IsA<gtk::Widget> + IsA<adw::PreferencesRow>>(ui: &Ui, run: &Run, title: &str) -> Option<T> {
+    let row = dialog(ui).and_then(|d| {
+        find(&d.upcast(), |w| {
+            w.downcast_ref::<T>().is_some_and(|r| r.upcast_ref::<adw::PreferencesRow>().title() == title)
+        })
+    });
+    if row.is_none() {
+        run.fail(format!("no '{title}' row in the dialog"));
+    }
+    row.and_downcast()
+}
+
+/// Opens an event from the day's list, renames it when asked, and presses Save or Delete.
+async fn change_event(ui: &Rc<Ui>, run: &Run, id: &str, title: Option<&str>) {
+    let row = find(&win(ui), |w| w.is::<gtk::ListBoxRow>() && w.widget_name() == format!("event:{id}"));
+    let Some(row) = row.and_downcast::<gtk::ListBoxRow>() else {
+        return run.fail(format!("event {id} is not in the list"));
+    };
+    row.emit_activate();
+    wait(400).await;
+    let tt = t(&ui.st.borrow());
+    if let Some(title) = title {
+        match dialog(ui).and_then(|d| find(&d.upcast(), |w| w.is::<adw::EntryRow>())) {
+            Some(e) => e.downcast::<adw::EntryRow>().unwrap().set_text(title),
+            None => run.fail("no title field in the editor".into()),
+        }
+    }
+    if let Some(b) = dialog_button(ui, run, if title.is_some() { tt.save } else { tt.del }) {
+        b.emit_clicked();
+    }
+    wait(400).await;
+}
+
+/// Changes the pinned dates, the events and every setting through the app's own controls.
+async fn restart_change(ui: &Rc<Ui>, run: &Run) {
+    let today = ui.st.borrow().today;
+    resize(ui, 1280, 800).await;
+
+    // Events: add one, rename one, delete one.
+    act(ui, "new-event");
+    wait(400).await;
+    match dialog(ui).and_then(|d| find(&d.upcast(), |w| w.is::<adw::EntryRow>())) {
+        Some(e) => e.downcast::<adw::EntryRow>().unwrap().set_text(ADDED),
+        None => run.fail("no title field in the editor".into()),
+    }
+    let save = t(&ui.st.borrow()).save;
+    if let Some(b) = dialog_button(ui, run, save) {
+        b.emit_clicked();
+    }
+    wait(400).await;
+    change_event(ui, run, "sara", Some(EDITED)).await;
+    change_event(ui, run, "wed", None).await;
+
+    // Pins: add three, unpin the two the app starts with, then move the last one up.
+    for d in [today.add_days(-400), today.add_days(5), today.add_days(12)] {
+        ui.select(d);
+        act(ui, "pin");
+    }
+    let starting: Vec<Day> = ui.st.borrow().pins.iter().copied().take(2).collect();
+    for d in starting {
+        ui.select(d);
+        act(ui, "pin");
+    }
+    ui.act(|st| gahshomar_core::pins::move_pin(&mut st.pins, 2, 0));
+
+    // Settings: the language first (it brings its own calendar and week), then the rest.
+    ui.set_lang(Lang::Fa);
+    wait(400).await;
+    let want = restart_prefs();
+    act(ui, "preferences");
+    wait(400).await;
+    let tt = t(&ui.st.borrow());
+    if let Some(r) = dialog_row::<adw::ComboRow>(ui, run, tt.week) {
+        r.set_selected(1);
+    }
+    if let Some(r) = dialog_row::<adw::ComboRow>(ui, run, tt.names) {
+        r.set_selected(1);
+    }
+    if let Some(r) = dialog_row::<adw::SwitchRow>(ui, run, tt.occasions) {
+        r.set_active(false);
+    }
+    if let Some(r) = dialog_row::<adw::ComboRow>(ui, run, tt.panel_style) {
+        let i = gahshomar_linux::panel::PanelStyle::ALL.iter().position(|s| *s == want.panel_style);
+        r.set_selected(i.unwrap_or(0) as u32);
+    }
+    if let Some(d) = dialog(ui) {
+        d.close();
+    }
+    wait(400).await;
+    let greg = ui.parts.borrow().as_ref().map(|p| p.controls[0].gregorian.clone());
+    if let Some(g) = greg {
+        g.set_active(true);
+    }
+    // What dragging the dividers saves.
+    ui.act(|st| (st.prefs.side, st.prefs.month3, st.prefs.side3) = (want.side, want.month3, want.side3));
+    check_restart_state(ui, run, "before the app is killed");
+}
+
+fn check_restart_state(ui: &Ui, run: &Run, when: &str) {
+    let st = ui.st.borrow();
+    let isos = |v: &[Day]| v.iter().map(|d| d.to_iso()).collect::<Vec<_>>().join(", ");
+    let want = restart_pins(st.today);
+    run.check(st.pins == want, || format!("{when}: pinned dates are [{}], not [{}]", isos(&st.pins), isos(&want)));
+    let mut titles: Vec<&str> = st.book.events().iter().map(|e| e.title.as_str()).collect();
+    titles.sort_unstable();
+    let mut events = [ADDED, EDITED, "Dad's birthday"];
+    events.sort_unstable();
+    run.check(titles == events, || format!("{when}: events are {titles:?}, not {events:?}"));
+    run.check(st.prefs == restart_prefs(), || {
+        format!("{when}: settings are {:?}, not {:?}", st.prefs, restart_prefs())
+    });
+    run.check(st.view.calendar == CalendarKind::Gregorian, || format!("{when}: the month is not Gregorian"));
+}
+
+/// After the kill: everything is there, on screen too. Then empties the table and closes normally.
+async fn restart_check(ui: &Rc<Ui>, run: &Run) {
+    resize(ui, 1280, 800).await;
+    check_restart_state(ui, run, "after the app was killed and opened again");
+    let rows: Vec<String> = ui.st.borrow().pins.iter().map(|d| d.to_iso()).collect();
+    let shown: Vec<String> = all(&win(ui))
+        .into_iter()
+        .filter(|w| w.is::<gtk::ListBoxRow>() && w.is_mapped() && rows.contains(&w.widget_name().to_string()))
+        .map(|w| w.widget_name().to_string())
+        .collect();
+    run.check(shown == rows, || format!("the table shows {shown:?}, not {rows:?}"));
+    shot(ui, run, "restart-kept");
+    let clear = t(&ui.st.borrow()).clear;
+    match button_labelled(&win(ui), clear) {
+        Some(b) => b.emit_clicked(),
+        None => run.fail("no Clear All button".into()),
+    }
+    ui.win.close();
+}
+
+/// After the table was emptied: it is still empty (the starting dates do not come back).
+async fn restart_empty(ui: &Rc<Ui>, run: &Run) {
+    let n = ui.st.borrow().pins.len();
+    run.check(n == 0, || format!("{n} pinned dates came back after Clear All"));
+    let n = ui.st.borrow().book.events().len();
+    run.check(n == 3, || format!("{n} events, not 3"));
+    shot(ui, run, "restart-empty");
 }
