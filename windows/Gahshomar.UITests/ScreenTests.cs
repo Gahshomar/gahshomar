@@ -30,6 +30,14 @@ public class ScreenTests
         app.Click("NewEvent");
         app.Find("EventDialog");
         app.Shot($"event-editor-{lang}-{theme}");
+        var eventMonth = app.Text("EventMonth");
+        app.Mouse("EventMonth");
+        var choices = Enumerable.Range(1, 12).Select(n => app.Rect($"EventMonth{n}")).ToArray();
+        Assert.Equal(3, choices.Select(r => r.Left).Distinct().Count());
+        Assert.Equal(4, choices.Select(r => r.Top).Distinct().Count());
+        app.Shot($"event-months-{lang}-{theme}");
+        app.Mouse("EventMonth1");
+        Assert.NotEqual(eventMonth, app.Text("EventMonth"));
         Escape(app);
 
         app.Click("Export");
