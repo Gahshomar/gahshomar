@@ -3,7 +3,8 @@ import SwiftUI
 import AppIntents
 import WidgetKit
 
-// The widgets' views, also compiled into the app for its widget gallery (UI test screenshots).
+// The widgets' views, also compiled into the app for its widget gallery (UI test screenshots),
+// and shared by the iPhone and Mac widgets.
 
 struct DayEntry: TimelineEntry {
     let date: Date
@@ -21,7 +22,9 @@ struct DayProvider: TimelineProvider {
         // One entry for today and a new timeline at midnight, which is also when the Control
         // Center control (which has no timeline of its own) is told to show the new day.
         let midnight = cal.date(byAdding: .day, value: 1, to: start) ?? Date().addingTimeInterval(86_400)
+        #if os(iOS)
         if #available(iOS 18.0, *) { ControlCenter.shared.reloadAllControls() }
+        #endif
         completion(Timeline(entries: [entry(Date())], policy: .after(midnight)))
     }
 
@@ -96,12 +99,9 @@ struct TodayView: View {
                     Spacer(minLength: 0)
                 }
             } else {
-                VStack(alignment: .leading, spacing: 6) {
-                    BigDate(data: data, iso: entry.iso)
-                    Spacer(minLength: 0)
-                    UpcomingList(items: data.upcoming(from: entry.iso, count: 1), compact: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                // Small = a glance: only today's Persian date (qa/decisions.yml glance-persian-only).
+                BigDate(data: data, iso: entry.iso, size: 56)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -265,44 +265,12 @@ struct LockView: View {
                     .padding(4)
                 }
             default:
-                // "Friday 27 Azar", then what comes next: "In 3 days: Yalda night".
+                // "Friday" over "27 Azar 1405": only the Persian date (glance-persian-only).
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(f.weekday(entry.iso) + " " + f.dayMonth(entry.iso, .persian)).font(.headline).widgetAccentable()
-                    ForEach(data.upcoming(from: entry.iso, count: 2)) { u in
-                        Text(relative(u, data) + ": " + u.title).font(.caption).lineLimit(1)
-                    }
+                    Text(f.weekday(entry.iso)).font(.headline).widgetAccentable()
+                    Text(f.long(entry.iso, .persian)).font(.title3.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-        .environment(\.layoutDirection, data.lang.isRTL ? .rightToLeft : .leftToRight)
-    }
-}
-
-private func relative(_ u: GlanceData.Upcoming, _ data: GlanceData) -> String {
-    let t = data.lang.strings
-    let s = u.days == 0 ? t.todayW : u.days == 1 ? t.tomorrow : t.inDays(data.fmt.days(u.days))
-    return s.prefix(1).uppercased() + s.dropFirst()
-}
-
-/// Lock Screen circle: days until the next event or occasion ("3 days to Yalda").
-struct CountdownView: View {
-    let entry: DayEntry
-
-    var body: some View {
-        let data = GlanceData(), f = data.fmt
-        ZStack {
-            AccessoryWidgetBackground()
-            if let u = data.upcoming(from: entry.iso, count: 1).first {
-                VStack(spacing: -1) {
-                    Text(u.title).font(.system(size: 9, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
-                        .textCase(data.lang == .en ? .uppercase : nil)
-                    Text(f.num(u.days)).font(.title3.weight(.bold)).widgetAccentable()
-                    Text(data.lang == .fa ? "روز" : (u.days == 1 ? "DAY" : "DAYS")).font(.system(size: 9, weight: .medium))
-                }
-                .padding(5)
-            } else {
-                Image(systemName: "calendar")
             }
         }
         .environment(\.layoutDirection, data.lang.isRTL ? .rightToLeft : .leftToRight)

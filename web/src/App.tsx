@@ -18,10 +18,7 @@ import { startTour, tourSeen } from './tour';
 export function App() {
   const [boot] = useState(() => {
     const today = core.todayLocal();
-    const saved = loadSaved(today);
-    // Start with today and next Nowruz pinned, to show what the table is for.
-    const nowruz = core.fromYmd('persian', core.ymdOf(today, 'persian').year + 1, 1, 1);
-    return { today, ...saved, pins: [today, nowruz] };
+    return { today, ...loadSaved(today) };
   });
   // The event store lives in the core; `rev` re-renders after each change to it.
   const book = boot.book;
@@ -47,7 +44,7 @@ export function App() {
   const filter: Filter = useMemo(() => ({ occasions }), [occasions]);
   const changed = () => setRev((r) => r + 1);
 
-  useEffect(() => saveState(prefs, book), [prefs, book, rev]);
+  useEffect(() => saveState(prefs, book, pins), [prefs, book, pins, rev]);
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = lg.dir;
@@ -78,7 +75,7 @@ export function App() {
     toastTimer.current = window.setTimeout(() => setToastMsg((x) => ({ ...x, on: false })), 2200);
   }, []);
 
-  const weekStart = week === 6 ? 'saturday' : week === 1 ? 'monday' : 'sunday';
+  const weekStart = week === 6 ? 'saturday' : week === 0 ? 'sunday' : 'monday';
   // `rev` is in these lists because the book changes in place.
   const grid = useMemo(() => book.monthGrid(view, weekStart, today, filter), [book, rev, view, weekStart, today, filter]);
   // The year from the selected day, each event or occasion once (a 365-day window can also

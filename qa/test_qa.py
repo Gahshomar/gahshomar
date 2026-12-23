@@ -81,6 +81,15 @@ def make_video(path, seconds=24):
                     '-pix_fmt', 'yuv420p', path], check=True)
 
 
+def test_week_start_order_is_checked(tmp_path, monkeypatch):
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    (tmp_path / 'web').mkdir()
+    (tmp_path / 'web' / 'bad.ts').write_text("wk: ['Saturday', 'Monday', 'Sunday'], fa: ['شنبه', 'دوشنبه', 'یکشنبه']; [6, 1, 0]\n")
+    (tmp_path / 'web' / 'good.ts').write_text("wk: ['Saturday', 'Sunday', 'Monday'], fa: ['شنبه', 'یکشنبه', 'دوشنبه']; [6, 0, 1]\n")
+    bad = check.week_start_order(['web/bad.ts', 'web/good.ts'])
+    assert len(bad) == 3 and all(b.startswith('web/bad.ts') for b in bad)
+
+
 @needs_media
 def test_caption_band_roundtrip(tmp_path):
     raw, steps = str(tmp_path / 'raw.mp4'), str(tmp_path / 'steps.json')
@@ -138,3 +147,53 @@ def test_ci_paths_dependency_in_a_folder_is_covered():
     assert ci_paths._covered('linux/common/**', ['linux/**'])
     assert ci_paths._covered('garmin/source/Store.mc', ['garmin/**'])
     assert not ci_paths._covered('garmin/source/Store.mc', ['ios/**'])
+
+
+def test_automatic_branch_ci_only_runs_on_master():
+    from pathlib import Path
+    import yaml
+
+    for workflow in (Path(ROOT) / '.github/workflows').glob('*.y*ml'):
+        events = yaml.safe_load(workflow.read_text())[True]  # PyYAML parses on as True
+        assert not {'pull_request', 'pull_request_target', 'merge_group', 'workflow_dispatch', 'repository_dispatch'}.intersection(events), workflow
+        for event in ('push', 'workflow_run'):
+            if event in events:
+                trigger = events[event] or {}
+                if event == 'push' and trigger.get('tags') and 'branches' not in trigger:
+                    continue
+                assert trigger.get('branches') == ['master'], workflow
+
+
+def test_persian_caption_retries_at_original_size(monkeypatch):
+    def read(img, langs, psm):
+        assert langs == 'fas+eng'
+        return 'تاریخ‌های سنجاق‌شده' if img.width == 240 and psm == 13 else ''
+
+    monkeypatch.setattr(media, 'ocr', read)
+    assert media.read_band(Image.new('L', (240, 28)), 'fas+eng') == 'تاریخ‌های سنجاق‌شده'
+
+
+def test_ios_clips_separate_launches_and_languages():
+    import runpy
+    clips = runpy.run_path(os.path.join(ROOT, 'ios/scripts/caption_recordings.py'))['clips']
+    steps = [
+        {'wall': 101, 'test': 'testTour', 'lang': 'fa', 'text': 'امروز'},
+        {'wall': 103, 'test': 'testTour', 'lang': 'fa', 'text': 'ماه بعد'},
+        {'wall': 106, 'end': True},
+        {'wall': 110, 'test': 'testTour', 'lang': 'en', 'text': 'Today'},
+    ]
+    assert clips(steps, 100, 30) == [
+        ('testTour', 'fa', 1, 6, [{'t': 0, 'text': 'امروز'}, {'t': 2, 'text': 'ماه بعد'}]),
+        ('testTour', 'en', 10, 18, [{'t': 0, 'text': 'Today'}]),
+    ]
+
+
+def test_ios_clip_uses_video_track_time(monkeypatch):
+    import runpy
+    from types import SimpleNamespace
+    timeline = runpy.run_path(os.path.join(ROOT, 'ios/scripts/caption_recordings.py'))['timeline']
+    info = {'streams': [{'tags': {'creation_time': '2026-12-20T06:35:24Z'}}], 'format': {'duration': '855'}}
+    monkeypatch.setattr(subprocess, 'run', lambda *a, **kw: SimpleNamespace(stdout=json.dumps(info)))
+    assert timeline('video.mp4', 1797748532.36) == (1797748524, 855)
+    info['streams'] = [{}]
+    assert timeline('video.mp4', 1797748532.36) == (1797748532.36, 855)

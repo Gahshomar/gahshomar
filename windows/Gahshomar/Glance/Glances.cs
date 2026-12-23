@@ -58,8 +58,9 @@ public static class Glances
             }
             foreach (var p in m.Pins.Take(10))
                 list.Items.Add(Item($"--select={p}", f(g, p), $"pin-{(light ? "l" : "d")}.png", t.PinnedJump));
-            list.Items.Add(Item("--go-today", t.Today, today));
-            list.Items.Add(Item("--new-event", t.NewEvent, $"new-{(light ? "l" : "d")}.png"));
+            // In a group of our own, so its heading is in the app's language, not Windows'.
+            list.Items.Add(Item("--go-today", t.Today, today, t.Tasks));
+            list.Items.Add(Item("--new-event", t.NewEvent, $"new-{(light ? "l" : "d")}.png", t.Tasks));
             await list.SaveAsync();
             jumpKey = key;
         }
@@ -109,7 +110,7 @@ public static class Glances
         {
             taskbar ??= (ITaskbarList3)new TaskbarList();
             taskbar.HrInit();
-            using var b = DateIcon.Draw(glyph, DateIcon.TraySize(), light, withMonth: false);
+            using var b = DateIcon.Badge(glyph, DateIcon.TraySize());
             var h = b.GetHicon();
             taskbar.SetOverlayIcon(hwnd, h, host.Glance().PersianDate(m.Today));
             if (overlay != IntPtr.Zero) DestroyIcon(overlay);

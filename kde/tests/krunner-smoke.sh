@@ -3,13 +3,14 @@
 # Run inside scripts/ui-env.sh: tests/krunner-smoke.sh <gahshomar-kde> <out dir>
 set -euo pipefail
 BIN=$1 OUT=$2
+. "$(dirname "$0")/session-app.sh"
 mkdir -p "$OUT" "$XDG_DATA_HOME/gahshomar" "$XDG_CONFIG_HOME/gahshomar"
 cat > "$XDG_DATA_HOME/gahshomar/events.json" <<'JSON'
 {"app":"gahshomar","v":2,"events":[{"id":"sara","title":"Sara’s birthday","cal":"persian","m":9,"d":28,"y":1371,"alarm":1,"note":""}]}
 JSON
 call() { gdbus call --session -d org.gahshomar.Gahshomar.KRunner -o /runner -m "org.kde.krunner1.$1" "${@:2}"; }
 "$BIN" --krunner & PID=$!
-trap 'kill $PID 2>/dev/null || true' EXIT
+trap 'stop_session_app; kill $PID 2>/dev/null || true' EXIT
 for _ in $(seq 50); do gdbus introspect --session -d org.gahshomar.Gahshomar.KRunner -o /runner >/dev/null 2>&1 && break; sleep 0.1; done
 # gdbus prints GVariant text; python turns the results into (id, text, subtext) and the icon into a PNG.
 check() { # lang query expected-title expected-subtext png
@@ -38,11 +39,12 @@ check fa sara "Sara’s birthday" "شنبه ۲۸ آذر ۱۴۰۵، امروز" "
 check en 1405/1/1 "Saturday March 21, 2026" "1 Farvardin 1405 · 273 days earlier" "$OUT/krunner-en-date.png"
 # Running a result opens the app on that day.
 call Run 2026-12-21 '' >/dev/null
-for _ in $(seq 50); do pgrep -f "gahshomar-kde 2026-12-21" >/dev/null && break; sleep 0.1; done
-pgrep -f "gahshomar-kde 2026-12-21" >/dev/null && echo "ok: Run opens the app on the day"
-# ...in a window: the runner draws off screen, the app must not inherit that.
-if tr '\0' '\n' < "/proc/$(pgrep -f "gahshomar-kde 2026-12-21" | head -1)/environ" | grep -q '^QT_QPA_PLATFORM=offscreen'; then
-    echo "FAIL: the app started from KRunner runs off screen"; pkill -f "gahshomar-kde 2026-12-21"; exit 1
+for _ in $(seq 50); do
+    if app_pid=$(session_app_pid); then break; fi
+    sleep 0.1
+done
+[ -n "$app_pid" ] && grep -zFxq '2026-12-21' "/proc/$app_pid/cmdline" || { echo "FAIL: no app on the selected day"; exit 1; }
+if grep -zFxq 'QT_QPA_PLATFORM=offscreen' "/proc/$app_pid/environ"; then
+    echo "FAIL: the app started from KRunner runs off screen"; exit 1
 fi
-echo "ok: the app started from KRunner gets the session's display"
-pkill -f "gahshomar-kde 2026-12-21"
+echo "ok: Run opens the app on the selected day with the session display"

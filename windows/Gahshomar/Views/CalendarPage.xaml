@@ -27,16 +27,23 @@
             <toolkit:GridSplitter x:Name="Split0" Grid.Column="1" ResizeBehavior="PreviousAndNext" ResizeDirection="Columns" AutomationProperties.AutomationId="Split0" ManipulationCompleted="Splitter_Done" />
             <toolkit:GridSplitter x:Name="Split1" Grid.Column="3" ResizeBehavior="PreviousAndNext" ResizeDirection="Columns" AutomationProperties.AutomationId="Split1" Visibility="Collapsed" ManipulationCompleted="Splitter_Done" />
         </Grid>
-        <!-- One column (narrow windows): everything scrolls. -->
-        <ScrollViewer x:Name="Single" Visibility="Collapsed" Padding="16,8,16,20" AutomationProperties.AutomationId="SingleScroll">
-            <StackPanel x:Name="SingleStack" Spacing="16" />
-        </ScrollViewer>
+        <!-- One column (narrow windows): the quick controls stay on top, the rest scrolls. -->
+        <Grid x:Name="Single" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Border x:Name="SingleTop" Padding="16,8,16,8" />
+            <ScrollViewer Grid.Row="1" Padding="16,4,16,20" AutomationProperties.AutomationId="SingleScroll">
+                <StackPanel x:Name="SingleStack" Spacing="16" />
+            </ScrollViewer>
+        </Grid>
 
         <!-- The parts. Layout() moves them between the containers above. -->
         <Grid x:Name="Parts" Visibility="Collapsed">
             <!-- 1. quick controls + month grid -->
             <StackPanel x:Name="CalendarPart" Spacing="12" AutomationProperties.AutomationId="CalendarPart">
-                <Grid x:Name="Controls" ColumnSpacing="8" RowSpacing="8">
+                <Grid x:Name="Controls" ColumnSpacing="8" RowSpacing="8" SizeChanged="Controls_SizeChanged">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
@@ -92,7 +99,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <Grid ColumnSpacing="8">
+                <Grid x:Name="PinnedHeader" ColumnSpacing="8" SizeChanged="PinnedHeader_SizeChanged">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
@@ -128,13 +135,21 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Spacing="2">
-                            <TextBlock x:Name="DayWeekday" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AutomationId="DayWeekday" />
-                            <TextBlock x:Name="DayTitle" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="WrapWholeWords" AutomationProperties.AutomationId="DayTitle" />
+                            <!-- The day and its weekday: the tour's "selected day" step rings both. -->
+                            <StackPanel x:Name="DayHeading">
+                                <TextBlock x:Name="DayWeekday" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AutomationId="DayWeekday" />
+                                <TextBlock x:Name="DayTitle" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="WrapWholeWords" AutomationProperties.AutomationId="DayTitle" />
+                            </StackPanel>
                             <HyperlinkButton x:Name="OtherLink" Padding="0,4" Click="Other_Click" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AutomationId="OtherCalendar">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <FontIcon Glyph="&#xE787;" FontSize="13" />
-                                    <TextBlock x:Name="OtherText" TextWrapping="WrapWholeWords" />
-                                </StackPanel>
+                                <!-- A grid, not a horizontal stack: the date wraps in narrow windows instead of being cut. -->
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon Glyph="&#xE787;" FontSize="13" VerticalAlignment="Top" Margin="0,3,0,0" />
+                                    <TextBlock x:Name="OtherText" Grid.Column="1" TextWrapping="WrapWholeWords" />
+                                </Grid>
                             </HyperlinkButton>
                         </StackPanel>
                         <Button x:Name="PinButton" Grid.Column="1" VerticalAlignment="Top" Click="Pin_Click" AutomationProperties.AutomationId="PinButton">

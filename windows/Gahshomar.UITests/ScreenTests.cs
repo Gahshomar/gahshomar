@@ -30,6 +30,14 @@ public class ScreenTests
         app.Click("NewEvent");
         app.Find("EventDialog");
         app.Shot($"event-editor-{lang}-{theme}");
+        var eventMonth = app.Text("EventMonth");
+        app.Mouse("EventMonth");
+        var choices = Enumerable.Range(1, 12).Select(n => app.Rect($"EventMonth{n}")).ToArray();
+        Assert.Equal(3, choices.Select(r => r.Left).Distinct().Count());
+        Assert.Equal(4, choices.Select(r => r.Top).Distinct().Count());
+        app.Shot($"event-months-{lang}-{theme}");
+        app.Mouse("EventMonth1");
+        Assert.NotEqual(eventMonth, app.Text("EventMonth"));
         Escape(app);
 
         app.Click("Export");
@@ -40,6 +48,15 @@ public class ScreenTests
         app.OpenSettings();
         app.Shot($"settings-{lang}-{theme}");
         Assert.Empty(LayoutSweep.Check(app));
+        // The week-start list open: Saturday, Sunday, Monday, in the order of the week.
+        var week = app.Find("WeekBox").AsComboBox();
+        week.Expand();
+        App.Settle(600);
+        var days = lang == "fa" ? new[] { "شنبه", "یکشنبه", "دوشنبه" } : new[] { "Saturday", "Sunday", "Monday" };
+        Assert.Equal(days, week.Items.Select(i => i.Name).ToArray());
+        app.Shot($"settings-week-open-{lang}-{theme}");
+        week.Collapse();
+        App.Settle(300);
     }
 
     [Theory, MemberData(nameof(Looks))]

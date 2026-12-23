@@ -23,3 +23,6 @@ Events come from the Gahshomar phone app.
 The launcher icon (`resources/drawables/launcher_icon.png`, 80 px) and the store
 icon (`store/icon.png`, 500 px) are the Gahshomar app icon, `web/public/icon.svg`,
 rendered at those sizes.
+The complication icon (`resources/drawables/date_icon.svg`; Connect IQ wants an
+SVG there) is a one-colour silhouette of that icon: white page and band, the
+wordmark cut out, traced from a render of `web/public/icon.svg`.

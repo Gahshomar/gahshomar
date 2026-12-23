@@ -27,4 +27,4 @@ export DISPLAY=$display
 for _ in $(seq 50); do [ -e "/tmp/.X11-unix/X${display#:}" ] && break; sleep 0.1; done
 # A plain grey desktop rather than X's black, so films show where windows end.
 xsetroot -display "$display" -solid '#c8ccd1' 2>/dev/null || true
-dbus-run-session -- "$@"
+GAHSHOMAR_TEST_SESSION="$XDG_RUNTIME_DIR" dbus-run-session -- "$@"

@@ -198,6 +198,7 @@ for (const l of LANGS) {
 
     test('exports a calendar file', async ({ page }) => {
       await page.locator('#expBtn').click();
+      if (l.lang === 'fa') await expect(page.locator('ol.steps')).toHaveCSS('list-style-type', 'persian');
       const dlg = page.locator('dialog[open]');
       await expect(dlg.locator('.prev')).toContainText(l.lang === 'fa' ? '۵ رویداد، ۱۰۰ تاریخ' : '5 events, 100 dates');
       const [dl] = await Promise.all([page.waitForEvent('download'), dlg.getByRole('button', { name: l.download }).click()]);
@@ -281,6 +282,9 @@ for (const l of LANGS) {
       await page.locator('#menuBtn').click();
       const pop = page.locator('.pop');
       await pop.getByRole('button', { name: l.lang === 'fa' ? 'حمل… (افغانستان)' : 'Hamal… (Afghan)' }).click();
+      // week-start choices follow the order of the week: Saturday, Sunday, Monday
+      const week = l.lang === 'fa' ? ['شنبه', 'یکشنبه', 'دوشنبه'] : ['Saturday', 'Sunday', 'Monday'];
+      await expect(pop.locator('.seg').filter({ hasText: week[2] }).locator('button')).toHaveText(week);
       await pop.getByRole('button', { name: l.lang === 'fa' ? 'یکشنبه' : 'Sunday' }).click();
       await expect(pop.locator('.clist input')).toHaveCount(1); // only cultural occasions can be hidden
       await pop.locator('.clist input').uncheck();
@@ -588,6 +592,48 @@ for (const l of LANGS) {
     await expect(page.locator('main')).not.toHaveClass(/three/);
     await expect(page.locator('#left #pins')).toBeVisible();
     await expect(page.locator('#monthHandle')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+}
+
+// The app is closed (or killed, or updated) and opened again the next day: the pinned dates, their
+// order and removals are kept, also when none are left.
+for (const l of LANGS) {
+  test(`${l.lang}: pinned dates are kept after the app is closed`, async ({ page, context, isMobile }) => {
+    const errors: string[] = [];
+    await open(page, l, errors);
+    const rows = (p: Page) => p.locator('#pins tbody tr').evaluateAll((trs) => trs.map((tr) => (tr as HTMLElement).dataset.go));
+    // Opens the app in a new page with the same storage, the way a Home Screen app starts again.
+    const reopen = async (old: Page, day: string) => {
+      await old.close();
+      const p = await context.newPage();
+      p.on('pageerror', (e) => errors.push(e.message));
+      await p.clock.setFixedTime(new Date(day + 'T10:00:00'));
+      await p.goto('./');
+      await expect(p.locator('#grid .day.today')).toHaveAttribute('data-d', day);
+      await showPins(p, isMobile);
+      return p;
+    };
+    if (isMobile) {
+      await showPins(page, isMobile);
+      await pickDay(page, '2026-12-21');
+    } else {
+      await pickDay(page, '2026-12-21');
+      await page.locator('#pinBtn').click();
+    }
+    await page.locator('#pins tr[data-go="2026-12-18"] [data-rm]').click();
+    await page.locator('#pins tr[data-go="2026-12-21"]').focus();
+    await page.keyboard.press('Alt+ArrowUp');
+    await expect.poll(() => rows(page)).toEqual(['2026-12-21', '2027-03-21']);
+
+    const second = await reopen(page, '2026-12-19');
+    await expect.poll(() => rows(second)).toEqual(['2026-12-21', '2027-03-21']);
+    for (const d of ['2026-12-21', '2027-03-21']) await second.locator(`#pins tr[data-go="${d}"] [data-rm]`).click();
+    await expect.poll(() => rows(second)).toEqual([]);
+
+    const third = await reopen(second, '2026-12-20');
+    await expect(third.locator('#pins')).toBeVisible();
+    await expect.poll(() => rows(third)).toEqual([]);
     expect(errors).toEqual([]);
   });
 }

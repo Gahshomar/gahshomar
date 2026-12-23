@@ -3,6 +3,7 @@ using Gahshomar.Kit;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 
@@ -19,16 +20,34 @@ public static class EventDialog
         var res = Application.Current.Resources;
         var e = original ?? m.DraftEvent();
 
-        var title = new TextBox { Header = t.TitleLabel, PlaceholderText = t.TitlePlaceholder, Text = original is null ? "" : f.Title(original) };
+        // Spelling is checked in the app's language (Persian text against an English dictionary
+        // was all underlined).
+        var lang = m.Prefs.LangCode == "fa" ? "fa-IR" : "en-US";
+        // Windows without the Persian dictionary underlines every Persian word: no checking then.
+        var spell = m.Prefs.LangCode != "fa";
+        var title = new TextBox { Header = t.TitleLabel, PlaceholderText = t.TitlePlaceholder, Text = original is null ? "" : f.Title(original), Language = lang, IsSpellCheckEnabled = spell };
         AutomationProperties.SetAutomationId(title, "EventTitle");
         var day = new ComboBox { MinWidth = 76, Header = t.DayLabel };
         for (var d = 1; d <= 31; d++) day.Items.Add(f.Num(d));
         day.SelectedIndex = e.Day - 1;
         AutomationProperties.SetAutomationId(day, "EventDay");
-        var month = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, Header = t.MonthLabel };
-        for (var i = 1; i <= 12; i++) month.Items.Add(f.MonthName(e.Calendar, i)); // the event's own calendar
-        month.SelectedIndex = e.Month - 1;
-        AutomationProperties.SetAutomationId(month, "EventMonth");
+        // Use the event's calendar even when editing an imported Gregorian event.
+        var selectedMonth = e.Month;
+        var months = new Grid { ColumnSpacing = 4, RowSpacing = 4 };
+        for (var i = 0; i < 3; i++) months.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(112) });
+        for (var i = 0; i < 4; i++) months.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var flyout = new Flyout { Content = months };
+        var monthButton = new DropDownButton
+        {
+            Content = f.MonthName(e.Calendar, selectedMonth), HorizontalAlignment = HorizontalAlignment.Stretch,
+            Flyout = flyout,
+        };
+        AutomationProperties.SetAutomationId(monthButton, "EventMonth");
+        var month = new StackPanel { Spacing = 4 };
+        var monthLabel = new TextBlock { Text = t.MonthLabel };
+        AutomationProperties.SetName(monthButton, $"{t.MonthLabel}: {monthButton.Content}");
+        month.Children.Add(monthLabel);
+        month.Children.Add(monthButton);
         var year = new TextBox { Header = t.YearLabel, PlaceholderText = t.YearLabel, Text = e.Year is { } y ? f.Num(y) : "", MinWidth = 92 };
         year.InputScope = new InputScope { Names = { new InputScopeName(InputScopeNameValue.Number) } };
         AutomationProperties.SetAutomationId(year, "EventYear");
@@ -44,7 +63,7 @@ public static class EventDialog
         foreach (var a in alarms) alarm.Items.Add(t.Alarms[a]);
         alarm.SelectedIndex = Math.Max(0, Array.IndexOf(alarms, e.Alarm));
         AutomationProperties.SetAutomationId(alarm, "EventAlarm");
-        var note = new TextBox { Header = t.Note, Text = e.Note, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 64, MaxHeight = 120 };
+        var note = new TextBox { Header = t.Note, Text = e.Note, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 64, MaxHeight = 120, Language = lang, IsSpellCheckEnabled = spell };
         AutomationProperties.SetAutomationId(note, "EventNote");
 
         TextBlock Small(string s = "") => new()
@@ -93,7 +112,7 @@ public static class EventDialog
             int? yv = int.TryParse(GahshomarCore.NormalizeDigits(year.Text.Trim()), out var yy) ? yy : null;
             return e with
             {
-                Title = title.Text, Month = (byte)(month.SelectedIndex + 1), Day = (byte)(day.SelectedIndex + 1),
+                Title = title.Text, Month = selectedMonth, Day = (byte)(day.SelectedIndex + 1),
                 Year = yv, Alarm = alarms[Math.Max(0, alarm.SelectedIndex)], Note = note.Text,
             };
         }
@@ -132,9 +151,43 @@ public static class EventDialog
             then.Text = occ.Count > 1 ? $"{t.Then}: " + string.Join(f.Sep, occ.Skip(1).Select(o => f.Weekday(o.Date, true) + " " + f.Long(o.Date, CalendarKind.Gregorian))) : "";
         }
         title.TextChanged += (_, _) => { touched = true; Update(); };
-        year.TextChanged += (_, _) => Update();
+        year.TextChanged += (_, _) =>
+        {
+            // Digits typed on a Latin keyboard show in the interface's digits (Persian ۱۳۹۸).
+            var shown = f.Digits(year.Text);
+            if (shown != year.Text)
+            {
+                var at = year.SelectionStart;
+                year.Text = shown;
+                year.SelectionStart = Math.Min(at, shown.Length);
+                return; // the change above raises TextChanged again
+            }
+            Update();
+        };
         day.SelectionChanged += (_, _) => Update();
-        month.SelectionChanged += (_, _) => Update();
+        for (var i = 0; i < 12; i++)
+        {
+            var number = (byte)(i + 1);
+            var choice = new ToggleButton
+            {
+                Content = f.MonthName(e.Calendar, number),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                Padding = new Thickness(6, 5, 6, 6),
+            };
+            AutomationProperties.SetAutomationId(choice, $"EventMonth{number}");
+            Grid.SetRow(choice, i / 3);
+            Grid.SetColumn(choice, i % 3);
+            months.Children.Add(choice);
+            flyout.Opening += (_, _) => choice.IsChecked = selectedMonth == number;
+            choice.Click += (_, _) =>
+            {
+                selectedMonth = number;
+                monthButton.Content = choice.Content;
+                AutomationProperties.SetName(monthButton, $"{t.MonthLabel}: {monthButton.Content}");
+                flyout.Hide();
+                Update();
+            };
+        }
         Update();
 
         var result = await dialog.ShowAsync();

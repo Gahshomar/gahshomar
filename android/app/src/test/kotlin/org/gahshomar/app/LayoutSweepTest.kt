@@ -54,6 +54,8 @@ class LayoutSweepTest {
         Win("phone-land", 915, 411),
         Win("fold-inner", 673, 841),
         Win("tablet-small-portrait", 600, 960),
+        Win("tablet-board-min-portrait", 720, 1152),
+        Win("tablet-760-portrait", 760, 1216),
         Win("tablet-portrait", 800, 1280),
         Win("tablet-wide-portrait", 840, 1200),
         Win("tablet-small-land", 1024, 768),
@@ -88,7 +90,7 @@ class LayoutSweepTest {
             problems += check(frame, lang).map { "$name: $it" }
             val unmerged = rule.onNodeWithTag("frame", useUnmergedTree = true).fetchSemanticsNode()
             problems += pinsShowBothDates(unmerged, states.getValue(lang)).map { "$name: $it" }
-            if (scale == 1f || win.w in 600..900) rule.onNodeWithTag("frame").captureRoboImage("build/screenshots/sweep/$name.png")
+            rule.onNodeWithTag("frame").captureRoboImage("build/screenshots/sweep/$name.png")
         }
         assertTrue("Layout problems:\n" + problems.joinToString("\n"), problems.isEmpty())
     }
@@ -154,10 +156,8 @@ class LayoutSweepTest {
                     if ((widest > r.size.width + 2f || cutLines) && (0 until r.lineCount).none { r.isLineEllipsized(it) }) {
                         out += "text clipped: \"${t.take(40)}\""
                     }
-                    if (last >= 0 && r.isLineEllipsized(last)) {
-                        val shown = r.getLineEnd(last, visibleEnd = true) - r.getLineStart(last)
-                        if (shown < 6 && t.length > shown) out += "text cut to $shown letters: \"${t.take(40)}\""
-                    }
+                    // Names and dates are never shortened with "…": they wrap (rule no-overlap-any-width).
+                    if ((0 until r.lineCount).any { r.isLineEllipsized(it) }) out += "text shortened with an ellipsis: \"${t.take(40)}\""
                 }
             }
             // Controls: not squashed, and not under each other.

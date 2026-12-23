@@ -41,7 +41,7 @@ QQC2.Page {
     readonly property real mainNeed: widest(fmb, "main")
     readonly property real otherNeed: widest(fm, "other")
     readonly property real gapNeed: Math.max(widest(fm, "gap"), Kirigami.Units.gridUnit * 3)
-    // The events column is at least wide enough for each name in two lines, and its longest word.
+    // Fit ordinary names in two lines. A very long title must not hide the entire column.
     readonly property real evNeed: widest(fm, "ev") + 8 + Kirigami.Units.smallSpacing * 3
     readonly property real wordNeed: { let x = 0; for (const p of pins) for (const word of p.ev.split(" ")) x = Math.max(x, fm.advanceWidth(word)); return Math.ceil(x) + 8 + Kirigami.Units.smallSpacing * 3 + pad }
     // The narrowest width that still fits each name in two lines: the best place to break it.

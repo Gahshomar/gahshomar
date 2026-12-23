@@ -209,6 +209,113 @@ struct AppModelTests {
         #expect(store.values[AppModel.Keys.events + ".unreadable"] == "[{\"broken\":true}]")
     }
 
+    /// Closing the app loses nothing (qa/decisions.yml: pinned-dates-kept, events-and-settings-kept).
+    /// Each `model(store)` is the app opened again on what the last one saved.
+    @Test func pinnedDatesAreKept() {
+        let store = MemoryStore()
+        let a = model(store)
+        a.select("2026-12-21"); a.togglePin()
+        a.select("2026-12-25"); a.togglePin()
+        #expect(model(store).pins == ["2026-12-18", "2027-03-21", "2026-12-21", "2026-12-25"])
+        a.movePins(from: [3], to: 0)
+        #expect(model(store).pins == ["2026-12-25", "2026-12-18", "2027-03-21", "2026-12-21"])
+        a.removePins(at: [1])
+        #expect(model(store).pins == ["2026-12-25", "2027-03-21", "2026-12-21"])
+        a.select("2026-12-21"); a.togglePin()
+        #expect(model(store).pins == ["2026-12-25", "2027-03-21"])
+        // Another day: today is not pinned by itself again.
+        #expect(model(store, today: "2027-01-02").pins == ["2026-12-25", "2027-03-21"])
+        a.clearPins()
+        #expect(model(store).pins == [])
+        #expect(model(store, today: "2027-01-02").pins == [])
+    }
+
+    @Test func eventsAreKept() {
+        let store = MemoryStore()
+        let a = model(store)
+        a.removeSamples()
+        #expect(model(store).events.isEmpty) // the example does not come back
+        var e = a.draftEvent()
+        e.title = "Sara’s birthday"; e.year = 1371; e.alarm = 7; e.note = "Cake"
+        #expect(a.saveEvent(e, original: nil) == nil)
+        #expect(model(store).events == a.events)
+        #expect(model(store).event(e.id)?.note == "Cake")
+        var changed = e
+        changed.title = "Sara"; changed.month = 1; changed.alarm = -1
+        #expect(a.saveEvent(changed, original: e) == nil)
+        #expect(model(store).events == [changed])
+        a.deleteEvent(e.id)
+        #expect(model(store).events.isEmpty)
+    }
+
+    @Test func everySettingIsKept() {
+        let store = MemoryStore()
+        let a = model(store)
+        // Every setting away from the English defaults, one at a time.
+        a.setLanguage(.fa); #expect(model(store).prefs == a.prefs)
+        a.setWeekStart(0); #expect(model(store).prefs == a.prefs)
+        a.setAfghanNames(true); #expect(model(store).prefs == a.prefs)
+        a.setOccasions(false); #expect(model(store).prefs == a.prefs)
+        a.setCalendar(.gregorian); #expect(model(store).prefs == a.prefs)
+        #expect(model(store).prefs == Prefs(lang: .fa, calendar: "gregorian", occasions: false, week: 0, afghanNames: true))
+        a.tourSeen = true
+        #expect(model(store).tourSeen)
+    }
+
+    /// What another version of the app saved: a setting it did not have, or has in another form,
+    /// falls back alone; a pin that is not a date goes alone.
+    @Test func otherVersionsDataIsKept() {
+        let store = MemoryStore([
+            AppModel.Keys.prefs: #"{"lang":"fa","calendar":"gregorian","week":"sunday","afghanNames":true,"new":1}"#,
+            AppModel.Keys.pins: #"["2027-03-21","someday","2026-12-21"]"#,
+        ])
+        let m = model(store)
+        #expect(m.prefs == Prefs(lang: .fa, calendar: "gregorian", occasions: true, week: 1, afghanNames: true))
+        #expect(m.pins == ["2027-03-21", "2026-12-21"])
+        let bad = MemoryStore([AppModel.Keys.pins: "{}"])
+        #expect(model(bad).pins == ["2026-12-18", "2027-03-21"])
+        #expect(bad.values[AppModel.Keys.pins + ".unreadable"] == "{}")
+    }
+
+    /// The watch gets the iPhone's last copy again at every launch: it must not undo the calendar
+    /// chosen on the watch, but new data from the iPhone still arrives.
+    @Test func watchKeepsItsCalendarAndThePhonesData() {
+        let phoneStore = MemoryStore(), watchStore = MemoryStore()
+        let phone = model(phoneStore)
+        phone.clearPins()
+        phone.select("2026-12-21"); phone.togglePin()
+        func sent() -> [String: String] { phoneStore.values.filter { [AppModel.Keys.events, AppModel.Keys.prefs, AppModel.Keys.pins].contains($0.key) } }
+
+        let watch = model(watchStore)
+        #expect(PhoneData.receive(sent(), into: watchStore))
+        watch.reload()
+        #expect(watch.pins == ["2026-12-21"])
+        #expect(watch.events == phone.events)
+        #expect(watch.cal == .gregorian)
+        watch.setCalendar(.persian)
+
+        // Closed and opened again: the same copy arrives again.
+        let reopened = model(watchStore)
+        #expect(!PhoneData.receive(sent(), into: watchStore))
+        reopened.reload()
+        #expect(reopened.cal == .persian)
+        #expect(reopened.pins == ["2026-12-21"])
+
+        // A new pin on the iPhone arrives and leaves the watch's calendar alone.
+        phone.select("2026-12-25"); phone.togglePin()
+        #expect(PhoneData.receive(sent(), into: watchStore))
+        reopened.reload()
+        #expect(reopened.pins == ["2026-12-21", "2026-12-25"])
+        #expect(reopened.cal == .persian)
+
+        // A setting changed on the iPhone wins.
+        phone.setOccasions(false)
+        #expect(PhoneData.receive(sent(), into: watchStore))
+        reopened.reload()
+        #expect(!reopened.prefs.occasions)
+        #expect(reopened.cal == .gregorian)
+    }
+
     @Test func midnight() {
         var now = "2026-12-18"
         let m = AppModel(store: MemoryStore(), languages: ["en"], clock: { now })

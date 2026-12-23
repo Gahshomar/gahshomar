@@ -1,23 +1,21 @@
 # Checks the Windows 11 app (windows/): builds the Rust core for x64 and ARM64 with its C#
 # bindings, runs the logic tests of GahshomarKit, builds the WinUI 3 app as an MSIX, installs it
 # with a throwaway test certificate and drives it with UI tests that take the screenshots and
-# videos for the visual review. Nothing is signed for release or uploaded to the Store here.
+# videos for the visual review. On master it also publishes a test-build pre-release (MSIX signed
+# with that run's throwaway certificate, shipped beside it). Nothing goes to the Store here.
 name: Windows app
 
 on:
   push:
     branches: [master]
-    paths: &paths ['core/**', 'ffi/**', 'windows/**', 'Cargo.toml', 'Cargo.lock', 'qa/ci_paths.py', '.github/workflows/windows.yml']
-  pull_request:
-    paths: *paths
-  workflow_dispatch:
+    paths: ['core/**', 'ffi/**', 'windows/**', 'Cargo.toml', 'Cargo.lock', 'qa/ci_paths.py', 'qa/caption_video.py', 'qa/media.py', '.github/workflows/windows.yml']
 
 permissions:
   contents: read
 
 concurrency:
   group: windows-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 env:
   CARGO_PROFILE_RELEASE_LTO: "false"
@@ -26,31 +24,7 @@ env:
   DOTNET_NOLOGO: "1"
 
 jobs:
-  # Skips the slow jobs when a pull request changes only Cargo files and nothing this workflow
-  # builds with changed (e.g. a new crate elsewhere in the workspace). qa/ci_paths.py decides.
-  changes:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    outputs:
-      run: ${{ steps.check.outputs.run }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - id: check
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            # On any error, run everything: a broken check must never skip tests.
-            python3 qa/ci_paths.py --affected windows.yml "$BASE" HEAD >> "$GITHUB_OUTPUT" || echo run=true >> "$GITHUB_OUTPUT"
-          else
-            echo run=true >> "$GITHUB_OUTPUT"
-          fi
-
   build:
-    if: needs.changes.outputs.run == 'true'
-    needs: changes
     runs-on: windows-2025
     timeout-minutes: 50
     defaults:
@@ -88,15 +62,19 @@ jobs:
       - name: Test signing certificate (throwaway, made for this run)
         shell: pwsh
         run: |
-          $cert = New-SelfSignedCertificate -Type Custom -Subject "CN=Gahshomar" -KeyUsage DigitalSignature `
+          $cert = New-SelfSignedCertificate -Type Custom -Subject "CN=5DF3D09D-1E14-498B-A761-68794FB38FDC" -KeyUsage DigitalSignature `
             -FriendlyName "Gahshomar CI" -CertStoreLocation Cert:\CurrentUser\My `
             -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
           $pw = ConvertTo-SecureString -String "ci" -Force -AsPlainText
           Export-PfxCertificate -Cert $cert -FilePath "$env:RUNNER_TEMP\ci.pfx" -Password $pw | Out-Null
-          Import-PfxCertificate -FilePath "$env:RUNNER_TEMP\ci.pfx" -CertStoreLocation Cert:\LocalMachine\TrustedPeople -Password $pw | Out-Null
+          New-Item -ItemType Directory -Force windows\AppPackages | Out-Null
+          Export-Certificate -Cert $cert -FilePath windows\AppPackages\gahshomar-test-certificate.cer | Out-Null
+          Import-Certificate -FilePath windows\AppPackages\gahshomar-test-certificate.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
       - name: Build the app (x64 MSIX)
         working-directory: windows
         run: |
+          # Each test build is a newer version of the same package, so one installs over another.
+          scripts/store-version.sh Gahshomar/Package.appxmanifest "6.0.${{ github.run_number }}.0"
           dotnet publish Gahshomar/Gahshomar.csproj -c Release -r win-x64 -p:Platform=x64 \
             -p:GenerateAppxPackageOnBuild=true -p:AppxPackageDir="$PWD/AppPackages/" \
             -p:AppxPackageSigningEnabled=true -p:PackageCertificateKeyFile="$RUNNER_TEMP/ci.pfx" \
@@ -108,8 +86,10 @@ jobs:
       - name: Install the app, screen 1920x1080, ffmpeg
         shell: pwsh
         run: |
-          Get-ChildItem windows/AppPackages -Recurse -Filter *.msix | Select-Object -First 1 | ForEach-Object { Add-AppxPackage -Path $_.FullName }
-          $pkg = Get-AppxPackage -Name Gahshomar
+          $packages = @(Get-ChildItem windows/AppPackages -Recurse -Filter '*_x64.msix')
+          if ($packages.Count -ne 1) { throw "Expected one x64 app package" }
+          Add-AppxPackage -Path $packages[0].FullName
+          $pkg = Get-AppxPackage -Name Gahshomar.GahshomarPersianCalendar
           "GAHSHOMAR_AUMID=$($pkg.PackageFamilyName)!App" | Out-File -Append $env:GITHUB_ENV
           try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "resolution: $_" }
           Add-Type -AssemblyName System.Windows.Forms
@@ -132,7 +112,7 @@ jobs:
       - name: Crash log
         if: failure()
         shell: pwsh
-        run: Get-ChildItem "$env:LOCALAPPDATA\Packages\Gahshomar_*\LocalState\crash.log" -ErrorAction SilentlyContinue | Get-Content
+        run: Get-ChildItem "$env:LOCALAPPDATA\Packages\Gahshomar.GahshomarPersianCalendar_*\LocalState\crash.log" -ErrorAction SilentlyContinue | Get-Content
       - uses: actions/upload-artifact@v4
         if: success() || failure()
         with:
@@ -142,9 +122,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: success() || failure()
         with:
-          name: windows-videos
+          name: windows-recordings
           path: windows/videos
-          if-no-files-found: ignore
+          if-no-files-found: error
       # The website's Windows pictures (site/tools/sources.json); site.yml takes them from master runs.
       - uses: actions/upload-artifact@v4
         with:
@@ -154,5 +134,72 @@ jobs:
         if: success() || failure()
         with:
           name: windows-msix
-          path: windows/AppPackages/**/*.msix
+          path: |
+            windows/AppPackages/**/*.msix
+            windows/AppPackages/*.cer
           if-no-files-found: ignore
+
+  captions:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: qa
+      - uses: actions/download-artifact@v4
+        with: { name: windows-recordings, path: recordings }
+      - name: Caption tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ffmpeg fonts-vazirmatn tesseract-ocr tesseract-ocr-fas libfribidi0
+          pip install --quiet numpy pillow
+      - name: Caption the test recordings and check the bands
+        run: |
+          mkdir videos
+          for f in recordings/*.mp4; do
+            python3 qa/caption_video.py "$f" "${f%.mp4}.steps.json" "videos/${f##*/}"
+          done
+          python3 qa/media.py videos videos
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-videos
+          path: videos/*.mp4
+          if-no-files-found: error
+
+  # Every Windows change on master becomes a GitHub pre-release with the tested x64 MSIX, as for
+  # Android. Until the release is signed (SignPath), it needs its test certificate trusted first.
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    needs: [build, captions]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: windows-msix, path: in }
+      - name: Files
+        run: |
+          mkdir out
+          shopt -s globstar nullglob
+          packages=(in/**/*_x64.msix)
+          test "${#packages[@]}" -eq 1
+          cp "${packages[0]}" out/gahshomar-windows-x64.msix
+          cp in/gahshomar-test-certificate.cer out/
+          ls -l out
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: windows-v6.0.0-dev.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          make_latest: false
+          name: Gahshomar for Windows 11, test build ${{ github.run_number }}
+          prerelease: true
+          files: out/*
+          body: |
+            Test build of the Windows 11 app (x64), made and UI-tested by GitHub Actions from
+            this commit. It is signed with a certificate made for this build only: to install it,
+            first add `gahshomar-test-certificate.cer` to "Trusted People" of the local machine
+            (double-click it, Install Certificate, Local Machine, Trusted People), then open
+            `gahshomar-windows-x64.msix`. Signed builds will come from the Microsoft Store and,
+            later, as a signed download (see https://gahshomar.org/code-signing/).

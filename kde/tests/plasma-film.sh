@@ -3,7 +3,7 @@
 #   scripts/ui-env.sh light normal tests/plasma-film.sh <fa|en> <out dir> <video.mp4>
 # The applet (its own QML, in the test frame of plasmoid/tests/Harness.qml, against the real
 # `gahshomar service`), the real KRunner window querying our runner and opening the app from a
-# result, and `gahshomar open` starting the Qt app on Plasma. Uses the real date.
+# result, and `gahshomar open` starting the Qt app on Plasma. Uses the same fixed date as the applet checks.
 # A real Plasma panel needs KWin, which needs a GPU render node: CI machines have none.
 # GAHSHOMAR_CLI is the `gahshomar` binary; GAHSHOMAR_KDE the app (default target/debug).
 set -euo pipefail
@@ -13,11 +13,11 @@ app=${GAHSHOMAR_KDE:-$here/target/debug/gahshomar-kde}
 fa() { [ "$lang" = fa ]; }
 t() { if fa; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
 mkdir -p "$out/applet"; : > "$out/log.txt"
-unset GAHSHOMAR_TODAY
+. "$here/tests/session-app.sh"
 export PATH=$(dirname "$app"):$PATH LANG=$(t fa_IR.UTF-8 en_US.UTF-8)
 . "$here/scripts/film.sh"
 pids=()
-cleanup() { for p in "${pids[@]}"; do kill "$p" 2>/dev/null || true; done; pkill -x gahshomar-kde 2>/dev/null || true; }
+cleanup() { for p in "${pids[@]}"; do kill "$p" 2>/dev/null || true; done; stop_session_app; }
 trap cleanup EXIT
 "$GAHSHOMAR_CLI" service & pids+=($!)
 # Our KRunner plugin, as the AUR package installs it (install.sh), for this throwaway home.
@@ -26,19 +26,16 @@ cp "$here/data/org.gahshomar.Gahshomar.KRunner.desktop" "$XDG_DATA_HOME/krunner/
 sed "s#@BINDIR@#$(dirname "$app")#" "$here/data/org.gahshomar.Gahshomar.KRunner.service.in" > "$XDG_DATA_HOME/dbus-1/services/org.gahshomar.Gahshomar.KRunner.service"
 log() { while IFS= read -r line; do printf '%s %s\n' "$(date +%s.%N)" "$line"; done >> "$out/log.txt"; }
 # KRunner waits in the background, as on Plasma, so the film shows it only once it has a query.
-krunner --daemon > "$out/krunner.log" 2>&1 & pids+=($!)
+krunner --daemon > "$out/krunner.log" 2>&1 & krunner_pid=$!; pids+=("$krunner_pid")
 sleep 3
 film_start "$out"
-
-# The Plasma services are D-Bus activated: they must use the real date too.
-gdbus call --session -d org.freedesktop.DBus -o /org/freedesktop/DBus -m org.freedesktop.DBus.UpdateActivationEnvironment "{'GAHSHOMAR_TODAY': ''}" >/dev/null
+pids+=("$film_rec")
 
 # 1. The applet, filmed by the app's test driver (its own captions).
 GAHSHOMAR_DRIVE="plasmoidhandover$(t '' -en):$out/applet:$here/plasmoid" QT_FORCE_STDERR_LOGGING=1 timeout 300 "$app" 2> >(log) & applet=$!
 
 # 2. KRunner, called up over the applet as it finishes: a query, then opening the app from the result.
 until grep -q '\[drive\] handover' "$out/log.txt"; do kill -0 "$applet" 2>/dev/null || break; sleep 0.1; done
-krunner_pid=${pids[-1]}
 q=$(t 'یلدا' 'yalda')
 qdbus6 org.kde.krunner /App org.kde.krunner.App.query "$q"
 # captioned once its window is on screen
@@ -75,12 +72,12 @@ konsole --nofork --hide-menubar --hide-tabbar -qwindowgeometry 900x260+40+600 -e
 timeout 20 xdotool search --sync --onlyvisible --class konsole >/dev/null || true
 sleep 1
 # the app from KRunner closes behind Konsole, so this run has to start a new one
-pkill -x gahshomar-kde || true
+stop_session_app
 sleep 1
 touch "$out/go"
 timeout 20 xdotool search --sync --onlyvisible --class "^gahshomar$" >/dev/null || true
 sleep 4
-{ echo "\$ $line"; cat "$out/gahshomar-open.out" 2>/dev/null; echo "# running: $(pgrep -a gahshomar-kde | grep -v defunct | sed "s#$(dirname "$app")/##")"; } > "$out/gahshomar-open-$lang.txt"
+{ echo "\$ $line"; cat "$out/gahshomar-open.out" 2>/dev/null; echo "# running: $(tr '\0' ' ' < "/proc/$(session_app_pid)/cmdline" | sed "s#$(dirname "$app")/##")"; } > "$out/gahshomar-open-$lang.txt"
 import -window root -crop 1600x900+0+0 "$out/gahshomar-open-$lang.png"
 printf '%s [drive] done\n' "$(date +%s.%N)" >> "$out/log.txt"
 film_finish "$out" "$video"

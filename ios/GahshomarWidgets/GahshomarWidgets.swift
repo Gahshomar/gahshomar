@@ -3,14 +3,14 @@ import SwiftUI
 import WidgetKit
 
 /// Home Screen, Lock Screen and StandBy widgets. They show only the Persian date (the system already
-/// shows the Gregorian one), with what is coming up from the app's events and occasions.
+/// shows the Gregorian one); only the medium and large ones also list what is coming up
+/// (qa/decisions.yml glance-persian-only).
 @main
 struct GahshomarWidgetBundle: WidgetBundle {
     var body: some Widget {
         TodayWidget()
         MonthWidget()
         LockWidget()
-        CountdownWidget()
         if #available(iOS 18.0, *) { PersianDateControl() }
     }
 }
@@ -45,17 +45,6 @@ struct LockWidget: Widget {
         .configurationDisplayName(widgetName("تاریخ شمسی", "Persian date"))
         .description(widgetName("تاریخ شمسی امروز روی صفحهٔ قفل.", "Today’s Persian date on the Lock Screen."))
         .supportedFamilies([.accessoryInline, .accessoryCircular, .accessoryRectangular])
-    }
-}
-
-struct CountdownWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "org.gahshomar.countdown", provider: DayProvider()) { e in
-            CountdownView(entry: e).containerBackground(.clear, for: .widget)
-        }
-        .configurationDisplayName(widgetName("روزشمار", "Countdown"))
-        .description(widgetName("چند روز تا رویداد یا مناسبت بعدی.", "Days until the next event or occasion."))
-        .supportedFamilies([.accessoryCircular])
     }
 }
 

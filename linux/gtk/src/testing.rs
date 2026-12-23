@@ -192,6 +192,15 @@ fn all(root: &gtk::Widget) -> Vec<gtk::Widget> {
     v
 }
 
+/// Every popover under `w`, open or not.
+fn popovers(w: &gtk::Widget) -> Vec<gtk::Popover> {
+    let mut v: Vec<gtk::Popover> = children(w).iter().flat_map(popovers).collect();
+    if let Some(p) = w.downcast_ref::<gtk::Popover>() {
+        v.push(p.clone());
+    }
+    v
+}
+
 fn find(root: &gtk::Widget, f: impl Fn(&gtk::Widget) -> bool) -> Option<gtk::Widget> {
     all(root).into_iter().find(|w| f(w))
 }
@@ -358,7 +367,7 @@ async fn sweep(ui: &Rc<Ui>, run: &Run) {
                     margin(ui)
                 );
                 // Breakpoints are in sp, which grow with the text.
-                let (wf, narrow, three) = (*w as f64, 860.0 * scale, 1440.0 * scale);
+                let (wf, narrow, three) = (*w as f64, 640.0 * scale, 1440.0 * scale);
                 let want = if wf < narrow {
                     Mode::Narrow
                 } else if wf >= three {
@@ -565,6 +574,34 @@ async fn flows(ui: &Rc<Ui>, run: &Run) {
             }
             None => run.fail("no occasions switch".into()),
         }
+        // Week starts on: the choices open in week order (Saturday, Sunday, Monday).
+        let week = dialog(ui).and_then(|d| {
+            find(&d.upcast(), |w| w.downcast_ref::<adw::ComboRow>().is_some_and(|c| c.title() == tt.week))
+        });
+        match week.and_downcast::<adw::ComboRow>() {
+            Some(c) => {
+                let items: Vec<String> = c
+                    .model()
+                    .and_downcast::<gtk::StringList>()
+                    .map(|m| (0..m.n_items()).filter_map(|i| m.string(i)).map(|s| s.to_string()).collect())
+                    .unwrap_or_default();
+                run.check(items.iter().eq(tt.wk.iter()), || {
+                    format!("week-start choices are {items:?}, not {:?}", tt.wk)
+                });
+                adw::prelude::ActionRowExt::activate(&c);
+                wait(600).await;
+                screen_shot(ui, run, &format!("settings-week-open-{ln}-light"));
+                set_dark(true);
+                wait(400).await;
+                screen_shot(ui, run, &format!("settings-week-open-{ln}-dark"));
+                set_dark(false);
+                for p in popovers(&c.clone().upcast()) {
+                    p.popdown();
+                }
+                wait(300).await;
+            }
+            None => run.fail("no week-start row".into()),
+        }
         if let Some(d) = dialog(ui) {
             d.close();
         }
@@ -603,22 +640,31 @@ async fn tour(ui: &Rc<Ui>, run: &Run) {
         let mut shown = 0;
         for i in 0..20 {
             wait(p).await;
-            let Some(pop) = tour_popover(ui) else { break };
+            let Some((id, card, anchor)) = crate::tour::current() else { break };
             shown += 1;
-            let id = pop.widget_name().trim_start_matches("tour-").to_string();
-            let anchor = pop.parent();
-            run.check(anchor.as_ref().is_some_and(|a| a.is_mapped()), || {
-                format!("tour step {id} points at nothing on screen")
+            run.check(anchor.is_mapped(), || format!("tour step {id} points at nothing on screen"));
+            run.check(Some(&anchor) == crate::tour::target(ui, id).as_ref(), || {
+                format!("tour step {id} points at the wrong control")
             });
-            run.check(anchor == crate::tour::target(ui, &id), || format!("tour step {id} points at the wrong control"));
-            let on_screen = anchor
-                .as_ref()
-                .and_then(|a| rect(a, &win(ui)))
-                .is_some_and(|r| r.y() >= -1.0 && r.y() + r.height().min(40.0) <= ui.win.height() as f32 + 1.0);
+            let (wh, ww) = (ui.win.height() as f32, ui.win.width() as f32);
+            let t = rect(&anchor, &win(ui));
+            let on_screen = t.as_ref().is_some_and(|r| r.y() >= -1.0 && r.y() + r.height().min(40.0) <= wh + 1.0);
             run.check(on_screen, || format!("{ln}: tour step {id} points at a control scrolled out of sight"));
+            let c = rect(&card.clone().upcast(), &win(ui));
+            let inside = c
+                .as_ref()
+                .is_some_and(|c| c.x() >= 0.0 && c.y() >= 0.0 && c.x() + c.width() <= ww && c.y() + c.height() <= wh);
+            run.check(inside, || format!("{ln}: tour card for {id} is not inside the window: {c:?}"));
+            // The card must not hide its control, unless the control fills most of the window.
+            if let (Some(c), Some(t)) = (c, t) {
+                let small = t.height() < wh * 0.45 && t.width() < ww * 0.6 || t.width() < ww * 0.45;
+                run.check(!small || c.intersection(&t).is_none(), || {
+                    format!("{ln}: tour card covers the control it is about ({id})")
+                });
+            }
             screen_shot(ui, run, &format!("tour-{ln}-{:02}-{id}", i + 1));
-            let next = button_labelled(&pop.clone().upcast(), tt.tour_next)
-                .or_else(|| button_labelled(&pop.clone().upcast(), tt.tour_done));
+            let next = button_labelled(&card.clone().upcast(), tt.tour_next)
+                .or_else(|| button_labelled(&card.clone().upcast(), tt.tour_done));
             match next {
                 Some(b) => b.emit_clicked(),
                 None => {
@@ -631,16 +677,4 @@ async fn tour(ui: &Rc<Ui>, run: &Run) {
         run.check(shown == want, || format!("{ln}: tour showed {shown} of {want} steps"));
         run.check(ui.st.borrow().prefs.tour_seen, || "finishing the tour did not mark it seen".into());
     }
-}
-
-fn tour_popover(ui: &Ui) -> Option<gtk::Popover> {
-    fn go(w: &gtk::Widget) -> Option<gtk::Popover> {
-        if let Some(p) = w.downcast_ref::<gtk::Popover>() {
-            if p.is_visible() && p.widget_name().starts_with("tour-") {
-                return Some(p.clone());
-            }
-        }
-        children(w).iter().find_map(go)
-    }
-    go(&ui.win.clone().upcast())
 }

@@ -36,7 +36,7 @@ if [ "$(uname)" != Darwin ]; then
 fi
 
 # Device and simulator (Apple silicon); the host build above is the macOS slice (for `swift test`
-# of GahshomarKit on the Mac).
+# of GahshomarKit on the Mac, and the Mac app).
 for t in aarch64-apple-ios aarch64-apple-ios-sim; do
   IPHONEOS_DEPLOYMENT_TARGET=17.0 MACOSX_DEPLOYMENT_TARGET=14.0 \
     cargo build -p gahshomar-ffi $FLAG --target "$t" --lib
@@ -45,6 +45,16 @@ done
 for t in aarch64-apple-watchos aarch64-apple-watchos-sim; do
   WATCHOS_DEPLOYMENT_TARGET=10.0 cargo build -p gahshomar-ffi $FLAG --target "$t" --lib
 done
+# The Mac slice: the host build, made universal (Apple silicon + Intel) when the Intel target is
+# installed (the Mac app's CI installs it; the iPhone CI only needs the host slice for `swift test`).
+MACLIB=target/$PROFILE/libgahshomar_ffi.a
+if rustup target list --installed 2>/dev/null | grep -q '^x86_64-apple-darwin$' && [ "$(uname -m)" = arm64 ]; then
+  MACOSX_DEPLOYMENT_TARGET=14.0 cargo build -p gahshomar-ffi $FLAG --target x86_64-apple-darwin --lib
+  mkdir -p target/universal-macos
+  lipo -create "$MACLIB" target/x86_64-apple-darwin/$PROFILE/libgahshomar_ffi.a \
+    -output target/universal-macos/libgahshomar_ffi.a
+  MACLIB=target/universal-macos/libgahshomar_ffi.a
+fi
 WATCHLIB=target/aarch64-apple-watchos/$PROFILE/libgahshomar_ffi.a
 # For the App Store (ios-release.yml), WATCH_ARM64_32=1 adds the older watches' arm64_32 slice
 # (Series 4 to 8, SE). Rust has no prebuilt standard library for it, so it takes nightly Rust with
@@ -63,6 +73,6 @@ xcodebuild -create-xcframework \
   -library target/aarch64-apple-ios-sim/$PROFILE/libgahshomar_ffi.a -headers "$INC" \
   -library "$WATCHLIB" -headers "$INC" \
   -library target/aarch64-apple-watchos-sim/$PROFILE/libgahshomar_ffi.a -headers "$INC" \
-  -library target/$PROFILE/libgahshomar_ffi.a -headers "$INC" \
+  -library "$MACLIB" -headers "$INC" \
   -output "$OUT/GahshomarFFI.xcframework"
 echo "Built $OUT/GahshomarFFI.xcframework"

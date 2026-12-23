@@ -407,7 +407,7 @@ Item {
         capLang = lang
         seed(lang)
         resize(1400, 900) // two panes; the wide three-pane layout comes at the end
-        then(() => root.act("select", "2026-12-18"), 1200)
+        then(() => root.act("today"), 1200)
         step("امروز: ۲۸ آذر ۱۴۰۵، شنبه ۱۹ دسامبر ۲۰۲۶", "Today: 28 Azar 1405, Saturday December 19, 2026")
         hold(2200)
         step("رفتن به ماه میلادی", "Switch the month to Persian")
