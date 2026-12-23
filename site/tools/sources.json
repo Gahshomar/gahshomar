@@ -137,7 +137,7 @@
         "win-tray-fa",
         "win-tray-en"
       ],
-      "commit": "39dd8bdd3002acb5eb97c5c0478aed4629fa9fac"
+      "commit": "3a52f286c13bacd105092150f04a8ad311d153c2"
     },
     "design": {
       "from": "mockups canvas boards, rendered by a Claude session (CI cannot open the canvas); checked by the scheduled sync audit",
@@ -182,7 +182,7 @@
         "kde/model",
         "kde/data"
       ],
-      "commit": "3a52f286c13bacd105092150f04a8ad311d153c2",
+      "commit": "aebee7e26f4a3916910fbf62d934f16b8a55ce84",
       "shots": [
         "kde-fa",
         "kde-en"
