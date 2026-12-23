@@ -94,7 +94,7 @@
         "garmin/source",
         "garmin/resources"
       ],
-      "commit": "d40bcd9081be549abf60c96d500e20e5fa3b1372",
+      "commit": "0b22c5cd82f9d4b7b6c63643d539de879b690c16",
       "shots": [
         "garmin-fa",
         "garmin-en",
@@ -168,7 +168,7 @@
         "linux/common",
         "linux/data"
       ],
-      "commit": "39dd8bdd3002acb5eb97c5c0478aed4629fa9fac",
+      "commit": "6ecc1981a258d536aef8d8f9ade9d158eaa93dd5",
       "shots": [
         "linux-desktop-en",
         "linux-phone-fa"
@@ -182,7 +182,7 @@
         "kde/model",
         "kde/data"
       ],
-      "commit": "39dd8bdd3002acb5eb97c5c0478aed4629fa9fac",
+      "commit": "3a52f286c13bacd105092150f04a8ad311d153c2",
       "shots": [
         "kde-fa",
         "kde-en"

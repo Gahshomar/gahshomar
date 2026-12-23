@@ -30,10 +30,6 @@ sys.path.insert(0, HERE)
 
 import icons  # noqa: E402
 
-# Version 5 code stays as it was (GPL, old names); the rules are about version 6.
-LEGACY = ('src/', 'data/', 'po/', 'help/', 'build-aux/', 'shared-modules/', 'COPYING', 'ChangeLog',
-          'NEWS', 'AUTHORS', 'meson.build', 'org.gahshomar.Gahshomar.json', 'update_translations.sh')
-
 
 def tracked():
     out = subprocess.run(['git', '-C', ROOT, 'ls-files', '-z'], capture_output=True, text=True, check=True).stdout
@@ -52,10 +48,6 @@ def text_of(path, limit=4_000_000):
         return data.decode('utf-8')
     except UnicodeDecodeError:
         return None
-
-
-def v6(path):
-    return not path.startswith(LEGACY)
 
 
 # ---------------------------------------------------------------------------------------
@@ -145,10 +137,8 @@ def manifests_mit(files):
     bad = []
     lic = os.path.join(ROOT, 'LICENSE')
     if not os.path.exists(lic) or 'MIT License' not in open(lic).read():
-        bad.append('LICENSE: missing or not MIT at the top of the repository (COPYING is the old GPL licence of version 5)')
+        bad.append('LICENSE: missing or not MIT at the top of the repository')
     for p in files:
-        if not v6(p):
-            continue
         t = text_of(p) or ''
         if p.endswith('Cargo.toml'):
             m = re.search(r'^license\s*=\s*"([^"]+)"', t, re.M)
@@ -208,7 +198,7 @@ def is_test(path):
 def coming_up_60_days(files):
     bad = []
     for p in files:
-        if not v6(p) or not p.endswith(CODE_EXT) or is_test(p) or p.startswith('qa/'):
+        if not p.endswith(CODE_EXT) or is_test(p) or p.startswith('qa/'):
             continue
         t = text_of(p) or ''
         if p.endswith('.rs') and '#[cfg(test)]' in t:
@@ -254,7 +244,7 @@ WEEK_BAD = [
 def week_start_order(files):
     bad = []
     for p in files:
-        if not v6(p) or p.startswith('qa/') or not matches(p, WEEK_SRC):
+        if p.startswith('qa/') or not matches(p, WEEK_SRC):
             continue
         t = text_of(p) or ''
         for rx, what in WEEK_BAD:
