@@ -203,6 +203,8 @@ public final class AppModel {
 
     public var isPinned: Bool { pins.contains(selected) }
     public var hasSamples: Bool { _ = revision; return book.hasSamples() }
+    /// The first-run example is in the selected day's list, so the note about it belongs under it.
+    public var listsSample: Bool { dayRows.contains { $0.eventId.flatMap(event)?.sample == true } }
     public var events: [YearlyEvent] { _ = revision; return book.events() }
 
     /// The selected day's events and occasions, then everything in the 60 days after it, each once.

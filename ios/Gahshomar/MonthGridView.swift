@@ -26,7 +26,7 @@ struct QuickControls: View {
             .buttonStyle(.bordered)
             .buttonBorderShape(.capsule)
             .accessibilityIdentifier("monthButton")
-            .popover(isPresented: $monthsOpen) {
+            .popover(isPresented: $monthsOpen, arrowEdge: .top) {
                 MonthPickerGrid(calendar: m.calendar, selected: Int(m.month)) { n in
                     withAnimation { model.setMonth(n) }
                     monthsOpen = false
@@ -46,7 +46,7 @@ struct QuickControls: View {
             .buttonStyle(.bordered)
             .buttonBorderShape(.capsule)
             .accessibilityIdentifier("yearButton")
-            .popover(isPresented: $yearOpen) {
+            .popover(isPresented: $yearOpen, arrowEdge: .top) {
                 YearWheel(year: Int(m.year)) { y in withAnimation { model.setYear(y) } }
                     .presentationCompactAdaptation(.popover)
             }
