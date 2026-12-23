@@ -34,8 +34,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -50,13 +48,16 @@ import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.AppScaffold
+import androidx.wear.compose.material3.Button
+import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.SurfaceTransformation
+import androidx.wear.compose.material3.TimeText
+import androidx.wear.compose.material3.lazy.rememberTransformationSpec
+import androidx.wear.compose.material3.lazy.transformedHeight
+import androidx.wear.compose.material3.timeTextCurvedText
 import androidx.wear.compose.material3.ColorScheme
 import androidx.wear.compose.material3.EdgeButton
 import androidx.wear.compose.material3.EdgeButtonSize
-import androidx.wear.compose.material3.ListHeader
-import androidx.wear.compose.material3.SurfaceTransformation
-import androidx.wear.compose.material3.lazy.rememberTransformationSpec
-import androidx.wear.compose.material3.lazy.transformedHeight
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
@@ -100,6 +101,10 @@ fun WearTheme(rtl: Boolean, content: @Composable () -> Unit) {
     }
 }
 
+/** The clock at the top, in the UI language's digits. */
+@Composable
+fun WearTimeText(fmt: Fmt) = TimeText { time -> timeTextCurvedText(fmt.digits(time)) }
+
 /** Today and Coming up first; the edge button opens the month. */
 @Composable
 fun WearApp(store: Store, day: String = today(), start: String = "today") {
@@ -107,7 +112,8 @@ fun WearApp(store: Store, day: String = today(), start: String = "today") {
     val prefs = remember(rev) { store.prefs }
     val fmt = remember(prefs) { Fmt(prefs.lang, prefs.names) }
     WearTheme(prefs.lang == Lang.FA) {
-        AppScaffold {
+        // The clock in the UI language's digits (Persian digits in Persian).
+        AppScaffold(timeText = { WearTimeText(fmt) }) {
             val nav = rememberSwipeDismissableNavController()
             SwipeDismissableNavHost(navController = nav, startDestination = start) {
                 composable("today") { TodayScreen(store, fmt, day, rev) { nav.navigate("month") } }
@@ -120,51 +126,49 @@ fun WearApp(store: Store, day: String = today(), start: String = "today") {
 @Composable
 fun TodayScreen(store: Store, fmt: Fmt, day: String, rev: Int, openMonth: () -> Unit) {
     val state = rememberTransformingLazyColumnState()
+    val spec = rememberTransformationSpec()
     val items = remember(rev, day) { store.book.comingUp(day, store.prefs.occasions).take(8) }
     val ymd = ymdOf(day, CalendarKind.PERSIAN)
-    // Rows shrink and narrow as they near the round edge (Wear's list morphing), so the edge never cuts one.
-    val spec = rememberTransformationSpec()
-    val screenH = LocalConfiguration.current.screenHeightDp
     ScreenScaffold(
         scrollState = state,
         edgeButton = { EdgeButton(onClick = openMonth, buttonSize = EdgeButtonSize.Small) { Text(fmt.t.widgetMonth) } },
     ) { padding ->
         TransformingLazyColumn(state = state, contentPadding = padding, modifier = Modifier.fillMaxSize()) {
+            // The first screen is the Persian date alone, centred (canvas board: "scroll for Coming
+            // up"): the list starts below it, so nothing sits half under the round edge at rest.
             item {
-                // Persian script needs taller lines: the year shares the date's line, so the first
-                // screen has the same height in both languages.
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                val screen = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp
+                Column(
+                    Modifier.fillMaxWidth().height(screen - padding.calculateTopPadding()),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                ) {
                     Text(fmt.wday(day), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                    if (fmt.rtl) {
-                        Text(fmt.dm(day, CalendarKind.PERSIAN) + " " + fmt.num(ymd.year), style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center)
-                    } else {
-                        Text(fmt.dm(day, CalendarKind.PERSIAN), style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center)
-                        Text(fmt.num(ymd.year), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                    Text(fmt.dm(day, CalendarKind.PERSIAN), style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center)
+                    Text(fmt.num(ymd.year), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            item { ListHeader(Modifier.fillMaxWidth().transformedHeight(this, spec), transformation = SurfaceTransformation(spec)) { Text(fmt.t.comingUp) } }
+            // A plain title rather than ListHeader, whose tall padding pushed the first row onto the round edge.
+            item { Text(fmt.t.comingUp, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp)) }
             if (items.isEmpty()) {
                 item { Text(fmt.t.nothingComingUp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
             }
-            items.forEachIndexed { n, i ->
+            items.forEach { i ->
                 item {
-                    Row(
-                        Modifier.fillMaxWidth().transformedHeight(this, spec)
-                            .graphicsLayer { with(spec) { applyContainerTransformation(scrollProgress) } }
-                            .padding(horizontal = 6.dp).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(Modifier.size(8.dp).clip(CircleShape).background(Color(itemColor(i.kind))))
-                        Spacer(Modifier.width(8.dp))
-                        Text(fmt.itemTitle(i, store.book), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                        Spacer(Modifier.width(6.dp))
-                        Text(fmt.countdownShort(day, i.date), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                    // Two lines, and Wear's own edge transformation: rows shrink as they scroll
+                    // past the round edge instead of being cut by it.
+                    Button(
+                        onClick = openMonth,
+                        modifier = Modifier.fillMaxWidth().transformedHeight(this, spec),
+                        transformation = SurfaceTransformation(spec),
+                        colors = ButtonDefaults.filledTonalButtonColors(),
+                        icon = { Box(Modifier.size(8.dp).clip(CircleShape).background(Color(itemColor(i.kind)))) },
+                        secondaryLabel = {
+                            Text(fmt.dm(i.date, CalendarKind.PERSIAN) + fmt.sep + fmt.countdownShort(day, i.date))
+                        },
+                        // Names and dates wrap, never cut with "…" (rule no-overlap-any-width).
+                        label = { Text(fmt.itemTitle(i, store.book)) },
+                    )
                 }
-                // Room after the next item, so at rest the first screen ends with it and the round
-                // edge cuts nothing; the later ones come into view as the list scrolls.
-                if (n == 0 && items.size > 1) item { Spacer(Modifier.height((screenH * 0.2f).dp)) }
             }
         }
     }

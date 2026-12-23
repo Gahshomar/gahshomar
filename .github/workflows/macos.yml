@@ -1,0 +1,150 @@
+# Checks the Mac app: builds the Rust core (universal macOS slice, UniFFI Swift bindings), the app
+# and its widgets from ios/mac.yml, then runs its UI tests on the runner's desktop in Persian and
+# English, light and dark, which also take the screenshots for the visual review (`mac-screenshots-*`)
+# while the screen is recorded (`mac-videos-*`). Two jobs side by side: `ui` (behaviour, every screen,
+# menu bar panel, widgets) and `layout` (window widths from the minimum to a large display, failing on
+# overlapping or clipped controls). Signed to run locally only: nothing is notarised or uploaded.
+name: Mac app
+
+on:
+  push:
+    branches: [master]
+    paths: ['core/**', 'ffi/**', 'ios/**', 'Cargo.toml', 'Cargo.lock', 'qa/caption_video.py', '.github/workflows/macos.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_PROFILE_RELEASE_LTO: "false"
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+
+jobs:
+  mac:
+    name: ${{ matrix.suite }}
+    runs-on: macos-15
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [ui, layout]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-apple-darwin,aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-apple-watchos,aarch64-apple-watchos-sim
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: macos
+          save-if: ${{ github.ref == 'refs/heads/master' && matrix.suite == 'ui' }}
+      - name: Build the core (xcframework + Swift bindings)
+        run: ios/scripts/build-core.sh release
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen ffmpeg
+          cd ios && xcodegen generate --spec mac.yml
+      - name: Build
+        run: |
+          xcodebuild -version
+          xcodebuild build-for-testing -project ios/GahshomarMac.xcodeproj -scheme GahshomarMac \
+            -destination "platform=macOS" -derivedDataPath ios/DerivedData -quiet
+      - name: Screen (as large as the runner allows)
+        run: ios/scripts/mac-display.sh
+      - name: The tests' day on the Mac's clock
+        # The tests pretend today is 18 December 2026 (-GahshomarToday); the menu bar clock in the
+        # pictures and videos must say the same (rule today-is-today).
+        run: |
+          sudo systemsetup -setusingnetworktime off > /dev/null || true
+          sudo date 121812002026
+          date
+          # No runner disks on the desktop of the screen pictures and videos.
+          defaults write com.apple.finder ShowExternalHardDrivesOnDesktop -bool false
+          defaults write com.apple.finder ShowHardDrivesOnDesktop -bool false
+          defaults write com.apple.finder ShowRemovableMediaOnDesktop -bool false
+          killall Finder || true
+      - name: UI tests and screenshots
+        if: matrix.suite == 'ui'
+        env:
+          TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots/mac
+        run: |
+          set -o pipefail
+          ios/scripts/record-mac.sh start ios/videos/raw/mac-ui-tests.mp4
+          trap 'ios/scripts/record-mac.sh stop' EXIT
+          xcodebuild test-without-building -project ios/GahshomarMac.xcodeproj -scheme GahshomarMac \
+            -destination "platform=macOS" -derivedDataPath ios/DerivedData -resultBundlePath ios/MacResults.xcresult \
+            2>&1 | ios/scripts/mac-captions.py stamp ios/videos/raw/mac-ui-tests.log
+      - name: Layout sweep (window widths, both pane layouts)
+        if: matrix.suite == 'layout'
+        env:
+          TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots/mac-layout
+          TEST_RUNNER_LAYOUT: "1"
+        run: |
+          set -o pipefail
+          ios/scripts/record-mac.sh start ios/videos/raw/mac-layout.mp4
+          trap 'ios/scripts/record-mac.sh stop' EXIT
+          xcodebuild test-without-building -project ios/GahshomarMac.xcodeproj -scheme GahshomarMac \
+            -destination "platform=macOS" -derivedDataPath ios/DerivedData \
+            -only-testing:GahshomarMacUITests/MacUITests/testLayouts -resultBundlePath ios/MacLayout.xcresult \
+            2>&1 | ios/scripts/mac-captions.py stamp ios/videos/raw/mac-layout.log
+      - name: Captions on the videos
+        if: always()
+        run: |
+          sudo systemsetup -setusingnetworktime on > /dev/null || true
+          sudo sntp -sS time.apple.com > /dev/null 2>&1 || true
+          python3 -m venv "$RUNNER_TEMP/cap" && "$RUNNER_TEMP/cap/bin/pip" -q install pillow numpy
+          for raw in ios/videos/raw/*.mp4; do
+            [ -f "$raw" ] || continue
+            name=$(basename "$raw" .mp4)
+            from=$(ios/scripts/mac-captions.py steps "ios/videos/raw/$name.log" "$raw.start" "ios/videos/raw/$name.json")
+            # macOS dims the whole screen under its "Automation Running" notice while UI tests
+            # run (no setting turns it off); the levels below undo that dimming (white is at 40%).
+            ffmpeg -v error -y -ss "$from" -i "$raw" -vf "colorlevels=rimax=0.40:gimax=0.40:bimax=0.40" \
+              -c:v libx264 -preset veryfast -crf 23 -pix_fmt yuv420p "ios/videos/raw/$name-cut.mp4"
+            "$RUNNER_TEMP/cap/bin/python" qa/caption_video.py "ios/videos/raw/$name-cut.mp4" "ios/videos/raw/$name.json" \
+              "ios/videos/$name.mp4" --lang en --font /System/Library/Fonts/Supplemental/Arial.ttf
+          done
+          rm -rf ios/videos/raw
+      - name: Screenshots from the test results
+        if: always()
+        run: |
+          ios/scripts/xcresult-shots.py ios/MacResults.xcresult ios/screenshots/mac
+          ios/scripts/xcresult-shots.py ios/MacLayout.xcresult ios/screenshots/mac-layout
+      - name: Website pictures
+        if: matrix.suite == 'ui' && github.ref == 'refs/heads/master'
+        run: |
+          mkdir -p ios/website-shots
+          for l in fa en; do
+            m=$([ $l = fa ] && echo light || echo dark)
+            cp ios/screenshots/mac/wide-$l-$m.png ios/website-shots/mac-$l.png
+            cp ios/screenshots/mac/menubar-$l-$m.png ios/website-shots/mac-bar-$l.png
+          done
+      - name: Upload website pictures
+        if: matrix.suite == 'ui' && github.ref == 'refs/heads/master'
+        uses: actions/upload-artifact@v4
+        with:
+          name: website-shots
+          path: ios/website-shots
+      - name: Upload videos
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mac-videos-${{ matrix.suite }}
+          path: ios/videos
+          if-no-files-found: ignore
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mac-screenshots-${{ matrix.suite }}
+          path: ios/screenshots
+          if-no-files-found: ignore
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mac-test-results-${{ matrix.suite }}
+          path: ios/*.xcresult
+          if-no-files-found: ignore

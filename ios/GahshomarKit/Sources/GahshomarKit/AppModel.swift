@@ -8,7 +8,7 @@ public struct Prefs: Codable, Equatable, Sendable {
     /// The calendar the month grid shows: "persian" or "gregorian".
     public var calendar: String
     public var occasions: Bool
-    /// First day of the week: 6 Saturday, 1 Monday, 0 Sunday.
+    /// First day of the week: 6 Saturday, 0 Sunday, 1 Monday.
     public var week: Int
     public var afghanNames: Bool
 

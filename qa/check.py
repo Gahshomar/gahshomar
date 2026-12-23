@@ -203,6 +203,28 @@ def videos_have_captions(files):
     return []
 
 
+# Week-start choices are listed in the order of the week: Saturday, Sunday, Monday.
+WEEK_SRC = ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.swift', '**/*.kt', '**/*.cs', '**/*.rs', '**/*.qml', '**/*.py']
+WEEK_BAD = [
+    (re.compile(r'(?i)saturday[^\n]{0,40}?monday[^\n]{0,40}?sunday'), 'Saturday before Monday before Sunday'),
+    (re.compile(r'\[\s*6\s*,\s*1\s*,\s*0\s*\]'), '[6, 1, 0]'),
+    (re.compile('[\'"]\u0634\u0646\u0628\u0647[\'"][^\n]{0,8}?[\'"]\u062f\u0648\u0634\u0646\u0628\u0647'), 'Persian Saturday, Monday'),
+]
+
+
+def week_start_order(files):
+    bad = []
+    for p in files:
+        if not v6(p) or p.startswith('qa/') or not matches(p, WEEK_SRC):
+            continue
+        t = text_of(p) or ''
+        for rx, what in WEEK_BAD:
+            for m in rx.finditer(t):
+                line = t.count('\n', 0, m.start()) + 1
+                bad.append(f'{p}:{line}: {what}: list week starts as Saturday, Sunday, Monday')
+    return bad
+
+
 def ci_runs_what_changed(files):
     import ci_paths
     return ci_paths.missing()
@@ -210,7 +232,7 @@ def ci_runs_what_changed(files):
 
 CHECKS = {f.__name__: f for f in [ci_runs_what_changed, icons_match_canonical, masked_icons_full_bleed, solar_hijri_only_secondary,
                                   no_private_words, manifests_mit, no_notification_permission,
-                                  site_pictures_current, videos_have_captions]}
+                                  site_pictures_current, videos_have_captions, week_start_order]}
 
 # Rules that need the full git history or a slow tool; CI runs them, `--quick` skips them.
 SLOW = {'site_pictures_current'}

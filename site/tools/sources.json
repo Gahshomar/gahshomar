@@ -59,7 +59,7 @@
         "android/app/src/main",
         "android/core/src/main"
       ],
-      "commit": "74fe55eabd91de733bc62889d94a684ac5a105a5",
+      "commit": "39dd8bdd3002acb5eb97c5c0478aed4629fa9fac",
       "shots": [
         "and-phone-fa",
         "and-phone-en",
@@ -79,7 +79,7 @@
       "paths": [
         "android/wear/src/main"
       ],
-      "commit": "74fe55eabd91de733bc62889d94a684ac5a105a5",
+      "commit": "39dd8bdd3002acb5eb97c5c0478aed4629fa9fac",
       "shots": [
         "wear-fa",
         "wear-en",
@@ -94,7 +94,7 @@
         "garmin/source",
         "garmin/resources"
       ],
-      "commit": "a24b50d0cfd9b967bb707e4a2f7014ea4ccb94b7",
+      "commit": "d40bcd9081be549abf60c96d500e20e5fa3b1372",
       "shots": [
         "garmin-fa",
         "garmin-en",
@@ -116,7 +116,7 @@
         "ios/GahshomarMacWidgets",
         "ios/mac.yml"
       ],
-      "commit": "ad053125c44dbe31c1ad56617fed4f31ee6c8171",
+      "commit": "0d660476056fe40d885df6602316e599a87e5adc",
       "shots": [
         "mac-fa",
         "mac-en",
@@ -137,7 +137,7 @@
         "win-tray-fa",
         "win-tray-en"
       ],
-      "commit": "a36cb129c27e520b2bcb082e3df0dd33a681c79a"
+      "commit": "39dd8bdd3002acb5eb97c5c0478aed4629fa9fac"
     },
     "design": {
       "from": "mockups canvas boards, rendered by a Claude session (CI cannot open the canvas); checked by the scheduled sync audit",
@@ -168,7 +168,7 @@
         "linux/common",
         "linux/data"
       ],
-      "commit": "a613c0bb2cfb67297123891ad757207b5117498e",
+      "commit": "39dd8bdd3002acb5eb97c5c0478aed4629fa9fac",
       "shots": [
         "linux-desktop-en",
         "linux-phone-fa"
@@ -182,7 +182,7 @@
         "kde/model",
         "kde/data"
       ],
-      "commit": "a24b50d0cfd9b967bb707e4a2f7014ea4ccb94b7",
+      "commit": "39dd8bdd3002acb5eb97c5c0478aed4629fa9fac",
       "shots": [
         "kde-fa",
         "kde-en"

@@ -87,9 +87,9 @@ import org.gahshomar.shared.other
 /** The app: phones get Calendar and Pinned tabs; big screens the board (month and pinned
  *  dates on one side, the selected day and what is coming on the other). */
 /** Smallest month column and side column of the board, and so the smallest window for it. */
-val MAIN_MIN = 460.dp
-val SIDE_MIN = 280.dp
-val BOARD_MIN = 840.dp
+val MAIN_MIN = 360.dp
+val SIDE_MIN = 240.dp
+val BOARD_MIN = 720.dp
 /** Three panes from this window width: month, pinned dates and the selected day each get room. */
 val THREE_MIN = 1440.dp
 val MONTH3_MIN = 360.dp

@@ -51,7 +51,7 @@ function readPrefs() {
                 p.lang = j.lang;
                 p.weekStart = j.lang === 'fa' ? 'saturday' : 'monday';
             }
-            if (['saturday', 'monday', 'sunday'].includes(j.weekStart))
+            if (['saturday', 'sunday', 'monday'].includes(j.weekStart))
                 p.weekStart = j.weekStart;
             if (j.monthNames === 'afghan' || j.monthNames === 'iranian')
                 p.monthNames = j.monthNames;
@@ -188,10 +188,11 @@ class GahshomarIndicator extends PanelMenu.Button {
     _buildMenu() {
         this.menu.removeAll();
         const rtl = this._lang === 'fa';
-        const item = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false, style_class: 'gahshomar-item'});
+        // A section, not a non-reactive menu item: the theme greys out the text of those.
+        const section = new PopupMenu.PopupMenuSection();
         const box = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true, style_class: 'gahshomar-box'});
-        item.add_child(box);
-        this.menu.addMenuItem(item);
+        section.actor.add_child(box);
+        this.menu.addMenuItem(section);
         this._box = box;
 
         // Header: "Today" (or the other calendar's date of a picked day) and the day's Persian date.

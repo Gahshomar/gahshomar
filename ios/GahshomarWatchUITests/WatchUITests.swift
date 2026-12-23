@@ -10,9 +10,33 @@ final class WatchUITests: XCTestCase {
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
+    var fa = false
+
+    /// Names the next action for the recording's caption band (see GahshomarUITests.step).
+    func step(_ en: String, _ faText: String) { write(["text": fa ? faText : en]) }
+
+    /// Ends the current video clip, before a relaunch or when the test ends.
+    func endClip() { write(["end": true]) }
+
+    private func write(_ fields: [String: Any]) {
+        guard let file = ProcessInfo.processInfo.environment["STEPS_FILE"], !file.isEmpty else { return }
+        var line: [String: Any] = ["wall": Date().timeIntervalSince1970, "test": "testWatch", "lang": fa ? "fa" : "en"]
+        line.merge(fields) { $1 }
+        guard var data = try? JSONSerialization.data(withJSONObject: line) else { return }
+        data.append(0x0A)
+        if let h = FileHandle(forWritingAtPath: file) {
+            h.seekToEndOfFile()
+            h.write(data)
+            h.closeFile()
+        } else {
+            FileManager.default.createFile(atPath: file, contents: data)
+        }
+    }
+
     func testWatch() {
         for lang in ["fa", "en"] {
-            let fa = lang == "fa"
+            endClip()
+            fa = lang == "fa"
             app = XCUIApplication()
             app.launchArguments = [
                 "-AppleLanguages", "(\(lang))", "-AppleLocale", fa ? "fa_IR" : "en_US",
@@ -23,14 +47,19 @@ final class WatchUITests: XCTestCase {
             // Today: the Persian date and what is next.
             XCTAssertTrue(app.staticTexts[fa ? "۲۷ آذر ۱۴۰۵" : "27 Azar 1405"].waitForExistence(timeout: 15))
             XCTAssertTrue(app.staticTexts[fa ? "تولد سارا" : "Sara’s birthday"].exists)
-            sleep(2)
+            // Named once the app is on screen, so the clip opens on it (not on the watch face).
+            step("Gahshomar on the watch, today: the Persian date and what is next",
+                 "گاهشمار روی ساعت، امروز: تاریخ شمسی و رویداد بعدی")
+            sleep(3)
 
             // Coming up, one page down.
+            step("Swipe up to Coming up", "رفتن به پیش رو")
             app.swipeUp()
             XCTAssertTrue(app.staticTexts[fa ? "شب یلدا" : "Yalda night"].waitForExistence(timeout: 5))
             sleep(2)
 
             // The month, one more page down (past the end of the coming-up list).
+            step("Swipe up to the month", "رفتن به ماه")
             let title = el("monthButton")
             for _ in 0..<8 where !title.waitForExistence(timeout: 1) { app.swipeUp() }
             XCTAssertTrue(title.waitForExistence(timeout: 5))
@@ -38,6 +67,7 @@ final class WatchUITests: XCTestCase {
             sleep(1)
 
             // The crown steps through the months.
+            step("Turn the Digital Crown: next months", "چرخاندن تاج دیجیتال: ماه‌های بعد")
             XCUIDevice.shared.rotateDigitalCrown(delta: 1.0)
             sleep(2)
             XCTAssertNotEqual(title.label, start, "the crown did not change the month")
@@ -45,24 +75,30 @@ final class WatchUITests: XCTestCase {
             sleep(2)
 
             // Today goes back.
+            step("Back to today", "بازگشت به امروز")
             el("today").tap()
             sleep(2)
             XCTAssertEqual(title.label, start)
 
             // The title opens the 12 months; pick Farvardin / January.
+            step("Tap the title: the 12 months", "زدن عنوان: دوازده ماه")
             title.tap()
             XCTAssertTrue(el("month-1").waitForExistence(timeout: 5))
             sleep(2)
+            step("Pick the first month", "برگزیدن ماه نخست")
             el("month-1").tap()
             sleep(2)
             XCTAssertTrue(title.label.contains(fa ? "فروردین" : "January") || title.label.contains("Farvardin"), title.label)
 
             // The calendar switch: the other calendar's month.
+            step("Switch to the other calendar", "رفتن به تقویم دیگر")
             el("calendarToggle").tap()
             sleep(2)
             XCTAssertNotEqual(title.label, start)
+            step("Back to today", "بازگشت به امروز")
             el("today").tap()
             sleep(2)
         }
+        endClip()
     }
 }

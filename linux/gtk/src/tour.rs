@@ -1,9 +1,11 @@
-//! The guided tour: one idea per step, each shown in a popover pointing at
-//! exactly the control its text is about (the same steps as the web app,
-//! web/src/tourSpec.ts). Steps whose control is not on screen in this layout
-//! (the Pin label on a phone, for example) point at its phone counterpart or are skipped.
+//! The guided tour: one idea per step (the same steps as the web app,
+//! web/src/tourSpec.ts). Each step dims the window except exactly the control its
+//! text is about, rings that control in the accent colour, and shows its card
+//! beside it, never on top of it when there is room. Card and spotlight are drawn
+//! inside the window (Ui::layer), so they can never fall off its edge. Steps whose
+//! control is not on screen in this layout (the big date on a phone) are skipped.
 
-use std::cell::Cell;
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use adw::prelude::*;
@@ -31,7 +33,7 @@ pub fn target(ui: &Ui, id: &str) -> Option<gtk::Widget> {
         "new" => side.new_btn.clone().upcast(),
         "export" => side.export_btn.clone().upcast(),
         "pin" => side.pin_btn.clone().upcast(),
-        "pins" if narrow => p.pins_tab.clone()?,
+        "pins" if narrow => tab_button(p.pins_tab.as_ref()?, t(&ui.st.borrow()).tab_pin)?,
         "pins" => p.pins.first()?.root.clone().upcast(),
         "settings" => p.menu_buttons.first()?.clone().upcast(),
         _ => return None,
@@ -39,47 +41,132 @@ pub fn target(ui: &Ui, id: &str) -> Option<gtk::Widget> {
     w.is_mapped().then_some(w)
 }
 
+/// The step on screen: its id, its card and the control it is about.
+pub struct Current {
+    pub id: &'static str,
+    pub card: gtk::Box,
+    pub target: gtk::Widget,
+    dim: gtk::DrawingArea,
+    handlers: Vec<(glib::Object, glib::SignalHandlerId)>,
+}
+
+thread_local! {
+    static CURRENT: RefCell<Option<Current>> = const { RefCell::new(None) };
+}
+
+/// The step on screen, for the tests: (id, card, target).
+pub fn current() -> Option<(&'static str, gtk::Box, gtk::Widget)> {
+    CURRENT.with(|c| c.borrow().as_ref().map(|c| (c.id, c.card.clone(), c.target.clone())))
+}
+
+/// The phone tab bar's own button for the tab called `name`, not the whole bar.
+fn tab_button(bar: &gtk::Widget, name: &str) -> Option<gtk::Widget> {
+    fn has_label(w: &gtk::Widget, name: &str) -> bool {
+        w.downcast_ref::<gtk::Label>().is_some_and(|l| l.text() == name) || {
+            let mut c = w.first_child();
+            while let Some(x) = c {
+                if has_label(&x, name) {
+                    return true;
+                }
+                c = x.next_sibling();
+            }
+            false
+        }
+    }
+    fn go(w: &gtk::Widget, name: &str) -> Option<gtk::Widget> {
+        if w.is::<gtk::ToggleButton>() && has_label(w, name) {
+            return Some(w.clone());
+        }
+        let mut c = w.first_child();
+        while let Some(x) = c {
+            if let Some(f) = go(&x, name) {
+                return Some(f);
+            }
+            c = x.next_sibling();
+        }
+        None
+    }
+    go(bar, name)
+}
+
 pub fn start(ui: &Rc<Ui>) {
     if let Some(s) = ui.parts.borrow().as_ref().and_then(|p| p.stack.clone()) {
         s.set_visible_child_name("calendar");
     }
-    show(ui, 0, Rc::new(Cell::new(None)));
+    show(ui, 0);
+}
+
+fn close(ui: &Ui) {
+    if let Some(c) = CURRENT.with(|c| c.borrow_mut().take()) {
+        for (o, h) in c.handlers {
+            o.disconnect(h);
+        }
+        ui.layer.remove_overlay(&c.card);
+        ui.layer.remove_overlay(&c.dim);
+    }
 }
 
 fn finish(ui: &Ui) {
+    close(ui);
     if !ui.st.borrow().prefs.tour_seen {
         ui.act(|st| st.prefs.tour_seen = true);
     }
 }
 
-fn show(ui: &Rc<Ui>, from: usize, current: Rc<Cell<Option<gtk::Popover>>>) {
-    if let Some(p) = current.take() {
-        p.popdown();
-        p.unparent();
+const GAP: f32 = 14.0;
+const EDGE: f32 = 10.0;
+
+/// Where the card goes: beside the target (below, above, then the sides), inside
+/// the window. Only when no side has room does it overlap, as little as it can.
+pub fn place(win: (f32, f32), r: &gtk::graphene::Rect, card: (f32, f32)) -> (f32, f32) {
+    let (w, h) = win;
+    let (cw, ch) = card;
+    let clamp = |v: f32, lo: f32, hi: f32| v.min(hi).max(lo);
+    let cx = clamp(r.x() + r.width() / 2.0 - cw / 2.0, EDGE, w - cw - EDGE);
+    let cy = clamp(r.y() + r.height() / 2.0 - ch / 2.0, EDGE, h - ch - EDGE);
+    let below = r.y() + r.height() + GAP;
+    let above = r.y() - GAP - ch;
+    let right = r.x() + r.width() + GAP;
+    let left = r.x() - GAP - cw;
+    if below + ch <= h - EDGE {
+        (cx, below)
+    } else if above >= EDGE {
+        (cx, above)
+    } else if right + cw <= w - EDGE {
+        (right, cy)
+    } else if left >= EDGE {
+        (left, cy)
+    } else if h - (r.y() + r.height()) >= r.y() {
+        (cx, clamp(below, EDGE, h - ch - EDGE))
+    } else {
+        (cx, clamp(above, EDGE, h - ch - EDGE))
     }
+}
+
+fn show(ui: &Rc<Ui>, from: usize) {
+    close(ui);
     let tt = t(&ui.st.borrow());
     let steps: Vec<_> = tt.tour.iter().filter(|(id, _, _)| target(ui, id).is_some()).collect();
     let Some(i) = (from..steps.len()).next() else { return finish(ui) };
     let (id, title, text) = steps[i];
     let Some(anchor) = target(ui, id) else { return finish(ui) };
     let n = steps.len();
-    let b = gtk::Box::new(gtk::Orientation::Vertical, 8);
-    b.set_margin_start(6);
-    b.set_margin_end(6);
-    b.set_margin_top(6);
-    b.set_margin_bottom(6);
+    let narrow = ui.mode.get() == Mode::Narrow;
+
+    let card = gtk::Box::new(gtk::Orientation::Vertical, 8);
+    card.add_css_class("gs-tour-card");
+    card.set_widget_name(&format!("tour-{id}"));
     let count = gtk::Label::builder().label(tt.step_of(i + 1, n)).xalign(0.0).build();
     count.add_css_class("dim-label");
     count.add_css_class("caption");
     let h = gtk::Label::builder().label(*title).xalign(0.0).wrap(true).build();
     h.add_css_class("title-4");
-    let narrow = ui.mode.get() == Mode::Narrow;
     let l =
-        gtk::Label::builder().label(*text).xalign(0.0).wrap(true).max_width_chars(if narrow { 28 } else { 36 }).build();
+        gtk::Label::builder().label(*text).xalign(0.0).wrap(true).max_width_chars(if narrow { 30 } else { 38 }).build();
     l.add_css_class("gs-tour-text");
-    b.append(&count);
-    b.append(&h);
-    b.append(&l);
+    card.append(&count);
+    card.append(&h);
+    card.append(&l);
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     let skip = gtk::Button::with_label(tt.tour_skip);
     skip.add_css_class("flat");
@@ -93,48 +180,86 @@ fn show(ui: &Rc<Ui>, from: usize, current: Rc<Cell<Option<gtk::Popover>>>) {
     next.add_css_class("suggested-action");
     row.append(&back);
     row.append(&next);
-    b.append(&row);
-    let pop = gtk::Popover::builder().child(&b).autohide(false).build();
-    pop.set_widget_name(&format!("tour-{id}"));
-    pop.set_parent(&anchor);
-    current.set(Some(pop.clone()));
-    for (btn, to) in [(next.clone(), Some(i + 1)), (back.clone(), i.checked_sub(1)), (skip.clone(), None)] {
-        let (u, cur) = (ui.clone(), current.clone());
-        btn.connect_clicked(move |_| match to {
-            Some(j) if j < n => show(&u, j, cur.clone()),
-            _ => {
-                if let Some(p) = cur.take() {
-                    p.popdown();
-                    p.unparent();
-                }
-                finish(&u);
-            }
+    card.append(&row);
+    card.set_halign(gtk::Align::Start);
+    card.set_valign(gtk::Align::Start);
+
+    // The dimmed window with a hole and an accent ring around the target. The
+    // "accent" class makes this widget's colour the accent colour.
+    let dim = gtk::DrawingArea::builder().can_target(false).hexpand(true).vexpand(true).build();
+    dim.add_css_class("accent");
+    {
+        let a = anchor.clone();
+        dim.set_draw_func(move |da, cr, w, h| {
+            let Some(r) = a.compute_bounds(da) else { return };
+            let pad = 4.0;
+            let (x, y, rw, rh) =
+                (r.x() as f64 - pad, r.y() as f64 - pad, r.width() as f64 + 2.0 * pad, r.height() as f64 + 2.0 * pad);
+            let rad = 10.0_f64.min(rh / 2.0).min(rw / 2.0);
+            let path = |cr: &gtk::cairo::Context| {
+                use std::f64::consts::PI;
+                cr.new_sub_path();
+                cr.arc(x + rw - rad, y + rad, rad, -PI / 2.0, 0.0);
+                cr.arc(x + rw - rad, y + rh - rad, rad, 0.0, PI / 2.0);
+                cr.arc(x + rad, y + rh - rad, rad, PI / 2.0, PI);
+                cr.arc(x + rad, y + rad, rad, PI, 1.5 * PI);
+                cr.close_path();
+            };
+            cr.set_fill_rule(gtk::cairo::FillRule::EvenOdd);
+            cr.rectangle(0.0, 0.0, w as f64, h as f64);
+            path(cr);
+            cr.set_source_rgba(0.0, 0.0, 0.0, 0.38);
+            let _ = cr.fill();
+            let c = da.color();
+            cr.set_source_rgba(c.red() as f64, c.green() as f64, c.blue() as f64, 1.0);
+            cr.set_line_width(3.0);
+            path(cr);
+            let _ = cr.stroke();
         });
     }
-    // Open once the scroll has been laid out, towards the larger free side of the
-    // window, so the card stays on screen.
-    // (Closing the last card moves the focus back, which can scroll the page,
-    // so scroll after that has happened.)
-    let (u, a) = (ui.clone(), anchor.clone());
-    let later = |f: Box<dyn FnOnce()>| glib::timeout_add_local_once(std::time::Duration::from_millis(80), f);
-    later(Box::new(move || {
-        scroll_into_view(&a);
-        later(Box::new(move || {
-            if pop.parent().is_none() {
-                return;
+    ui.layer.add_overlay(&dim);
+    ui.layer.add_overlay(&card);
+
+    let mut handlers: Vec<(glib::Object, glib::SignalHandlerId)> = vec![];
+    {
+        let (c, a, d) = (card.clone(), anchor.clone(), dim.clone());
+        let h = ui.layer.connect_get_child_position(move |layer, w| {
+            if w != c.upcast_ref::<gtk::Widget>() {
+                return None;
             }
-            if let Some(r) = a.compute_bounds(&u.win) {
-                let mid = r.y() + r.height() / 2.0;
-                pop.set_position(if mid > u.win.height() as f32 / 2.0 {
-                    gtk::PositionType::Top
-                } else {
-                    gtk::PositionType::Bottom
-                });
-            }
-            pop.popup();
-            next.grab_focus();
-        }));
-    }));
+            let (lw, lh) = (layer.width() as f32, layer.height() as f32);
+            let r = a.compute_bounds(layer)?;
+            let (min_w, nat_w, _, _) = c.measure(gtk::Orientation::Horizontal, -1);
+            let cw = (nat_w as f32).min(lw - 2.0 * EDGE).max(min_w as f32);
+            let (_, ch, _, _) = c.measure(gtk::Orientation::Vertical, cw as i32);
+            let (x, y) = place((lw, lh), &r, (cw, ch as f32));
+            d.queue_draw();
+            Some(gtk::gdk::Rectangle::new(x as i32, y as i32, cw as i32, ch))
+        });
+        handlers.push((ui.layer.clone().upcast(), h));
+    }
+    // Follow the target when its pane scrolls.
+    if let Some(sw) = anchor.ancestor(gtk::ScrolledWindow::static_type()).and_downcast::<gtk::ScrolledWindow>() {
+        let adj = sw.vadjustment();
+        let (c, d) = (card.clone(), dim.clone());
+        let h = adj.connect_value_changed(move |_| {
+            c.queue_resize();
+            d.queue_draw();
+        });
+        handlers.push((adj.upcast(), h));
+    }
+    CURRENT.with(|c| *c.borrow_mut() = Some(Current { id, card: card.clone(), target: anchor.clone(), dim, handlers }));
+
+    for (btn, to) in [(next.clone(), Some(i + 1)), (back.clone(), i.checked_sub(1)), (skip.clone(), None)] {
+        let u = ui.clone();
+        btn.connect_clicked(move |_| match to {
+            Some(j) if j < n => show(&u, j),
+            _ => finish(&u),
+        });
+    }
+    // Once the new card is laid out (closing the last one can move the focus and scroll).
+    glib::timeout_add_local_once(std::time::Duration::from_millis(80), move || scroll_into_view(&anchor));
+    next.grab_focus();
 }
 
 /// Scrolls the target's scrolled area so the target, and room for the popover

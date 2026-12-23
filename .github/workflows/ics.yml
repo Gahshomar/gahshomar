@@ -6,17 +6,14 @@ name: Calendar files
 on:
   push:
     branches: [master]
-    paths: &paths ['core/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/ics.yml']
-  pull_request:
-    paths: *paths
-  workflow_dispatch:
+    paths: ['core/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/ics.yml']
 
 permissions:
   contents: read
 
 concurrency:
   group: ics-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 jobs:
   ics:

@@ -11,7 +11,7 @@ public sealed record Prefs
     /// <summary>The calendar the month grid shows: "persian" or "gregorian".</summary>
     [JsonPropertyName("calendar")] public string Calendar { get; init; } = "persian";
     [JsonPropertyName("occasions")] public bool Occasions { get; init; } = true;
-    /// <summary>First day of the week: 6 Saturday, 1 Monday, 0 Sunday.</summary>
+    /// <summary>First day of the week: 6 Saturday, 0 Sunday, 1 Monday.</summary>
     [JsonPropertyName("week")] public int Week { get; init; } = 6;
     [JsonPropertyName("afghanNames")] public bool AfghanNames { get; init; }
 
