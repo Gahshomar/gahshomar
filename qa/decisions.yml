@@ -406,6 +406,14 @@ rules:
     applies: [ios, mac, watch, android, wear, windows, gnome, kde]
     review: Does any icon-sized surface show a fixed calendar glyph instead of today's Persian day?
 
+  - id: mac-menu-bar-text
+    since: 2026-12-24
+    rule: >-
+      The Mac's menu bar item is plain text with today's Persian day and month, "27 Azar" or
+      "۲۷ آذر" (the day on the right), without an icon or a drawn calendar page.
+    applies: [mac]
+    review: Is the Mac's menu bar item only the day and month as text, in the right order in Persian?
+
   - id: control-day-and-month
     since: 2026-12-24
     rule: >-
@@ -475,14 +483,6 @@ rules:
       Persian letters have smooth edges, and the small texts are about as large as in English.
     applies: [garmin]
     review: Side by side, is the Persian glance about as large as the English one, on every watch in the pictures, with nothing cut? Are the edges of the Persian letters smooth when enlarged?
-
-  - id: garmin-many-watches
-    since: 2026-12-24
-    rule: >-
-      Public texts, pictures and videos show that the Garmin app supports many watches.
-      Pictures use several models from different families, and no model is presented as the watch the app is for.
-    applies: [garmin, web]
-    review: Do the Garmin pictures show several clearly different watches, and does the text say that many are supported without one model as the headline?
 
   # ---- Language --------------------------------------------------------------------------
   - id: language-follows-system
