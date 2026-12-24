@@ -3,8 +3,8 @@
 # review (CI, under Xvfb).
 #   tools/ci-shots.sh KEY.der OUTDIR DEVICE...
 # Each device: glance, Today, Coming up, month, month picker and settings, in
-# English and in Persian (a build whose default language is Persian), then Today and
-# Coming up with a long event name (a build with a demo event).
+# English and in Persian (a build whose default language is Persian), then Today,
+# Coming up and the month with 200 events, most with long names.
 set -uo pipefail
 key=$1
 outdir=$2
