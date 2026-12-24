@@ -82,8 +82,8 @@ public class WidgetCardTests
     }
 
     /// <summary>Writes every widget card (fa/en; Today small and medium, Month days and months) to
-    /// GAHSHOMAR_CARDS, for windows/scripts/render-widgets.mjs to draw for the visual review: the
-    /// Widgets board itself is missing on the CI's Windows Server.</summary>
+    /// GAHSHOMAR_CARDS, for windows/scripts/render-widgets.mjs to draw for the website and the
+    /// visual review.</summary>
     [Fact]
     public void WriteCardsForPictures()
     {
