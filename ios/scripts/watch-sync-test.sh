@@ -25,9 +25,32 @@ for _ in $(seq 60); do
   sleep 3
 done
 xcrun simctl list pairs
+# The watch app has to come the way it does for people: inside the iPhone app, which iOS then installs on
+# the watch. Put on the watch by simctl, the iPhone is told that its watch does not have the app
+# (isWatchAppInstalled) and sends nothing. So the copy of the earlier tests goes first.
+log_of_phone() {
+  xcrun simctl spawn "$P" log show --last "$1" --style compact --predicate 'subsystem == "org.gahshomar.Gahshomar" AND category == "watch"' || true
+}
+xcrun simctl uninstall "$W" $watch_app || true
+xcrun simctl uninstall "$P" $phone_app || true
 xcrun simctl install "$P" "$products/Debug-iphonesimulator/Gahshomar.app"
-xcrun simctl install "$W" "$products/Debug-watchsimulator/GahshomarWatch.app"
-# Once, so that both know each other's app; and nothing left from the other tests on the watch.
+known=
+for i in $(seq 18); do
+  xcrun simctl launch --terminate-running-process "$P" $phone_app -GahshomarNoTour YES > /dev/null || true
+  sleep 10
+  if log_of_phone 1m | grep -q "app on the watch true"; then known=1; break; fi
+  # Not brought over by itself after a minute: put there by hand, and the iPhone's copy anew after it.
+  if [ "$i" = 6 ] && ! xcrun simctl get_app_container "$W" $watch_app > /dev/null 2>&1; then
+    echo "iOS did not install the watch app: installing it, then the iPhone app again"
+    xcrun simctl install "$W" "$products/Debug-iphonesimulator/Gahshomar.app/Watch/GahshomarWatch.app"
+    xcrun simctl install "$P" "$products/Debug-iphonesimulator/Gahshomar.app"
+  fi
+done
+xcrun simctl get_app_container "$W" $watch_app || echo "the watch app is not on the watch"
+echo "The iPhone knows the app on its watch: ${known:-no}"
+log_of_phone 5m
+xcrun simctl terminate "$P" $phone_app || true
+# Once, so that nothing from the other tests is left on the watch.
 xcrun simctl launch "$W" $watch_app -GahshomarReset YES
 sleep 5
 xcrun simctl terminate "$W" $watch_app || true
@@ -37,7 +60,7 @@ on_phone() {
     -project ios/Gahshomar.xcodeproj -scheme Gahshomar -destination "platform=iOS Simulator,id=$P" \
     -derivedDataPath "$DATA" -only-testing:GahshomarUITests/GahshomarUITests/testWatchSync
   # What the app says about the watch when it sends.
-  xcrun simctl spawn "$P" log show --last 5m --style compact --predicate 'subsystem == "org.gahshomar.Gahshomar" AND category == "watch"' || true
+  log_of_phone 5m
 }
 on_watch() {
   TEST_RUNNER_SYNC=$1 TEST_RUNNER_SCREENSHOT_DIR=$out xcodebuild test-without-building \

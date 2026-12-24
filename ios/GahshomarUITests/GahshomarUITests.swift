@@ -622,6 +622,12 @@ final class GahshomarUITests: XCTestCase {
             XCTAssertTrue(field.waitForExistence(timeout: 5), spotlight.debugDescription)
             field.typeText(words)
             sleep(3)
+            if (field.value as? String)?.localizedCaseInsensitiveContains(words) != true {
+                print("Search: the field has \(field.value ?? "nothing"), typing again")
+                field.tap()
+                field.typeText(words)
+                sleep(3)
+            }
             return spotlight.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '30 Azar 1405'")).firstMatch
         }
         launch(.en, demo: false)
@@ -1034,7 +1040,7 @@ final class GahshomarUITests: XCTestCase {
 
     /// The visible part of the list of pinned dates.
     func pinList() -> CGRect {
-        let list = app.collectionViews.containing(NSPredicate(format: "identifier BEGINSWITH 'pin-'")).firstMatch
+        let list = app.tables.containing(NSPredicate(format: "identifier BEGINSWITH 'pin-'")).firstMatch
         XCTAssertTrue(list.waitForExistence(timeout: 5), "no list of pinned dates")
         var seen = list.frame.intersection(app.windows.firstMatch.frame)
         // The iPhone's list runs on behind the tab bar.
@@ -1089,8 +1095,8 @@ final class GahshomarUITests: XCTestCase {
         }
     }
 
-    /// The first pinned date dragged below the second, again and again: with ≡ at once, with ≡ after
-    /// the finger rested on it, and by touching and holding the row. Every one has to land
+    /// The first of two pinned dates dragged below the second, again and again: with ≡ at once, with ≡
+    /// after the finger rested on it, and let go under the rows. Every one has to land
     /// (qa/decisions.yml pinned-dates-drag).
     func testPinDrags() { checkPinDrags() }
     func testTabletPinDrags() { checkPinDrags() }
@@ -1101,15 +1107,15 @@ final class GahshomarUITests: XCTestCase {
         if pinnedTab.exists { openPinnedTab() } // today and Nowruz are pinned
         var order = ["2026-12-18", "2027-03-21"]
         var lost: [String] = []
-        for (way, en, fa, rest) in [("handle", "Drag ≡ at once", "کشیدن ≡ بی‌درنگ", 0.05),
-                                    ("handle after a rest", "Rest on ≡, then drag it", "نگه داشتن ≡ و سپس کشیدن", 0.8),
-                                    ("row", "Touch and hold the row, then drag it", "نگه داشتن ردیف و کشیدن آن", 0.8)] {
+        for (way, en, fa, rest) in [("at once", "Drag ≡ at once", "کشیدن ≡ بی‌درنگ", 0.05),
+                                    ("after a rest", "Rest on ≡, then drag it", "نگه داشتن ≡ و سپس کشیدن", 0.8),
+                                    ("under the rows", "Let go under the rows", "رها کردن زیر ردیف‌ها", 0.3)] {
             step(en, fa)
             for i in 1...4 {
                 let first = pinRow(order[0]), second = pinRow(order[1])
-                let x = way == "row" ? first.minX + first.width * 0.4 : first.maxX - 28
-                point(x, first.midY).press(forDuration: rest, thenDragTo: point(x, second.midY + second.height * 0.3),
-                                           withVelocity: .slow, thenHoldForDuration: 0.5)
+                let y = way == "under the rows" ? min(second.maxY + 30, pinList().maxY - 10) : second.midY + second.height * 0.3
+                point(first.maxX - 28, first.midY).press(forDuration: rest, thenDragTo: point(first.maxX - 28, y),
+                                                         withVelocity: .slow, thenHoldForDuration: 0.5)
                 sleep(1)
                 let landed = pinRow(order[0]).midY > pinRow(order[1]).midY
                 print("Pinned dates: \(way), drag \(i) \(landed ? "landed" : "jumped back")")

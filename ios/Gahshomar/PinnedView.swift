@@ -1,6 +1,5 @@
 import GahshomarKit
 import SwiftUI
-import os
 
 /// The iPhone's Pinned tab: the month grid, where a tap pins or unpins a day, and under it the pinned
 /// dates in both calendars, with the days from each one to the one before it. Rows can be reordered
@@ -41,49 +40,32 @@ struct PinnedView: View {
             .padding(.horizontal, 12)
             .padding(.bottom, foldable ? 0 : 8)
             .background(Color(.systemBackground))
-            List {
+            Group {
                 if rows.isEmpty {
-                    Text(t.tapToPin).foregroundStyle(.secondary).accessibilityIdentifier("noPins")
+                    List {
+                        Text(t.tapToPin).foregroundStyle(.secondary).accessibilityIdentifier("noPins")
+                    }
+                    .listStyle(.insetGrouped)
+                    .contentMargins(.top, 8, for: .scrollContent)
+                    .accessibilityIdentifier("pinnedList")
                 } else {
-                    Section {
-                        ForEach(rows) { r in
-                            PinnedRowView(row: r)
-                        }
-                        .onMove { model.dropPins(from: $0, to: $1) }
-                        .onDelete { model.removePins(at: $0) }
+                    PinnedRows(rows: rows, direction: model.prefs.lang.isRTL ? .rightToLeft : .leftToRight,
+                               clearAll: (hint: t.reorderHint, title: t.clearAll), identifier: "pinnedList", model: model) {
+                        PinnedRowView(row: $0)
                     } header: {
                         PinnedHeader()
-                    } footer: {
-                        Text(t.reorderHint)
                     }
-                    Section {
-                        Button(t.clearAll, role: .destructive) { withAnimation { model.clearPins() } }
-                            .frame(maxWidth: .infinity)
-                            .accessibilityIdentifier("clearAll")
-                    }
+                    // The rows run on behind the tab bar.
+                    .ignoresSafeArea(.container, edges: .bottom)
                 }
             }
-            .listStyle(.insetGrouped)
             // A new list after a language change: reused rows otherwise keep the old
             // direction and draw mirrored text.
             .id(model.prefs.lang)
-            .contentMargins(.top, 8, for: .scrollContent)
-            .environment(\.editMode, .constant(.active))
-            .accessibilityIdentifier("pinnedList")
             .tourTarget(.pins, realTour)
         }
         .background(Color(.systemGroupedBackground))
         .onChange(of: foldable) { _, _ in open = false }
-    }
-}
-
-extension AppModel {
-    /// A pinned date was let go at a new place in a list. Logged, so that a drag that jumped back shows
-    /// whether iOS reported the drop.
-    func dropPins(from: IndexSet, to: Int) {
-        Logger(subsystem: "org.gahshomar.Gahshomar", category: "pins")
-            .notice("dropped \(Array(from), privacy: .public) at \(to)")
-        movePins(from: from, to: to)
     }
 }
 
