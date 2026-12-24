@@ -3,7 +3,7 @@ import GahshomarCore
 
 /// What the interactive large widget shows: a month (‹ › change it, Today goes back, the switch
 /// picks Persian or Gregorian) or, after a tap on its title, that year's 12 months (‹ › change the
-/// year, a month opens it). Kept in the shared store; a new day starts again on today's Persian month.
+/// year, a month opens it). A tapped day shows its Persian date above the grid. Kept in the shared store; a new day starts again on today's Persian month.
 public struct WidgetMonth: Codable, Equatable {
     public enum Mode: String, Codable { case days, months }
 
@@ -11,6 +11,8 @@ public struct WidgetMonth: Codable, Equatable {
     public var year: Int
     public var month: Int
     public var mode: Mode
+    /// The tapped day; nil is today.
+    public var day: String?
     /// The day this was saved on.
     public var on: String
 
@@ -19,7 +21,7 @@ public struct WidgetMonth: Codable, Equatable {
     /// Today's Persian month.
     public static func start(_ today: String) -> WidgetMonth {
         let m = (try? monthOf(calendar: .persian, iso: today))
-        return WidgetMonth(persian: true, year: Int(m?.year ?? 1405), month: Int(m?.month ?? 1), mode: .days, on: today)
+        return WidgetMonth(persian: true, year: Int(m?.year ?? 1405), month: Int(m?.month ?? 1), mode: .days, day: nil, on: today)
     }
 
     /// The saved state, or today's Persian month when nothing was saved today.
@@ -58,11 +60,16 @@ public struct WidgetMonth: Codable, Equatable {
         if !p, let m = try? monthOf(calendar: .gregorian, iso: today) { persian = false; set(m) }
     }
 
-    /// Persian or Gregorian: shows the month that holds the first of the month shown now.
+    /// A tapped day, of this month or of the ones beside it: marked, with the month left as it is.
+    public mutating func select(_ iso: String) { day = iso == on ? nil : iso }
+
+    /// Persian or Gregorian: shows the month that holds the tapped day (or, when that is not in the
+    /// month shown now, the first of that month).
     public mutating func setCalendar(persian p: Bool) {
         guard p != persian, let m = value else { return }
+        let tapped = day.flatMap { d in (try? monthOf(calendar: m.calendar, iso: d)) == m ? d : nil }
         persian = p
-        set(try? monthOf(calendar: calendar, iso: m.firstDay))
+        set(try? monthOf(calendar: calendar, iso: tapped ?? m.firstDay))
     }
 
     public mutating func showMonths() { mode = .months }

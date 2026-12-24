@@ -6,6 +6,8 @@ import WidgetKit
 /// launch argument `-GahshomarWidgets YES` so the UI tests can screenshot them for the visual review.
 struct WidgetGallery: View {
     let today: String
+    /// Counts the changes of the stored widget state: WidgetKit redraws a widget after a tap, here this does.
+    @State private var changes = 0
 
     var body: some View {
         let e = DayEntry(date: Date(), iso: today)
@@ -19,7 +21,7 @@ struct WidgetGallery: View {
                     }
                 }
                 tile(364, 170) { HomeView(entry: e, family: .systemMedium) }.glance("widgetMedium")
-                tile(364, 382) { HomeView(entry: e, family: .systemLarge) }.glance("widgetLarge")
+                tile(364, 382) { HomeView(entry: e, family: .systemLarge).id(changes) }.glance("widgetLarge")
                 controls
                 lock(172, 76) { LockView(entry: e, family: .accessoryRectangular) }.glance("glanceRectangular")
             }
@@ -28,6 +30,9 @@ struct WidgetGallery: View {
         }
         .background(LinearGradient(colors: [.indigo.opacity(0.55), .pink.opacity(0.35)], startPoint: .top, endPoint: .bottom))
         .accessibilityIdentifier("widgetGallery")
+        .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: RunLoop.main)) { _ in
+            changes += 1
+        }
     }
 
     /// The Control Center control's icon, from the widgets' own assets: today, the longest month name

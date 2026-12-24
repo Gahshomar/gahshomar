@@ -334,6 +334,15 @@ final class GahshomarUITests: XCTestCase {
             XCTAssertTrue(app.windows.firstMatch.frame.contains(el("glanceRectangular").frame))
             settle()
             snap("widgets-\(lang.rawValue)-\(dark ? "dark" : "light")-lower")
+            // A tapped day of the 4 x 4 widget shows its Persian date (qa/decisions.yml glance-persian-only).
+            step("Tap a day in the 4 × 4 widget", "ضربه روی یک روز در ابزارک ۴ × ۴")
+            let date = lang == .fa ? "دوشنبه ۳۰ آذر ۱۴۰۵" : "Monday 30 Azar 1405"
+            let shown = el("widgetLarge").staticTexts[date]
+            XCTAssertFalse(shown.exists)
+            el("widgetDay-2026-12-21").tap()
+            XCTAssertTrue(shown.waitForExistence(timeout: 5), "the tapped day's date is not shown")
+            settle()
+            snap("widgets-\(lang.rawValue)-\(dark ? "dark" : "light")-day")
         }
     }
 

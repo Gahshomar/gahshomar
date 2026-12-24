@@ -153,7 +153,9 @@ struct MonthView: View {
                     .buttonStyle(.plain).foregroundStyle(Color.accentColor)
                 }
                 HStack(spacing: 8) {
-                    Text(f.weekday(entry.iso) + " " + f.long(entry.iso, .persian))
+                    // The tapped day, or today.
+                    let shown = state.day ?? entry.iso
+                    Text(f.weekday(shown) + " " + f.long(shown, .persian))
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     Spacer(minLength: 4)
                     HStack(spacing: 2) {
@@ -164,7 +166,7 @@ struct MonthView: View {
                     .background(Capsule().fill(Color.secondary.opacity(0.15)))
                 }
                 Group {
-                    if state.mode == .days { days(data, m) } else { months(data, m) }
+                    if state.mode == .days { days(data, m, tapped: state.day) } else { months(data, m) }
                 }
                 .frame(height: 160, alignment: .top)
                 Divider()
@@ -193,7 +195,7 @@ struct MonthView: View {
         .buttonStyle(.plain)
     }
 
-    private func days(_ data: GlanceData, _ m: Month) -> some View {
+    private func days(_ data: GlanceData, _ m: Month, tapped: String?) -> some View {
         let f = data.fmt
         let g = try? data.book.monthGrid(month: m, weekStart: data.weekStart, today: entry.iso, occasions: data.occasions)
         return Grid(horizontalSpacing: 0, verticalSpacing: 1) {
@@ -207,20 +209,33 @@ struct MonthView: View {
                 ForEach(0..<(g.days.count / 7), id: \.self) { r in
                     GridRow {
                         ForEach(g.days[(r * 7)..<(r * 7 + 7)], id: \.date) { d in
-                            ZStack(alignment: .bottom) {
-                                Text(f.num(Int(d.dayOfMonth)))
-                                    .font(.system(size: 13, weight: d.isToday ? .bold : .regular))
-                                    .foregroundStyle(d.isToday ? Color.white : (d.inMonth ? Color.primary : Color.secondary.opacity(0.5)))
-                                    .frame(width: 22, height: 22)
-                                    .background { if d.isToday { Circle().fill(Color.accentColor) } }
-                                    .frame(maxHeight: .infinity, alignment: .top)
-                                HStack(spacing: 2) {
-                                    if d.hasEvents && d.inMonth { Circle().fill(.orange).frame(width: 3, height: 3) }
-                                    if d.hasOccasions && d.inMonth { Circle().fill(.purple).frame(width: 3, height: 3) }
+                            // A tap shows the day's Persian date above; the whole cell takes it.
+                            Button(intent: WidgetDayIntent(d.date)) {
+                                ZStack(alignment: .bottom) {
+                                    Text(f.num(Int(d.dayOfMonth)))
+                                        .font(.system(size: 13, weight: d.isToday ? .bold : .regular))
+                                        .foregroundStyle(d.isToday ? Color.white : (d.inMonth ? Color.primary : Color.secondary.opacity(0.5)))
+                                        .frame(width: 22, height: 22)
+                                        .background {
+                                            if d.isToday {
+                                                Circle().fill(Color.accentColor)
+                                            } else if d.date == tapped {
+                                                Circle().fill(Color.accentColor.opacity(0.25))
+                                            }
+                                        }
+                                        .frame(maxHeight: .infinity, alignment: .top)
+                                    HStack(spacing: 2) {
+                                        if d.hasEvents && d.inMonth { Circle().fill(.orange).frame(width: 3, height: 3) }
+                                        if d.hasOccasions && d.inMonth { Circle().fill(.purple).frame(width: 3, height: 3) }
+                                    }
                                 }
+                                .frame(maxWidth: .infinity)
+                                .frame(height: g.days.count > 35 ? 21 : 25)
+                                .contentShape(Rectangle())
                             }
-                            .frame(maxWidth: .infinity)
-                            .frame(height: g.days.count > 35 ? 21 : 25)
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(f.weekday(d.date) + " " + f.long(d.date, .persian))
+                            .accessibilityIdentifier("widgetDay-" + d.date)
                         }
                     }
                 }

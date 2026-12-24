@@ -36,6 +36,15 @@ struct WidgetCalendarIntent: AppIntent {
     func perform() async throws -> some IntentResult { change { w, _ in w.setCalendar(persian: persian) }; return .result() }
 }
 
+struct WidgetDayIntent: AppIntent {
+    static let title: LocalizedStringResource = "Show a day"
+    static let isDiscoverable = false
+    @Parameter(title: "Day") var day: String
+    init() {}
+    init(_ day: String) { self.day = day }
+    func perform() async throws -> some IntentResult { change { w, _ in w.select(day) }; return .result() }
+}
+
 struct WidgetMonthsIntent: AppIntent {
     static let title: LocalizedStringResource = "Show the months"
     static let isDiscoverable = false
