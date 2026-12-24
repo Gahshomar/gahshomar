@@ -29,8 +29,6 @@ QQC2.Page {
         while (pinRows.count > pins.length) pinRows.remove(pinRows.count - 1)
     }
     onPinsChanged: syncRows()
-    // The row itself moves first, so it keeps its focus and a drag goes on; saving the new order
-    // then only refreshes the day counts.
     // The place where the row would sit closest to y (the middle of the row, in the list's content).
     function nearestPlace(from, y) {
         const own = list.itemAtIndex(from).height
@@ -44,6 +42,8 @@ QQC2.Page {
         }
         return best
     }
+    // The row itself moves first, so it keeps its focus and a drag goes on; saving the new order
+    // then only refreshes the day counts.
     function movePin(from, to) {
         if (from === to) return
         pinRows.move(from, to, 1)

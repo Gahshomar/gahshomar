@@ -8,7 +8,7 @@
 //  - plasmoid (spec "plasmoid:<out>:<kde/plasmoid folder>"): the Plasma applet's views
 //    (plasmoid/tests/Harness.qml) against the running D-Bus service: screenshots, checks of
 //    what each control does, and the same width checks.
-//  - restart-1 … restart-4: change everything, close or be killed, and check what a new run
+//  - restart-1 … restart-5: change everything, close or be killed, and check what a new run
 //    shows (tests/restart.sh starts, closes and kills the app).
 // Every check that fails prints "[drive] FAIL ..." and the app exits with status 1.
 import QtQuick
@@ -713,6 +713,15 @@ Item {
         press("pinBtn")
         then(() => expect(root.v.pins.some(p => p.iso === iso), "pin " + iso))
     }
+    // The third pinned row, dragged by its handle to the top with the real pointer by the shell.
+    function shellDrag() {
+        then(() => {
+            const row = n => find("pin-" + root.v.pins[n].iso), w = root.targets.pins.gripW / 2
+            const x = root.v.rtl ? row(2).width - w : w
+            const a = row(2).mapToGlobal(x, row(2).height / 2), b = row(0).mapToGlobal(x, 3)
+            log("drag " + [a.x, a.y, b.x, b.y].map(Math.round).join(" "))
+        }, 300)
+    }
     function restart(run) {
         resize(1240, 760)
         if (run === 1) {
@@ -721,12 +730,7 @@ Item {
             then(() => tour.end())
             for (const iso of ["2026-12-25", "2027-03-21", "2027-01-23", "2026-12-21"]) pinDay(iso)
             press("unpin-2027-01-23")
-            // the last row, dragged by its grip to the top with the real pointer by the shell
-            then(() => {
-                const row = n => find("pin-" + root.v.pins[n].iso), x = root.targets.pins.gripW / 2 // the handle, on the left in English
-                const a = row(2).mapToGlobal(x, row(2).height / 2), b = row(0).mapToGlobal(x, 3)
-                log("drag " + [a.x, a.y, b.x, b.y].map(Math.round).join(" "))
-            }, 300)
+            shellDrag()
             waitFor(() => root.v.pins[0].iso === "2026-12-21", "drag the last pinned row to the top")
             addEvent("Sara’s birthday", "1371", "Cake")
             addEvent("Book club", "", "")
@@ -769,9 +773,21 @@ Item {
             then(() => expect(root.v.pins.length === 0, "an emptied table stays empty"))
             grab("restart-3-after-kill")
             then(() => { root.act("select", "2026-12-25"); find("pinBtn").click(); log("kept " + kept()); log("kill"); return "hold" })
-        } else {
+        } else if (run === 4) {
+            // after a kill: the pinned day is there; pin two more, drag the last to the top, be killed
             then(() => log("found " + kept()), 600)
             grab("restart-4-after-kill")
+            pinDay("2027-01-23")
+            pinDay("2027-03-21")
+            then(() => expect(root.v.pins.map(p => p.iso).join() === "2026-12-25,2027-01-23,2027-03-21", "three pinned dates before dragging"), 300)
+            shellDrag()
+            waitFor(() => root.v.pins[0].iso === "2027-03-21", "drag the last pinned row to the top, then be killed")
+            grab("restart-4-dragged")
+            then(() => { log("kept " + kept()); log("kill"); return "hold" })
+        } else {
+            then(() => log("found " + kept()), 600)
+            then(() => expect(root.v.pins.map(p => p.iso).join() === "2027-03-21,2026-12-25,2027-01-23", "the dragged order is there after the kill"))
+            grab("restart-5-after-drag-and-kill")
         }
     }
 

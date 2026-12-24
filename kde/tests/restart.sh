@@ -2,7 +2,7 @@
 # Pinned dates, events, settings, the calendar and the pane widths survive closing and killing
 # the app (rules pinned-dates-kept, events-and-settings-kept):
 #   scripts/ui-env.sh light normal tests/restart.sh <gahshomar-kde> <out dir>
-# The app's test driver (Driver.qml, restart-1 to restart-4) changes everything with the app's
+# The app's test driver (Driver.qml, restart-1 to restart-5) changes everything with the app's
 # own controls and prints what it holds; the next run must print the same.
 set -euo pipefail
 app=$1 out=$2
@@ -42,5 +42,6 @@ run() { # number, how it ends: close | kill | end
 run 1 close
 run 2 kill
 run 3 kill
-run 4 end
+run 4 kill
+run 5 end
 exit $status
