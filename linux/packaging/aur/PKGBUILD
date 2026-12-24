@@ -10,7 +10,7 @@ license=('MIT' 'LicenseRef-Gahshomar-icon') # the icon: data/icons/LICENSE, inst
 depends=('gtk4' 'libadwaita' 'fontconfig' 'dbus'
          'qt6-base' 'qt6-declarative' 'qt6-svg' 'kirigami' 'kirigami-addons' 'qqc2-desktop-style')
 makedepends=('cargo' 'clang' 'git')
-optdepends=('gnome-shell: the top-bar extension'
+optdepends=('gnome-shell: the top-bar extension and the Activities search'
             'plasma-workspace: the Plasma widget and KRunner search')
 source=("$pkgname-$pkgver.tar.gz::https://github.com/Gahshomar/gahshomar/archive/refs/tags/linux-v$pkgver.tar.gz")
 sha256sums=('SKIP')

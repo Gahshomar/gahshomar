@@ -6,6 +6,8 @@
 //! in the Mac or Windows app. The service and the tray icon are Linux only.
 
 #[cfg(target_os = "linux")]
+mod search_provider;
+#[cfg(target_os = "linux")]
 mod service;
 #[cfg(target_os = "linux")]
 mod tray;
@@ -21,6 +23,7 @@ use clap::{Parser, Subcommand, ValueEnum};
 use gahshomar_core::ics::{export_ics, IcsOptions, DEFAULT_EXPORT_YEARS};
 use gahshomar_core::{CalendarKind, Day, Lang, Month};
 use gahshomar_linux::panel::{coming_lines, month_text, render, PanelFormat, PanelStyle};
+use gahshomar_linux::search::parse_date;
 use gahshomar_linux::view::{today_view, Ctx};
 use gahshomar_linux::{clock, Store};
 
@@ -305,7 +308,7 @@ fn run(cmd: Cmd, ctx: &Ctx, lang: Option<Lang>, book: &gahshomar_core::EventBook
             0
         }
         Cmd::Convert { date, from } => match parse_date(&date, from.map(cal_of)) {
-            Some(d) => {
+            Some((d, _)) => {
                 println!("{}  {}", ctx.weekday(d), ctx.long(d, CalendarKind::Persian));
                 println!("{}  {}", ctx.weekday(d), ctx.long(d, CalendarKind::Gregorian));
                 0
@@ -408,16 +411,6 @@ fn console_colours() -> bool {
     true
 }
 
-/// YYYY-MM-DD in Persian or Gregorian digits; years before 1700 are Persian unless `from` says.
-fn parse_date(s: &str, from: Option<CalendarKind>) -> Option<Day> {
-    let s = gahshomar_core::format::normalize_digits(s.trim());
-    let parts: Vec<&str> = s.split(['-', '/', '.']).collect();
-    let [y, m, d] = parts[..] else { return None };
-    let (y, m, d) = (y.parse::<i32>().ok()?, m.parse::<u8>().ok()?, d.parse::<u8>().ok()?);
-    let cal = from.unwrap_or(if y < 1700 { CalendarKind::Persian } else { CalendarKind::Gregorian });
-    Day::from_ymd(cal, y, m, d).ok()
-}
-
 #[cfg(target_os = "linux")]
 /// Which app `open` starts: the Plasma (Qt) app on KDE, the GTK app elsewhere.
 /// `GAHSHOMAR_UI=qt` or `gtk` decides instead.
@@ -483,7 +476,7 @@ fn open(date: Option<&str>, flags: &[&str]) -> i32 {
     let mut args = Vec::new();
     if let Some(d) = date {
         match parse_date(d, None) {
-            Some(d) => args.push(format!("--select={}", d.to_iso())),
+            Some((d, _)) => args.push(format!("--select={}", d.to_iso())),
             None => {
                 eprintln!("gahshomar: not a date: {d} (use YYYY-MM-DD)");
                 return 2;
@@ -531,18 +524,4 @@ fn activate(aumid: &str, args: &str) -> windows::core::Result<()> {
 fn open(_date: Option<&str>, _flags: &[&str]) -> i32 {
     eprintln!("gahshomar: no app to open on this system");
     1
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn parses_dates() {
-        assert_eq!(parse_date("1405-09-27", None).unwrap().to_iso(), "2026-12-18");
-        assert_eq!(parse_date("۱۴۰۵/۰۹/۲۷", None).unwrap().to_iso(), "2026-12-18");
-        assert_eq!(parse_date("2026-12-18", None).unwrap().to_iso(), "2026-12-18");
-        assert!(parse_date("1405-13-01", None).is_none());
-        assert!(parse_date("nope", None).is_none());
-    }
 }

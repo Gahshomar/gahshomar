@@ -201,10 +201,20 @@ rules:
       one number; Garmin and the GNOME extension, which cannot call the core, keep their own 60.
     exceptions: >-
       "The next one, however far" lookups search up to a year on purpose: assistant lookups
-      (Android next() and byId()), KRunner and Spotlight search.
+      (Android next() and byId()), KRunner, GNOME's Activities
+      and Spotlight search.
     applies: [all]
     auto: coming_up_60_days
     review: Does any Coming up list show an event more than 60 days away?
+
+  - id: every-drawn-surface
+    since: 2026-12-24
+    rule: >-
+      Nothing drawn on the mockups canvas waits for a "wave B": every surface there gets built,
+      one after another. On Linux: GNOME's Activities search, panel applets for Xfce, Cinnamon,
+      MATE, Budgie, LXQt and COSMIC, and results in Omarchy's Walker launcher.
+    applies: [all]
+    review: Does any text or note say that a drawn surface is left out or comes in a later wave?
 
   # ---- Layout and ergonomics -------------------------------------------------------------
   - id: quick-controls

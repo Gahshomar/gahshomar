@@ -26,6 +26,12 @@ and the D-Bus service are Linux only.
 `gahshomar open` starts the app on Windows on the given day; on macOS it opens
 the app on today (the Mac app takes no day from outside yet).
 
+## GNOME's Activities search
+
+Typing in Activities finds your events and the occasions by name ("yalda" or «یلدا»), today,
+and a date in either calendar (`1405/9/30`, `2026-12-21`), shown in the other one. A result
+opens the app on its day. The package installs it; turn it off in GNOME's Settings, Search.
+
 ## Tray icon (KDE, Xfce, LXQt, Cinnamon, MATE, Budgie, Waybar, GNOME with AppIndicator)
 
 ```sh

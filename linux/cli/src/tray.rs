@@ -182,7 +182,7 @@ impl ksni::Tray for Tray {
 }
 
 /// Opens the app through `gahshomar open`, on a day if given.
-fn open(iso: Option<&str>) {
+pub fn open(iso: Option<&str>) {
     let Ok(me) = std::env::current_exe() else { return };
     let mut c = std::process::Command::new(me);
     c.arg("open");
@@ -235,7 +235,7 @@ fn stamps(store: &Store) -> Vec<Option<SystemTime>> {
 }
 
 /// The desktop's bold sans-serif font, with Persian digits for Persian.
-fn system_font(lang: Lang) -> Option<FontVec> {
+pub fn system_font(lang: Lang) -> Option<FontVec> {
     let pattern = match lang {
         Lang::Fa => "sans-serif:weight=bold:lang=fa",
         _ => "sans-serif:weight=bold",

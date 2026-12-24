@@ -25,6 +25,17 @@ call ComingUp 30 en | json | check 'd[0]["title"] == "Sara'"'"'s birthday" and d
 if call MonthGrid persian 1405 13 en 2>/dev/null; then echo "month 13 should fail"; exit 1; fi
 echo ok: bad month refused
 
+# GNOME's Activities search, as the shell asks it.
+search() { gdbus call --session -d org.gahshomar.Gahshomar.Service -o /org/gahshomar/Gahshomar/SearchProvider -m "org.gnome.Shell.SearchProvider2.$1" "${@:2}"; }
+expect() { [[ "$2" == *"$3"* ]] || { echo "FAIL: $1: $2"; exit 1; }; echo "ok: $1"; }
+R=$(search GetInitialResultSet "['yalda']")
+expect "search finds an occasion" "$R" "(['occasion/2026-12-21/yalda'],)"
+expect "a narrower search" "$(search GetSubsearchResultSet "['occasion/2026-12-21/yalda']" "['yalda', 'night']")" "(['occasion/2026-12-21/yalda'],)"
+expect "search finds an event" "$(search GetInitialResultSet "['sara']")" "(['event/2026-12-19/sara'],)"
+M=$(search GetResultMetas "['event/2026-12-19/sara', 'gone']")
+expect "its text" "$M" "Sat 28 Azar 1405 · Tomorrow"
+expect "its icon" "$M" "'icon-data': <(48, 48, 192, true, 8, 4,"
+
 # Signals: changing the settings file emits EventsChanged and Lang changes.
 timeout 8 gdbus monitor --session -d org.gahshomar.Gahshomar.Service > "$GAHSHOMAR_HOME/mon.txt" & MON=$!
 sleep 1
