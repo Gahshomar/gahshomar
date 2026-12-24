@@ -525,10 +525,13 @@ async fn sweep(ui: &Rc<Ui>, run: &Run) {
     long_names(ui, run).await;
 }
 
-/// Two long event names on one pinned day: they wrap at every size.
+/// Two long event names on one pinned day, one of them in two languages: they wrap at
+/// every size.
 async fn long_names(ui: &Rc<Ui>, run: &Run) {
-    const NAMES: [&str; 2] =
-        ["Grandmother and Grandfather's wedding anniversary", "سالگرد ازدواج پدربزرگ و مادربزرگ مهربان"];
+    const NAMES: [&str; 2] = [
+        "Grandmother and Grandfather's wedding anniversary",
+        "سالگرد ازدواج پدربزرگ و مادربزرگ (their golden wedding)",
+    ];
     let day = {
         let st = ui.st.borrow();
         let Some(mut e) = st.book.events().iter().find(|e| e.id == "sara").cloned() else {
