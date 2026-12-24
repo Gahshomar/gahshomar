@@ -1,5 +1,5 @@
+import AppKit
 import GahshomarKit
-import Vision
 import XCTest
 
 /// The Mac app: behaviour in Persian and English, the screenshots for the visual review (written to
@@ -86,26 +86,43 @@ final class MacUITests: XCTestCase {
         return [e.label, e.value as? String ?? "", e.title].first { !$0.isEmpty } ?? ""
     }
 
-    /// Reads the toolbar in the picture: on macOS 27 the year was there for the tests but not drawn.
-    func checkToolbarText() {
-        let shot = window.screenshot().image
-        guard let all = shot.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return XCTFail("no picture") }
-        let points = 52 * CGFloat(all.width) / window.frame.width
-        guard let bar = all.cropping(to: CGRect(x: 0, y: 0, width: CGFloat(all.width), height: points)),
-              // Three times as large, which reads better.
-              let c = CGContext(data: nil, width: bar.width * 3, height: bar.height * 3, bitsPerComponent: 8, bytesPerRow: 0,
-                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        else { return XCTFail("no picture of the toolbar") }
-        c.interpolationQuality = .high
-        c.draw(bar, in: CGRect(x: 0, y: 0, width: c.width, height: c.height))
-        let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
-        request.usesLanguageCorrection = false
-        try? VNImageRequestHandler(cgImage: c.makeImage()!).perform([request])
-        let read = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")
-        for word in ["Persian", "Gregorian", "December", "2026", "Today"] {
-            XCTAssertTrue(read.contains(word), "the toolbar does not show \(word), only: \(read)")
+    /// The toolbar's controls draw their text: on macOS 27 the year was there for the tests, but the
+    /// picture had only its arrows. Counts the points across each control that have something drawn on
+    /// them: an arrow alone is 8 points wide, every text here at least 22.
+    func checkToolbarText(_ t: Strings) {
+        let frame = window.frame
+        guard let all = window.screenshot().image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return XCTFail("no picture") }
+        let scale = CGFloat(all.width) / frame.width
+        let controls = [t.persian: app.radioButtons[t.persian].firstMatch, t.gregorian: app.radioButtons[t.gregorian].firstMatch,
+                        "month": el("monthButton"), "year": el("yearButton"), "Today": el("today")]
+        for (name, control) in controls {
+            // The middle of the control, without its outline.
+            let r = control.frame.offsetBy(dx: -frame.minX, dy: -frame.minY)
+            let middle = r.insetBy(dx: 0, dy: r.height / 5)
+            let drawn = drawnWidth(all, CGRect(x: middle.minX * scale, y: middle.minY * scale,
+                                               width: middle.width * scale, height: middle.height * scale).integral) / scale
+            XCTAssertGreaterThan(drawn, 14, "the toolbar shows no text on \(name)")
         }
+    }
+
+    /// How many columns of pixels in `rect` have one that stands out from the background, the most
+    /// common grey.
+    func drawnWidth(_ image: CGImage, _ rect: CGRect) -> CGFloat {
+        guard let part = image.cropping(to: rect) else { return 0 }
+        let w = part.width, h = part.height
+        var grey = [UInt8](repeating: 0, count: w * h)
+        let drew = grey.withUnsafeMutableBytes { bytes -> Bool in
+            guard let c = CGContext(data: bytes.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w,
+                                    space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
+            else { return false }
+            c.draw(part, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return true
+        }
+        guard drew else { return 0 }
+        var counts = [Int](repeating: 0, count: 256)
+        for g in grey { counts[Int(g)] += 1 }
+        let background = counts.firstIndex(of: counts.max()!)!
+        return CGFloat((0..<w).filter { x in (0..<h).contains { y in abs(Int(grey[y * w + x]) - background) > 40 } }.count)
     }
 
     func pressEscape() { app.typeKey(.escape, modifierFlags: []) }
@@ -122,7 +139,7 @@ final class MacUITests: XCTestCase {
             click("day-2026-12-21")
             settle()
             snap("main-\(tag)")
-            if lang == .en { checkToolbarText() }
+            checkToolbarText(lang.strings)
             app.terminate()
             launch(lang, dark: dark, size: "1560x680")
             click("day-2026-12-21")
@@ -203,6 +220,43 @@ final class MacUITests: XCTestCase {
             pressEscape()
             XCTAssertTrue(first.waitForNonExistence(timeout: 5), "Escape did not end the tour")
             XCTAssertFalse(el("tour-\(steps[1].rawValue)").waitForExistence(timeout: 2), "Escape went on to the next step")
+        }
+    }
+
+    /// The steps of the how-to video, in the order a person does them: the video is made from these
+    /// pictures, because macOS dims its screen while a test runs.
+    func testHowTo() {
+        for lang in [AppLang.en, .fa] {
+            let t = launch(lang)
+            func step(_ name: String) {
+                settle()
+                snap("howto-\(name)-\(lang.rawValue)")
+            }
+            let today = text("selectedDay")
+            step("today")
+            app.radioButtons[lang == .fa ? t.gregorian : t.persian].firstMatch.click()
+            XCTAssertNotEqual(text("selectedDay"), today, "the other calendar did not open")
+            step("switched")
+            app.radioButtons[lang == .fa ? t.persian : t.gregorian].firstMatch.click()
+            XCTAssertEqual(text("selectedDay"), today)
+
+            click("day-2026-12-21")
+            click("pinButton")
+            XCTAssertTrue(el("pin-2026-12-21").waitForExistence(timeout: 3))
+            step("pinned")
+
+            click("day-2026-12-20") // in this month in both calendars
+            click("newEventSide")
+            XCTAssertTrue(el("eventTitle").waitForExistence(timeout: 3))
+            let title = lang == .fa ? "تولد آرش" : "Arash’s birthday"
+            el("eventTitle").typeText(title)
+            step("editor")
+            click("save")
+            XCTAssertTrue(el("eventTitle").waitForNonExistence(timeout: 3))
+            let row = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 3), "the new event is not in the day's list")
+            step("saved")
+            app.terminate()
         }
     }
 
