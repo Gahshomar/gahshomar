@@ -17,8 +17,8 @@ static const auto kBus = QStringLiteral("org.gahshomar.Gahshomar.Kde");
 static const auto kPath = QStringLiteral("/org/gahshomar/Gahshomar/Kde");
 static const auto kIface = QStringLiteral("org.gahshomar.Gahshomar.Kde1");
 
-// One window: a second `gahshomar-kde [YYYY-MM-DD | --new | --settings]` hands its argument to the
-// running app over D-Bus (method Activate) and exits; the window comes forward.
+// One window: a second `gahshomar-kde [YYYY-MM-DD | --new[=YYYY-MM-DD] | --settings]` hands its
+// argument to the running app over D-Bus (method Activate) and exits; the window comes forward.
 class Activator : public QDBusVirtualObject
 {
 public:
@@ -58,7 +58,6 @@ extern "C" int gahshomar_kde_start(int argc, char **argv, const char *rtl, const
     QApplication app(argc, argv);
     QApplication::setApplicationName(QStringLiteral("gahshomar"));
     QApplication::setOrganizationDomain(QStringLiteral("gahshomar.org"));
-    QApplication::setApplicationDisplayName(QStringLiteral("Gahshomar"));
     QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral("org.gahshomar.Gahshomar"), QIcon::fromTheme(QStringLiteral("view-calendar"))));
     if (QQuickStyle::name().isEmpty()) {
         QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));

@@ -31,11 +31,14 @@ PlasmaExtras.Representation {
     // On the desktop the view is usually narrow and stacked: the month and a few coming days
     // must both show. (Not from `wide`: a minimum that follows the width would loop.)
     property bool onDesktop: false
-    readonly property real minHeight: Kirigami.Units.gridUnit * (onDesktop ? 29 : 22)
+    // Larger text needs more room: the grid unit does not follow the font size.
+    FontMetrics { id: textFont; font: Kirigami.Theme.defaultFont }
+    readonly property real textScale: Math.max(1, textFont.height / Kirigami.Units.gridUnit)
+    readonly property real minHeight: Kirigami.Units.gridUnit * ((onDesktop ? 31 : 26) + 14 * (textScale - 1))
     Layout.minimumWidth: minWidth
     Layout.minimumHeight: minHeight
     Layout.preferredWidth: Kirigami.Units.gridUnit * 34
-    Layout.preferredHeight: Kirigami.Units.gridUnit * 23
+    Layout.preferredHeight: minHeight
     collapseMarginsHint: true
 
     LayoutMirroring.enabled: rtl
@@ -135,7 +138,8 @@ PlasmaExtras.Representation {
                 objectName: "newBtn"
                 icon.name: "list-add"
                 text: view.t("newEv")
-                onClicked: view.applet.openApp("--new")
+                readonly property var shown: view.day || view.applet.today // the heading's day
+                onClicked: view.applet.openApp("--new" + (shown ? "=" + shown.iso : ""))
             }
             PC3.Button {
                 objectName: "openBtn"
@@ -223,6 +227,14 @@ PlasmaExtras.Representation {
                         y: monthBtn.height
                         x: view.rtl ? monthBtn.width - width : 0
                         padding: Kirigami.Units.smallSpacing
+                        margins: Kirigami.Units.smallSpacing
+                        // Twelve equal buttons, as wide as the longest name needs.
+                        FontMetrics { id: monthFont; font: Kirigami.Theme.defaultFont }
+                        readonly property real cellW: {
+                            let x = 0
+                            for (const n of view.grid ? view.grid.months : []) x = Math.max(x, monthFont.advanceWidth(n))
+                            return Math.max(Kirigami.Units.gridUnit * 5, Math.ceil(x) + Kirigami.Units.smallSpacing * 2 + 4)
+                        }
                         GridLayout {
                             columns: 3
                             LayoutMirroring.enabled: view.rtl
@@ -235,7 +247,9 @@ PlasmaExtras.Representation {
                                     required property string modelData
                                     required property int index
                                     objectName: "month-" + (index + 1)
-                                    Layout.preferredWidth: Kirigami.Units.gridUnit * 5
+                                    Layout.preferredWidth: monthPopup.cellW
+                                    leftPadding: Kirigami.Units.smallSpacing
+                                    rightPadding: Kirigami.Units.smallSpacing
                                     text: modelData
                                     checkable: true
                                     checked: view.month === index + 1
@@ -247,6 +261,9 @@ PlasmaExtras.Representation {
                 }
                 PC3.ComboBox {
                     objectName: "yearBox"
+                    // a fixed size: sizing to the 121 years' text loops in the Plasma style
+                    implicitWidth: Kirigami.Units.gridUnit * 5
+                    implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset, Kirigami.Units.gridUnit * 1.6)
                     Layout.preferredWidth: Kirigami.Units.gridUnit * 5
                     Accessible.name: view.t("year")
                     // The years around the shown one; the shown year is the middle entry.
@@ -370,37 +387,53 @@ PlasmaExtras.Representation {
                 Layout.minimumHeight: Kirigami.Units.gridUnit * 4
                 clip: true
                 interactive: contentHeight > height
+                PC3.ScrollBar.vertical: PC3.ScrollBar {}
                 model: view.coming
-                delegate: PC3.ItemDelegate {
-                    id: row
+                // The rows leave room for the scroll bar, which is on the left in Persian.
+                delegate: Item {
+                    id: slot
                     required property var modelData
+                    readonly property real bar: list.PC3.ScrollBar.vertical.visible ? list.PC3.ScrollBar.vertical.width : 0
                     width: ListView.view.width
-                    onClicked: view.applet.openApp(modelData.iso)
-                    contentItem: RowLayout {
-                        spacing: Kirigami.Units.smallSpacing
-                        Rectangle {
-                            Layout.alignment: Qt.AlignTop
-                            Layout.topMargin: Kirigami.Units.smallSpacing
-                            width: 3
-                            Layout.preferredHeight: titleCol.height - Kirigami.Units.smallSpacing
-                            radius: 1
-                            color: row.modelData.color
-                        }
-                        ColumnLayout {
-                            id: titleCol
-                            Layout.fillWidth: true
-                            spacing: 0
-                            PC3.Label {
-                                Layout.fillWidth: true
-                                text: row.modelData.title
-                                elide: Text.ElideRight
+                    implicitHeight: row.implicitHeight
+                    // Only whole rows: one that does not fit yet appears once scrolled into view.
+                    opacity: y - list.contentY > -2 && y + height - list.contentY < list.height + 2 ? 1 : 0
+                    enabled: opacity > 0
+                    PC3.ItemDelegate {
+                        id: row
+                        readonly property var modelData: slot.modelData
+                        anchors.fill: parent
+                        anchors.rightMargin: slot.bar // mirrored to the left in Persian
+                        onClicked: view.applet.openApp(modelData.iso)
+                        contentItem: RowLayout {
+                            spacing: Kirigami.Units.smallSpacing
+                            Rectangle {
+                                Layout.alignment: Qt.AlignTop
+                                Layout.topMargin: Kirigami.Units.smallSpacing
+                                width: 3
+                                Layout.preferredHeight: titleCol.height - Kirigami.Units.smallSpacing
+                                radius: 1
+                                color: row.modelData.color
                             }
-                            PC3.Label {
+                            ColumnLayout {
+                                id: titleCol
                                 Layout.fillWidth: true
-                                text: row.modelData.date + (view.applet.lang === "fa" ? "، " : " · ") + row.modelData.inText
-                                elide: Text.ElideRight
-                                opacity: 0.7
-                                font: Kirigami.Theme.smallFont
+                                spacing: 0
+                                // names and dates wrap rather than being cut short
+                                PC3.Label {
+                                    objectName: "upTitle"
+                                    Layout.fillWidth: true
+                                    text: row.modelData.title
+                                    wrapMode: Text.Wrap
+                                }
+                                PC3.Label {
+                                    objectName: "upSub"
+                                    Layout.fillWidth: true
+                                    text: row.modelData.date + (view.applet.lang === "fa" ? "، " : " · ") + row.modelData.inText
+                                    wrapMode: Text.Wrap
+                                    opacity: 0.7
+                                    font: Kirigami.Theme.smallFont
+                                }
                             }
                         }
                     }

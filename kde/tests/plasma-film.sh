@@ -25,38 +25,61 @@ mkdir -p "$XDG_DATA_HOME/krunner/dbusplugins" "$XDG_DATA_HOME/dbus-1/services"
 cp "$here/data/org.gahshomar.Gahshomar.KRunner.desktop" "$XDG_DATA_HOME/krunner/dbusplugins/"
 sed "s#@BINDIR@#$(dirname "$app")#" "$here/data/org.gahshomar.Gahshomar.KRunner.service.in" > "$XDG_DATA_HOME/dbus-1/services/org.gahshomar.Gahshomar.KRunner.service"
 log() { while IFS= read -r line; do printf '%s %s\n' "$(date +%s.%N)" "$line"; done >> "$out/log.txt"; }
-sleep 1
+# KRunner waits in the background, as on Plasma, so the film shows it only once it has a query.
+krunner --daemon > "$out/krunner.log" 2>&1 & krunner_pid=$!; pids+=("$krunner_pid")
+sleep 3
 film_start "$out"
 pids+=("$film_rec")
 
 # 1. The applet, filmed by the app's test driver (its own captions).
-GAHSHOMAR_DRIVE="plasmoidflows$(t '' -en):$out/applet:$here/plasmoid" QT_FORCE_STDERR_LOGGING=1 timeout 300 "$app" 2> >(log)
-sleep 1
-sed -i 's/\[drive\] done,/[drive] applet finished,/' "$out/log.txt"
+GAHSHOMAR_DRIVE="plasmoidhandover$(t '' -en):$out/applet:$here/plasmoid" QT_FORCE_STDERR_LOGGING=1 timeout 300 "$app" 2> >(log) & applet=$!
 
-# 2. KRunner: a query, then opening the app from the result.
-krunner > "$out/krunner.log" 2>&1 & pids+=($!)
-sleep 4
+# 2. KRunner, called up over the applet as it finishes: a query, then opening the app from the result.
+until grep -q '\[drive\] handover' "$out/log.txt"; do kill -0 "$applet" 2>/dev/null || break; sleep 0.1; done
 q=$(t 'یلدا' 'yalda')
-film_step "$out" "$(t 'کِی‌رانر: جستجوی «یلدا»' 'KRunner: search for “yalda”')"
 qdbus6 org.kde.krunner /App org.kde.krunner.App.query "$q"
-sleep 4
+# captioned once its window is on screen
+timeout 20 xdotool search --sync --onlyvisible --class krunner >/dev/null || true
+film_step "$out" "$(t 'کِی‌رانر: جستجوی «یلدا»' 'KRunner: search for “yalda”')"
+wait "$applet" || true
+sed -i 's/\[drive\] done,/[drive] applet finished,/' "$out/log.txt"
+sleep 3
 import -window root -crop 1000x400+0+0 "$out/krunner-$lang.png"
 film_step "$out" "$(t 'انتخاب نتیجه، گاه‌شمار را روی همان روز باز می‌کند' 'Choosing the result opens Gahshomar on that day')"
 id=$(gdbus call --session -d org.gahshomar.Gahshomar.KRunner -o /runner -m org.kde.krunner1.Match "$q" | grep -o "'[0-9-]*'" | head -1 | tr -d "'")
-kill "${pids[-1]}" 2>/dev/null || true
 gdbus call --session -d org.gahshomar.Gahshomar.KRunner -o /runner -m org.kde.krunner1.Run "$id" "" >/dev/null
-sleep 6
+# KRunner stays on screen until the app's window is up, as it does on Plasma.
+timeout 20 xdotool search --sync --onlyvisible --class "^gahshomar$" >/dev/null || true
+sleep 2
+kill "$krunner_pid" 2>/dev/null || true
+sleep 3
 import -window root -crop 1600x900+0+0 "$out/krunner-opened-$lang.png"
-stop_session_app; sleep 1
 
-# 3. `gahshomar open` on Plasma starts the Qt app.
-film_step "$out" "$(t 'دستور باز کردن گاه‌شمار در پلاسما، برنامه‌ی کیوت را باز می‌کند' '`gahshomar open` on Plasma starts the Qt app')"
+# 3. `gahshomar open` on Plasma starts the Qt app, typed in Konsole so the film shows the command.
 line="XDG_CURRENT_DESKTOP=KDE gahshomar open 2026-12-25"
-XDG_CURRENT_DESKTOP=KDE "$GAHSHOMAR_CLI" open 2026-12-25 > "$out/gahshomar-open.out" 2>&1
-sleep 5
-{ echo "\$ $line"; cat "$out/gahshomar-open.out"; echo "# running: $(tr '\0' ' ' < "/proc/$(session_app_pid)/cmdline" | sed "s#$(dirname "$app")/##")"; } > "$out/gahshomar-open-$lang.txt"
+cat > "$out/open.sh" <<SH
+#!/bin/bash
+export LANG=C.UTF-8 LC_ALL=C.UTF-8
+printf '\$ %s' "$line"
+while [ ! -e "$out/go" ]; do sleep 0.1; done
+echo
+XDG_CURRENT_DESKTOP=KDE QT_LOGGING_RULES="*.debug=false;qt.qml.binding.removal.info=false" "$GAHSHOMAR_CLI" open 2026-12-25 2>&1 | grep -v "^QQmlExpression\|^    QQuick" | tee "$out/gahshomar-open.out"
+sleep 60
+SH
+chmod +x "$out/open.sh"
+film_step "$out" "$(t 'دستور باز کردن گاه‌شمار در پلاسما، برنامه‌ی کیوت را باز می‌کند' '`gahshomar open` on Plasma starts the Qt app')"
+konsole --nofork --hide-menubar --hide-tabbar -qwindowgeometry 900x260+40+600 -e "$out/open.sh" >/dev/null 2>&1 & pids+=($!)
+timeout 20 xdotool search --sync --onlyvisible --class konsole >/dev/null || true
+sleep 1
+# the app from KRunner closes behind Konsole, so this run has to start a new one
+stop_session_app
+sleep 1
+touch "$out/go"
+timeout 20 xdotool search --sync --onlyvisible --class "^gahshomar$" >/dev/null || true
+sleep 4
+{ echo "\$ $line"; cat "$out/gahshomar-open.out" 2>/dev/null; echo "# running: $(tr '\0' ' ' < "/proc/$(session_app_pid)/cmdline" | sed "s#$(dirname "$app")/##")"; } > "$out/gahshomar-open-$lang.txt"
 import -window root -crop 1600x900+0+0 "$out/gahshomar-open-$lang.png"
 printf '%s [drive] done\n' "$(date +%s.%N)" >> "$out/log.txt"
 film_finish "$out" "$video"
+if grep -E 'Binding loop detected|TypeError|ReferenceError' "$out/log.txt" | grep -v '/usr/lib/qt6/qml/'; then echo "FAIL: QML warnings above"; exit 1; fi
 grep -q "gahshomar-kde 2026-12-25" "$out/gahshomar-open-$lang.txt" || { echo "FAIL: gahshomar open did not start gahshomar-kde"; exit 1; }
