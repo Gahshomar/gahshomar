@@ -15,6 +15,7 @@ struct SettingsView: View {
             Form {
                 Section {
                     Picker(t.language, selection: Binding(get: { model.prefs.lang }, set: { l in
+                        GahshomarApp.turnBars(l)
                         model.setLanguage(l)
                         // System parts of the app (share sheet, file picker) follow from the next launch.
                         UserDefaults.standard.set([l.rawValue], forKey: "AppleLanguages")
@@ -86,6 +87,7 @@ struct SettingsView: View {
                 Button(t.done) { message = nil }
             }
         }
+        .id(model.prefs.lang) // a bar keeps the direction it was made with (GahshomarApp.turnBars)
     }
 
     static func backupFile(_ json: String) -> URL? {

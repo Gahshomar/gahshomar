@@ -292,6 +292,22 @@ final class GahshomarUITests: XCTestCase {
             items[[6, 0, 1].firstIndex(of: lang.weekStart) ?? 0].tap()
             sleep(1)
             tap("done")
+            if lang == .fa {
+                // For the how-to video: the other calendar and back, and one event saved.
+                sleep(1)
+                for other in [t.gregorian, t.persian] {
+                    step(other, other)
+                    app.buttons[other].firstMatch.tap()
+                    sleep(1)
+                }
+                tap("newEvent")
+                XCTAssertTrue(el("eventTitle").waitForExistence(timeout: 3))
+                step("Give the event a title", "نوشتن عنوان رویداد")
+                el("eventTitle").tap()
+                el("eventTitle").typeText("تولد مینا")
+                tap("save")
+                XCTAssertTrue(reveal(app.buttons.matching(NSPredicate(format: "label CONTAINS 'تولد مینا'")).firstMatch))
+            }
         }
         for (lang, dark) in [(AppLang.fa, true), (.en, false)] {
             launch(lang, dark: dark)
@@ -652,6 +668,13 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertTrue(el("monthButton").label.contains("قوس"), el("monthButton").label)
         step("The whole app is now Persian, right to left", "همه برنامه اکنون فارسی و راست به چپ است")
         snap("settings-effect-persian")
+        // The sheet's bar has turned too: its button is on the left.
+        tap("settings")
+        XCTAssertTrue(el("done").waitForExistence(timeout: 3))
+        settle()
+        snap("settings-turned-persian")
+        tap("done")
+        sleep(1)
         change("language", to: "English")
         XCTAssertTrue(el("today").label.contains("Today"))
         change("monthNames", to: "Farvardin…")

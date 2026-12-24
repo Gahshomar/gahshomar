@@ -32,7 +32,14 @@ struct GahshomarApp: App {
             QuickAction.pending = QuickAction(rawValue: "org.gahshomar." + qa) // UI tests
         }
         width = args.width
+        Self.turnBars(m.prefs.lang)
         PhoneWatchSync.shared.start()
+    }
+
+    /// Navigation bars made from now on run in this language's direction. On their own they follow the
+    /// language the app was started in, not the one chosen since.
+    static func turnBars(_ lang: AppLang) {
+        UINavigationBar.appearance().semanticContentAttribute = lang.isRTL ? .forceRightToLeft : .forceLeftToRight
     }
 
     var body: some Scene {
