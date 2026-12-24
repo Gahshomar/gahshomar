@@ -220,7 +220,7 @@ for device in "$@"; do
       step "Glance list: Gahshomar icon and today's Persian date" "فهرست نگاه سریع: نماد گاه‌شمار و تاریخ شمسی امروز"
       sleep 2
       # The glance list opens with ours at the top. Down brings it to the middle; without
-      # that button it stays there, whole, since a swipe pushes it off the screen.
+      # that button it stays there, since a swipe pushes it off the screen.
       if has_updown; then press down; fi
       sleep 1  # let the list finish scrolling (instinctcrossoveramoled was caught mid-scroll)
       shot "$device-$lang-0-glance"
