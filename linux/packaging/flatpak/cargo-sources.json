@@ -119,19 +119,6 @@
   {
     "type": "archive",
     "archive-type": "tar-gzip",
-    "url": "https://static.crates.io/crates/ar-reshaper/ar-reshaper-1.5.0.crate",
-    "sha256": "08dae85b57b725df143d5a2eb92c032dd032f062a636826fda1e1a4b21c40c03",
-    "dest": "cargo/vendor/ar-reshaper-1.5.0"
-  },
-  {
-    "type": "inline",
-    "contents": "{\"package\": \"08dae85b57b725df143d5a2eb92c032dd032f062a636826fda1e1a4b21c40c03\", \"files\": {}}",
-    "dest": "cargo/vendor/ar-reshaper-1.5.0",
-    "dest-filename": ".cargo-checksum.json"
-  },
-  {
-    "type": "archive",
-    "archive-type": "tar-gzip",
     "url": "https://static.crates.io/crates/arc-swap/arc-swap-1.9.5.crate",
     "sha256": "84a22b5d51209f6de83d37a0b33d320acb8da88823e42a94c075140708f032a5",
     "dest": "cargo/vendor/arc-swap-1.9.5"

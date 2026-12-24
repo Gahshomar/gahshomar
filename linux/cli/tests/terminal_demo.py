@@ -29,6 +29,9 @@ STEPS = [
     ('convert 1405-01-01', 'A Persian date in the Gregorian calendar', 'تبدیل تاریخ شمسی به میلادی'),
     ('panel --style numeric', 'The date for a menu bar or status line', 'تاریخ برای نوار منو یا خط وضعیت'),
 ]
+# GAHSHOMAR_DEMO_ONLY=today,upcoming films only those.
+if os.environ.get('GAHSHOMAR_DEMO_ONLY'):
+    STEPS = [s for s in STEPS if s[0].split()[0] in os.environ['GAHSHOMAR_DEMO_ONLY'].split(',')]
 PAUSE = 4.0
 
 
@@ -54,14 +57,17 @@ def main():
         grab = ['-f', 'gdigrab', '-framerate', '10', '-draw_mouse', '0', '-i', 'desktop']
         # Windows Terminal where there is one (as on Windows 11), else the console host;
         # maximized, so the film shows the terminal and nothing behind it.
-        wt = shutil.which('wt')
-        packages = os.path.join(os.environ['LOCALAPPDATA'], 'Packages')
-        state = os.path.join(packages, 'Microsoft.WindowsTerminal_8wekyb3d8bbwe', 'LocalState')
+        # GAHSHOMAR_DEMO_CONSOLE=1 films the old console window all the same.
+        wt = None if os.environ.get('GAHSHOMAR_DEMO_CONSOLE') else shutil.which('wt')
         # A readable size, only on CI: on someone's own PC their terminal settings stay as they are.
-        if wt and os.environ.get('GITHUB_ACTIONS') and not os.path.exists(os.path.join(state, 'settings.json')):
-            os.makedirs(state, exist_ok=True)
-            with open(os.path.join(state, 'settings.json'), 'w', encoding='utf-8') as f:
-                json.dump({'profiles': {'defaults': {'font': {'size': 18}}}}, f)
+        if wt and os.environ.get('GITHUB_ACTIONS'):
+            local = os.environ['LOCALAPPDATA']
+            # Installed as a package, or unpacked from its zip.
+            for state in (os.path.join(local, 'Packages', 'Microsoft.WindowsTerminal_8wekyb3d8bbwe', 'LocalState'),
+                          os.path.join(local, 'Microsoft', 'Windows Terminal')):
+                os.makedirs(state, exist_ok=True)
+                with open(os.path.join(state, 'settings.json'), 'w', encoding='utf-8') as f:
+                    json.dump({'profiles': {'defaults': {'font': {'size': 18}}}}, f)
         start_terminal = (lambda: subprocess.Popen([wt, '-w', 'new', '--maximized', 'cmd.exe', '/c', script])) if wt \
             else (lambda: subprocess.Popen(['cmd.exe', '/c', 'start', '/max', 'conhost.exe', 'cmd.exe', '/c', script]))
     elif system == 'Darwin':
