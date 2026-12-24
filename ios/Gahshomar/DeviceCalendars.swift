@@ -27,8 +27,10 @@ actor DeviceCalendars {
             .filter { $0.allowsContentModifications && $0.type != .subscription && $0.type != .birthday }
             .map { Target(calendar: $0.calendarIdentifier, name: $0.title, account: $0.source?.title ?? "") }
             .sorted { ($0.account, $0.name) < ($1.account, $1.name) }
-        let own = all.filter { $0.name == newName }
-        if !own.isEmpty { return own + all.filter { $0.name != newName } }
+        // Its name is in the language the app had when it was made.
+        let names = AppLang.allCases.map(\.strings.app)
+        let own = all.filter { names.contains($0.name) }
+        if !own.isEmpty { return own + all.filter { !names.contains($0.name) } }
         return (home == nil ? [] : [Target(calendar: nil, name: newName, account: home?.title ?? "")]) + all
     }
 
@@ -40,10 +42,10 @@ actor DeviceCalendars {
 
     /// Adds the dates, or changes the ones added before; returns how
     /// many of Gahshomar's dates the calendar then has from today on, counted there.
-    func write(_ dates: [CalendarDate], to target: Target, known: Set<String>, today: String) throws -> Int {
+    func write(_ dates: [CalendarDate], spellings: [CalendarDate], to target: Target, known: Set<String>, today: String) throws -> Int {
         do {
             let id = try target.calendar ?? make(target.name)
-            try CalendarExport.write(dates, to: id, known: known, today: today, in: Kit(events: events), store: DefaultsStore(Shared.defaults))
+            try CalendarExport.write(dates, spellings: spellings, to: id, known: known, today: today, in: Kit(events: events), store: DefaultsStore(Shared.defaults))
             // Fifty years is the longest export.
             let end = String(format: "%04d-12-31", (Int(today.prefix(4)) ?? 0) + 51)
             return Kit(events: events).find(in: id, from: today, to: end).filter(\.isOurs).count

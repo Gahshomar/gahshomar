@@ -692,7 +692,8 @@ final class GahshomarUITests: XCTestCase {
             .matching(NSPredicate(format: "label CONTAINS 'Gahshomar'")).firstMatch).tap()
         sleep(2)
         snap("shortcuts-2-actions")
-        for name in ["Persian Date Today", "Convert to Persian", "Convert Persian Date", "Days Until Event"] {
+        // "Days Until Event" is there once for each event, under the event's name.
+        for name in ["Persian Date Today", "Convert to Persian", "Convert Persian Date", "Sara’s birthday"] {
             XCTAssertTrue(shortcuts.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch.exists, name)
         }
         step("Today's Persian date", "تاریخ شمسی امروز")
@@ -853,30 +854,37 @@ final class GahshomarUITests: XCTestCase {
         app.alerts.buttons[no.close].firstMatch.tap()
         app.resetAuthorizationStatus(for: .calendar)
 
-        for (lang, dark, times) in [(AppLang.fa, true, ["first"]), (.en, false, ["first", "again"])] {
-            let t = launch(lang, dark: dark)
-            for time in times {
-                let tag = "\(time)-\(lang.rawValue)-\(dark ? "dark" : "light")"
-                tap("export")
-                openCalendars()
-                // A new calendar the first time; a simulator used before has it already.
-                let own = app.buttons.matching(NSPredicate(format: "identifier == 'calendar-new' OR identifier == %@", "calendar-" + t.app)).firstMatch
-                XCTAssertTrue(own.waitForExistence(timeout: 10), app.debugDescription)
-                snap("calendar-choice-\(tag)")
-                if time == "again" { XCTAssertEqual(own.identifier, "calendar-" + t.app) }
-                step("Choose the calendar", "برگزیدن تقویم")
-                own.tap()
-                let done = app.alerts[t.added]
-                XCTAssertTrue(done.waitForExistence(timeout: 30), app.debugDescription)
-                sleep(1)
-                snap("calendar-added-\(tag)")
-                let note = t.addedNote(lang == .fa ? "۶۰" : "60", t.app)
-                XCTAssertTrue(done.staticTexts.matching(NSPredicate(format: "label == %@", note)).firstMatch.exists, app.debugDescription)
-                done.buttons[t.close].firstMatch.tap()
-                tap("close")
-                sleep(1)
-            }
+        /// Adds all events to Gahshomar's own calendar, which then has their 60 dates.
+        func addAll(_ t: Strings, _ tag: String, new: Bool = false) {
+            tap("export")
+            openCalendars()
+            // The first in the list. A simulator used before has it already the first time.
+            let own = app.buttons.matching(NSPredicate(format: "identifier == 'calendar-new' OR identifier == %@ OR identifier == %@",
+                                                       "calendar-" + AppLang.fa.strings.app, "calendar-" + AppLang.en.strings.app)).firstMatch
+            XCTAssertTrue(own.waitForExistence(timeout: 10), app.debugDescription)
+            snap("calendar-choice-\(tag)")
+            // Made in Persian, it is not offered as a new one in English.
+            if !new { XCTAssertEqual(own.identifier, "calendar-" + AppLang.fa.strings.app) }
+            let name = own.identifier == "calendar-new" ? t.app : String(own.identifier.dropFirst("calendar-".count))
+            step("Choose the calendar", "برگزیدن تقویم")
+            own.tap()
+            let done = app.alerts[t.added]
+            XCTAssertTrue(done.waitForExistence(timeout: 30), app.debugDescription)
+            sleep(1)
+            snap("calendar-added-\(tag)")
+            let note = t.addedNote(t.app == AppLang.fa.strings.app ? "۶۰" : "60", name)
+            XCTAssertTrue(done.staticTexts.matching(NSPredicate(format: "label == %@", note)).firstMatch.exists, app.debugDescription)
+            done.buttons[t.close].firstMatch.tap()
+            tap("close")
+            sleep(1)
         }
+        addAll(launch(.fa, dark: true), "first-fa-dark", new: true)
+        // The app turned English: the same dates, in the same calendar.
+        change("language", to: "English")
+        lang = .en
+        addAll(lang.strings, "english-dark")
+        // Installed anew, and in Persian: it finds what it added, though "(34 years)" was English.
+        addAll(launch(.fa), "again-fa-light")
 
         // In Apple's Calendar, on Sara's birthday: once.
         let calendar = XCUIApplication(bundleIdentifier: "com.apple.mobilecal")
@@ -892,10 +900,12 @@ final class GahshomarUITests: XCTestCase {
         if location.waitForExistence(timeout: 5) { location.tap() }
         sleep(3)
         snap("calendar-apple")
-        let sara = calendar.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Sara’s birthday'"))
+        let sara = calendar.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'تولد سارا'"))
         XCTAssertTrue(sara.firstMatch.waitForExistence(timeout: 5), calendar.debugDescription)
         let places = Set(sara.allElementsBoundByIndex.map { Int($0.frame.midY / 12) })
         print("Sara's birthday in Calendar at \(places)")
+        let english = calendar.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '34 years'"))
+        XCTAssertFalse(english.firstMatch.exists, "the birthday is there twice, once from each language")
     }
 
     /// Picks an option in Settings and closes Settings again.

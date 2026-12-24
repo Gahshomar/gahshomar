@@ -386,8 +386,15 @@ public final class AppModel {
     }
 
     /// The same dates, to add them to a calendar on this device.
-    public func calendarDates(ids: [String], years: Int, reminders: Bool) -> [CalendarDate] {
-        (try? book.calendarDates(ids: ids, options: exportOptions(years, reminders, stamp: ""))) ?? []
+    public func calendarDates(ids: [String], years: Int, reminders: Bool, lang: AppLang? = nil) -> [CalendarDate] {
+        var o = exportOptions(years, reminders, stamp: "")
+        if let lang { o.lang = lang.core }
+        return (try? book.calendarDates(ids: ids, options: o)) ?? []
+    }
+
+    /// The dates as every language of the app would write them, to find those added in another one.
+    public func calendarDatesInAllLanguages(ids: [String], years: Int, reminders: Bool) -> [CalendarDate] {
+        AppLang.allCases.flatMap { calendarDates(ids: ids, years: years, reminders: reminders, lang: $0) }
     }
 
     private func exportOptions(_ years: Int, _ reminders: Bool, stamp: String) -> IcsOptions {
