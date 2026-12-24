@@ -234,6 +234,13 @@ final class MacUITests: XCTestCase {
             launch(lang, dark: dark, widgets: true, size: "700x520")
             XCTAssertTrue(app.staticTexts[lang == .fa ? "۲۷" : "27"].firstMatch.exists)
             snap("widgets-\(tag)", of: app.windows.firstMatch)
+            // A clicked day of the month widget shows its Persian date.
+            let shown = app.staticTexts[lang == .fa ? "دوشنبه ۳۰ آذر ۱۴۰۵" : "Monday 30 Azar 1405"]
+            XCTAssertFalse(shown.exists)
+            click("widgetDay-2026-12-21")
+            XCTAssertTrue(shown.waitForExistence(timeout: 5), "the clicked day's date is not shown")
+            settle()
+            snap("widgets-day-\(tag)", of: app.windows.firstMatch)
             app.terminate()
             launch(lang, dark: dark, widgets: true, months: true, size: "700x520")
             snap("widgets-months-\(tag)", of: app.windows.firstMatch)

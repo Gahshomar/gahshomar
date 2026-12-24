@@ -362,6 +362,12 @@ struct AppModelTests {
     #expect(WidgetMonth.load(store, today: "2026-12-19").month == 9)
     w.goToday("2026-12-18"); #expect(!w.persian && w.month == 12 && w.year == 2026)
     w.setCalendar(persian: true); w.goToday("2026-12-18"); #expect(w.persian && w.month == 9 && w.year == 1405)
+    // A tapped day stays while the month changes, and Today forgets it.
+    w.select("2026-12-21"); #expect(w.day == "2026-12-21" && w.month == 9)
+    w.setCalendar(persian: false); #expect(w.month == 12 && w.year == 2026) // 30 Azar, not 1 Azar's November
+    w.step(1); #expect(w.day == "2026-12-21" && w.month == 1)
+    w.goToday("2026-12-18"); #expect(w.day == nil)
+    w.select("2026-12-18"); #expect(w.day == nil)
 }
 
     /// The Control Center symbols (ios/scripts/date-symbols) have a shape for every day of the year,
@@ -383,7 +389,7 @@ struct AppModelTests {
                     let month = try #require(shapes[l]?[n]?[Int(p.month) - 1].text)
                     #expect(f.dayMonth(iso, .persian) == "\(day) \(month)")
                     let symbol = try #require(f.dateSymbol(iso))
-                    #expect(symbol == "date-\(l)-\(n)-\(p.month)-\(p.day)")
+                    #expect(symbol == "date-\(l)-\(n)-" + String(format: "%02d-%02d", Int(p.month), Int(p.day)))
                     all.insert(symbol)
                 }
                 #expect(all.count == 366)

@@ -292,6 +292,22 @@ final class GahshomarUITests: XCTestCase {
             items[[6, 0, 1].firstIndex(of: lang.weekStart) ?? 0].tap()
             sleep(1)
             tap("done")
+            if lang == .fa {
+                // For the how-to video: the other calendar and back, and one event saved.
+                sleep(1)
+                for other in [t.gregorian, t.persian] {
+                    step(other, other)
+                    app.buttons[other].firstMatch.tap()
+                    sleep(1)
+                }
+                tap("newEvent")
+                XCTAssertTrue(el("eventTitle").waitForExistence(timeout: 3))
+                step("Give the event a title", "نوشتن عنوان رویداد")
+                el("eventTitle").tap()
+                el("eventTitle").typeText("سالگرد ازدواج")
+                tap("save")
+                XCTAssertTrue(reveal(app.buttons.matching(NSPredicate(format: "label CONTAINS 'سالگرد ازدواج'")).firstMatch))
+            }
         }
         for (lang, dark) in [(AppLang.fa, true), (.en, false)] {
             launch(lang, dark: dark)
@@ -312,7 +328,7 @@ final class GahshomarUITests: XCTestCase {
             XCTAssertTrue(medium.contains { $0.contains(event) }, "medium widget lists no event: \(medium)")
             // The Control Center control's icon says the day and the month, for any day.
             let l = lang.rawValue
-            for id in ["date-\(l)-iranian-9-27", "date-\(l)-iranian-2-28", "date-\(l)-afghan-6-31"] {
+            for id in ["date-\(l)-iranian-09-27", "date-\(l)-iranian-02-28", "date-\(l)-afghan-06-31"] {
                 XCTAssertTrue(el(id).exists, "no Control Center symbol \(id)")
             }
             XCTAssertFalse(el("controlMissing").exists)
@@ -334,6 +350,15 @@ final class GahshomarUITests: XCTestCase {
             XCTAssertTrue(app.windows.firstMatch.frame.contains(el("glanceRectangular").frame))
             settle()
             snap("widgets-\(lang.rawValue)-\(dark ? "dark" : "light")-lower")
+            // A tapped day of the 4 x 4 widget shows its Persian date (qa/decisions.yml glance-persian-only).
+            step("Tap a day in the 4 × 4 widget", "ضربه روی یک روز در ابزارک ۴ × ۴")
+            let date = lang == .fa ? "دوشنبه ۳۰ آذر ۱۴۰۵" : "Monday 30 Azar 1405"
+            let shown = el("widgetLarge").staticTexts[date]
+            XCTAssertFalse(shown.exists)
+            el("widgetDay-2026-12-21").tap()
+            XCTAssertTrue(shown.waitForExistence(timeout: 5), "the tapped day's date is not shown")
+            settle()
+            snap("widgets-\(lang.rawValue)-\(dark ? "dark" : "light")-day")
         }
     }
 
@@ -371,28 +396,40 @@ final class GahshomarUITests: XCTestCase {
             system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).press(forDuration: 1.5)
         }
         try find("Add a Control", add).tap()
+        sleep(3)
+        snap("control-center-2-all") // Apple's own controls, to compare with
         step("Look for Gahshomar", "جستجوی گاه‌شمار")
         let search = try find("search field", system.searchFields.firstMatch)
         search.tap()
         search.typeText("Gahshomar")
-        sleep(2)
+        sleep(8) // the first drawing of a control takes a while on a fresh simulator
         snap("control-center-2-gallery")
+        // The keyboard covers the lower rows.
+        let hide = system.keyboards.buttons.matching(NSPredicate(format: "label ==[c] 'search'")).firstMatch
+        if hide.exists { hide.tap() }
+        sleep(2)
+        snap("control-center-2-gallery-full")
         // Its own date, on the real day of this Mac: "3 Dey" and so on.
         let today = Fmt(lang: .en, names: .iranian).dayMonth(AppModel.localToday(), .persian)
         let control = item("label CONTAINS '\(today)' OR label CONTAINS 'Persian date'")
         try find("Gahshomar control", control).tap()
-        sleep(2)
+        sleep(8)
         snap("control-center-3-added")
-        let placed = try find("added control", item("label CONTAINS '\(today)'"))
+        let placed = try find("added control", item("label CONTAINS '\(today)' OR label CONTAINS 'Persian date'"))
         // The handle in the lower right corner makes a control larger.
         step("Make it larger", "بزرگ‌تر کردن")
         for (name, x, y) in [("4-wide", 1.6, 0.0), ("5-large", 0.0, 1.6)] {
             let size = placed.frame.size
             let corner = placed.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.95))
             corner.press(forDuration: 0.3, thenDragTo: corner.withOffset(CGVector(dx: x * size.width, dy: y * size.height)))
-            sleep(2)
+            sleep(4)
+            print("Control Center: \(name) is \(placed.value ?? "?") \(placed.frame)") // "2 by 1"
             snap("control-center-\(name)")
         }
+        // Out of editing: the control as a person sees it.
+        system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).tap()
+        sleep(4)
+        snap("control-center-6-done")
         XCUIDevice.shared.press(.home)
         sleep(1)
         XCUIDevice.shared.press(.home)
@@ -643,6 +680,13 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertTrue(el("monthButton").label.contains("قوس"), el("monthButton").label)
         step("The whole app is now Persian, right to left", "همه برنامه اکنون فارسی و راست به چپ است")
         snap("settings-effect-persian")
+        // The sheet's bar has turned too: its button is on the left.
+        tap("settings")
+        XCTAssertTrue(el("done").waitForExistence(timeout: 3))
+        settle()
+        snap("settings-turned-persian")
+        tap("done")
+        sleep(1)
         change("language", to: "English")
         XCTAssertTrue(el("today").label.contains("Today"))
         change("monthNames", to: "Farvardin…")
@@ -793,6 +837,7 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertTrue(row.waitForNonExistence(timeout: 3))
         sleep(1)
         change("language", to: "فارسی")
+        snap("language-turned-\(board ? "ipad" : "iphone")") // in the running app, before it is closed
 
         reopen(in: .fa)
         XCTAssertTrue(el("today").label.contains("امروز"), el("today").label)

@@ -404,8 +404,10 @@ rules:
       offers apps there from 2 x 2 to 4 x 4: 2 x 2, 4 x 2 and 4 x 4 (columns x rows). iOS has no
       1 x 1, 2 x 1, 1 x 2 or 2 x 4 widget for apps on the Home Screen; the small ones are on the Lock
       Screen (circular, rectangular) and in Control Center.
+      In the 4 x 4 month every day can be tapped: it is marked and its Persian weekday and date
+      stand above the grid, until Today or midnight.
     applies: [ios]
-    review: Do the pictures show the widget at 2 x 2, 4 x 2 and 4 x 4, each filled and with nothing cut off?
+    review: Do the pictures show the widget at 2 x 2, 4 x 2 and 4 x 4, each filled and with nothing cut off, and a tapped day with its Persian date above the month?
 
   - id: garmin-watch-faces
     since: 2026-12-24

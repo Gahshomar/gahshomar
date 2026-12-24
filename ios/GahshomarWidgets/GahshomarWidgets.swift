@@ -11,6 +11,9 @@ struct GahshomarWidgetBundle: WidgetBundle {
         TodayWidget()
         LockWidget()
         if #available(iOS 18.0, *) { PersianDateControl() }
+        #if DEBUG
+        if #available(iOS 18.0, *) { ProbeControls().body }
+        #endif
     }
 }
 

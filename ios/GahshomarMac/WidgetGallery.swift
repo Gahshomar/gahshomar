@@ -7,6 +7,8 @@ import WidgetKit
 /// With `-GahshomarWidgetMonths YES` the large widget shows its 12 months.
 struct WidgetGallery: View {
     let today: String
+    /// Counts the changes of the stored widget state: WidgetKit redraws a widget after a click, here this does.
+    @State private var changes = 0
 
     init(today: String) {
         self.today = today
@@ -20,7 +22,7 @@ struct WidgetGallery: View {
         HStack(alignment: .top, spacing: 24) {
             VStack(spacing: 24) {
                 tile(364, 170) { TodayView(entry: e, family: .systemMedium) }
-                tile(364, 382) { MonthView(entry: e) }
+                tile(364, 382) { MonthView(entry: e).id(changes) }
             }
             VStack(spacing: 24) {
                 tile(170, 170) { TodayView(entry: e, family: .systemSmall) }
@@ -30,6 +32,9 @@ struct WidgetGallery: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(LinearGradient(colors: [.indigo.opacity(0.7), .purple.opacity(0.45)], startPoint: .top, endPoint: .bottom))
         .accessibilityIdentifier("widgetGallery")
+        .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: RunLoop.main)) { _ in
+            changes += 1
+        }
     }
 
     private func tile(_ w: CGFloat, _ h: CGFloat, @ViewBuilder _ c: () -> some View) -> some View {

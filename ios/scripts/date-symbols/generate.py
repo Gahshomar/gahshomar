@@ -19,27 +19,32 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = HERE.parents[1] / 'GahshomarWidgets' / 'DateSymbols.xcassets'
-# Points in a symbol for 100 pt text, whose capitals are 70 high. Apple's own round symbols are 100 wide.
-WIDTH = 180
-DAY = 90
-MONTH = {'en': 45, 'fa': 57}
-GAP = 11
-CENTRE_X, CAPLINE, BASELINE = 400, 276, 346
+# In Apple's small scale, points for 100 pt text, whose capitals are 70 high. Its round symbols are 78 wide.
+WIDTH = 141
+DAY = 70
+MONTH = {'en': 35, 'fa': 44.5}
+GAP = 8.5
+CAPLINE, BASELINE = 76, 146
+# The three weights that Xcode makes all the others from. The date looks the same in each.
+WEIGHTS = {'Ultralight': 265, 'Regular': 465, 'Black': 665}
 
 INFO = {'info': {'author': 'xcode', 'version': 1}}
+# Drawn in one colour, which the system chooses.
+PLAIN = {'properties': {'symbol-rendering-intent': 'template'}}
 TEMPLATE = '''<?xml version="1.0" encoding="UTF-8"?>
 <svg version="1.1" xmlns="http://www.w3.org/2000/svg" width="800" height="600">
 <g id="Notes"><text id="template-version" x="785" y="575">Template v.3.0</text></g>
 <g id="Guides">
-<path id="Capline-S" d="M18,76 l764,0"/><path id="Baseline-S" d="M18,146 l764,0"/>
-<path id="Capline-M" d="M18,276 l764,0"/><path id="Baseline-M" d="M18,346 l764,0"/>
-<path id="Capline-L" d="M18,476 l764,0"/><path id="Baseline-L" d="M18,546 l764,0"/>
-<path id="left-margin-Regular-M" d="M{left:.1f},256 l0,110"/><path id="right-margin-Regular-M" d="M{right:.1f},256 l0,110"/>
+<path id="Capline-S" d="M18,76 l800,0"/>
+<path id="H-reference" d="M85,145.755 L87.685,145.755 L113.369,79.287 L114.052,79.287 L114.052,76 L112.148,76 L85,145.755 Z M95.693,121.536 L130.996,121.536 L130.263,119.313 L96.474,119.313 L95.693,121.536 Z M139.15,145.755 L141.787,145.755 L114.638,76 L113.466,76 L113.466,79.287 L139.15,145.755 Z"/>
+<path id="Baseline-S" d="M18,146 l800,0"/>
+<path id="Capline-M" d="M18,276 l800,0"/><path id="Baseline-M" d="M18,346 l800,0"/>
+<path id="Capline-L" d="M18,476 l800,0"/><path id="Baseline-L" d="M18,546 l800,0"/>
+{margins}
 </g>
-<g id="Symbols"><g id="Regular-M">
-<path d="{day}"/>
-<path d="{month}"/>
-</g></g>
+<g id="Symbols">
+{symbols}
+</g>
 </svg>
 '''
 
@@ -86,10 +91,22 @@ def symbol(lang, day, month):
     month_high = (month['box'][3] - month['box'][1]) * size
     top = (CAPLINE + BASELINE) / 2 - (high + GAP + month_high) / 2
     wide = max((s['box'][2] - s['box'][0]) * k for s, k in ((day, number), (month, size)))
-    return TEMPLATE.format(
-        left=CENTRE_X - wide / 2 - 4, right=CENTRE_X + wide / 2 + 4,
-        day=place(day, number, CENTRE_X, top + high + day['box'][1] * number),
-        month=place(month, size, CENTRE_X, top + high + GAP))
+    margins, symbols = [], []
+    for weight, x in WEIGHTS.items():
+        for side, at in ('left', x - wide / 2 - 4), ('right', x + wide / 2 + 4):
+            margins.append(f'<path id="{side}-margin-{weight}-S" d="M{at:.1f},56 l0,110"/>')
+        symbols.append(f'<g id="{weight}-S">'
+                       f'<path d="{place(day, number, x, top + high + day["box"][1] * number)}"/>'
+                       f'<path d="{place(month, size, x, top + high + GAP)}"/></g>')
+    return TEMPLATE.format(margins='\n'.join(margins), symbols='\n'.join(symbols))
+
+
+def write(folder, name, svg, look=PLAIN):
+    one = folder / f'{name}.symbolset'
+    one.mkdir()
+    (one / f'{name}.svg').write_text(svg)
+    (one / 'Contents.json').write_text(
+        json.dumps({**INFO, **look, 'symbols': [{'filename': f'{name}.svg', 'idiom': 'universal'}]}))
 
 
 def main(folder):
@@ -102,12 +119,7 @@ def main(folder):
         for names in ('iranian', 'afghan'):
             for m, month in enumerate(shapes[names], 1):
                 for d in range(1, days_in(m) + 1):
-                    name = f'date-{lang}-{names}-{m}-{d}'
-                    one = folder / f'{name}.symbolset'
-                    one.mkdir()
-                    (one / f'{name}.svg').write_text(symbol(lang, shapes['days'][d - 1], month))
-                    (one / 'Contents.json').write_text(
-                        json.dumps({**INFO, 'symbols': [{'filename': f'{name}.svg', 'idiom': 'universal'}]}))
+                    write(folder, f'date-{lang}-{names}-{m:02}-{d:02}', symbol(lang, shapes['days'][d - 1], month))
                     count += 1
     print(f'{count} date symbols in {folder}')
 

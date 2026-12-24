@@ -59,6 +59,7 @@ struct TabletView: View {
                 }
             }
         }
+        .id(model.prefs.lang) // a bar keeps the direction it was made with (GahshomarApp.turnBars)
     }
 
     private var side: some View {
