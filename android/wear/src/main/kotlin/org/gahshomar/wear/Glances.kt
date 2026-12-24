@@ -33,6 +33,7 @@ import org.gahshomar.shared.comingUp
 import org.gahshomar.shared.dateGlyph
 import org.gahshomar.shared.persianDayNumber
 import org.gahshomar.shared.itemColor
+import org.gahshomar.shared.measure
 import org.gahshomar.shared.today
 import java.io.ByteArrayOutputStream
 import java.time.LocalDate
@@ -63,6 +64,7 @@ private fun millisToMidnight(): Long {
 private const val ICON_ID = "today_icon"
 private const val ICON_PX = 48
 private val ACCENT = 0xFFB0C6FF.toInt()
+private val CHIP = 0xFF2B2D35.toInt()
 
 class TodayTileService : TileService() {
     override fun onTileRequest(requestParams: RequestBuilders.TileRequest): ListenableFuture<TileBuilders.Tile> =
@@ -105,10 +107,10 @@ class TodayTileService : TileService() {
             "res"
         }
 
-    private fun text(s: String, size: Float, color: Int, bold: Boolean = false) =
+    private fun text(s: String, size: Float, color: Int, bold: Boolean = false, lines: Int = 1) =
         LayoutElementBuilders.Text.Builder()
             .setText(s)
-            .setMaxLines(1)
+            .setMaxLines(lines)
             .setFontStyle(
                 LayoutElementBuilders.FontStyle.Builder()
                     .setSize(sp(size))
@@ -121,10 +123,56 @@ class TodayTileService : TileService() {
     /** The day icon changes with the day and the digits, so both name its resources version. */
     private fun resVersion(g: Glance) = "day-" + g.day + "|" + persianDayNumber(g.fmt, g.day)
 
+    private fun gap(w: Float = 6f) = LayoutElementBuilders.Spacer.Builder().setWidth(dp(w)).build()
+
+    /** A row in the app's reading direction; the system lays rows out in the watch's. */
+    private fun row(f: Fmt, vararg parts: LayoutElementBuilders.LayoutElement): LayoutElementBuilders.Row {
+        val watchRtl = resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL
+        return LayoutElementBuilders.Row.Builder()
+            .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
+            .apply { (if (f.rtl == watchRtl) parts.toList() else parts.reversed()).forEach { addContent(it) } }
+            .build()
+    }
+
     private fun space(h: Float) = LayoutElementBuilders.Spacer.Builder().setHeight(dp(h)).build()
+
+    /** A piece of the tile with its size in dp. */
+    private class Part(val element: LayoutElementBuilders.LayoutElement, val width: Float, val height: Float)
+
+    /** Whether [parts], one under the other in the middle of a round screen [screen] dp wide, stay inside its edge. */
+    private fun fits(parts: List<Part>, screen: Float): Boolean {
+        val r = screen / 2 - 2
+        var y = -parts.sumOf { it.height.toDouble() }.toFloat() / 2
+        return parts.all { p ->
+            // Letters and rounded corners leave a little room at a part's own corners.
+            val inset = minOf(p.height * 0.2f, 5f)
+            val far = maxOf(-(y + inset), y + p.height - inset)
+            y += p.height
+            p.width == 0f || Math.hypot(p.width / 2.0, far.toDouble()) <= r
+        }
+    }
+
+    private fun boxed(content: LayoutElementBuilders.LayoutElement, side: Float, top: Float, radius: Float, color: Int, click: ModifiersBuilders.Clickable? = null) =
+        LayoutElementBuilders.Box.Builder()
+            .setModifiers(
+                ModifiersBuilders.Modifiers.Builder()
+                    .apply { click?.let { setClickable(it) } }
+                    .setPadding(ModifiersBuilders.Padding.Builder().setStart(dp(side)).setEnd(dp(side)).setTop(dp(top)).setBottom(dp(top)).build())
+                    .setBackground(
+                        ModifiersBuilders.Background.Builder()
+                            .setColor(argb(color))
+                            .setCorner(ModifiersBuilders.Corner.Builder().setRadius(dp(radius)).build())
+                            .build(),
+                    )
+                    .build(),
+            )
+            .addContent(content)
+            .build()
 
     private fun layout(g: Glance): LayoutElementBuilders.LayoutElement {
         val f = g.fmt
+        // Persian lines are taller and carry their own space; with less padding the tile fits a 192 dp watch.
+        val pad = if (f.rtl) 1f else 5f
         val open = ModifiersBuilders.Clickable.Builder()
             .setId("open")
             .setOnClick(
@@ -138,85 +186,65 @@ class TodayTileService : TileService() {
                     .build(),
             )
             .build()
-        val col = LayoutElementBuilders.Column.Builder()
-            .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
-            .addContent(
-                LayoutElementBuilders.Row.Builder()
-                    .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
-                    .addContent(
-                        LayoutElementBuilders.Image.Builder()
-                            .setResourceId(ICON_ID)
-                            .setWidth(dp(20f)).setHeight(dp(20f))
-                            .build(),
-                    )
-                    .addContent(LayoutElementBuilders.Spacer.Builder().setWidth(dp(4f)).build())
-                    .addContent(text(f.t.appName, 12f, ACCENT))
-                    .build(),
-            )
-            .addContent(space(2f))
-            .addContent(text(f.wday(g.day) + " " + f.dm(g.day, CalendarKind.PERSIAN), 18f, 0xFFFFFFFF.toInt(), bold = true))
-            .addContent(text(f.num(g.ymd.year), 14f, 0xFFC4C6D0.toInt()))
-            .addContent(space(8f))
-        val chips = g.items.take(2)
-        if (chips.isEmpty()) col.addContent(text(f.t.nothingComingUp, 13f, 0xFFC4C6D0.toInt()))
-        chips.forEach { i ->
-            val row = LayoutElementBuilders.Row.Builder()
-                .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
-                .addContent(
-                    LayoutElementBuilders.Box.Builder()
-                        .setWidth(dp(6f)).setHeight(dp(6f))
-                        .setModifiers(
-                            ModifiersBuilders.Modifiers.Builder()
-                                .setBackground(
-                                    ModifiersBuilders.Background.Builder()
-                                        .setColor(argb(itemColor(i.kind).toInt()))
-                                        .setCorner(ModifiersBuilders.Corner.Builder().setRadius(dp(3f)).build())
-                                        .build(),
-                                )
-                                .build(),
-                        )
-                        .build(),
-                )
-                .addContent(LayoutElementBuilders.Spacer.Builder().setWidth(dp(6f)).build())
-                .addContent(text(g.title(i).take(18), 13f, 0xFFFFFFFF.toInt()))
-                .addContent(LayoutElementBuilders.Spacer.Builder().setWidth(dp(6f)).build())
-                .addContent(text(f.countdownShort(g.day, i.date), 13f, 0xFFC4C6D0.toInt()))
-            col.addContent(
-                LayoutElementBuilders.Box.Builder()
-                    .setModifiers(
-                        ModifiersBuilders.Modifiers.Builder()
-                            .setPadding(ModifiersBuilders.Padding.Builder().setStart(dp(10f)).setEnd(dp(10f)).setTop(dp(5f)).setBottom(dp(5f)).build())
-                            .setBackground(
-                                ModifiersBuilders.Background.Builder()
-                                    .setColor(argb(0xFF2B2D35.toInt()))
-                                    .setCorner(ModifiersBuilders.Corner.Builder().setRadius(dp(14f)).build())
-                                    .build(),
-                            )
-                            .build(),
-                    )
-                    .addContent(row.build())
-                    .build(),
-            )
-            col.addContent(space(4f))
+        val white = 0xFFFFFFFF.toInt()
+        val grey = 0xFFC4C6D0.toInt()
+        val screen = resources.configuration.run { minOf(screenWidthDp, screenHeightDp) }.toFloat()
+
+        fun line(s: String, size: Float, color: Int, bold: Boolean = false) =
+            measure(this, s, size, bold = bold).let { Part(text(s, size, color, bold), it.width, it.height) }
+        fun gapOf(h: Float) = Part(space(h), 0f, h)
+
+        val header = line(f.t.appName, 12f, ACCENT).let { name ->
+            val icon = LayoutElementBuilders.Image.Builder().setResourceId(ICON_ID).setWidth(dp(20f)).setHeight(dp(20f)).build()
+            Part(row(f, icon, gap(4f), name.element), name.width + 24, maxOf(20f, name.height))
         }
-        col.addContent(space(4f))
-        col.addContent(
-            LayoutElementBuilders.Box.Builder()
-                .setModifiers(
-                    ModifiersBuilders.Modifiers.Builder()
-                        .setClickable(open)
-                        .setPadding(ModifiersBuilders.Padding.Builder().setStart(dp(18f)).setEnd(dp(18f)).setTop(dp(6f)).setBottom(dp(6f)).build())
-                        .setBackground(
-                            ModifiersBuilders.Background.Builder()
-                                .setColor(argb(0xFFB0C6FF.toInt()))
-                                .setCorner(ModifiersBuilders.Corner.Builder().setRadius(dp(16f)).build())
-                                .build(),
-                        )
-                        .build(),
-                )
-                .addContent(text(f.t.open, 14f, 0xFF002D6E.toInt(), bold = true))
-                .build(),
-        )
+        /** The date on one line, or a long one ("Wednesday 30 Ordibehesht") with the weekday above it. */
+        fun date(split: Boolean, k: Float = 1f) =
+            if (split) listOf(line(f.wday(g.day), 14 * k, white), line(f.dm(g.day, CalendarKind.PERSIAN), 18 * k, white, bold = true))
+            else listOf(line(f.wday(g.day) + " " + f.dm(g.day, CalendarKind.PERSIAN), 18 * k, white, bold = true))
+        val year = line(f.num(g.ymd.year), 14f, grey)
+        val button = line(f.t.open, 14f, 0xFF002D6E.toInt(), bold = true).let {
+            Part(boxed(it.element, 18f, pad + 1, 16f, 0xFFB0C6FF.toInt(), open), it.width + 36, it.height + 2 * pad + 2)
+        }
+
+        fun dot(i: org.gahshomar.core.Item) = boxed(LayoutElementBuilders.Spacer.Builder().setWidth(dp(6f)).setHeight(dp(6f)).build(), 0f, 0f, 3f, itemColor(i.kind).toInt())
+        /** An item on one line, its countdown beside the name. */
+        fun oneLine(i: org.gahshomar.core.Item): Part {
+            val name = line(g.title(i), 13f, white)
+            val left = line(f.countdownShort(g.day, i.date), 13f, grey)
+            return Part(boxed(row(f, dot(i), gap(), name.element, gap(), left.element), 10f, pad, 14f, CHIP), name.width + left.width + 38, name.height + 2 * pad)
+        }
+        /** A long name on its own lines, the countdown under it. */
+        fun wrapped(i: org.gahshomar.core.Item, k: Float = 1f): Part {
+            val w = screen * 0.7f
+            // Measured a little narrower: the watch's own font may be a touch wider.
+            val name = measure(this, g.title(i), 13 * k, w - 4)
+            val left = line(f.countdownShort(g.day, i.date), 13 * k, grey)
+            val both = LayoutElementBuilders.Column.Builder().setWidth(dp(w))
+                .addContent(text(g.title(i), 13 * k, white, lines = name.lines)).addContent(left.element).build()
+            return Part(boxed(row(f, dot(i), gap(), both), 10f, pad, 14f, CHIP), w + 32, name.height + left.height + 2 * pad)
+        }
+
+        fun tile(items: List<Part>, dateParts: List<Part>, head: Boolean = true, withYear: Boolean = true, withOpen: Boolean = true): List<Part> = buildList {
+            if (head) { add(header); add(gapOf(2f)) }
+            addAll(dateParts)
+            if (withYear) add(year)
+            add(gapOf(if (f.rtl) 1f else 8f))
+            items.forEach { add(it); add(gapOf(4f)) }
+            if (withOpen) { add(gapOf(4f)); add(button) }
+        }
+        // The richest tile that fits the round screen at the user's text size. Whole names come first; the
+        // app's name, the year and Open (the whole tile opens the app) give way to them.
+        val sets = if (g.items.isEmpty()) listOf(listOf(line(f.t.nothingComingUp, 13f, grey)))
+        else listOfNotNull(g.items.take(2).takeIf { it.size == 2 }?.map(::oneLine), listOf(oneLine(g.items[0])), listOf(wrapped(g.items[0])))
+        val dates = listOf(date(split = false), date(split = true))
+        val parts = sets.flatMap { s -> dates.flatMap { listOf(tile(s, it), tile(s, it, head = false), tile(s, it, head = false, withYear = false)) } }.firstOrNull { fits(it, screen) }
+            // The largest text on the smallest watch: the date and the name alone, a little smaller if they must be.
+            ?: (listOf(1f to sets) + listOf(0.92f, 0.85f, 0.78f, 0.7f).map { k -> k to listOfNotNull(g.items.firstOrNull()?.let { listOf(wrapped(it, k)) } ?: sets[0]) })
+                .flatMap { (k, l) -> listOf(true, false).flatMap { o -> l.flatMap { s -> listOf(false, true).map { tile(s, date(it, k), head = false, withYear = false, withOpen = o) } } } }
+                .let { l -> l.firstOrNull { fits(it, screen) } ?: l.last() }
+        val col = LayoutElementBuilders.Column.Builder().setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
+        parts.forEach { col.addContent(it.element) }
         return LayoutElementBuilders.Box.Builder()
             .setWidth(expand()).setHeight(expand())
             .setModifiers(ModifiersBuilders.Modifiers.Builder().setClickable(open).build())

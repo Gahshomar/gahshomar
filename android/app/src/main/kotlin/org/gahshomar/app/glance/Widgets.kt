@@ -35,6 +35,7 @@ import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
+import androidx.glance.layout.RowScope
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
@@ -49,6 +50,7 @@ import androidx.glance.state.GlanceStateDefinition
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
+import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import org.gahshomar.app.MainActivity
@@ -67,6 +69,8 @@ import org.gahshomar.shared.Fmt
 import org.gahshomar.shared.Store
 import org.gahshomar.shared.comingUp
 import org.gahshomar.shared.itemColor
+import org.gahshomar.shared.TextBox
+import org.gahshomar.shared.measure
 import org.gahshomar.shared.today
 
 // Home-screen widgets. Glance surfaces show only the Persian date: the system already shows the
@@ -83,6 +87,24 @@ private class Data(ctx: Context) {
     val today = today()
     val up: List<Item> = store.book.comingUp(today, prefs.occasions)
     fun title(it: Item) = f.itemTitle(it, store.book)
+
+    /** The app's language reads the other way than the phone's, which is what Glance lays out by. */
+    val flip = f.rtl != (ctx.resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL)
+    val start get() = if (flip) Alignment.End else Alignment.Start
+}
+
+/** A row whose [parts] run in the app's reading direction. */
+@Composable
+private fun Line(d: Data, modifier: GlanceModifier, vararg parts: @Composable RowScope.() -> Unit) {
+    Row(modifier, horizontalAlignment = d.start, verticalAlignment = Alignment.CenterVertically) { (if (d.flip) parts.reversed() else parts.toList()).forEach { it() } }
+}
+
+/** Text that starts at, and is ordered from, the app's reading side. */
+@Composable
+private fun Words(d: Data, text: String, style: TextStyle, modifier: GlanceModifier = GlanceModifier, maxLines: Int = Int.MAX_VALUE) {
+    // The phone orders mixed text by its own language ("۳ روز" on an English phone): the marks isolate ours.
+    val t = if (d.flip && text.any { it.isDigit() } && text.any { it.isLetter() }) (if (d.f.rtl) "\u2067" else "\u2066") + text + "\u2069" else text
+    Text(t, modifier, maxLines = maxLines, style = if (style.textAlign == null && d.flip) style.copy(textAlign = TextAlign.End) else style)
 }
 
 @Composable
@@ -92,21 +114,42 @@ private fun Dot(it: Item, size: Int = 8) {
 
 private val dim @Composable get() = GlanceTheme.colors.onSurfaceVariant
 
+/** The sizes of the date's lines: the weekday, the day number, the month and the year. */
+private class DateSizes(val small: Float, val big: Float)
+
 @Composable
-private fun DateBlock(d: Data, bigSize: Int, compact: Boolean) {
+private fun DateBlock(d: Data, z: DateSizes, compact: Boolean) {
     val p = ymdOf(d.today, CalendarKind.PERSIAN)
-    Column {
-        Text(d.f.wday(d.today), style = TextStyle(color = GlanceTheme.colors.primary, fontSize = 14.sp, fontWeight = FontWeight.Medium))
-        // Persian digits need more line height: keep the block the same height in both languages.
-        val big = if (d.f.rtl) bigSize * 3 / 4 else bigSize
-        Text(d.f.num(p.day.toInt()), style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = big.sp, fontWeight = FontWeight.Normal))
+    val month = d.f.monthName(CalendarKind.PERSIAN, p.month.toInt())
+    val on = GlanceTheme.colors.onSurface
+    Column(horizontalAlignment = d.start) {
+        Words(d, d.f.wday(d.today), style = TextStyle(color = GlanceTheme.colors.primary, fontSize = (14 * z.small).sp, fontWeight = FontWeight.Medium))
+        Words(d, d.f.num(p.day.toInt()), style = TextStyle(color = on, fontSize = z.big.sp, fontWeight = FontWeight.Normal))
         if (compact) {
-            Text(d.f.monthName(CalendarKind.PERSIAN, p.month.toInt()) + " " + d.f.num(p.year), style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium))
+            Words(d, month + " " + d.f.num(p.year), style = TextStyle(color = on, fontSize = (15 * z.small).sp, fontWeight = FontWeight.Medium))
         } else {
-            Text(d.f.monthName(CalendarKind.PERSIAN, p.month.toInt()), style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Medium))
-            Text(d.f.num(p.year), style = TextStyle(color = dim, fontSize = 15.sp))
+            Words(d, month, style = TextStyle(color = on, fontSize = (16 * z.small).sp, fontWeight = FontWeight.Medium))
+            Words(d, d.f.num(p.year), style = TextStyle(color = dim, fontSize = (15 * z.small).sp))
         }
     }
+}
+
+/** What [DateBlock] needs at sizes [z]. */
+private fun dateBox(context: Context, d: Data, z: DateSizes, compact: Boolean): List<TextBox> {
+    val p = ymdOf(d.today, CalendarKind.PERSIAN)
+    val month = d.f.monthName(CalendarKind.PERSIAN, p.month.toInt())
+    return listOf(d.f.wday(d.today) to 14 * z.small, d.f.num(p.day.toInt()) to z.big, *(
+        if (compact) arrayOf(month + " " + d.f.num(p.year) to 15 * z.small) else arrayOf(month to 16 * z.small, d.f.num(p.year) to 15 * z.small)
+        )).map { (t, sp) -> measure(context, t, sp, bold = true) }
+}
+
+/** The largest date that fits [height] by [width] dp: the largest lines, then the largest day number with them. */
+private fun dateSizes(context: Context, d: Data, height: Float, width: Float, compact: Boolean): DateSizes {
+    // Persian digits need more line height: keep the block about the same height in both languages.
+    val k = if (d.f.rtl) 0.75f else 1f
+    val sizes = listOf(1f to 28f, 0.85f to 24f, 0.75f to 20f, 0.65f to 18f, 0.55f to 15f, 0.45f to 13f, 0.35f to 10f, 0.28f to 8f)
+        .flatMap { (small, least) -> listOf(44f, 38f, 32f, 28f, 24f, 20f, 18f, 15f, 13f, 10f, 8f).filter { it >= least }.map { DateSizes(small, it * k) } }
+    return sizes.firstOrNull { z -> dateBox(context, d, z, compact).let { l -> l.sumOf { it.height.toDouble() } <= height && l.all { it.width <= width } } } ?: sizes.last()
 }
 
 /** Small (2×2) "Today": the Persian date only (rule glance-persian-only). Tap opens the app. */
@@ -130,8 +173,9 @@ private fun TodayUi(context: Context) {
             GlanceModifier.fillMaxSize().background(GlanceTheme.colors.widgetBackground).cornerRadius(24.dp).padding(16.dp)
                 .clickable(actionStartActivity(openIntent(context, MainActivity.ACTION_TODAY)))
                 .semantics { contentDescription = d.f.wday(d.today) + " " + d.f.persianLong(d.today) },
+            horizontalAlignment = d.start,
         ) {
-            DateBlock(d, 44, compact = true)
+            DateBlock(d, dateSizes(context, d, LocalSize.current.height.value - 32, LocalSize.current.width.value - 32, compact = true), compact = true)
         }
     }
 }
@@ -153,46 +197,109 @@ private fun ComingUpUi(context: Context) {
     // Read inside the composition: an update of a running session recomposes it.
     val d = Data(context)
     GlanceTheme {
-        val h = LocalSize.current.height
-        val rows = (((h.value - 72) / 38).toInt()).coerceIn(1, 6)
+        val size = LocalSize.current
+        val height = size.height.value - 32
+        fun forItems(z: DateSizes) = size.width.value - 32 - dateBox(context, d, z, compact = false).maxOf { it.width } - 16
+        // A long month name gets smaller when the next event's whole name needs the room.
+        val dates = listOf(2000f, 72f, 60f).map { dateSizes(context, d, height, it, compact = false) }
+        val date = dates.firstOrNull { z -> d.up.isEmpty() || chip(d, d.up[0], context, forItems(z), height - CHIP_GAP).whole } ?: dates.last()
+        val width = forItems(date)
+        // The heading and "+" give way when the next name would not fit whole under them.
+        val head = d.up.isEmpty() || chip(d, d.up[0], context, width).height + CHIP_GAP <= height - 38
+        val dateSide: @Composable RowScope.() -> Unit = { DateBlock(d, date, compact = false) }
+        val items: @Composable RowScope.() -> Unit = {
+            Column(GlanceModifier.defaultWeight(), horizontalAlignment = d.start) {
+                if (head) {
+                    Line(
+                        d, GlanceModifier.fillMaxWidth(),
+                        { Words(d, d.f.t.widgetComingUp, modifier = GlanceModifier.defaultWeight(), style = TextStyle(color = GlanceTheme.colors.primary, fontSize = 14.sp, fontWeight = FontWeight.Medium)) },
+                        {
+                            CircleIconButton(
+                                imageProvider = ImageProvider(R.drawable.ic_shortcut_add), contentDescription = d.f.t.editorNew,
+                                onClick = actionStartActivity(openIntent(context, MainActivity.ACTION_NEW_EVENT)),
+                                modifier = GlanceModifier.size(32.dp),
+                            )
+                        },
+                    )
+                    Spacer(GlanceModifier.height(6.dp))
+                }
+                if (d.up.isEmpty()) Words(d, d.f.t.nothingComingUp, style = TextStyle(color = dim, fontSize = 13.sp))
+                chips(d, d.up.take(6), context, width, room = if (head) height - 38 else height).forEach { ItemChip(d, it, context) }
+            }
+        }
         Row(
             GlanceModifier.fillMaxSize().background(GlanceTheme.colors.widgetBackground).cornerRadius(24.dp).padding(16.dp)
                 .clickable(actionStartActivity(openIntent(context, MainActivity.ACTION_TODAY))),
         ) {
-            DateBlock(d, 44, compact = false)
+            (if (d.flip) items else dateSide)()
             Spacer(GlanceModifier.width(16.dp))
-            Column(GlanceModifier.defaultWeight()) {
-                Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(d.f.t.widgetComingUp, GlanceModifier.defaultWeight(), style = TextStyle(color = GlanceTheme.colors.primary, fontSize = 14.sp, fontWeight = FontWeight.Medium))
-                    CircleIconButton(
-                        imageProvider = ImageProvider(R.drawable.ic_shortcut_add), contentDescription = d.f.t.editorNew,
-                        onClick = actionStartActivity(openIntent(context, MainActivity.ACTION_NEW_EVENT)),
-                        modifier = GlanceModifier.size(32.dp),
-                    )
-                }
-                Spacer(GlanceModifier.height(6.dp))
-                if (d.up.isEmpty()) Text(d.f.t.nothingComingUp, style = TextStyle(color = dim, fontSize = 13.sp))
-                d.up.take(rows).forEach { it -> ItemChip(d, it, context) }
-            }
+            (if (d.flip) dateSide else items)()
         }
     }
 }
 
+/** How an item is drawn: its countdown beside the name, or under it when that is what a long name needs. */
+private class Chip(val item: Item, val lines: Int, val under: Boolean, val height: Float, val scale: Float, val whole: Boolean)
+
+private const val CHIP_GAP = 4f
+
+/**
+ * The lowest chip [width] dp wide that shows the item's whole name. When that is higher than
+ * [room], the text gets smaller, down to 11 dp letters; only then does the name end in "…".
+ */
+private fun chip(d: Data, item: Item, context: Context, width: Float, room: Float = Float.MAX_VALUE): Chip {
+    val letters = 13 * context.resources.configuration.fontScale
+    val least = (11 / letters).coerceAtMost(1f)
+    val scales = listOf(1f, 0.92f, 0.85f, 0.75f, 0.65f, 0.55f, 0.45f).filter { it > least } + least
+    return scales.firstNotNullOfOrNull { k -> chipAt(d, item, context, width, room, k).takeIf { it.whole } } ?: chipAt(d, item, context, width, room, scales.last())
+}
+
+/** The chip at text scale [k]. */
+private fun chipAt(d: Data, item: Item, context: Context, width: Float, room: Float, k: Float): Chip {
+    val text = width - 36 // the paddings, the dot and its space
+    val left = measure(context, d.f.countdownShort(d.today, item.date), 12 * k, bold = true)
+    // A little slack: the launcher's own font may be a touch wider.
+    val beside = measure(context, d.title(item), 13 * k, text - left.width - 12)
+    val under = measure(context, d.title(item), 13 * k, text - 4)
+    val isUnder = text - left.width < 60 || beside.broken || beside.height > under.height + left.height
+    val name = if (isUnder) under else beside
+    val rest = 10 + if (isUnder) left.height else 0f
+    val line = name.height / name.lines
+    val lines = name.lines.coerceAtMost(((room - rest) / line).toInt().coerceAtLeast(1))
+    val height = (lines * line + rest).coerceAtLeast(34f)
+    return Chip(item, lines, isUnder, height, k, whole = lines == name.lines && height <= room && !name.broken)
+}
+
+/** The first of [items] in as much of [room] dp as there is, then those that still fit whole. */
+private fun chips(d: Data, items: List<Item>, context: Context, width: Float, room: Float): List<Chip> {
+    var left = room
+    return items.mapIndexed { n, it -> if (n == 0) chip(d, it, context, width, room - CHIP_GAP) else chip(d, it, context, width) }
+        .takeWhile { c -> (left == room || c.height + CHIP_GAP <= left).also { left -= c.height + CHIP_GAP } }
+}
+
 @Composable
-private fun ItemChip(d: Data, it: Item, context: Context) {
+private fun ItemChip(d: Data, chip: Chip, context: Context) {
+    val it = chip.item
+    @Composable fun countdown() =
+        Words(d, d.f.countdownShort(d.today, it.date), maxLines = 1, style = TextStyle(color = GlanceTheme.colors.primary, fontSize = (12 * chip.scale).sp, fontWeight = FontWeight.Medium))
     Row(
-        GlanceModifier.fillMaxWidth().padding(bottom = 4.dp),
+        GlanceModifier.fillMaxWidth().padding(bottom = CHIP_GAP.dp),
     ) {
-        Row(
-            GlanceModifier.fillMaxWidth().height(34.dp).background(GlanceTheme.colors.secondaryContainer).cornerRadius(12.dp).padding(horizontal = 10.dp)
+        Line(
+            d,
+            GlanceModifier.fillMaxWidth().height(chip.height.dp).background(GlanceTheme.colors.secondaryContainer).cornerRadius(12.dp).padding(horizontal = 10.dp)
                 .clickable(actionStartActivity(openIntent(context, MainActivity.ACTION_DAY, it.date))),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Dot(it)
-            Spacer(GlanceModifier.width(8.dp))
-            Text(d.title(it), GlanceModifier.defaultWeight(), maxLines = 1, style = TextStyle(color = GlanceTheme.colors.onSecondaryContainer, fontSize = 13.sp))
-            Text(d.f.countdownShort(d.today, it.date), style = TextStyle(color = GlanceTheme.colors.primary, fontSize = 12.sp, fontWeight = FontWeight.Medium))
-        }
+            { Dot(it) },
+            { Spacer(GlanceModifier.width(8.dp)) },
+            {
+                Column(GlanceModifier.defaultWeight(), horizontalAlignment = d.start) {
+                    Words(d, d.title(it), maxLines = chip.lines, style = TextStyle(color = GlanceTheme.colors.onSecondaryContainer, fontSize = (13 * chip.scale).sp))
+                    if (chip.under) countdown()
+                }
+            },
+            { if (!chip.under) Spacer(GlanceModifier.width(8.dp)) },
+            { if (!chip.under) countdown() },
+        )
     }
 }
 
@@ -220,9 +327,61 @@ class MonthWidget : GlanceAppWidget() {
 
     override suspend fun providePreview(context: Context, widgetCategory: Int) {
         provideContent {
-            GlanceTheme { MonthContent(context, androidx.datastore.preferences.core.emptyPreferences()) }
+            GlanceTheme { MonthContent(context, emptyPreferences()) }
         }
     }
+}
+
+/** [sp] and smaller sizes, down to 9 dp letters at the user's text size. */
+private fun letterSizes(context: Context, sp: Float): List<Float> {
+    val least = minOf(sp, 9 / context.resources.configuration.fontScale)
+    return listOf(1f, 0.92f, 0.85f, 0.78f, 0.7f, 0.62f, 0.55f, 0.48f, 0.42f).map { sp * it }.filter { it > least } + least
+}
+
+/** The Month widget's measures, in dp, at text scale [k]. */
+private class MonthSizes(
+    val k: Float, val switchUnder: Boolean, val seg: Float, val pill: Float, val pad: Int, val arrow: Int,
+    val dateLines: Int, val nextLines: Int, val weekday: Float, val rows: Int,
+    /** What is left under the buttons, and whether everything is whole. */
+    val room: Float, val whole: Boolean,
+)
+
+/**
+ * The largest text with which the Month widget shows its date, the next event's whole name, the
+ * calendar switch, the month, the arrows and Today, and leaves the grid readable. The switch is
+ * beside the date, or under it when that is too narrow.
+ */
+private fun monthSizes(context: Context, d: Data, width: Float, height: Float, date: String, next: String?, title: String, weekday: String, rows: Int, months: Boolean): MonthSizes {
+    val f = d.f
+    val scale = context.resources.configuration.fontScale
+    val cell = if (months) (1..12).maxOf { measure(context, f.monthName(CalendarKind.PERSIAN, it), letterSizes(context, 13f).last()).height } + 6
+    else measure(context, f.num(30), letterSizes(context, 12f).last(), bold = true).height + 3
+    fun at(k: Float, under: Boolean): MonthSizes {
+        val q = (k * scale).coerceAtMost(1f) // buttons shrink only with text below its normal size
+        val names = listOf(CalendarKind.PERSIAN, CalendarKind.GREGORIAN).map { measure(context, f.calName(it), 12 * k, bold = true) }
+        val switchW = names.sumOf { it.width + 24.0 }.toFloat()
+        val seg = maxOf(30 * q, names.maxOf { it.height })
+        val headW = (if (under) width else width - switchW) - 6
+        val dateBox = measure(context, date, 14 * k, headW, bold = true)
+        val nextBox = next?.let { measure(context, it, 12 * k, headW) }
+        val titleBox = measure(context, title, 14 * k, bold = true)
+        val labels = titleBox.width + measure(context, f.t.today, 14 * k, bold = true).width
+        val wide = labels + 4 * 12 + 2 * 40 + 8 <= width
+        val pad = if (wide) 12 else 7
+        val arrow = if (wide) 40 else 30
+        val pill = maxOf(36 * q, titleBox.height)
+        val weekdayH = if (months) 0f else measure(context, weekday, 11 * k).height
+        val left = height - pill - 10 - (if (under) seg + 6 else 0f)
+        fun head(lines: Int) = (dateBox.height + if (nextBox == null) 0f else nextBox.height / nextBox.lines * lines).coerceAtLeast(if (under) 0f else seg)
+        val smallest = weekdayH + rows * cell
+        val all = nextBox?.lines ?: 0
+        val lines = (all downTo 1).firstOrNull { left - head(it) >= smallest } ?: minOf(all, 1)
+        val whole = lines == all && left - head(lines) >= smallest && switchW <= width && labels + 4 * pad + 2 * arrow + 8 <= width &&
+            (under || headW >= 110 && dateBox.lines == 1 && all <= 3)
+        return MonthSizes(k, under, seg, pill, pad, arrow, dateBox.lines, lines, weekdayH, rows, left - head(lines), whole)
+    }
+    val scales = letterSizes(context, 12f).map { it / 12 }
+    return scales.firstNotNullOfOrNull { k -> at(k, false).takeIf { it.whole } ?: at(k, true).takeIf { it.whole } } ?: at(scales.last(), true)
 }
 
 @Composable
@@ -235,39 +394,63 @@ private fun MonthContent(context: Context, saved: Preferences) {
     val sel = st[K_SEL] ?: d.today
     val month = st[K_YEAR]?.let { y -> st[K_MONTH]?.let { m -> runCatching { makeMonth(cal, y, m.toUByte()) }.getOrNull() } } ?: monthOf(cal, sel)
     val months = st[K_MODE] == "months"
-    val size = LocalSize.current
-    val bg = GlanceTheme.colors.widgetBackground
-    Column(GlanceModifier.fillMaxSize().background(bg).cornerRadius(24.dp).padding(12.dp)) {
-        // Top line: the selected day's Persian date, and its first item with a countdown.
-        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(GlanceModifier.defaultWeight().clickable(actionStartActivity(openIntent(context, MainActivity.ACTION_DAY, sel)))) {
-                Text(f.wday(sel) + " " + f.persianLong(sel), maxLines = 1, style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Medium))
-                val first = d.store.book.comingUp(sel, d.prefs.occasions).firstOrNull()
-                if (first != null) Text(d.title(first) + f.sep + f.countdown(sel, first.date, sel == d.today), maxLines = 1, style = TextStyle(color = dim, fontSize = 12.sp))
+    val width = LocalSize.current.width.value - 24
+    val height = LocalSize.current.height.value - 26 // the paddings, and 2 dp for rounding
+    val grid = d.store.book.monthGrid(month, d.prefs.week, d.today, d.prefs.occasions)
+    val weeks = grid.days.chunked(7)
+    val date = f.wday(sel) + " " + f.persianLong(sel)
+    val up = d.store.book.comingUp(sel, d.prefs.occasions)
+    val next = up.firstOrNull()?.let { d.title(it) + f.sep.replaceFirst(" ·", "\u00A0·") + f.countdown(sel, it.date, sel == d.today) }
+    val title = (if (months) f.num(month.year) else f.monthTitle(month)) + if (months) " ▴" else " ▾"
+    val z = monthSizes(context, d, width, height, date, next, title, weekdayName(grid.weekdays[0], f.lang, true).take(1), rows = if (months) 4 else weeks.size, months)
+
+    // "Coming up" under the grid, two items or one, when they fit whole and the grid stays easy to tap.
+    val good = z.weekday + z.rows * (if (months) 36 else 27)
+    val listHead = 4 + measure(context, f.t.widgetComingUp, 13f, bold = true).height
+    val listRoom = z.room - listHead - good
+    val list = up.take(2).map { chip(d, it, context, width) }.takeIf { l -> l.size == 2 && l.sumOf { it.height + CHIP_GAP.toDouble() } <= listRoom }
+        ?: up.take(1).map { chip(d, it, context, width, listRoom - CHIP_GAP) }.filter { it.whole }
+    val gridH = z.room - if (list.isEmpty()) 0f else listHead + list.sumOf { it.height + CHIP_GAP.toDouble() }.toFloat()
+
+    Column(GlanceModifier.fillMaxSize().background(GlanceTheme.colors.widgetBackground).cornerRadius(24.dp).padding(12.dp), horizontalAlignment = d.start) {
+        @Composable fun switch(kind: CalendarKind) = Seg(d, f.calName(kind), cal == kind, act(Nav.CAL, kind.name), z)
+        val gap: @Composable RowScope.() -> Unit = { Spacer(GlanceModifier.width(4.dp)) }
+        Line(
+            d, GlanceModifier.fillMaxWidth(),
+            {
+                Column(GlanceModifier.defaultWeight().clickable(actionStartActivity(openIntent(context, MainActivity.ACTION_DAY, sel))), horizontalAlignment = d.start) {
+                    Words(d, date, maxLines = z.dateLines, style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = (14 * z.k).sp, fontWeight = FontWeight.Medium))
+                    if (next != null) Words(d, next, maxLines = z.nextLines, style = TextStyle(color = dim, fontSize = (12 * z.k).sp))
+                }
+            },
+            *(if (z.switchUnder) arrayOf() else arrayOf(gap, { switch(CalendarKind.PERSIAN) }, gap, { switch(CalendarKind.GREGORIAN) })),
+        )
+        // One child: a Glance column keeps at most 10.
+        Column(GlanceModifier.fillMaxWidth()) {
+            if (z.switchUnder) {
+                Spacer(GlanceModifier.height(6.dp))
+                Line(d, GlanceModifier.fillMaxWidth(), { switch(CalendarKind.PERSIAN) }, gap, { switch(CalendarKind.GREGORIAN) })
             }
-            Seg(f.calName(CalendarKind.PERSIAN), cal == CalendarKind.PERSIAN, act(Nav.CAL, CalendarKind.PERSIAN.name))
-            Seg(f.calName(CalendarKind.GREGORIAN), cal == CalendarKind.GREGORIAN, act(Nav.CAL, CalendarKind.GREGORIAN.name))
+            Spacer(GlanceModifier.height(6.dp))
+            Line(
+                d, GlanceModifier.fillMaxWidth(),
+                { Pill(d, title, true, act(Nav.MODE, if (months) "days" else "months"), z) },
+                { Spacer(GlanceModifier.defaultWeight()) },
+                { Pill(d, if (d.flip) "›" else "‹", false, act(Nav.STEP, "-1"), z, arrow = true) }, gap,
+                { Pill(d, if (d.flip) "‹" else "›", false, act(Nav.STEP, "1"), z, arrow = true) }, gap,
+                { Pill(d, f.t.today, false, act(Nav.TODAY, ""), z) },
+            )
+            Spacer(GlanceModifier.height(4.dp))
         }
-        Spacer(GlanceModifier.height(6.dp))
-        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Pill((if (months) f.num(month.year) else f.monthTitle(month)) + if (months) " ▴" else " ▾", true, act(Nav.MODE, if (months) "days" else "months"))
-            Spacer(GlanceModifier.defaultWeight())
-            Pill("‹", false, act(Nav.STEP, "-1"), 40)
-            Spacer(GlanceModifier.width(4.dp))
-            Pill("›", false, act(Nav.STEP, "1"), 40)
-            Spacer(GlanceModifier.width(4.dp))
-            Pill(f.t.today, false, act(Nav.TODAY, ""))
-        }
-        Spacer(GlanceModifier.height(4.dp))
-        val listRows = if (size.height.value > 380) 2 else if (size.height.value > 300) 1 else 0
-        // The list costs its "Coming up" heading (22dp) as well as 38dp per row.
-        // Persian lines are taller: the header and the heading take about 16dp more.
-        val gridH = size.height.value - 24 - 44 - 46 - listRows * 38 - (if (listRows > 0) 22 else 0) - (if (f.rtl) 16 else 0)
         if (months) {
             val rowH = (gridH / 4).coerceAtMost(48f)
+            val names = (1..12).map { f.monthName(cal, it) }
+            val nameSp = letterSizes(context, 13f).let { l -> l.firstOrNull { sp -> names.all { n -> measure(context, n, sp).let { it.width <= width / 3 - 6 && it.height <= rowH - 4 } } } ?: l.last() }
+            // Its own column, like the weeks below: a Glance column keeps at most 10 children.
+            Column(GlanceModifier.fillMaxWidth()) {
             for (r in 0 until 4) {
                 Row(GlanceModifier.fillMaxWidth().padding(vertical = 2.dp)) {
-                    for (c in 0 until 3) {
+                    for (c in if (d.flip) 2 downTo 0 else 0..2) {
                         val m = r * 3 + c + 1
                         val on = m == month.month.toInt()
                         Box(
@@ -278,32 +461,37 @@ private fun MonthContent(context: Context, saved: Preferences) {
                                     .clickable(act(Nav.MONTH, m.toString())),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(f.monthName(cal, m), maxLines = 1, style = TextStyle(color = if (on) GlanceTheme.colors.onPrimary else GlanceTheme.colors.onSurface, fontSize = 13.sp))
+                                Words(d, f.monthName(cal, m), maxLines = 1, style = TextStyle(color = if (on) GlanceTheme.colors.onPrimary else GlanceTheme.colors.onSurface, fontSize = nameSp.sp))
                             }
                         }
                     }
                 }
             }
+            }
         } else {
-            val grid = d.store.book.monthGrid(month, d.prefs.week, d.today, d.prefs.occasions)
-            val weeks = grid.days.chunked(7)
-            val cellH = ((gridH - 18) / weeks.size).coerceIn(20f, 44f)
+            val cellH = ((gridH - z.weekday) / weeks.size).coerceIn(12f, 44f)
+            // The number, its event dot and the round mark around them fit the cell both ways.
+            val cell = minOf(cellH, width / 7 - 1)
+            val daySp = letterSizes(context, 12f).let { l -> l.firstOrNull { sp -> measure(context, f.num(30), sp, bold = true).let { it.height + 3 <= cell && it.width <= cell - 2 } } ?: l.last() }
+            val dayH = measure(context, f.num(30), daySp, bold = true).height
+            val dots = dayH + 3 <= cellH
+            // The round mark: at most 30 dp, but never less than its number and event dot need.
+            val mark = maxOf((cellH - 6).coerceAtMost(30f), dayH + if (dots) 3 else 0).coerceAtMost(cell)
             // Its own column: a Glance column keeps at most 10 children, and a 6-week month
             // with its header rows went past that, dropping the last week (30 Azar, Yalda).
             Column(GlanceModifier.fillMaxWidth()) {
             Row(GlanceModifier.fillMaxWidth()) {
-                grid.weekdays.forEach { w ->
-                    Text(weekdayName(w, f.lang, true).take(1), GlanceModifier.defaultWeight(), style = TextStyle(color = dim, fontSize = 11.sp, textAlign = androidx.glance.text.TextAlign.Center))
+                (if (d.flip) grid.weekdays.reversed() else grid.weekdays).forEach { w ->
+                    Words(d, weekdayName(w, f.lang, true).take(1), modifier = GlanceModifier.defaultWeight(), style = TextStyle(color = dim, fontSize = (11 * z.k).sp, textAlign = TextAlign.Center))
                 }
             }
             weeks.forEach { week ->
                 Row(GlanceModifier.fillMaxWidth()) {
-                    week.forEach { g ->
+                    (if (d.flip) week.reversed() else week).forEach { g ->
                         val isSel = g.date == sel
                         Box(GlanceModifier.defaultWeight().height(cellH.dp).clickable(act(Nav.SELECT, g.date)), contentAlignment = Alignment.Center) {
-                            val c = (cellH - 6).coerceAtMost(30f)
                             Box(
-                                GlanceModifier.size(c.dp).cornerRadius((c / 2).dp).background(
+                                GlanceModifier.size(mark.dp).cornerRadius((mark / 2).dp).background(
                                     when {
                                         isSel -> GlanceTheme.colors.primary
                                         g.isToday -> GlanceTheme.colors.primaryContainer
@@ -315,10 +503,10 @@ private fun MonthContent(context: Context, saved: Preferences) {
                                 // The event mark is a small round box under the number, never a "·" beside it:
                                 // next to a Persian number a dot reads as the digit zero.
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(
-                                        f.num(g.dayOfMonth.toInt()),
+                                    Words(
+                                        d, f.num(g.dayOfMonth.toInt()),
                                         style = TextStyle(
-                                            fontSize = 12.sp, textAlign = androidx.glance.text.TextAlign.Center,
+                                            fontSize = daySp.sp, textAlign = TextAlign.Center,
                                             fontWeight = if (isSel || g.isToday) FontWeight.Bold else FontWeight.Normal,
                                             color = when {
                                                 isSel -> GlanceTheme.colors.onPrimary
@@ -328,7 +516,7 @@ private fun MonthContent(context: Context, saved: Preferences) {
                                             },
                                         ),
                                     )
-                                    if (g.hasEvents || g.hasOccasions) {
+                                    if (dots && (g.hasEvents || g.hasOccasions)) {
                                         Box(GlanceModifier.size(3.dp).cornerRadius(2.dp).background(if (isSel) GlanceTheme.colors.onPrimary else GlanceTheme.colors.primary)) {}
                                 }
                                 }
@@ -339,39 +527,35 @@ private fun MonthContent(context: Context, saved: Preferences) {
             }
             }
         }
-        if (listRows > 0) {
+        if (list.isNotEmpty()) {
             Spacer(GlanceModifier.height(4.dp))
-            Text(f.t.widgetComingUp, style = TextStyle(color = GlanceTheme.colors.primary, fontSize = 13.sp, fontWeight = FontWeight.Medium))
-            d.store.book.comingUp(sel, d.prefs.occasions).take(listRows).forEach { ItemChip(d, it, context) }
+            Words(d, f.t.widgetComingUp, style = TextStyle(color = GlanceTheme.colors.primary, fontSize = 13.sp, fontWeight = FontWeight.Medium))
+            list.forEach { ItemChip(d, it, context) }
         }
     }
 }
 
 @Composable
-private fun Seg(label: String, on: Boolean, action: androidx.glance.action.Action) {
+private fun Seg(d: Data, label: String, on: Boolean, action: androidx.glance.action.Action, z: MonthSizes) {
     Box(
-        GlanceModifier.height(30.dp).padding(start = 4.dp),
-    ) {
-        Box(
-            GlanceModifier.fillMaxHeight().cornerRadius(15.dp)
-                .background(if (on) GlanceTheme.colors.secondaryContainer else GlanceTheme.colors.surfaceVariant)
-                .padding(horizontal = 10.dp).clickable(action),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(label, style = TextStyle(fontSize = 12.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, color = if (on) GlanceTheme.colors.onSecondaryContainer else GlanceTheme.colors.onSurfaceVariant))
-        }
-    }
-}
-
-@Composable
-private fun Pill(label: String, strong: Boolean, action: androidx.glance.action.Action, width: Int = 0) {
-    Box(
-        (if (width > 0) GlanceModifier.width(width.dp) else GlanceModifier).height(36.dp).cornerRadius(18.dp)
-            .background(if (strong) GlanceTheme.colors.secondaryContainer else GlanceTheme.colors.surfaceVariant)
-            .padding(horizontal = 12.dp).clickable(action),
+        GlanceModifier.height(z.seg.dp).cornerRadius((z.seg / 2).dp)
+            .background(if (on) GlanceTheme.colors.secondaryContainer else GlanceTheme.colors.surfaceVariant)
+            .padding(horizontal = 10.dp).clickable(action),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, maxLines = 1, style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = if (strong) GlanceTheme.colors.onSecondaryContainer else GlanceTheme.colors.primary))
+        Words(d, label, maxLines = 1, style = TextStyle(fontSize = (12 * z.k).sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, color = if (on) GlanceTheme.colors.onSecondaryContainer else GlanceTheme.colors.onSurfaceVariant))
+    }
+}
+
+@Composable
+private fun Pill(d: Data, label: String, strong: Boolean, action: androidx.glance.action.Action, z: MonthSizes, arrow: Boolean = false) {
+    Box(
+        (if (arrow) GlanceModifier.width(z.arrow.dp) else GlanceModifier).height(z.pill.dp).cornerRadius((z.pill / 2).dp)
+            .background(if (strong) GlanceTheme.colors.secondaryContainer else GlanceTheme.colors.surfaceVariant)
+            .padding(horizontal = (if (arrow) 0 else z.pad).dp).clickable(action),
+        contentAlignment = Alignment.Center,
+    ) {
+        Words(d, label, maxLines = 1, style = TextStyle(fontSize = (14 * z.k).sp, fontWeight = FontWeight.Medium, color = if (strong) GlanceTheme.colors.onSecondaryContainer else GlanceTheme.colors.primary))
     }
 }
 

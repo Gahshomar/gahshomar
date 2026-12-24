@@ -86,6 +86,8 @@ dependencies {
     implementation(libs.play.wearable)
     implementation(libs.concurrent.futures)
     debugImplementation(libs.compose.ui.tooling)
+    // Draws the tile in the unit tests; debug only because AGP merges no resources from test dependencies.
+    debugImplementation(libs.wear.tiles.renderer)
 
     testImplementation(libs.junit)
     testImplementation(libs.jna.jar)
