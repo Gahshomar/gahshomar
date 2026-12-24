@@ -45,8 +45,9 @@ public enum Spotlight {
     private static let domain = "org.gahshomar.events"
 
     /// `picture` draws a date as an item's image (PNG); without it the device shows the app's icon.
+    /// `done` is called, on any thread, when the index is written.
     @MainActor
-    public static func index(_ model: AppModel, picture: ((String) -> Data?)? = nil) {
+    public static func index(_ model: AppModel, picture: ((String) -> Data?)? = nil, done: @escaping @Sendable () -> Void = {}) {
         let found = items(model).map { it in
             let attrs = CSSearchableItemAttributeSet(contentType: .content)
             attrs.title = it.title
@@ -57,7 +58,7 @@ public enum Spotlight {
         }
         let index = CSSearchableIndex.default()
         index.deleteSearchableItems(withDomainIdentifiers: [domain]) { _ in
-            index.indexSearchableItems(found) { _ in }
+            index.indexSearchableItems(found) { _ in done() }
         }
     }
 

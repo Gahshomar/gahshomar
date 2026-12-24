@@ -382,9 +382,17 @@ public final class AppModel {
             f.dateFormat = "yyyyMMdd'T'HHmmss'Z'"
             return f.string(from: now)
         }()
-        let opts = IcsOptions(from: today, years: UInt32(years), includeReminders: reminders, lang: prefs.lang.core,
-                              monthNames: prefs.names, stamp: stamp)
-        return try? book.exportIcs(ids: ids, options: opts)
+        return try? book.exportIcs(ids: ids, options: exportOptions(years, reminders, stamp: stamp))
+    }
+
+    /// The same dates, to add them to a calendar on this device.
+    public func calendarDates(ids: [String], years: Int, reminders: Bool) -> [CalendarDate] {
+        (try? book.calendarDates(ids: ids, options: exportOptions(years, reminders, stamp: ""))) ?? []
+    }
+
+    private func exportOptions(_ years: Int, _ reminders: Bool, stamp: String) -> IcsOptions {
+        IcsOptions(from: today, years: UInt32(years), includeReminders: reminders, lang: prefs.lang.core,
+                   monthNames: prefs.names, stamp: stamp)
     }
 
     public func backupJSON() -> String { book.toBackupJson() }
