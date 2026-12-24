@@ -56,7 +56,7 @@ struct MonthGrid: View {
             model.togglePin()
             return .handled
         }
-        .tourTip(.grid, tour, model.t)
+        .tourTarget(.grid, tour)
     }
 
     private func cell(_ d: GridDay, _ f: Fmt) -> some View {

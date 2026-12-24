@@ -16,7 +16,7 @@ struct PinnedTable: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text(t.pinnedTitle).font(.headline)
-                    .tourTip(.pins, tour, t)
+                    .tourTarget(.pins, tour)
                 Spacer()
                 Button(t.clearAll) { withAnimation { model.clearPins() } }
                     .disabled(rows.isEmpty)

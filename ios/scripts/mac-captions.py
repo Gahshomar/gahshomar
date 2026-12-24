@@ -37,12 +37,14 @@ TESTS = {
 
 SHOT_WORDS = {'fa': 'Persian', 'en': 'English', 'main': 'main window', 'wide': 'wide window (3 panes)',
               'editor': 'event editor', 'export': 'Add to My Calendar', 'months': 'month picker',
-              'menubar': 'menu bar panel', 'widgets': 'widgets', 'layout': 'layout'}
+              'menubar': 'menu bar panel', 'widgets': 'widgets', 'layout': 'layout',
+              'before': 'before quitting', 'reopened': 'everything kept after reopening', 'pins': 'pinned dates'}
 
 NAMES = {
     'newEventSide': 'New Yearly Event', 'newEvent': 'New Yearly Event', 'save': 'Save', 'cancel': 'Cancel',
     'deleteEvent': 'Delete', 'export': 'Add to My Calendar', 'close': 'Close', 'clearAll': 'Clear All',
     'pinButton': 'Pin', 'monthButton': 'month', 'yearButton': 'year', 'today': 'Today',
+    'tourAgain': 'Show the tour again', 'eventTitle': 'the title', 'eventMonth': 'month', 'eventYear': 'year', 'eventDay': 'day',
     'previousMonth': 'previous month', 'nextMonth': 'next month', 'calendarSwitch': 'calendar switch',
     'otherDate': 'the date in the other calendar', 'language': 'Language', 'monthNames': 'month names', 'weekStart': 'week starts on',
     'occasions': 'cultural occasions', 'panelNext': 'next month', 'panelPrevious': 'previous month',
@@ -67,14 +69,15 @@ def describe(action):
     is Latin)."""
     m = re.match(r"Added attachment named '([^']+)'", action)
     if m:
-        return 'Screenshot: ' + ', '.join(SHOT_WORDS.get(w, w) for w in m.group(1).split('-'))
+        name = m.group(1).replace('kept-after-reopening', 'reopened').replace('kept-before', 'before')
+        return 'Screenshot: ' + ', '.join(SHOT_WORDS.get(w, w) for w in name.split('-'))
     m = re.match(r"Type '(.+)' key with modifiers '(.+?)'", action)
     if m:
         mods = m.group(2).replace('⌘', 'Cmd-').replace('⌥', 'Option-').replace('⇧', 'Shift-').replace('⌃', 'Ctrl-')
         return f'Press {mods}{m.group(1).upper()}'
     m = re.match(r"Type '(.+)' key \((\w+)\)", action)
     if m:
-        return 'Press ' + {'XCUIKeyboardKeyEscape': 'Escape'}.get(m.group(2), m.group(1))
+        return 'Press ' + {'XCUIKeyboardKeyEscape': 'Escape', 'XCUIKeyboardKeyReturn': 'Return'}.get(m.group(2), m.group(1))
     m = re.match(r"Type '(.+)' into", action)
     if m:
         return f'Type "{m.group(1)}"' if latin(m.group(1)) else 'Type a Persian title'
@@ -86,31 +89,39 @@ def describe(action):
         return m.group(1)
     if action.startswith('Terminate '):
         return 'Quit the app'
-    for label, word in (('Next', 'Next'), ('بعدی', 'Next'), ('Done', 'Done'), ('تمام', 'Done')):
-        if re.match(rf'Click "{label}" Button', action):
-            return f'Tour: {word}'
+    m = re.match(r'Click "tour(Next|Done)"', action)
+    if m:
+        return f'Tour: {m.group(1)}'
     if action.startswith('Click StatusItem'):
         return 'Click the menu bar item'
+    if action.startswith('Click MenuBarItem'):
+        return 'Open the menu named after the app'
+    if action.startswith('Click MenuItem (First Match)'):
+        return 'Choose About Gahshomar'
+    if action.startswith('Click Button (First Match)'):
+        return 'Click the event in the list'
     m = re.match(r'(Click|Hover) (?:menu item )?"?([^"]*)"? MenuItem', action) or \
         re.match(r"(Click|Hover) menu item '([^']*)'", action)
     if m:
         return None if m.group(1) == 'Hover' else (f'Choose {m.group(2)}' if latin(m.group(2)) else 'Choose the Persian option')
-    m = re.match(r'Click "([^"]+)"', action)
+    m = re.match(r'(Click|Double click) "([^"]+)"', action)
     if not m:
         return None
-    ident = m.group(1)
+    click, ident = m.groups()
+    if ident.startswith(('row-', 'exportEvent-')):
+        return f'{click} the event'
     for pre, word in (('day-', 'day '), ('panelDay-', 'day '), ('pin-', 'pinned row '), ('unpin-', 'unpin '),
-                      ('month-', 'month '), ('row-', 'event '), ('exportEvent-', 'event ')):
+                      ('month-', 'month ')):
         if ident.startswith(pre):
-            return f'Click {word}{ident[len(pre):]}'
-    return 'Click ' + NAMES.get(ident, ident if latin(ident) else 'a button')
+            return f'{click} {word}{ident[len(pre):]}'
+    return f'{click} ' + NAMES.get(ident, ident if latin(ident) else 'a button')
 
 
 def steps(log, start_file, out):
     """Times come from XCTest's own clock: "Start Test at <local time>" and each step's "t = N s"
     (the log lines themselves reach the pipe late, in bursts)."""
     start = float(open(start_file).read().strip())
-    test, began, result = None, None, []
+    test, began, ready, result = None, None, None, []
     for line in open(log, errors='replace'):
         _, _, text = line.partition(' ')
         m = re.search(r"Test Case '-\[\S+ (test\w+)\]' started", text)
@@ -124,13 +135,18 @@ def steps(log, start_file, out):
             continue
         m = re.match(r'\s*t =\s+([\d.]+)s\s+(.*)', text)
         if test and began is not None and m:
+            t = began + float(m.group(1)) - start
+            if ready is None and 'Checking existence of `"grid"' in m.group(2):
+                ready = t
             step = describe(m.group(2).strip())
+            # Opening the app quits the one that is still open; the step is opening it.
+            if step == 'Quit the app' and result and ': Open the app' in result[-1]['text'] and t - result[-1]['t'] < 1:
+                continue
             if step:
-                result.append({'t': began + float(m.group(1)) - start, 'text': f'{test}: {step}'})
-    # The video starts a second before the first step on screen (not on the empty desktop while
-    # the first app launches); steps closer than a second keep the later one.
-    acts = [r['t'] for r in result if not r.get('test')]
-    first = max(0.0, (acts[0] if acts else (result[0]['t'] if result else 0.0)) - 1.0)
+                result.append({'t': t, 'text': f'{test}: {step}'})
+    # The video starts when the first app's window is there (not on the empty desktop while it
+    # launches); steps closer than a second keep the later one.
+    first = max(0.0, ready if ready is not None else (result[0]['t'] if result else 0.0))
     shown = []
     for r in sorted(result, key=lambda r: r['t']):
         r = {'t': round(max(0.0, r['t'] - first), 1), 'text': r['text']}

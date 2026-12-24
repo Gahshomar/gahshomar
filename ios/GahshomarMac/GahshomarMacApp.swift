@@ -1,7 +1,6 @@
 import AppKit
 import GahshomarKit
 import SwiftUI
-import TipKit
 import WidgetKit
 
 /// The Mac app: one main window (month, pinned dates, selected day), a Settings window, a menu bar
@@ -46,7 +45,6 @@ struct GahshomarMacApp: App {
         if args.reset {
             UserDefaults.standard.removePersistentDomain(forName: Bundle.main.bundleIdentifier ?? "org.gahshomar.Gahshomar")
             Shared.defaults.removePersistentDomain(forName: Shared.appGroup)
-            try? Tips.resetDatastore()
             Self.setWritingDirection(rightToLeft: Self.rightToLeftAtLaunch)
         }
         let store = DefaultsStore(Shared.defaults)
@@ -56,7 +54,6 @@ struct GahshomarMacApp: App {
         let m = AppModel(store: store, languages: languages, clock: clock)
         if args.noTour { m.tourSeen = true }
         _model = State(initialValue: m)
-        try? Tips.configure([.displayFrequency(.immediate)])
         AppDelegate.model = m
     }
 

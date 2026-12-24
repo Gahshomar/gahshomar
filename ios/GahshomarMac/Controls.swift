@@ -56,7 +56,7 @@ struct MonthYearControls: View {
             .fixedSize()
             .accessibilityIdentifier("yearButton")
         }
-        .tourTip(.month, tour, model.t) // the step names both: the month and the year
+        .tourTarget(.month, tour) // the step names both: the month and the year
     }
 }
 
@@ -79,7 +79,6 @@ struct NavButtons: View {
             Button(t.today) { withAnimation { model.goToday() } }
                 .help(t.today)
                 .accessibilityIdentifier("today")
-                .tourTip(.today, tour, t)
             Button {
                 withAnimation { model.nextMonth() }
             } label: {
@@ -90,6 +89,7 @@ struct NavButtons: View {
             .accessibilityIdentifier("nextMonth")
         }
         .fixedSize()
+        .tourTarget(.today, tour) // Today is the middle one, where the popover points
     }
 }
 
