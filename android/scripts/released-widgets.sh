@@ -18,6 +18,7 @@ run() { # <test method> <name of its picture and log>
   grep -q '^OK (1 test)' "$out/$2.txt" || ok=1
   adb logcat -d > "$out/$2-logcat.txt" || true
   grep -E "HomeScreen|WM-|GlanceAppWidget|FATAL" "$out/$2-logcat.txt" | tail -40 || true
+  bash scripts/no-crash.sh "$out/$2-logcat.txt" || ok=1
   adb pull "/sdcard/$([ "$1" = tile ] && echo tile || echo widgets).png" "$out/$2.png" > /dev/null || true
   return $ok
 }

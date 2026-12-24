@@ -21,7 +21,7 @@ adb exec-out screencap -p > "$out/watch-tile.png"
 adb shell uiautomator dump /sdcard/tile.xml > /dev/null
 adb pull /sdcard/tile.xml "$out/watch-tile.xml" > /dev/null
 adb logcat -d > "$out/watch-logcat.txt" || true
-if grep -q "FATAL EXCEPTION" "$out/watch-logcat.txt"; then grep -A30 "FATAL EXCEPTION" "$out/watch-logcat.txt"; exit 1; fi
+bash scripts/no-crash.sh "$out/watch-logcat.txt"
 adb shell dumpsys activity service $pkg | head -20 || true
 grep -qE "$(python3 -c "import datetime as d; t=d.date.today(); y=t.year-621-((t.month,t.day)<(3,21)); print(y, str(y).translate(str.maketrans('0123456789','۰۱۲۳۴۵۶۷۸۹')), sep='|')")" "$out/watch-tile.xml"
 echo "released watch tile: passed"

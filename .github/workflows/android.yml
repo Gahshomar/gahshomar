@@ -183,7 +183,7 @@ jobs:
             sleep 8
             adb shell screencap -p /sdcard/release.png && adb pull /sdcard/release.png ../emulator-release.png
             adb logcat -d > ../logcat.txt || true
-            if grep -q "FATAL EXCEPTION" ../logcat.txt; then grep -A30 "FATAL EXCEPTION" ../logcat.txt; exit 1; fi
+            bash scripts/no-crash.sh ../logcat.txt
             adb shell pidof org.gahshomar.gahshomar
             # Assistant hooks (AppFunctions): indexed, and a conversion answers correctly.
             sleep 5
@@ -200,7 +200,7 @@ jobs:
             sleep 8
             adb shell screencap -p /sdcard/wear.png && adb pull /sdcard/wear.png ../emulator-wear.png
             adb logcat -d > ../logcat-wear.txt || true
-            if grep -q "FATAL EXCEPTION" ../logcat-wear.txt; then grep -A30 "FATAL EXCEPTION" ../logcat-wear.txt; exit 1; fi
+            bash scripts/no-crash.sh ../logcat-wear.txt
             adb shell pidof org.gahshomar.gahshomar
       - uses: actions/upload-artifact@v4
         if: always()
@@ -259,7 +259,7 @@ jobs:
             sleep 10
             adb shell screencap -p /sdcard/oldest.png && adb pull /sdcard/oldest.png ../emulator-oldest.png
             adb logcat -d > ../logcat-oldest.txt || true
-            if grep -q "FATAL EXCEPTION" ../logcat-oldest.txt; then grep -A30 "FATAL EXCEPTION" ../logcat-oldest.txt; exit 1; fi
+            bash scripts/no-crash.sh ../logcat-oldest.txt
             adb shell pidof org.gahshomar.gahshomar
       - uses: actions/upload-artifact@v4
         if: always()
