@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE xkbConfigRegistry SYSTEM "xkb.dtd">
+<!-- Names the keymap of gahshomar-try.xkb: GNOME takes only layouts that are listed. -->
+<xkbConfigRegistry version="1.1">
+  <layoutList>
+    <layout>
+      <configItem>
+        <name>gahshomar-try</name>
+        <shortDescription>en</shortDescription>
+        <description>English and Persian</description>
+        <languageList><iso639Id>eng</iso639Id><iso639Id>fas</iso639Id></languageList>
+      </configItem>
+    </layout>
+  </layoutList>
+</xkbConfigRegistry>

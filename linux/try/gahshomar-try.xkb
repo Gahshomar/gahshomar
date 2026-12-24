@@ -1,0 +1,53 @@
+// US keys with the Persian letters on level 3 (the standard Persian layout's places), so that
+// Persian typed on a tablet's keyboard reaches every desktop through one keymap. The VNC
+// server presses AltGr by itself. Installed as xkb/symbols/gahshomar-try; see session.sh.
+default partial alphanumeric_keys
+xkb_symbols "basic" {
+  include "us(basic)"
+  include "level3(ralt_switch)"
+  name[Group1] = "English and Persian";
+  key.type[Group1] = "FOUR_LEVEL";
+  key <AE01> { [ 1, exclam,      0x10006f1, NoSymbol ] };
+  key <AE02> { [ 2, at,          0x10006f2, 0x100066c ] };
+  key <AE03> { [ 3, numbersign,  0x10006f3, 0x100066b ] };
+  key <AE04> { [ 4, dollar,      0x10006f4, 0x100fdfc ] };
+  key <AE05> { [ 5, percent,     0x10006f5, 0x100066a ] };
+  key <AE06> { [ 6, asciicircum, 0x10006f6, multiply ] };
+  key <AE07> { [ 7, ampersand,   0x10006f7, Arabic_comma ] };
+  key <AE08> { [ 8, asterisk,    0x10006f8, NoSymbol ] };
+  key <AE09> { [ 9, parenleft,   0x10006f9, NoSymbol ] };
+  key <AE10> { [ 0, parenright,  0x10006f0, NoSymbol ] };
+  key <AE11> { [ minus, underscore, Arabic_tatweel, NoSymbol ] };
+  key <AD01> { [ q, Q, Arabic_dad, Arabic_sukun ] };
+  key <AD02> { [ w, W, Arabic_sad, Arabic_dammatan ] };
+  key <AD03> { [ e, E, Arabic_theh, Arabic_kasratan ] };
+  key <AD04> { [ r, R, Arabic_qaf, Arabic_fathatan ] };
+  key <AD05> { [ t, T, Arabic_feh, Arabic_damma ] };
+  key <AD06> { [ y, Y, Arabic_ghain, Arabic_kasra ] };
+  key <AD07> { [ u, U, Arabic_ain, Arabic_fatha ] };
+  key <AD08> { [ i, I, Arabic_ha, Arabic_shadda ] };
+  key <AD09> { [ o, O, Arabic_khah, NoSymbol ] };
+  key <AD10> { [ p, P, Arabic_hah, NoSymbol ] };
+  key <AD11> { [ bracketleft, braceleft, Arabic_jeem, NoSymbol ] };
+  key <AD12> { [ bracketright, braceright, Arabic_tcheh, NoSymbol ] };
+  key <AC01> { [ a, A, Arabic_sheen, Arabic_hamzaonwaw ] };
+  key <AC02> { [ s, S, Arabic_seen, Arabic_hamzaonyeh ] };
+  key <AC03> { [ d, D, Farsi_yeh, Arabic_yeh ] };
+  key <AC04> { [ f, F, Arabic_beh, Arabic_hamzaunderalef ] };
+  key <AC05> { [ g, G, Arabic_lam, Arabic_hamzaonalef ] };
+  key <AC06> { [ h, H, Arabic_alef, Arabic_maddaonalef ] };
+  key <AC07> { [ j, J, Arabic_teh, Arabic_tehmarbuta ] };
+  key <AC08> { [ k, K, Arabic_noon, guillemotright ] };
+  key <AC09> { [ l, L, Arabic_meem, guillemotleft ] };
+  key <AC10> { [ semicolon, colon, Arabic_keheh, NoSymbol ] };
+  key <AC11> { [ apostrophe, quotedbl, Arabic_gaf, Arabic_semicolon ] };
+  key <AB01> { [ z, Z, Arabic_zah, Arabic_kaf ] };
+  key <AB02> { [ x, X, Arabic_tah, NoSymbol ] };
+  key <AB03> { [ c, C, Arabic_zain, Arabic_jeh ] };
+  key <AB04> { [ v, V, Arabic_ra, 0x1000670 ] };
+  key <AB05> { [ b, B, Arabic_thal, 0x100200c ] };
+  key <AB06> { [ n, N, Arabic_dal, 0x1000654 ] };
+  key <AB07> { [ m, M, Arabic_peh, Arabic_hamza ] };
+  key <AB08> { [ comma, less, Arabic_waw, NoSymbol ] };
+  key <AB10> { [ slash, question, NoSymbol, Arabic_question_mark ] };
+};
