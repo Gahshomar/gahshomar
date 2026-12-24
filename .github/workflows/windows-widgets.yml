@@ -104,6 +104,7 @@ jobs:
           sudo apt-get install -y -q ffmpeg fonts-vazirmatn libraqm0 tesseract-ocr tesseract-ocr-fas
           pip install --quiet pyyaml numpy pillow
           mkdir films
+          ls raw/*.mp4 || { echo "::error::The board job made no films"; exit 1; }
           for f in raw/*.mp4; do
             n=$(basename "$f" .mp4)
             python3 qa/caption_video.py "$f" "raw/$n.steps.json" "films/$n.mp4" --lang "${n##*-}"
