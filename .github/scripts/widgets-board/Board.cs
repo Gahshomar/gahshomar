@@ -291,13 +291,14 @@ sealed class Board(string output) : IDisposable
         Wait(() => Cards().Count > 0, 30);
         Settle(3000);
         // How Windows' own widget takes a new size, to tell the board's ways from ours; it is no check.
-        if (Card("Weather") is { } weather)
-        {
-            var before = weather.BoundingRectangle.Height;
-            var chosen = Menu(weather, before > 400 ? "Medium" : "Large");
-            Settle(2000);
-            Console.WriteLine($"Weather: menu {chosen}, height {before} to {Card("Weather")?.BoundingRectangle.Height}");
-        }
+        foreach (var size in new[] { "Medium", "Small", "Large" })
+            if (Card("Weather") is { } weather)
+            {
+                var before = weather.BoundingRectangle.Height;
+                var chosen = Menu(weather, size);
+                Settle(2000);
+                Console.WriteLine($"Weather {size}: menu {chosen}, height {before} to {Card("Weather")?.BoundingRectangle.Height}");
+            }
         for (var i = 0; i < 12; i++)
         {
             var other = Cards().FirstOrDefault(c => c.Properties.Name.ValueOrDefault is not (DateName or CalendarName));
@@ -326,9 +327,15 @@ sealed class Board(string output) : IDisposable
         if (Plus is not { } plus) { Check(false, "no Add Widgets button"); return false; }
         Press(plus, "Add Widgets");
         if (Wait(() => Dialog()?.FindFirstDescendant(cf => cf.ByName(Provider).And(cf.ByControlType(ControlType.ListItem))), 30) is not { } mine) { Check(false, "Gahshomar is not in the Add widget dialog"); return false; }
-        Settle(1500);
-        Press(mine, Provider);
-        Settle(4000);
+        // While the dialog still loads, a click can be lost.
+        for (var i = 0; i < 4 && mine.Patterns.SelectionItem.PatternOrDefault?.IsSelected.ValueOrDefault != true; i++)
+        {
+            Settle(1500);
+            Press(mine, Provider);
+            Settle(1500);
+        }
+        if (mine.Patterns.SelectionItem.PatternOrDefault?.IsSelected.ValueOrDefault != true) { Check(false, "Gahshomar cannot be selected in the Add widget dialog"); return false; }
+        Settle(3000);
         // Our widgets are pages in the dialog, in the order of the app's manifest.
         if (name == CalendarName)
         {
@@ -376,9 +383,21 @@ sealed class Board(string output) : IDisposable
         }
         Settle(1000);
         var r = entry.BoundingRectangle;
+        void Click(int x)
+        {
+            var at = new Point(r.X + x, r.Y + r.Height / 2);
+            Mouse.MoveTo(at);
+            Settle(500);
+            var under = automation.FromPoint(at);
+            Console.WriteLine($"under the mouse: {under?.Properties.ControlType.ValueOrDefault} {under?.Properties.Name.ValueOrDefault}");
+            Mouse.Down(MouseButton.Left);
+            Settle(80);
+            Mouse.Up(MouseButton.Left);
+        }
         var ways = new (string Way, Action Do)[]
         {
-            ("mouse", () => { Mouse.MoveTo(new Point(r.X + 60, r.Y + r.Height / 2)); Settle(300); Mouse.Down(MouseButton.Left); Settle(80); Mouse.Up(MouseButton.Left); }),
+            ("mouse", () => Click(60)),
+            ("a second click", () => { Mouse.MoveTo(new Point(1500, 900)); Settle(1000); Click(100); }),
             ("keyboard", () => { entry.Focus(); Settle(300); Keyboard.Type(VirtualKeyShort.ENTER); }),
             ("toggle", () => entry.Patterns.Toggle.PatternOrDefault?.Toggle()),
         };
@@ -527,7 +546,7 @@ sealed class Film : IDisposable
     {
         this.path = path;
         ffmpeg = Process.Start(new ProcessStartInfo("ffmpeg",
-            $"-hide_banner -loglevel error -y -f gdigrab -framerate 15 -draw_mouse 1 -i desktop -vf crop=trunc(iw/2)*2:trunc(ih/2)*2 -c:v libx264 -preset veryfast -pix_fmt yuv420p -crf 25 \"{path}\"")
+            $"-hide_banner -loglevel error -y -f gdigrab -framerate 15 -draw_mouse 1 -i desktop -vf crop=1400:1080:0:0 -c:v libx264 -preset veryfast -pix_fmt yuv420p -crf 25 \"{path}\"")
         { RedirectStandardInput = true, UseShellExecute = false })!;
     }
 

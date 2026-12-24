@@ -119,6 +119,7 @@ public static class WidgetCards
                     Execute("today", t.Today, id: "today")),
             },
         };
+        var room = true; // for Coming up under the calendar
         var title = w.Mode == "months" ? f.Num(mo.Year) : f.MonthTitle(mo);
         body.Add(Columns(
             Column([Text(title + " ⌄", weight: "bolder")], valign: "center", select: Execute("months")),
@@ -148,6 +149,8 @@ public static class WidgetCards
             // Persian short names (پنجشنبه…) don't fit a seventh of a widget: initials, as the app.
             string head(Weekday d) { var n = f.WeekdayName(d, true); return rtl ? n[..1] : n; }
             body.Add(Columns(grid.Weekdays.Select(d => Column([Text(head(d), size: "small", subtle: true, align: "center", maxLines: 1)])).ToArray()));
+            // Six weeks fill the widget: the board would show the heading and drop the list.
+            room = grid.Days.Length / 7 < 6;
             for (var r = 0; r < grid.Days.Length / 7; r++)
             {
                 var cols = new List<JsonObject>();
@@ -168,8 +171,11 @@ public static class WidgetCards
                 body.Add(set);
             }
         }
-        body.Add(Text(t.ComingUp, size: "small", weight: "bolder", spacing: "medium"));
-        foreach (var r in Upcoming(g, today, 2)) body.Add(r!.DeepClone());
+        if (room)
+        {
+            body.Add(Text(t.ComingUp, size: "small", weight: "bolder", spacing: "medium"));
+            foreach (var r in Upcoming(g, today, 2)) body.Add(r!.DeepClone());
+        }
         return Card(f, body).ToJsonString();
     }
 
