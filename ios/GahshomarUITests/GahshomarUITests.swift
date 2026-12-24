@@ -63,7 +63,33 @@ final class GahshomarUITests: XCTestCase {
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
+    /// The iPhone's tabs; a wide iPad has none.
+    var pinnedTab: XCUIElement { app.tabBars.buttons[lang.strings.pinned].firstMatch }
+    var calendarTab: XCUIElement { app.tabBars.buttons[lang.strings.calendarTab].firstMatch }
+
+    func openPinnedTab() {
+        step("The Pinned tab", "زبانهٔ سنجاق‌شده")
+        pinnedTab.tap()
+        XCTAssertTrue(el("pinnedList").waitForExistence(timeout: 5), "the Pinned tab did not open")
+    }
+
+    func openCalendarTab() {
+        step("Back to the Calendar tab", "بازگشت به زبانهٔ تقویم")
+        calendarTab.tap()
+        XCTAssertTrue(el("dayList").waitForExistence(timeout: 5), "the Calendar tab did not open")
+    }
+
+    /// Scrolls the pinned dates until `e` can be tapped (three rows do not fit on an iPhone SE).
+    func scrollPins(to e: XCUIElement) {
+        for _ in 0..<4 where !(e.exists && e.isHittable) { el("pinnedList").swipeUp(velocity: .slow) }
+    }
+
     func tap(_ id: String) {
+        // On the iPhone these two are in the ⋯ menu.
+        if ["settings", "export"].contains(id), !el(id).exists, el("more").exists {
+            step("Open the ⋯ menu", "باز کردن فهرست ⋯")
+            el("more").tap()
+        }
         let e = el(id)
         XCTAssertTrue(reveal(e), "no \(id)")
         if let (en, fa) = Self.labels(id) { step(en, fa) }
@@ -116,7 +142,7 @@ final class GahshomarUITests: XCTestCase {
             "yearButton": ("Open the year picker", "باز کردن انتخاب سال"),
             "previousMonth": ("Previous month", "ماه پیش"),
             "nextMonth": ("Next month", "ماه بعد"),
-            "pinned": ("Open the pinned dates", "باز کردن تاریخ‌های سنجاق‌شده"),
+            "showMonth": ("Show the whole month", "نمایش همهٔ ماه"),
             "pinButton": ("Pin or unpin the day", "سنجاق کردن یا برداشتن سنجاق روز"),
             "clearAll": ("Clear all pinned dates", "پاک کردن همه سنجاق‌ها"),
             "otherDate": ("Switch to the other calendar", "رفتن به تقویم دیگر"),
@@ -206,11 +232,19 @@ final class GahshomarUITests: XCTestCase {
             closePopover("yearWheel")
             tap("today")
 
-            tap("pinned")
-            XCTAssertTrue(app.navigationBars[t.pinnedTitle].waitForExistence(timeout: 3))
+            openPinnedTab()
             settle()
             snap("pinned-\(tag)")
-            tap("done")
+            // Five pins fold the month to one week; the handle opens it again.
+            for d in ["2026-12-08", "2026-12-15", "2026-12-20"] { tap("day-\(d)") }
+            XCTAssertTrue(el("showMonth").waitForExistence(timeout: 3), "five pins did not fold the month")
+            settle()
+            XCTAssertTrue(el("day-2026-12-20").exists, "the week shown is not the selected day's")
+            XCTAssertFalse(el("day-2026-12-08").exists, "the month is not folded")
+            snap("pinned-week-\(tag)")
+            tap("showMonth")
+            XCTAssertTrue(el("day-2026-12-08").waitForExistence(timeout: 3), "the month did not open")
+            openCalendarTab()
 
             tap("newEvent")
             XCTAssertTrue(el("eventTitle").waitForExistence(timeout: 3))
@@ -321,11 +355,11 @@ final class GahshomarUITests: XCTestCase {
                 sleep(4)
             }
             // Portrait keeps the board from 800 points (11-inch and larger); an iPad mini (744)
-            // gets the phone layout, with the pinned dates behind the toolbar's Pinned button.
+            // gets the phone layout, with the pinned dates on their own tab.
             if app.windows.firstMatch.frame.width >= 800 {
                 XCTAssertTrue(el("pin-2026-12-21").waitForExistence(timeout: 3))
             } else {
-                XCTAssertTrue(el("pinned").waitForExistence(timeout: 3))
+                XCTAssertTrue(pinnedTab.waitForExistence(timeout: 3))
             }
             snap("ipad-portrait-\(lang.rawValue)-\(dark ? "dark" : "light")")
             endClip() // Finish portrait before the next language rotates the iPad.
@@ -380,8 +414,8 @@ final class GahshomarUITests: XCTestCase {
     func testQuickActions() {
         launch(.en, extra: ["-GahshomarQuickAction", "new"])
         XCTAssertTrue(el("eventTitle").waitForExistence(timeout: 5))
-        let t = launch(.en, extra: ["-GahshomarQuickAction", "pinned"])
-        XCTAssertTrue(app.navigationBars[t.pinnedTitle].waitForExistence(timeout: 5))
+        launch(.en, extra: ["-GahshomarQuickAction", "pinned"])
+        XCTAssertTrue(el("pinnedList").waitForExistence(timeout: 5))
     }
 
     /// The app's icon among the others. Light only: the simulator's Home Screen keeps light icons in dark mode.
@@ -415,15 +449,30 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertEqual(el("pinButton").label, t.pin)
         tap("pinButton")
         XCTAssertEqual(el("pinButton").label, t.unpin)
-        XCTAssertTrue(el("pinned").label.contains("(3)"))
-        tap("pinned")
-        XCTAssertTrue(el("pin-2026-12-21").waitForExistence(timeout: 3))
+        openPinnedTab()
+        // The month is on top here too; the three pinned days (Nowruz is in another month) are marked.
+        XCTAssertTrue(el("monthButton").isHittable && el("grid").exists, "no month above the pinned dates")
+        XCTAssertTrue(el("day-2026-12-21").isSelected && el("day-2026-12-18").isSelected)
+        XCTAssertFalse(el("day-2026-12-20").isSelected)
+        let row = el("pin-2026-12-21")
+        scrollPins(to: row)
         // New pins go to the end, so this one counts from Nowruz, the row before it.
-        XCTAssertTrue(el("pin-2026-12-21").label.contains("90 days"), el("pin-2026-12-21").label)
+        XCTAssertTrue(row.label.contains("90 days"), row.label)
+        step("Tap the day to unpin it", "زدن روز برای برداشتن سنجاق")
+        el("day-2026-12-21").tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 3), "a tap did not unpin the day")
+        XCTAssertFalse(el("day-2026-12-21").isSelected)
+        step("Tap a day to pin it", "زدن یک روز برای سنجاق کردن")
+        el("day-2026-12-20").tap()
+        XCTAssertTrue(el("day-2026-12-20").isSelected, "a tap did not pin the day")
+        scrollPins(to: el("pin-2026-12-20"))
+        XCTAssertTrue(el("pin-2026-12-20").exists, "the pinned day is not in the list")
+        scrollPins(to: el("clearAll"))
         tap("clearAll")
-        XCTAssertTrue(app.staticTexts[t.noPins].waitForExistence(timeout: 3))
-        tap("done")
-        XCTAssertTrue(el("pinned").label.contains("(0)"))
+        XCTAssertTrue(app.staticTexts[t.tapToPin].waitForExistence(timeout: 3))
+        openCalendarTab()
+        XCTAssertEqual(el("selectedDay").label.contains("December 20, 2026"), true, el("selectedDay").label)
+        XCTAssertEqual(el("pinButton").label, t.pin)
     }
 
     func testAddEditDeleteEvent() {
@@ -585,14 +634,9 @@ final class GahshomarUITests: XCTestCase {
     /// events-and-settings-kept). The board of a big iPad shows the pinned dates all the time.
     func checkKeptAfterReopening() {
         launch(.en, demo: false)
-        let board = !el("pinned").exists
-        func openPins() { if !board { tap("pinned") } }
-        func closePins() {
-            guard !board else { return }
-            tap("done")
-            _ = el("done").waitForNonExistence(timeout: 3)
-            sleep(1)
-        }
+        let board = !pinnedTab.exists
+        func openPins() { if !board { openPinnedTab() } }
+        func closePins() { if !board { openCalendarTab() } }
         let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'row-' AND label CONTAINS 'Violin exam'")).firstMatch
 
         // Every setting away from its English default (the language comes last).
@@ -647,7 +691,13 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Yalda night"].exists, "cultural occasions are on again")
         openPins()
         // The board's table may need scrolling for its third row; it is checked below, as the second.
-        if !board { XCTAssertTrue(el("pin-2026-12-21").waitForExistence(timeout: 5), "the added date is gone") }
+        if !board {
+            let added = el("pin-2026-12-21")
+            for _ in 0..<3 where !added.waitForExistence(timeout: 2) { el("pinnedList").swipeUp(velocity: .slow) }
+            XCTAssertTrue(added.exists, "the added date is gone")
+            el("pinnedList").swipeDown()
+            sleep(1)
+        }
         let moved = pinRow("2026-12-18")
         XCTAssertGreaterThan(moved.midY, pinRow("2027-03-21").midY, "the order is lost")
         snap("kept-after-reopening\(board ? "-ipad" : "")")
@@ -663,6 +713,7 @@ final class GahshomarUITests: XCTestCase {
         openPins()
         XCTAssertLessThan(pinRow("2027-03-21").midY, pinRow("2026-12-21").midY)
         XCTAssertFalse(el("pin-2026-12-18").exists, "the removed date is back")
+        if !board { scrollPins(to: el("clearAll")) }
         tap("clearAll")
         XCTAssertTrue(el("pin-2027-03-21").waitForNonExistence(timeout: 3))
         closePins()
@@ -681,7 +732,7 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertFalse(row.waitForExistence(timeout: 1), "the deleted event is back")
         XCTAssertFalse(app.staticTexts["شب یلدا"].exists, "cultural occasions are on again")
         openPins()
-        XCTAssertTrue(app.staticTexts[AppLang.fa.strings.noPins].waitForExistence(timeout: 3), "the emptied table is not empty")
+        XCTAssertTrue(app.staticTexts[board ? AppLang.fa.strings.noPins : AppLang.fa.strings.tapToPin].waitForExistence(timeout: 3), "the emptied table is not empty")
         closePins()
     }
 
@@ -702,20 +753,21 @@ final class GahshomarUITests: XCTestCase {
             let targets: [TourStep: String] = [
                 .calendar: "calendarSwitch", .today: "today", .month: "monthButton", .grid: "grid",
                 .day: "selectedDay", .other: "otherDate", .events: "dayList", .new: "newEvent",
-                .export: "export", .pin: "pinButton", .pins: "pinned", .settings: "settings",
+                .export: "more", .pin: "pinButton", .settings: "more",
             ]
             for step in TourStep.allCases {
                 let title = app.staticTexts[t.tour(step).title].firstMatch
                 XCTAssertTrue(title.waitForExistence(timeout: 8), "\(lang) step \(step) did not show")
                 self.step("Tour step \(step.rawValue + 1): \(t.tour(step).title)",
                           "راهنما، گام \(Self.faDigits(step.rawValue + 1)): \(t.tour(step).title)")
-                XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", t.tour(step).body)).firstMatch.exists, "\(lang) step \(step) body")
+                let words = step == .export ? t.tourExportInMenu : t.tour(step).body
+                XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", words)).firstMatch.exists, "\(lang) step \(step) body")
                 // The tip sits next to its control, not somewhere else on the screen.
-                let target = el(targets[step]!)
+                let target = targets[step].map(el) ?? pinnedTab
                 XCTAssertTrue(target.exists, "no target for \(step)")
                 // Measured from the tip's nearest part (title on top, buttons at the bottom), so tall tips
                 // above a bottom-bar control count as next to it.
-                let body = app.staticTexts.matching(NSPredicate(format: "label == %@", t.tour(step).body)).firstMatch
+                let body = app.staticTexts.matching(NSPredicate(format: "label == %@", words)).firstMatch
                 let last = step == TourStep.allCases.last
                 let next = app.buttons[last ? t.tourDone : t.tourNext].firstMatch
                 XCTAssertTrue(next.exists)

@@ -302,8 +302,10 @@ public final class AppModel {
 
     // MARK: pins
 
-    public func togglePin() {
-        if let i = pins.firstIndex(of: selected) { pins.remove(at: i) } else { pins.append(selected) }
+    /// Pins or unpins the selected day, or the day given.
+    public func togglePin(_ iso: String? = nil) {
+        let day = iso ?? selected
+        if let i = pins.firstIndex(of: day) { pins.remove(at: i) } else { pins.append(day) }
         save()
     }
     public func removePins(at offsets: IndexSet) {

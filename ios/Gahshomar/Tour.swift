@@ -12,6 +12,13 @@ final class Tour {
     /// A new run gets new tip ids, so tips TipKit already closed can show again.
     private(set) var run = 0
 
+    /// On the iPhone's layout "Add to My Calendar" is in the ⋯ menu.
+    var exportInMenu = false
+
+    func text(_ s: TourStep, _ t: Strings) -> TourText {
+        s == .export && exportInMenu ? TourText(title: t.tour(s).title, body: t.tourExportInMenu) : t.tour(s)
+    }
+
     /// Set by end(), so a step still on its way does not open after the tour was skipped.
     private var ended = false
 
@@ -41,7 +48,7 @@ final class Tour {
 
     /// The tip to show on the control for `s`, or nil while another step is showing.
     func tip(_ s: TourStep, _ t: Strings) -> TourTip? {
-        step == s ? TourTip(step: s, run: run, t: t, tour: self) : nil
+        step == s ? TourTip(step: s, run: run, t: t, tour: self, text: text(s, t)) : nil
     }
 }
 
@@ -52,8 +59,9 @@ struct TourTip: Tip {
     let tour: Tour
 
     var id: String { "tour.\(run).\(step.rawValue)" }
-    var title: Text { Text(t.tour(step).title) }
-    var message: Text? { Text(t.tour(step).body) }
+    let text: TourText
+    var title: Text { Text(text.title) }
+    var message: Text? { Text(text.body) }
     var actions: [Action] {
         let last = step == TourStep.allCases.last
         let tour = tour
@@ -90,15 +98,16 @@ extension View {
 }
 
 /// The tour's tip for `step` in the layout (not a popover), with its arrow pointing up at the
-/// view above it, while that step is current.
+/// view above it (or down, with `arrow: .bottom`), while that step is current.
 struct InlineTourTip: View {
     let step: TourStep
     let tour: Tour
     let t: Strings
+    var arrow: Edge = .top
 
     var body: some View {
         let tip = tour.tip(step, t)
-        Group { if let tip { TipView(tip, arrowEdge: .top) } }
+        Group { if let tip { TipView(tip, arrowEdge: arrow) } }
             .task(id: tip?.id) { await endWhenClosed(tip, step, tour) }
     }
 }

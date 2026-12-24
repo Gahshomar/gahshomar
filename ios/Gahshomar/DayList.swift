@@ -104,9 +104,15 @@ struct DayRowView: View {
     @Environment(AppModel.self) private var model
     let row: DayRow
     let edit: (YearlyEvent) -> Void
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         let r = row
+        // At the accessibility text sizes the count goes under the title, or its words would be split.
+        let stacked = textSize.isAccessibilitySize
+        let count = Text(r.countdown)
+            .font(.caption.weight(r.soon ? .semibold : .regular))
+            .foregroundStyle(r.soon ? Color.accentColor : .secondary)
         let content = HStack(spacing: 10) {
             Circle()
                 .fill(r.kind == .event ? Color.orange : Color.purple)
@@ -116,12 +122,10 @@ struct DayRowView: View {
                 if !r.subtitle.isEmpty {
                     Text(r.subtitle).font(.caption).foregroundStyle(.secondary)
                 }
+                if stacked { count }
             }
             Spacer(minLength: 6)
-            Text(r.countdown)
-                .font(.caption.weight(r.soon ? .semibold : .regular))
-                .foregroundStyle(r.soon ? Color.accentColor : .secondary)
-                .multilineTextAlignment(.trailing)
+            if !stacked { count.multilineTextAlignment(.trailing) }
         }
         if let id = r.eventId, let ev = model.event(id) {
             Button { edit(ev) } label: { content.contentShape(Rectangle()) }
