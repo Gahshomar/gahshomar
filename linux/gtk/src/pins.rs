@@ -13,6 +13,7 @@ use gahshomar_core::pins::{move_pin, pin_rows};
 use gahshomar_core::{Day, ItemKind};
 
 use crate::app::St;
+use crate::room::Room;
 use crate::ui::{t, Ui};
 
 pub struct PinsView {
@@ -28,7 +29,7 @@ pub struct PinsView {
     narrow_list: gtk::ListBox,
     /// Holds both and lets the parent give it any width, so its own width says how
     /// much room there is.
-    fit: gtk::ScrolledWindow,
+    fit: Room,
     stacked: Rc<Cell<bool>>,
     ui: Weak<Ui>,
 }
@@ -74,20 +75,17 @@ impl PinsView {
         let both = gtk::Box::new(gtk::Orientation::Vertical, 0);
         both.append(&list);
         both.append(&narrow_list);
-        // `fit` lets the parent give it any width, so its own width says how much room there is.
-        let fit = gtk::ScrolledWindow::builder()
-            .hscrollbar_policy(gtk::PolicyType::External)
-            .vscrollbar_policy(gtk::PolicyType::Never)
-            .propagate_natural_height(true)
-            .child(&both)
-            .build();
+        // `fit` takes any width, so its own width says how much room there is, and it is
+        // as tall as the rows are at that width (a name that wraps makes its row taller).
+        let fit = Room::new(&both);
+        fit.set_widget_name("pins-room");
         root.append(&fit);
         let stacked = Rc::new(Cell::new(false));
         // Show the table when it fits and the stacked rows when it does not.
         // (Checked when the room changes and after each refresh.)
         let v = PinsView { root, title_box, count, clear_btn, list, narrow_list, fit, stacked, ui: w };
         let chooser = v.chooser();
-        v.fit.hadjustment().connect_page_size_notify(move |_| chooser());
+        v.fit.connect_width(chooser);
         v
     }
 
@@ -286,8 +284,7 @@ impl PinsView {
                     eb.append(&dot(ev_kind));
                     let e = lab(&ev_text);
                     e.add_css_class("dim-label");
-                    e.set_ellipsize(gtk::pango::EllipsizeMode::End);
-                    e.add_css_class("gs-may-cut");
+                    e.set_wrap(true);
                     eb.append(&e);
                     v.append(&eb);
                 }
@@ -309,9 +306,9 @@ impl PinsView {
                 if !ev_text.is_empty() {
                     eb.append(&dot(ev_kind));
                     let e = lab(&ev_text);
-                    e.set_ellipsize(gtk::pango::EllipsizeMode::End);
-                    e.add_css_class("gs-may-cut");
-                    e.set_tooltip_text(Some(&ev_text));
+                    // Long names wrap; with less room than this the rows are stacked instead.
+                    e.set_wrap(true);
+                    e.set_width_chars(ev_text.chars().count().min(14) as i32);
                     eb.append(&e);
                 }
                 hb.append(&eb);

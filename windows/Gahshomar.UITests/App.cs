@@ -82,7 +82,7 @@ public sealed class App : IDisposable
             if (video is not null)
             {
                 Settle(800);
-                recorder = new Recorder(Path.Combine(Videos, video + ".mp4"), videoArea ?? Window.BoundingRectangle);
+                recorder = new Recorder(Path.Combine(Videos, video + ".mp4"), videoArea ?? Frame(Window));
             }
             Wait.UntilInputIsProcessed(TimeSpan.FromMilliseconds(400));
         }
@@ -203,9 +203,20 @@ public sealed class App : IDisposable
     {
         Settle(500);
         var path = Path.Combine(Shots, name + ".png");
-        Capture.Rectangle(Window.BoundingRectangle).ToFile(path);
+        Capture.Rectangle(Frame(Window)).ToFile(path);
         return path;
     }
+
+    /// <summary>The window as one sees it: UI Automation's rectangle also holds the see-through
+    /// border it is resized by.</summary>
+    public static Rectangle Frame(AutomationElement window) =>
+        DwmGetWindowAttribute(window.Properties.NativeWindowHandle.Value, 9 /* DWMWA_EXTENDED_FRAME_BOUNDS */, out var r, 16) == 0
+            ? Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom) : window.BoundingRectangle;
+
+    struct Edges { public int Left, Top, Right, Bottom; }
+
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+    static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out Edges value, int size);
 
     public static string ShotOf(AutomationElement e, string name)
     {

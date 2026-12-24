@@ -231,7 +231,7 @@ jobs:
           $pkg = Get-AppxPackage -Name Gahshomar.GahshomarPersianCalendar
           "$($pkg.Version) $($pkg.Architecture)"
           "GAHSHOMAR_AUMID=$($pkg.PackageFamilyName)!App" | Out-File -Append $env:GITHUB_ENV
-          Get-AppxPackage *WebExperience*, *WidgetsPlatformRuntime* | Format-Table Name, Version
+          Get-AppxPackage | Where-Object Name -match 'WebExperience|WidgetsPlatformRuntime' | Format-Table Name, Version
           choco install ffmpeg -y --no-progress | Out-Null
       - name: Add the widgets to the board, on video
         shell: pwsh

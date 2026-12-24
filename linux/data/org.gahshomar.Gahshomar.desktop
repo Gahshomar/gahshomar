@@ -2,6 +2,8 @@
 Type=Application
 Name=Gahshomar
 Name[fa]=گاه‌شمار
+X-GNOME-FullName=Gahshomar Persian Calendar
+X-GNOME-FullName[fa]=گاه‌شمار، تقویم شمسی
 GenericName=Persian Calendar
 GenericName[fa]=تقویم شمسی
 Comment=Persian and Gregorian dates side by side, with your yearly events

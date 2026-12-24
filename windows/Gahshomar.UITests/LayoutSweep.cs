@@ -12,7 +12,7 @@ public class LayoutSweep
     public static TheoryData<int, string, double> Cases()
     {
         var d = new TheoryData<int, string, double>();
-        foreach (var w in new[] { 400, 480, 600, 720, 839, 840, 1024, 1280, 1499, 1500, 1920 })
+        foreach (var w in new[] { 400, 480, 600, 720, 840, 905, 940, 1024, 1280, 1500, 1530, 1600, 1920 })
             foreach (var lang in new[] { "fa", "en" })
                 foreach (var scale in new[] { 1.0, 1.3 })
                     d.Add(w, lang, scale);
@@ -86,6 +86,15 @@ public class LayoutSweep
             try { r = e.BoundingRectangle; } catch (Exception) { continue; }
             if (r.Left < win.Left - 1 || r.Right > win.Right + 1)
                 problems.Add($"{label} {r} is cut off by the window {win}");
+        }
+        // The day's column keeps the page's margin (it once ran out of the window by less than a
+        // button, with its texts cut).
+        var frame = App.Frame(app.Window);
+        foreach (var id in new[] { "PinButton", "NewEvent", "Export" })
+        {
+            if (app.TryFind(id)?.BoundingRectangle is not { Width: > 0 } r) continue;
+            if (r.Left < frame.Left + 15 || r.Right > frame.Right - 15)
+                problems.Add($"{id} {r} is outside the page's margin in the window {frame}");
         }
         // Nothing under a pane divider (a Today button cut to "Too" by it once).
         foreach (var id in new[] { "Split0", "Split1" })

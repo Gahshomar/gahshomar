@@ -10,6 +10,7 @@ if [ -z "${TRAY_INNER:-}" ]; then
   exec env TRAY_INNER=1 dbus-run-session -- "$0" "$BIN" "$OUT"
 fi
 mkdir -p "$OUT"
+rm -f "$OUT"/*.png   # no pictures left from an earlier run
 # The real date (fixed for the run), so the pictures agree with the desktop's clock.
 export LANG=C.UTF-8 LC_ALL=C.UTF-8 GAHSHOMAR_TODAY=${GAHSHOMAR_TODAY:-$(date +%F)} GAHSHOMAR_HOME=$(mktemp -d)
 J=$("$BIN" --lang en panel --format json)

@@ -127,7 +127,7 @@ jobs:
             white=$(ffmpeg -v error -ss "$from" -t "$length" -i "$raw" -an \
               -vf "fps=1,signalstats,metadata=print:key=lavfi.signalstats.YMAX:file=-" -f null - \
               | sed -n 's/.*YMAX=//p' | sort -n \
-              | awk '{v[NR]=$1} END {w=(v[int((NR+1)/2)]-16)/219; printf "%.2f", NR==0||w>1 ? 1 : w<0.3 ? 0.3 : w}')
+              | awk '{v[NR]=$1} END {w=(v[int((NR+1)/2)]-16)/219; if (NR==0 || w>1) w=1; if (w<0.3) w=0.3; printf "%.2f", w}')
             echo "$name: white at $white"
             ffmpeg -v error -y -ss "$from" -t "$length" -i "$raw" -vf "colorlevels=rimax=$white:gimax=$white:bimax=$white" \
               -c:v libx264 -preset veryfast -crf 23 -pix_fmt yuv420p "ios/videos/raw/$name-cut.mp4"

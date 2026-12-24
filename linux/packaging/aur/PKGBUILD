@@ -3,7 +3,7 @@
 pkgname=gahshomar
 pkgver=6.0.0
 pkgrel=1
-pkgdesc="Persian and Gregorian dates, with your yearly events: app, top-bar extension, tray, panel text and Plasma widget"
+pkgdesc="Gahshomar Persian Calendar: Persian and Gregorian dates, with your yearly events; app, top-bar extension, tray, panel text and Plasma widget"
 arch=('x86_64' 'aarch64')
 url="https://gahshomar.org"
 license=('MIT' 'LicenseRef-Gahshomar-icon') # the icon: data/icons/LICENSE, installed as LICENSE.icon
