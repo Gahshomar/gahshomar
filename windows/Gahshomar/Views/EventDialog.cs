@@ -68,10 +68,9 @@ public static class EventDialog
 
         TextBlock Small(string s = "") => new()
         {
-            Text = s, TextWrapping = TextWrapping.WrapWholeWords, Style = (Style)res["CaptionTextBlockStyle"],
-            Foreground = (Brush)res["TextFillColorSecondaryBrush"],
+            Text = s, TextWrapping = TextWrapping.WrapWholeWords, Style = (Style)res["SecondaryCaption"],
         };
-        var problem = new TextBlock { TextWrapping = TextWrapping.WrapWholeWords, Foreground = (Brush)res["SystemFillColorCriticalBrush"], Visibility = Visibility.Collapsed };
+        var problem = new TextBlock { TextWrapping = TextWrapping.WrapWholeWords, Style = (Style)res["ProblemText"], Visibility = Visibility.Collapsed };
         AutomationProperties.SetAutomationId(problem, "EventProblem");
         AutomationProperties.SetLiveSetting(problem, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
         var next = new TextBlock { TextWrapping = TextWrapping.WrapWholeWords, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };

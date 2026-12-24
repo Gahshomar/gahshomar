@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.gahshomar.shared.Store
 import org.gahshomar.shared.strings
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -17,7 +18,7 @@ import org.junit.runner.RunWith
 
 /**
  * On a real emulator: the Rust core loads, the first run opens the tour, and a new yearly event
- * is saved, listed and kept.
+ * is saved, listed and kept. The app icon's menu has the shortcuts it should.
  */
 @RunWith(AndroidJUnit4::class)
 class SmokeTest {
@@ -39,5 +40,10 @@ class SmokeTest {
         assertTrue(store.book.events().any { it.title == "Smoke test day" || it.titleEn == "Smoke test day" })
         rule.onNodeWithTag("calendar").performScrollToNode(androidx.compose.ui.test.hasText("Smoke test day"))
         rule.onNodeWithText("Smoke test day").assertExists()
+
+        // The app icon's menu: a new yearly event and today, no pinned dates (rule app-icon-menu).
+        val shortcuts = rule.activity.getSystemService(android.content.pm.ShortcutManager::class.java)
+        assertEquals(listOf("new_event"), shortcuts.manifestShortcuts.map { it.id })
+        assertEquals(listOf("today"), shortcuts.dynamicShortcuts.map { it.id })
     }
 }
