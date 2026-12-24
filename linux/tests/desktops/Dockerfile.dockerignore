@@ -1,0 +1,5 @@
+# What the "try" build does not need from the repository.
+.git
+**/target
+**/node_modules
+**/dist

@@ -1,0 +1,18 @@
+// The Linux desktops with Gahshomar, used by hand from a browser (linux/try/server.py):
+// https://codespaces.new/Gahshomar/gahshomar
+{
+  "name": "Gahshomar on Linux desktops",
+  "build": {
+    "dockerfile": "../linux/tests/desktops/Dockerfile",
+    "context": "..",
+    "target": "try"
+  },
+  "remoteUser": "try",
+  "forwardPorts": [6080],
+  "portsAttributes": {
+    "6080": { "label": "Linux desktops", "onAutoForward": "openBrowser" }
+  },
+  "otherPortsAttributes": { "onAutoForward": "ignore" },
+  "postStartCommand": "linux/try/start.sh",
+  "postAttachCommand": "linux/try/start.sh --link"
+}

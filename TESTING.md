@@ -91,3 +91,17 @@ word. This needs Playwright's own browser without a wrapper: a wrapped one passe
 text a little differently from the runner. In a Claude Code cloud session, add
 `CHROMIUM_BIN=/opt/pw-browsers/headless_shell_as_downloaded/chrome-headless-shell` to the command.
 The icon sheet's labels use a system font, so its test is left out here and runs in CI only.
+
+## Trying the Linux desktops by hand
+
+GNOME, KDE Plasma, Xfce, Sway and i3, each with Gahshomar installed, open in a browser, also a
+tablet's: create a [GitHub Codespace](https://codespaces.new/Gahshomar/gahshomar) (the first
+start builds the desktops, 10 to 15 minutes) and open port 6080. On your own computer:
+
+```sh
+docker build -t gahshomar-try --target try -f linux/tests/desktops/Dockerfile .
+docker run --init -p 127.0.0.1:6080:6080 -v "$PWD:/src" gahshomar-try sh -c '/src/linux/try/start.sh && sleep infinity'
+```
+
+then open http://localhost:6080. Plasma runs without its own window manager there (KWin needs a
+graphics card), so its menus open in the middle of the screen. The code is in `linux/try`.
