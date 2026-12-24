@@ -1,8 +1,8 @@
 # Checks the iPhone app: builds the Rust core for iOS (UniFFI Swift bindings), runs the logic
 # tests of ios/GahshomarKit on the Mac, then the UI tests in the iOS Simulator in Persian and
 # English, light and dark, which also take the screenshots for the visual review (uploaded as the
-# `ios-screenshots-*` artifacts). Four jobs run side by side, each building the app: `ui` (phone
-# and iPad UI tests), `layout` (width and text-size sweep that fails on overlapping or clipped
+# `ios-screenshots-*` artifacts). Five jobs run side by side, each building the app: `ui` (phone
+# UI tests), `ipad` (iPad UI tests), `layout` (width and text-size sweep that fails on overlapping or clipped
 # controls), `small` (the UI tests on an iPhone SE) and `watch` (Apple Watch app). Simulator only: nothing is signed or uploaded to Apple. See TESTING.md.
 name: iOS app
 
