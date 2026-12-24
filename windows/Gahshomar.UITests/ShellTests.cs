@@ -93,7 +93,7 @@ public class ShellTests
 
     /// <summary>The app's icon in the notification area, where Windows shows it (opens the hidden
     /// icons when it is there).</summary>
-    static AutomationElement TrayIcon(App app, string name)
+    internal static AutomationElement TrayIcon(App app, string name)
     {
         var desktop = app.Automation.GetDesktop();
         var bar = desktop.FindFirstChild(cf => cf.ByClassName("Shell_TrayWnd"));
