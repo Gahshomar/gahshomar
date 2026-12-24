@@ -233,22 +233,32 @@ public sealed partial class CalendarPage : UserControl
         catch (System.Text.Json.JsonException) { return d; }
     }
 
-    void Splitter_Done(object sender, Microsoft.UI.Xaml.Input.ManipulationCompletedRoutedEventArgs e)
+    void Splitter_Done(object sender, Microsoft.UI.Xaml.Input.ManipulationCompletedRoutedEventArgs e) => Moved(sender);
+
+    // The dividers move with the arrow keys too.
+    void Splitter_KeyUp(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
     {
-        SaveWidths();
+        if (e.Key is Windows.System.VirtualKey.Left or Windows.System.VirtualKey.Right) Moved(sender);
+    }
+
+    void Moved(object divider)
+    {
+        SaveWidths(divider);
         FitPanes();
         ArrangeControls();
         FitClearAll();
         FitButtons();
     }
 
-    void SaveWidths()
+    // Only the column that was moved: the other one may be narrower than chosen, for lack of room.
+    void SaveWidths(object divider)
     {
         var w = LoadWidths();
         w = Current switch
         {
             Mode.Two => w with { Day2 = Col1.ActualWidth },
-            Mode.Three => w with { Cal3 = Col0.ActualWidth, Day3 = Col2.ActualWidth },
+            Mode.Three when divider == Split0 => w with { Cal3 = Col0.ActualWidth },
+            Mode.Three => w with { Day3 = Col2.ActualWidth },
             _ => w,
         };
         M.Set(AppModel.Keys.Panes, System.Text.Json.JsonSerializer.Serialize(w));

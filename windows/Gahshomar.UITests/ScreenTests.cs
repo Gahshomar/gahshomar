@@ -119,7 +119,7 @@ public class ScreenTests
         // Persian opens on the Persian calendar, English on the Gregorian one.
         Assert.Contains(lang == "fa" ? "۳۰ آذر" : "December 21", app.Text("DayTitle"));
         App.Settle(600);
-        FlaUI.Core.Capturing.Capture.Rectangle(app.Window.BoundingRectangle).ToFile(Path.Combine(dir, $"win-{lang}.png"));
+        FlaUI.Core.Capturing.Capture.Rectangle(App.Frame(app.Window)).ToFile(Path.Combine(dir, $"win-{lang}.png"));
     }
 
     /// <summary>The Store listing's pictures (its texts are in fastlane/metadata/windows). The Store
