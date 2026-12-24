@@ -160,8 +160,14 @@ def prepare(api, folder):
                 bundleId=('bundleIds', bundle_id), certificates=[('certificates', certificate['id'])])['attributes']
     finally:
         if not profiles:  # `clean` could not find them
+            left = []
             for c in made.values():
-                api.call('DELETE', f'/v1/certificates/{c["id"]}')
+                try:
+                    api.call('DELETE', f'/v1/certificates/{c["id"]}')
+                except Problem as p:
+                    left.append(str(p))
+            if left:
+                raise Problem('\n'.join(left))
     write(f'{folder}/p12-password', secrets.token_hex(16))
     for name, c in made.items():
         save(folder, name, c)
