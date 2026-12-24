@@ -361,8 +361,8 @@ Item {
     function isText(it) { return typeof it.contentWidth === "number" && typeof it.text === "string" && it.elide !== undefined && it.wrapMode !== undefined && it.truncated !== undefined }
     function rectOf(it) { const p = it.mapToItem(null, 0, 0); return Qt.rect(p.x, p.y, it.width, it.height) }
     function overlap(a, b) { return a.x + 1 < b.x + b.width && b.x + 1 < a.x + a.width && a.y + 1 < b.y + b.height && b.y + 1 < a.y + a.height }
-    // Dates and the month must never be cut short.
-    readonly property var keep: ["pinMain", "pinOther", "pinOther2", "pinEv", "upTitle", "upSub", "xTitle", "xEvTitle", "xEvEvery", "selLong", "selWday", "wdHead", "headText"]
+    // The only text that may be cut short: event names in the month's day boxes.
+    readonly property var mayCut: ["dayEv"]
 
     function check(tag, top) {
         top = top || QQC2.Overlay.overlay.parent
@@ -380,7 +380,7 @@ Item {
             if (it.elide === Text.ElideNone && it.wrapMode === Text.NoWrap && it.contentWidth > it.width + 2 && it.width > 0) {
                 fail(tag + ": text spills out of its box: '" + it.text + "' (" + Math.round(it.contentWidth) + " > " + Math.round(it.width) + ")"); n++
             }
-            if (it.truncated && (keep.indexOf(it.objectName) >= 0 || keep.indexOf(it.parent && it.parent.objectName) >= 0)) {
+            if (it.truncated && mayCut.indexOf(it.objectName) < 0) {
                 fail(tag + ": cut short: '" + it.text + "'"); n++
             }
             const r = rectOf(it)

@@ -131,13 +131,18 @@ QQC2.Page {
             anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
             anchors.leftMargin: tbl.side + Kirigami.Units.smallSpacing
             anchors.rightMargin: tbl.side
-            Kirigami.Heading { id: pinsTitle; level: 3; font.weight: Font.DemiBold; text: root.t("pins"); elide: Text.ElideRight; Layout.fillWidth: true }
+            Kirigami.Heading { id: pinsTitle; level: 3; font.weight: Font.DemiBold; text: root.t("pins"); elide: Text.ElideRight; Layout.fillWidth: true; objectName: "pinsTitle" }
             QQC2.ToolButton {
                 objectName: "clearPins"
                 // Keeps its height when hidden, so the page does not move with the first pinned date.
                 opacity: tbl.pins.length > 0 ? 1 : 0
                 enabled: opacity > 0
                 text: root.t("clear")
+                icon.name: display === QQC2.AbstractButton.IconOnly ? "edit-clear-all" : ""
+                // Just an icon (its name as a tooltip) where the title and the text do not fit.
+                display: pinsTitle.implicitWidth + fm.advanceWidth(text) + Kirigami.Units.gridUnit * 1.5 > headLine.width ? QQC2.AbstractButton.IconOnly : QQC2.AbstractButton.TextOnly
+                QQC2.ToolTip.text: text
+                QQC2.ToolTip.visible: display === QQC2.AbstractButton.IconOnly && hovered
                 onClicked: root.act("clearPins")
             }
         }
