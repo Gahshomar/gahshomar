@@ -8,6 +8,8 @@ options:
     watchOS: "10.0"
   developmentLanguage: en
   createIntermediateGroups: true
+  # The Control Center symbols (GahshomarWidgets/DateSymbols.xcassets), before the project lists its files.
+  preGenCommand: scripts/date-symbols/generate.py
 settings:
   base:
     SWIFT_VERSION: "5.0"
@@ -55,6 +57,9 @@ targets:
         LSApplicationCategoryType: public.app-category.productivity
         ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: {}
+        # MidnightRefresh.swift: the new day on the Control Center control.
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [org.gahshomar.Gahshomar.midnight]
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true
         UISupportedInterfaceOrientations:

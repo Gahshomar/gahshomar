@@ -388,6 +388,25 @@ rules:
     applies: [ios, mac, watch, android, wear, windows, gnome, kde]
     review: Does any icon-sized surface show a fixed calendar glyph instead of today's Persian day?
 
+  - id: control-day-and-month
+    since: 2026-12-24
+    rule: >-
+      The Control Center control says today's Persian day and month and nothing else, such as
+      "3 Farvardin", at every size, without a frame around it. At its smallest size iOS shows only
+      the icon, so the icon is the date.
+    applies: [ios]
+    review: Does the control in Control Center say today's day and month, readable, without a border?
+
+  - id: iphone-widget-sizes
+    since: 2026-12-24
+    rule: >-
+      The iPhone's Home Screen widget is one widget that can be resized between every size iOS
+      offers apps there from 2 x 2 to 4 x 4: 2 x 2, 4 x 2 and 4 x 4 (columns x rows). iOS has no
+      1 x 1, 2 x 1, 1 x 2 or 2 x 4 widget for apps on the Home Screen; the small ones are on the Lock
+      Screen (circular, rectangular) and in Control Center.
+    applies: [ios]
+    review: Do the pictures show the widget at 2 x 2, 4 x 2 and 4 x 4, each filled and with nothing cut off?
+
   - id: garmin-watch-faces
     since: 2026-12-24
     rule: >-

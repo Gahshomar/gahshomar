@@ -10,7 +10,7 @@ on:
   push:
     branches: [master]
     # Everything in ios/ except the Mac app's own files (macos.yml) and scripts not used here.
-    paths: ['core/**', 'ffi/**', 'ios/**', '!ios/GahshomarMac/**', '!ios/GahshomarMacWidgets/**', '!ios/GahshomarMacUITests/**', '!ios/mac.yml', '!ios/scripts/**', 'ios/scripts/build-core.sh', 'ios/scripts/install-xcodegen.sh', 'ios/scripts/simulator.sh', 'ios/scripts/record.sh', 'ios/scripts/caption_recordings.py', 'ios/scripts/watch-pages.sh', '!ios/*testflight-version.txt', 'Cargo.toml', 'Cargo.lock', 'qa/caption_video.py', 'qa/media.py', '.github/workflows/ios.yml']
+    paths: ['core/**', 'ffi/**', 'ios/**', '!ios/GahshomarMac/**', '!ios/GahshomarMacWidgets/**', '!ios/GahshomarMacUITests/**', '!ios/mac.yml', '!ios/scripts/**', 'ios/scripts/build-core.sh', 'ios/scripts/install-xcodegen.sh', 'ios/scripts/simulator.sh', 'ios/scripts/record.sh', 'ios/scripts/caption_recordings.py', 'ios/scripts/watch-pages.sh', 'ios/scripts/date-symbols/**', '!ios/*testflight-version.txt', 'Cargo.toml', 'Cargo.lock', 'qa/caption_video.py', 'qa/media.py', '.github/workflows/ios.yml']
 
 permissions:
   contents: read

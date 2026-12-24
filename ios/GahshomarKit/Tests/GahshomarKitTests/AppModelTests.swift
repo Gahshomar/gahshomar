@@ -364,6 +364,33 @@ struct AppModelTests {
     w.setCalendar(persian: true); w.goToday("2026-12-18"); #expect(w.persian && w.month == 9 && w.year == 1405)
 }
 
+    /// The Control Center symbols (ios/scripts/date-symbols) have a shape for every day of the year,
+    /// and it says what the app says.
+    @Test func dateSymbols() throws {
+        struct Shape: Decodable { let text: String }
+        let file = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().appendingPathComponent("../../../scripts/date-symbols/outlines.json")
+        let shapes = try JSONDecoder().decode([String: [String: [Shape]]].self, from: Data(contentsOf: file.standardized))
+        for (lang, l) in [(AppLang.en, "en"), (.fa, "fa")] {
+            for (names, n) in [(MonthNames.iranian, "iranian"), (.afghan, "afghan")] {
+                let f = Fmt(lang: lang, names: names)
+                var all = Set<String>()
+                // 1403 is a leap year: 366 days from 20 March 2024.
+                for i in 0..<366 {
+                    let iso = try addDays(iso: "2024-03-20", n: Int32(i))
+                    let p = try ymdOf(iso: iso, calendar: .persian)
+                    let day = try #require(shapes[l]?["days"]?[Int(p.day) - 1].text)
+                    let month = try #require(shapes[l]?[n]?[Int(p.month) - 1].text)
+                    #expect(f.dayMonth(iso, .persian) == "\(day) \(month)")
+                    let symbol = try #require(f.dateSymbol(iso))
+                    #expect(symbol == "date-\(l)-\(n)-\(p.month)-\(p.day)")
+                    all.insert(symbol)
+                }
+                #expect(all.count == 366)
+            }
+        }
+    }
+
 @Test func watchConverter() {
     var d = DateConverter(iso: "2026-12-18", from: .persian)
     #expect(d.day == 27 && d.month == 9 && d.year == 1405 && d.daysInMonth == 30)

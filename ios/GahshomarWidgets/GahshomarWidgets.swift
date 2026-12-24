@@ -9,31 +9,21 @@ import WidgetKit
 struct GahshomarWidgetBundle: WidgetBundle {
     var body: some Widget {
         TodayWidget()
-        MonthWidget()
         LockWidget()
         if #available(iOS 18.0, *) { PersianDateControl() }
     }
 }
 
+/// One widget at 2 x 2, 4 x 2 and 4 x 4, so that it can be resized in place: today's date, the date
+/// with what is coming up, and the month. (iOS 27 also has a 4 x 6 size, which it does not use.)
 struct TodayWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "org.gahshomar.today", provider: DayProvider()) { e in
-            WidgetEnvironmentReader { TodayView(entry: e, family: $0) }.containerBackground(.fill.tertiary, for: .widget)
+            WidgetEnvironmentReader { HomeView(entry: e, family: $0) }.containerBackground(.fill.tertiary, for: .widget)
         }
         .configurationDisplayName(widgetName("امروز", "Today"))
-        .description(widgetName("تاریخ شمسی امروز و آنچه در پیش است.", "Today’s Persian date and what’s coming up."))
-        .supportedFamilies([.systemSmall, .systemMedium])
-    }
-}
-
-struct MonthWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "org.gahshomar.month", provider: DayProvider()) { e in
-            MonthView(entry: e).containerBackground(.fill.tertiary, for: .widget)
-        }
-        .configurationDisplayName(widgetName("ماه شمسی", "Persian month"))
-        .description(widgetName("ماه شمسی جاری با امروز و آنچه در پیش است.", "This Persian month, with today and what’s coming up."))
-        .supportedFamilies([.systemLarge])
+        .description(widgetName("تاریخ شمسی امروز، آنچه در پیش است و ماه.", "Today’s Persian date, what’s coming up and the month."))
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
 
