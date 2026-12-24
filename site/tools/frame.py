@@ -34,10 +34,16 @@ def android(dev,shot,out_w,layout=0):
     back=Image.open(d+bimg).convert('RGBA'); mask=Image.open(d+mimg).convert('RGBA')
     can=back.copy()
     scr=place(shot,(dw,dh)).convert('RGBA')
-    a=rr_mask((dw,dh),cr) if cr<min(dw,dh)//2-20 else Image.new('L',(dw,dh),0)
-    if cr>=min(dw,dh)//2-20: ImageDraw.Draw(a).ellipse((0,0,dw-1,dh-1),fill=255)
-    scr.putalpha(ImageChops.multiply(scr.getchannel('A'),a))
-    can.alpha_composite(scr,(px,py)); can.alpha_composite(mask,(px,py))
+    if cr<min(dw,dh)//2-20:
+        # the mask's corners hold pieces of the frame: use only its shape, with the screen under the frame
+        blk=Image.new('RGBA',(dw,dh),(0,0,0,255)); blk.paste(scr,(0,0),ImageChops.invert(mask.getchannel('A')))
+        A=back.getchannel('A'); hb=A.point(lambda v:255 if v<128 else 0); ImageDraw.floodfill(hb,(px+dw//2,py+dh//2),128)
+        hole=hb.point(lambda v:255 if v==128 else 0).filter(ImageFilter.MaxFilter(5)).crop((px,py,px+dw,py+dh)); blk.putalpha(hole)
+        can=Image.new('RGBA',back.size,(0,0,0,0)); can.alpha_composite(blk,(px,py)); can.alpha_composite(back)
+    else:
+        a=Image.new('L',(dw,dh),0); ImageDraw.Draw(a).ellipse((0,0,dw-1,dh-1),fill=255)
+        scr.putalpha(ImageChops.multiply(scr.getchannel('A'),a))
+        can.alpha_composite(scr,(px,py)); can.alpha_composite(mask,(px,py))
     if 'bezel' in bimg: pass
     return fin(can,out_w)
 
@@ -55,7 +61,7 @@ def apple(path,shot,out_w):
 def desktop(shot,size,top=0):
     W,H=size; can=Image.new('RGBA',size)
     g=Image.linear_gradient('L').resize(size).rotate(0)
-    c1,c2=(111,143,207),(231,166,181)
+    c1,c2=(222,222,228),(188,189,198)
     grad=Image.composite(Image.new('RGBA',size,c2+(255,)),Image.new('RGBA',size,c1+(255,)),Image.linear_gradient('L').resize((W,H)).transpose(Image.ROTATE_90).resize((W,H)))
     can=grad
     w=int(W*0.9); s=w/shot.width; h=int(shot.height*s)
@@ -67,8 +73,8 @@ def desktop(shot,size,top=0):
 
 def pixelbook(shot,out_w,wall=False):
     d=DA+'pixelbook_go/land_'; back=Image.open(d+'back.png').convert('RGBA'); shd=Image.open(d+'shadow.png').convert('RGBA')
-    size=(1920,1080); scr=desktop(shot,size) if wall else place(shot,size).convert('RGBA')
-    can=Image.new('RGBA',back.size,(0,0,0,0)); can.alpha_composite(shd); can.alpha_composite(back); can.alpha_composite(scr,(134,158))
+    size=(1842,1090); scr=desktop(shot,size) if wall else place(shot,size).convert('RGBA')
+    can=Image.new('RGBA',back.size,(0,0,0,0)); can.alpha_composite(shd); can.alpha_composite(scr,(174,153)); can.alpha_composite(back)
     return fin(can,out_w)
 
 def macbook(shot,out_w):
@@ -84,12 +90,18 @@ def macbook(shot,out_w):
 def garmin(src,out_w):
     im=Image.open(src).convert('RGB'); w,h=im.size
     im=im.crop((0,28,w,h-28))
-    # transparent: near-white region connected to the border
-    g=im.convert('L').point(lambda v:255 if v>244 else 0)
-    for p in [(0,0),(im.width-1,0),(0,im.height-1),(im.width-1,im.height-1),(im.width//2,0),(im.width//2,im.height-1)]:
+    # transparent: near-white region connected to the border, found at 4x so the edge is smooth
+    k=4; big=im.resize((im.width*k,im.height*k),Image.BICUBIC); r_,g_,b_=big.split()
+    low=ImageChops.darker(ImageChops.darker(r_,g_),b_)  # the darkest channel, so a bright yellow strap stays
+    g=low.point(lambda v:255 if v>205 else 0)
+    W,H=big.size
+    for p in [(0,0),(W-1,0),(0,H-1),(W-1,H-1),(W//2,0),(W//2,H-1)]:
         if g.getpixel(p)==255: ImageDraw.floodfill(g,p,128)
-    bgm=g.point(lambda v:255 if v==128 else 0).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(1))
-    rgba=im.convert('RGBA'); rgba.putalpha(ImageChops.invert(bgm))
+    # the gaps between the case and the strap are cut off from the border: pure white outside the screen (0.43 of the width)
+    ring=Image.new('L',big.size,255); ImageDraw.Draw(ring).ellipse((W*.07,H/2-W*.43,W*.93,H/2+W*.43),fill=0)
+    g.paste(128,(0,0),ImageChops.multiply(low.point(lambda v:255 if v>246 else 0),ring))
+    bgm=g.point(lambda v:255 if v==128 else 0).filter(ImageFilter.GaussianBlur(5)).point(lambda v:255 if v>38 else 0).filter(ImageFilter.GaussianBlur(2))
+    rgba=im.convert('RGBA'); rgba.putalpha(ImageChops.invert(bgm).resize(im.size,Image.LANCZOS))
     return fin(rgba.crop(rgba.getbbox()),out_w)
 
 def fin(can,out_w):

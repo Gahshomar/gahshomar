@@ -85,7 +85,7 @@ def solar_hijri_only_secondary(files):
         for m in SOLAR_HIJRI.finditer(t):
             before = t[max(0, m.start() - 12):m.start()]
             line_text = t[t.rfind('\n', 0, m.start()) + 1:t.find('\n', m.end())]
-            if re.search(r'Keywords=|<keyword>|"keywords"', line_text):
+            if p.endswith('/keywords.txt') or re.search(r'Keywords=|<keyword>|"keywords"', line_text):
                 continue  # search keywords: every name people may type is fine
             if not re.search(r'(Persian|شمسی)\s*\($', before):
                 line = t.count('\n', 0, m.start()) + 1

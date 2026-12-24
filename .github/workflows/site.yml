@@ -15,7 +15,7 @@ on:
     paths: ['core/**', 'wasm/**', 'web/src/**', 'web/public/**', 'web/index.html', 'web/package.json', 'web/package-lock.json', 'web/vite.config.ts', 'web/tsconfig.json', 'site/**', 'Cargo.toml', 'Cargo.lock', '.github/actions/wasm-tools/**', '.github/actions/playwright/**', '.github/workflows/site.yml']
   # App pictures: a push to an app has none yet, so its finished workflow starts this run.
   workflow_run:
-    workflows: ['iOS app', 'Android', 'Garmin', 'Mac app', 'Linux', 'KDE app', 'Windows app']
+    workflows: ['iOS app', 'Android', 'Garmin', 'Mac app', 'KDE app', 'Windows app']
     types: [completed]
     branches: [master]
 
@@ -94,18 +94,16 @@ jobs:
           retention-days: 14
       - name: Master - commit the new pictures
         run: |
-          # The F-Droid listing shows the same phone and tablet pictures, unframed: copy them when they
-          # changed here, or when the listing has none yet.
+          # The F-Droid listing shows the same tablet picture, unframed: copy it when it changed here, or
+          # when the listing has none yet. (Its phone pictures are the Google Play ones, made by hand.)
           for pair in en-US:en fa-IR:fa; do
             loc=${pair%:*}; l=${pair#*:}; d=fastlane/metadata/android/$loc/images
             [ -d fastlane/metadata/android/$loc ] || continue
-            for s in and-phone:phoneScreenshots tablet:tenInchScreenshots; do
-              k=${s%:*}-$l; dir=$d/${s#*:}; png=$CAPTURE/$k.png
-              [ -f "$png" ] || continue
-              if grep -qx "site/shots/$k.webp" "$RUNNER_TEMP/changed.txt" || [ ! -f "$dir/1.png" ]; then
-                mkdir -p "$dir" && cp "$png" "$dir/1.png"
-              fi
-            done
+            k=tablet-$l; dir=$d/tenInchScreenshots; png=$CAPTURE/$k.png
+            [ -f "$png" ] || continue
+            if grep -qx "site/shots/$k.webp" "$RUNNER_TEMP/changed.txt" || [ ! -f "$dir/1.png" ]; then
+              mkdir -p "$dir" && cp "$png" "$dir/1.png"
+            fi
           done
           git add -A site/shots site/tools/sources.json
           [ -d fastlane ] && git add -A fastlane/metadata/android/*/images

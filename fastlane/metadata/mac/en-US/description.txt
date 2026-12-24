@@ -1,0 +1,21 @@
+Persian (Solar Hijri) and Gregorian dates in one calendar, with today's Persian date in your menu bar.
+
+ONE MONTH, BOTH CALENDARS
+Switch the month between Persian and Gregorian in one click, jump to any month or year, and choose a day to see it in the other calendar. Cultural occasions such as Yalda, Chaharshanbe Suri, Nowruz and Sizdah Bedar are marked, and you can hide them.
+
+ALWAYS IN THE MENU BAR
+The menu bar shows today's Persian date. Click it for the month and what is coming up. There are desktop widgets too, and Spotlight finds your events and the occasions.
+
+BIRTHDAYS THAT STAY ON THEIR PERSIAN DATE
+Most calendars cannot repeat an event on a Persian date. Gahshomar keeps your yearly events on the Persian calendar and writes the coming years as one .ics file that your calendar app imports, reminders included.
+
+PIN DATES AND COUNT THE DAYS BETWEEN
+Pin the days you are comparing: a deadline, a trip, Nowruz. Each one shows in both calendars, with the days since the one before.
+
+PERSIAN AND ENGLISH
+Right to left with Persian digits, or in English, with Afghan month names as an option. Light and dark.
+
+PRIVATE
+No account, no ads, no tracking. Your events stay on your Mac and are never sent to us.
+
+Open source, under the MIT licence.

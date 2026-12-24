@@ -172,6 +172,20 @@ module Tests {
         d.drag(false, x, to);
     }
 
+    //! No arrow of the converter touches the arc beside the Start button.
+    (:test)
+    function arrowsClearOfStart(logger as Logger) as Boolean {
+        var ok = true;
+        var langs = ["en", "fa"];
+        for (var i = 0; i < 2; i++) {
+            var d = screen(langs[i]);
+            var w = System.getDeviceSettings().screenWidth;
+            var dc = (Graphics.createBufferedBitmap({:width => w, :height => w}).get() as Graphics.BufferedBitmap).getDc();
+            ok = eq(logger, langs[i], d.view.clearOfStart(dc), true) && ok;
+        }
+        return ok;
+    }
+
     (:test)
     function buttonsAndTouch(logger as Logger) as Boolean {
         var ok = true;
@@ -296,6 +310,27 @@ module Tests {
         }
         Storage.deleteValue("langSet");
         Storage.deleteValue("occSet");
+        Txt.release();
+        return ok;
+    }
+
+    //! The Persian date in the glance is large in every month, not half as large as the English one.
+    (:test)
+    function glanceDateLarge(logger as Logger) as Boolean {
+        Storage.setValue("langSet", "fa");
+        Txt.release();
+        var w = System.getDeviceSettings().screenWidth;
+        var dc = (Graphics.createBufferedBitmap({:width => w, :height => w}).get() as Graphics.BufferedBitmap).getDc();
+        var g = new DateGlance();
+        var ok = true;
+        for (var m = 1; m <= 12; m++) {
+            var date = Txt.num(m <= 6 ? 31 : 30) + " " + CoreTables.MONTHS_FA[m - 1] + " " + Txt.num(1405);
+            // The row is a quarter of the screen high and about three quarters wide, on the
+            // Venu 3S two thirds.
+            var size = g.dateSize(dc, date, w * 2 / 3, w / 4);
+            ok = eq(logger, date, size != Txt.S, true) && ok;
+        }
+        Storage.deleteValue("langSet");
         Txt.release();
         return ok;
     }

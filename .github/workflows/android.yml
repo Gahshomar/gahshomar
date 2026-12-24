@@ -454,7 +454,9 @@ jobs:
         if: env.PLAY_JSON != ''
         run: |
           gem install fastlane --no-document -v '~> 2.230' > /dev/null
-          # The screenshots join the texts and art committed in fastlane/metadata/android.
+          # The tablet and watch screenshots join the texts, art and phone pictures committed in
+          # fastlane/metadata/android.
+          rm -rf store-shots/app/build/store-shots/*/images/phoneScreenshots
           cp -r store-shots/app/build/store-shots/. fastlane/metadata/android/
           cp -r store-shots/wear/build/store-shots/. fastlane/metadata/android/
           find fastlane/metadata/android -name '*.png' | sort

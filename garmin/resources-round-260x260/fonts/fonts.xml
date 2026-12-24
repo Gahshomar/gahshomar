@@ -3,4 +3,8 @@
     <font id="FaL" filename="fa_l.fnt" antialias="true" scope="glance" />
     <font id="FaM" filename="fa_m.fnt" antialias="true" scope="glance" />
     <font id="FaS" filename="fa_s.fnt" antialias="true" scope="glance" />
+    <font id="FaG" filename="fa_g.fnt" antialias="true" scope="glance" />
+    <font id="FaK" filename="fa_k.fnt" antialias="true" scope="glance" />
+    <font id="FaH" filename="fa_h.fnt" antialias="true" scope="glance" />
+    <font id="FaT" filename="fa_t.fnt" antialias="true" scope="glance" />
 </fonts>

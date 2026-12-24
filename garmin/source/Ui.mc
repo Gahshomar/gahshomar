@@ -36,6 +36,9 @@ module Ui {
 
 //! Edge hints in Garmin's style.
 module Hints {
+    // How far from the edge of the screen the arc reaches, at most.
+    const ARC = 7;
+
     //! The arc next to the Start button (2 o'clock) when Start does something here.
     function start(dc as Dc) as Void {
         var w = dc.getWidth();

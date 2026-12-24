@@ -9,23 +9,22 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
 /* Fonts are bundled (no third-party requests), like the web app. */
-@font-face{font-family:Inter;font-style:normal;font-display:swap;font-weight:100 900;src:url(fonts/inter-latin-wght-normal.woff2) format("woff2-variations");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-@font-face{font-family:Inter;font-style:normal;font-display:swap;font-weight:100 900;src:url(fonts/inter-latin-ext-wght-normal.woff2) format("woff2-variations");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
-@font-face{font-family:Vazirmatn;font-style:normal;font-display:swap;font-weight:100 900;src:url(fonts/vazirmatn-arabic-wght-normal.woff2) format("woff2-variations");unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
-/* The web app's own neutral look: grey grounds, one system-blue accent, Inter and Vazirmatn. */
+@font-face{font-family:Estedad;font-style:normal;font-display:swap;font-weight:100 900;src:url(fonts/estedad-arabic-wght-normal.woff2) format("woff2-variations");unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC,U+102E0-102FB,U+10E60-10E7E,U+10EC2-10EC7,U+10EC9-10EEE,U+10EF0-10EFF,U+1EE00-1EE03,U+1EE05-1EE1F,U+1EE21-1EE22,U+1EE24,U+1EE27,U+1EE29-1EE32,U+1EE34-1EE37,U+1EE39,U+1EE3B,U+1EE42,U+1EE47,U+1EE49,U+1EE4B,U+1EE4D-1EE4F,U+1EE51-1EE52,U+1EE54,U+1EE57,U+1EE59,U+1EE5B,U+1EE5D,U+1EE5F,U+1EE61-1EE62,U+1EE64,U+1EE67-1EE6A,U+1EE6C-1EE72,U+1EE74-1EE77,U+1EE79-1EE7C,U+1EE7E,U+1EE80-1EE89,U+1EE8B-1EE9B,U+1EEA1-1EEA3,U+1EEA5-1EEA9,U+1EEAB-1EEBB,U+1EEF0-1EEF1}
+@font-face{font-family:Estedad;font-style:normal;font-display:swap;font-weight:100 900;src:url(fonts/estedad-latin-ext-wght-normal.woff2) format("woff2-variations");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:Estedad;font-style:normal;font-display:swap;font-weight:100 900;src:url(fonts/estedad-latin-wght-normal.woff2) format("woff2-variations");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+/* Native: a neutral ground, ink for our own controls, and colour only from the app's real screens and widgets. */
 :root{color-scheme:light dark;
---bg:light-dark(#fafafb,#222226);--bar:light-dark(#ffffff,#2e2e32);--side:light-dark(#ebebed,#2a2a2e);--fg:light-dark(#2e2e33,#ffffff);--dim:light-dark(#6c6c72,#a8a8ad);
---btn:light-dark(rgba(0,0,6,.07),rgba(255,255,255,.1));--btnh:light-dark(rgba(0,0,6,.12),rgba(255,255,255,.15));--card:light-dark(#ffffff,#37373b);
---sh:0 0 0 1px light-dark(rgba(0,0,6,.05),rgba(0,0,6,.4)),0 2px 6px light-dark(rgba(0,0,6,.07),rgba(0,0,6,.35));
---big:0 0 0 1px light-dark(rgba(0,0,6,.06),rgba(255,255,255,.08)),0 24px 60px -12px light-dark(rgba(20,30,60,.25),rgba(0,0,0,.6));
---sep:light-dark(rgba(0,0,6,.08),rgba(255,255,255,.08));--acc:#3584e4;--acct:light-dark(#0461be,#81b8f4);--accs:light-dark(rgba(53,132,228,.1),rgba(53,132,228,.22));
---ok:light-dark(#1c7a3e,#8ff0a4);--oks:light-dark(rgba(46,194,126,.14),rgba(46,194,126,.2));--wip:light-dark(#8a5a00,#f8e45c);--wips:light-dark(rgba(229,165,10,.16),rgba(229,165,10,.18))}
+--bg:light-dark(#f3f3f5,#0d0d0f);--bar:light-dark(#ffffff,#161619);--side:light-dark(#ffffff,#161619);--fg:light-dark(#111113,#f6f6f8);--dim:light-dark(#55565c,#a7a8b0);
+--btn:light-dark(#e3e3e8,#2a2a2f);--btnh:light-dark(#d8d8de,#36363c);--card:light-dark(#ffffff,#1c1c20);
+--sh:0 0 0 1px light-dark(rgba(0,0,6,.05),rgba(255,255,255,.06));
+--big:0 0 0 1px light-dark(rgba(0,0,6,.06),rgba(255,255,255,.08)),0 24px 60px -12px light-dark(rgba(0,0,0,.22),rgba(0,0,0,.6));
+--sep:light-dark(rgba(0,0,6,.08),rgba(255,255,255,.09));--acc:light-dark(#111113,#f6f6f8);--onacc:light-dark(#ffffff,#111113);--acct:var(--fg);--accs:var(--btn)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:72px;scroll-behavior:smooth}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
-:lang(fa) body,body:lang(fa){font-family:Vazirmatn,Inter,system-ui,sans-serif;line-height:1.75}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 Estedad,system-ui,sans-serif;overflow-x:clip}
+:lang(fa) body,body:lang(fa){font-family:Estedad,system-ui,sans-serif;line-height:1.75}
 img{max-width:100%;height:auto;display:block}
 a{color:var(--acct)}
 h1,h2,h3{margin:0;line-height:1.1}
@@ -35,13 +34,13 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 a:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .pill{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 20px;border-radius:22px;background:var(--btn);color:var(--fg);font-weight:700;text-decoration:none;white-space:nowrap}
 .pill:hover{background:var(--btnh)}
-.sugg{background:var(--acc);color:#fff}.sugg:hover{background:#3d8fef}
+.sugg{background:var(--acc);color:var(--onacc)}.sugg:hover{background:color-mix(in srgb,var(--acc) 86%,var(--bg))}
 
 /* top bar */
-header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bar) 88%,transparent);backdrop-filter:blur(12px);box-shadow:0 1px 0 var(--sep)}
+header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(12px);}
 header .w{display:flex;align-items:center;gap:12px;height:60px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px;color:var(--fg);text-decoration:none;flex:none}
-.brand img{width:32px;height:32px}
+.brand img{width:36px;height:36px}
 nav{display:flex;gap:4px;margin-inline-start:auto}
 nav a{color:var(--dim);text-decoration:none;font-weight:600;font-size:15px;padding:8px 12px;border-radius:8px}nav a:hover{background:var(--btn);color:var(--fg)}
 #langBtn{min-height:40px;padding:0 14px;font-size:15px}
@@ -50,22 +49,24 @@ header .sugg{min-height:40px;padding:0 16px;font-size:15px}
 @media(max-width:420px){header .sugg{display:none}}
 
 /* hero */
-.hero{padding-block:clamp(32px,6vw,72px) 0;overflow:hidden}
-.hero .w{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,56px);align-items:center}
-.hero h1{font-size:clamp(34px,4.6vw,52px);font-weight:800;letter-spacing:-.02em}
-:lang(fa) .hero h1{letter-spacing:0;line-height:1.3}
-.hero .lede{margin-top:18px;font-size:18px;color:var(--dim);max-width:34em}
+.hero{padding-block:clamp(36px,5vw,64px) 0;overflow:hidden;text-align:center}
+.facts{margin-top:0!important;position:relative}
+.hero h1{font-size:clamp(38px,6vw,80px);font-weight:800;letter-spacing:-.03em;line-height:1.06;text-wrap:balance;white-space:pre-line;margin-inline:auto}
+:lang(fa) .hero h1{letter-spacing:0;line-height:1.35;font-size:clamp(34px,5.2vw,70px)}
+.hero .lede{margin:18px auto 0;font-size:18px;color:var(--dim);max-width:38em;text-wrap:pretty}
 .cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
-.today{margin-top:30px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;align-items:center;background:var(--card);box-shadow:var(--sh);border-radius:16px;padding:16px 18px;max-width:440px}
-.today .num{grid-row:1/4;width:64px;height:64px;border-radius:14px;background:var(--acc);color:#fff;display:grid;place-items:center;font-size:30px;font-weight:800;line-height:1}
-.today .num small{display:block;font-size:12px;font-weight:700;margin-top:-6px;opacity:.9}
-.today b{font-size:18px}.today span{color:var(--dim);font-size:15px}
-.today .next{color:var(--acct);font-weight:600;font-size:15px}
-.stage{position:relative;padding-block:10px 40px}
-.stage .desk{width:88%;margin-inline:auto}
-.stage .phone{position:absolute;bottom:0;inset-inline-start:-2%;width:22%}
-.stage .watch{position:absolute;bottom:4%;inset-inline-end:-1%;width:19%}
-@media(max-width:900px){.hero .w{grid-template-columns:minmax(0,1fr)}.stage{margin-top:8px}}
+.hero .cta{justify-content:center}
+.today{margin:18px auto 0;display:flex;flex-wrap:wrap;gap:2px 12px;justify-content:center;font-size:16px;color:var(--dim)}
+.today .num{display:none}.today b{color:var(--fg)}.today .next{color:var(--fg)}
+/* the app's own widgets, straight from each system, cut off by the next section */
+.glances{max-width:1240px;margin:clamp(28px,4vw,48px) auto 0;padding-inline:max(20px,4vw);display:grid;grid-template-columns:330fr 392fr 275fr 240fr;gap:0 26px;height:min(29vw,390px);text-align:center;-webkit-mask-image:linear-gradient(#000 calc(100% - 110px),transparent);mask-image:linear-gradient(#000 calc(100% - 110px),transparent)}
+.glances>div{display:flex;flex-direction:column;gap:18px}
+.glances h2{font-size:15px;font-weight:600;color:var(--dim);line-height:1.4}
+.glances img{width:100%;height:auto}
+.glances .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.glances .cs{border-radius:0}
+@media(max-width:1100px){.glances{grid-template-columns:330fr 392fr 240fr;height:36vw}.glances .pc{display:none}}
+@media(max-width:700px){.glances{grid-template-columns:1fr;height:auto;padding-inline:20px;gap:26px;-webkit-mask-image:none;mask-image:none}.glances .an{order:2;height:auto;margin-bottom:8px}.glances .wt{display:none}.glances .big{display:none}.glances .an .sm{display:none}}
 
 /* strip of facts */
 .facts{margin-top:clamp(40px,6vw,72px);border-block:1px solid var(--sep);background:var(--bar)}
@@ -91,7 +92,7 @@ header .sugg{min-height:40px;padding:0 16px;font-size:15px}
 .pics img{border-radius:20px;box-shadow:var(--big)}
 .pics .ph{width:min(280px,46%)}.pics .tab{width:100%}
 .pics .crd{width:min(460px,100%);border-radius:16px}
-.pics .wide{width:100%;border-radius:14px}
+.pics .crd.pn{width:min(480px,100%)}.pics .wide{width:100%;border-radius:14px}
 .pics .sq{width:min(170px,30%);border-radius:28px}
 .pics .rd{width:min(170px,30%);border-radius:50%;border:6px solid light-dark(#1d1d20,#0e0e10)}
 .pics .col{display:flex;flex-direction:column;gap:30px;align-items:center;width:min(150px,30%)}.pics .col>*{width:100%}
@@ -107,11 +108,11 @@ header .sugg{min-height:40px;padding:0 16px;font-size:15px}
 #devices .sub{margin-top:12px;color:var(--dim);font-size:17px;max-width:40em}
 .grid{margin-top:32px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
 .dev{background:var(--card);box-shadow:var(--sh);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:10px}
-.dev .top{display:flex;align-items:center;gap:12px}
+.dev .top{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:12px}.dev .st{grid-area:1/2;justify-self:end}
 .dev svg{width:28px;height:28px;flex:none;color:var(--fg)}
-.dev h3{font-size:19px;font-weight:800;flex:1}
-.st{font-size:13px;font-weight:700;padding:3px 10px;border-radius:12px;white-space:nowrap}
-.st.ok{background:var(--oks);color:var(--ok)}.st.wip{background:var(--wips);color:var(--wip)}.st.plan{background:var(--btn);color:var(--dim)}
+.dev h3{font-size:19px;font-weight:800;grid-area:2/1/3/3}
+.st{font-size:13px;font-weight:700;padding:3px 10px;border-radius:12px;white-space:nowrap;border:1px solid transparent}
+.st.ok{background:var(--fg);color:var(--bg)}.st.wip{border-color:currentColor;color:var(--fg)}.st.plan{background:var(--btn);color:var(--dim)}
 .dev p{color:var(--dim);font-size:15px;flex:1}
 .dev .pill{align-self:flex-start;min-height:40px;font-size:15px;padding:0 16px}
 .dev .note{font-size:13px;color:var(--dim)}
@@ -139,21 +140,19 @@ header .sugg{min-height:40px;padding:0 16px;font-size:15px}
 .gal:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .g{margin:0;flex:none;scroll-snap-align:start;display:flex;flex-direction:column;gap:10px}
 .g>.fr{width:var(--w)}
-.g.iphone,.g.aphone{--w:min(270px,64vw)}.g.laptop,.g.ipad,.g.atab,.g.fold,.g.card{--w:min(620px,82vw)}.g.card.sm{--w:min(300px,70vw)}
+.g.iphone,.g.aphone,.g.cut{--w:min(270px,64vw)}.g.laptop,.g.ipad,.g.atab,.g.card{--w:min(620px,82vw)}.g.card.sm{--w:min(300px,70vw)}
 .g.wear{--w:min(230px,56vw)}.g.garmin,.g.awatch{--w:min(240px,58vw)}
-.dtag{font-size:12px;font-weight:700;padding:1px 8px;border-radius:10px;background:var(--btn)}
 .g figcaption{font-size:14px;color:var(--dim);max-width:var(--w)}
 /* Device pictures: each screenshot is composited into a real device image (shots/f/). Cards stay plain. */
 .fr{position:relative;line-height:0}
 .fr img{display:block;width:100%;height:auto;max-width:none}
-.fr.dv img{filter:drop-shadow(0 18px 28px rgba(0,0,0,.28))}
 .pics .fr.dv img,.stage .fr.dv img{border-radius:0;box-shadow:none}
 .fr.card .scr{border-radius:14px;box-shadow:var(--big);overflow:hidden}
 .fr.card .scr img{border-radius:0;box-shadow:none}
 
 .chat{max-width:560px;display:flex;flex-direction:column;gap:10px}
 .chat p{padding:12px 16px;border-radius:18px;font-size:17px;max-width:85%}
-.chat .q{align-self:flex-end;background:var(--acc);color:#fff;border-end-end-radius:6px}
+.chat .q{align-self:flex-end;background:var(--acc);color:var(--onacc);border-end-end-radius:6px}
 .chat .a{align-self:flex-start;background:var(--card);box-shadow:var(--sh);border-end-start-radius:6px}
 .pfeat{background:var(--side);padding-block:clamp(40px,6vw,72px)}
 .pfeat h2,.pget h2,.pother h2{font-size:clamp(24px,3vw,32px);font-weight:800}
@@ -186,6 +185,7 @@ footer{padding-block:28px;color:var(--dim);font-size:14px}
 footer .w{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
 footer a{color:var(--dim)}
 footer .sp{flex:1}
+.gal{padding:24px 28px 56px!important;margin-inline:-28px;scroll-padding-inline:28px}@media(max-width:700px){.gal{padding-inline:20px!important;margin-inline:-20px;scroll-padding-inline:20px}}
 </style>
 </head>
 <body>
@@ -205,25 +205,21 @@ footer .sp{flex:1}
 <main id="top"><div id="home">
 <section class="hero">
   <div class="w">
-    <div>
-      <h1 data-t="h1">Persian and Gregorian dates, on every screen you use</h1>
-      <p class="lede" data-t="lede">Gahshomar 6 is rebuilt from the ground up. Flip any month between شمسی and Gregorian in one tap, keep birthdays and anniversaries on their Persian dates, and add them to the calendar you already use.</p>
-      <div class="cta">
-        <a class="pill sugg" href="app/" data-t="open">Open the app</a>
-        <a class="pill" href="#devices" data-t="get">Get it for your device</a>
-      </div>
-      <div class="today" aria-live="polite">
-        <div class="num" id="tNum">28<small id="tMon">Azar</small></div>
-        <b id="tFa">Saturday, 28 Azar 1405</b>
-        <span id="tGr">December 19, 2026</span>
-        <span class="next" id="tNext">Yalda night in 2 days</span>
-      </div>
+    <h1 data-t="h1">One calendar app, at home on every screen</h1>
+    <p class="lede" data-t="lede"></p>
+    <div class="cta">
+      <a class="pill sugg" href="app/" data-t="open">Open the app</a>
+      <a class="pill" href="#devices" data-t="get">Get it for your device</a>
     </div>
-    <div class="stage">
-      <div class="desk" data-fr="laptop" data-shot="web" data-alt="altWeb"></div>
-      <div class="phone" data-fr="iphone" data-shot="iphone" data-alt="altPhone"></div>
-      <div class="watch" data-fr="garmin" data-shot="garmin" data-alt="altGarminToday"></div>
+    <div class="today" aria-live="polite">
+      <div class="num" id="tNum"></div><b id="tFa"></b><span id="tGr"></span><span class="next" id="tNext"></span>
     </div>
+  </div>
+  <div class="glances">
+    <div class="an"><h2 data-t="wAnd"></h2><img class="sm" data-w="and-coming" data-x="1" alt="" data-alt="altWAnd2"><img data-w="and-month" alt="" data-alt="altWAnd"></div>
+    <div><h2 data-t="wIos"></h2><img data-w="ios-medium" alt="" data-alt="altWidgets"><div class="two"><img data-w="ios-small" data-x="1" alt="" data-alt="altToday"><img data-w="ios-small" alt="" data-alt="altToday"></div><img class="big" data-w="ios-large" alt="" data-alt="altWidgets"></div>
+    <div class="pc"><h2 id="wPc"></h2><img data-w="pc" alt="" id="pcImg"></div>
+    <div class="wt"><h2 data-t="wWatch"></h2><img data-w="watch" alt="" data-alt="altAWatch"></div>
   </div>
 </section>
 
@@ -239,7 +235,7 @@ footer .sp{flex:1}
       <p data-t="f1p">Switch the grid between Persian and Gregorian, jump to any month or year from a 3×4 picker, and tap a day to see it in the other calendar. Cultural occasions such as Yalda, Chaharshanbe Suri, Nowruz and Sizdah Bedar are marked, and you can hide them.</p>
       <div class="chips" id="occ"></div>
     </div>
-    <div class="pics"><div class="tab" data-fr="atab" data-shot="tablet" data-alt="altTablet"></div></div>
+    <div class="pics"><div class="tab" data-fr="laptop" data-shot="web" data-alt="altWeb"></div></div>
   </div>
 </section>
 
@@ -254,7 +250,7 @@ footer .sp{flex:1}
         <li data-t="f2c">Handles 30 Esfand in years that do not have it</li>
       </ul>
     </div>
-    <div class="pics"><div class="ph" data-fr="aphone" data-shot="export" data-alt="altExport"></div></div>
+    <div class="pics"><div class="ph fr dv"><img data-w="editor" alt="" data-alt="altEditor"></div></div>
   </div>
 </section>
 
@@ -264,7 +260,7 @@ footer .sp{flex:1}
       <h2 data-t="f3h">Pin dates and count the days between</h2>
       <p data-t="f3p">Pin any days you are comparing: a deadline, a trip, Nowruz. Each one shows in both calendars with the days since the one before, so date maths is one tap away.</p>
     </div>
-    <div class="pics"><img class="crd" data-shot="pinned" alt="" data-alt="altPinned" width="560" height="510"></div>
+    <div class="pics"><img class="crd pn" data-w="pins" alt="" data-alt="altPinned"></div>
   </div>
 </section>
 
@@ -275,11 +271,11 @@ footer .sp{flex:1}
       <p data-t="f4p">Widgets, a Quick Settings tile, watch faces, the menu bar and desktop panels show today's Persian date. Your phone already shows the Gregorian one, so Gahshomar adds only what is missing.</p>
     </div>
     <div class="pics">
-      <div class="ph" data-fr="iphone" data-shot="widgets" data-alt="altWidgets"></div>
+      <div class="ph fr dv"><img data-w="widgets" alt="" data-alt="altWidgets"></div>
       <div class="col">
         <div data-fr="awatch" data-shot="awatch-today" data-alt="altAWatch"></div>
         <div data-fr="wear" data-shot="wear" data-alt="altWatch"></div>
-        <div data-fr="garmin" data-shot="garmin" data-alt="altGarmin"></div>
+        <div data-fr="garmin" data-shot="garmin-dates" data-alt="altGarmin"></div>
       </div>
     </div>
   </div>
@@ -289,7 +285,7 @@ footer .sp{flex:1}
 <section id="devices">
   <div class="w">
     <h2 data-t="dh">Where you can use it</h2>
-    <p class="sub" data-t="dp">Every app is built with its own system's controls, so it looks and feels like it came with your device. They share one date engine, so every device gives the same answer.</p>
+    <p class="sub" data-t="dp">Every app is built with its own system's controls, so it looks and feels like it came with your device. They share the same date rules, so every device gives the same answer.</p>
     <div class="grid" id="devs"></div>
   </div>
 </section>
@@ -334,7 +330,7 @@ footer .sp{flex:1}
 const T = {
   en: {
     name: 'Gahshomar', navF: 'Features', navD: 'Devices', navS: 'Open source', open: 'Open the app', get: 'Get it for your device',
-    h1: 'Persian and Gregorian dates, on every screen you use',
+    h1: 'One calendar app,\nat home on every screen', wAnd: 'Android', wIos: 'iPhone and iPad', wWatch: 'Watch', wWin: 'Windows', wLin: 'Mac', altWAnd: 'The month widget on Android', altWAnd2: 'The coming-up widget on Android', altToday: 'The today widget on iPhone', altWin: 'Gahshomar in the Windows notification area', altLin: 'Gahshomar in the Mac menu bar',
     lede: 'Gahshomar 6 is rebuilt from the ground up. Flip any month between Persian and Gregorian in one tap, keep birthdays and anniversaries on their Persian dates, and add them to the calendar you already use.',
     f1h: 'One month grid, both calendars',
     f1p: 'Switch the grid between Persian and Gregorian, jump to any month or year from a 3×4 picker, and tap a day to see it in the other calendar. Cultural occasions are marked, and you can hide them.',
@@ -346,14 +342,14 @@ const T = {
     f4h: 'Today’s Persian date, without opening anything',
     f4p: 'Widgets, a Quick Settings tile, Apple Watch, Wear OS and Garmin watches, the menu bar and desktop panels show today’s Persian date. Your phone already shows the Gregorian one, so Gahshomar adds only what is missing.',
     dh: 'Where you can use it',
-    dp: 'Every app is built with its own system’s controls, so it looks and feels like it came with your device. They share one date engine, so every device gives the same answer.',
+    dp: 'Every app is built with its own system’s controls, so it looks and feels like it came with your device. They share the same date rules, so every device gives the same answer.',
     ih: 'A year in the horn of an ibex',
     ip: 'The ibex in our icon comes from the painted cups of Susa, in the southwest of Iran, made about 6,000 years ago. Its great round horn is the Persian year, running clockwise from the red mark at the top: 1 Farvardin, Nowruz.',
     ip2: 'The ring inside is the Gregorian year. The blue mark is 1 January, at its place in the Persian year, 79 days before Nowruz.', altIcon: 'The Gahshomar icon: an ibex with a round horn',
     sh: 'Free and open source', sp: 'Gahshomar has been made in the open since 2014. The code of version 6 is MIT licensed. Translations, bug reports and code are welcome.',
     gh: 'Source on GitHub', bug: 'Report a problem', foot: 'Gahshomar Persian Calendar · MIT-licensed code, icon © Gahshomar · No account, and no server that receives your events.', v5: 'Looking for version 5?', priv: 'Privacy', sign: 'Code signing policy',
     altWeb: 'The Gahshomar web app: a December month grid, pinned dates and upcoming events', altPhone: 'Gahshomar on iPhone', altWatch: 'Today’s Persian date on a Wear OS watch',
-    altTablet: 'Gahshomar on an Android tablet: month grid, pinned dates and coming-up list', altExport: 'Adding yearly events to Google, Apple or Outlook', altPinned: 'Pinned dates with days between them',
+    altTablet: 'Gahshomar on an Android tablet: month grid, pinned dates and coming-up list', altEditor: 'Editing a yearly event on its Persian date', altExport: 'Adding yearly events to Google, Apple or Outlook', altPinned: 'Pinned dates with days between them',
     altWidgets: 'Home screen widgets on iPhone', altTile: 'Today widget on Android', altGarmin: 'Today on a Garmin fēnix watch', altGarminToday: 'Today on a Garmin fēnix watch', altAWatch: 'Today on Apple Watch',
     facts: [['offline', 'No account', 'Nothing to sign up for, no server'], ['lock', 'Private', 'Your events are kept on your device'], ['native', 'Native everywhere', 'Stock controls on each system'], ['lang', 'Persian and English', 'Afghan month names too'], ['code', 'Free', 'Open source, MIT licence']],
     week: 'en', next: (n, d) => d === 0 ? n + ' is today' : d === 1 ? n + ' is tomorrow' : n + ' in ' + d + ' days',
@@ -372,7 +368,7 @@ const T = {
   },
   fa: {
     name: 'گاه‌شمار', navF: 'امکانات', navD: 'دستگاه‌ها', navS: 'متن‌باز', open: 'باز کردن برنامه', get: 'نصب روی دستگاه شما',
-    h1: 'تاریخ شمسی و میلادی، روی هر صفحه‌ای که دارید',
+    h1: 'یک تقویم، برای همهٔ دستگاه‌ها', wAnd: 'اندروید', wIos: 'آیفون و آیپد', wWatch: 'ساعت', wWin: 'ویندوز', wLin: 'مک', altWAnd: 'ابزارک ماه در اندروید', altWAnd2: 'ابزارک پیش رو در اندروید', altToday: 'ابزارک امروز در آیفون', altWin: 'گاه‌شمار در سینی سیستم ویندوز', altLin: 'گاه‌شمار در نوار منوی مک',
     lede: 'گاه‌شمار ۶ از نو ساخته شده است. هر ماه را با یک لمس بین شمسی و میلادی جابه‌جا کنید، تولدها و سالگردها را روی تاریخ شمسی‌شان نگه دارید و آن‌ها را به تقویمی که همین حالا دارید بیفزایید.',
     f1h: 'یک جدول ماه، هر دو تقویم',
     f1p: 'جدول را بین شمسی و میلادی جابه‌جا کنید، از جدول ۳×۴ به هر ماه و سالی بروید و روی یک روز بزنید تا آن را در تقویم دیگر ببینید. مناسبت‌های فرهنگی نشان داده می‌شوند و می‌توانید پنهانشان کنید.',
@@ -384,22 +380,22 @@ const T = {
     f4h: 'تاریخ شمسی امروز، بی‌آنکه چیزی باز کنید',
     f4p: 'ابزارک‌ها، کاشی تنظیمات سریع، اپل واچ، ساعت‌های Wear OS و گارمین، نوار منو و پنل‌های رومیزی تاریخ شمسی امروز را نشان می‌دهند. تاریخ میلادی را دستگاهتان خودش نشان می‌دهد؛ گاه‌شمار فقط آنچه را کم است می‌افزاید.',
     dh: 'کجا می‌توانید از آن استفاده کنید',
-    dp: 'هر برنامه با کنترل‌های خود همان سیستم ساخته شده، پس انگار از اول همراه دستگاهتان بوده است. همه یک موتور تاریخ مشترک دارند و روی هر دستگاه یک پاسخ می‌دهند.',
+    dp: 'هر برنامه با کنترل‌های خود همان سیستم ساخته شده، پس انگار از اول همراه دستگاهتان بوده است. همه از یک قاعدهٔ تاریخ پیروی می‌کنند و روی هر دستگاه یک پاسخ می‌دهند.',
     ih: 'یک سال در شاخ یک بز کوهی',
     ip: 'بز کوهیِ نماد ما از جام‌های نقاشی‌شدهٔ شوش آمده است که حدود ۶۰۰۰ سال پیش ساخته شده‌اند. شاخ بزرگ و گرد آن سال شمسی است و از نشان سرخ بالا، یعنی ۱ فروردین و نوروز، در جهت عقربه‌های ساعت پیش می‌رود.',
     ip2: 'حلقهٔ درون شاخ سال میلادی است. نشان آبی ۱ ژانویه است، در جای خودش در سال شمسی، ۷۹ روز پیش از نوروز.', altIcon: 'نماد گاه‌شمار: بز کوهی با شاخی گرد',
     sh: 'رایگان و متن‌باز', sp: 'گاه‌شمار از سال ۲۰۱۴ آشکارا ساخته می‌شود. کد نسخهٔ ۶ با پروانهٔ MIT منتشر می‌شود. ترجمه، گزارش اشکال و کد شما خوشایند است.',
     gh: 'کد در گیت‌هاب', bug: 'گزارش اشکال', foot: 'گاه‌شمار، تقویم شمسی. کد با پروانهٔ MIT، نماد برنامه © گاه‌شمار. بدون حساب کاربری و بدون سروری که رویدادهای شما را دریافت کند.', priv: 'حریم خصوصی', sign: 'سیاست امضای کد', v5: 'دنبال نسخهٔ ۵ می‌گردید؟',
     altWeb: 'برنامهٔ وب گاه‌شمار: جدول ماه آذر، تاریخ‌های سنجاق‌شده و رویدادهای پیش رو', altPhone: 'گاه‌شمار روی آیفون', altWatch: 'تاریخ شمسی امروز روی ساعت Wear OS',
-    altTablet: 'گاه‌شمار روی تبلت اندروید: جدول ماه، تاریخ‌های سنجاق‌شده و پیش رو', altExport: 'افزودن رویدادهای سالانه به تقویم گوگل، اپل یا اوتلوک', altPinned: 'تاریخ‌های سنجاق‌شده با فاصلهٔ روزها',
+    altTablet: 'گاه‌شمار روی تبلت اندروید: جدول ماه، تاریخ‌های سنجاق‌شده و پیش رو', altEditor: 'ویرایش رویداد سالانه روی تاریخ شمسی', altExport: 'افزودن رویدادهای سالانه به تقویم گوگل، اپل یا اوتلوک', altPinned: 'تاریخ‌های سنجاق‌شده با فاصلهٔ روزها',
     altWidgets: 'ابزارک‌های صفحهٔ اصلی آیفون', altTile: 'ابزارک امروز در اندروید', altGarmin: 'امروز روی ساعت گارمین fēnix', altGarminToday: 'امروز روی ساعت گارمین fēnix', altAWatch: 'امروز روی اپل واچ',
-    facts: [['offline', 'بی‌حساب کاربری', 'نه ثبت‌نامی، نه سروری'], ['lock', 'خصوصی', 'رویدادها روی دستگاه خودتان نگه داشته می‌شوند'], ['native', 'بومی در همه‌جا', 'کنترل‌های خود هر سیستم'], ['lang', 'فارسی و انگلیسی', 'با نام ماه‌های افغانستان'], ['code', 'رایگان', 'متن‌باز با پروانهٔ MIT']],
+    facts: [['offline', 'بی‌حساب کاربری', 'نه ثبت‌نامی، نه سروری'], ['lock', 'خصوصی', 'رویدادها روی دستگاه خودتان نگه داشته می‌شوند'], ['native', 'هماهنگ با هر دستگاه', 'کنترل‌های خود هر سیستم'], ['lang', 'فارسی و انگلیسی', 'با نام ماه‌های افغانستان'], ['code', 'رایگان', 'متن‌باز با پروانهٔ MIT']],
     week: 'fa', next: (n, d) => d === 0 ? n + ' امروز است' : d === 1 ? n + ' فرداست' : fa(d) + ' روز تا ' + n,
-    st: { ok: 'آماده', wip: 'پیش‌نمایش', test: 'در حال آزمایش', design: 'در حال طراحی', plan: 'در برنامه' },
+    st: { ok: 'آماده', wip: 'پیش‌نمایش', test: 'در حال آزمایش', design: 'در حال طراحی', plan: 'برنامه‌ریزی‌شده' },
     devs: [
       ['web', 'وب', 'ok', 'در هر مرورگر و هر دستگاهی. آن را به صفحهٔ اصلی بیفزایید تا مثل یک برنامه باز شود.', 'باز کردن برنامه', 'app/'],
-      ['android', 'اندروید و Wear OS', 'wip', 'گوشی، تاشو و تبلت، با ابزارک و کاشی تنظیمات سریع، و برنامهٔ ساعت با یک کاشی و تاریخ شمسی امروز روی صفحهٔ ساعت.', 'دریافت پیش‌نمایش', 'https://github.com/Gahshomar/gahshomar/releases', 'بعدها در گوگل‌پلی.'],
-      ['apple', 'آیفون و آیپد', 'test', 'ابزارک صفحهٔ اصلی و قفل، میان‌برهای Siri و برنامهٔ اپل واچ.', '', '', 'بعدها در اپ‌استور.'],
+      ['android', 'اندروید و Wear OS', 'wip', 'گوشی، تاشو و تبلت، با ابزارک و کاشی تنظیمات سریع، و برنامهٔ ساعت با یک کاشی و تاریخ شمسی امروز روی صفحهٔ ساعت.', 'دریافت پیش‌نمایش', 'https://github.com/Gahshomar/gahshomar/releases', 'به‌زودی در گوگل‌پلی.'],
+      ['apple', 'آیفون و آیپد', 'test', 'ابزارک صفحهٔ اصلی و قفل، میان‌برهای Siri و برنامهٔ اپل واچ.', '', '', 'به‌زودی در اپ‌استور.'],
       ['garmin', 'ساعت‌های گارمین', 'test', 'برنامهٔ Connect IQ: نگاه سریع، امروز، مناسبت‌های پیش رو و تبدیل تاریخ شمسی و میلادی.', '', '', 'بعدها رایگان در فروشگاه Connect IQ.'],
       ['mac', 'مک', 'plan', 'تاریخ در نوار منو، ابزارک و Spotlight.'],
       ['win', 'ویندوز', 'plan', 'تاریخ در سینی سیستم، صفحهٔ ابزارک‌ها و Jump List.'],
@@ -445,10 +441,11 @@ function today(lang) {
   }
 }
 
-// Device picture markup: kind is iphone, aphone, ipad, atab, fold, laptop, wall, wear, garmin, awatch (pre-framed in shots/f/) or card.
+// Device picture markup: kind is iphone, aphone, ipad, atab, fold, laptop, wall, wear, garmin, awatch (pre-framed in shots/f/), cut (a cut-out from shots/w/) or card.
 function FR(kind, shot, alt, altKey) {
   const img = '<img data-shot="' + esc(shot) + '"' + (kind.startsWith('card') ? '' : ' data-f="1"') + (altKey ? ' data-alt="' + esc(altKey) + '"' : '') + ' alt="' + esc(alt || '') + '">';
   if (kind.startsWith('card')) return '<div class="fr ' + kind + '"><div class="scr">' + img + '</div></div>';
+  if (kind === 'cut') return '<div class="fr dv iphone"><img data-w="' + esc(shot) + '" alt="' + esc(alt || '') + '"></div>';
   return '<div class="fr dv ' + kind + '">' + img + '</div>';
 }
 for (const el of document.querySelectorAll('[data-fr]')) { el.innerHTML = FR(el.dataset.fr, el.dataset.shot, '', el.dataset.alt); delete el.dataset.shot; }
@@ -457,6 +454,13 @@ function dark() {
   return th ? th === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
 }
 function shots(lang) {
+  const d = dark();
+  for (const img of document.querySelectorAll('[data-w]')) {
+    const k = img.dataset.w, l = img.dataset.x ? (lang === 'fa' ? 'en' : 'fa') : lang;
+    img.src = k === 'watch' ? 'shots/f/awatch-today-' + lang + '.webp' : 'shots/w/' + (k === 'pc' ? 'pc-' + lang + (d ? '-d' : '-l') : k + '-' + l + (d ? '-d' : '-l')) + '.webp';
+    if (img.dataset.alt) img.alt = T[lang][img.dataset.alt] || '';
+  }
+  document.getElementById('wPc').textContent = T[lang][d ? 'wLin' : 'wWin']; document.getElementById('pcImg').alt = T[lang][d ? 'altLin' : 'altWin'];
   for (const img of document.querySelectorAll('[data-shot]')) {
     const k = img.dataset.shot;
     img.src = 'shots/' + (img.dataset.f ? 'f/' : '') + k + '-' + lang + (k === 'web' ? (dark() ? '-dark' : '-light') : '') + '.webp';
@@ -472,24 +476,24 @@ const link = (r) => (PATHS ? r + '/' : '#' + r);
 const ROUTE = { web: 'web', android: 'android', apple: 'apple', garmin: 'garmin', mac: 'mac', win: 'windows', linux: 'linux', ai: 'assistants' };
 const PL = {
   web: { icon: 'web', st: 'ok', shots: { all: [['web', 'laptop', 'cWeb'], ['wtab', 'atab', 'cWtab'], ['wphone', 'aphone', 'cWphone'], ['export', 'aphone', 'cExport']] } },
-  android: { icon: 'android', st: 'wip', shots: { all: [['and-phone', 'aphone', 'cAndPhone'], ['fold-open', 'fold', 'cFold', 1], ['tablet', 'atab', 'cTablet'], ['and-wmonth', 'card sm', 'cWmonth'], ['and-coming', 'card sm', 'cComing'], ['tile', 'card sm', 'cTile'], ['wear', 'wear', 'cWear'], ['wear-month', 'wear', 'cWearMonth']] } },
-  apple: { icon: 'apple', st: 'test', shots: { fa: [['iphone', 'iphone', 'cIphone'], ['widgets', 'iphone', 'cWidgets'], ['ios-month', 'iphone', 'cIosMonth'], ['ios-export', 'iphone', 'cIosExport'], ['awatch-today', 'awatch', 'cAWToday'], ['awatch-month', 'awatch', 'cAWMonth']], en: [['iphone', 'iphone', 'cIphone'], ['widgets', 'iphone', 'cWidgets'], ['ipad', 'ipad', 'cIpad'], ['ios-yalda', 'iphone', 'cYalda'], ['ios-year', 'iphone', 'cYear'], ['awatch-today', 'awatch', 'cAWToday'], ['awatch-month', 'awatch', 'cAWMonth']] } },
-  garmin: { icon: 'garmin', st: 'test', shots: { all: [['garmin', 'garmin', 'cGToday'], ['garmin-dates', 'garmin', 'cGDates'], ['garmin-coming', 'garmin', 'cGComing'], ['garmin-fr965', 'garmin', 'cGFr']] } },
-  mac: { icon: 'mac', st: 'plan', shots: { all: [['mac', 'wall', 'cMac', 1], ['mac-bar', 'card', 'cMacBar', 1]] } },
-  win: { icon: 'win', st: 'plan', shots: { all: [['win', 'wall', 'cWin', 1], ['win-tray', 'card', 'cWinTray', 1]] } },
-  linux: { icon: 'linux', st: 'plan', shots: { all: [['gnome', 'wall', 'cGnome', 1], ['gshell', 'card sm', 'cGshell', 1], ['kde', 'wall', 'cKde', 1], ['omarchy', 'card', 'cOmarchy', 1], ['xfce', 'card sm', 'cXfce', 1]] } },
+  android: { icon: 'android', st: 'wip', shots: { all: [['and-phone', 'aphone', 'cAndPhone'], ['tablet', 'atab', 'cTablet'], ['and-wmonth', 'card sm', 'cWmonth'], ['and-coming', 'card sm', 'cComing'], ['tile', 'card sm', 'cTile'], ['wear', 'wear', 'cWear'], ['wear-month', 'wear', 'cWearMonth']] } },
+  apple: { icon: 'apple', st: 'test', shots: { fa: [['iphone', 'iphone', 'cIphone'], ['widgets', 'cut', 'cWidgets'], ['ios-month', 'iphone', 'cIosMonth'], ['ios-export', 'iphone', 'cIosExport'], ['awatch-today', 'awatch', 'cAWToday'], ['awatch-month', 'awatch', 'cAWMonth']], en: [['iphone', 'iphone', 'cIphone'], ['widgets', 'cut', 'cWidgets'], ['ipad', 'ipad', 'cIpad'], ['ios-yalda', 'iphone', 'cYalda'], ['ios-year', 'iphone', 'cYear'], ['awatch-today', 'awatch', 'cAWToday'], ['awatch-month', 'awatch', 'cAWMonth']] } },
+  garmin: { icon: 'garmin', st: 'test', shots: { all: [['garmin-dates', 'garmin', 'cGDates'], ['garmin', 'garmin', 'cGToday'], ['garmin-coming', 'garmin', 'cGComing'], ['garmin-fr965', 'garmin', 'cGFr']] } },
+  mac: { icon: 'mac', st: 'plan', shots: { all: [['mac', 'wall', 'cMac'], ['mac-bar', 'card', 'cMacBar']] } },
+  win: { icon: 'win', st: 'plan', shots: { all: [['win', 'wall', 'cWin'], ['win-tray', 'card', 'cWinTray']] } },
+  linux: { icon: 'linux', st: 'plan', shots: { all: [['gnome', 'wall', 'cGnome'], ['gshell', 'card sm', 'cGshell'], ['kde', 'wall', 'cKde'], ['waybar', 'card sm', 'cWaybar'], ['xfce', 'card sm', 'cXfce']] } },
   ai: { icon: 'ai', st: 'plan', shots: { all: [] } },
 };
 const PT = {
   en: {
     back: 'All devices', more: 'More about it', whatH: 'What you get', picsH: 'Pictures', getH: 'How to get it', otherH: 'Other devices',
-    design: 'Design: the app is not built yet, so these are pictures from the design.', dTag: 'Design', prev: 'Previous picture', next: 'Next picture',
+    prev: 'Previous picture', next: 'Next picture',
     cWeb: 'Month grid, pinned dates and what’s coming up, on a laptop', cWtab: 'On a tablet', cWphone: 'On a phone: the calendar and a tab for pinned dates', cExport: 'Adding yearly events to your own calendar',
-    cAndPhone: 'Android phone', cFold: 'Unfolded: the month and pinned dates beside the day', cTablet: 'Tablet: pinned dates under the month', cWmonth: 'Month widget', cComing: 'Coming up widget', cTile: 'Today widget', cWear: 'Wear OS: today', cWearMonth: 'Wear OS: the month',
+    cAndPhone: 'Android phone', cTablet: 'Tablet: pinned dates under the month', cWmonth: 'Month widget', cComing: 'Coming up widget', cTile: 'Today widget', cWear: 'Wear OS: today', cWearMonth: 'Wear OS: the month',
     cIphone: 'iPhone', cWidgets: 'Home Screen widgets', cIosMonth: 'Months as a 3×4 grid', cPinned: 'Pinned dates', cIosExport: 'Add to Apple Calendar', cIpad: 'iPad in landscape', cYalda: 'A day with an occasion', cYear: 'Picking a year', cAWToday: 'Apple Watch: today', cAWMonth: 'Apple Watch: the month',
     cGGlance: 'Glance in the widget loop', cGToday: 'fēnix 8: today', cGFr: 'Forerunner 965: the same app on a smaller screen', cGComing: 'Coming up', cGDates: 'Two dates: change one and the other follows',
-    cMac: 'Mac app', cMacBar: 'Menu bar date and desktop widgets', cWin: 'Windows app', cWinTray: 'Tray date, flyout and Widgets board',
-    cGnome: 'GNOME app', cGshell: 'GNOME top bar', cKde: 'KDE Plasma app', cOmarchy: 'Waybar and Walker on Omarchy', cXfce: 'Xfce panel',
+    cMac: 'Mac app', cMacBar: 'Today’s Persian date in the menu bar', cWin: 'Windows app', cWinTray: 'Tray date, flyout and Widgets board',
+    cGnome: 'GNOME app', cGshell: 'GNOME top bar', cKde: 'KDE Plasma app', cWaybar: 'Waybar', cXfce: 'Xfce panel',
     p: {
       web: { h: 'Gahshomar on the web', lede: 'The whole app in your browser, with nothing to install and nothing to sign up for. Add it to your home screen and it opens like an app.',
         f: [['Both calendars, one grid', 'Switch between Persian and Gregorian, pick a month from a 3×4 grid, and tap a day to see it in the other calendar.'], ['Yearly events on Persian dates', 'Birthdays and anniversaries stay on their Persian date, with how many years they mark.'], ['Into your own calendar', 'Download one .ics file with up to 50 years of dates for Google, Apple or Outlook, reminders included.'], ['Pinned dates', 'Pin days to compare them and see the days between.'], ['Cultural occasions', 'Yalda, Chaharshanbe Suri, Nowruz, Sizdah Bedar and more. Hide them if you like.'], ['Kept in your browser', 'No account and no server. Download a backup to move your events to another device.']],
@@ -498,8 +502,8 @@ const PT = {
         f: [['Widgets', 'Today, the month and what’s coming up, all on the Persian calendar.'], ['Quick Settings tile', 'Its icon shows today’s Persian day number.'], ['Foldables and tablets', 'Unfolded or on a tablet, the day and its events sit beside the month, with pinned dates underneath.'], ['Wear OS', 'A watch app with a tile, and today’s Persian date on the watch face. Your events come from the phone.'], ['Into Google Calendar', 'Export your yearly events to Google, Samsung or any calendar app.'], ['Persian and English', 'Follows your phone’s language at first, and Afghan month names are a setting.']],
         btn: 'Download the preview', href: 'https://github.com/Gahshomar/gahshomar/releases', get: ['Preview builds are on GitHub: gahshomar-android.apk for the phone and gahshomar-wear-os.apk for the watch.', 'They are signed with a test key, so your phone asks you to allow installs from your browser.', 'Needs Android 8 or newer; the watch app needs Wear OS 3 or newer. Google Play comes later.'] },
       apple: { h: 'Gahshomar for iPhone and iPad', lede: 'Built with SwiftUI and Apple’s own controls, so it sits beside Apple Calendar as if Apple made it.',
-        f: [['Widgets', 'Home Screen and Lock Screen widgets with today’s Persian date and what’s coming up.'], ['Siri and Shortcuts', 'Ask for today’s Persian date or convert a day, through App Intents.'], ['iPad', 'Pinned dates under the month and a side column you can widen.'], ['Into Apple Calendar', 'Export your yearly events with reminders, then let Calendar remind you.'], ['Fast to change', 'Persian or Gregorian, month and year are each one tap away.'], ['Apple Watch', 'Today, coming up and the month on your wrist, with complications on the watch face.']],
-        get: ['Not in the App Store yet. The app is being tested on Apple’s iPhone and iPad simulators.', 'TestFlight and the App Store come later.'] },
+        f: [['Widgets', 'Home Screen and Lock Screen widgets with today’s Persian date and what’s coming up.'], ['Siri and Shortcuts', 'Ask for today’s Persian date or convert a day, through App Intents.'], ['iPad', 'Pinned dates beside or under the month, and a side column you can widen.'], ['Into Apple Calendar', 'Export your yearly events with reminders, then let Calendar remind you.'], ['Fast to change', 'Persian or Gregorian, month and year are each one tap away.'], ['Apple Watch', 'Today, coming up and the month on your wrist, with complications on the watch face.']],
+        get: ['Not in the App Store yet. The app is being tested with a small group through TestFlight.', 'The App Store comes later.'] },
       garmin: { h: 'Gahshomar for Garmin watches', lede: 'A free Connect IQ app: a glance in your widget loop, today’s Persian date, the coming occasions and a date converter, in Garmin’s own dark look.',
         f: [['Today', 'The weekday, the Persian date and the next occasion.'], ['Two dates', 'Persian above, Gregorian below. Change the day, month or year of either one and the other follows.'], ['Glance', 'Today’s Persian date, right in the widget loop.'], ['Coming up', 'Yalda night, Nowruz and other occasions of the next 60 days, with a countdown.'], ['Watch faces', 'Put the Persian date on watch faces that show complications: the day, with the month, or with the year too. One update a day, and you can turn it off.'], ['Buttons or touch', 'Works on button-only watches and on touch screens.'], ['AMOLED and MIP', 'Forerunner, fenix, Venu, epix and Instinct screens.'], ['Free', 'Free on the Connect IQ Store, like the rest of Gahshomar.']],
         get: ['In testing on 49 Garmin watches. When it is ready it will be free on the Garmin Connect IQ Store.'] },
@@ -520,13 +524,13 @@ const PT = {
   },
   fa: {
     back: 'همهٔ دستگاه‌ها', more: 'بیشتر بدانید', whatH: 'چه چیزی می‌گیرید', picsH: 'تصویرها', getH: 'چطور آن را بگیرید', otherH: 'دستگاه‌های دیگر',
-    design: 'طرح: برنامه هنوز ساخته نشده، پس این تصویرها از طراحی آن‌اند.', dTag: 'طرح', prev: 'تصویر قبلی', next: 'تصویر بعدی',
+    prev: 'تصویر قبلی', next: 'تصویر بعدی',
     cWeb: 'جدول ماه، تاریخ‌های سنجاق‌شده و پیش رو، روی لپ‌تاپ', cWtab: 'روی تبلت', cWphone: 'روی گوشی: تقویم و زبانه‌ای برای سنجاق‌ها', cExport: 'افزودن رویدادهای سالانه به تقویم خودتان',
-    cAndPhone: 'گوشی اندروید', cFold: 'تاشوی باز: ماه و سنجاق‌ها کنار روز', cTablet: 'تبلت: سنجاق‌ها زیر ماه', cWmonth: 'ابزارک ماه', cComing: 'ابزارک پیش رو', cTile: 'ابزارک امروز', cWear: 'Wear OS: امروز', cWearMonth: 'Wear OS: ماه',
+    cAndPhone: 'گوشی اندروید', cTablet: 'تبلت: سنجاق‌ها زیر ماه', cWmonth: 'ابزارک ماه', cComing: 'ابزارک پیش رو', cTile: 'ابزارک امروز', cWear: 'Wear OS: امروز', cWearMonth: 'Wear OS: ماه',
     cIphone: 'آیفون', cWidgets: 'ابزارک‌های صفحهٔ اصلی', cIosMonth: 'ماه‌ها در جدول ۳×۴', cPinned: 'تاریخ‌های سنجاق‌شده', cIosExport: 'افزودن به تقویم اپل', cIpad: 'آیپد افقی', cYalda: 'روزی با مناسبت', cYear: 'انتخاب سال', cAWToday: 'اپل واچ: امروز', cAWMonth: 'اپل واچ: ماه',
     cGGlance: 'نگاه سریع در فهرست ابزارک‌ها', cGToday: 'fēnix 8: امروز', cGFr: 'Forerunner 965: همان برنامه روی صفحهٔ کوچک‌تر', cGComing: 'پیش رو', cGDates: 'دو تاریخ: یکی را عوض کنید، دیگری هم عوض می‌شود',
-    cMac: 'برنامهٔ مک', cMacBar: 'تاریخ در نوار منو و ابزارک‌های میز کار', cWin: 'برنامهٔ ویندوز', cWinTray: 'تاریخ در سینی سیستم، پنجرهٔ ماه و صفحهٔ ابزارک‌ها',
-    cGnome: 'برنامهٔ گنوم', cGshell: 'نوار بالای گنوم', cKde: 'برنامهٔ KDE Plasma', cOmarchy: 'Waybar و Walker در Omarchy', cXfce: 'پنل Xfce',
+    cMac: 'برنامهٔ مک', cMacBar: 'تاریخ شمسی امروز در نوار منو', cWin: 'برنامهٔ ویندوز', cWinTray: 'تاریخ در سینی سیستم، پنجرهٔ ماه و صفحهٔ ابزارک‌ها',
+    cGnome: 'برنامهٔ گنوم', cGshell: 'نوار بالای گنوم', cKde: 'برنامهٔ KDE Plasma', cWaybar: 'Waybar', cXfce: 'پنل Xfce',
     p: {
       web: { h: 'گاه‌شمار در وب', lede: 'کل برنامه در مرورگر شما، بی‌نصب و بی‌ثبت‌نام. آن را به صفحهٔ اصلی بیفزایید تا مثل یک برنامه باز شود.',
         f: [['هر دو تقویم، یک جدول', 'بین شمسی و میلادی جابه‌جا شوید، ماه را از جدول ۳×۴ برگزینید و روی روزی بزنید تا آن را در تقویم دیگر ببینید.'], ['رویدادهای سالانه روی تاریخ شمسی', 'تولدها و سالگردها روی تاریخ شمسی‌شان می‌مانند، با شمار سال‌ها.'], ['به تقویم خودتان', 'یک فایل ‎.ics‎ با تاریخ‌های تا ۵۰ سال آینده برای گوگل، اپل یا اوتلوک، همراه با یادآوری‌ها.'], ['تاریخ‌های سنجاق‌شده', 'روزها را سنجاق کنید تا بسنجید و فاصله‌شان را ببینید.'], ['مناسبت‌های فرهنگی', 'یلدا، چهارشنبه‌سوری، نوروز، سیزده‌به‌در و بیشتر. اگر خواستید پنهانشان کنید.'], ['در مرورگر خودتان', 'بی‌حساب کاربری و بی‌سرور. برای بردن رویدادها به دستگاه دیگر، پشتیبان بگیرید.']],
@@ -535,32 +539,31 @@ const PT = {
         f: [['ابزارک‌ها', 'امروز، ماه و پیش رو، همه بر پایهٔ تقویم شمسی.'], ['کاشی تنظیمات سریع', 'نمادش شمارهٔ روز شمسی امروز را نشان می‌دهد.'], ['تاشو و تبلت', 'در حالت باز یا روی تبلت، روز و رویدادهایش کنار ماه می‌نشینند و سنجاق‌ها زیر آن.'], ['Wear OS', 'برنامهٔ ساعت با یک کاشی و تاریخ شمسی امروز روی صفحهٔ ساعت. رویدادها از گوشی می‌آیند.'], ['به تقویم گوگل', 'رویدادهای سالانه را به تقویم گوگل، سامسونگ یا هر برنامهٔ تقویمی بفرستید.'], ['فارسی و انگلیسی', 'در آغاز زبان گوشی را دنبال می‌کند و نام ماه‌های افغانستان یک گزینه است.']],
         btn: 'دریافت پیش‌نمایش', href: 'https://github.com/Gahshomar/gahshomar/releases', get: ['نسخه‌های پیش‌نمایش در گیت‌هاب‌اند: gahshomar-android.apk برای گوشی و gahshomar-wear-os.apk برای ساعت.', 'با کلید آزمایشی امضا شده‌اند، پس گوشی از شما می‌خواهد نصب از مرورگر را اجازه دهید.', 'اندروید ۸ یا تازه‌تر لازم است؛ برنامهٔ ساعت Wear OS ۳ یا تازه‌تر می‌خواهد. گوگل‌پلی بعدها.'] },
       apple: { h: 'گاه‌شمار برای آیفون و آیپد', lede: 'با SwiftUI و کنترل‌های خود اپل ساخته شده، پس کنار تقویم اپل می‌نشیند انگار اپل ساخته است.',
-        f: [['ابزارک‌ها', 'ابزارک‌های صفحهٔ اصلی و قفل با تاریخ شمسی امروز و پیش رو.'], ['Siri و Shortcuts', 'تاریخ شمسی امروز را بپرسید یا روزی را تبدیل کنید، با App Intents.'], ['آیپد', 'سنجاق‌ها زیر ماه و ستون کناری که می‌توانید پهن‌ترش کنید.'], ['به تقویم اپل', 'رویدادهای سالانه را با یادآوری بفرستید و بگذارید تقویم یادتان بیندازد.'], ['تغییر سریع', 'شمسی یا میلادی، ماه و سال، هر کدام با یک لمس.'], ['اپل واچ', 'امروز، پیش رو و ماه روی مچ، با کمپلیکیشن روی صفحهٔ ساعت.']],
-        get: ['هنوز در اپ‌استور نیست. برنامه روی شبیه‌سازهای آیفون و آیپد اپل آزمایش می‌شود.', 'TestFlight و اپ‌استور بعدها.'] },
+        f: [['ابزارک‌ها', 'ابزارک‌های صفحهٔ اصلی و قفل با تاریخ شمسی امروز و پیش رو.'], ['Siri و Shortcuts', 'تاریخ شمسی امروز را بپرسید یا روزی را تبدیل کنید، با App Intents.'], ['آیپد', 'سنجاق‌ها کنار یا زیر ماه و ستون کناری که می‌توانید پهن‌ترش کنید.'], ['به تقویم اپل', 'رویدادهای سالانه را با یادآوری بفرستید و بگذارید تقویم یادتان بیندازد.'], ['تغییر سریع', 'شمسی یا میلادی، ماه و سال، هر کدام با یک لمس.'], ['اپل واچ', 'امروز، پیش رو و ماه روی مچ، با کمپلیکیشن روی صفحهٔ ساعت.']],
+        get: ['هنوز در اپ‌استور نیست. برنامه با گروهی کوچک در TestFlight آزمایش می‌شود.', 'اپ‌استور در گام بعدی است.'] },
       garmin: { h: 'گاه‌شمار برای ساعت‌های گارمین', lede: 'برنامهٔ رایگان Connect IQ: نگاه سریع در فهرست ابزارک‌ها، تاریخ شمسی امروز، مناسبت‌های پیش رو و تبدیل تاریخ، با ظاهر تیرهٔ خود گارمین.',
         f: [['امروز', 'روز هفته، تاریخ شمسی و مناسبت بعدی.'], ['دو تاریخ', 'شمسی بالا، میلادی پایین. روز، ماه یا سال هر کدام را عوض کنید، دیگری هم عوض می‌شود.'], ['نگاه سریع', 'تاریخ شمسی امروز، در فهرست ابزارک‌ها.'], ['پیش رو', 'شب یلدا، نوروز و دیگر مناسبت‌های ۶۰ روز آینده، با شمارش معکوس.'], ['صفحه‌ساعت', 'تاریخ شمسی روی صفحه‌ساعت‌هایی که کمپلیکیشن نشان می‌دهند: فقط روز، با ماه، یا با سال هم. روزی یک بار به‌روز می‌شود و می‌توانید خاموشش کنید.'], ['دکمه یا لمس', 'روی ساعت‌های دکمه‌ای و لمسی کار می‌کند.'], ['AMOLED و MIP', 'صفحه‌های Forerunner، fenix، Venu، epix و Instinct.'], ['رایگان', 'رایگان در فروشگاه Connect IQ، مثل بقیهٔ گاه‌شمار.']],
         get: ['در حال آزمایش روی ۴۹ ساعت گارمین. وقتی آماده شود، رایگان در فروشگاه Connect IQ گارمین خواهد بود.'] },
       mac: { h: 'گاه‌شمار برای مک', lede: 'برنامهٔ بومی مک، با تاریخ شمسی امروز در نوار منو.',
         f: [['نوار منو', 'تاریخ شمسی امروز در نوار منو؛ با کلیک ماه و پیش رو باز می‌شود.'], ['ابزارک‌ها', 'ابزارک‌های میز کار و مرکز اعلان‌ها.'], ['نماد Dock', 'به جای تقویم ساده، روز شمسی امروز را نشان می‌دهد.'], ['Spotlight', '«یلدا» را بنویسید تا ببینید کی است.'], ['همان چیدمان', 'ماه، سنجاق‌ها و رویدادهای روز، مثل آیپد.']],
-        get: ['پس از برنامهٔ آیفون و آیپد در برنامه است.'] },
+        get: ['پس از برنامهٔ آیفون و آیپد می‌آید.'] },
       win: { h: 'گاه‌شمار برای ویندوز', lede: 'برنامهٔ ویندوز ۱۱ به سبک Fluent، با تاریخ شمسی امروز کنار ساعت.',
         f: [['سینی سیستم', 'تاریخ شمسی امروز کنار ساعت؛ با کلیک ماه باز می‌شود.'], ['صفحهٔ ابزارک‌ها', 'ابزارک‌های کوچک، متوسط و بزرگ گاه‌شمار.'], ['Jump List', 'با راست‌کلیک روی نماد نوار وظیفه: امروز، رویداد تازه یا تاریخ سنجاق‌شده.'], ['Command Palette', 'نوشتن «یلدا» یا «امروز» در PowerToys، بعدها.'], ['همان چیدمان', 'ماه، سنجاق‌ها و رویدادهای روز کنار هم.']],
-        get: ['در برنامه است و از Microsoft Store می‌آید.'] },
+        get: ['برنامه‌ریزی شده است و از Microsoft Store می‌آید.'] },
       linux: { h: 'گاه‌شمار برای لینوکس', lede: 'برنامهٔ GTK برای گنوم، برنامهٔ Qt برای KDE Plasma و تاریخ شمسی امروز روی تقریباً هر پنلی.',
         f: [['گنوم', 'برنامهٔ libadwaita و نشانگر نوار بالا با ماه.'], ['KDE Plasma', 'برنامهٔ Kirigami و ابزارک Plasma.'], ['Omarchy و نوارهای کاشی‌ای', 'Waybar، i3، sway و بیشتر با یک فرمان: gahshomar panel.'], ['میزکارهای دیگر', 'افزونه برای Xfce، سینامون، MATE، Budgie، LXQt و COSMIC.'], ['بسته‌ها', 'نخست Flathub و AUR، سپس deb و rpm.']],
-        btn: 'نسخهٔ ۵ در Flathub', href: 'https://flathub.org/apps/org.gahshomar.Gahshomar', get: ['نسخهٔ ۶ برای لینوکس در برنامه است.', 'نسخهٔ ۵، همراه افزونهٔ گنوم شل، همین حالا در Flathub است.'] },
+        btn: 'نسخهٔ ۵ در Flathub', href: 'https://flathub.org/apps/org.gahshomar.Gahshomar', get: ['نسخهٔ ۶ برای لینوکس برنامه‌ریزی شده است.', 'نسخهٔ ۵، همراه افزونهٔ گنوم شل، همین حالا در Flathub است.'] },
       ai: { h: 'گاه‌شمار در دستیارهای هوش مصنوعی', lede: 'از دستیارتان بخواهید تاریخی را تبدیل کند یا روزهای مانده تا تولدی را که به تاریخ شمسی است بشمارد.',
         f: [['Siri', 'روی آیفون، با App Intents.'], ['Gemini', 'روی اندروید، با App Functions. رویداد سالانه هم می‌افزاید.'], ['ویندوز', 'از راه فهرست عامل‌های روی دستگاه.'], ['هر دستیار MCP', 'سرور MCP محلی، gahshomar mcp، روی رایانهٔ خودتان. رویدادهایتان را فقط می‌خواند. چیزی به سروری از ما نمی‌رود.']],
         ex: ['۳۰ آذر ۱۴۰۵ به میلادی چه روزی است؟', 'دوشنبه، ۲۱ دسامبر ۲۰۲۶. شب یلداست.', 'نمونه'],
-        get: ['پس از برنامه‌های بومی در برنامه است.'] },
+        get: ['پس از برنامه‌های هر دستگاه می‌آید.'] },
     },
   },
 };
 function platPage(id, lang) {
   const t = T[lang], pt = PT[lang], pp = pt.p[id], P = PL[id];
   const shots = P.shots[lang] || P.shots.all;
-  const isDesign = shots.every((s) => s[3]);
-  const fig = ([k, kind, cap, d]) => '<figure class="g ' + kind.replace('wall', 'laptop') + '">' + FR(kind.split(' ')[0], k, pt[cap]) + '<figcaption>' + esc(pt[cap]) + (d && !isDesign ? ' <span class="dtag">' + esc(pt.dTag) + '</span>' : '') + '</figcaption></figure>';
+  const fig = ([k, kind, cap]) => '<figure class="g ' + kind.replace('wall', 'laptop') + '">' + FR(kind.split(' ')[0], k, pt[cap]) + '<figcaption>' + esc(pt[cap]) + '</figcaption></figure>';
   const short = Object.fromEntries(t.devs.map((d) => [d[0], d[1]]));
   const others = Object.keys(PL).filter((k) => k !== id).map((k) => '<a class="pill" href="' + link(ROUTE[k]) + '">' + svg(PL[k].icon) + esc(short[PL[k].icon]) + '</a>').join('');
   return '<section class="phero"><div class="w">' +
@@ -570,7 +573,7 @@ function platPage(id, lang) {
     (pp.btn ? '<div class="cta"><a class="pill' + (P.st === 'ok' || P.st === 'wip' ? ' sugg' : '') + '" href="' + esc(pp.href) + '">' + esc(pp.btn) + '</a></div>' : '') +
     '</div></section>' +
     (shots.length ? '<section class="gal-band"><div class="w"><div class="galhead"><h2>' + esc(pt.picsH) + '</h2><span class="sp"></span><button class="rb" data-dir="-1" aria-label="' + esc(pt.prev) + '"><span class="flipx">‹</span></button><button class="rb" data-dir="1" aria-label="' + esc(pt.next) + '"><span class="flipx">›</span></button></div>' +
-      (isDesign ? '<p class="dnote">' + esc(pt.design) + '</p>' : '') + '<div class="gal" tabindex="0">' + shots.map(fig).join('') + '</div></div></section>' : '') +
+      '<div class="gal" tabindex="0">' + shots.map(fig).join('') + '</div></div></section>' : '') +
     (pp.ex ? '<section class="gal-band"><div class="w"><div class="chat"><p class="q">' + esc(pp.ex[0]) + '</p><p class="a">' + esc(pp.ex[1]) + '</p><span class="dnote">' + esc(pp.ex[2]) + '</span></div></div></section>' : '') +
     '<section class="pfeat"><div class="w"><h2>' + esc(pt.whatH) + '</h2><div class="fgrid">' + pp.f.map(([h, s]) => '<div><h3>' + esc(h) + '</h3><p>' + esc(s) + '</p></div>').join('') + '</div></div></section>' +
     '<section class="pget"><div class="w"><h2>' + esc(pt.getH) + '</h2><ul>' + pp.get.map((g) => '<li>' + esc(g) + '</li>').join('') + '</ul>' +

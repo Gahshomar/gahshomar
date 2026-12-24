@@ -20,7 +20,7 @@ rules:
       sand-coloured ground, as written by data/icons/build.mjs. The Persian year starts at the top (red);
       1 January (blue) sits 79 days before it. No platform draws its own logo, letter or glyph instead.
     exceptions: >-
-      A complication or tile icon that the OS draws in one colour may be a monochrome silhouette of the Gahshomar icon; a different glyph (letter, plain calendar sign) is never allowed. The dynamic date icons of rule dynamic-small-icons (today's Persian day number on a page, on the QS tile, the Wear tile header and similar) are that rule's date, not a logo, and are allowed.
+      A complication or tile icon that the OS draws in one colour may be a monochrome silhouette of the Gahshomar icon; a different glyph (letter, plain calendar sign) is never allowed. The dynamic date icons of rule dynamic-small-icons (today's Persian day number on a page, on the QS tile, the Wear tile header and similar) are that rule's date, not a logo, and are allowed. The Microsoft Store super hero (approved 2026-12-24) shows the icon's own ibex large, without its ground, because Windows lays the app's name over that picture.
     applies: [all]
     auto: icons_match_canonical
     review: Is the icon in every launcher, store, watch list and website picture the Gahshomar icon (the ibex with the round horn), not a letter, an invented glyph or the old orange icon?
@@ -56,6 +56,20 @@ rules:
       quickly dropped row where the pointer let go in the KDE app.
     applies: [ios, mac, watch, android, wear, windows, linux, gnome, kde]
     review: Does the diff add a hand-written control or gesture where the platform has its own?
+
+  - id: native-store-and-website-look
+    since: 2026-12-24
+    rule: >-
+      Store pages and the website share one design language, "Native": the app's own real
+      widgets and screens are the artwork, on a neutral light (#F3F3F5) or dark (#0D0D0F) ground.
+      Our own buttons and labels are ink only; colour comes from the real screens and the icon.
+      Texts are set in Estedad, in Persian and English. Everything works in light and dark.
+      Devices are real device pictures with clean, transparent edges, never drawn. No CSS
+      drop-shadow filter on pictures: it can show as a square around the device.
+    exceptions: >-
+      The apps themselves have no such look (rule no-own-branding).
+    applies: [site]
+    review: Do the website and store pictures use only the neutral ground, ink controls and Estedad, with real screens in cleanly cut real devices, in light and dark?
 
   - id: web-platform-look
     since: 2026-12-19
@@ -246,6 +260,15 @@ rules:
     applies: [all]
     review: At every width shown (phone, tablet portrait and landscape, desktop), does each pinned row show both dates, and does a merged column's header name both calendars?
 
+  - id: pinned-dates-drag
+    since: 2026-12-24
+    rule: >-
+      Reordering pinned dates uses the reorderable list of the toolkit the app is built with
+      where it has one. Where there is none, the row stays under the finger for the whole drag, however slow,
+      and also while the finger rests; the other rows move aside; and the row always lands.
+    applies: [all]
+    review: If the change touches reordering, do its tests or videos show a slow drag past several rows, a finger resting half way and a row landing in place, not only a quick drag?
+
   - id: pinned-dates-kept
     since: 2026-12-23
     rule: >-
@@ -336,6 +359,15 @@ rules:
     applies: [garmin]
     review: Does the test watch face show the three dates as plain text, right for today and without an icon?
 
+  - id: garmin-persian-glance-size
+    since: 2026-12-24
+    rule: >-
+      In the Garmin glance the Persian date and the app's name are about as large as the
+      English ones and use the width of the row. A long date may take a smaller size, down to about 70% of the largest.
+      Persian letters have smooth edges, and the small texts are about as large as in English.
+    applies: [garmin]
+    review: Side by side, is the Persian glance about as large as the English one, on every watch in the pictures, with nothing cut? Are the edges of the Persian letters smooth when enlarged?
+
   # ---- Language --------------------------------------------------------------------------
   - id: language-follows-system
     since: 2026-12-18
@@ -352,6 +384,7 @@ rules:
       separator, never "·" (it reads as a Persian zero).
     exceptions: >-
       Only the app's own text counts: what the OS draws in a screenshot (status bar, system clock, notification shade) follows the OS language, not the app.
+      On Garmin the dates handed to watch faces are in Latin letters: the face draws them with its own font, which may have no Persian letters.
     applies: [all]
     review: In Persian pictures, are there Latin digits or "·" separators anywhere in the app's own text?
 
