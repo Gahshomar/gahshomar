@@ -3,7 +3,6 @@
     <string name="app_name">گاه‌شمار</string>
     <string name="shortcut_new">رویداد سالانهٔ تازه</string>
     <string name="shortcut_today">امروز</string>
-    <string name="shortcut_pinned">تاریخ‌های سنجاق‌شده</string>
     <string name="widget_today">امروز</string>
     <string name="widget_today_desc">تاریخ شمسی امروز</string>
     <string name="widget_coming">پیش رو</string>

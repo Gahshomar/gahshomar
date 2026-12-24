@@ -5,7 +5,6 @@
     <string name="app_name">Gahshomar</string>
     <string name="shortcut_new">New yearly event</string>
     <string name="shortcut_today">Today</string>
-    <string name="shortcut_pinned">Pinned dates</string>
     <string name="widget_today">Today</string>
     <string name="widget_today_desc">Today’s Persian date</string>
     <string name="widget_coming">Coming up</string>
