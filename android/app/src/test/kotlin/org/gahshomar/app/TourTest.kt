@@ -4,6 +4,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
+import androidx.compose.ui.unit.dp
 import org.gahshomar.app.ui.GahshomarApp
 import org.gahshomar.app.ui.GahshomarTheme
 import org.gahshomar.core.Lang
@@ -33,7 +34,8 @@ abstract class TourSteps {
             val card = rule.onNodeWithTag("tour-card", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
             val hole = s.targets[step]
             assertTrue("$lang $step: no target", hole != null && hole.width > 0f && hole.height > 0f)
-            assertTrue("$lang $step: target $hole off screen", hole!!.left >= 0f && hole.right <= root.right + 1f && hole.top >= 0f && hole.bottom <= root.bottom + 1f)
+            assertTrue("$lang $step: only a sliver of the target shows: $hole", hole!!.height >= with(rule.density) { 16.dp.toPx() })
+            assertTrue("$lang $step: target $hole off screen", hole.left >= 0f && hole.right <= root.right + 1f && hole.top >= 0f && hole.bottom <= root.bottom + 1f)
             assertTrue("$lang $step: card $card off screen", card.left >= 0f && card.right <= root.right + 1f && card.top >= 0f && card.bottom <= root.bottom + 1f)
             shots?.let { rule.onRoot().captureRoboImage("build/screenshots/tour/$it-${lang.name.lowercase()}-${step.ordinal + 1}-${step.name.lowercase()}.png") }
         }
@@ -57,4 +59,32 @@ class TabletTourTest : TourSteps()
 @Config(sdk = [35], qualifiers = "w720dp-h1152dp-port-xhdpi")
 class TabletPortraitTourTest : TourSteps() {
     override val shots = "tablet-portrait-tour"
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w386dp-h352dp-land-xhdpi")
+class DesktopSmallestTourTest : TourSteps() {
+    override val shots = "desktop-smallest-tour"
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w500dp-h400dp-land-xhdpi")
+class DesktopSmallTourTest : TourSteps() {
+    override val shots = "desktop-small-tour"
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w1280dp-h360dp-land-xhdpi")
+class DesktopLowTourTest : TourSteps() {
+    override val shots = "desktop-low-tour"
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w884dp-h884dp-xhdpi")
+class SquareFoldTourTest : TourSteps() {
+    override val shots = "fold-square-tour"
 }
