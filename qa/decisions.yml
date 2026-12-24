@@ -325,6 +325,15 @@ rules:
     applies: [garmin]
     review: Does the test watch face show the three dates as plain text, right for today and without an icon?
 
+  - id: garmin-persian-glance-size
+    since: 2026-12-24
+    rule: >-
+      In the Garmin glance the Persian date and the app's name are about as large as the
+      English ones and use the width of the row. A long date may take a smaller size, down to about 70% of the largest.
+      Persian letters have smooth edges, and the small texts are about as large as in English.
+    applies: [garmin]
+    review: Side by side, is the Persian glance about as large as the English one, on every watch in the pictures, with nothing cut? Are the edges of the Persian letters smooth when enlarged?
+
   # ---- Language --------------------------------------------------------------------------
   - id: language-follows-system
     since: 2026-12-18
@@ -341,6 +350,7 @@ rules:
       separator, never "·" (it reads as a Persian zero).
     exceptions: >-
       Only the app's own text counts: what the OS draws in a screenshot (status bar, system clock, notification shade) follows the OS language, not the app.
+      On Garmin the dates handed to watch faces are in Latin letters: the face draws them with its own font, which may have no Persian letters.
     applies: [all]
     review: In Persian pictures, are there Latin digits or "·" separators anywhere in the app's own text?
 
