@@ -5,7 +5,8 @@
 # The Mac app shares the iPhone app's App Store Connect record, bundle IDs, App Group and the four
 # repository secrets described in ios-release.yml. Until the secrets exist it only builds and
 # checks. As there, the archive is signed "to run locally", which only records the entitlements, and
-# Xcode signs it for the App Store when it exports, with certificates and profiles it makes itself.
+# it is signed for the App Store when it is exported, with certificates and profiles made for this
+# upload (ios/scripts/asc-sign.py).
 name: Mac release
 
 on:
@@ -48,6 +49,7 @@ jobs:
             echo "ok=false" >> "$GITHUB_OUTPUT"
           else
             python3 ios/scripts/asc-key.py check
+            python3 ios/scripts/asc-sign.py --mac ids
             echo "ok=true" >> "$GITHUB_OUTPUT"
           fi
   release:
@@ -56,6 +58,15 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      # Before the build, so that a problem at Apple shows in a minute.
+      - name: Make the certificates and profiles
+        if: needs.key.outputs.ok == 'true'
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          P8: ${{ secrets.ASC_KEY_P8 }}
+        run: python3 ios/scripts/asc-sign.py --mac prepare "$RUNNER_TEMP/asc"
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-apple-darwin,aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-apple-watchos,aarch64-apple-watchos-sim
@@ -63,7 +74,8 @@ jobs:
         run: ios/scripts/build-core.sh release
       - name: Generate the Xcode project
         run: |
-          brew install xcodegen
+          ios/scripts/install-xcodegen.sh
+          export PATH="$RUNNER_TEMP/xcodegen/bin:$PATH"
           cd ios && xcodegen generate --spec mac.yml
       - name: Archive
         run: |
@@ -101,6 +113,9 @@ jobs:
           plutil -extract LSApplicationCategoryType raw "$app/Contents/Info.plist"
           test -f "$app/Contents/Resources/AppIcon.icns"
           codesign --verify --deep --strict "$app"
+      - name: Sign for the App Store
+        if: needs.key.outputs.ok == 'true'
+        run: ios/scripts/testflight-export.sh "$RUNNER_TEMP/GahshomarMac.xcarchive" "$RUNNER_TEMP/asc"
       - name: Upload to App Store Connect (TestFlight)
         if: needs.key.outputs.ok == 'true'
         env:
@@ -109,22 +124,30 @@ jobs:
           ISSUER: ${{ secrets.ASC_ISSUER_ID }}
           P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
-          python3 ios/scripts/asc-key.py write "$RUNNER_TEMP/asc"
-          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0"><dict>
-            <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>upload</string>
-            <key>teamID</key><string>$(cat "$RUNNER_TEMP/asc/team-id")</string>
-            <key>signingStyle</key><string>automatic</string>
-            <key>manageAppVersionAndBuildNumber</key><false/>
-          </dict></plist>
-          EOF
-          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/GahshomarMac.xcarchive" \
-            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" \
-            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey.p8" \
-            -authenticationKeyID "$(cat "$RUNNER_TEMP/asc/key-id")" -authenticationKeyIssuerID "$(cat "$RUNNER_TEMP/asc/issuer-id")"
-      - name: Remove the key
+          python3 ios/scripts/asc-sign.py --mac upload "$RUNNER_TEMP"/asc/export/*.pkg \
+            "$(sed 's/-.*//' ios/mac-testflight-version.txt)" ${{ github.run_number }}
+  # Apple checks the build after the upload, which takes some minutes and needs no Mac. The
+  # certificates are revoked after that, and also when the Mac job failed or its machine was lost.
+  arrived:
+    needs: [key, release]
+    if: always() && needs.key.outputs.ok == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Wait until TestFlight has the build
+        if: needs.release.result == 'success'
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          P8: ${{ secrets.ASC_KEY_P8 }}
+        run: python3 ios/scripts/asc-sign.py --mac arrived ${{ github.run_number }}
+      - name: Revoke the certificates and delete the profiles
         if: always()
-        run: rm -rf "$RUNNER_TEMP/asc"
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          P8: ${{ secrets.ASC_KEY_P8 }}
+        run: python3 ios/scripts/asc-sign.py --mac clean

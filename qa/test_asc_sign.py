@@ -1,7 +1,7 @@
 """ios/scripts/asc-sign.py: the way from an API key to a build in TestFlight, against a stand-in for
 Apple's API that keeps bundle IDs, certificates, profiles and uploads. Certificates are made with a
 throwaway authority; no Apple account is involved."""
-import base64, http.server, json, os, pathlib, plistlib, re, subprocess, sys, threading, urllib.parse
+import base64, hashlib, http.server, json, os, pathlib, plistlib, re, subprocess, sys, threading, urllib.parse
 import pytest
 from test_asc_key import ISSUER, KEY, TEAM, new_key
 
@@ -23,7 +23,7 @@ class Apple:
         self.bundles = {'b0': {'identifier': APP, 'caps': ['APP_GROUPS']},
                         'bx': {'identifier': APP + '.Widgets.Other', 'caps': []}}
         self.grouped, self.team = set(BUNDLES), TEAM
-        self.certificates, self.profiles = {'mine': {}}, {'keep': {'name': 'Somebody else', 'certificate': 'mine'}}
+        self.certificates, self.profiles = {'mine': {}}, {'keep': {'name': 'Somebody else', 'certificate': 'mine', 'type': 'IOS_APP_STORE'}}
         self.uploads, self.received, self.busy, self.states, self.refuse = {}, {}, 0, ['PROCESSING', 'VALID'], []
         ssl('req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-subj', '/CN=Throwaway CA', '-days', '2',
             '-keyout', folder / 'ca.key', '-out', folder / 'ca.pem')
@@ -50,7 +50,7 @@ class Apple:
                 return 200, {'data': [{'id': 'other', 'attributes': {'bundleId': APP + 'X'}}, {'id': 'app', 'attributes': {'bundleId': APP}}]}
             if path == '/v1/profiles':
                 return 200, {'data': [{'id': i, 'attributes': {'name': p['name']}, 'relationships': {'certificates': {
-                    'data': [{'type': 'certificates', 'id': p['certificate']}]}}} for i, p in self.profiles.items()]}
+                    'data': [{'type': 'certificates', 'id': p['certificate']}]}}} for i, p in self.profiles.items() if p['type'] == query['filter[profileType]']]}
             if path == '/v1/apps/app/buildUploads':
                 return 200, {'data': [{'attributes': {'state': u}} for u in self.uploads.values()]}
             if path == '/v1/builds':
@@ -72,25 +72,27 @@ class Apple:
             self.bundles[rel['bundleId']['data']['id']]['caps'].append(a['capabilityType'])
             return 201, {'data': {}}
         if kind == 'certificates':
-            if len(self.certificates) >= 3:
+            same = [c for c in self.certificates.values() if c.get('type', 'DISTRIBUTION') == a['certificateType']]
+            if len(same) >= 3 or a['certificateType'] in self.refuse:
                 return 409, {'errors': [{'code': 'ENTITY_ERROR', 'detail': 'You already have a current Distribution certificate'}]}
             (self.folder / 'csr').write_text(a['csrContent'])
             der = ssl('x509', '-req', '-in', self.folder / 'csr', '-CA', self.folder / 'ca.pem', '-CAkey', self.folder / 'ca.key',
                       '-CAcreateserial', '-days', '1', '-outform', 'DER')
             id = self.id('c')
-            self.certificates[id] = {}
+            self.certificates[id] = {'type': a['certificateType']}
             return 201, {'data': {'id': id, 'attributes': {'certificateContent': base64.b64encode(der).decode(), 'displayName': 'Some Person'}}}
         if kind == 'profiles':
             identifier, id = self.bundles[rel['bundleId']['data']['id']]['identifier'], self.id('p')
-            self.profiles[id] = {'name': a['name'], 'certificate': rel['certificates']['data'][0]['id']}
+            self.profiles[id] = {'name': a['name'], 'certificate': rel['certificates']['data'][0]['id'], 'type': a['profileType']}
             groups = [GROUP] if identifier in self.grouped else []
             plist = plistlib.dumps({'TeamIdentifier': [self.team], 'Entitlements': {'com.apple.security.application-groups': groups}})
             return 201, {'data': {'id': id, 'attributes': {'uuid': f'uuid-{id}', 'profileContent': base64.b64encode(b'\x30\x82' + plist + b'\0sig').decode()}}}
         if kind == 'buildUploads':
-            assert rel['app']['data']['id'] == 'app' and a['platform'] == 'IOS'
-            self.uploads['u'] = {'state': 'PROCESSING'}
+            assert rel['app']['data']['id'] == 'app'
+            self.uploads['u'], self.platform = {'state': 'PROCESSING'}, a['platform']
             return 201, {'data': {'id': 'u'}}
         if kind == 'buildUploadFiles':
+            self.uti = a['uti']
             size, half = a['fileSize'], a['fileSize'] // 2
             return 201, {'data': {'id': 'f', 'attributes': {'uploadOperations': [
                 {'method': 'PUT', 'url': f'{self.url}/part/{o}', 'offset': o, 'length': n, 'requestHeaders': [{'name': 'X-Part', 'value': str(o)}]}
@@ -216,6 +218,7 @@ def test_upload_sends_the_whole_file(apple, tmp_path):
     code, out = run(apple, 'upload', ipa, '6.0.0', '12')
     assert code == 0 and b''.join(apple.received[o] for o in sorted(apple.received)) == ipa.read_bytes(), out
     assert apple.log[-1] == 'PATCH /v1/buildUploadFiles/f'
+    assert (apple.platform, apple.uti) == ('IOS', 'com.apple.ipa')
 
 
 def test_waits_for_the_build(apple):
@@ -227,3 +230,42 @@ def test_waits_for_the_build(apple):
     apple.states = ['']
     code, out = run(apple, 'arrived', '12')
     assert code == 1 and '90046 Invalid entitlements' in out, out
+
+
+def test_mac_has_its_own_profiles_and_an_installer_certificate(apple, tmp_path):
+    phone, mac = tmp_path / 'phone', tmp_path / 'mac'
+    assert run(apple, 'prepare', phone)[0] == 0
+    code, out = run(apple, '--mac', 'prepare', mac)
+    assert code == 0 and 'Made two certificates' in out and 'Revoked' not in out, out
+    assert sorted(c.get('type', '') for c in apple.certificates.values()) == ['', 'DISTRIBUTION', 'DISTRIBUTION', 'MAC_INSTALLER_DISTRIBUTION']
+    options = plistlib.loads((mac / 'ExportOptions.plist').read_bytes())
+    installer = next(i for i, c in apple.certificates.items() if c.get('type') == 'MAC_INSTALLER_DISTRIBUTION')
+    assert options['provisioningProfiles'] == {b: f'Gahshomar TestFlight 77-1 {b} {installer}' for b in BUNDLES[:2]}
+    assert options['installerSigningCertificate'] == hashlib.sha1((mac / 'installer.cer').read_bytes()).hexdigest().upper()
+    assert 'installerSigningCertificate' not in plistlib.loads((phone / 'ExportOptions.plist').read_bytes())
+    assert not (phone / 'installer.p12').exists()
+    assert len(list((mac / 'profiles').glob('*.provisionprofile'))) == 2
+    for name in ('signing', 'installer'):
+        p12 = ['pkcs12', '-in', mac / f'{name}.p12', '-passin', f'file:{mac}/p12-password']
+        assert ssl('x509', '-noout', '-pubkey', data=ssl(*p12, '-nokeys')) == ssl('pkey', '-pubout', data=ssl(*p12, '-nocerts', '-nodes'))
+    # Tidying up after one app leaves the other's upload alone.
+    assert run(apple, '--mac', 'clean')[0] == 0
+    assert len(apple.certificates) == 2 and len(apple.profiles) == 5
+    assert run(apple, 'clean')[0] == 0
+    assert list(apple.certificates) == ['mine'] and list(apple.profiles) == ['keep']
+
+
+def test_mac_forgets_no_certificate(apple, tmp_path):
+    for refused in ('MAC_INSTALLER_DISTRIBUTION', 'POST /v1/profiles'):
+        apple.refuse = [refused]
+        assert run(apple, '--mac', 'prepare', tmp_path / 'a')[0] == 1
+        assert list(apple.certificates) == ['mine']
+
+
+def test_mac_upload_is_a_package(apple, tmp_path):
+    pkg = tmp_path / 'Gahshomar.pkg'
+    pkg.write_bytes(os.urandom(1001))
+    code, out = run(apple, '--mac', 'upload', pkg, '6.0.0', '3')
+    assert code == 0 and (apple.platform, apple.uti) == ('MAC_OS', 'com.apple.pkg'), out
+    apple.states = ['VALID']
+    assert run(apple, '--mac', 'arrived', '3')[0] == 0

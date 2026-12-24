@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Signs and uploads the iPhone app for TestFlight through Apple's App Store Connect API.
+"""Signs and uploads the iPhone app, or with --mac the Mac app, for TestFlight through Apple's App Store Connect API.
 
 Xcode can do all this itself ("automatic signing"), but its own sign-in refuses an API key that the
 API accepts ("exportArchive Authentication failed", December 2026; others report the same). So the
@@ -12,14 +12,19 @@ and after a run that was cut off. The one thing it cannot find is a certificate 
 died in the second between making it and making the first profile; that one stays until somebody
 revokes it on developer.apple.com, and Apple says so when there are too many.
 
-Usage: asc-sign.py ids                        registers the bundle IDs that are missing
+The Mac app shares the iPhone app's record and bundle IDs, but has profiles of its own and goes up as
+a .pkg, which takes a second certificate. No profile holds that one, so the names of the Mac's
+profiles end with its ID. The two apps' uploads never touch each other's certificates.
+
+Usage: asc-sign.py [--mac] <command>
+       asc-sign.py ids                        registers the bundle IDs that are missing
        asc-sign.py prepare <folder>           makes a certificate, a profile for each bundle and
                                               ExportOptions.plist, for testflight-export.sh
-       asc-sign.py upload <ipa> <version> <build>
+       asc-sign.py upload <ipa or pkg> <version> <build>
        asc-sign.py arrived <build>            waits until TestFlight has the build
        asc-sign.py clean
 """
-import base64, importlib.util, os, pathlib, plistlib, secrets, sys, tempfile, time
+import base64, hashlib, importlib.util, os, pathlib, plistlib, secrets, sys, tempfile, time
 import urllib.request
 
 spec = importlib.util.spec_from_file_location('asc_key', pathlib.Path(__file__).with_name('asc-key.py'))
@@ -32,6 +37,11 @@ BUNDLES = {asc.BUNDLE: 'Gahshomar',
            asc.BUNDLE + '.Widgets': 'Gahshomar Widgets',
            asc.BUNDLE + '.watchkitapp': 'Gahshomar Watch',
            asc.BUNDLE + '.watchkitapp.Complications': 'Gahshomar Watch Complications'}
+PROFILE, PLATFORM, UTI = 'IOS_APP_STORE', 'IOS', 'com.apple.ipa'
+MAC = '--mac' in sys.argv[1:2]
+if MAC:
+    BUNDLES = {i: BUNDLES[i] for i in (asc.BUNDLE, asc.BUNDLE + '.Widgets')}
+    PROFILE, PLATFORM, UTI = 'MAC_APP_STORE', 'MAC_OS', 'com.apple.pkg'
 # How `clean` knows the profiles that this script made.
 OURS = 'Gahshomar TestFlight '
 WAIT = float(os.environ.get('ASC_WAIT', 60))
@@ -88,15 +98,17 @@ def ids(api):
             api.make('bundleIdCapabilities', {'capabilityType': 'APP_GROUPS'}, bundleId=('bundleIds', row['id']))
             print(f'Turned on App Groups for {identifier}')
         result[identifier] = row['id']
-    print('All four bundle IDs are registered.')
+    print(f'All {len(BUNDLES)} bundle IDs are registered.')
     return result
 
 
 def clean(api):
     """Revokes every certificate that this script made and deletes its profiles."""
-    found = api.call('GET', '/v1/profiles?filter[profileType]=IOS_APP_STORE&include=certificates&limit=200')
+    found = api.call('GET', f'/v1/profiles?filter[profileType]={PROFILE}&include=certificates&limit=200')
     ours = [p for p in found['data'] if p['attributes']['name'].startswith(OURS)]
     certificates = {c['id'] for p in ours for c in p.get('relationships', {}).get('certificates', {}).get('data') or []}
+    if MAC:
+        certificates |= {p['attributes']['name'].split()[-1] for p in ours}
     # Certificates first: if one cannot be revoked, its profiles stay and lead the next run to it.
     for path in [f'/v1/certificates/{c}' for c in sorted(certificates)] + [f'/v1/profiles/{p["id"]}' for p in ours]:
         api.call('DELETE', path, ok=(200, 204, 404))
@@ -110,42 +122,56 @@ def profile_plist(content):
     return plistlib.loads(content[content.index(b'<?xml'):content.index(end) + len(end)])
 
 
-def prepare(api, folder):
-    bundle_ids = ids(api)
-    clean(api)  # after a run that was cut off
+def request(api, folder, name, kind):
+    """A new certificate; its key is in <folder>/<name>.key."""
     openssl('req', '-new', '-newkey', 'rsa:2048', '-nodes', '-subj', '/CN=Gahshomar TestFlight',
-            '-keyout', f'{folder}/signing.key', '-out', f'{folder}/signing.csr')
-    csr = pathlib.Path(folder, 'signing.csr').read_text()
-    certificate = api.make('certificates', {'certificateType': 'DISTRIBUTION', 'csrContent': csr})
-    run = f'{os.environ.get("GITHUB_RUN_ID", int(time.time()))}-{os.environ.get("GITHUB_RUN_ATTEMPT", 1)}'
-    names, profiles = {}, {}
-    try:
-        for identifier, bundle_id in bundle_ids.items():
-            names[identifier] = f'{OURS}{run} {identifier}'
-            profiles[identifier] = api.make(
-                'profiles', {'name': names[identifier], 'profileType': 'IOS_APP_STORE'},
-                bundleId=('bundleIds', bundle_id), certificates=[('certificates', certificate['id'])])['attributes']
-    finally:
-        if not profiles:  # `clean` could not find it
-            api.call('DELETE', f'/v1/certificates/{certificate["id"]}')
+            '-keyout', f'{folder}/{name}.key', '-out', f'{folder}/{name}.csr')
+    csr = pathlib.Path(folder, f'{name}.csr').read_text()
+    return api.make('certificates', {'certificateType': kind, 'csrContent': csr})
+
+
+def save(folder, name, certificate):
+    """The certificate and its key as <folder>/<name>.p12, for a Mac's keychain."""
     # GitHub then hides the account holder's name, which is in the certificate's, from the public log.
     owner = certificate['attributes'].get('displayName') or ''
     if len(owner) > 3 and os.environ.get('GITHUB_ACTIONS'):
         print(f'::add-mask::{owner}')
-    write(f'{folder}/signing.cer', base64.b64decode(certificate['attributes']['certificateContent']))
-    openssl('x509', '-inform', 'DER', '-in', f'{folder}/signing.cer', '-out', f'{folder}/signing.pem')
-    write(f'{folder}/p12-password', secrets.token_hex(16))
+    write(f'{folder}/{name}.cer', base64.b64decode(certificate['attributes']['certificateContent']))
+    openssl('x509', '-inform', 'DER', '-in', f'{folder}/{name}.cer', '-out', f'{folder}/{name}.pem')
     # 3DES and SHA-1 because macOS cannot read the newer kinds; the file lives only in this job.
-    openssl('pkcs12', '-export', '-inkey', f'{folder}/signing.key', '-in', f'{folder}/signing.pem',
-            '-out', f'{folder}/signing.p12', '-passout', f'file:{folder}/p12-password',
+    openssl('pkcs12', '-export', '-inkey', f'{folder}/{name}.key', '-in', f'{folder}/{name}.pem',
+            '-out', f'{folder}/{name}.p12', '-passout', f'file:{folder}/p12-password',
             '-keypbe', 'PBE-SHA1-3DES', '-certpbe', 'PBE-SHA1-3DES', '-macalg', 'sha1')
-    print('Made a certificate for this upload.')
+
+
+def prepare(api, folder):
+    bundle_ids = ids(api)
+    clean(api)  # after a run that was cut off
+    run = f'{os.environ.get("GITHUB_RUN_ID", int(time.time()))}-{os.environ.get("GITHUB_RUN_ATTEMPT", 1)}'
+    made, names, profiles = {}, {}, {}
+    try:
+        made['signing'] = certificate = request(api, folder, 'signing', 'DISTRIBUTION')
+        if MAC:
+            made['installer'] = request(api, folder, 'installer', 'MAC_INSTALLER_DISTRIBUTION')
+        for identifier, bundle_id in bundle_ids.items():
+            names[identifier] = f'{OURS}{run} {identifier}' + (f' {made["installer"]["id"]}' if MAC else '')
+            profiles[identifier] = api.make(
+                'profiles', {'name': names[identifier], 'profileType': PROFILE},
+                bundleId=('bundleIds', bundle_id), certificates=[('certificates', certificate['id'])])['attributes']
+    finally:
+        if not profiles:  # `clean` could not find them
+            for c in made.values():
+                api.call('DELETE', f'/v1/certificates/{c["id"]}')
+    write(f'{folder}/p12-password', secrets.token_hex(16))
+    for name, c in made.items():
+        save(folder, name, c)
+    print('Made a certificate for this upload.' if len(made) == 1 else 'Made two certificates for this upload.')
 
     ungrouped, team = [], None
     os.makedirs(f'{folder}/profiles', exist_ok=True)
     for identifier, profile in profiles.items():
         content = base64.b64decode(profile['profileContent'])
-        write(f'{folder}/profiles/{profile["uuid"]}.mobileprovision', content)
+        write(f'{folder}/profiles/{profile["uuid"]}.{"provisionprofile" if MAC else "mobileprovision"}', content)
         plist = profile_plist(content)
         team = plist['TeamIdentifier'][0]
         if GROUP not in plist['Entitlements'].get('com.apple.security.application-groups', []):
@@ -156,11 +182,15 @@ def prepare(api, folder):
         raise Problem(f'The App Group {GROUP} is not connected to: {", ".join(ungrouped)}. Apple allows that only on its '
                       'website: developer.apple.com/account/resources/identifiers. Register the group there (App Groups), '
                       'then open each of these App IDs, press Configure beside App Groups, choose the group and save.')
-    write(f'{folder}/ExportOptions.plist', plistlib.dumps({
+    options = {
         'method': 'app-store-connect', 'destination': 'export', 'signingStyle': 'manual',
         'signingCertificate': 'Apple Distribution', 'teamID': team, 'provisioningProfiles': names,
-        'manageAppVersionAndBuildNumber': False, 'uploadSymbols': True}))
-    print('Made the four profiles; each one has the App Group.')
+        'manageAppVersionAndBuildNumber': False, 'uploadSymbols': True}
+    if MAC:
+        der = pathlib.Path(folder, 'installer.cer').read_bytes()
+        options['installerSigningCertificate'] = hashlib.sha1(der).hexdigest().upper()
+    write(f'{folder}/ExportOptions.plist', plistlib.dumps(options))
+    print(f'Made {len(profiles)} profiles; each one has the App Group.')
 
 
 def send(operation, part):
@@ -185,16 +215,16 @@ def app_id(api):
     return found
 
 
-def upload(api, ipa, version, build):
-    size = os.path.getsize(ipa)
-    new = api.make('buildUploads', {'cfBundleShortVersionString': version, 'cfBundleVersion': build, 'platform': 'IOS'},
+def upload(api, path, version, build):
+    size = os.path.getsize(path)
+    new = api.make('buildUploads', {'cfBundleShortVersionString': version, 'cfBundleVersion': build, 'platform': PLATFORM},
                    app=('apps', app_id(api)))
-    file = api.make('buildUploadFiles', {'assetType': 'ASSET', 'fileName': os.path.basename(ipa), 'fileSize': size,
-                                         'uti': 'com.apple.ipa'}, buildUpload=('buildUploads', new['id']))
+    file = api.make('buildUploadFiles', {'assetType': 'ASSET', 'fileName': os.path.basename(path), 'fileSize': size,
+                                         'uti': UTI}, buildUpload=('buildUploads', new['id']))
     operations = file['attributes']['uploadOperations']
     if sum(o['length'] for o in operations) != size:
         raise Problem('Apple did not ask for the whole file.')
-    with open(ipa, 'rb') as f:
+    with open(path, 'rb') as f:
         for o in operations:
             f.seek(o['offset'])
             send(o, f.read(o['length']))
@@ -206,8 +236,8 @@ def upload(api, ipa, version, build):
 def arrived(api, build):
     app, before = app_id(api), None
     for _ in range(45):
-        uploads = api.call('GET', f'/v1/apps/{app}/buildUploads?filter[cfBundleVersion]={build}&filter[platform]=IOS')['data']
-        builds = api.call('GET', f'/v1/builds?filter[app]={app}&filter[version]={build}&filter[preReleaseVersion.platform]=IOS')['data']
+        uploads = api.call('GET', f'/v1/apps/{app}/buildUploads?filter[cfBundleVersion]={build}&filter[platform]={PLATFORM}')['data']
+        builds = api.call('GET', f'/v1/builds?filter[app]={app}&filter[version]={build}&filter[preReleaseVersion.platform]={PLATFORM}')['data']
         states = [u['attributes'].get('state') or {} for u in uploads]
         now = [s.get('state', '') for s in states], [b['attributes']['processingState'] for b in builds]
         if now != before:
@@ -229,6 +259,7 @@ def arrived(api, build):
 
 def main(args):
     commands = {'ids': (ids, 0), 'prepare': (prepare, 1), 'clean': (clean, 0), 'upload': (upload, 3), 'arrived': (arrived, 1)}
+    args = args[1:] if MAC else args
     if not args or args[0] not in commands or len(args) - 1 != commands[args[0]][1]:
         sys.exit(__doc__)
     if args[0] == 'prepare':
