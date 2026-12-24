@@ -19,12 +19,12 @@ class Apple:
 
     def __init__(self, folder):
         self.folder, self.n, self.log = folder, 0, []
-        # As Amir left it: the app's own ID with App Groups on, and nothing else.
+        # As it is before the first upload: the app's own ID with App Groups on, and nothing else.
         self.bundles = {'b0': {'identifier': APP, 'caps': ['APP_GROUPS']},
                         'bx': {'identifier': APP + '.Widgets.Other', 'caps': []}}
         self.grouped, self.team = set(BUNDLES), TEAM
         self.certificates, self.profiles = {'mine': {}}, {'keep': {'name': 'Somebody else', 'certificate': 'mine'}}
-        self.uploads, self.received, self.busy, self.states = {}, {}, 0, ['PROCESSING', 'VALID']
+        self.uploads, self.received, self.busy, self.states, self.refuse = {}, {}, 0, ['PROCESSING', 'VALID'], []
         ssl('req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-subj', '/CN=Throwaway CA', '-days', '2',
             '-keyout', folder / 'ca.key', '-out', folder / 'ca.pem')
 
@@ -38,6 +38,8 @@ class Apple:
                 'relationships': {'bundleIdCapabilities': {'data': [{'type': 'bundleIdCapabilities', 'id': f'{id}_{c}'} for c in b['caps']]}}}
 
     def answer(self, method, path, query, body):
+        if any(f'{method} {path}'.startswith(r) for r in self.refuse):
+            return 409, {'errors': [{'code': 'ENTITY_ERROR', 'detail': 'Not now'}]}
         if method == 'GET':
             if path == '/v1/bundleIds':
                 rows = [i for i, b in self.bundles.items() if b['identifier'].startswith(query['filter[identifier]'])]
@@ -163,24 +165,38 @@ def test_prepare_and_clean(apple, tmp_path):
     pub = ssl('x509', '-noout', '-pubkey', data=ssl(*p12, '-nokeys'))
     assert pub == ssl('pkey', '-pubout', data=ssl(*p12, '-nocerts', '-nodes'))
     assert all(p.stat().st_mode & 0o77 == 0 for p in asc.rglob('*') if p.is_file() and p.name != 'signing.csr' and p.suffix not in ('.pem',))
-    code, out = run(apple, 'clean', asc)
+    code, out = run(apple, 'clean')
     assert code == 0, out
     assert list(apple.certificates) == ['mine'] and list(apple.profiles) == ['keep']
-    assert run(apple, 'clean', tmp_path / 'never-prepared')[0] == 0
+    assert run(apple, 'clean')[0] == 0
 
 
 def test_tidies_up_after_a_run_that_was_cut_off(apple, tmp_path):
     assert run(apple, 'prepare', tmp_path / 'a')[0] == 0
     code, out = run(apple, 'prepare', tmp_path / 'b')
-    assert code == 0 and 'left behind' in out, out
+    assert code == 0 and 'Revoked 1 certificate' in out, out
     assert len(apple.certificates) == 2 and len(apple.profiles) == 5 and 'keep' in apple.profiles
+
+
+def test_no_certificate_is_forgotten(apple, tmp_path):
+    # The first profile is refused: nothing would lead to the certificate later, so it goes at once.
+    apple.refuse = ['POST /v1/profiles']
+    code, out = run(apple, 'prepare', tmp_path / 'a')
+    assert code == 1 and 'Not now' in out and list(apple.certificates) == ['mine'], out
+    # The certificate cannot be revoked now: its profiles stay, so the next run finds it.
+    apple.refuse = ['DELETE /v1/certificates']
+    assert run(apple, 'prepare', tmp_path / 'b')[0] == 0
+    assert run(apple, 'clean')[0] == 1 and len(apple.profiles) == 5
+    apple.refuse = []
+    assert run(apple, 'clean')[0] == 0
+    assert list(apple.certificates) == ['mine'] and list(apple.profiles) == ['keep']
 
 
 def test_says_what_is_missing_at_apple(apple, tmp_path):
     apple.grouped = {APP}
     code, out = run(apple, 'prepare', tmp_path / 'a')
     assert code == 1 and f'not connected to: {", ".join(BUNDLES[1:])}.' in out, out
-    assert run(apple, 'clean', tmp_path / 'a')[0] == 0 and list(apple.certificates) == ['mine']
+    assert run(apple, 'clean')[0] == 0 and list(apple.certificates) == ['mine']
     apple.certificates.update(x={}, y={})
     code, out = run(apple, 'prepare', tmp_path / 'b')
     assert code == 1 and 'already have a current Distribution certificate' in out, out

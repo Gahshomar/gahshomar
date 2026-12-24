@@ -131,26 +131,28 @@ jobs:
         run: |
           python3 ios/scripts/asc-sign.py upload "$RUNNER_TEMP"/asc/export/*.ipa \
             "$(sed 's/-.*//' ios/testflight-version.txt)" ${{ github.run_number }}
-      - name: Revoke the certificate and delete the profiles
-        if: always() && needs.key.outputs.ok == 'true'
-        env:
-          TEAM: ${{ secrets.APPLE_TEAM_ID }}
-          KEY: ${{ secrets.ASC_KEY_ID }}
-          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
-          P8: ${{ secrets.ASC_KEY_P8 }}
-        run: python3 ios/scripts/asc-sign.py clean "$RUNNER_TEMP/asc"
-  # Apple checks the build after the upload, which takes some minutes and needs no Mac.
+  # Apple checks the build after the upload, which takes some minutes and needs no Mac. The
+  # certificate is revoked after that, and also when the Mac job failed or its machine was lost.
   arrived:
     needs: [key, release]
-    if: needs.key.outputs.ok == 'true'
+    if: always() && needs.key.outputs.ok == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Wait until TestFlight has the build
+        if: needs.release.result == 'success'
         env:
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
           KEY: ${{ secrets.ASC_KEY_ID }}
           ISSUER: ${{ secrets.ASC_ISSUER_ID }}
           P8: ${{ secrets.ASC_KEY_P8 }}
         run: python3 ios/scripts/asc-sign.py arrived ${{ github.run_number }}
+      - name: Revoke the certificate and delete the profiles
+        if: always()
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          P8: ${{ secrets.ASC_KEY_P8 }}
+        run: python3 ios/scripts/asc-sign.py clean

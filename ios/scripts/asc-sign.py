@@ -6,16 +6,20 @@ API accepts ("exportArchive Authentication failed", December 2026; others report
 certificate and the profiles are made here and Xcode only signs with them.
 
 Reads the same secrets as asc-key.py and never prints them. Nothing is kept: `clean` revokes the
-certificate and deletes the profiles after each upload. Builds already uploaded are not affected.
+certificate and deletes the profiles once Apple is done with the build. It finds the certificate
+through the profiles, whose names start with "Gahshomar TestFlight", so it works from any machine
+and after a run that was cut off. The one thing it cannot find is a certificate from a run that
+died in the second between making it and making the first profile; that one stays until somebody
+revokes it on developer.apple.com, and Apple says so when there are too many.
 
 Usage: asc-sign.py ids                        registers the bundle IDs that are missing
        asc-sign.py prepare <folder>           makes a certificate, a profile for each bundle and
                                               ExportOptions.plist, for testflight-export.sh
        asc-sign.py upload <ipa> <version> <build>
        asc-sign.py arrived <build>            waits until TestFlight has the build
-       asc-sign.py clean <folder>
+       asc-sign.py clean
 """
-import base64, importlib.util, json, os, pathlib, plistlib, secrets, sys, tempfile, time
+import base64, importlib.util, os, pathlib, plistlib, secrets, sys, tempfile, time
 import urllib.request
 
 spec = importlib.util.spec_from_file_location('asc_key', pathlib.Path(__file__).with_name('asc-key.py'))
@@ -28,7 +32,7 @@ BUNDLES = {asc.BUNDLE: 'Gahshomar',
            asc.BUNDLE + '.Widgets': 'Gahshomar Widgets',
            asc.BUNDLE + '.watchkitapp': 'Gahshomar Watch',
            asc.BUNDLE + '.watchkitapp.Complications': 'Gahshomar Watch Complications'}
-# Names what this script makes, so that a run that was cut off can be tidied up by the next one.
+# How `clean` knows the profiles that this script made.
 OURS = 'Gahshomar TestFlight '
 WAIT = float(os.environ.get('ASC_WAIT', 60))
 
@@ -88,18 +92,16 @@ def ids(api):
     return result
 
 
-def leftovers(api):
-    """Deletes what an earlier run made and could not clean up."""
-    old = api.call('GET', '/v1/profiles?filter[profileType]=IOS_APP_STORE&include=certificates&limit=200')
-    certificates = set()
-    for p in old['data']:
-        if p['attributes']['name'].startswith(OURS):
-            certificates.update(c['id'] for c in p.get('relationships', {}).get('certificates', {}).get('data') or [])
-            api.call('DELETE', f'/v1/profiles/{p["id"]}', ok=(200, 204, 404))
-    for c in certificates:
-        api.call('DELETE', f'/v1/certificates/{c}', ok=(200, 204, 404))
-    if certificates:
-        print('Removed what an earlier upload left behind.')
+def clean(api):
+    """Revokes every certificate that this script made and deletes its profiles."""
+    found = api.call('GET', '/v1/profiles?filter[profileType]=IOS_APP_STORE&include=certificates&limit=200')
+    ours = [p for p in found['data'] if p['attributes']['name'].startswith(OURS)]
+    certificates = {c['id'] for p in ours for c in p.get('relationships', {}).get('certificates', {}).get('data') or []}
+    # Certificates first: if one cannot be revoked, its profiles stay and lead the next run to it.
+    for path in [f'/v1/certificates/{c}' for c in sorted(certificates)] + [f'/v1/profiles/{p["id"]}' for p in ours]:
+        api.call('DELETE', path, ok=(200, 204, 404))
+    if ours:
+        print(f'Revoked {len(certificates)} certificate(s) and deleted {len(ours)} profiles made for an upload.')
 
 
 def profile_plist(content):
@@ -109,19 +111,23 @@ def profile_plist(content):
 
 
 def prepare(api, folder):
-    state = {'profiles': []}
-
-    def save():
-        write(f'{folder}/made.json', json.dumps(state))
-
     bundle_ids = ids(api)
-    leftovers(api)
+    clean(api)  # after a run that was cut off
     openssl('req', '-new', '-newkey', 'rsa:2048', '-nodes', '-subj', '/CN=Gahshomar TestFlight',
             '-keyout', f'{folder}/signing.key', '-out', f'{folder}/signing.csr')
     csr = pathlib.Path(folder, 'signing.csr').read_text()
     certificate = api.make('certificates', {'certificateType': 'DISTRIBUTION', 'csrContent': csr})
-    state['certificate'] = certificate['id']
-    save()
+    run = f'{os.environ.get("GITHUB_RUN_ID", int(time.time()))}-{os.environ.get("GITHUB_RUN_ATTEMPT", 1)}'
+    names, profiles = {}, {}
+    try:
+        for identifier, bundle_id in bundle_ids.items():
+            names[identifier] = f'{OURS}{run} {identifier}'
+            profiles[identifier] = api.make(
+                'profiles', {'name': names[identifier], 'profileType': 'IOS_APP_STORE'},
+                bundleId=('bundleIds', bundle_id), certificates=[('certificates', certificate['id'])])['attributes']
+    finally:
+        if not profiles:  # `clean` could not find it
+            api.call('DELETE', f'/v1/certificates/{certificate["id"]}')
     # GitHub then hides the account holder's name, which is in the certificate's, from the public log.
     owner = certificate['attributes'].get('displayName') or ''
     if len(owner) > 3 and os.environ.get('GITHUB_ACTIONS'):
@@ -135,19 +141,13 @@ def prepare(api, folder):
             '-keypbe', 'PBE-SHA1-3DES', '-certpbe', 'PBE-SHA1-3DES', '-macalg', 'sha1')
     print('Made a certificate for this upload.')
 
-    run = f'{os.environ.get("GITHUB_RUN_ID", int(time.time()))}-{os.environ.get("GITHUB_RUN_ATTEMPT", 1)}'
-    names, ungrouped, team = {}, [], None
+    ungrouped, team = [], None
     os.makedirs(f'{folder}/profiles', exist_ok=True)
-    for identifier, bundle_id in bundle_ids.items():
-        name = f'{OURS}{run} {identifier}'
-        profile = api.make('profiles', {'name': name, 'profileType': 'IOS_APP_STORE'},
-                           bundleId=('bundleIds', bundle_id), certificates=[('certificates', certificate['id'])])
-        state['profiles'].append(profile['id'])
-        save()
-        content = base64.b64decode(profile['attributes']['profileContent'])
-        write(f'{folder}/profiles/{profile["attributes"]["uuid"]}.mobileprovision', content)
+    for identifier, profile in profiles.items():
+        content = base64.b64decode(profile['profileContent'])
+        write(f'{folder}/profiles/{profile["uuid"]}.mobileprovision', content)
         plist = profile_plist(content)
-        names[identifier], team = name, plist['TeamIdentifier'][0]
+        team = plist['TeamIdentifier'][0]
         if GROUP not in plist['Entitlements'].get('com.apple.security.application-groups', []):
             ungrouped.append(identifier)
     if team != api.s['TEAM']:
@@ -161,22 +161,6 @@ def prepare(api, folder):
         'signingCertificate': 'Apple Distribution', 'teamID': team, 'provisioningProfiles': names,
         'manageAppVersionAndBuildNumber': False, 'uploadSymbols': True}))
     print('Made the four profiles; each one has the App Group.')
-
-
-def clean(api, folder):
-    path = pathlib.Path(folder, 'made.json')
-    if not path.exists():
-        return
-    state = json.loads(path.read_text())
-    problems = []
-    for p in [f'/v1/profiles/{p}' for p in state['profiles']] + [f'/v1/certificates/{state["certificate"]}']:
-        try:
-            api.call('DELETE', p, ok=(200, 204, 404))
-        except Problem as e:
-            problems.append(str(e))
-    if problems:
-        raise Problem('\n'.join(problems))
-    print('Revoked the certificate and deleted the profiles.')
 
 
 def send(operation, part):
@@ -244,7 +228,7 @@ def arrived(api, build):
 
 
 def main(args):
-    commands = {'ids': (ids, 0), 'prepare': (prepare, 1), 'clean': (clean, 1), 'upload': (upload, 3), 'arrived': (arrived, 1)}
+    commands = {'ids': (ids, 0), 'prepare': (prepare, 1), 'clean': (clean, 0), 'upload': (upload, 3), 'arrived': (arrived, 1)}
     if not args or args[0] not in commands or len(args) - 1 != commands[args[0]][1]:
         sys.exit(__doc__)
     if args[0] == 'prepare':
