@@ -384,6 +384,28 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars[t.pinnedTitle].waitForExistence(timeout: 5))
     }
 
+    /// The app's icon among the others, on the light and the dark Home Screen.
+    func testHomeScreenIcon() {
+        launch(.en)
+        let device = XCUIDevice.shared
+        defer { device.appearance = .light }
+        let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for dark in [false, true] {
+            device.appearance = dark ? .dark : .light
+            device.press(.home)
+            let icon = home.icons["Gahshomar"].firstMatch
+            XCTAssertTrue(icon.waitForExistence(timeout: 10), "no icon named Gahshomar")
+            step(dark ? "The icon, dark" : "The icon on the Home Screen", dark ? "نماد برنامه، تیره" : "نماد برنامه در صفحهٔ اصلی")
+            for _ in 0..<4 where !icon.isHittable {
+                home.swipeLeft()
+                sleep(1)
+            }
+            XCTAssertTrue(icon.isHittable, "the icon is not on the Home Screen")
+            sleep(2)
+            snap("home-screen-\(dark ? "dark" : "light")")
+        }
+    }
+
     func testSelectingADayConverts() {
         launch(.en)
         tap("day-2026-12-21")
@@ -617,7 +639,7 @@ final class GahshomarUITests: XCTestCase {
             point(window.width - 326, window.height / 2).press(forDuration: 0.2, thenDragTo: point(window.width - 276, window.height / 2),
                                                                withVelocity: .slow, thenHoldForDuration: 0.3)
             sleep(1)
-            XCTAssertGreaterThan(el("selectedDay").frame.minX, sideX + 25, "the side column did not get narrower")
+            XCTAssertEqual(el("selectedDay").frame.minX, sideX + 50, accuracy: 12, "the divider did not follow the finger")
             sideX = el("selectedDay").frame.minX
         }
 

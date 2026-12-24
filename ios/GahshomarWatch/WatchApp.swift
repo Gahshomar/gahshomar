@@ -64,6 +64,9 @@ struct WatchRoot: View {
     return GlanceData(store: DefaultsStore(Shared.defaults), languages: Locale.preferredLanguages)
 }
 
+// The pages have no navigation title: in Persian the system sets it right under the clock, and the
+// tall letters of گاه‌شمار run into the time.
+
 struct TodayPage: View {
     @Environment(AppModel.self) private var model
 
@@ -79,8 +82,9 @@ struct TodayPage: View {
                 if glance(model).upcoming(from: model.today, count: 1).isEmpty { Text(t.noUpcoming).font(.footnote) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            // The system's margin: clear of the rounded corners and the scroll indicator.
+            .scenePadding(.horizontal)
         }
-        .navigationTitle(model.prefs.lang == .fa ? "گاه‌شمار" : "Gahshomar")
         .accessibilityIdentifier("watchToday")
     }
 }
@@ -89,9 +93,12 @@ struct ComingUpPage: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        List(glance(model).upcoming(from: model.today, count: 12)) { WatchRow(item: $0) }
-            .navigationTitle(model.prefs.lang == .fa ? "پیش رو" : "Coming up")
-            .accessibilityIdentifier("watchComing")
+        List {
+            Section(model.prefs.lang == .fa ? "پیش رو" : "Coming up") {
+                ForEach(glance(model).upcoming(from: model.today, count: 12)) { WatchRow(item: $0) }
+            }
+        }
+        .accessibilityIdentifier("watchComing")
     }
 }
 
@@ -101,9 +108,10 @@ struct WatchRow: View {
     var body: some View {
         HStack(spacing: 8) {
             RoundedRectangle(cornerRadius: 2).fill(item.kind == .event ? Color.orange : Color.purple).frame(width: 4)
+            // Both wrap as far as they need: a name or a count is never cut.
             VStack(alignment: .leading, spacing: 0) {
-                Text(item.title).font(.headline).lineLimit(1)
-                Text(item.when).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                Text(item.title).font(.headline)
+                Text(item.when).font(.footnote).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
         }
@@ -134,6 +142,7 @@ struct MonthPage: View {
                 .foregroundStyle(Color.accentColor)
             }
             .buttonStyle(.plain)
+            .scenePadding(.horizontal)
             .accessibilityIdentifier("monthButton")
             if showMonths { months(f, m) } else { days(f) }
             // Stock buttons in their smallest size, on one line ("Gregorian"), so that a month of six

@@ -112,7 +112,7 @@ struct TabletView: View {
             .frame(width: 12)
             .contentShape(Rectangle())
             .gesture(
-                DragGesture()
+                DragGesture(coordinateSpace: .global)  // the divider moves under the finger, so not its own
                     .onChanged { v in
                         if dragStart == nil { dragStart = Double(current) }
                         // Moving towards the pane being resized makes it narrower.
@@ -146,7 +146,7 @@ struct TabletView: View {
             .frame(width: 12)
             .contentShape(Rectangle())
             .gesture(
-                DragGesture()
+                DragGesture(coordinateSpace: .global)
                     .onChanged { v in
                         if dragStart == nil { dragStart = Double(clampedWidth(total)) }
                         // The side column is on the trailing side: dragging towards the leading side widens it.
