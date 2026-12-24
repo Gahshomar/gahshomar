@@ -51,6 +51,8 @@ public struct Strings: Sendable {
     public let fullName: String
     public let persian: String, gregorian: String
     public let today: String, pin: String, unpin: String
+    /// The iPhone's two tabs are `calendarTab` and `pinned`.
+    public let calendarTab: String, more: String, tapToPin: String, showMonth: String
     public let pinned: String, pinnedTitle: String, done: String, clearAll: String
     public let fromPrevious: String, noPins: String, reorderHint: String
     public let weekdayColumn: String, comingUp: String
@@ -81,6 +83,8 @@ public struct Strings: Sendable {
     public let garmin: String, chooseGarmin: String, garminNote: String
     public let tourNext: String, tourDone: String, tourSkip: String
     public let tour: [TourStep: TourText]
+    /// The iPhone's text for the export step: there it is in the ⋯ menu.
+    public let tourExportInMenu: String
     public let saved: String, deleted: String
     public let previousMonth: String, nextMonth: String
 
@@ -92,6 +96,7 @@ extension Strings {
         app: "Gahshomar", fullName: "Gahshomar Persian Calendar",
         persian: "Persian", gregorian: "Gregorian",
         today: "Today", pin: "Pin", unpin: "Unpin",
+        calendarTab: "Calendar", more: "More", tapToPin: "Tap a day above to pin it, and tap it again to unpin it.", showMonth: "Show the whole month",
         pinned: "Pinned", pinnedTitle: "Pinned Dates", done: "Done", clearAll: "Clear All",
         fromPrevious: "From previous",
         noPins: "No pinned dates yet. Select a day and press “Pin” to compare dates and count the days between them.",
@@ -149,6 +154,7 @@ extension Strings {
             .pins: TourText(title: "Pinned dates", body: "Your pinned dates side by side in both calendars, with the days from each one to the one before it."),
             .settings: TourText(title: "Settings", body: "Language, first day of the week, Afghan month names, cultural occasions, backups, and this tour again."),
         ],
+        tourExportInMenu: "Open this menu to add your events to Apple, Google or Outlook calendar, with reminders. There is no account: everything is saved on this device.",
         saved: "Saved", deleted: "Deleted",
         previousMonth: "Previous month", nextMonth: "Next month"
     )
@@ -157,6 +163,7 @@ extension Strings {
         app: "گاه‌شمار", fullName: "گاه‌شمار، تقویم شمسی",
         persian: "شمسی", gregorian: "میلادی",
         today: "امروز", pin: "سنجاق", unpin: "برداشتن سنجاق",
+        calendarTab: "تقویم", more: "بیشتر", tapToPin: "روزی را در بالا بزنید تا سنجاق شود؛ دوباره بزنید تا سنجاقش برداشته شود.", showMonth: "نمایش همهٔ ماه",
         pinned: "سنجاق‌شده", pinnedTitle: "تاریخ‌های سنجاق‌شده", done: "تمام", clearAll: "پاک کردن همه",
         fromPrevious: "از ردیف قبل",
         noPins: "هنوز تاریخی سنجاق نشده. روزی را برگزینید و «سنجاق» را بزنید تا تاریخ‌ها را کنار هم ببینید و روزهای میانشان را بشمارید.",
@@ -214,6 +221,7 @@ extension Strings {
             .pins: TourText(title: "تاریخ‌های سنجاق‌شده", body: "تاریخ‌های سنجاق‌شده کنار هم در هر دو تقویم، با شمار روزها از هر کدام تا تاریخ پیش از آن."),
             .settings: TourText(title: "تنظیمات", body: "زبان، آغاز هفته، نام ماه‌های افغانستان، مناسبت‌ها، پشتیبان‌گیری و دیدن دوبارهٔ همین راهنما."),
         ],
+        tourExportInMenu: "این فهرست را باز کنید تا رویدادهایتان را با یادآوری به تقویم اپل، گوگل یا اوتلوک بیفزایید. حسابی در کار نیست: همه چیز روی همین دستگاه ذخیره می‌شود.",
         saved: "ذخیره شد", deleted: "حذف شد",
         previousMonth: "ماه قبل", nextMonth: "ماه بعد"
     )

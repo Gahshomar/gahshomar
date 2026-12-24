@@ -32,16 +32,16 @@ extension GahshomarUITests {
                 let tag = "\(c.name)-\(lang.rawValue)"
                 settle()
                 checkLayout("layout-\(tag)", width: c.width)
-                if !el("pinned").exists { checkPinsShowBothDates(lang, tag) } // the tablet's pinned table
-                guard c.sheets else { continue }
-                if el("pinned").exists {
-                    tap("pinned")
-                    _ = el("done").waitForExistence(timeout: 3)
+                if pinnedTab.exists {
+                    openPinnedTab()
                     settle()
-                    checkLayout("layout-\(tag)-pinned", width: nil)
+                    checkLayout("layout-\(tag)-pinned", width: c.width)
                     checkPinsShowBothDates(lang, tag)
-                    tap("done")
+                    openCalendarTab()
+                } else {
+                    checkPinsShowBothDates(lang, tag) // the tablet's pinned table
                 }
+                guard c.sheets else { continue }
                 tap("newEvent")
                 // Right after a rotation the first tap can land before the toolbar is ready.
                 if !el("eventTitle").waitForExistence(timeout: 3) && el("newEvent").isHittable { tap("newEvent") }

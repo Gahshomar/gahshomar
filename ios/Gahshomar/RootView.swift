@@ -1,22 +1,22 @@
 import GahshomarKit
 import SwiftUI
 
-/// The iPhone main screen: Persian | Gregorian, the quick month controls, the month grid, then the
-/// selected day with its events and what comes next. Today, the pinned dates and "Add to My
-/// Calendar" sit in the bottom toolbar; a new event and Settings at the top.
+/// The iPhone's two tabs. Calendar: the top bar, the quick month controls, the month grid, then the
+/// selected day with its events and what comes next. Pinned: the same grid, where a tap pins a day,
+/// and the pinned dates under it. An iPad gets TabletView instead.
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(Tour.self) private var tour
     @State private var sheet: Sheet?
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @Environment(\.dynamicTypeSize) private var textSize
+    @State private var tab = PhoneTab.calendar
+    @State private var quietTour = Tour()
 
     enum Sheet: Identifiable {
-        case pinned, export, settings
+        case export, settings
         case editor(YearlyEvent, isNew: Bool)
         var id: String {
             switch self {
-            case .pinned: "pinned"
             case .export: "export"
             case .settings: "settings"
             case let .editor(e, _): "editor." + e.id
@@ -37,15 +37,12 @@ struct RootView: View {
                 if isTablet(geo.size.width) {
                     TabletView(sheet: $sheet)
                 } else {
-                    // A narrow switch leaves room for New event and Settings. On an iPhone SE at large
-                    // text sizes iOS otherwise hides Settings behind its own "…" menu.
-                    phone(narrow: geo.size.width < 360 || (geo.size.width < 400 && textSize >= .xxLarge))
+                    phone
                 }
             }
         }
         .sheet(item: $sheet) { s in
             switch s {
-            case .pinned: PinnedView()
             case .export: ExportView()
             case .settings: SettingsView()
             case let .editor(e, isNew): EventEditor(event: e, isNew: isNew)
@@ -70,16 +67,18 @@ struct RootView: View {
         case .newEvent: sheet = .editor(model.draftEvent(), isNew: true)
         case .today: withAnimation { model.goToday() }
         case .pinned:
-            // The tablet layout shows the pinned dates under the month already.
-            if !isTablet(width) { sheet = .pinned }
+            // Nothing to do on the tablet layout: it shows the pinned dates under the month already.
+            tab = .pinned
         }
     }
 
-    private func phone(narrow: Bool) -> some View {
+    /// Two tabs, Calendar and Pinned, with the same bar, quick controls and month grid on top.
+    private var phone: some View {
         let t = model.t
-        return NavigationStack {
+        return TabView(selection: $tab) {
             VStack(spacing: 0) {
                 VStack(spacing: 6) {
+                    TopBar(sheet: $sheet)
                     QuickControls()
                     MonthGridView()
                 }
@@ -87,61 +86,83 @@ struct RootView: View {
                 .padding(.bottom, 8)
                 .background(Color(.systemBackground))
                 DayList(edit: { sheet = .editor($0, isNew: false) })
+                // A tip cannot hang on a tab: it sits right above the tab bar, towards the Pinned tab.
+                InlineTourTip(step: .pins, tour: tour, t: t, arrow: .bottom)
+                    .padding(.leading, 90)
+                    .padding([.trailing, .bottom], 12)
             }
             .background(Color(.systemGroupedBackground))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { toolbar(t, narrow: narrow) }
-        }
-    }
+            .tabItem { Label(t.calendarTab, systemImage: "calendar") }
+            .tag(PhoneTab.calendar)
 
-    @ToolbarContentBuilder
-    private func toolbar(_ t: Strings, narrow: Bool) -> some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
-            CalendarSwitch(width: narrow ? 170 : 210)
-                .tourTip(.calendar, tour, t)
+            PinnedView(sheet: $sheet)
+                // The tour runs on the Calendar tab; the same controls here show no tips.
+                .environment(quietTour)
+                .tabItem { Label(t.pinned, systemImage: "pin") }
+                .tag(PhoneTab.pinned)
         }
-        ToolbarItemGroup(placement: .topBarTrailing) {
+        // Keeps the tabs at the bottom in a narrow iPad window too, where they would cover the bar.
+        .environment(\.horizontalSizeClass, .compact)
+        .onAppear { tour.exportInMenu = true }
+        .onDisappear { tour.exportInMenu = false }
+        .onChange(of: tour.step) { _, s in if s != nil { tab = .calendar } }
+    }
+}
+
+enum PhoneTab { case calendar, pinned }
+
+/// The top row of both iPhone tabs: Persian | Gregorian, Today, New event and the ⋯ menu. A row of
+/// its own, not a toolbar: on an iPhone SE at large text sizes a toolbar hides what does not fit.
+struct TopBar: View {
+    @Environment(AppModel.self) private var model
+    @Environment(Tour.self) private var tour
+    @Binding var sheet: RootView.Sheet?
+
+    var body: some View {
+        let t = model.t
+        HStack(spacing: 6) {
+            CalendarSwitch(width: nil)
+                .tourTip(.calendar, tour, t)
+            Button { withAnimation { model.goToday() } } label: {
+                Text(t.today).lineLimit(1).fixedSize().frame(minHeight: 40).padding(.horizontal, 6)
+            }
+            .accessibilityIdentifier("today")
+            .tourTip(.today, tour, t)
             Button {
                 sheet = .editor(model.draftEvent(), isNew: true)
             } label: {
-                Image(systemName: "plus")
+                Image(systemName: "plus").font(.title3).frame(width: 36, height: 40)
             }
             .accessibilityLabel(t.newEvent)
             .accessibilityIdentifier("newEvent")
             .tourTip(.new, tour, t)
-            Button {
-                sheet = .settings
+            Menu {
+                Button { sheet = .export } label: { Label(t.addToCalendar + "…", systemImage: "calendar.badge.plus") }
+                    .accessibilityIdentifier("export")
+                Button { sheet = .settings } label: { Label(t.settings, systemImage: "gearshape") }
+                    .accessibilityIdentifier("settings")
             } label: {
-                Image(systemName: "ellipsis.circle")
+                Image(systemName: "ellipsis.circle").font(.title3).frame(width: 36, height: 40)
             }
-            .accessibilityLabel(t.settings)
-            .accessibilityIdentifier("settings")
-            .tourTip(.settings, tour, t)
+            .accessibilityLabel(t.more)
+            .accessibilityIdentifier("more")
+            // Both things the menu holds have a step; one tip at a time.
+            .tourTip(tour.step == .export ? .export : .settings, tour, t)
         }
-        ToolbarItemGroup(placement: .bottomBar) {
-            Button(t.today) { withAnimation { model.goToday() } }
-                .accessibilityIdentifier("today")
-                .tourTip(.today, tour, t, arrow: .bottom)
-            Spacer()
-            Button {
-                sheet = .pinned
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "pin")
-                    Text("\(t.pinned) (\(model.fmt.num(model.pins.count)))")
-                }
-            }
-            .accessibilityIdentifier("pinned")
-            .tourTip(.pins, tour, t, arrow: .bottom)
-            Spacer()
-            Button {
-                sheet = .export
-            } label: {
-                Image(systemName: "calendar.badge.plus")
-            }
-            .accessibilityLabel(t.addToCalendar)
-            .accessibilityIdentifier("export")
-            .tourTip(.export, tour, t, arrow: .bottom)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .frame(height: 44)
+        .modifier(ClearOfWindowControls())
+    }
+}
+
+/// In an iPadOS 26 window the close and resize buttons sit in the top corner; a toolbar moves aside
+/// by itself, a row of our own has to be told.
+private struct ClearOfWindowControls: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *), UIDevice.current.userInterfaceIdiom == .pad {
+            content.containerCornerOffset(.horizontal, sizeToFit: true)
+        } else {
+            content
         }
     }
 }
@@ -149,7 +170,8 @@ struct RootView: View {
 /// Persian | Gregorian: one tap switches the month grid's calendar.
 struct CalendarSwitch: View {
     @Environment(AppModel.self) private var model
-    var width: CGFloat = 210
+    /// nil: as wide as there is room.
+    var width: CGFloat? = 210
 
     var body: some View {
         let t = model.t

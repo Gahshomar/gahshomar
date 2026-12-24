@@ -1,63 +1,100 @@
 import GahshomarKit
 import SwiftUI
 
-/// The pinned dates, side by side in both calendars, with the days from each one to the one before
-/// it. Rows can be reordered with ≡ or removed with ⊖.
+/// The iPhone's Pinned tab: the month grid, where a tap pins or unpins a day, and under it the pinned
+/// dates in both calendars, with the days from each one to the one before it. Rows can be reordered
+/// with ≡ or removed with ⊖.
 struct PinnedView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
+    @Binding var sheet: RootView.Sheet?
+    /// With this many pinned dates the grid shows one week, until it is opened (like the web app).
+    static let foldAt = 5
+    @State private var open = false
 
     var body: some View {
-        let t = model.t, f = model.fmt
+        let t = model.t
         let rows = model.pinnedRows
-        NavigationStack {
-            Group {
-                if rows.isEmpty {
-                    ContentUnavailableView(t.pinnedTitle, systemImage: "pin", description: Text(t.noPins))
-                } else {
-                    List {
-                        Section {
-                            ForEach(rows) { r in
-                                PinnedRowView(row: r)
-                            }
-                            .onMove { model.movePins(from: $0, to: $1) }
-                            .onDelete { model.removePins(at: $0) }
-                        } header: {
-                            HStack {
-                                // Each row holds both dates: this calendar's, and under it the other's.
-                                Text(f.calName(model.cal) + " / " + f.calName(model.cal.other))
-                                Spacer()
-                                Text(t.fromPrevious)
-                            }
-                        } footer: {
-                            Text(t.reorderHint)
-                        }
+        let foldable = rows.count >= Self.foldAt
+        VStack(spacing: 0) {
+            VStack(spacing: 6) {
+                TopBar(sheet: $sheet)
+                QuickControls()
+                MonthGridView(pinning: true, oneWeek: foldable && !open)
+                if foldable {
+                    Button {
+                        withAnimation { open.toggle() }
+                    } label: {
+                        Image(systemName: open ? "chevron.compact.up" : "chevron.compact.down")
+                            .font(.title2)
+                            .frame(maxWidth: .infinity, minHeight: 24)
+                            .contentShape(Rectangle())
                     }
-                    .environment(\.editMode, .constant(.active))
-                    .accessibilityIdentifier("pinnedList")
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel(t.showMonth)
+                    .accessibilityAddTraits(open ? .isSelected : [])
+                    .accessibilityIdentifier("showMonth")
                 }
             }
-            .navigationTitle(t.pinnedTitle)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(t.done) { dismiss() }.accessibilityIdentifier("done")
-                }
-                ToolbarItem(placement: .bottomBar) {
-                    Button(t.clearAll, role: .destructive) { withAnimation { model.clearPins() } }
-                        .disabled(rows.isEmpty)
-                        .accessibilityIdentifier("clearAll")
+            .padding(.horizontal, 12)
+            .padding(.bottom, foldable ? 0 : 8)
+            .background(Color(.systemBackground))
+            List {
+                if rows.isEmpty {
+                    Text(t.tapToPin).foregroundStyle(.secondary).accessibilityIdentifier("noPins")
+                } else {
+                    Section {
+                        ForEach(rows) { r in
+                            PinnedRowView(row: r)
+                        }
+                        .onMove { model.movePins(from: $0, to: $1) }
+                        .onDelete { model.removePins(at: $0) }
+                    } header: {
+                        PinnedHeader()
+                    } footer: {
+                        Text(t.reorderHint)
+                    }
+                    Section {
+                        Button(t.clearAll, role: .destructive) { withAnimation { model.clearPins() } }
+                            .frame(maxWidth: .infinity)
+                            .accessibilityIdentifier("clearAll")
+                    }
                 }
             }
+            .listStyle(.insetGrouped)
+            // A new list after a language change: reused rows otherwise keep the old
+            // direction and draw mirrored text.
+            .id(model.prefs.lang)
+            .contentMargins(.top, 8, for: .scrollContent)
+            .environment(\.editMode, .constant(.active))
+            .accessibilityIdentifier("pinnedList")
+        }
+        .background(Color(.systemGroupedBackground))
+        .onChange(of: foldable) { _, _ in open = false }
+    }
+}
+
+/// Over rows that hold both dates: this calendar's, and under it the other's.
+struct PinnedHeader: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        HStack {
+            Text(model.fmt.calName(model.cal) + " / " + model.fmt.calName(model.cal.other))
+            Spacer()
+            Text(model.t.fromPrevious).multilineTextAlignment(.trailing)
         }
     }
 }
 
 struct PinnedRowView: View {
     let row: PinnedRow
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
-        HStack(alignment: .top, spacing: 8) {
+        // At the accessibility text sizes the days go under the dates, or words would be split.
+        let layout = textSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+        layout {
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.title).font(.body)
                 Text(row.subtitle).font(.caption).foregroundStyle(.secondary)
@@ -68,7 +105,7 @@ struct PinnedRowView: View {
                     }
                 }
             }
-            Spacer(minLength: 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
             if !row.fromPrevious.isEmpty {
                 Text(row.fromPrevious)
                     .font(.subheadline)

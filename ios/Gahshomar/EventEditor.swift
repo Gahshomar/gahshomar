@@ -136,6 +136,10 @@ struct EventEditor: View {
             .navigationTitle(isNew ? t.newEvent : t.editEvent)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                // Shrinks between the buttons at large text sizes, where iOS cuts its own title with "…".
+                ToolbarItem(placement: .principal) {
+                    Text(isNew ? t.newEvent : t.editEvent).font(.headline).lineLimit(1).minimumScaleFactor(0.5)
+                }
                 ToolbarItem(placement: .cancellationAction) {
                     Button(t.cancel) { dismiss() }.accessibilityIdentifier("cancel")
                 }

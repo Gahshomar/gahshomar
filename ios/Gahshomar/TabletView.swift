@@ -263,6 +263,7 @@ struct TabletGrid: View {
 /// The pinned dates as a table: weekday, both calendars, events, days from the previous row.
 struct PinnedTable: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var textSize
     @Environment(Tour.self) private var tour
 
     var body: some View {
@@ -288,23 +289,29 @@ struct PinnedTable: View {
                     // Narrow (under 760 points): the weekday and events go under the first date,
                     // so every column keeps room for a whole date.
                     let wide = geo.size.width >= 760
+                    // At the accessibility text sizes columns would split words: the iPhone's rows.
+                    let stacked = textSize.isAccessibilitySize
                     List {
                         Section {
                             ForEach(rows) { r in
-                                row(r, wide: wide, first: first, second: second, f: f)
-                                    .accessibilityElement(children: .combine)
-                                    .accessibilityIdentifier("pin-\(r.date)")
+                                if stacked {
+                                    PinnedRowView(row: r)
+                                } else {
+                                    row(r, wide: wide, first: first, second: second, f: f)
+                                        .accessibilityElement(children: .combine)
+                                        .accessibilityIdentifier("pin-\(r.date)")
+                                }
                             }
                             .onMove { model.movePins(from: $0, to: $1) }
                             .onDelete { model.removePins(at: $0) }
                         } header: {
-                            HStack(spacing: 8) {
+                            if stacked { PinnedHeader() } else { HStack(spacing: 8) {
                                 if wide { Text(t.weekdayColumn).frame(width: 90, alignment: .leading) }
                                 Text(f.calName(first)).frame(maxWidth: .infinity, alignment: .leading)
                                 Text(f.calName(second)).frame(maxWidth: .infinity, alignment: .leading)
                                 if wide { Text(t.events).frame(maxWidth: .infinity, alignment: .leading) }
                                 Text(t.fromPrevious).lineLimit(1).minimumScaleFactor(0.7).frame(width: 110, alignment: .leading)
-                            }
+                            } }
                         }
                     }
                     .listStyle(.insetGrouped)

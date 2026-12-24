@@ -151,6 +151,10 @@ struct AppModelTests {
         #expect(m.pins == ["2026-12-18", "2026-12-21"])
         m.togglePin() // selected 2027-03-21 is not pinned any more: pins it again
         #expect(m.pins.last == "2027-03-21")
+        m.togglePin("2026-12-20") // a day of its own, whatever is selected
+        #expect(m.pins.last == "2026-12-20" && m.selected == "2027-03-21")
+        m.togglePin("2026-12-20")
+        #expect(!m.pins.contains("2026-12-20"))
     }
 
     @Test func eventEditing() {
