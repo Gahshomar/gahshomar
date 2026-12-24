@@ -34,7 +34,8 @@ WORKFLOWS = {
     'ios.yml': {'crates': ['ffi'], 'reads': ['ios/Gahshomar/**', 'ios/GahshomarKit/**', 'ios/GahshomarWidgets/**',
                                             'ios/GahshomarWatch/**', 'ios/GahshomarWatchWidgets/**',
                                             'ios/GahshomarUITests/**', 'ios/GahshomarWatchUITests/**',
-                                            'ios/project.yml', 'qa/caption_video.py', 'qa/media.py']},
+                                            'ios/project.yml', 'ios/scripts/date-symbols/**',
+                                            'qa/caption_video.py', 'qa/media.py']},
     # The Mac app shares some of the iPhone app's sources (ios/mac.yml).
     'macos.yml': {'crates': ['ffi'], 'reads': ['ios/GahshomarMac/**', 'ios/GahshomarMacWidgets/**',
                                               'ios/GahshomarMacUITests/**', 'ios/GahshomarKit/**', 'ios/mac.yml',

@@ -310,6 +310,12 @@ final class GahshomarUITests: XCTestCase {
             let event = lang == .fa ? "سارا" : "Sara"
             let medium = el("widgetMedium").staticTexts.allElementsBoundByIndex.map(\.label)
             XCTAssertTrue(medium.contains { $0.contains(event) }, "medium widget lists no event: \(medium)")
+            // The Control Center control's icon says the day and the month, for any day.
+            let l = lang.rawValue
+            for id in ["date-\(l)-iranian-9-27", "date-\(l)-iranian-2-28", "date-\(l)-afghan-6-31"] {
+                XCTAssertTrue(el(id).exists, "no Control Center symbol \(id)")
+            }
+            XCTAssertFalse(el("controlMissing").exists)
             for id in ["glanceSmall", "glanceCircular", "glanceInline", "glanceRectangular"] {
                 let texts = el(id).staticTexts.allElementsBoundByIndex.map(\.label)
                 XCTAssertFalse(texts.isEmpty, "\(id) shows nothing")
@@ -329,6 +335,67 @@ final class GahshomarUITests: XCTestCase {
             settle()
             snap("widgets-\(lang.rawValue)-\(dark ? "dark" : "light")-lower")
         }
+    }
+
+    /// The control in Control Center itself, added the way a person does it, at its smallest size and
+    /// made larger. Everything on the way is the system's own and changes with iOS, so a step that is
+    /// not found skips the test and leaves a picture: the pictures are what to look at.
+    func testControlCenter() throws {
+        guard #available(iOS 18.0, *) else { throw XCTSkip("controls came with iOS 18") }
+        launch(.en)
+        XCUIDevice.shared.press(.home) // leaving the app tells the control its language and day
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        func find(_ what: String, _ e: XCUIElement) throws -> XCUIElement {
+            if e.waitForExistence(timeout: 6) { return e }
+            snap("control-center-stopped")
+            print("Control Center: no \(what)\n\(system.debugDescription)")
+            throw XCTSkip("Control Center has no \(what) here")
+        }
+        func item(_ format: String) -> XCUIElement {
+            system.descendants(matching: .any).matching(NSPredicate(format: format)).firstMatch
+        }
+        sleep(1)
+        step("Open Control Center", "باز کردن مرکز کنترل")
+        // From the top right corner; an iPhone with a Home button opens it from the bottom.
+        let homeButton = XCUIScreen.main.screenshot().image.size.height < 700
+        let from = CGVector(dx: homeButton ? 0.5 : 0.93, dy: homeButton ? 0.999 : 0.004)
+        system.coordinate(withNormalizedOffset: from).press(
+            forDuration: 0.05, thenDragTo: system.coordinate(withNormalizedOffset: CGVector(dx: from.dx, dy: homeButton ? 0.4 : 0.6)))
+        sleep(2)
+        snap("control-center-1-open")
+        // The + in the corner starts editing; so does holding an empty spot.
+        let add = item("label CONTAINS[c] 'Add a Control'")
+        let edit = item("elementType == 9 AND (label ==[c] 'Add' OR label ==[c] 'Edit' OR label CONTAINS[c] 'Edit Controls' OR label CONTAINS[c] 'Customize')")
+        if edit.waitForExistence(timeout: 3) { edit.tap() }
+        if !add.waitForExistence(timeout: 3) {
+            system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).press(forDuration: 1.5)
+        }
+        try find("Add a Control", add).tap()
+        step("Look for Gahshomar", "جستجوی گاه‌شمار")
+        let search = try find("search field", system.searchFields.firstMatch)
+        search.tap()
+        search.typeText("Gahshomar")
+        sleep(2)
+        snap("control-center-2-gallery")
+        // Its own date, on the real day of this Mac: "3 Dey" and so on.
+        let today = Fmt(lang: .en, names: .iranian).dayMonth(AppModel.localToday(), .persian)
+        let control = item("label CONTAINS '\(today)' OR label CONTAINS 'Persian date'")
+        try find("Gahshomar control", control).tap()
+        sleep(2)
+        snap("control-center-3-added")
+        let placed = try find("added control", item("label CONTAINS '\(today)'"))
+        // The handle in the lower right corner makes a control larger.
+        step("Make it larger", "بزرگ‌تر کردن")
+        for (name, x, y) in [("4-wide", 1.6, 0.0), ("5-large", 0.0, 1.6)] {
+            let size = placed.frame.size
+            let corner = placed.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.95))
+            corner.press(forDuration: 0.3, thenDragTo: corner.withOffset(CGVector(dx: x * size.width, dy: y * size.height)))
+            sleep(2)
+            snap("control-center-\(name)")
+        }
+        XCUIDevice.shared.press(.home)
+        sleep(1)
+        XCUIDevice.shared.press(.home)
     }
 
     /// iPad, landscape and portrait: grid, pinned table under it, side column (one control row).

@@ -12,14 +12,15 @@ struct WidgetGallery: View {
         ScrollView {
             VStack(spacing: 18) {
                 HStack(spacing: 18) {
-                    tile(170, 170) { TodayView(entry: e, family: .systemSmall) }.glance("glanceSmall")
+                    tile(170, 170) { HomeView(entry: e, family: .systemSmall) }.glance("glanceSmall")
                     VStack(spacing: 10) {
                         lock(76, 76) { LockView(entry: e, family: .accessoryCircular) }.glance("glanceCircular")
                         lock(170, 30) { LockView(entry: e, family: .accessoryInline) }.glance("glanceInline")
                     }
                 }
-                tile(364, 170) { TodayView(entry: e, family: .systemMedium) }.glance("widgetMedium")
-                tile(364, 382) { MonthView(entry: e) }
+                tile(364, 170) { HomeView(entry: e, family: .systemMedium) }.glance("widgetMedium")
+                tile(364, 382) { HomeView(entry: e, family: .systemLarge) }.glance("widgetLarge")
+                controls
                 lock(172, 76) { LockView(entry: e, family: .accessoryRectangular) }.glance("glanceRectangular")
             }
             .padding(.vertical, 24)
@@ -27,6 +28,26 @@ struct WidgetGallery: View {
         }
         .background(LinearGradient(colors: [.indigo.opacity(0.55), .pink.opacity(0.35)], startPoint: .top, endPoint: .bottom))
         .accessibilityIdentifier("widgetGallery")
+    }
+
+    /// The Control Center control's icon, from the widgets' own assets: today, the longest month name
+    /// and an Afghan one. Control Center itself is in testControlCenter.
+    private var controls: some View {
+        let fmt = GlanceData().fmt, afghan = Fmt(lang: fmt.lang, names: .afghan)
+        let names = [fmt.dateSymbol(today), fmt.dateSymbol("2026-05-18"), afghan.dateSymbol("2026-09-22")].compactMap { $0 }
+        let widgets = Bundle.main.builtInPlugInsURL.flatMap { Bundle(url: $0.appendingPathComponent("GahshomarWidgets.appex")) }
+        return HStack(spacing: 18) {
+            ForEach(names, id: \.self) { name in
+                Group {
+                    if UIImage(named: name, in: widgets, compatibleWith: nil) != nil {
+                        Image(name, bundle: widgets).font(.title2).accessibilityIdentifier(name)
+                    } else {
+                        Text(verbatim: "No \(name)").font(.caption2).accessibilityIdentifier("controlMissing")
+                    }
+                }
+                .frame(width: 66, height: 66).background(.regularMaterial, in: Circle())
+            }
+        }
     }
 
     private func tile(_ w: CGFloat, _ h: CGFloat, @ViewBuilder _ c: () -> some View) -> some View {

@@ -21,6 +21,12 @@ public struct Fmt: Sendable {
     public func num(_ n: Int) -> String { formatNumber(n: Int64(n), lang: l) }
     public func long(_ iso: String, _ cal: CalendarKind) -> String { date(iso, cal, .long) }
     public func dayMonth(_ iso: String, _ cal: CalendarKind) -> String { date(iso, cal, .dayMonth) }
+    /// The control's symbol for a day, "3" over "Farvardin", in the app's language and month names.
+    /// Made by ios/scripts/date-symbols/generate.py, one for every day of the Persian year.
+    public func dateSymbol(_ iso: String) -> String? {
+        guard let p = try? ymdOf(iso: iso, calendar: .persian) else { return nil }
+        return "date-\(lang == .fa ? "fa" : "en")-\(names == .afghan ? "afghan" : "iranian")-\(p.month)-\(p.day)"
+    }
     public func monthTitle(_ m: Month) -> String { date(m.firstDay, m.calendar, .monthYear) }
     public func monthName(_ cal: CalendarKind, _ m: Int) -> String {
         GahshomarCore.monthName(calendar: cal, month: UInt8(m), lang: l, names: names)

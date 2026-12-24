@@ -1,6 +1,5 @@
 import GahshomarKit
 import SwiftUI
-import WidgetKit
 
 @main
 struct GahshomarApp: App {
@@ -54,9 +53,13 @@ struct GahshomarApp: App {
             if p == .background {
                 QuickAction.update(model)
                 PhoneWatchSync.shared.send(DefaultsStore(Shared.defaults))
-                WidgetCenter.shared.reloadAllTimelines()
-                if #available(iOS 18.0, *) { ControlCenter.shared.reloadAllControls() }
+                MidnightRefresh.reload()
+                MidnightRefresh.schedule()
             }
+        }
+        .backgroundTask(.appRefresh(MidnightRefresh.id)) {
+            MidnightRefresh.schedule()
+            MidnightRefresh.reload()
         }
     }
 }

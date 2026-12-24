@@ -109,6 +109,16 @@ struct TodayView: View {
     }
 }
 
+/// The iPhone's Home Screen widget at any of its sizes.
+struct HomeView: View {
+    let entry: DayEntry
+    let family: WidgetFamily
+
+    var body: some View {
+        if family == .systemLarge { MonthView(entry: entry) } else { TodayView(entry: entry, family: family) }
+    }
+}
+
 // MARK: month (large)
 
 
