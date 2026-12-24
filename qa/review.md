@@ -2,7 +2,8 @@
 
 Every finished change is reviewed **once, before it merges**, by someone who did not write it,
 against `qa/decisions.yml` (decided 2026-12-23, to keep usage low; before, it was every commit).
-A second review happens only when the first one blocks. Commits on the way there need the local
+A second review happens only when the first one blocks, and it is a short one when only the
+folder was at fault (section 3). Commits on the way there need the local
 checks, not a reviewer. Only evidence produced by CI can remain pending until after the merge; the
 builder checks it before reporting completion to the maintainer (section 4).
 
@@ -37,8 +38,7 @@ pictures of one surface that shows the changed behaviour (usually the web app).
 Everything goes in one folder per finished change in the shared project files (not the repository):
 `review/<date>-<topic>-<short sha>/`:
 
-- `diff.patch`: `git show <sha>` (or `git diff origin/<base>...HEAD` for several commits).
-- `manifest.json`:
+- `manifest.json`, written by the builder:
   ```json
   {
     "release": "android: captions on every video",
@@ -48,22 +48,32 @@ Everything goes in one folder per finished change in the shared project files (n
     "builder": "<thread or person that built it>",
     "touched": ["android", "wear"],
     "claims": ["Captions on every video", "Release-signed APK"],
-    "evidence_run": "local, plus the CI run URL of any CI-made files added by a recheck",
-    "recheck": [],
+    "evidence_run": "local, plus the CI run URL of any CI-made files",
+    "evidence_commit": "<sha the pictures and films were made at (needed when there are any)>",
     "pending": ["iOS screenshots and videos (ios.yml), for the claim 'Captions on every video'"]
   }
   ```
   `claims` lists every sentence the commit message, the pull request and any report to the
-  maintainer will make. The reviewer checks each one.
+  maintainer will make. The reviewer checks each one. `pending` names every workflow that
+  `qa/local-ci.sh` lists as CI ONLY or SKIPPED. The script below fills in `commit`, `base` and
+  `recheck`.
 - `shots/`: screenshots of every touched surface: Persian and English, light and dark,
   phone, tablet portrait and landscape, desktop; icons on the OS masks; every tour step.
 - `videos/`: the interaction videos, captioned (`qa/caption_video.py`).
 - `store/`: store packages, listings and their pictures, when the commit ships to a store.
-- `checks.txt`: the output of the two commands above for this commit, and of
-  `python3 qa/check.py --private <review folder>`, which must pass before anyone else opens
-  the folder (a diff can print a private name from old history).
 
-Then the builder starts the reviewer (section 2) and merges only on a pass.
+Then the builder runs `python3 qa/review_folder.py <folder>`, on the commit to be merged. It
+writes `diff.patch`, `checks.txt` (the checks above, and the private-name check of the folder: a
+diff can print a private name from old history) and `files.json`, and lists what is wrong with
+the folder: a failed or old check, a wrong commit or base, a workflow missing from `pending`, a
+file that a claim names and that is not there, evidence older than the change's last app edit.
+**No reviewer starts before it prints `folder ok`.** Never edit the files it writes; run
+it again after any change in the folder.
+
+Before that, the builder goes through the claims once: a picture or film for each half of each
+claim, and for each touched surface. A gap found by the builder costs nothing; found by a
+reviewer, it costs a review. Then the builder starts the reviewer (section 2) and merges only
+on a pass.
 
 ## 2. A fresh reviewer checks it
 
@@ -77,9 +87,10 @@ the folder path. A builder Claude starts it as a new agent with this prompt and 
 
 The reviewer:
 
-1. Reads `manifest.json` and `checks.txt`. Any failing check blocks. When `recheck` lists
-   files, reviews those files and the claims they bear on, reads the previous `verdict.json`
-   in the folder, and carries its other findings forward. When `fixed_by_check` lists earlier
+1. Runs `python3 qa/review_folder.py --check <folder>`. If it lists problems, the review has not
+   begun: the reviewer writes no verdict and answers with that list. `folder ok` settles the checks, the commit, the base, the diff and the form of
+   the manifest: the reviewer does not check those again and reads `checks.txt` only when a
+   claim rests on it. Then it reads `manifest.json`. When `fixed_by_check` lists earlier
    `fixed_by` findings, it checks that their pull requests have merged, that master is merged
    into this commit, and, looking at the fresh pictures or videos of each named surface in
    the folder, that each defect is gone; a defect still there, or a surface without fresh
@@ -89,8 +100,9 @@ The reviewer:
    diff touches that have no picture or video in the folder. A touched surface that can be
    built locally and has no evidence blocks. A surface only CI can build must be listed under
    `pending` instead: that does not block, but the verdict lists it as
-   `"pending"` so section 4 reviews it after the merge; a touched CI-only surface that is
-   neither in the folder nor in `pending` blocks.
+   `"pending"` so section 4 reviews it after the merge. A touched CI-only surface that is
+   neither in the folder nor in `pending` is a note, and the reviewer adds it to the verdict's
+   `pending` itself; section 4 covers that list too.
 3. For every rule in `decisions.yml` whose `applies` covers a touched surface (or `all`),
    answers its `review` question by **looking** at the pictures and videos, not by reading
    code or trusting the manifest. A rule's `exceptions` say where it applies differently
@@ -107,19 +119,24 @@ The reviewer:
    {"verdict": "pass" | "block", "reviewer": "...", "commit": "<sha>",
     "pending": ["what section 4 must still review after the merge"],
     "findings": [{"rule": "<id or claim>", "severity": "block" | "note" | "pre-existing",
+                  "about": "change" | "folder",
                   "file": "shots/x.png", "what": "one sentence",
                   "master": "for pre-existing: the master file (and its commit or CI run) that shows the same problem",
                   "owner": "for pre-existing: the surface or thread that owns it",
                   "fixed_by": "for a fixed_by finding: <owner>/<repo>#<n> @ <head sha read>"}]}
    ```
    and `verdict.md`, the same findings in plain sentences. Any `block` finding means
-   `"verdict": "block"`.
+   `"verdict": "block"`. `about` is `folder` only when the evidence is missing, old or not what
+   its name says, or does not show a claim, and the reviewer saw nothing wrong in the change
+   itself. A fault in the app, the code or a claim is `change`, and so is anything in doubt.
+
+After the first `block` the reviewer goes on to the end and lists everything it finds, so that one
+fix answers all of it.
 
 The reviewer does not fix anything and does not soften findings because a deadline is close.
 When a rule is ambiguous the reviewer blocks and names the ambiguity.
 
-**Problems already on master.** First the reviewer checks that the manifest's `base` is
-`git merge-base <commit> origin/master`; a wrong `base` blocks. A finding is `pre-existing`,
+**Problems already on master.** A finding is `pre-existing`,
 not `block`, only when all of these hold:
 
 - it is a defect the reviewer saw in this folder's own pictures or videos. Missing evidence
@@ -155,6 +172,14 @@ not `block`, only when all of these hold:
 - the change does not release that surface (a store package, a published site page or a
   report of it as new work).
 
+**A change without app files** (only tests, the scripts and workflow lines that run them, or
+documents) cannot cause or worsen a fault in an app. For such a change a fault is `pre-existing`
+with a master run or picture of any age that shows it, named under `master` with its commit, when
+the manifest says that the fault is open, and no edit skips, weakens or hides a check that would
+catch it. The reviewer sees in `diff.patch` that nothing in it goes into an app or changes how one
+is built. The fault is filed like the others and still blocks the next change that releases the
+surface.
+
 When in doubt, or without a master file that counts as above (or a `fixed_by` pull
 request the reviewer checked) to point to, it is a `block`. A `pre-existing` finding never
 blocks; it holds the merge only as section 4 says (`filed.md`, and the `fixed_by`
@@ -165,13 +190,34 @@ covers every `pre-existing` finding of its verdicts.
 
 ## 3. The builder acts on the verdict
 
-- `block`: fix every finding, rebuild the folder, and start a **new** reviewer. Do not argue the
-  finding with the same reviewer. When the fix is only to take the blocked part out of the
+- `block`: fix every finding and look for the same gap elsewhere in the folder. Do not argue the
+  finding with the same reviewer. If every `block` is about the `folder` and the change's app
+  files stay as they were, fix the same folder, run `qa/review_folder.py` again, and when it says
+  `short recheck`, start a new reviewer with the recheck prompt below. Otherwise build a new
+  folder and start a **new** reviewer as in section 2. When the fix is only to take the blocked part out of the
   change, the verdict on the rest stands: write that in `filed.md`, without a new reviewer.
 - `pass` (with or without `pending`): file any `pre-existing` findings with their owners (or
   the `fixed_by` pull request's thread), then merge. Link `verdict.md` in the pull request
   description. Notes may be fixed before the merge without another review, as long as the local
   checks pass and the fix stays within what the note names; a bigger change is a new change.
+
+**The short recheck.** The prompt, and nothing else:
+
+> You recheck a review folder for Gahshomar: <path>. Read only "The short recheck" in section 3
+> of qa/review.md in the repository and follow it exactly.
+
+The reviewer runs `python3 qa/review_folder.py --check <folder>` (if it lists problems or
+does not say `short recheck`, answer with that and stop), and reads `verdict.json` and the manifest's `claims`, `pending` and
+`recheck`, which lists the files that are new, changed or gone since the first review, the
+claims that are new, and edits to tests, scripts and documents. It checks each listed claim, reads
+each listed edit as in section 2, step 2, opens each listed file that exists and answers two
+questions about it: does it settle the finding it was made for, and does it show anything
+wrong with the app itself, judged by the rules in `qa/decisions.yml` that apply to its surface
+(read those, not the whole file)? A film is watched as in section 2, step 3. It does not repeat
+the rest of the review. It renames `verdict.json` and `verdict.md` to `verdict-first.*` and
+writes new ones as in section 2, step 6, with the first review's notes, `pre-existing` findings
+and `pending` carried over. A finding not settled blocks again; a fault seen in the app blocks
+as `change`, and the next review is a full one.
 
 ## 4. After CI, for what only CI makes
 

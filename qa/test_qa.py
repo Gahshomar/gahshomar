@@ -16,6 +16,7 @@ sys.path.insert(0, HERE)
 import check  # noqa: E402
 import icons  # noqa: E402
 import media  # noqa: E402
+import review_folder  # noqa: E402
 
 VAZIR = '/usr/share/fonts/truetype/vazirmatn/Vazirmatn-Medium.ttf'
 
@@ -297,3 +298,118 @@ def test_ios_clip_uses_video_track_time(monkeypatch):
     assert timeline('video.mp4', 1797748532.36) == (1797748524, 855)
     info['streams'] = [{}]
     assert timeline('video.mp4', 1797748532.36) == (1797748532.36, 855)
+
+
+CHECKS_TXT = """== commit abc
+== qa/local-ci.sh -> exit 0
+PASS      core: tests
+SKIPPED   kde: app build, UI sweep, applet (needs Qt 6 (KF6)) [kde.yml]
+CI ONLY   linux packages: AUR + Flatpak build (Arch and Flathub containers) [linux-packages.yml]
+"""
+
+
+def test_review_folder_names_every_workflow_left_to_ci(tmp_path):
+    m = {'release': 'x', 'builder': 'x', 'touched': ['kde'], 'claims': ['It works'],
+         'pending': ['linux-packages.yml on master']}
+    assert [p for p in review_folder.manifest_problems(m, tmp_path, CHECKS_TXT) if 'kde.yml' in p]
+    m['pending'].append('kde.yml: films')
+    assert review_folder.manifest_problems(m, tmp_path, CHECKS_TXT) == []
+
+
+def test_review_folder_finds_files_a_claim_names(tmp_path):
+    (tmp_path / 'shots').mkdir()
+    (tmp_path / 'shots' / 'gnome-fa-date.png').write_bytes(b'x')
+    m = {'release': 'x', 'builder': 'x', 'touched': ['gnome'], 'claims': ['Dates (shots/gnome-*-date.png).']}
+    assert review_folder.manifest_problems(m, tmp_path, '') == []
+    m['claims'].append('The website keeps site/shots/x.png')
+    assert review_folder.manifest_problems(m, tmp_path, '') == []
+    m['claims'].append('Films (videos/gnome-en.mp4)')
+    assert len(review_folder.manifest_problems(m, tmp_path, '')) == 1
+
+
+@pytest.fixture
+def review_repo(tmp_path, monkeypatch):
+    """A repository with one change on top of origin/master, and its review folder."""
+    repo, folder = tmp_path / 'repo', tmp_path / 'folder'
+    (repo / 'web').mkdir(parents=True)
+    (repo / 'qa').mkdir()
+    (folder / 'shots').mkdir(parents=True)
+    monkeypatch.setattr(review_folder, 'ROOT', str(repo))
+
+    def commit(path, text):
+        (repo / path).write_text(text)
+        review_folder.git('add', '-A')
+        review_folder.git('-c', 'user.name=t', '-c', 'user.email=t@example.org', '-c', 'commit.gpgsign=false',
+                          'commit', '-qm', 'x')
+        return review_folder.git('rev-parse', 'HEAD').strip()
+    review_folder.git('init', '-q')
+    base = commit('web/a.txt', 'one')
+    review_folder.git('update-ref', 'refs/remotes/origin/master', base)
+    (folder / 'shots' / 'a.png').write_bytes(b'x')
+
+    def write(sha, **extra):
+        m = {'release': 'x', 'builder': 'x', 'touched': ['web'], 'claims': ['It works'], 'commit': sha, 'base': base,
+             'evidence_commit': sha, **extra}
+        (folder / 'manifest.json').write_text(json.dumps(m))
+        (folder / 'diff.patch').write_text(review_folder.git('diff', base, sha))
+        (folder / 'checks.txt').write_text(f'== commit {sha}\n== files {review_folder.fingerprint(folder)}\n== qa/local-ci.sh -> exit 0\n== qa/check.py --private -> exit 0\n')
+        return m
+    return commit, write, str(folder)
+
+
+def test_review_folder_of_another_commit_or_failed_check_is_a_problem(review_repo):
+    commit, write, folder = review_repo
+    write(commit('web/a.txt', 'two'))
+    assert review_folder.problems(folder) == []
+    checks = review_folder.read(folder, 'checks.txt')
+    with open(os.path.join(folder, 'checks.txt'), 'w') as f:
+        f.write(checks.replace('--private -> exit 0', '--private -> exit 1'))
+    assert review_folder.problems(folder) == ['checks.txt: qa/check.py --private failed (exit 1)']
+    with open(os.path.join(folder, 'checks.txt'), 'w') as f:
+        f.write(checks)
+    with open(os.path.join(folder, 'shots', 'late.png'), 'wb') as f:
+        f.write(b'y')
+    assert any('changed after the checks' in p for p in review_folder.problems(folder))
+    commit('web/a.txt', 'three')
+    assert any('not made on this commit' in p for p in review_folder.problems(folder))
+
+
+def test_review_folder_evidence_must_not_be_older_than_the_app_edit(review_repo):
+    commit, write, folder = review_repo
+    first = commit('web/a.txt', 'two')
+    write(commit('qa/notes.txt', 'n'), evidence_commit=first)
+    assert review_folder.problems(folder) == []
+    write(commit('web/a.txt', 'three'), evidence_commit=first)
+    assert any('out of date: web/a.txt' in p for p in review_folder.problems(folder))
+    write(commit('web/a.txt', 'one'), evidence_commit=first)  # back to master's version
+    assert any('out of date: web/a.txt' in p for p in review_folder.problems(folder))
+    write(review_folder.git('rev-parse', 'HEAD').strip())
+    m = json.loads(review_folder.read(folder, 'manifest.json'))
+    del m['evidence_commit']
+    with open(os.path.join(folder, 'manifest.json'), 'w') as f:
+        json.dump(m, f)
+    assert any('`evidence_commit` is missing' in p for p in review_folder.problems(folder))
+
+
+def test_short_recheck_only_when_the_folder_alone_was_at_fault(review_repo):
+    commit, write, folder = review_repo
+    first = commit('web/a.txt', 'two')
+    m = write(first)
+    with open(os.path.join(folder, 'files.json'), 'w') as f:
+        json.dump({'claims': m['claims'], 'files': review_folder.evidence(folder)}, f)
+    verdict = {'verdict': 'block', 'commit': first, 'findings': [
+        {'severity': 'block', 'about': 'folder'}, {'severity': 'note', 'about': 'change'}]}
+    assert review_folder.short_recheck(folder, m, verdict)[0]
+    with open(os.path.join(folder, 'shots', 'b.png'), 'wb') as f:
+        f.write(b'y')
+    m['claims'].append('It is fast')
+    assert review_folder.changed_since_review(folder, m, verdict) == [os.path.join('shots', 'b.png'), 'claim: It is fast']
+    unmarked = {**verdict, 'findings': [{'severity': 'block'}]}
+    assert not review_folder.short_recheck(folder, m, unmarked)[0]
+    # An edit outside the app keeps the recheck short, but the reviewer is shown it.
+    m = write(commit('qa/tool.py', 'n'))
+    assert review_folder.short_recheck(folder, m, verdict)[0]
+    assert any(x.startswith('edit: ') and x.endswith(' qa/tool.py')
+               for x in review_folder.changed_since_review(folder, m, verdict))
+    m = write(commit('web/a.txt', 'three'))
+    assert not review_folder.short_recheck(folder, m, verdict)[0]
