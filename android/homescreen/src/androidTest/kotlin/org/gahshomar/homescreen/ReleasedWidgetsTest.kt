@@ -1,0 +1,154 @@
+package org.gahshomar.homescreen
+
+import android.app.Activity
+import android.appwidget.AppWidgetHost
+import android.appwidget.AppWidgetHostView
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Context
+import android.icu.util.Calendar
+import android.icu.util.ULocale
+import android.os.Build
+import android.os.Bundle
+import android.util.Log
+import android.util.SizeF
+import android.view.View
+import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.regex.Pattern
+
+/**
+ * The widgets and the Quick Settings tile of the app installed on the device, whichever build that is: nothing here
+ * reaches into the app, so the released APK is tested as it is. A widget that keeps showing its
+ * loading spinner fails (it did in 6.0.0-dev.190, where only the released build was broken).
+ */
+@RunWith(AndroidJUnit4::class)
+class ReleasedWidgetsTest {
+    private class Spot(val key: String, val receiver: String, val width: Int, val height: Int)
+
+    private val spots = listOf(
+        Spot("today-icon", "TodayWidgetReceiver", 64, 64),
+        Spot("today", "TodayWidgetReceiver", 170, 170),
+        Spot("coming", "ComingUpWidgetReceiver", 340, 170),
+        Spot("month", "MonthWidgetReceiver", 340, 380),
+    )
+    private val ins = InstrumentationRegistry.getInstrumentation()
+    private val device = UiDevice.getInstance(ins)
+    private val ctx: Context = ins.targetContext
+    private val manager = AppWidgetManager.getInstance(ctx)
+    private val kept = ctx.getSharedPreferences("spots", Context.MODE_PRIVATE)
+    private val views = mutableMapOf<String, AppWidgetHostView>()
+
+    /** This Persian year as the app writes it: every widget says it, on screen or to a screen reader. */
+    private val year = Calendar.getInstance(ULocale("en@calendar=persian")).get(Calendar.YEAR).toString()
+    private val yearFa = year.map { '۰' + (it - '0') }.joinToString("")
+
+    private fun <T> main(block: () -> T): T {
+        var out: Result<T>? = null
+        ins.runOnMainSync { out = runCatching(block) }
+        return out!!.getOrThrow()
+    }
+
+    private fun tree(v: View): List<View> = listOf(v) + if (v is ViewGroup) (0 until v.childCount).flatMap { tree(v.getChildAt(it)) } else emptyList()
+    private fun said(v: View) = tree(v).flatMap { listOfNotNull((it as? TextView)?.text?.toString(), it.contentDescription?.toString()) }
+    private fun loading(v: View) = tree(v).any { it is ProgressBar }
+    private fun loaded(v: View) = !loading(v) && said(v).any { year in it || yearFa in it }
+
+    private fun waitFor(ms: Long, done: () -> Boolean): Boolean {
+        val until = System.currentTimeMillis() + ms
+        while (System.currentTimeMillis() < until) {
+            if (main(done)) return true
+            Thread.sleep(500)
+        }
+        return main(done)
+    }
+
+    /** Opens the Home Screen with every widget on it: the ones already there, or new ones. */
+    private fun home(then: () -> Unit) {
+        device.executeShellCommand("appwidget grantbind --package ${ctx.packageName} --user 0")
+        val host = main { AppWidgetHost(ctx, 1) }
+        ActivityScenario.launch(Activity::class.java).use { scenario ->
+            scenario.onActivity { a ->
+                val density = a.resources.displayMetrics.density
+                val column = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 150, 24, 0); setBackgroundColor(0xFF7C8DA6.toInt()) }
+                a.setContentView(column)
+                host.startListening()
+                for (s in spots) {
+                    val provider = ComponentName(APP, "org.gahshomar.app.glance." + s.receiver)
+                    val old = kept.getInt(s.key, 0).takeIf { it != 0 && manager.getAppWidgetInfo(it) != null }
+                    val id = old ?: host.allocateAppWidgetId().also {
+                        val options = Bundle().apply {
+                            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, s.width)
+                            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, s.width)
+                            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, s.height)
+                            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, s.height)
+                            if (Build.VERSION.SDK_INT >= 31) putParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, arrayListOf(SizeF(s.width.toFloat(), s.height.toFloat())))
+                        }
+                        assertTrue("Could not put ${s.key} on the Home Screen", manager.bindAppWidgetIdIfAllowed(it, provider, options))
+                        kept.edit().putInt(s.key, it).commit()
+                    }
+                    Log.i(TAG, "${s.key}: widget $id, ${if (old == null) "new" else "there before"}")
+                    val view = host.createView(a, id, manager.getAppWidgetInfo(id))
+                    view.setPadding(0, 0, 0, 0)
+                    views[s.key] = view
+                    column.addView(view, LinearLayout.LayoutParams((s.width * density).toInt(), (s.height * density).toInt()).apply { bottomMargin = 24 })
+                }
+            }
+            try {
+                then()
+            } finally {
+                device.executeShellCommand("screencap -p /sdcard/widgets.png")
+                main { host.stopListening() }
+            }
+        }
+    }
+
+    /** Puts them there and says how they look after a while, for the build that is updated next. */
+    @Test fun put() = home {
+        waitFor(40_000) { views.values.all(::loaded) }
+        views.forEach { (k, v) -> Log.i(TAG, "$k: " + main { if (loaded(v)) "loaded" else if (loading(v)) "STILL LOADING" else "shows ${said(v)}" }) }
+    }
+
+    /** Every widget shows today's date, and the Month widget's buttons work. */
+    @Test fun loadedAndWorking() = home {
+        waitFor(90_000) { views.values.all(::loaded) }
+        val bad = main { views.filterValues { !loaded(it) }.map { (k, v) -> "$k: " + (if (loading(v)) "still loading" else "shows ${said(v)}") } }
+        assertTrue(bad.joinToString("\n"), bad.isEmpty())
+        val month = views.getValue("month")
+        fun title() = said(month).filter { "▾" in it }
+        val before = main { title() }
+        assertTrue("No month title: " + main { said(month) }, before.isNotEmpty())
+        main {
+            val next: View = tree(month).first { (it as? TextView)?.text?.toString() == "›" }
+            generateSequence(next) { it.parent as? View }.first { it.hasOnClickListeners() }.performClick()
+        }
+        assertTrue("The next month button does nothing: $before", waitFor(30_000) { title().let { it.isNotEmpty() && it != before } })
+    }
+
+    @Test fun tile() {
+        device.executeShellCommand("cmd statusbar add-tile $APP/org.gahshomar.app.TodayTileService")
+        Thread.sleep(2000)
+        device.executeShellCommand("cmd statusbar expand-settings")
+        val date = Pattern.compile(".*($year|$yearFa).*", Pattern.DOTALL)
+        val found = device.wait(Until.hasObject(By.text(date)), 15_000) || device.hasObject(By.desc(date))
+        device.executeShellCommand("screencap -p /sdcard/tile.png")
+        device.executeShellCommand("cmd statusbar collapse")
+        assertTrue("The Quick Settings tile does not show today's Persian date", found)
+    }
+
+    private companion object {
+        const val APP = "org.gahshomar.gahshomar"
+        const val TAG = "HomeScreen"
+    }
+}

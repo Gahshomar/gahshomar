@@ -446,6 +446,15 @@ rules:
     applies: [ios]
     review: Do the search pictures show the event's name and Persian date, and does choosing it open that day?
 
+  - id: released-build-is-tested
+    since: 2026-12-24
+    rule: >-
+      Widgets, tiles and watch surfaces are tested in the very build people install, minified and
+      signed for release, not only in the test build; a widget that keeps loading fails. No Android build is
+      handed over or published before that has passed (6.0.0-dev.190 went out with widgets that never loaded).
+    applies: [android, wear]
+    review: Does the evidence, or for CI-made evidence the pending list, include the widgets on a Home Screen from the released APK, new and as an update?
+
   - id: android-icon-sized-widget
     since: 2026-12-24
     rule: >-

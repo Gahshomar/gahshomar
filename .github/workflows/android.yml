@@ -294,7 +294,7 @@ jobs:
           cache-read-only: true
       - name: Build debug and test APKs
         working-directory: android
-        run: ./gradlew --console=plain -PrustAbis=x86_64 :app:assemblePlayDebug :app:assemblePlayDebugAndroidTest :wear:assembleDebug :wear:assembleDebugAndroidTest
+        run: ./gradlew --console=plain -PrustAbis=x86_64 :app:assemblePlayDebug :app:assemblePlayDebugAndroidTest :wear:assembleDebug :wear:assembleDebugAndroidTest :homescreen:assembleDebug :homescreen:assembleDebugAndroidTest
       - uses: actions/upload-artifact@v4
         with:
           name: flow-apks
@@ -304,6 +304,7 @@ jobs:
             android/app/build/outputs/apk/androidTest/play/debug/
             android/wear/build/outputs/apk/debug/
             android/wear/build/outputs/apk/androidTest/debug/
+            android/homescreen/build/outputs/apk/
 
   videos:
     needs: flow-apks
@@ -338,11 +339,7 @@ jobs:
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           working-directory: android
-          script: |
-            # Never run on an emulator before (2026-12-24): its result is in videos-wear/watch-sync.txt, and it
-            # fails the job once it has passed there.
-            ${{ matrix.kind == 'wear' && 'mkdir -p ../videos; bash scripts/watch-sync.sh 2>&1 | tee ../videos/watch-sync.txt || true' || 'true' }}
-            bash scripts/record-flows.sh ${{ matrix.kind }} ../videos ${{ github.event_name == 'push' && github.ref_type == 'branch' && 'short' || '' }}
+          script: bash scripts/record-flows.sh ${{ matrix.kind }} ../videos ${{ github.event_name == 'push' && github.ref_type == 'branch' && 'short' || '' }}
       - name: Every video has a readable caption band in its language (rule videos-captioned)
         run: python3 qa/media.py videos videos
       - uses: actions/upload-artifact@v4
@@ -351,11 +348,79 @@ jobs:
           name: videos-${{ matrix.kind }}
           path: videos/
 
+  # The very APKs that are released (minified, release key), not the debug builds the other jobs test:
+  # R8 once removed what the widgets need, and only the released app was broken.
+  released:
+    needs: [build, flow-apks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: actions/download-artifact@v4
+        with: { name: flow-apks, path: android }
+      - uses: actions/download-artifact@v4
+        with: { name: apks, path: out }
+      # The build whose widgets never loaded, to see that an update repairs them. Same key, so master only.
+      - name: 6.0.0-dev.190
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        run: curl -fsSL --retry 3 -o out/old.apk https://github.com/Gahshomar/gahshomar/releases/download/android-v6.0.0-dev.190/gahshomar-android.apk
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          arch: x86_64
+          target: google_apis
+          profile: pixel_7
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          working-directory: android
+          script: bash scripts/released-widgets.sh ../out/gahshomar-android.apk ../released $(ls ../out/old.apk 2>/dev/null)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: released, path: released/ }
+
+  # The released watch app's tile, and events from the phone app to the watch app through Wear OS's own
+  # Data Layer. New on 2026-12-24 and never run before: once both have passed, take
+  # continue-on-error away.
+  watch:
+    needs: [build, flow-apks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: actions/download-artifact@v4
+        with: { name: flow-apks, path: android }
+      - uses: actions/download-artifact@v4
+        with: { name: apks, path: out }
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: android-wear
+          profile: wearos_large_round
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          working-directory: android
+          script: |
+            sleep 60
+            r=0; bash scripts/watch-sync.sh || r=1; bash scripts/released-watch.sh ../out/gahshomar-wear-os.apk ../watch || r=1; exit $r
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: watch, path: watch/ }
+
   # Every Android change on master (and every android-v* tag) becomes a GitHub pre-release
   # with both APKs, for sideloading test builds (Amir chose this, 2026-12-19).
   release:
     if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/android-v'))
-    needs: [build, emulator, oldest]
+    needs: [build, emulator, oldest, released]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -434,7 +499,7 @@ jobs:
   # release rights); the app's first upload is made by hand in Play Console.
   play:
     if: startsWith(github.ref, 'refs/tags/android-v')
-    needs: [build, emulator, oldest, reproducible]
+    needs: [build, emulator, oldest, released, reproducible]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
