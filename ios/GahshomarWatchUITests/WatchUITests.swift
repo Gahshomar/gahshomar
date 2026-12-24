@@ -1,7 +1,7 @@
 import XCTest
 
-/// The Apple Watch app driven like a person would: the three pages, the Digital Crown through the
-/// months and years, the 12 months, Today and the calendar switch, in Persian and English. Slow on
+/// The Apple Watch app driven like a person would: the three pages, the converter's wheels turned with
+/// the Digital Crown and a finger, and swapping the calendars, in Persian and English. Slow on
 /// purpose (pauses) so the CI screen recording shows every step.
 final class WatchUITests: XCTestCase {
     var app: XCUIApplication!
@@ -33,10 +33,34 @@ final class WatchUITests: XCTestCase {
         }
     }
 
-    func swipeToMonth() {
-        let title = el("monthButton")
-        for _ in 0..<8 where !title.waitForExistence(timeout: 1) { app.swipeUp() }
-        XCTAssertTrue(title.waitForExistence(timeout: 5))
+    /// A picture next to the app's other watch pictures, named by the screen's width.
+    func snap(_ name: String) {
+        guard let dir = ProcessInfo.processInfo.environment["SCREENSHOT_DIR"], !dir.isEmpty else { return }
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        let width = Int(app.windows.firstMatch.frame.width)
+        try? XCUIScreen.main.screenshot().pngRepresentation
+            .write(to: URL(fileURLWithPath: "\(dir)/watch-\(width)-\(name)-\(fa ? "fa" : "en").png"))
+    }
+
+    /// The third page.
+    func swipeToConverter() {
+        let result = el("converted")
+        for _ in 0..<8 where !result.waitForExistence(timeout: 1) { app.swipeUp() }
+        XCTAssertTrue(result.waitForExistence(timeout: 5))
+    }
+
+    /// The whole converter is on the screen, one part under the other.
+    func checkConverterFits() {
+        let screen = app.windows.firstMatch.frame, swap = el("swapCalendars").frame, result = el("converted").frame
+        for id in ["swapCalendars", "wheelDay", "wheelMonth", "wheelYear", "convertedWeekday", "converted"] {
+            let f = el(id).frame
+            XCTAssertTrue(f.minX >= -1 && f.maxX <= screen.maxX + 1 && f.maxY <= screen.maxY + 1, "\(id) leaves the screen: \(f)")
+        }
+        let wheel = el("wheelMonth").frame
+        XCTAssertGreaterThanOrEqual(wheel.minY, swap.maxY - 1, "the wheels cover the swap button")
+        XCTAssertLessThanOrEqual(wheel.maxY, el("convertedWeekday").frame.minY + 1, "the wheels cover the result")
+        XCTAssertGreaterThan(wheel.height, 60, "the wheels are too low to show the next and previous values")
+        XCTAssertGreaterThan(result.height, 10)
     }
 
     func testWatch() {
@@ -63,48 +87,54 @@ final class WatchUITests: XCTestCase {
             XCTAssertTrue(app.staticTexts[fa ? "شب یلدا" : "Yalda night"].waitForExistence(timeout: 5))
             sleep(2)
 
-            // The month, one more page down (past the end of the coming-up list).
-            step("Swipe up to the month", "رفتن به ماه")
-            let title = el("monthButton")
-            swipeToMonth()
-            let start = title.label
+            // The converter, one more page down (past the end of the coming-up list). It opens on today.
+            step("Swipe up to the converter", "رفتن به تبدیل تاریخ")
+            swipeToConverter()
+            let result = el("converted")
+            let gregorian = fa ? "۱۸ دسامبر ۲۰۲۶" : "December 18, 2026", persian = fa ? "۲۷ آذر ۱۴۰۵" : "27 Azar 1405"
+            XCTAssertEqual(result.label, gregorian)
+            XCTAssertTrue(el("convertedWeekday").label.contains(fa ? "جمعه" : "Friday"), el("convertedWeekday").label)
+            checkConverterFits()
+            snap("convert")
             sleep(1)
 
-            // The crown steps through the months.
-            step("Turn the Digital Crown: next months", "چرخاندن تاج دیجیتال: ماه‌های بعد")
-            XCUIDevice.shared.rotateDigitalCrown(delta: 1.0)
+            // The button swaps the calendars and keeps the day.
+            step("Swap the calendars: the same day", "جابه‌جایی دو تقویم: همان روز")
+            el("swapCalendars").tap()
             sleep(2)
-            XCTAssertNotEqual(title.label, start, "the crown did not change the month")
-            XCUIDevice.shared.rotateDigitalCrown(delta: 1.0)
+            XCTAssertEqual(result.label, persian, "swapping changed the day")
+            checkConverterFits()
+            snap("convert-swapped")
+            step("Swap back", "بازگشت به تقویم نخست")
+            el("swapCalendars").tap()
+            sleep(1)
+            XCTAssertEqual(result.label, gregorian, "swapping back changed the day")
+
+            // Each wheel changes the result: with the crown, and with a finger.
+            for (id, en, faText) in [("wheelDay", "Tap the day, turn the Digital Crown", "زدن روز و چرخاندن تاج دیجیتال"),
+                                     ("wheelMonth", "The month", "ماه"), ("wheelYear", "The year", "سال")] {
+                step(en, faText)
+                let before = result.label
+                el(id).tap()
+                XCUIDevice.shared.rotateDigitalCrown(delta: 0.3)
+                sleep(2)
+                XCTAssertNotEqual(result.label, before, "the crown did not turn \(id)")
+            }
+            step("Slide a finger on the day", "کشیدن انگشت روی روز")
+            let before = result.label
+            let day = el("wheelDay")
+            day.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+                .press(forDuration: 0.1, thenDragTo: day.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)))
+            sleep(2)
+            XCTAssertNotEqual(result.label, before, "a finger did not turn the day")
+            snap("convert-turned")
+
+            // The calendar on the wheels is kept; the day is not, so it opens on today.
+            step("Swap the calendars", "جابه‌جایی دو تقویم")
+            el("swapCalendars").tap()
             sleep(2)
 
-            // Today goes back.
-            step("Back to today", "بازگشت به امروز")
-            el("today").tap()
-            sleep(2)
-            XCTAssertEqual(title.label, start)
-
-            // The title opens the 12 months; pick Farvardin / January.
-            step("Tap the title: the 12 months", "زدن عنوان: دوازده ماه")
-            title.tap()
-            XCTAssertTrue(el("month-1").waitForExistence(timeout: 5))
-            sleep(2)
-            step("Pick the first month", "برگزیدن ماه نخست")
-            el("month-1").tap()
-            sleep(2)
-            XCTAssertTrue(title.label.contains(fa ? "فروردین" : "January") || title.label.contains("Farvardin"), title.label)
-
-            // The calendar switch: the other calendar's month.
-            step("Switch to the other calendar", "رفتن به تقویم دیگر")
-            el("calendarToggle").tap()
-            sleep(2)
-            XCTAssertNotEqual(title.label, start)
-            step("Back to today", "بازگشت به امروز")
-            el("today").tap()
-            sleep(2)
-
-            // Closed and opened again: the events and the calendar chosen on the watch are kept.
-            let chosen = title.label
+            // Closed and opened again: the events and the calendar on the wheels are kept.
             endClip()
             app.terminate()
             app.launchArguments = ["-AppleLanguages", "(\(lang))", "-AppleLocale", fa ? "fa_IR" : "en_US", "-GahshomarToday", "2026-12-18"]
@@ -116,13 +146,9 @@ final class WatchUITests: XCTestCase {
             app.swipeUp()
             XCTAssertTrue(app.staticTexts[fa ? "شب یلدا" : "Yalda night"].waitForExistence(timeout: 5))
             sleep(2)
-            step("Swipe up to the month", "رفتن به ماه")
-            swipeToMonth()
-            XCTAssertEqual(title.label, chosen, "the calendar chosen on the watch is lost")
-            // The month's last week (Azar 1405 has six) stays clear of the buttons, the smallest watch included.
-            let last = app.staticTexts.matching(NSPredicate(format: "label == %@", fa ? "۳۰" : "30")).allElementsBoundByIndex.map(\.frame.maxY).max()
-            XCTAssertLessThanOrEqual(last ?? .infinity, el("today").frame.minY + 1, "the buttons cover the last week")
-            step("The calendar chosen on the watch is kept", "تقویم برگزیده روی ساعت مانده است")
+            step("The converter: today again, the calendar kept", "تبدیل تاریخ: دوباره امروز، با همان تقویم")
+            swipeToConverter()
+            XCTAssertEqual(result.label, persian, "the converter does not open on today, or the calendar chosen on the watch is lost")
             sleep(2)
         }
         endClip()

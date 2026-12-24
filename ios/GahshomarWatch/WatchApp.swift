@@ -3,8 +3,7 @@ import SwiftUI
 import WidgetKit
 
 /// The Apple Watch app: today's Persian date with what is coming up, the full coming-up list, and
-/// the month (the Digital Crown changes it; the title opens the 12 months, where the crown changes
-/// the year). Events and settings come from the iPhone (WatchSync).
+/// the converter. Events and settings come from the iPhone (WatchSync).
 @main
 struct GahshomarWatchApp: App {
     @State private var sync = WatchSync()
@@ -42,14 +41,13 @@ struct WatchRoot: View {
         Group {
             switch page {
             case "coming": NavigationStack { ComingUpPage() }
-            case "month": NavigationStack { MonthPage() }
-            case "months": NavigationStack { MonthPage(startWithMonths: true) }
+            case "convert": NavigationStack { ConvertPage() }
             case "complications": ComplicationGallery(today: model.today)
             default:
                 TabView {
                     NavigationStack { TodayPage() }
                     NavigationStack { ComingUpPage() }
-                    NavigationStack { MonthPage() }
+                    NavigationStack { ConvertPage() }
                 }
                 .tabViewStyle(.verticalPage)
             }
@@ -120,121 +118,89 @@ struct WatchRow: View {
     }
 }
 
-/// The month. The Digital Crown steps through the months; the title opens the 12 months.
-struct MonthPage: View {
+/// The converter (the board's "Wheels"): a day on the system's wheels and the same day in the other
+/// calendar under them. The button above swaps the calendars and keeps the day. It opens on today.
+struct ConvertPage: View {
     @Environment(AppModel.self) private var model
-    @State var startWithMonths = false
-    @State private var crown = 0.0
-    @State private var showMonths = false
+    @Environment(\.scenePhase) private var phase
+    /// The calendar on the wheels: Persian until the button swaps it, then kept.
+    @AppStorage("watchConvertFromGregorian", store: Shared.defaults) private var fromGregorian = false
+    @State private var date: DateConverter?
 
     var body: some View {
-        let f = model.fmt, m = model.month
-        VStack(spacing: 2) {
-            // The title sits in the page, not the toolbar: next to the clock a month name runs into the time.
-            Button {
-                withAnimation { showMonths.toggle() }
-            } label: {
-                HStack(spacing: 3) {
-                    Text(showMonths ? f.num(Int(m.year)) : f.monthTitle(m)).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
-                    Image(systemName: showMonths ? "chevron.up" : "chevron.down").font(.caption2.weight(.bold))
-                    Spacer(minLength: 0)
-                }
-                .foregroundStyle(Color.accentColor)
-            }
-            .buttonStyle(.plain)
-            .scenePadding(.horizontal)
-            .accessibilityIdentifier("monthButton")
-            if showMonths { months(f, m) } else { days(f) }
-            // Stock buttons in their smallest size, on one line ("Gregorian"), so that a month of six
-            // weeks fits above them on the smallest watch.
-            HStack(spacing: 4) {
-                Button { withAnimation { model.goToday(); showMonths = false } } label: { bottomLabel(model.t.today) }
-                    .accessibilityIdentifier("today")
+        let f = model.fmt
+        let c = date ?? opening
+        VStack(spacing: 3) {
+            // In the page and not beside the clock, which is on the right in Persian too.
+            HStack(spacing: 0) {
                 Button {
-                    withAnimation { model.setCalendar(model.cal == .persian ? .gregorian : .persian) }
-                } label: { bottomLabel(model.cal == .persian ? model.t.gregorian : model.t.persian) }
-                    .accessibilityIdentifier("calendarToggle")
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.mini)
-        }
-        .focusable()
-        .digitalCrownRotation($crown, from: -1000, through: 1000, by: 1, sensitivity: .low, isContinuous: true)
-        .onChange(of: crown) { old, new in
-            let step = Int(new.rounded()) - Int(old.rounded())
-            guard step != 0 else { return }
-            withAnimation {
-                if showMonths { model.setYear(Int(model.month.year) + step) }
-                else if step > 0 { model.nextMonth() } else { model.previousMonth() }
-            }
-        }
-        .onAppear { if startWithMonths { showMonths = true } }
-    }
-
-    private func bottomLabel(_ title: String) -> some View {
-        Text(title).lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity)
-    }
-
-    /// The days fill whatever height is left between the title and the buttons, so the page fits
-    /// the smallest watch (40 mm) without running up under the clock.
-    private func days(_ f: Fmt) -> some View {
-        let g = model.grid
-        let rows = CGFloat(max(g.days.count / 7, 1))
-        return GeometryReader { geo in
-            let rowH = max(10, (geo.size.height - 12) / rows)
-            let dot = min(20, rowH - 1)
-            dayGrid(f, g, rowH: rowH, circle: dot)
-        }
-    }
-
-    private func dayGrid(_ f: Fmt, _ g: MonthGrid, rowH: CGFloat, circle: CGFloat) -> some View {
-        Grid(horizontalSpacing: 0, verticalSpacing: 0) {
-            GridRow {
-                ForEach(Array(g.weekdays.enumerated()), id: \.offset) { _, w in
-                    Text(f.weekdayName(w, short: true).prefix(1)).font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(.secondary).frame(maxWidth: .infinity)
+                    var d = c
+                    d.swap()
+                    date = d
+                    fromGregorian = d.from == .gregorian
+                } label: {
+                    Label(f.calName(c.from), systemImage: "arrow.left.arrow.right").lineLimit(1)
                 }
+                .buttonStyle(.bordered)
+                .controlSize(.mini)
+                .fixedSize()
+                .accessibilityHint(f.calName(c.from.other))
+                .accessibilityIdentifier("swapCalendars")
+                Spacer(minLength: 0)
             }
-            ForEach(0..<(g.days.count / 7), id: \.self) { r in
-                GridRow {
-                    ForEach(g.days[(r * 7)..<(r * 7 + 7)], id: \.date) { d in
-                        ZStack(alignment: .bottom) {
-                            Text(f.num(Int(d.dayOfMonth)))
-                                .font(.system(size: min(13, circle * 0.68), weight: d.isToday ? .bold : .regular))
-                                .foregroundStyle(d.isToday ? Color.white : d.inMonth ? Color.primary : Color.secondary.opacity(0.5))
-                                .frame(width: circle, height: circle)
-                                .background { if d.isToday { Circle().fill(Color.accentColor) } }
-                                .frame(maxHeight: .infinity, alignment: .top)
-                            if d.inMonth && (d.hasEvents || d.hasOccasions) {
-                                Circle().fill(d.hasEvents ? Color.orange : Color.purple).frame(width: 3, height: 3)
-                            }
-                        }
-                        .frame(maxWidth: .infinity).frame(height: rowH)
-                    }
-                }
+            .scenePadding(.horizontal)
+            // Wider than the text, as the names need it: nothing here is near the round corners.
+            wheels(f, c).padding(.horizontal, 3)
+            VStack(spacing: 0) {
+                Text(f.calName(c.from.other) + f.sep + f.weekday(c.iso)).font(.footnote).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("convertedWeekday")
+                Text(f.long(c.iso, c.from.other)).font(.headline)
+                    .accessibilityIdentifier("converted")
             }
+            .lineLimit(1).minimumScaleFactor(0.7)
+            .scenePadding(.horizontal)
+        }
+        // Today again when the app is opened the next time, and after midnight.
+        .onChange(of: phase) { _, p in if p == .background { date = nil } }
+        .onChange(of: model.today) { _, _ in date = nil }
+    }
+
+    private var opening: DateConverter { DateConverter(iso: model.today, from: fromGregorian ? .gregorian : .persian) }
+
+    /// Day, month, year. Tap one, then turn the Digital Crown or slide a finger.
+    private func wheels(_ f: Fmt, _ c: DateConverter) -> some View {
+        GeometryReader { geo in
+            // The month takes what the numbers leave: "Ordibehesht" and "September" are the longest.
+            let small = geo.size.width < 176
+            HStack(spacing: 3) {
+                wheel(f.t.dayLabel, "wheelDay", value(c.day) { $0.setDay($1) }, 1...c.daysInMonth) { f.num($0) }
+                    .frame(width: small ? 36 : 44)
+                wheel(f.t.monthLabel, "wheelMonth", value(c.month) { $0.setMonth($1) }, 1...12) { f.monthName(c.from, $0) }
+                wheel(f.t.yearLabel, "wheelYear", value(c.year) { $0.setYear($1) }, DateConverter.years(c.from)) { f.num($0) }
+                    .frame(width: small ? 50 : 58)
+            }
+        }
+        // New wheels for the other calendar, so none turns from the old number to the new one.
+        .id(c.from)
+    }
+
+    private func value(_ now: Int, _ set: @escaping (inout DateConverter, Int) -> Void) -> Binding<Int> {
+        Binding { now } set: { new in
+            var d = date ?? opening
+            set(&d, new)
+            date = d
         }
     }
 
-    private func months(_ f: Fmt, _ m: Month) -> some View {
-        Grid(horizontalSpacing: 4, verticalSpacing: 4) {
-            ForEach(0..<4, id: \.self) { row in
-                GridRow {
-                    ForEach(1...3, id: \.self) { col in
-                        let n = row * 3 + col
-                        Button {
-                            withAnimation { model.setMonth(n); showMonths = false }
-                        } label: {
-                            Text(f.monthName(m.calendar, n)).font(.system(size: 12, weight: n == Int(m.month) ? .semibold : .regular))
-                                .lineLimit(1).minimumScaleFactor(0.6)
-                                .frame(maxWidth: .infinity).frame(minHeight: 16, maxHeight: 26)
-                                .background(Capsule().fill(n == Int(m.month) ? Color.accentColor : Color.white.opacity(0.15)))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("month-\(n)")
-                    }
-                }
+    private func wheel(_ title: String, _ id: String, _ value: Binding<Int>, _ range: ClosedRange<Int>,
+                       _ text: @escaping (Int) -> String) -> some View {
+        Picker(title, selection: value) {
+            ForEach(range, id: \.self) { n in
+                Text(text(n)).lineLimit(1).minimumScaleFactor(0.4).tag(n)
             }
         }
+        .pickerStyle(.wheel)
+        .labelsHidden()
+        .accessibilityIdentifier(id)
     }
 }

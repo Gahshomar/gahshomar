@@ -126,6 +126,7 @@ jobs:
       - name: Apple Watch app (build, screenshots, UI test)
         if: matrix.suite == 'watch'
         env:
+          TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots/watch
           TEST_RUNNER_STEPS_FILE: ${{ github.workspace }}/ios/videos/watch-ui-tests.steps.jsonl
         run: |
           xcodebuild build-for-testing -project ios/Gahshomar.xcodeproj -scheme GahshomarWatch \
@@ -133,7 +134,7 @@ jobs:
           W=$(ios/scripts/simulator.sh watch)
           xcrun simctl install "$W" ios/DerivedData/Build/Products/Debug-watchsimulator/GahshomarWatch.app
           ios/scripts/watch-pages.sh "$W" ios/screenshots/watch
-          # Interactions (pages, Digital Crown, 12 months, Today, calendar switch), recorded.
+          # Interactions (pages, the converter's wheels and Digital Crown, swapping the calendars), recorded.
           ios/scripts/record.sh start "$W" ios/videos/watch-ui-tests.mp4
           trap 'ios/scripts/record.sh stop' EXIT
           xcodebuild test-without-building -project ios/Gahshomar.xcodeproj -scheme GahshomarWatch \
@@ -144,6 +145,7 @@ jobs:
       - name: Apple Watch UI test on the smallest watch (40 mm)
         if: matrix.suite == 'watch' && (success() || failure())
         env:
+          TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots/watch
           TEST_RUNNER_STEPS_FILE: ${{ github.workspace }}/ios/videos/watch-40mm-ui-tests.steps.jsonl
         run: |
           W=$(ios/scripts/simulator.sh watch-small)
@@ -175,9 +177,11 @@ jobs:
         if: matrix.suite == 'watch'
         run: |
           mkdir -p ios/website-shots
-          for page in today month; do for lang in fa en; do
-            cp ios/screenshots/watch/watch-$page-$lang.png ios/website-shots/awatch-$page-$lang.png
-          done; done
+          # awatch-month is the name of the picture on the website; it shows the converter.
+          for lang in fa en; do
+            cp ios/screenshots/watch/watch-today-$lang.png ios/website-shots/awatch-today-$lang.png
+            cp ios/screenshots/watch/watch-convert-$lang.png ios/website-shots/awatch-month-$lang.png
+          done
       - name: Upload website pictures
         if: matrix.suite == 'ui' || matrix.suite == 'watch'
         uses: actions/upload-artifact@v4
