@@ -37,7 +37,7 @@ public sealed class PinnedTable : UserControl
         var g = new Grid();
         g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        var line = new Border { BorderBrush = (Brush)res["CardStrokeColorDefaultBrush"], BorderThickness = new Thickness(0, 0, 0, 1), Child = header };
+        var line = new Border { Style = (Style)res["LineBelow"], Child = header };
         g.Children.Add(line);
         Grid.SetRow(list, 1);
         Grid.SetRow(empty, 1);
@@ -45,8 +45,7 @@ public sealed class PinnedTable : UserControl
         g.Children.Add(empty);
         Content = new Border
         {
-            Child = g, Background = (Brush)res["CardBackgroundFillColorDefaultBrush"], BorderBrush = (Brush)res["CardStrokeColorDefaultBrush"],
-            BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8),
+            Child = g, Style = (Style)res["Card"], CornerRadius = new CornerRadius(8),
         };
         list.ItemClick += (_, e) => { if (e.ClickedItem is ListViewItem { Tag: string d }) RowClicked?.Invoke(d); else if (e.ClickedItem is FrameworkElement { Tag: string d2 }) RowClicked?.Invoke(d2); };
         list.DragItemsCompleted += (_, _) =>
@@ -116,7 +115,7 @@ public sealed class PinnedTable : UserControl
             if (titles[i].Length == 0) continue;
             var h = new TextBlock
             {
-                Text = titles[i], Style = (Style)res["CaptionTextBlockStyle"], Foreground = (Brush)res["TextFillColorSecondaryBrush"],
+                Text = titles[i], Style = (Style)res["SecondaryCaption"],
                 Margin = new Thickness(0, 0, 8, 0),
             };
             // Titles wrap, never end in "…".
@@ -129,8 +128,7 @@ public sealed class PinnedTable : UserControl
         list.Items.Clear();
         empty.Text = t.NoPins;
         empty.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        empty.Style = (Style)res["BodyTextBlockStyle"];
-        empty.Foreground = (Brush)res["TextFillColorSecondaryBrush"];
+        empty.Style = (Style)res["SecondaryBody"];
         foreach (var r in rows) list.Items.Add(Row(r, f));
     }
 
@@ -138,15 +136,17 @@ public sealed class PinnedTable : UserControl
     {
         var res = Application.Current.Resources;
         var isSel = r.Date == selected;
-        var g = new Grid { Tag = r.Date, MinHeight = 38, Background = isSel ? (Brush)res["SubtleFillColorSecondaryBrush"] : new SolidColorBrush(Microsoft.UI.Colors.Transparent), CornerRadius = new CornerRadius(4) };
+        var g = new Grid { Tag = r.Date, MinHeight = 38, CornerRadius = new CornerRadius(4) };
+        if (isSel) g.Style = (Style)res["SelectedRow"];
+        else g.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
         foreach (var c in Columns()) g.ColumnDefinitions.Add(c);
         var firstDate = cal == CalendarKind.Persian ? r.Persian : r.Gregorian;
         var secondDate = cal == CalendarKind.Persian ? r.Gregorian : r.Persian;
 
         // selection bar + grip
         var start = new Grid();
-        if (isSel) start.Children.Add(new Rectangle { Width = 3, Height = 16, RadiusX = 1.5, RadiusY = 1.5, Fill = (Brush)res["AccentFillColorDefaultBrush"], HorizontalAlignment = HorizontalAlignment.Left });
-        start.Children.Add(new FontIcon { Glyph = "\uE76F", FontSize = 14, Foreground = (Brush)res["TextFillColorSecondaryBrush"], HorizontalAlignment = HorizontalAlignment.Center });
+        if (isSel) start.Children.Add(new Rectangle { Width = 3, Height = 16, RadiusX = 1.5, RadiusY = 1.5, Style = (Style)res["AccentShape"], HorizontalAlignment = HorizontalAlignment.Left });
+        start.Children.Add(new FontIcon { Glyph = "\uE76F", FontSize = 14, Style = (Style)res["SecondaryIcon"], HorizontalAlignment = HorizontalAlignment.Center });
         g.Children.Add(start);
 
         TextBlock Cell(string s, int col, bool strong = false, bool secondary = false)
@@ -157,7 +157,7 @@ public sealed class PinnedTable : UserControl
                 TextWrapping = TextWrapping.WrapWholeWords,
                 FontWeight = strong ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal,
             };
-            if (secondary) tb.Foreground = (Brush)res["TextFillColorSecondaryBrush"];
+            if (secondary) tb.Style = (Style)res["SecondaryText"];
             Grid.SetColumn(tb, col);
             g.Children.Add(tb);
             return tb;
@@ -192,7 +192,7 @@ public sealed class PinnedTable : UserControl
         {
             var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 4, 8, 4) };
             stack.Children.Add(new TextBlock { Text = firstDate, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.WrapWholeWords });
-            stack.Children.Add(new TextBlock { Text = secondDate + f.Sep + r.Weekday, TextWrapping = TextWrapping.WrapWholeWords, Style = (Style)res["CaptionTextBlockStyle"], Foreground = (Brush)res["TextFillColorSecondaryBrush"] });
+            stack.Children.Add(new TextBlock { Text = secondDate + f.Sep + r.Weekday, TextWrapping = TextWrapping.WrapWholeWords, Style = (Style)res["SecondaryCaption"] });
             if (dot is not null)
             {
                 var ev = new Grid { ColumnSpacing = 6 };

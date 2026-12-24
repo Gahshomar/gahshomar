@@ -150,6 +150,7 @@ public class ScreenTests
             app.Find("Month12");
             Shot(app, "2-month");
             app.Click("Month10");
+            app.Click("TodayButton");
             app.Click("Export");
             app.Find("ExportDialog");
             Shot(app, "3-export");

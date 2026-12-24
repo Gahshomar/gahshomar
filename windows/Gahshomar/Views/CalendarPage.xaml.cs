@@ -383,7 +383,7 @@ public sealed partial class CalendarPage : UserControl
         var t = M.T;
         if (rows.Count == 0)
         {
-            ComingList.Children.Add(new TextBlock { Text = t.NoUpcoming, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] });
+            ComingList.Children.Add(new TextBlock { Text = t.NoUpcoming, Style = (Style)Application.Current.Resources["SecondaryText"] });
             return;
         }
         var i = 0;
@@ -424,13 +424,12 @@ public sealed partial class CalendarPage : UserControl
         text.Children.Add(new TextBlock
         {
             Text = r.Subtitle, TextWrapping = TextWrapping.WrapWholeWords,
-            Style = (Style)res["CaptionTextBlockStyle"], Foreground = (Brush)res["TextFillColorSecondaryBrush"],
+            Style = (Style)res["SecondaryCaption"],
         });
         var count = new TextBlock
         {
             Text = r.Countdown, VerticalAlignment = VerticalAlignment.Center,
-            Style = (Style)res["CaptionTextBlockStyle"],
-            Foreground = (Brush)res[r.Soon ? "AccentTextFillColorPrimaryBrush" : "TextFillColorSecondaryBrush"],
+            Style = (Style)res[r.Soon ? "AccentCaption" : "SecondaryCaption"],
         };
         Grid.SetColumn(text, 1);
         Grid.SetColumn(count, 2);
@@ -441,19 +440,14 @@ public sealed partial class CalendarPage : UserControl
             var b = new Button
             {
                 Content = g, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                Padding = new Thickness(0), Background = (Brush)res["CardBackgroundFillColorDefaultBrush"],
-                BorderBrush = (Brush)res["CardStrokeColorDefaultBrush"], CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(0), Style = (Style)res["CardButton"], CornerRadius = new CornerRadius(6),
             };
             b.Click += (_, _) => EditEvent(id);
             row = b;
         }
         else
         {
-            row = new Border
-            {
-                Child = g, Background = (Brush)res["CardBackgroundFillColorDefaultBrush"],
-                BorderBrush = (Brush)res["CardStrokeColorDefaultBrush"], BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6),
-            };
+            row = new Border { Child = g, Style = (Style)res["Card"], CornerRadius = new CornerRadius(6) };
         }
         AutomationProperties.SetAutomationId(row, $"Coming{index}");
         AutomationProperties.SetName(row, $"{r.Title}, {r.Subtitle}, {r.Countdown}");

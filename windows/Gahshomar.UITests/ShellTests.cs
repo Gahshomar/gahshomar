@@ -253,11 +253,46 @@ public class ShellTests
         {
             Buttons(app, dark: false, $"window-buttons-{lang}-light");
             using (new WindowsMode(dark: true)) Buttons(app, dark: true, $"window-buttons-{lang}-turned-dark");
+            Buttons(app, dark: false, $"window-buttons-{lang}-turned-light");
         }
+        // Turned dark or light, the whole window looks as if it had started that way.
+        SamePicture($"window-buttons-{lang}-dark", $"window-buttons-{lang}-turned-dark");
+        SamePicture($"window-buttons-{lang}-light", $"window-buttons-{lang}-turned-light");
         // The app dark on a light Windows, as the other tests picture it.
         using (new WindowsMode(dark: false))
         using (var app = new App(lang, "dark"))
             Buttons(app, dark: true, $"window-buttons-{lang}-only-app-dark");
+    }
+
+    /// <summary>The flyout of the notification area lives as long as the app: it follows Windows too.</summary>
+    [Theory, InlineData("fa"), InlineData("en")]
+    public void TrayFollowsWindows(string lang)
+    {
+        void Flyout(App app, string name) => App.ShotOf(app.Window, name);
+        using (new WindowsMode(dark: true))
+        using (var app = new App(lang, theme: "", extra: "--tray"))
+            Flyout(app, $"tray-follows-{lang}-dark");
+        using (new WindowsMode(dark: false))
+        using (var app = new App(lang, theme: "", extra: "--tray"))
+        {
+            Flyout(app, $"tray-follows-{lang}-light");
+            using (new WindowsMode(dark: true)) Flyout(app, $"tray-follows-{lang}-turned-dark");
+        }
+        SamePicture($"tray-follows-{lang}-dark", $"tray-follows-{lang}-turned-dark");
+    }
+
+    /// <summary>Two pictures of the same size in which hardly a point differs by more than a shade.</summary>
+    static void SamePicture(string expected, string actual)
+    {
+        using var a = new Bitmap(Path.Combine(App.Shots, expected + ".png"));
+        using var b = new Bitmap(Path.Combine(App.Shots, actual + ".png"));
+        Assert.Equal(a.Size, b.Size);
+        var different = 0;
+        for (var y = 0; y < a.Height; y++)
+            for (var x = 0; x < a.Width; x++)
+                if (Math.Abs(a.GetPixel(x, y).GetBrightness() - b.GetPixel(x, y).GetBrightness()) > 0.12) different++;
+        var part = 100.0 * different / (a.Width * a.Height);
+        Assert.True(part < 0.3, $"{actual} differs from {expected} in {part:0.0} % of its points");
     }
 
     static void Buttons(App app, bool dark, string name)

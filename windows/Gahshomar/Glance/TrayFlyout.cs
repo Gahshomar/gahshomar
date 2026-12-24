@@ -75,8 +75,7 @@ public sealed class TrayFlyout : Window
         root.RowDefinitions[5].Height = new GridLength(1, GridUnitType.Star);
 
         var head = new StackPanel();
-        weekday.Style = (Style)res["CaptionTextBlockStyle"];
-        weekday.Foreground = (Brush)res["TextFillColorSecondaryBrush"];
+        weekday.Style = (Style)res["SecondaryCaption"];
         date.Style = (Style)res["SubtitleTextBlockStyle"];
         AutomationProperties.SetAutomationId(date, "TrayDate");
         head.Children.Add(weekday);
@@ -236,9 +235,9 @@ public sealed class TrayFlyout : Window
                 row.Children.Add(new Microsoft.UI.Xaml.Shapes.Rectangle { Fill = (Brush)res[u.Kind == ItemKind.Event ? "EventBrush" : "OccasionBrush"], RadiusX = 1.5, RadiusY = 1.5 });
                 var txt = new StackPanel();
                 txt.Children.Add(new TextBlock { Text = u.Title, TextTrimming = TextTrimming.CharacterEllipsis });
-                txt.Children.Add(new TextBlock { Text = u.When, Style = (Style)res["CaptionTextBlockStyle"], Foreground = (Brush)res["TextFillColorSecondaryBrush"] });
+                txt.Children.Add(new TextBlock { Text = u.When, Style = (Style)res["SecondaryCaption"] });
                 Grid.SetColumn(txt, 1); row.Children.Add(txt);
-                var cd = new TextBlock { Text = u.Countdown, Style = (Style)res["CaptionTextBlockStyle"], VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)res[u.Days <= 1 ? "AccentTextFillColorPrimaryBrush" : "TextFillColorSecondaryBrush"] };
+                var cd = new TextBlock { Text = u.Countdown, Style = (Style)res[u.Days <= 1 ? "AccentCaption" : "SecondaryCaption"], VerticalAlignment = VerticalAlignment.Center };
                 Grid.SetColumn(cd, 2); row.Children.Add(cd);
                 coming.Children.Add(row);
             }
