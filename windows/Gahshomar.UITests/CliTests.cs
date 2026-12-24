@@ -147,11 +147,15 @@ public class CliTests
         File.WriteAllText(file, saved.ToJsonString());
     }
 
+    /// <summary>A half-space, lam with alef, brackets.</summary>
+    const string Hard = "سالگرد خانه‌مان (سلام)";
+
     /// <summary>Films the command in a terminal for the visual review (GAHSHOMAR_CLI_FILMS), after the
     /// app saved its example events in each language. Raw: the captions are added on Linux.</summary>
     /// <param name="title">Another title for the first event: letters that terminals get wrong.</param>
-    [Theory, InlineData("en"), InlineData("fa"), InlineData("fa", "تولد خاله‌لاله (خانه‌دار)")]
-    public void Film(string lang, string? title = null)
+    /// <param name="console">In the old console window, not in Windows Terminal.</param>
+    [Theory, InlineData("en"), InlineData("fa"), InlineData("fa", Hard), InlineData("fa", Hard, true)]
+    public void Film(string lang, string? title = null, bool console = false)
     {
         var dir = Environment.GetEnvironmentVariable("GAHSHOMAR_CLI_FILMS");
         if (dir is null) return;
@@ -159,7 +163,7 @@ public class CliTests
         using (new App(lang, ownData: true, demo: true)) { }
         App.KillAll();
         if (title is not null) Retitle(title);
-        var name = title is null ? "cli-windows" : "cli-windows-titles";
+        var name = title is null ? "cli-windows" : console ? "cli-windows-titles-console" : "cli-windows-titles";
         var script = Script();
         var psi = new ProcessStartInfo("python", $"\"{script}\" \"{Alias}\" {lang} \"{Path.Combine(dir, $"{name}-{lang}.mp4")}\"")
         {
@@ -168,6 +172,7 @@ public class CliTests
             RedirectStandardError = true,
         };
         if (title is not null) psi.Environment["GAHSHOMAR_DEMO_ONLY"] = "today,upcoming";
+        if (console) psi.Environment["GAHSHOMAR_DEMO_CONSOLE"] = "1";
         using var p = Process.Start(psi)!;
         var output = p.StandardOutput.ReadToEndAsync();
         var errors = p.StandardError.ReadToEndAsync();

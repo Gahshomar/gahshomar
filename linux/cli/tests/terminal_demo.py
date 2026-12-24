@@ -57,7 +57,8 @@ def main():
         grab = ['-f', 'gdigrab', '-framerate', '10', '-draw_mouse', '0', '-i', 'desktop']
         # Windows Terminal where there is one (as on Windows 11), else the console host;
         # maximized, so the film shows the terminal and nothing behind it.
-        wt = shutil.which('wt')
+        # GAHSHOMAR_DEMO_CONSOLE=1 films the old console window all the same.
+        wt = None if os.environ.get('GAHSHOMAR_DEMO_CONSOLE') else shutil.which('wt')
         # A readable size, only on CI: on someone's own PC their terminal settings stay as they are.
         if wt and os.environ.get('GITHUB_ACTIONS'):
             local = os.environ['LOCALAPPDATA']
