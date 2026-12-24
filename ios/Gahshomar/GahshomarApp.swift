@@ -59,6 +59,7 @@ struct GahshomarApp: App {
             // The widgets show the events and settings too.
             if p == .background {
                 QuickAction.update(model)
+                Spotlight.index(model) { SearchPicture.png($0, model.fmt) }
                 PhoneWatchSync.shared.send(DefaultsStore(Shared.defaults))
                 MidnightRefresh.reload()
                 MidnightRefresh.schedule()

@@ -416,6 +416,15 @@ rules:
     applies: [ios]
     review: Does the menu of the held app icon show New Yearly Event and Today only, beside iOS's own entries?
 
+  - id: search-finds-events
+    since: 2026-12-24
+    rule: >-
+      The iPhone's search finds the yearly events and, while they are switched on, the occasions, by
+      name, with their next Persian date and that date as the picture; choosing one opens its day.
+      Changed and deleted events leave the search. The Shortcuts actions have Persian names too.
+    applies: [ios]
+    review: Do the search pictures show the event's name and Persian date, and does choosing it open that day?
+
   - id: iphone-widget-sizes
     since: 2026-12-24
     rule: >-

@@ -63,7 +63,27 @@ final class WatchUITests: XCTestCase {
         XCTAssertGreaterThan(result.height, 10)
     }
 
-    func testWatch() {
+    /// The watch's part of ios/scripts/watch-sync-test.sh: opened after a change on the iPhone (SYNC),
+    /// the app shows it.
+    func testSync() throws {
+        let change = ProcessInfo.processInfo.environment["SYNC"] ?? ""
+        try XCTSkipIf(change.isEmpty, "runs with an iPhone simulator")
+        app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-GahshomarToday", "2026-12-18"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["27 Azar 1405"].waitForExistence(timeout: 15))
+        let old = app.staticTexts["Violin exam"], new = app.staticTexts["Violin exam moved"]
+        switch change {
+        case "add": XCTAssertTrue(old.waitForExistence(timeout: 20), "the new event did not arrive")
+        case "change": XCTAssertTrue(new.waitForExistence(timeout: 20), "the changed event did not arrive")
+        default:
+            XCTAssertTrue(new.waitForNonExistence(timeout: 20), "the deleted event is still there")
+        }
+        snap("sync-\(change)")
+    }
+
+    func testWatch() throws {
+        try XCTSkipIf(ProcessInfo.processInfo.environment["SYNC"] != nil, "testSync runs then")
         for lang in ["fa", "en"] {
             endClip()
             fa = lang == "fa"

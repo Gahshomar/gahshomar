@@ -1,0 +1,8 @@
+/* What to say or search for to run a Shortcuts action (GahshomarShortcuts in Intents.swift). */
+"What’s the Persian date in ${applicationName}" = "تاریخ شمسی در ${applicationName}";
+"Today’s Persian date in ${applicationName}" = "تاریخ شمسی امروز در ${applicationName}";
+"What’s the date in ${applicationName}" = "امروز چندم است در ${applicationName}";
+"Convert a date to Persian with ${applicationName}" = "تبدیل تاریخ به شمسی با ${applicationName}";
+"Convert a Persian date with ${applicationName}" = "تبدیل تاریخ شمسی با ${applicationName}";
+"How many days until ${event} in ${applicationName}" = "چند روز تا ${event} در ${applicationName}";
+"When is ${event} in ${applicationName}" = "${event} کی است در ${applicationName}";

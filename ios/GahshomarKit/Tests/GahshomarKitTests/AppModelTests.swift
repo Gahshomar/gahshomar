@@ -325,6 +325,54 @@ struct AppModelTests {
         #expect(reopened.cal == .gregorian)
     }
 
+    /// What the device's search finds: each event and occasion once, on its next date.
+    @Test func searchItems() throws {
+        for (lang, day, kinds) in [("en", "Monday 30 Azar 1405", ("Yearly event", "Occasion")),
+                                   ("fa", "دوشنبه ۳۰ آذر ۱۴۰۵", ("رویداد سالانه", "مناسبت"))] {
+            let m = model(langs: [lang])
+            m.select("2026-12-21")
+            var e = m.draftEvent()
+            e.title = "Violin exam"
+            #expect(m.saveEvent(e, original: nil) == nil)
+            var found = Spotlight.items(m)
+            #expect(Set(found.map(\.id)).count == found.count)
+            let mine = try #require(found.first { $0.title == "Violin exam" })
+            #expect(mine.detail == day + m.fmt.sep + kinds.0)
+            #expect(mine.date == "2026-12-21" && Spotlight.date(ofItem: mine.id) == "2026-12-21")
+            #expect(found.contains { $0.detail == day + m.fmt.sep + kinds.1 }) // Yalda night
+            #expect(found.allSatisfy { $0.date >= m.today && !$0.title.isEmpty })
+
+            m.setOccasions(false)
+            #expect(Spotlight.items(m).allSatisfy { $0.id.hasPrefix("e:") })
+            m.deleteEvent(e.id)
+            found = Spotlight.items(m)
+            #expect(!found.contains { $0.title == "Violin exam" })
+        }
+    }
+
+    /// Every name and phrase of the Shortcuts actions is in Persian too.
+    @Test func shortcutsInPersian() throws {
+        let ios = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../..").standardized
+        func read(_ path: String) throws -> String { try String(contentsOf: ios.appendingPathComponent("Gahshomar/" + path), encoding: .utf8) }
+        func all(_ pattern: String, _ text: String) throws -> [String] {
+            let r = try NSRegularExpression(pattern: pattern)
+            return r.matches(in: text, range: NSRange(text.startIndex..., in: text)).map { String(text[Range($0.range(at: 1), in: text)!]) }
+        }
+        /// The placeholder in a phrase, as in a strings file: "\(\.$day)" is "${day}".
+        func key(_ s: String) -> String {
+            s.replacingOccurrences(of: #"\\\(\\?\.\$?(\w+)\)"#, with: "\\${$1}", options: .regularExpression)
+        }
+        let code = try read("Intents.swift")
+        let string = #""((?:[^"\\]|\\.)*)""#
+        let names = try all(#"(?:LocalizedStringResource = |IntentDescription\(|Parameter\(title: |Summary\(|TypeDisplayRepresentation = |shortTitle: |\.\w+: )"# + string, code)
+        let phrases = try all(string, code).filter { $0.contains(".applicationName") }
+        #expect(names.count > 25 && phrases.count == 7)
+        let nameKeys = Set(try all(#"(?m)^"# + string + " = ", read("fa.lproj/Localizable.strings")))
+        let phraseKeys = Set(try all(#"(?m)^"# + string + " = ", read("fa.lproj/AppShortcuts.strings")))
+        for n in names { #expect(nameKeys.contains(key(n)), "no Persian for \(key(n))") }
+        for p in phrases { #expect(phraseKeys.contains(key(p)), "no Persian for \(key(p))") }
+    }
+
     @Test func midnight() {
         var now = "2026-12-18"
         let m = AppModel(store: MemoryStore(), languages: ["en"], clock: { now })
