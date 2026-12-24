@@ -92,7 +92,7 @@ fn ymd(d: Day) -> String {
 }
 
 /// The TRIGGER of a reminder `alarm` days before (0: on the day), at 9:00.
-fn trigger(alarm: i8) -> String {
+fn trigger(alarm: u8) -> String {
     if alarm == 0 {
         "PT9H".into()
     } else {
@@ -100,26 +100,34 @@ fn trigger(alarm: i8) -> String {
     }
 }
 
-/// Writes the events' returns from `opts.from` for `opts.years` years.
-pub fn export_ics(events: &[YearlyEvent], opts: &IcsOptions) -> IcsExport {
-    let until = export_until(opts.from, opts.years);
-    let app = match opts.lang {
+/// One date an export writes: a yearly event's return in one year, as an all-day event.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CalendarDate {
+    /// The yearly event it comes from.
+    pub event_id: String,
+    pub date: Day,
+    pub title: String,
+    /// The Persian date, the event's note and the app's name.
+    pub description: String,
+    /// Days before to remind, at 9:00 (0: on the day); `None` without a reminder.
+    pub alarm: Option<u8>,
+}
+
+fn app_name(lang: Lang) -> &'static str {
+    match lang {
         Lang::Fa => "گاه‌شمار",
         Lang::En => "Gahshomar",
-    };
-    let mut lines: Vec<String> = vec![
-        "BEGIN:VCALENDAR".into(),
-        "VERSION:2.0".into(),
-        "PRODID:-//Gahshomar//Gahshomar//EN".into(),
-        "CALSCALE:GREGORIAN".into(),
-        "METHOD:PUBLISH".into(),
-        format!("X-WR-CALNAME:{}", escape_text(app)),
-    ];
-    let mut dates = 0;
+    }
+}
+
+/// The events' returns from `opts.from` for `opts.years` years, event by event: what the .ics file
+/// holds, for apps that write into the phone's calendar themselves.
+pub fn calendar_dates(events: &[YearlyEvent], opts: &IcsOptions) -> Vec<CalendarDate> {
+    let until = export_until(opts.from, opts.years);
+    let mut out = Vec::new();
     for e in events {
         let every = every_text(e, opts.lang, opts.month_names);
         for o in e.occurrences(opts.from, until) {
-            dates += 1;
             let ord = o.ordinal.map(|n| years_text(n, opts.lang)).unwrap_or_default();
             let title = if ord.is_empty() {
                 e.display_title(opts.lang).to_string()
@@ -129,43 +137,66 @@ pub fn export_ics(events: &[YearlyEvent], opts: &IcsOptions) -> IcsExport {
             let on = format_date(o.date, e.calendar, DateStyle::Long, opts.lang, opts.month_names);
             // a middle dot reads like the Persian zero (۰), so Persian uses its comma
             let sep = if opts.lang == Lang::Fa { "، " } else { " · " };
-            let mut desc = format!("{every}{sep}{on}");
+            let mut description = format!("{every}{sep}{on}");
             if e.calendar == CalendarKind::Gregorian {
                 let p = format_date(o.date, CalendarKind::Persian, DateStyle::Long, opts.lang, opts.month_names);
-                desc = format!("{desc} ({p})");
+                description = format!("{description} ({p})");
             }
             if !e.note.is_empty() {
-                desc.push('\n');
-                desc.push_str(&e.note);
+                description.push('\n');
+                description.push_str(&e.note);
             }
-            desc.push('\n');
-            desc.push_str(app);
-            lines.extend([
-                "BEGIN:VEVENT".into(),
-                format!("UID:{}-{}@gahshomar.org", escape_text(&e.id.replace(char::is_control, "")), ymd(o.date)),
-                format!("DTSTAMP:{}", opts.stamp),
-                format!("DTSTART;VALUE=DATE:{}", ymd(o.date)),
-                format!("DTEND;VALUE=DATE:{}", ymd(o.date.add_days(1))),
-                format!("SUMMARY:{}", escape_text(&title)),
-                format!("DESCRIPTION:{}", escape_text(&desc)),
-                "TRANSP:TRANSPARENT".into(),
-            ]);
-            if opts.include_reminders && e.alarm >= 0 {
-                lines.extend([
-                    "BEGIN:VALARM".into(),
-                    "ACTION:DISPLAY".into(),
-                    format!("DESCRIPTION:{}", escape_text(&title)),
-                    format!("TRIGGER:{}", trigger(e.alarm)),
-                    "END:VALARM".into(),
-                ]);
-            }
-            lines.push("END:VEVENT".into());
+            description.push('\n');
+            description.push_str(app_name(opts.lang));
+            let alarm = if opts.include_reminders { u8::try_from(e.alarm).ok() } else { None };
+            out.push(CalendarDate { event_id: e.id.clone(), date: o.date, title, description, alarm });
         }
+    }
+    out
+}
+
+/// Writes the events' returns from `opts.from` for `opts.years` years.
+pub fn export_ics(events: &[YearlyEvent], opts: &IcsOptions) -> IcsExport {
+    let mut lines: Vec<String> = vec![
+        "BEGIN:VCALENDAR".into(),
+        "VERSION:2.0".into(),
+        "PRODID:-//Gahshomar//Gahshomar//EN".into(),
+        "CALSCALE:GREGORIAN".into(),
+        "METHOD:PUBLISH".into(),
+        format!("X-WR-CALNAME:{}", escape_text(app_name(opts.lang))),
+    ];
+    let dates = calendar_dates(events, opts);
+    for d in &dates {
+        lines.extend([
+            "BEGIN:VEVENT".into(),
+            format!("UID:{}-{}@gahshomar.org", escape_text(&d.event_id.replace(char::is_control, "")), ymd(d.date)),
+            format!("DTSTAMP:{}", opts.stamp),
+            format!("DTSTART;VALUE=DATE:{}", ymd(d.date)),
+            format!("DTEND;VALUE=DATE:{}", ymd(d.date.add_days(1))),
+            format!("SUMMARY:{}", escape_text(&d.title)),
+            format!("DESCRIPTION:{}", escape_text(&d.description)),
+            "TRANSP:TRANSPARENT".into(),
+        ]);
+        if let Some(alarm) = d.alarm {
+            lines.extend([
+                "BEGIN:VALARM".into(),
+                "ACTION:DISPLAY".into(),
+                format!("DESCRIPTION:{}", escape_text(&d.title)),
+                format!("TRIGGER:{}", trigger(alarm)),
+                "END:VALARM".into(),
+            ]);
+        }
+        lines.push("END:VEVENT".into());
     }
     lines.push("END:VCALENDAR".into());
     let mut text = lines.iter().map(|l| fold_line(l)).collect::<Vec<_>>().join("\r\n");
     text.push_str("\r\n");
-    IcsExport { text, events: events.len() as u32, dates, until }
+    IcsExport {
+        text,
+        events: events.len() as u32,
+        dates: dates.len() as u32,
+        until: export_until(opts.from, opts.years),
+    }
 }
 
 #[cfg(test)]
@@ -197,6 +228,17 @@ mod tests {
             month_names: MonthNames::Iranian,
             stamp: "20261218T120000Z".into(),
         }
+    }
+
+    #[test]
+    fn dates_match_the_file() {
+        let d = calendar_dates(&sara(), &opts(Lang::En));
+        let x = export_ics(&sara(), &opts(Lang::En));
+        assert_eq!(d.len() as u32, x.dates);
+        assert_eq!((d[0].event_id.as_str(), d[0].date.to_iso().as_str(), d[0].alarm), ("s1", "2026-12-19", Some(1)));
+        assert_eq!(d[0].title, "Sara's birthday (34 years)");
+        let quiet = IcsOptions { include_reminders: false, ..opts(Lang::En) };
+        assert!(calendar_dates(&sara(), &quiet).iter().all(|d| d.alarm.is_none()));
     }
 
     #[test]

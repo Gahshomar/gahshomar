@@ -73,13 +73,13 @@ final class WatchUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.staticTexts["27 Azar 1405"].waitForExistence(timeout: 15))
         let old = app.staticTexts["Violin exam"], new = app.staticTexts["Violin exam moved"]
+        defer { snap("sync-\(change)") }
         switch change {
         case "add": XCTAssertTrue(old.waitForExistence(timeout: 20), "the new event did not arrive")
         case "change": XCTAssertTrue(new.waitForExistence(timeout: 20), "the changed event did not arrive")
         default:
             XCTAssertTrue(new.waitForNonExistence(timeout: 20), "the deleted event is still there")
         }
-        snap("sync-\(change)")
     }
 
     func testWatch() throws {
