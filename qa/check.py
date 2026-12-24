@@ -199,6 +199,7 @@ COMING_ALLOW = [
     ('wear/Glances.kt', 'val next'),
     ('GahshomarKit/Spotlight.swift', 'book.upcoming'),
     ('linux/common/src/search.rs', 'book.upcoming'),
+    ('GahshomarKit/Palette.cs', 'Everything('),
 ]
 
 

@@ -13,14 +13,17 @@ namespace Gahshomar.Glance;
 public static class DateIcon
 {
     /// <param name="light">True for a light taskbar (dark strokes).</param>
-    public static Bitmap Draw(DayGlyph g, int size, bool light, bool withMonth)
+    public static Bitmap Draw(DayGlyph g, int size, bool light, bool withMonth) =>
+        Draw(g, size, light ? Color.FromArgb(255, 26, 26, 26) : Color.White, withMonth, light ? Color.White : Color.FromArgb(255, 26, 26, 26));
+
+    /// <param name="onStrip">The month's name, on the strip of the colour <paramref name="fg"/>.</param>
+    public static Bitmap Draw(DayGlyph g, int size, Color fg, bool withMonth, Color onStrip = default)
     {
         var bmp = new Bitmap(size, size, PixelFormat.Format32bppArgb);
         using var gr = Graphics.FromImage(bmp);
         gr.SmoothingMode = SmoothingMode.AntiAlias;
         gr.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
         gr.Clear(Color.Transparent);
-        var fg = light ? Color.FromArgb(255, 26, 26, 26) : Color.White;
         var stroke = Math.Max(1f, size / 16f);
         var inset = stroke / 2 + size * 0.04f;
         var rect = new RectangleF(inset, inset + size * 0.02f, size - 2 * inset, size - 2 * inset - size * 0.02f);
@@ -47,7 +50,7 @@ public static class DateIcon
         if (month)
         {
             using var mf = Fit(gr, g.Month, rect.Width * 0.9f, strip * 0.78f, FontStyle.Bold);
-            using var mb = new SolidBrush(light ? Color.White : Color.FromArgb(255, 26, 26, 26));
+            using var mb = new SolidBrush(onStrip);
             gr.DrawString(g.Month, mf, mb, new RectangleF(rect.X, rect.Y, rect.Width, strip), sf);
         }
         var body = new RectangleF(rect.X, rect.Y + strip, rect.Width, rect.Height - strip);

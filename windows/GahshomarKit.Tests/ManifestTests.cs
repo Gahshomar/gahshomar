@@ -22,4 +22,18 @@ public class ManifestTests
         Assert.Contains(app.Descendants(), e => (string?)e.Attribute(desktop4 + "Subsystem") == "console");
         Assert.Equal("true", (string?)app.Attribute(desktop4 + "SupportsMultipleInstances"));
     }
+
+    /// <summary>A wrong class id shows nowhere: the board or the palette just stays without the app.</summary>
+    [Theory]
+    [InlineData("com.microsoft.windows.widgets", "WidgetServer.cs")]
+    [InlineData("com.microsoft.commandpalette", "PaletteServer.cs")]
+    public void OffersTheClassTheCodeRegisters(string surface, string source)
+    {
+        var app = Path.Combine(Here(), "..", "Gahshomar");
+        var manifest = XDocument.Load(Path.Combine(app, "Package.appxmanifest"));
+        var entry = Assert.Single(manifest.Descendants(), e => e.Name.LocalName == "AppExtension" && (string?)e.Attribute("Name") == surface);
+        var id = (string?)Assert.Single(entry.Descendants(), e => e.Name.LocalName == "CreateInstance").Attribute("ClassId");
+        Assert.Contains($"ClassId = \"{id}\"", File.ReadAllText(Path.Combine(app, "Glance", source)));
+        Assert.Single(manifest.Descendants(), e => e.Name.LocalName == "Class" && (string?)e.Attribute("Id") == id);
+    }
 }
