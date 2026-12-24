@@ -29,6 +29,9 @@ STEPS = [
     ('convert 1405-01-01', 'A Persian date in the Gregorian calendar', 'تبدیل تاریخ شمسی به میلادی'),
     ('panel --style numeric', 'The date for a menu bar or status line', 'تاریخ برای نوار منو یا خط وضعیت'),
 ]
+# GAHSHOMAR_DEMO_ONLY=today,upcoming films only those.
+if os.environ.get('GAHSHOMAR_DEMO_ONLY'):
+    STEPS = [s for s in STEPS if s[0].split()[0] in os.environ['GAHSHOMAR_DEMO_ONLY'].split(',')]
 PAUSE = 4.0
 
 

@@ -8,7 +8,8 @@
 //! that order too, with the terminal's own font. Ready-made joined forms (U+FE70 to U+FEFF) are
 //! missing in Windows Terminal's font; it takes them from a wider one, and letters collide.
 //! Lam and alef get a joining line between them (لـا): the terminal pulls their single joined
-//! shape (لا) apart over its two cells.
+//! shape (لا) apart over its two cells. The half-space (ZWNJ) becomes a space: the old console
+//! drops the letter next to it, and a program can't tell for sure which of the two it runs in.
 //!
 //! Only for output to such a terminal; output to a pipe or file stays in logical order.
 //! English lines with a Persian event title in them get the same treatment.
@@ -31,9 +32,11 @@ pub fn cells(text: &str) -> usize {
 }
 
 const TATWEEL: char = '\u{0640}';
+const ZWNJ: char = '\u{200C}';
 
-/// The text with a joining line between each lam and the alef after it.
-fn stretch_lam_alef(text: &str) -> String {
+/// The text with what these terminals draw wrong written another way: a joining line between
+/// each lam and the alef after it, a space for the half-space.
+fn plainer(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut lam = false;
     for c in text.chars() {
@@ -41,14 +44,14 @@ fn stretch_lam_alef(text: &str) -> String {
             out.push(TATWEEL);
         }
         lam = c == 'ل' || (lam && is_mark(c));
-        out.push(c);
+        out.push(if c == ZWNJ { ' ' } else { c });
     }
     out
 }
 
 /// How many cells the text takes once [`line`] has put it in display order.
 pub fn cells_shown(text: &str) -> usize {
-    cells(&stretch_lam_alef(text))
+    cells(&plainer(text))
 }
 
 /// A bracket or quotation mark as it looks in text that runs right to left.
@@ -75,7 +78,7 @@ pub fn line(text: &str) -> String {
     if !text.chars().any(|c| matches!(c, '\u{0600}'..='\u{06FF}')) {
         return text.to_string();
     }
-    let text = &stretch_lam_alef(text);
+    let text = &plainer(text);
     // Each line's direction from its first strong letter outside isolates (upcoming rows and
     // month rows, built of isolates, stay left to right).
     let info = BidiInfo::new(text, None);
@@ -121,7 +124,7 @@ mod tests {
     #[test]
     fn persian_words_last_letter_first_in_ordinary_letters() {
         assert_eq!(line("آذر"), "\u{0631}\u{0630}\u{0622}");
-        for word in ["دسامبر", "مارس", "سالگرد", "گاه\u{200C}شمار"] {
+        for word in ["دسامبر", "مارس", "سالگرد"] {
             assert_eq!(line(word), reversed(word));
             // No ready-made joined forms: Windows Terminal's font lacks them.
             assert!(!line(word).chars().any(|c| c >= '\u{FB50}'));
@@ -166,6 +169,12 @@ mod tests {
         assert_eq!(cells(&line("سلام")), cells_shown("سلام"));
         // Alef before lam is no pair.
         assert_eq!(line("سالگرد"), reversed("سالگرد"));
+    }
+
+    #[test]
+    fn half_space_becomes_a_space() {
+        assert_eq!(line("گاه\u{200C}شمار"), reversed("گاه شمار"));
+        assert_eq!((cells("گاه\u{200C}شمار"), cells_shown("گاه\u{200C}شمار")), (7, 8));
     }
 
     #[test]

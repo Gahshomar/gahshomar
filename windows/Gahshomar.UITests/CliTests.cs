@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Diagnostics;
 using System.Text;
 using FlaUI.Core.Tools;
@@ -132,23 +133,41 @@ public class CliTests
         throw new FileNotFoundException("terminal_demo.py not found above " + AppContext.BaseDirectory);
     }
 
+    /// <summary>Gives the first event the app saved (LocalState, the app closed) another title.</summary>
+    static void Retitle(string title)
+    {
+        var family = Environment.GetEnvironmentVariable("GAHSHOMAR_AUMID")!.Split('!')[0];
+        var file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Packages", family, "LocalState", "gahshomar.json");
+        var saved = JsonNode.Parse(File.ReadAllText(file))!;
+        var events = JsonNode.Parse(saved["events.v2"]!.GetValue<string>())!;
+        var list = events as JsonArray ?? events["events"]!.AsArray();
+        list[0]!["title"] = title;
+        saved["events.v2"] = events.ToJsonString();
+        File.WriteAllText(file, saved.ToJsonString());
+    }
+
     /// <summary>Films the command in a terminal for the visual review (GAHSHOMAR_CLI_FILMS), after the
     /// app saved its example events in each language. Raw: the captions are added on Linux.</summary>
-    [Theory, InlineData("en"), InlineData("fa")]
-    public void Film(string lang)
+    /// <param name="title">Another title for the first event: letters that terminals get wrong.</param>
+    [Theory, InlineData("en"), InlineData("fa"), InlineData("fa", "تولد خاله‌لاله (خانه‌دار)")]
+    public void Film(string lang, string? title = null)
     {
         var dir = Environment.GetEnvironmentVariable("GAHSHOMAR_CLI_FILMS");
         if (dir is null) return;
         App.KillAll();
         using (new App(lang, ownData: true, demo: true)) { }
         App.KillAll();
+        if (title is not null) Retitle(title);
+        var name = title is null ? "cli-windows" : "cli-windows-titles";
         var script = Script();
-        var psi = new ProcessStartInfo("python", $"\"{script}\" \"{Alias}\" {lang} \"{Path.Combine(dir, $"cli-windows-{lang}.mp4")}\"")
+        var psi = new ProcessStartInfo("python", $"\"{script}\" \"{Alias}\" {lang} \"{Path.Combine(dir, $"{name}-{lang}.mp4")}\"")
         {
             UseShellExecute = false,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
+        if (title is not null) psi.Environment["GAHSHOMAR_DEMO_ONLY"] = "today,upcoming";
         using var p = Process.Start(psi)!;
         var output = p.StandardOutput.ReadToEndAsync();
         var errors = p.StandardError.ReadToEndAsync();
