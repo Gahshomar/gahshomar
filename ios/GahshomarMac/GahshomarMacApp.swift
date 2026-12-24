@@ -129,6 +129,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @MainActor
     func applicationDidFinishLaunching(_ notification: Notification) {
+        GahshomarShortcuts.updateAppShortcutParameters() // the events' names
         refresh()
         // A new day: at midnight, after sleep, and when the time zone or clock changes.
         let nc = NotificationCenter.default, wnc = NSWorkspace.shared.notificationCenter
@@ -154,6 +155,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // The widgets and Spotlight show the events and settings too.
         WidgetCenter.shared.reloadAllTimelines()
         Spotlight.index(m)
+        GahshomarShortcuts.updateAppShortcutParameters()
     }
 
     @MainActor

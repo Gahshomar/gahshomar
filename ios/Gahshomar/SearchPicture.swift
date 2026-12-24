@@ -7,7 +7,7 @@ struct SearchPicture: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text(month).font(.system(size: 12, weight: .semibold)).foregroundStyle(.red)
+            Text(month).font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.accentColor)
                 .lineLimit(1).minimumScaleFactor(0.5)
             Text(day).font(.system(size: 30)).foregroundStyle(.black)
         }

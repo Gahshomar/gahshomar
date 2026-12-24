@@ -402,6 +402,17 @@ pub struct IcsExport {
     pub until: String,
 }
 
+/// One date an export writes, for apps that put the events into the phone's calendar themselves.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct CalendarDate {
+    pub event_id: String,
+    pub date: String,
+    pub title: String,
+    pub description: String,
+    /// Days before to remind, at 9:00 (0: on the day); none without a reminder.
+    pub alarm: Option<u8>,
+}
+
 fn ics_opts(o: &IcsOptions) -> R<core::IcsOptions> {
     Ok(core::IcsOptions {
         from: day(&o.from)?,
@@ -628,6 +639,11 @@ impl EventBook {
     fn lock(&self) -> std::sync::MutexGuard<'_, core::EventBook> {
         self.0.lock().unwrap_or_else(|p| p.into_inner())
     }
+
+    /// The events with these ids (all events when `ids` is empty).
+    fn picked(&self, ids: &[String]) -> Vec<core::YearlyEvent> {
+        self.lock().events().iter().filter(|e| ids.is_empty() || ids.contains(&e.id)).cloned().collect()
+    }
 }
 
 #[uniffi::export]
@@ -717,12 +733,24 @@ impl EventBook {
         Ok(core::MonthGrid::new(month_in(month)?, week_start.into(), day(today)?, Some((&book, &f))).into())
     }
 
+    /// The dates `export_ics` would write, event by event.
+    pub fn calendar_dates(&self, ids: Vec<String>, options: IcsOptions) -> R<Vec<CalendarDate>> {
+        let picked = self.picked(&ids);
+        Ok(core::calendar_dates(&picked, &ics_opts(&options)?)
+            .into_iter()
+            .map(|d| CalendarDate {
+                event_id: d.event_id,
+                date: d.date.to_iso(),
+                title: d.title,
+                description: d.description,
+                alarm: d.alarm,
+            })
+            .collect())
+    }
+
     /// Writes an .ics file of the events with these ids (all events when `ids` is empty).
     pub fn export_ics(&self, ids: Vec<String>, options: IcsOptions) -> R<IcsExport> {
-        let book = self.lock();
-        let picked: Vec<core::YearlyEvent> =
-            book.events().iter().filter(|e| ids.is_empty() || ids.contains(&e.id)).cloned().collect();
-        Ok(ics_out(core::export_ics(&picked, &ics_opts(&options)?)))
+        Ok(ics_out(core::export_ics(&self.picked(&ids), &ics_opts(&options)?)))
     }
 }
 
@@ -758,19 +786,18 @@ mod tests {
         let c = EventBook::from_json(&json).unwrap();
         assert_eq!(c.events(), b.events());
         assert!(matches!(EventBook::from_json("[{}]"), Err(CoreError::BadEvent)));
-        let ics = b
-            .export_ics(
-                vec![],
-                IcsOptions {
-                    from: "2026-12-18".into(),
-                    years: 5,
-                    include_reminders: true,
-                    lang: Lang::En,
-                    month_names: MonthNames::Iranian,
-                    stamp: "20261218T000000Z".into(),
-                },
-            )
-            .unwrap();
+        let opts = || IcsOptions {
+            from: "2026-12-18".into(),
+            years: 5,
+            include_reminders: true,
+            lang: Lang::En,
+            month_names: MonthNames::Iranian,
+            stamp: "20261218T000000Z".into(),
+        };
+        let ics = b.export_ics(vec![], opts()).unwrap();
+        assert_eq!(b.calendar_dates(vec![], opts()).unwrap().len() as u32, ics.dates);
         assert!(ics.text.starts_with("BEGIN:VCALENDAR"));
+        let none = b.calendar_dates(vec!["no such id".into()], opts());
+        assert!(none.unwrap().is_empty());
     }
 }

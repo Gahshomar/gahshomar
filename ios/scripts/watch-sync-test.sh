@@ -19,6 +19,12 @@ pair=$(xcrun simctl pair "$W" "$P" 2>&1) || { echo "simctl pair: $pair"; }
 xcrun simctl list pairs
 P=$(ios/scripts/simulator.sh)
 W=$(ios/scripts/simulator.sh watch)
+# The two find each other some time after both have started.
+for _ in $(seq 60); do
+  xcrun simctl list pairs | grep -q "(active, connected)" && break
+  sleep 3
+done
+xcrun simctl list pairs
 xcrun simctl install "$P" "$products/Debug-iphonesimulator/Gahshomar.app"
 xcrun simctl install "$W" "$products/Debug-watchsimulator/GahshomarWatch.app"
 # Once, so that both know each other's app; and nothing left from the other tests on the watch.
@@ -30,6 +36,8 @@ on_phone() {
   TEST_RUNNER_SYNC=$1 TEST_RUNNER_SCREENSHOT_DIR=$out xcodebuild test-without-building \
     -project ios/Gahshomar.xcodeproj -scheme Gahshomar -destination "platform=iOS Simulator,id=$P" \
     -derivedDataPath "$DATA" -only-testing:GahshomarUITests/GahshomarUITests/testWatchSync
+  # What the app says about the watch when it sends.
+  xcrun simctl spawn "$P" log show --last 5m --style compact --predicate 'subsystem == "org.gahshomar.Gahshomar" AND category == "watch"' || true
 }
 on_watch() {
   TEST_RUNNER_SYNC=$1 TEST_RUNNER_SCREENSHOT_DIR=$out xcodebuild test-without-building \

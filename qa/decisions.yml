@@ -427,12 +427,15 @@ rules:
       Do the controls in Control Center say today's date once, readable, without a border: day and
       month with weekday and year beside it, and at 2 x 2 a large day with weekday, month and year?
 
-  - id: icon-menu
+  - id: events-into-the-phones-calendar
     since: 2026-12-24
     rule: >-
-      The menu of the app icon on the Home Screen has New Yearly Event and Today, and no pinned dates.
-    applies: [ios]
-    review: Does the menu of the held app icon show New Yearly Event and Today only, beside iOS's own entries?
+      A phone app puts the yearly events straight into a calendar on the phone, chosen among all it
+      can write to, Google ones included. Doing it again updates what Gahshomar added before, without
+      doubles, and touches nothing else. The .ics file is the second choice, for a computer: phones
+      cannot be relied on to open it.
+    applies: [ios, android]
+    review: Is adding to a calendar on the phone the main button of the export, and do the steps say that the file is for a computer?
 
   - id: search-finds-events
     since: 2026-12-24

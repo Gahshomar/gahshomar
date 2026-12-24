@@ -57,6 +57,8 @@ targets:
         LSApplicationCategoryType: public.app-category.productivity
         ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: {}
+        # ExportView.swift: adds the events to a calendar. Persian text in fa.lproj/InfoPlist.strings.
+        NSCalendarsFullAccessUsageDescription: Gahshomar lists your calendars so you can choose one, adds your events to it, and updates them when you add them again.
         # MidnightRefresh.swift: the new day on the Control Center control.
         UIBackgroundModes: [fetch]
         BGTaskSchedulerPermittedIdentifiers: [org.gahshomar.Gahshomar.midnight]

@@ -57,7 +57,8 @@ struct RootView: View {
         .onAppear { runQuickAction() }
         .onContinueUserActivity(Spotlight.activityType) { a in
             guard let date = Spotlight.date(of: a) else { return }
-            sheet = nil
+            // An event being written stays open.
+            if case .editor = sheet {} else { sheet = nil }
             tab = .calendar
             model.select(date)
         }
