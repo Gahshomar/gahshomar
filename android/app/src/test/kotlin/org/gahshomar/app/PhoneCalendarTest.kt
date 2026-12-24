@@ -162,6 +162,16 @@ fake.db.execSQL("INSERT INTO events (calendar_id, title, description, dtstart, a
         assertEquals(dates.size, held().size)
     }
 
+    @Test fun datesImportedInTheOtherLanguageAreNotAddedAgain() {
+        val s = testState(Lang.EN)
+        val dates = s.dates(listOf("s1"))
+        val persian = s.dates(listOf("s1"), opts().copy(lang = Lang.FA))
+        assertTrue(dates.first().title != persian.first().title)
+        for (d in persian) fake.db.execSQL("INSERT INTO events (calendar_id, title, description, dtstart, allDay) VALUES (3, ?, ?, ?, 1)", arrayOf<Any>(d.title, d.description, java.time.LocalDate.parse(d.date).toEpochDay() * 86_400_000))
+        assertEquals(0, phone.add(3, setOf("s1"), emptySet(), TODAY, dates, persian).written)
+        assertEquals(dates.size, held().size)
+    }
+
     /** From the button to the calendar, with the pictures for the review. */
     @OptIn(ExperimentalRoborazziApi::class)
     private fun flow(lang: Lang, dark: Boolean) {

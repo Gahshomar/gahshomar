@@ -314,7 +314,8 @@ fun ExportScreen(s: AppState, fullScreen: Boolean) {
                 runCatching {
                     val gone = s.store.inCalendar - events.map { it.id }.toSet()
                     s.store.inCalendar += ids
-                    phone.add(to.id, ids.toSet(), gone, s.today, s.store.book.calendarDates(ids, opts)).also { s.store.inCalendar -= gone }
+                    val other = opts.copy(lang = if (f.lang == Lang.FA) Lang.EN else Lang.FA)
+                    phone.add(to.id, ids.toSet(), gone, s.today, s.store.book.calendarDates(ids, opts), s.store.book.calendarDates(ids, other)).also { s.store.inCalendar -= gone }
                 }
             }
             adding = false
