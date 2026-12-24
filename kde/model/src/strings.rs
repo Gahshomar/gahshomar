@@ -10,7 +10,7 @@ use serde_json::{Map, Value};
 
 /// `(key, English, Persian)`. `{}` marks where a value goes (see [`fill`]).
 const TABLE: &[(&str, &str, &str)] = &[
-    ("app", "Gahshomar", "گاه‌شمار"),
+    ("app", "Gahshomar Persian Calendar", "گاه‌شمار، تقویم شمسی"),
     ("today", "Today", "امروز"),
     ("pin", "Pin", "سنجاق"),
     ("unpin", "Unpin", "برداشتن سنجاق"),
@@ -83,7 +83,7 @@ const TABLE: &[(&str, &str, &str)] = &[
     ("xYears", "Years ahead", "چند سال آینده"),
     ("xAl", "Include reminders", "با یادآوری‌ها"),
     ("xNone", "Pick at least one event.", "دست‌کم یک رویداد برگزینید."),
-    ("xSave", "Save .ics File…", "ذخیرهٔ فایل ‎.ics…"),
+    ("xSave", "Save .ics File…", "ذخیرهٔ فایل ICS…"),
     ("xClose", "Close", "بستن"),
     ("xFail", "Could not save the file.", "فایل ذخیره نشد."),
     ("xStep1", "<b>Google Calendar:</b> Settings, Import & export, Import.", "<b>تقویم گوگل:</b> تنظیمات، درون‌بُرد و برون‌بُرد، درون‌بُرد."),
@@ -99,6 +99,12 @@ const TABLE: &[(&str, &str, &str)] = &[
     ("bkNote", "Events are kept on this computer only. Save a backup to move them to another device.", "رویدادها فقط روی همین رایانه می‌مانند. برای بردن به دستگاه دیگر، پشتیبان بگیرید."),
     ("bkBad", "That file is not a Gahshomar backup.", "این فایل پشتیبان گاه‌شمار نیست."),
     ("help", "Help:", "راهنما:"),
+    ("about", "About", "درباره"),
+    ("version", "Version {}", "نسخهٔ {}"),
+    ("aboutB", "Persian and Gregorian dates, your yearly events and cultural occasions", "تاریخ‌های شمسی و میلادی، رویدادهای سالانهٔ شما و مناسبت‌های فرهنگی"),
+    ("aboutCode", "Free software under the MIT licence", "نرم‌افزار آزاد با پروانهٔ MIT"),
+    // what data/icons/LICENSE says
+    ("aboutIcon", "The app icon is not under that licence: © 2026 Gahshomar, all rights reserved", "نماد برنامه زیر این پروانه نیست: © ۲۰۲۶ گاه‌شمار، همهٔ حقوق محفوظ است"),
     ("tourAgain", "Show the Tour Again", "دیدن دوبارهٔ راهنما"),
     ("tourNext", "Next", "بعدی"),
     ("tourPrev", "Back", "قبلی"),

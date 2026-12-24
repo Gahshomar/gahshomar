@@ -34,7 +34,8 @@ for line in open(log, encoding="utf-8"):
 if not marks:
     sys.exit("no captioned steps in the log")
 t0 = max(marks[0][0] - 0.3, 0)
-t1 = (done if done is not None else marks[-1][0] + 3) + 0.3
+# end on "done": after it the window closes and the screen goes grey
+t1 = done if done is not None else marks[-1][0] + 3
 json.dump([{"t": round(t - t0, 2), "text": text} for t, text in marks], open(steps, "w"), ensure_ascii=False, indent=1)
 open(cut, "w").write("%.2f %.2f\n" % (t0, t1))
 PY

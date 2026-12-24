@@ -91,7 +91,7 @@ Item {
                 hoverEnabled: true
                 focusPolicy: Qt.NoFocus
                 Accessible.name: modelData.label
-                onClicked: { root.act("select", modelData.iso); grid.forceActiveFocus() }
+                onClicked: { grid.forceActiveFocus(); root.act("select", modelData.iso) }
                 onDoubleClicked: root.act("togglePin", modelData.iso)
                 contentItem: Item {}
                 background: Item {
