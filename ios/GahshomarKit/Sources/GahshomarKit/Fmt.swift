@@ -21,11 +21,20 @@ public struct Fmt: Sendable {
     public func num(_ n: Int) -> String { formatNumber(n: Int64(n), lang: l) }
     public func long(_ iso: String, _ cal: CalendarKind) -> String { date(iso, cal, .long) }
     public func dayMonth(_ iso: String, _ cal: CalendarKind) -> String { date(iso, cal, .dayMonth) }
+    public func year(_ iso: String, _ cal: CalendarKind) -> String {
+        (try? ymdOf(iso: iso, calendar: cal)).map { num(Int($0.year)) } ?? ""
+    }
+    public func monthYear(_ iso: String, _ cal: CalendarKind) -> String { date(iso, cal, .monthYear) }
     /// The control's symbol for a day, "3" over "Farvardin", in the app's language and month names.
     /// Made by ios/scripts/date-symbols/generate.py, one for every day of the Persian year.
     public func dateSymbol(_ iso: String) -> String? {
         guard let p = try? ymdOf(iso: iso, calendar: .persian) else { return nil }
         return "date-\(lang == .fa ? "fa" : "en")-\(names == .afghan ? "afghan" : "iranian")-" + String(format: "%02d-%02d", Int(p.month), Int(p.day))
+    }
+    /// The large control's symbol: the day's number alone, from the same script.
+    public func daySymbol(_ iso: String) -> String? {
+        guard let p = try? ymdOf(iso: iso, calendar: .persian) else { return nil }
+        return "day-\(lang == .fa ? "fa" : "en")-" + String(format: "%02d", Int(p.day))
     }
     public func monthTitle(_ m: Month) -> String { date(m.firstDay, m.calendar, .monthYear) }
     public func monthName(_ cal: CalendarKind, _ m: Int) -> String {

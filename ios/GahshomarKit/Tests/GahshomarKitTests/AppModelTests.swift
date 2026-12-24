@@ -390,10 +390,16 @@ struct AppModelTests {
                     #expect(f.dayMonth(iso, .persian) == "\(day) \(month)")
                     let symbol = try #require(f.dateSymbol(iso))
                     #expect(symbol == "date-\(l)-\(n)-" + String(format: "%02d-%02d", Int(p.month), Int(p.day)))
+                    #expect(f.daySymbol(iso) == "day-\(l)-" + String(format: "%02d", Int(p.day)))
                     all.insert(symbol)
                 }
                 #expect(all.count == 366)
             }
+            // The text beside the symbols; the Persian year turns at Nowruz.
+            let f = Fmt(lang: lang, names: .iranian)
+            #expect(f.year("2027-03-20", .persian) == (lang == .en ? "1405" : "۱۴۰۵"))
+            #expect(f.year("2027-03-21", .persian) == (lang == .en ? "1406" : "۱۴۰۶"))
+            #expect(f.monthYear("2027-03-20", .persian) == (lang == .en ? "Esfand 1405" : "اسفند ۱۴۰۵"))
         }
     }
 

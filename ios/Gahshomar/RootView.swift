@@ -70,9 +70,6 @@ struct RootView: View {
         switch a {
         case .newEvent: sheet = .editor(model.draftEvent(), isNew: true)
         case .today: withAnimation { model.goToday() }
-        case .pinned:
-            // Nothing to do on the tablet layout: it shows the pinned dates under the month already.
-            tab = .pinned
         }
     }
 
