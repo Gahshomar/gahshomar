@@ -26,9 +26,6 @@ import tomllib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# Garmin watch message format: the iPhone and Android companion apps' tests pin it.
-GARMIN_PROTOCOL = ['garmin/source/Store.mc', 'garmin/manifest.xml']
-
 # workflow file -> crates it builds (directories of their Cargo.toml) and other files it reads.
 WORKFLOWS = {
     'core.yml': {'crates': ['core', 'wasm', 'ffi', 'mcp', 'linux/cli'], 'reads': ['rustfmt.toml']},
@@ -37,7 +34,7 @@ WORKFLOWS = {
     'ios.yml': {'crates': ['ffi'], 'reads': ['ios/Gahshomar/**', 'ios/GahshomarKit/**', 'ios/GahshomarWidgets/**',
                                             'ios/GahshomarWatch/**', 'ios/GahshomarWatchWidgets/**',
                                             'ios/GahshomarUITests/**', 'ios/GahshomarWatchUITests/**',
-                                            'ios/project.yml', 'qa/caption_video.py', 'qa/media.py'] + GARMIN_PROTOCOL},
+                                            'ios/project.yml', 'qa/caption_video.py', 'qa/media.py']},
     # The Mac app shares some of the iPhone app's sources (ios/mac.yml).
     'macos.yml': {'crates': ['ffi'], 'reads': ['ios/GahshomarMac/**', 'ios/GahshomarMacWidgets/**',
                                               'ios/GahshomarMacUITests/**', 'ios/GahshomarKit/**', 'ios/mac.yml',
@@ -46,7 +43,7 @@ WORKFLOWS = {
                                               'ios/Gahshomar/PrivacyInfo.xcprivacy',
                                               'ios/GahshomarWidgets/PrivacyInfo.xcprivacy',
                                               'qa/caption_video.py']},
-    'android.yml': {'crates': ['ffi'], 'reads': ['android/**', 'qa/caption_video.py', 'qa/media.py'] + GARMIN_PROTOCOL},
+    'android.yml': {'crates': ['ffi'], 'reads': ['android/**', 'qa/caption_video.py', 'qa/media.py']},
     # Weekly only: android.yml and ios.yml test the apps on every change.
     'devices.yml': {'crates': [], 'reads': []},
     # Packs gahshomar-cli.exe into the MSIX and films it; captions on Linux.

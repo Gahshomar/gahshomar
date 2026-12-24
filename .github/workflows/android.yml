@@ -11,7 +11,7 @@ on:
   push:
     branches: [master]
     tags: ['android-v*']
-    paths: ['android/**', 'core/**', 'ffi/**', 'garmin/source/Store.mc', 'garmin/manifest.xml', 'Cargo.toml', 'Cargo.lock', 'qa/caption_video.py', 'qa/media.py', '.github/workflows/android.yml']
+    paths: ['android/**', 'core/**', 'ffi/**', 'Cargo.toml', 'Cargo.lock', 'qa/caption_video.py', 'qa/media.py', '.github/workflows/android.yml']
   schedule:
     - cron: '17 2 * * 1'
 
@@ -93,11 +93,11 @@ jobs:
           cp wear/build/outputs/bundle/release/wear-release.aab ../bundles/gahshomar-wear-os.aab
           # F-Droid pins this certificate (AllowedAPKSigningKeys).
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs ../out/gahshomar-android-foss.apk | grep SHA-256
-      - name: The F-Droid build depends on no Google Play services or Garmin code
+      - name: The F-Droid build depends on no Google Play services
         working-directory: android
         run: |
           ./gradlew -q --console=plain :app:dependencies --configuration fossReleaseRuntimeClasspath > foss-deps.txt
-          if grep -E 'com\.google\.android\.gms|com\.google\.firebase|com\.garmin' foss-deps.txt; then exit 1; fi
+          if grep -E 'com\.google\.android\.gms|com\.google\.firebase' foss-deps.txt; then exit 1; fi
           grep -q 'play-services-wearable' <(./gradlew -q --console=plain :app:dependencies --configuration playReleaseRuntimeClasspath)
       - name: No internet permission (gahshomar.org/privacy says so; source site/privacy)
         run: |

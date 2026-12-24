@@ -25,8 +25,8 @@ for device in devices:
     ImageDraw.Draw(mask).ellipse([0, 0, mask.width - 1, mask.height - 1], fill=255)
     mask = mask.resize((d["width"], d["height"]), Image.LANCZOS)
     for path in sorted(glob.glob(os.path.join(indir, f"{device}-*.png"))):
-        if "-long-" in path or "-empty-" in path:
-            continue  # test pictures, not for the listing
+        if "-empty-" in path:
+            continue  # a test picture, not for the listing
         im = Image.open(path).convert("RGBA").crop(box)
         im.putalpha(mask)
         im.save(os.path.join(outdir, os.path.basename(path)))

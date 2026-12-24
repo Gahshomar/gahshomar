@@ -1,7 +1,11 @@
 import Toybox.Lang;
-import Toybox.Application;
+import Toybox.Application.Storage;
+import Toybox.Background;
 import Toybox.Graphics;
+import Toybox.System;
 import Toybox.Test;
+import Toybox.Time;
+import Toybox.WatchUi;
 
 //! Unit tests, run in the simulator: monkeydo gahshomar-test.prg DEVICE -t
 (:test)
@@ -60,70 +64,315 @@ module Tests {
         return ok;
     }
 
+    //! Days since 1970 of a Persian date, and the converter opened on it.
+    function at(y as Number, m as Number, d as Number, part as Number) as Converter {
+        var c = new Converter(Cal.fromPersian(y, m, d));
+        c.focus = part;
+        return c;
+    }
+
+    function persian(c as Converter) as Array<Number>? {
+        return Cal.toYmd(Cal.PERSIAN, c.day);
+    }
+
+    function gregorian(c as Converter) as Array<Number>? {
+        return Cal.toYmd(Cal.GREGORIAN, c.day);
+    }
+
     (:test)
-    function occasions(logger as Logger) as Boolean {
-        // The screenshots before this leave choices made on the watch, which win over "occ".
-        Store.set("occSet", null);
-        Store.set("occ", true);
-        Store.set("events", [] as Array<PropertyValueType>);
-        Store.set("langSet", "en");
-        var from = Cal.fromGregorian(2018, 3, 1);
-        var l = Store.between(from, Cal.fromGregorian(2018, 3, 31));
-        // Nowruz 1397 fell on a Wednesday, so Chaharshanbe Suri was a week earlier.
-        var ok = eq(logger, "suri 1397", Cal.toGregorian(l[0][0] as Number), [2018, 3, 13]);
-        ok = eq(logger, "nowruz 1397", l[1][1], "Nowruz") && ok;
-        var y = Store.between(Cal.fromGregorian(2026, 12, 21), Cal.fromGregorian(2026, 12, 21));
-        ok = eq(logger, "yalda", y.size() > 0 ? y[0][1] : null, "Yalda night") && ok;
-        Store.set("occ", false);
-        ok = eq(logger, "occasions off", Store.between(from, from + 30).size(), 0) && ok;
-        Store.set("occ", true);
-        // A choice made on the watch outlasts the phone's next message.
-        Store.set("occSet", false);
-        Store.receive({"occ" => true});
-        ok = eq(logger, "watch choice kept", Store.occasions(), false) && ok;
-        Store.set("occSet", null);
-        ok = eq(logger, "back to phone", Store.occasions(), true) && ok;
+    function converterParts(logger as Logger) as Boolean {
+        // Start goes through all eight parts and back to the first.
+        var c = at(1405, 10, 3, 0);
+        var ok = eq(logger, "opens", gregorian(c), [2026, 12, 24]);
+        for (var i = 0; i < 8; i++) {
+            ok = eq(logger, "part", c.focus, i) && ok;
+            c.next();
+        }
+        ok = eq(logger, "round", c.focus, 0) && ok;
+        // Entering 12 Mordad 1366 gives 3 August 1987.
+        c.turn(9);
+        c.next();
+        c.turn(-5);
+        c.next();
+        c.turn(-4);
+        c.next();
+        c.turn(1);
+        ok = eq(logger, "entered", persian(c), [1366, 5, 12]) && ok;
+        ok = eq(logger, "converted", gregorian(c), [1987, 8, 3]) && ok;
+        // And the other way: the Gregorian month changes the Persian date.
+        c.focus = 5;
+        c.turn(1);
+        ok = eq(logger, "gregorian month", gregorian(c), [1987, 9, 3]) && ok;
+        ok = eq(logger, "persian follows", persian(c), [1366, 6, 12]) && ok;
         return ok;
     }
 
     (:test)
-    function events(logger as Logger) as Boolean {
-        Store.set("langSet", "en");
-        Store.set("occ", false);
-        Store.receive({"lang" => "fa", "events" => [
-            {"t" => "Sara", "c" => 0, "m" => 9, "d" => 28, "y" => 1380},
-            {"t" => "Leap", "c" => 0, "m" => 12, "d" => 30},
-            {"t" => "Feb 29", "c" => 1, "m" => 2, "d" => 29},
-            {"bad" => 1}
-        ]});
-        var ok = eq(logger, "kept", Store.events().size(), 3);
-        var today = Cal.fromGregorian(2026, 12, 18);
-        // Coming up looks 60 days ahead: only Sara (tomorrow), not 28 Feb (72 days) or 29 Esfand.
-        var next = Store.upcoming(today, 3);
-        ok = eq(logger, "coming up 60 days", next.size(), 1) && ok;
-        ok = eq(logger, "first", next[0][1], "Sara") && ok;
-        ok = eq(logger, "first day", Cal.toGregorian(next[0][0] as Number), [2026, 12, 19]) && ok;
-        var up = Store.between(today, today + 100);
-        // 29 February falls on the 28th in a common year (2027-02-28 = 9 Esfand 1405) ...
-        ok = eq(logger, "feb 29 clamp", Cal.toGregorian(up[1][0] as Number), [2027, 2, 28]) && ok;
-        // ... and 30 Esfand on 29 Esfand.
-        ok = eq(logger, "leap clamp", Cal.toPersian(up[2][0] as Number), [1405, 12, 29]) && ok;
-        // What is kept of Coming up goes when the phone or the watch changes something.
-        Store.set("occ", true);
-        ok = eq(logger, "occasions on", Store.upcoming(today, 9).size() > 1, true) && ok;
-        Store.set("occ", false);
-        ok = eq(logger, "occasions off again", Store.upcoming(today, 9).size(), 1) && ok;
-        // Before its start year an event does not happen.
-        var early = Store.between(Cal.fromPersian(1379, 1, 1), Cal.fromPersian(1379, 12, 29));
-        var sara = false;
-        for (var i = 0; i < early.size(); i++) {
-            sara = sara || early[i][1].equals("Sara");
+    function converterEdges(logger as Logger) as Boolean {
+        // Days go round inside their month, months inside their year.
+        var c = at(1405, 12, 29, 0);
+        c.turn(1);
+        var ok = eq(logger, "day round", persian(c), [1405, 12, 1]);
+        c.turn(-1);
+        ok = eq(logger, "day back", persian(c), [1405, 12, 29]) && ok;
+        c.focus = 1;
+        c.turn(1);
+        ok = eq(logger, "month round", persian(c), [1405, 1, 29]) && ok;
+        c.turn(-13);
+        ok = eq(logger, "month back", persian(c), [1405, 12, 29]) && ok;
+        // A day the new month or year lacks becomes its last day.
+        c = at(1405, 6, 31, 1);
+        c.turn(1);
+        ok = eq(logger, "31 to 30", persian(c), [1405, 7, 30]) && ok;
+        c = at(1403, 12, 30, 3);
+        c.turn(1);
+        ok = eq(logger, "leap to common", persian(c), [1404, 12, 29]) && ok;
+        c = new Converter(Cal.fromGregorian(2024, 2, 29));
+        c.focus = 7;
+        c.turn(1);
+        ok = eq(logger, "29 February", gregorian(c), [2025, 2, 28]) && ok;
+        // The years stop where one of the calendars would run out.
+        for (var part = 2; part < 8; part += part == 3 ? 3 : 1) {
+            var cal = Converter.calendar(part);
+            for (var dir = -1; dir <= 1; dir += 2) {
+                c = at(1405, 1, 1, part);
+                for (var i = 0; i < 60; i++) {
+                    c.turn(dir * 10);
+                }
+                var want = cal == Cal.PERSIAN ? (dir < 0 ? 1201 : 1599) : (dir < 0 ? 1823 : 2220);
+                var y = Cal.toYmd(cal, c.day);
+                ok = eq(logger, "end of years", y == null ? null : y[0], want) && ok;
+                ok = eq(logger, "persian exists", persian(c) != null, true) && ok;
+                // Every month and day of the last year still converts.
+                c.focus = part < 4 ? 1 : 5;
+                for (var m = 0; m < 12; m++) {
+                    c.turn(1);
+                    ok = eq(logger, "persian in every month", persian(c) != null, true) && ok;
+                }
+            }
         }
-        ok = eq(logger, "start year", sara, false) && ok;
-        ok = eq(logger, "language from phone", Store.receive({"lang" => "fa"}) && Store.lang().equals("en"), true) && ok;
-        Store.set("langSet", null);
-        ok = eq(logger, "phone language used", Store.lang(), "fa") && ok;
-        ok = eq(logger, "not ours", Store.receive("hello"), false) && ok;
+        return ok;
+    }
+
+    //! The converter's screen and what its buttons and touches go to, on a drawing the size of the watch.
+    function screen(lang as String) as ConvertDelegate {
+        Storage.setValue("langSet", lang);
+        Txt.release();
+        var w = System.getDeviceSettings().screenWidth;
+        var dc = (Graphics.createBufferedBitmap({:width => w, :height => w}).get() as Graphics.BufferedBitmap).getDc();
+        var v = new ConvertView();
+        v.conv = at(1405, 10, 3, 0);
+        v.onUpdate(dc);
+        return new ConvertDelegate(v);
+    }
+
+    function drag(d as ConvertDelegate, x as Number, from as Number, to as Number) as Void {
+        d.drag(true, x, from);
+        d.drag(false, x, (from + to) / 2);
+        d.drag(false, x, to);
+    }
+
+    (:test)
+    function buttonsAndTouch(logger as Logger) as Boolean {
+        var ok = true;
+        var langs = ["en", "fa"];
+        for (var i = 0; i < 2; i++) {
+            var fa = i == 1;
+            var d = screen(langs[i]);
+            var c = d.view.conv;
+            var w = d.view._w;
+            var y = w * 3 / 10;
+            // A tap or a swipe also calls these. They must stay unanswered, or the
+            // watch never calls onTap and onSwipe (the first beta's fault).
+            ok = eq(logger, "select left alone", d.onSelect(), false) && ok;
+            ok = eq(logger, "next left alone", d.onNextPage(), false) && ok;
+            ok = eq(logger, "previous left alone", d.onPreviousPage(), false) && ok;
+            d.key(WatchUi.KEY_UP);
+            ok = eq(logger, "up", persian(c), [1405, 10, 4]) && ok;
+            d.key(WatchUi.KEY_ENTER);
+            d.key(WatchUi.KEY_DOWN);
+            ok = eq(logger, "start, down", persian(c), [1405, 9, 4]) && ok;
+            ok = eq(logger, "back leaves", d.key(WatchUi.KEY_ESC), false) && ok;
+            // Taps select the part under the finger; the year is on the left in Persian.
+            var ys = [y, w - y];
+            for (var k = 0; k < 2; k++) {
+                d.tap(fa ? w - 20 : 20, ys[k]);
+                ok = eq(logger, "tap day", c.focus, k * 4) && ok;
+                d.tap(d.view._colX[1], ys[k]);
+                ok = eq(logger, "tap month", c.focus, k * 4 + 1) && ok;
+                d.tap(d.view._colX[2] - d.view._colW[2] / 4, ys[k]);
+                ok = eq(logger, "tap tens", c.focus, k * 4 + 2) && ok;
+                d.tap(d.view._colX[2] + d.view._colW[2] / 2 - 2, ys[k]);
+                ok = eq(logger, "tap ones", c.focus, k * 4 + 3) && ok;
+            }
+            ok = eq(logger, "taps change nothing", persian(c), [1405, 9, 4]) && ok;
+            // Moving a finger up over the Persian month, three steps; its swipe adds nothing.
+            var three = d.view.stepSize() * 3;
+            drag(d, d.view._colX[1], y, y - three);
+            d.swipe(WatchUi.SWIPE_UP);
+            ok = eq(logger, "drag up", persian(c), [1405, 12, 4]) && ok;
+            drag(d, d.view._colX[1], y, y + three);
+            ok = eq(logger, "drag down", persian(c), [1405, 9, 4]) && ok;
+            d.swipe(WatchUi.SWIPE_DOWN);
+            // A flick shorter than a step moves one step.
+            drag(d, d.view._colX[1], y, y - 3);
+            d.swipe(WatchUi.SWIPE_UP);
+            ok = eq(logger, "flick", persian(c), [1405, 10, 4]) && ok;
+            // A swipe without a drag moves the selected part.
+            d.swipe(WatchUi.SWIPE_DOWN);
+            ok = eq(logger, "swipe", persian(c), [1405, 9, 4]) && ok;
+            // The end of the swipe that opened the converter is not a drag of its own.
+            d.drag(false, d.view._colX[1], y);
+            ok = eq(logger, "a drag from another page", persian(c), [1405, 9, 4]) && ok;
+            ok = eq(logger, "swipe right goes back", d.swipe(WatchUi.SWIPE_RIGHT), false) && ok;
+        }
+        Storage.deleteValue("langSet");
+        Txt.release();
+        return ok;
+    }
+
+    (:test)
+    function occasions(logger as Logger) as Boolean {
+        // Nowruz 1397 fell on a Wednesday, so Chaharshanbe Suri was a week earlier.
+        var suri = Occasions.on(Cal.fromGregorian(2018, 3, 13));
+        var ok = eq(logger, "suri 1396", suri == null ? null : CoreTables.OCC_MONTH[suri], 0);
+        ok = eq(logger, "not a day before Nowruz", Occasions.on(Cal.fromGregorian(2018, 3, 20)), null) && ok;
+        var yalda = Occasions.on(Cal.fromGregorian(2026, 12, 21));
+        ok = eq(logger, "yalda", yalda == null ? null : CoreTables.OCC_EN[yalda], "Yalda night") && ok;
+        ok = eq(logger, "an ordinary day", Occasions.on(Cal.fromGregorian(2026, 12, 24)), null) && ok;
+        // Every occasion once, within a year, in order; the list on each day of the year.
+        var from = Cal.fromPersian(1404, 12, 1);
+        for (var z = from; z < from + 366; z += 5) {
+            var l = Occasions.next(z);
+            ok = eq(logger, "all", l.size(), CoreTables.OCC_MONTH.size()) && ok;
+            for (var i = 0; i < l.size(); i++) {
+                var fine = l[i][0] >= z && l[i][0] <= z + 372 && (i == 0 || l[i][0] >= l[i - 1][0]) && Occasions.on(l[i][0]) == l[i][1];
+                ok = eq(logger, "next " + z + " " + i, fine, true) && ok;
+            }
+        }
+        return ok;
+    }
+
+    //! Coming up: 60 days ahead, none when occasions are off, names in the language chosen.
+    (:test)
+    function comingUp(logger as Logger) as Boolean {
+        Storage.deleteValue("occSet");
+        Storage.setValue("langSet", "en");
+        var z = Cal.fromGregorian(2026, 12, 18);
+        var l = Occasions.upcoming(z);
+        var ok = eq(logger, "two in 60 days", l.size(), 2);
+        ok = eq(logger, "first", l[0], [Cal.fromGregorian(2026, 12, 21), "Yalda night"]) && ok;
+        ok = eq(logger, "the 60th day counts", Occasions.upcoming(l[1][0] as Number - 60).size() > 1, true) && ok;
+        ok = eq(logger, "the 61st does not", Occasions.upcoming(Cal.fromGregorian(2026, 12, 21) - 61).size(), 0) && ok;
+        Storage.setValue("langSet", "fa");
+        ok = eq(logger, "in Persian", Occasions.upcoming(z)[0][1], "شب یلدا") && ok;
+        Settings.change(:occasions);
+        ok = eq(logger, "turned off", Occasions.upcoming(z).size(), 0) && ok;
+        Settings.change(:occasions);
+        ok = eq(logger, "on again", Occasions.upcoming(z).size(), 2) && ok;
+        Storage.deleteValue("langSet");
+        Storage.deleteValue("occSet");
+        Txt.release();
+        return ok;
+    }
+
+    //! Today and Coming up draw in both languages, with and without occasions, and Down and Up turn them.
+    (:test)
+    function pages(logger as Logger) as Boolean {
+        var w = System.getDeviceSettings().screenWidth;
+        var dc = (Graphics.createBufferedBitmap({:width => w, :height => w}).get() as Graphics.BufferedBitmap).getDc();
+        var ok = true;
+        for (var i = 0; i < 4; i++) {
+            Storage.setValue("langSet", i % 2 == 0 ? "en" : "fa");
+            Storage.setValue("occSet", i < 2);
+            Txt.release();
+            var v = new MainView();
+            var d = new MainDelegate(v);
+            v.onUpdate(dc);
+            ok = eq(logger, "up from Today", d.onPreviousPage(), false) && ok;
+            ok = eq(logger, "down", d.onNextPage() && v.page == 1, true) && ok;
+            v.onUpdate(dc);
+            ok = eq(logger, "up", d.onPreviousPage() && v.page == 0, true) && ok;
+        }
+        Storage.deleteValue("langSet");
+        Storage.deleteValue("occSet");
+        Txt.release();
+        return ok;
+    }
+
+    //! Updating from the beta that got its settings from the phone.
+    (:test)
+    function phoneSettingsStay(logger as Logger) as Boolean {
+        Storage.deleteValue("langSet");
+        Storage.deleteValue("occSet");
+        Storage.setValue("afghanSet", false);
+        Storage.setValue("lang", "fa");
+        Storage.setValue("occ", false);
+        Storage.setValue("afghan", true);
+        Storage.setValue("events", ["x"]);
+        Store.dropPhone();
+        var ok = eq(logger, "language stays", Store.lang(), "fa");
+        ok = eq(logger, "occasions stay off", Store.occasionsOn(), false) && ok;
+        ok = eq(logger, "the watch's own choice wins", Store.afghan(), false) && ok;
+        ok = eq(logger, "events are gone", Storage.getValue("events"), null) && ok;
+        // Changed on the watch later: the next start keeps that.
+        Storage.setValue("langSet", "en");
+        Store.dropPhone();
+        ok = eq(logger, "later choice stays", Store.lang(), "en") && ok;
+        Storage.deleteValue("langSet");
+        Storage.deleteValue("occSet");
+        Storage.deleteValue("afghanSet");
+        return ok;
+    }
+
+    //! The date for watch faces, and its one wake-up a day.
+    (:test)
+    function watchFaces(logger as Logger) as Boolean {
+        Storage.deleteValue("facesSet");
+        Storage.setValue("afghanSet", false);
+        var z = Cal.fromGregorian(2026, 12, 24);
+        var ok = eq(logger, "dates", Publish.dates(z), ["3 Dey", "3", "3 Dey 1405"]);
+        ok = eq(logger, "short", Publish.short3("3 Dey"), "3 DEY") && ok;
+        ok = eq(logger, "short day", Publish.short3("3"), "3") && ok;
+        ok = eq(logger, "short with year", Publish.short3("30 Ordibehesht 1405"), "30 ORD 1405") && ok;
+        var wait = Publish.nextMidnight().subtract(Time.now()).value();
+        ok = eq(logger, "once a day", wait > 0 && wait <= 25 * 3600 + 60, true) && ok;
+        // 24 hours after midnight: an ordinary day, clocks forward, back an hour, back half an hour.
+        ok = eq(logger, "ordinary day", Publish.short(0, 0), 0) && ok;
+        ok = eq(logger, "clocks forward", Publish.short(1, 0), 0) && ok;
+        ok = eq(logger, "clocks back", Publish.short(23, 0), 3600) && ok;
+        ok = eq(logger, "clocks back half an hour", Publish.short(23, 30), 1800) && ok;
+        Publish.update();
+        ok = eq(logger, "wake-up set", Background.getTemporalEventRegisteredTime() != null, true) && ok;
+        Settings.change(:faces);
+        ok = eq(logger, "turned off", Background.getTemporalEventRegisteredTime(), null) && ok;
+        // Opening the app must not turn it on again.
+        Publish.update();
+        ok = eq(logger, "stays off", Background.getTemporalEventRegisteredTime(), null) && ok;
+        Settings.change(:faces);
+        ok = eq(logger, "on again", Background.getTemporalEventRegisteredTime() != null, true) && ok;
+        Storage.deleteValue("facesSet");
+        Storage.deleteValue("afghanSet");
+        return ok;
+    }
+
+    //! The three columns stay apart and inside the round screen, whatever the language and names.
+    (:test)
+    function columnsFit(logger as Logger) as Boolean {
+        var ok = true;
+        var langs = ["en", "fa"];
+        for (var i = 0; i < 4; i++) {
+            Storage.setValue("afghanSet", i > 1);
+            var v = screen(langs[i % 2]).view;
+            var a = i % 2 == 0 ? 0 : 2;
+            ok = eq(logger, "day and month apart", v._colX[a] + v._colW[a] / 2 < v._colX[1] - v._colW[1] / 2 + 1, true) && ok;
+            ok = eq(logger, "month and year apart", v._colX[1] + v._colW[1] / 2 < v._colX[2 - a] - v._colW[2 - a] / 2 + 1, true) && ok;
+            ok = eq(logger, "inside", v._colX[a] - v._colW[a] / 2 > 0 && v._colX[2 - a] + v._colW[2 - a] / 2 < v._w, true) && ok;
+            ok = eq(logger, "tall enough", v._top >= 0, true) && ok;
+        }
+        Storage.deleteValue("afghanSet");
+        Storage.deleteValue("langSet");
+        Txt.release();
         return ok;
     }
 
@@ -171,7 +420,6 @@ module Tests {
         return ok;
     }
 
-    //! Long names wrap between words: nothing is lost and no line is too wide.
     (:test)
     function wrapping(logger as Logger) as Boolean {
         var dc = (Graphics.createBufferedBitmap({:width => 50, :height => 50}).get() as Graphics.BufferedBitmap).getDc();
@@ -179,7 +427,7 @@ module Tests {
         var names = {"en" => "Mum and Dad's wedding anniversary", "fa" => "سالگرد ازدواج مامان و بابا"};
         var langs = ["en", "fa"];
         for (var i = 0; i < 2; i++) {
-            Store.set("langSet", langs[i]);
+            Storage.setValue("langSet", langs[i]);
             Txt.release();
             var name = names[langs[i]] as String;
             var max = Txt.width(dc, Txt.S, name) / 2;
@@ -196,7 +444,7 @@ module Tests {
             ok = eq(logger, "wide word", Wrap.fits(dc, Txt.S, name, 5, 99), false) && ok;
             ok = eq(logger, "end space", Wrap.words(name + "  ").size(), Wrap.words(name).size()) && ok;
         }
-        Store.set("langSet", null);
+        Storage.deleteValue("langSet");
         Txt.release();
         return ok;
     }
@@ -204,7 +452,7 @@ module Tests {
     //! A line put together from shaped words is the same as the line shaped at once.
     (:test)
     function lineShaping(logger as Logger) as Boolean {
-        Store.set("langSet", "fa");
+        Storage.setValue("langSet", "fa");
         var ok = true;
         var texts = ["سالگرد ازدواج مامان و بابا", "تولد دخترخالهٔ عزیزم", "نام ماه‌های (افغانی) ما", "کلاس ۱۲ تا ۱۴ امروز", "تولد Sara Ahmadi امروز"];
         for (var i = 0; i < texts.size(); i++) {
@@ -213,41 +461,7 @@ module Tests {
             ok = eq(logger, "line", l, texts[i]) && ok;
             ok = eq(logger, "shaped", codes(Txt.prep(l)), codes(Fa.visual(texts[i]))) && ok;
         }
-        Store.set("langSet", null);
-        return ok;
-    }
-
-    //! Skipping events by month and day loses none that falls in the days asked for.
-    (:test)
-    function eventsInRange(logger as Logger) as Boolean {
-        Store.set("langSet", "en");
-        Store.set("occ", false);
-        var ok = true;
-        var dates = [[0, 12, 30], [0, 1, 1], [0, 9, 28], [1, 2, 30], [1, 12, 31], [1, 1, 1], [1, 2, 31]];
-        for (var i = 0; i < dates.size(); i++) {
-            var d = dates[i];
-            Store.receive({"events" => [{"t" => "x", "c" => d[0], "m" => d[1], "d" => d[2]}]});
-            // Every day it falls on over two years, one long look (nothing is skipped) ...
-            var from = Cal.fromGregorian(2026, 1, 1);
-            var all = Store.between(from, from + 800);
-            for (var k = 0; k < all.size(); k++) {
-                var z = all[k][0] as Number;
-                // ... is found by the 60-day look from that day, a week and 60 days before.
-                var back = [0, 7, 60];
-                for (var b = 0; b < 3; b++) {
-                    ok = eq(logger, d + " -" + back[b], Store.upcoming(z - back[b], 1).size(), 1) && ok;
-                }
-                ok = eq(logger, d + " too late", Store.upcoming(z + 1, 1).size(), 0) && ok;
-                ok = eq(logger, d + " too early", Store.upcoming(z - 61, 1).size(), 0) && ok;
-            }
-            ok = eq(logger, d + " found", all.size() >= 2, true) && ok;
-        }
-        Store.receive({"events" => [{"t" => "x", "c" => 1, "m" => 1, "d" => 2}]});
-        ok = eq(logger, "one event", Store.upcoming(Cal.fromGregorian(2027, 1, 1), 1).size(), 1) && ok;
-        Store.receive({"events" => []});
-        ok = eq(logger, "phone removed it", Store.upcoming(Cal.fromGregorian(2027, 1, 1), 1).size(), 0) && ok;
-        Store.set("occ", true);
-        Store.set("langSet", null);
+        Storage.deleteValue("langSet");
         return ok;
     }
 }

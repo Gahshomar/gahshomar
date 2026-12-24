@@ -139,6 +139,8 @@ rules:
       Conversion is by picking a day in the month grid. No typed or pasted date input field
       for conversion, and no copy-as-text buttons.
     exceptions: >-
+      The Garmin app has no month grid; there you turn the parts of a date (rule
+      garmin-converter, 2026-12-24).
       The `gahshomar` terminal command (`gahshomar convert 1405-01-01`) takes a typed date: a
       terminal has no grid. This is about app windows, panels and widgets.
     applies: [all]
@@ -174,12 +176,40 @@ rules:
       the month, the year, ‹ › arrows and Today. It is a date converter; it must be fast.
     exceptions: >-
       Watches have no room for a toolbar; each follows its approved board on the mockups
-      canvas. Apple Watch (page Apple) and Garmin (page Garmin): the month view shows the
+      canvas. Garmin has a converter and no month view (rule garmin-converter). Apple Watch
+      (page Apple): the month view shows the
       Persian/Gregorian switch, and month, year, arrows and Today are one tap or button press
       away (month picker, crown or buttons). Wear OS (page Android): the month view shows one
       calendar, the main calendar of the UI language, with no switch.
     applies: [all]
     review: On every main-view picture (phone, tablet, desktop, both languages), are the switch, month, year, arrows and Today all visible without opening a menu?
+
+  - id: garmin-converter
+    since: 2026-12-24
+    rule: >-
+      The Garmin app has no month page and no month picker. In their place is a converter,
+      "Two dates" (mockup option A): the Persian date above, the Gregorian one below, the
+      weekday between. The day, month or year of either date can be changed and the other
+      follows. The rest keeps its approved design: the glance, Today, Coming up, the settings
+      and the date on watch faces. There are no personal events; Today, Coming up and the
+      converter show occasions. Everything works with the buttons alone and, on touch
+      watches, with taps and a moving finger as well.
+    exceptions: >-
+      Touch watches without Up and Down buttons (Venu 3, vivoactive 6 and the like): Start
+      still goes to the next part, and a finger changes it.
+    applies: [garmin]
+    review: Does the watch app match its board on the mockups canvas (page Garmin, made from real screenshots), can each part of both dates be changed by button and by touch, and is there no month grid or personal event?
+
+  - id: garmin-battery
+    since: 2026-12-24
+    rule: >-
+      The Garmin app uses as little battery as possible. Its only background work keeps the
+      Persian date on other watch faces right: one wake-up a day, just after midnight, which a
+      setting on the watch turns off. It gets nothing from the phone, so it asks only for the
+      permissions Background and ComplicationPublisher.
+    applies: [garmin]
+    auto: garmin_permissions
+    review: Can the daily wake-up be turned off in the watch app's settings, and does nothing else run in the background?
 
   - id: month-picker-3x4
     since: 2026-12-18
@@ -287,6 +317,14 @@ rules:
     applies: [ios, mac, watch, android, wear, windows, gnome, kde]
     review: Does any icon-sized surface show a fixed calendar glyph instead of today's Persian day?
 
+  - id: garmin-watch-faces
+    since: 2026-12-24
+    rule: >-
+      On other watch faces Gahshomar shows only plain text, with no icon, in three lengths to
+      choose from: the Persian day, the day and month, and the day, month and year.
+    applies: [garmin]
+    review: Does the test watch face show the three dates as plain text, right for today and without an icon?
+
   # ---- Language --------------------------------------------------------------------------
   - id: language-follows-system
     since: 2026-12-18
@@ -375,11 +413,11 @@ rules:
     since: 2026-12-19
     rule: >-
       Android ships on Google Play (phone, tablet, Wear OS) and F-Droid. The F-Droid build
-      holds only free software (no Play services, no Garmin SDK) and is reproducible, so
+      holds only free software (no Play services) and is reproducible, so
       F-Droid ships our signed APK; releases are signed with the project's release key, never
       the committed test key (android.yml checks all three).
     applies: [android, wear]
-    review: Does the release's foss APK carry no Google or Garmin code, and are the release APKs signed with the release key rather than the test key?
+    review: Does the release's foss APK carry no Google code, and are the release APKs signed with the release key rather than the test key?
 
   - id: master-only-ci
     since: 2026-12-19
@@ -393,8 +431,8 @@ rules:
     since: 2026-12-19
     rule: >-
       CI is monorepo-aware: each workflow runs only when a file it depends on changes,
-      including through dependencies between projects (the Rust crates it uses, the Garmin
-      message the phone apps send, shared CI actions). qa/ci_paths.py is the map, and the check
+      including through dependencies between projects (the Rust crates it uses, the iPhone
+      sources the Mac app shares, shared CI actions). qa/ci_paths.py is the map, and the check
       fails when a workflow's path filter would miss a dependency.
     exceptions: >-
       CI must also be efficient (2026-12-23). Two workflows repeat, on more systems, what each

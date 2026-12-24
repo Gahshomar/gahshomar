@@ -1,14 +1,16 @@
 Gahshomar Persian Calendar
 
-Today's Persian (Solar Hijri) date, your yearly events and Persian cultural occasions, right on your wrist.
+Today's Persian (Solar Hijri) date, the Persian cultural occasions and a date converter, right on your wrist.
 
+• Today: weekday, Persian date and the next occasion.
+• Coming up: occasions of the next 60 days, such as Yalda night, Chaharshanbe Suri, Nowruz and Sizdah Bedar, with days to go.
+• Two dates on one screen: Persian above, Gregorian below, with the weekday between them. Change the day, month or year of either date and the other follows.
+• Buttons: in the converter, Start goes to the next part of a date, Up and Down change it.
+• Touch: tap a part to select it, move a finger up or down to change it.
 • Glance: today's Persian date.
-• Today: weekday, Persian date and the next event.
-• Coming up: your events and occasions such as Yalda night, Chaharshanbe Suri, Nowruz and Sizdah Bedar, with days to go.
-• Month: a Persian or Gregorian month grid; jump to any month from a 3×4 grid.
-• Complication: "Persian date" for watch faces that show complications.
-• Settings: English or Persian, Iranian or Afghan month names, occasions on or off.
+• Watch faces: the Persian day, day and month, or day, month and year as a complication, for watch faces that show complications.
+• Settings (hold Up, or a long press on watches without that button): watch face sync on or off, occasions on or off, Iranian or Afghan month names, English or Persian.
 
-Your events come from the free Gahshomar app on Android or iPhone, through Garmin Connect. Without the phone app the watch still shows dates and occasions.
+Easy on the battery: the app wakes once a day, just after midnight, to change the date on your watch face. You can turn that off. It needs nothing from your phone.
 
 Free, no ads, no account, works offline. Open source (MIT): https://github.com/Gahshomar/gahshomar

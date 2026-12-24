@@ -58,7 +58,7 @@ object Surfaces {
     }
 
     /** Sends the events and preferences to a paired watch (see [WatchSync]: the Play build
-     *  reaches Wear OS and Garmin watches; the F-Droid build has no watch apps). */
+     *  reaches Wear OS watches; the F-Droid build has no watch app). */
     fun syncWatch(context: Context) = WatchSync.send(context)
 
     /** The launcher's "today" shortcut: today's Persian date as its label, the day number on its icon. */

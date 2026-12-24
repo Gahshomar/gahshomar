@@ -22,9 +22,6 @@ settings:
 packages:
   GahshomarKit:
     path: GahshomarKit
-  ConnectIQ: # Garmin's Connect IQ Mobile SDK: sync to the Garmin watch app
-    url: https://github.com/garmin/connectiq-companion-app-sdk-ios
-    exactVersion: 1.8.0
 targets:
   Gahshomar:
     type: application
@@ -34,7 +31,6 @@ targets:
       - path: GahshomarWidgets/Views
     dependencies:
       - package: GahshomarKit
-      - package: ConnectIQ
       - target: GahshomarWidgets
       - target: GahshomarWatch # embedded as the iPhone app's companion
     entitlements:
@@ -48,7 +44,6 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_CFBundleDisplayName: Gahshomar
-        OTHER_LDFLAGS: ["$(inherited)", "-ObjC"] # the Connect IQ SDK uses categories
     info:
       path: Gahshomar/Info.plist
       properties:
@@ -59,13 +54,6 @@ targets:
         CFBundleDevelopmentRegion: en
         LSApplicationCategoryType: public.app-category.productivity
         ITSAppUsesNonExemptEncryption: false
-        # Garmin Connect returns the chosen Garmin watches through this scheme.
-        CFBundleURLTypes:
-          - CFBundleURLName: org.gahshomar.Gahshomar.garmin
-            CFBundleURLSchemes: [gahshomar-ciq]
-        LSApplicationQueriesSchemes: [gcm-ciq]
-        NSBluetoothAlwaysUsageDescription: Gahshomar sends your events to the Gahshomar app on your Garmin watch.
-        NSBluetoothPeripheralUsageDescription: Gahshomar sends your events to the Gahshomar app on your Garmin watch.
         UILaunchScreen: {}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true

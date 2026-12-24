@@ -51,7 +51,7 @@ android {
         }
         debug { signingConfig = signingConfigs.getByName("test") }
     }
-    // play: Google Play and GitHub releases, with watch sync (Wear OS Data Layer, Garmin Connect IQ).
+    // play: Google Play and GitHub releases, with watch sync (Wear OS Data Layer).
     // foss: F-Droid, only free software (no watch sync). Same id and key, so either updates the other.
     flavorDimensions += "store"
     productFlavors {
@@ -95,8 +95,6 @@ dependencies {
     implementation(libs.glance.appwidget)
     implementation(libs.glance.material3)
     "playImplementation"(libs.play.wearable)
-    // Garmin watches: Connect IQ Mobile SDK (talks to Garmin Connect on the phone).
-    "playImplementation"(libs.connect.iq) { artifact { type = "aar" } }
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
 

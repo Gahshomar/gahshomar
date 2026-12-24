@@ -1,9 +1,9 @@
 import Toybox.Application;
+import Toybox.Application.Storage;
 import Toybox.Graphics;
 import Toybox.Lang;
-import Toybox.WatchUi;
 import Toybox.System;
-import Toybox.Application.Storage;
+import Toybox.WatchUi;
 
 //! Settings as Garmin's own scrolling menu (CustomMenu, so Persian draws with our fonts).
 //! Start on an item changes its value in place.
@@ -11,7 +11,9 @@ module Settings {
     function open() as Void {
         var h = System.getDeviceSettings().screenHeight;
         var menu = new WatchUi.CustomMenu(h / 4, Ui.BG, {:title => new SettingsTitle(), :focusItemHeight => h * 3 / 10});
-        menu.addItem(new SettingsItem(:monthCal));
+        if (Toybox has :Complications) {
+            menu.addItem(new SettingsItem(:faces));
+        }
         menu.addItem(new SettingsItem(:occasions));
         menu.addItem(new SettingsItem(:afghan));
         menu.addItem(new SettingsItem(:language));
@@ -20,41 +22,33 @@ module Settings {
 
     function value(id as Symbol) as String {
         switch (id) {
-            case :monthCal:
-                return Words.calendar(Store.monthCalendar());
             case :occasions:
-                return Words.get(Store.occasions() ? :on : :off);
+                return Words.get(Store.occasionsOn() ? :on : :off);
             case :afghan:
                 return Words.get(Store.afghan() ? :on : :off);
-            case :language: {
-                var own = Storage.getValue("langSet");
-                if (own == null) {
-                    return Words.get(:samePhone);
-                }
-                return Words.get(own.equals("fa") ? :persianLang : :englishLang);
-            }
+            case :language:
+                return Words.get(Store.isFa() ? :persianLang : :englishLang);
         }
-        return "";
+        return Words.get(Store.facesOn() ? :facesOn : :off);
     }
 
     function change(id as Symbol) as Void {
         switch (id) {
-            case :monthCal:
-                Store.set("monthCal", Store.monthCalendar() == Cal.PERSIAN ? Cal.GREGORIAN : Cal.PERSIAN);
+            case :faces:
+                Storage.setValue("facesSet", !Store.facesOn());
+                Publish.update();
                 break;
             case :occasions:
-                Store.set("occSet", !Store.occasions());
+                Storage.setValue("occSet", !Store.occasionsOn());
                 break;
             case :afghan:
-                Store.set("afghanSet", !Store.afghan());
+                Storage.setValue("afghanSet", !Store.afghan());
+                Publish.update();
                 break;
-            case :language: {
-                // Same as phone -> Persian -> English -> Same as phone
-                var own = Storage.getValue("langSet");
-                Store.set("langSet", own == null ? "fa" : own.equals("fa") ? "en" : null);
+            case :language:
+                Storage.setValue("langSet", Store.isFa() ? "en" : "fa");
                 Txt.release();
                 break;
-            }
         }
         WatchUi.requestUpdate();
     }
@@ -67,23 +61,16 @@ class SettingsTitle extends WatchUi.Drawable {
 
     function draw(dc as Dc) as Void {
         dc.setColor(Ui.DIM, Graphics.COLOR_TRANSPARENT);
-        // Beside the sub-window on watches that have one.
-        var head = Sub.header();
-        var x = head == null ? dc.getWidth() / 2 : head[0];
+        var x = dc.getWidth() / 2;
         var y = dc.getHeight() / 2;
-        if (head == null && Application.loadResource(Rez.Strings.TitleLines).equals("1")) {
+        if (Application.loadResource(Rez.Strings.TitleLines).equals("1")) {
             // Instinct AMOLED: the app's icon sits beside the title and leaves room for one line.
             Txt.draw(dc, x, y, Txt.S, Words.get(:app), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
             return;
         }
-        if (head == null) {
-            // The app's full name, on two lines: "Gahshomar", "Persian Calendar".
-            var hS = Txt.height(dc, Txt.S);
-            Txt.draw(dc, x, y - hS, Txt.S, Words.get(:app), Graphics.TEXT_JUSTIFY_CENTER);
-            Txt.draw(dc, x, y, Txt.S, Words.get(:subtitle), Graphics.TEXT_JUSTIFY_CENTER);
-            return;
-        }
-        Txt.draw(dc, x, y, Txt.S, Txt.fit(dc, Txt.S, Words.get(:app), Sub.headerWidth()), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        // The app's full name, on two lines: "Gahshomar", "Persian Calendar".
+        Txt.draw(dc, x, y - Txt.height(dc, Txt.S), Txt.S, Words.get(:app), Graphics.TEXT_JUSTIFY_CENTER);
+        Txt.draw(dc, x, y, Txt.S, Words.get(:subtitle), Graphics.TEXT_JUSTIFY_CENTER);
     }
 }
 
@@ -95,27 +82,24 @@ class SettingsItem extends WatchUi.CustomMenuItem {
     function draw(dc as Dc) as Void {
         var w = dc.getWidth();
         var h = dc.getHeight();
-        var focus = isFocused();
         var id = getId() as Symbol;
-        var label = Words.get(id);
         // Room inside the round screen, at the side the text starts from.
         var max = w * 66 / 100;
         // One size for every row: medium when all the labels fit, else small.
         var big = Txt.M;
-        var all = [:monthCal, :occasions, :afghan, :language] as Array<Symbol>;
+        var all = [:faces, :occasions, :afghan, :language] as Array<Symbol>;
         for (var i = 0; i < all.size(); i++) {
             if (Txt.width(dc, Txt.M, Words.get(all[i])) > max) {
                 big = Txt.S;
             }
         }
         var hb = Txt.height(dc, big);
-        var hs = Txt.height(dc, Txt.S);
-        var y = (h - hb - hs) / 2;
+        var y = (h - hb - Txt.height(dc, Txt.S)) / 2;
         var x = Store.isFa() ? w * 82 / 100 : w * 18 / 100;
-        dc.setColor(focus ? Ui.FG : Ui.DIM, Graphics.COLOR_TRANSPARENT);
-        Txt.draw(dc, x, y, big, label, Txt.start());
+        dc.setColor(isFocused() ? Ui.FG : Ui.DIM, Graphics.COLOR_TRANSPARENT);
+        Txt.draw(dc, x, y, big, Words.get(id), Txt.start());
         dc.setColor(Ui.DIM, Graphics.COLOR_TRANSPARENT);
-        Txt.draw(dc, x, y + hb, Txt.S, Txt.fit(dc, Txt.S, Settings.value(id), max), Txt.start());
+        Txt.draw(dc, x, y + hb, Txt.S, Settings.value(id), Txt.start());
         dc.setColor(Ui.FAINT, Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(1);
         dc.drawLine(w / 8, h - 1, w * 7 / 8, h - 1);
