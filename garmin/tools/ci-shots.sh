@@ -44,6 +44,12 @@ shot() {
   sleep 2.5
   import -window "$(win)" "$outdir/$1.png"
 }
+lit() {
+  # Whether a picture shows anything bright inside the watch's screen, such as text.
+  local x y size
+  read -r x y size < <(python3 "$here/tools/sim-button.py" "$device" screen 17 17 66) && [ -n "$size" ] || return 1
+  [ "$(convert "$outdir/$1.png" -crop "${size}x$size+$x+$y" +repage -colorspace Gray -threshold 60% -format '%[fx:round(mean*w*h)]' info:)" -gt 200 ]
+}
 press() {
   # Presses a watch button by clicking it on the simulator's watch image
   # (key presses do not reach the simulator without a window manager).
@@ -213,10 +219,12 @@ for device in "$@"; do
       record "$device-$lang"
       step "Glance list: Gahshomar icon and today's Persian date" "فهرست نگاه سریع: نماد گاه‌شمار و تاریخ شمسی امروز"
       sleep 2
-      # The glance list opens with ours at the top; one step brings it to the middle.
-      if has_updown; then press down; else finger 50 75 -33; fi
+      # The glance list opens with ours at the top. Down brings it to the middle; without
+      # that button it stays there, whole, since a swipe pushes it off the screen.
+      if has_updown; then press down; fi
       sleep 1  # let the list finish scrolling (instinctcrossoveramoled was caught mid-scroll)
       shot "$device-$lang-0-glance"
+      lit "$device-$lang-0-glance" || { echo "::error::$device $lang: no glance in its picture"; failed=1; }
       step "Opening Gahshomar" "باز کردن گاه‌شمار"
       run "$dir/app-$lang.prg" "$device" "app-$lang" || { stop "$device-$lang"; continue 3; }
       sleep 8

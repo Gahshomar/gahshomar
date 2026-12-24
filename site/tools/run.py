@@ -47,7 +47,7 @@ for L in ['fa','en']:
     if want('awatch'):
         save(apple(AW,S(f'awatch-today-{L}'),420),f'awatch-today-{L}'); save(apple(AW,S(f'awatch-month-{L}'),420),f'awatch-month-{L}')
     if want('garmin') and os.path.isdir(GM):
-        for k,f in [('garmin','fenix847mm-%s-1-today'),('garmin-coming','fenix847mm-%s-2-coming'),('garmin-fr965','fr965-%s-1-today')]:
+        for k,f in [('garmin','fenix847mm-%s-1-today'),('garmin-coming','fenix847mm-%s-2-coming'),('garmin-dates','fenix847mm-%s-3-dates'),('garmin-fr965','fr965-%s-1-today')]:
             save(garmin(GM+(f%L)+'.png',480),f'{k}-{L}')
     if want('mac-bar'): S(f'mac-bar-{L}')  # a whole Mac screen: shown as it is, no frame
     if want('mac'): save(macbook(S(f'mac-{L}'),1400),f'mac-{L}')
