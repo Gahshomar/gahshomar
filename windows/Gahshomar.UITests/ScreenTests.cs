@@ -134,13 +134,14 @@ public class ScreenTests
         void Shot(App app, string name)
         {
             App.Settle(600);
-            using var picture = FlaUI.Core.Capturing.Capture.Rectangle(app.Window.BoundingRectangle);
+            using var picture = FlaUI.Core.Capturing.Capture.Rectangle(App.Frame(app.Window));
             Assert.True(picture.Bitmap.Width >= 1366 && picture.Bitmap.Height >= 768, $"{name}: too small for the Store");
             picture.ToFile(Path.Combine(dir, name + ".png"));
         }
         using (var app = new App(lang, "light", 1600, 900, pins: Pins, extra: "--select=2026-12-21"))
         {
             Shot(app, "1-calendar");
+            Assert.Empty(LayoutSweep.Check(app));
             app.Click("MonthButton");
             app.Find("Month12");
             Shot(app, "2-month");
