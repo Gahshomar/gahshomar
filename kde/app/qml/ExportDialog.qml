@@ -6,6 +6,7 @@ import QtQuick.Controls as QQC2
 import QtQuick.Dialogs
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
+import org.kde.kirigami.dialogs as KDialogs
 import org.gahshomar.kde
 
 Kirigami.Dialog {
@@ -15,6 +16,21 @@ Kirigami.Dialog {
     property var picked: []
     title: root.t("xH")
     preferredWidth: Kirigami.Units.gridUnit * 30
+    // Kirigami's own header, with a title that wraps on a narrow window instead of being cut.
+    header: KDialogs.DialogHeader {
+        dialog: dlg
+        contentItem: RowLayout {
+            spacing: Kirigami.Units.smallSpacing
+            Kirigami.Heading { objectName: "xTitle"; text: dlg.title; wrapMode: Text.Wrap; Layout.fillWidth: true; Layout.alignment: Qt.AlignVCenter }
+            QQC2.ToolButton {
+                Layout.alignment: Qt.AlignRight | Qt.AlignTop
+                icon.name: hovered ? "window-close" : "window-close-symbolic"
+                text: root.t("xClose")
+                display: QQC2.AbstractButton.IconOnly
+                onClicked: dlg.close()
+            }
+        }
+    }
     padding: Kirigami.Units.largeSpacing
 
     function openDialog() {
@@ -68,8 +84,13 @@ Kirigami.Dialog {
                             spacing: Kirigami.Units.smallSpacing
                             Item { width: Kirigami.Units.gridUnit * 1.2 } // the box
                             Rectangle { width: 8; height: 8; radius: 4; color: parent.parent.modelData.color }
-                            QQC2.Label { text: parent.parent.modelData.title; font.weight: Font.DemiBold }
-                            QQC2.Label { text: "· " + parent.parent.modelData.every; color: Kirigami.Theme.disabledTextColor; elide: Text.ElideRight; Layout.fillWidth: true }
+                            // the name, and how it repeats under it: both wrap rather than being cut
+                            ColumnLayout {
+                                spacing: 0
+                                Layout.fillWidth: true
+                                QQC2.Label { objectName: "xEvTitle"; text: parent.parent.parent.modelData.title; font.weight: Font.DemiBold; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                                QQC2.Label { objectName: "xEvEvery"; text: parent.parent.parent.modelData.every; color: Kirigami.Theme.disabledTextColor; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                            }
                         }
                     }
                 }

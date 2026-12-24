@@ -1,6 +1,6 @@
 // The selected day: its weekday, its date in the calendar on show, the same day in the other
 // calendar (click it to switch calendars) and Pin. Then one list: this day's events, then
-// what comes next in the year, counted in days from this day. Then the two actions.
+// what comes in the next 60 days, counted in days from this day. Then the two actions.
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
@@ -12,7 +12,7 @@ QQC2.Page {
     // In the narrow layout the column is part of one long scrolling page.
     property bool embedded: false
     readonly property var v: root.v
-    implicitHeight: embedded ? body.implicitHeight + header.implicitHeight + footer.implicitHeight : 0
+    implicitHeight: embedded ? body.implicitHeight + 2 * Kirigami.Units.largeSpacing + header.implicitHeight + footer.implicitHeight : 0
 
     Kirigami.Theme.colorSet: Kirigami.Theme.View
     Kirigami.Theme.inherit: false
@@ -115,7 +115,10 @@ QQC2.Page {
             objectName: "c-events"
             Layout.fillWidth: true
             Layout.fillHeight: !col.embedded
-            Layout.preferredHeight: col.embedded ? Math.min(contentHeight, Kirigami.Units.gridUnit * 16) : -1
+            // On narrow windows the whole page scrolls, so the list shows every row.
+            interactive: !col.embedded
+            cacheBuffer: col.embedded ? 100000 : 320 // every row made, so contentHeight is exact
+            Layout.preferredHeight: col.embedded ? (count ? contentHeight : nothing.implicitHeight + Kirigami.Units.gridUnit * 2) : -1
             clip: true
             flickableDirection: Flickable.VerticalFlick
             boundsBehavior: Flickable.StopAtBounds
@@ -126,6 +129,7 @@ QQC2.Page {
             Connections { target: root; function onVChanged() { if (list.lastSel !== root.v.sel.iso) { list.lastSel = root.v.sel.iso; list.positionViewAtBeginning() } } }
             property string lastSel: ""
             Kirigami.PlaceholderMessage {
+                id: nothing
                 anchors.centerIn: parent
                 width: parent.width - Kirigami.Units.gridUnit * 2
                 visible: list.count === 0
@@ -156,12 +160,14 @@ QQC2.Page {
                         ColumnLayout {
                             spacing: 0
                             Layout.fillWidth: true
-                            QQC2.Label { text: row.modelData.title; Layout.fillWidth: true; elide: Text.ElideRight; font.weight: Font.DemiBold }
+                            // Names and dates wrap rather than being cut short.
+                            QQC2.Label { objectName: "upTitle"; text: row.modelData.title; Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.DemiBold }
                             QQC2.Label {
+                                objectName: "upSub"
                                 visible: text !== ""
                                 text: row.modelData.sub
                                 Layout.fillWidth: true
-                                elide: Text.ElideRight
+                                wrapMode: Text.Wrap
                                 font: Kirigami.Theme.smallFont
                                 color: Kirigami.Theme.disabledTextColor
                             }

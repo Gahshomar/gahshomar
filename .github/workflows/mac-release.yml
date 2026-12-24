@@ -70,6 +70,8 @@ jobs:
           sign "$app" ios/GahshomarMac/GahshomarMac.entitlements
       - name: Check the archive (both architectures, privacy manifests, versions, sandbox, category, icon)
         run: |
+          # Names the check that failed, and in which of the bundles.
+          trap 'echo "::error::Archive check failed: $BASH_COMMAND${b:+ (in $b)}"' ERR
           app="$RUNNER_TEMP/GahshomarMac.xcarchive/Products/Applications/Gahshomar.app"
           widgets="$app/Contents/PlugIns/GahshomarMacWidgets.appex"
           version=$(sed 's/-.*//' ios/mac-testflight-version.txt)
@@ -84,6 +86,7 @@ jobs:
             grep -q com.apple.security.app-sandbox <<< "$entitlements"
             grep -q group.org.gahshomar.Gahshomar <<< "$entitlements"
           done
+          unset b
           plutil -extract LSApplicationCategoryType raw "$app/Contents/Info.plist"
           test -f "$app/Contents/Resources/AppIcon.icns"
           codesign --verify --deep --strict "$app"

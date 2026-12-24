@@ -442,8 +442,8 @@ final class MacUITests: XCTestCase {
 
         // Both panes wider.
         let day = el("dayColumn").frame.minX, calendar = el("calendarPane").frame.maxX
-        dragDivider(at: day, by: -60, "a wider day column")
-        dragDivider(at: calendar, by: 40, "a wider month")
+        dragDivider(at: day - 2, by: -60, "a wider day column")
+        dragDivider(at: calendar - 1, by: 40, "a wider month")
         let dayWide = el("dayColumn").frame.minX, calendarWide = el("calendarPane").frame.maxX
         XCTAssertLessThan(dayWide, day - 30, "the day column did not get wider")
         XCTAssertGreaterThan(calendarWide, calendar + 20, "the month did not get wider")

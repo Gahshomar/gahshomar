@@ -1,6 +1,6 @@
-// Settings: Plasma's own configuration window (Kirigami Addons ConfigurationView) with two
-// pages: General (language, first day of the week, month names, occasions, tour) and Your
-// Events (backups). The settings are shared with the GTK app.
+// Settings: Plasma's own configuration window (Kirigami Addons ConfigurationView) with three
+// pages: General (language, first day of the week, month names, occasions, tour), Your
+// Events (backups) and About. The settings are shared with the GTK app.
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Dialogs
@@ -27,6 +27,12 @@ KirigamiSettings.ConfigurationView {
             text: root.t("bk")
             icon.name: "view-calendar"
             page: () => view.eventsPage
+        },
+        KirigamiSettings.ConfigurationModule {
+            moduleId: "about"
+            text: root.t("about")
+            icon.name: "help-about"
+            page: () => view.aboutPage
         }
     ]
 
@@ -83,6 +89,40 @@ KirigamiSettings.ConfigurationView {
                     icon.name: "help-hint"
                     onClicked: { view.configViewItem?.close?.(); tour.begin() }
                 }
+            }
+        }
+    }
+
+    readonly property Component aboutPage: Component {
+        Kirigami.ScrollablePage {
+            objectName: "settingsAbout"
+            title: root.t("about")
+            LayoutMirroring.enabled: root.v.rtl
+            LayoutMirroring.childrenInherit: true
+            ColumnLayout {
+                spacing: Kirigami.Units.largeSpacing
+                component Line: QQC2.Label {
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    textFormat: Text.StyledText
+                    onLinkActivated: (link) => Qt.openUrlExternally(link)
+                    HoverHandler { cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                }
+                Kirigami.Icon {
+                    source: "org.gahshomar.Gahshomar"
+                    fallback: "view-calendar"
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.topMargin: Kirigami.Units.gridUnit
+                    implicitWidth: Kirigami.Units.iconSizes.enormous
+                    implicitHeight: implicitWidth
+                }
+                Kirigami.Heading { text: root.t("app"); wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; Layout.fillWidth: true }
+                Line { text: root.v.version; color: Kirigami.Theme.disabledTextColor }
+                Line { text: root.t("aboutB") }
+                Line { text: "<a href=\"https://gahshomar.org\">gahshomar.org</a>" }
+                Line { text: root.t("aboutCode") }
+                Line { text: root.t("aboutIcon") }
             }
         }
     }

@@ -155,30 +155,25 @@ impl Store {
         match self.read_events() {
             Ok(b) => b,
             Err(()) => {
-                self.keep_aside();
+                keep_aside(&self.events);
                 Some(EventBook::new())
             }
         }
     }
 
     /// The events as they are on disk, without touching the file: `Ok(None)` when there is
-    /// none, `Err` when it does not read. For readers that must not move it (KRunner, reloads).
+    /// none, `Err` when there is one that does not read. For readers that must not move it (KRunner, reloads).
     pub(crate) fn read_events(&self) -> Result<Option<EventBook>, ()> {
-        match fs::read_to_string(&self.events) {
-            Ok(text) => EventBook::from_json(&text).map(Some).map_err(|_| ()),
-            Err(_) => Ok(None),
+        match read_text(&self.events)? {
+            Some(text) => EventBook::from_json(&text).map(Some).map_err(|_| ()),
+            None => Ok(None),
         }
-    }
-
-    fn keep_aside(&self) {
-        let aside = self.events.with_extension(format!("unreadable.{}", now_secs()));
-        let _ = fs::rename(&self.events, aside);
     }
 
     /// Saves the events. A file there that does not read is kept aside first, not overwritten.
     pub fn save_events(&self, book: &EventBook) -> std::io::Result<()> {
         if self.read_events().is_err() {
-            self.keep_aside();
+            keep_aside(&self.events);
         }
         write_atomic(&self.events, book.to_backup_json().as_bytes())
     }
@@ -204,10 +199,22 @@ impl Store {
     }
 
     pub fn load_state(&self) -> WindowState {
-        fs::read_to_string(&self.state).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+        self.read_state().ok().flatten().unwrap_or_default()
     }
 
+    fn read_state(&self) -> Result<Option<WindowState>, ()> {
+        match read_text(&self.state)? {
+            Some(text) => serde_json::from_str(&text).map(Some).map_err(|_| ()),
+            None => Ok(None),
+        }
+    }
+
+    /// Saves the pinned dates and pane widths. As with the events, a file there that does not
+    /// read is kept aside first.
     pub fn save_state(&self, s: &WindowState) -> std::io::Result<()> {
+        if self.read_state().is_err() {
+            keep_aside(&self.state);
+        }
         write_atomic(&self.state, serde_json::to_string(s).unwrap_or_default().as_bytes())
     }
 
@@ -216,6 +223,21 @@ impl Store {
         let m = |p: &Path| fs::metadata(p).and_then(|m| m.modified()).ok();
         (m(&self.events), m(&self.prefs))
     }
+}
+
+/// The file's text: `Ok(None)` when there is no file, `Err` when it is there but is not
+/// readable text.
+fn read_text(path: &Path) -> Result<Option<String>, ()> {
+    match fs::read_to_string(path) {
+        Ok(text) => Ok(Some(text)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(_) => Err(()),
+    }
+}
+
+/// Renames a file that does not read, so nothing is saved over it.
+fn keep_aside(path: &Path) {
+    let _ = fs::rename(path, path.with_extension(format!("unreadable.{}", now_secs())));
 }
 
 fn now_secs() -> u64 {
@@ -281,6 +303,19 @@ mod tests {
         let st = WindowState { pins: vec!["2026-12-18".into()], side: 380.0, ..Default::default() };
         s.save_state(&st).unwrap();
         assert_eq!(s.load_state(), st);
+        // Pinned dates that do not read are kept beside the new ones, never saved over.
+        for bad in [&b"{\"pins\":"[..], b"\xff\xfe"] {
+            let _ = fs::remove_dir_all(&dir);
+            fs::create_dir_all(&dir).unwrap();
+            fs::write(&s.state, bad).unwrap();
+            assert_eq!(s.load_state(), WindowState::default());
+            s.save_state(&st).unwrap();
+            assert_eq!(s.load_state(), st);
+            let kept = fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path());
+            let kept: Vec<_> = kept.filter(|p| p.to_string_lossy().contains("kde.unreadable")).collect();
+            assert_eq!(kept.len(), 1);
+            assert_eq!(fs::read(&kept[0]).unwrap(), bad);
+        }
         let _ = fs::remove_dir_all(&dir);
     }
 }
