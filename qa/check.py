@@ -280,6 +280,9 @@ FULL_NAME = {
     'ios/GahshomarMac/Commands.swift': ['.applicationName: t.fullName'],
     'windows/Gahshomar/Package.appxmanifest': [f'<DisplayName>{FULL_EN}</DisplayName>'],
     'fastlane/metadata/android/fa-IR/title.txt': [FULL_FA],
+    'linux/data/org.gahshomar.Gahshomar.metainfo.xml': ['<name>Gahshomar Persian Calendar</name>', '<name xml:lang="fa">گاه‌شمار، تقویم شمسی</name>'],
+    'linux/common/src/i18n.rs': ['app_full: "Gahshomar Persian Calendar"', 'app_full: "گاه‌شمار، تقویم شمسی"'],
+    'linux/gnome-shell/gahshomar@gahshomar.org/metadata.json': ['"name": "Gahshomar Persian Calendar"'],
     'fastlane/metadata/windows/en-US/title.txt': [FULL_EN],
     'fastlane/metadata/windows/fa-IR/title.txt': [FULL_FA],
 }

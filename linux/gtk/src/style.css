@@ -7,7 +7,7 @@
 .gs-num { min-width: 30px; min-height: 30px; border-radius: 9999px; font-feature-settings: "tnum"; }
 .gs-num.today, .gs-num.today-selected { background: @accent_bg_color; color: @accent_fg_color; font-weight: bold; }
 .gs-num.today-selected { box-shadow: 0 0 0 2px alpha(@accent_bg_color, 0.35); }
-.gs-num.selected { background: alpha(@accent_bg_color, 0.18); color: @accent_color; font-weight: bold; }
+.gs-num.selected { background: alpha(@accent_bg_color, 0.18); font-weight: bold; }
 .gs-dots { min-height: 5px; }
 .gs-dot { min-width: 5px; min-height: 5px; border-radius: 9999px; }
 .gs-dot.event { background: #e66100; }
@@ -16,10 +16,12 @@
 .gs-side { background: @sidebar_bg_color; }
 .gs-count { background: alpha(currentColor, 0.1); border-radius: 9999px; padding: 0 7px; font-size: 0.85em; font-weight: bold; min-width: 8px; }
 .gs-colhead { font-size: 0.85em; font-weight: bold; }
-.gs-countdown.now { color: @accent_color; font-weight: bold; }
+.gs-countdown.now { font-weight: bold; }
 .gs-pin-row.drop-target { background: alpha(@accent_bg_color, 0.15); }
 .gs-tour-text { min-width: 240px; }
 .gs-tour-card { background: @popover_bg_color; color: @popover_fg_color; border-radius: 12px; padding: 14px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); }
 /* Short windows (a phone on its side): six weeks must fit without scrolling. */
 .gs-short .gs-num { min-width: 24px; min-height: 24px; }
 .gs-short .gs-grid .gs-wd { margin-bottom: 0; }
+.gs-short .gs-side button.pill { padding-top: 5px; padding-bottom: 5px; min-height: 0; }
+.gs-short .gs-side .title-2 { font-size: 1.2em; }

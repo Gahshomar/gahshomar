@@ -20,6 +20,7 @@ NO_SERVICE=${3:-}
 HERE=$(cd "$(dirname "$0")" && pwd)
 EXT_SRC="$HERE/../gnome-shell/gahshomar@gahshomar.org"
 mkdir -p "$OUT"
+rm -f "$OUT"/*.png   # no pictures left from an earlier run
 # A fresh home and session bus, so the settings below reach the shell.
 if [ -z "${GS_TEST_INNER:-}" ]; then
   export HOME=$(mktemp -d) XDG_RUNTIME_DIR=$(mktemp -d) GS_TEST_INNER=1

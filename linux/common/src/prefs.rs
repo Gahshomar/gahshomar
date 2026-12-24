@@ -41,7 +41,7 @@ pub const SIDE: (i32, i32, i32) = (270, 720, 340);
 /// See [`SIDE`].
 pub const MONTH3: (i32, i32, i32) = (340, 900, 460);
 /// See [`SIDE`].
-pub const SIDE3: (i32, i32, i32) = (300, 720, 360);
+pub const SIDE3: (i32, i32, i32) = (300, 720, 320);
 
 impl Default for Prefs {
     fn default() -> Self {

@@ -74,10 +74,18 @@ pub fn run_if_asked(ui: &Rc<Ui>) -> bool {
                 tour(&ui, &run).await;
             }
             "tour" => tour(&ui, &run).await,
+            "restart-change" => restart_change(&ui, &run).await,
+            "restart-check" => restart_check(&ui, &run).await,
+            "restart-empty" => restart_empty(&ui, &run).await,
             other => run.fail(format!("unknown test {other}")),
         }
         let n = run.fails.borrow().len();
         println!("{} problem(s)", n);
+        // The app is about to be killed (`kill -9`), so nothing can be saved on the way out.
+        if what == "restart-change" && n == 0 {
+            println!("READY");
+            return;
+        }
         std::process::exit(if n == 0 { 0 } else { 1 });
     });
     true
@@ -140,11 +148,57 @@ fn shot(ui: &Ui, run: &Run, name: &str) {
     }
 }
 
+/// A popover must open inside the window, not past its edge.
+fn popover_inside(ui: &Ui, run: &Run, pop: &gtk::Popover, what: &str) {
+    if !pop.is_mapped() {
+        return run.fail(format!("{what}: popover not shown"));
+    }
+    let Some(popup) = pop.surface().and_downcast::<gtk::gdk::Popup>() else {
+        return run.fail(format!("{what}: popover has no surface"));
+    };
+    // From the surfaces' places: GTK 4.14 cannot compute a popover's bounds in its window.
+    let x = popup.position_x() as f64 + pop.surface_transform().0 - ui.win.surface_transform().0;
+    let (end, width) = (x + pop.width() as f64, ui.win.width());
+    run.check(x >= -1.0 && end <= width as f64 + 1.0, || {
+        format!("{what}: popover from x {x} to {end} leaves the window (width {width})")
+    });
+}
+
+/// Where the window is on the screen, as the X server says (GTK places it itself here,
+/// with no window manager, not always in the corner).
+fn window_origin() -> Option<(i32, i32)> {
+    let out = std::process::Command::new("xdotool")
+        .args(["search", "--onlyvisible", "--class", "gahshomar", "getwindowgeometry", "--shell", "%@"])
+        .output()
+        .ok()?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    let (mut best, mut cur) = (None, (0, 0, 0));
+    for line in text.lines() {
+        let (k, v) = line.split_once('=')?;
+        let v: i32 = v.trim().parse().unwrap_or(0);
+        match k {
+            "X" => cur.0 = v,
+            "Y" => cur.1 = v,
+            "WIDTH" => cur.2 = v,
+            "SCREEN" if cur.2 > 200 && best.is_none_or(|(_, _, w)| cur.2 > w) => best = Some(cur),
+            _ => {}
+        }
+    }
+    best.map(|(x, y, _)| (x, y))
+}
+
 /// A picture of the whole X screen, popovers included (the tour), when `import` is there.
 fn screen_shot(ui: &Ui, run: &Run, name: &str) {
+    screen_shot_pad(ui, run, name, 0);
+}
+
+/// The same, taking in `pad` more pixels to the right and below the window, where a
+/// popover can stick out of it.
+fn screen_shot_pad(ui: &Ui, run: &Run, name: &str, pad: i32) {
     let path = run.out.join(format!("{name}.png"));
     let m = margin(ui);
-    let geom = format!("{}x{}+{m}+{m}", ui.win.width(), ui.win.height());
+    let (x, y) = window_origin().unwrap_or((0, 0));
+    let geom = format!("{}x{}+{}+{}", ui.win.width() + pad, ui.win.height() + pad, (x + m).max(0), (y + m).max(0));
     let ok = std::process::Command::new("import")
         .args(["-window", "root", "-crop", &geom])
         .arg(&path)
@@ -290,9 +344,16 @@ fn check_layout(ui: &Ui, run: &Run, at: &str) {
                 run.fail(format!("{at}: scrolls sideways ({:.0} > {:.0})", a.upper(), a.page_size()));
             }
         }
-        // No text cut short, except event titles in the pinned table.
+        // The pinned list has room for all its rows.
+        if w.widget_name() == "pins-room" {
+            let need = w.first_child().map_or(0, |c| c.measure(gtk::Orientation::Vertical, w.width()).0);
+            if need > w.height() {
+                run.fail(format!("{at}: the pinned rows need {need} px and get {}", w.height()));
+            }
+        }
+        // No text cut short.
         if let Some(l) = w.downcast_ref::<gtk::Label>() {
-            if l.layout().is_ellipsized() && !l.has_css_class("gs-may-cut") {
+            if l.layout().is_ellipsized() {
                 run.fail(format!("{at}: text cut short: '{}'", l.text()));
             }
         }
@@ -382,10 +443,66 @@ async fn sweep(ui: &Rc<Ui>, run: &Run) {
                 if ui.mode.get() == Mode::Narrow {
                     let stack = ui.parts.borrow().as_ref().and_then(|p| p.stack.clone());
                     if let Some(s) = stack {
+                        // Scrolled to the end, the day's buttons are whole, above the tab bar.
+                        let page = s
+                            .visible_child()
+                            .and_then(|c| find(&c, |w| w.is::<gtk::ScrolledWindow>()))
+                            .and_downcast::<gtk::ScrolledWindow>();
+                        if let Some(page) = page {
+                            let adj = page.vadjustment();
+                            adj.set_value(adj.upper() - adj.page_size());
+                            wait(300).await;
+                            let pw: gtk::Widget = page.clone().upcast();
+                            let label = t(&ui.st.borrow()).new_ev;
+                            match find(&pw, |w| {
+                                w.downcast_ref::<gtk::Button>().and_then(|b| b.label()).is_some_and(|l| l == label)
+                            }) {
+                                Some(b) => {
+                                    let r = rect(&b, &pw);
+                                    let inside = r.is_some_and(|r| {
+                                        r.y() >= -1.0 && r.y() + r.height() <= pw.height() as f32 + 1.0
+                                    });
+                                    run.check(inside, || {
+                                        format!("{at}: \"{label}\" is cut off at the end of the Calendar tab")
+                                    });
+                                }
+                                None => run.fail(format!("{at}: no \"{label}\" button on the Calendar tab")),
+                            }
+                            check_layout(ui, run, &format!("{at}-end"));
+                            shot(ui, run, &format!("sweep-{at}-end"));
+                            adj.set_value(0.0);
+                        }
                         s.set_visible_child_name("pinned");
                         wait(300).await;
                         check_layout(ui, run, &format!("{at}-pinned"));
                         shot(ui, run, &format!("sweep-{at}-pinned"));
+                        // A short window folds the month to one week: its button shows the rest.
+                        let fold = || {
+                            find(&win(ui), |w| w.widget_name() == "whole-month" && showing(w))
+                                .and_downcast::<gtk::Button>()
+                        };
+                        run.check(fold().is_some() == ui.short.get(), || format!("{at}: wrong whole-month button"));
+                        if let Some(b) = fold() {
+                            b.emit_clicked();
+                            wait(300).await;
+                            let days = all(&win(ui)).iter().filter(|w| w.has_css_class("gs-day") && showing(w)).count();
+                            run.check(days >= 28, || format!("{at}: only {days} days after Show the whole month"));
+                            let whole = fold().and_then(|b| {
+                                let (r, page) =
+                                    (rect(b.upcast_ref(), &win(ui))?, b.ancestor(gtk::ScrolledWindow::static_type())?);
+                                let p = rect(&page, &win(ui))?;
+                                Some(r.y() >= p.y() - 1.0 && r.y() + r.height() <= p.y() + p.height() + 1.0)
+                            });
+                            run.check(whole == Some(true), || {
+                                format!("{at}: the button that folds the month is hidden")
+                            });
+                            check_layout(ui, run, &format!("{at}-pinned-month"));
+                            shot(ui, run, &format!("sweep-{at}-pinned-month"));
+                            if let Some(b) = fold() {
+                                b.emit_clicked();
+                            }
+                            wait(200).await;
+                        }
                         s.set_visible_child_name("calendar");
                     }
                 }
@@ -404,6 +521,60 @@ async fn sweep(ui: &Rc<Ui>, run: &Run) {
             shot(ui, run, &format!("sweep-{at}"));
         }
     }
+    set_dark(false);
+    long_names(ui, run).await;
+}
+
+/// Two long event names on one pinned day: they wrap at every size.
+async fn long_names(ui: &Rc<Ui>, run: &Run) {
+    const NAMES: [&str; 2] =
+        ["Grandmother and Grandfather's wedding anniversary", "سالگرد ازدواج پدربزرگ و مادربزرگ مهربان"];
+    let day = {
+        let st = ui.st.borrow();
+        let Some(mut e) = st.book.events().iter().find(|e| e.id == "sara").cloned() else {
+            return run.fail("the test data has no event 'sara'".into());
+        };
+        let (today, day) = (st.today, st.today.add_days(4));
+        drop(st);
+        ui.act(|st| {
+            for name in NAMES {
+                e.title = name.into();
+                run.check(st.book.upsert(e.clone(), today).is_ok(), || format!("'{name}' was not saved"));
+                e.id = "long".into();
+            }
+            st.pins.insert(0, day);
+        });
+        day
+    };
+    for (lang, ln) in [(Lang::Fa, "fa"), (Lang::En, "en")] {
+        ui.set_lang(lang);
+        for (scale, sn) in [(1.0, "1x"), (1.25, "large")] {
+            set_text_scale(scale);
+            for (name, w, h) in SIZES {
+                resize(ui, *w, *h).await;
+                let at = format!("{name}-{ln}-{sn}-long");
+                let stack = if ui.mode.get() == Mode::Narrow {
+                    ui.parts.borrow().as_ref().and_then(|p| p.stack.clone())
+                } else {
+                    None
+                };
+                if let Some(s) = &stack {
+                    s.set_visible_child_name("pinned");
+                    wait(300).await;
+                }
+                check_layout(ui, run, &at);
+                let row =
+                    find(&win(ui), |w| w.is::<gtk::ListBoxRow>() && w.widget_name() == day.to_iso() && showing(w));
+                let tx = row.map(|r| texts(&r)).unwrap_or_default();
+                run.check(NAMES.iter().all(|n| tx.contains(n)), || format!("{at}: the pinned day lacks a name: {tx}"));
+                shot(ui, run, &format!("sweep-{at}"));
+                if let Some(s) = &stack {
+                    s.set_visible_child_name("calendar");
+                }
+            }
+        }
+    }
+    set_text_scale(1.0);
 }
 
 // ---- the flows ----
@@ -415,7 +586,8 @@ async fn step(ui: &Ui, run: &Run, n: &mut u32, name: &str, pause: u64) {
     // Dialogs slide in: wait for that even in fast runs.
     wait(pause.max(600)).await;
     check_layout(ui, run, &format!("flow {name}"));
-    shot(ui, run, &format!("flow-{n:02}-{name}"));
+    // The whole screen: popovers and dialogs are windows of their own.
+    screen_shot_pad(ui, run, &format!("flow-{n:02}-{name}"), 240);
 }
 
 fn win(ui: &Ui) -> gtk::Widget {
@@ -487,6 +659,7 @@ async fn flows(ui: &Rc<Ui>, run: &Run) {
         month_btn.popup();
         step(ui, run, &mut n, &format!("{ln}-month-grid"), p).await;
         let pop = month_btn.popover().unwrap();
+        popover_inside(ui, run, &pop, &format!("{ln} month grid"));
         let target = {
             let st = ui.st.borrow();
             st.ctx().month_name(st.view.calendar, 1).to_string()
@@ -496,22 +669,24 @@ async fn flows(ui: &Rc<Ui>, run: &Run) {
             None => run.fail(format!("month grid lacks {target}")),
         }
         run.check(ui.st.borrow().view.month == 1, || "month grid did not pick the month".into());
+        wait(p.max(600)).await;
         screen_shot(ui, run, &format!("flow-{n:02}-{ln}-month-picked"));
-        wait(p).await;
 
-        // Gregorian and back.
-        greg.set_active(true);
-        run.check(ui.st.borrow().cal() == CalendarKind::Gregorian, || "Gregorian switch did nothing".into());
-        step(ui, run, &mut n, &format!("{ln}-gregorian"), p).await;
-        pers.set_active(true);
+        // The other calendar and back.
+        let own = ui.st.borrow().cal();
+        let (there, back) = if own == CalendarKind::Gregorian { (&pers, &greg) } else { (&greg, &pers) };
+        there.set_active(true);
+        run.check(ui.st.borrow().cal() != own, || "the calendar switch did nothing".into());
+        step(ui, run, &mut n, &format!("{ln}-other-calendar"), p).await;
+        back.set_active(true);
+        run.check(ui.st.borrow().cal() == own, || "the calendar did not switch back".into());
         act(ui, "today");
 
         // Pin the selected day and one more.
-        let d = today.add_days(12);
+        let d = today.add_days(if lang == Lang::Fa { 13 } else { 12 });
         ui.select(d);
-        let was = ui.st.borrow().pins.contains(&d);
         act(ui, "pin");
-        run.check(ui.st.borrow().pins.contains(&d) != was, || "Pin did not pin or unpin the day".into());
+        run.check(ui.st.borrow().pins.contains(&d), || "Pin did not pin the day".into());
         step(ui, run, &mut n, &format!("{ln}-pinned"), p).await;
 
         // A new yearly event.
@@ -523,12 +698,36 @@ async fn flows(ui: &Rc<Ui>, run: &Run) {
             None => run.fail("no title field in the editor".into()),
         }
         step(ui, run, &mut n, &format!("{ln}-new-event"), p).await;
+        // Its month comes from a 3x4 grid too.
+        let mb = dialog(ui).and_then(|d| find(&d.upcast(), |w| w.has_css_class("gs-edit-month")));
+        let want = {
+            let st = ui.st.borrow();
+            st.ctx().month_name(CalendarKind::Persian, 11).to_string()
+        };
+        match mb.and_downcast::<gtk::MenuButton>() {
+            Some(mb) => {
+                mb.popup();
+                step(ui, run, &mut n, &format!("{ln}-event-month-grid"), p).await;
+                if let Some(pop) = mb.popover() {
+                    popover_inside(ui, run, &pop, &format!("{ln} editor's month grid"));
+                }
+                match mb.popover().and_then(|pop| button_labelled(&pop.upcast(), &want)) {
+                    Some(b) => b.emit_clicked(),
+                    None => run.fail(format!("the editor's month grid lacks {want}")),
+                }
+                run.check(mb.label().is_some_and(|l| l == want), || "the editor's month did not change".into());
+            }
+            None => run.fail("no month button in the editor".into()),
+        }
         if let Some(b) = dialog_button(ui, run, tt.save) {
             b.emit_clicked();
         }
         wait(300).await;
         let id = ui.st.borrow().book.events().iter().find(|e| e.title == title).map(|e| e.id.clone());
         run.check(id.is_some(), || "saved event is not in the book".into());
+        run.check(ui.st.borrow().book.events().iter().any(|e| e.title == title && e.month == 11), || {
+            "the event was not saved in the month picked from the grid".into()
+        });
         run.check(dialog(ui).is_none(), || "editor stayed open".into());
         step(ui, run, &mut n, &format!("{ln}-event-saved"), p).await;
 
@@ -591,10 +790,13 @@ async fn flows(ui: &Rc<Ui>, run: &Run) {
                 adw::prelude::ActionRowExt::activate(&c);
                 wait(600).await;
                 screen_shot(ui, run, &format!("settings-week-open-{ln}-light"));
-                set_dark(true);
-                wait(400).await;
-                screen_shot(ui, run, &format!("settings-week-open-{ln}-dark"));
-                set_dark(false);
+                // Not while filming: the film would flash dark.
+                if std::env::var("GAHSHOMAR_TEST_FILM").is_err() {
+                    set_dark(true);
+                    wait(400).await;
+                    screen_shot(ui, run, &format!("settings-week-open-{ln}-dark"));
+                    set_dark(false);
+                }
                 for p in popovers(&c.clone().upcast()) {
                     p.popdown();
                 }
@@ -677,4 +879,174 @@ async fn tour(ui: &Rc<Ui>, run: &Run) {
         run.check(shown == want, || format!("{ln}: tour showed {shown} of {want} steps"));
         run.check(ui.st.borrow().prefs.tour_seen, || "finishing the tour did not mark it seen".into());
     }
+}
+
+// ---- the restart test: what the user entered is there when the app opens again ----
+
+/// The title of the event `restart_change` adds, and the new title of the one it edits.
+const ADDED: &str = "Mum's birthday";
+const EDITED: &str = "تولد سارا جان";
+
+/// The pinned dates after `restart_change`, in order: neither the starting ones nor sorted.
+fn restart_pins(today: Day) -> Vec<Day> {
+    vec![today.add_days(12), today.add_days(-400), today.add_days(5)]
+}
+
+/// The settings after `restart_change`: every one differs from what the app starts with.
+fn restart_prefs() -> gahshomar_linux::Prefs {
+    gahshomar_linux::Prefs {
+        lang: Lang::Fa,
+        cal: CalendarKind::Gregorian,
+        week_start: gahshomar_core::Weekday::Sunday,
+        month_names: gahshomar_core::MonthNames::Afghan,
+        occasions: false,
+        tour_seen: true,
+        side: 400,
+        month3: 520,
+        side3: 380,
+        panel_style: gahshomar_linux::panel::PanelStyle::Numeric,
+    }
+}
+
+fn dialog_row<T: IsA<gtk::Widget> + IsA<adw::PreferencesRow>>(ui: &Ui, run: &Run, title: &str) -> Option<T> {
+    let row = dialog(ui).and_then(|d| {
+        find(&d.upcast(), |w| {
+            w.downcast_ref::<T>().is_some_and(|r| r.upcast_ref::<adw::PreferencesRow>().title() == title)
+        })
+    });
+    if row.is_none() {
+        run.fail(format!("no '{title}' row in the dialog"));
+    }
+    row.and_downcast()
+}
+
+/// Opens an event from the day's list, renames it when asked, and presses Save or Delete.
+async fn change_event(ui: &Rc<Ui>, run: &Run, id: &str, title: Option<&str>) {
+    let row = find(&win(ui), |w| w.is::<gtk::ListBoxRow>() && w.widget_name() == format!("event:{id}"));
+    let Some(row) = row.and_downcast::<gtk::ListBoxRow>() else {
+        return run.fail(format!("event {id} is not in the list"));
+    };
+    row.emit_activate();
+    wait(400).await;
+    let tt = t(&ui.st.borrow());
+    if let Some(title) = title {
+        match dialog(ui).and_then(|d| find(&d.upcast(), |w| w.is::<adw::EntryRow>())) {
+            Some(e) => e.downcast::<adw::EntryRow>().unwrap().set_text(title),
+            None => run.fail("no title field in the editor".into()),
+        }
+    }
+    if let Some(b) = dialog_button(ui, run, if title.is_some() { tt.save } else { tt.del }) {
+        b.emit_clicked();
+    }
+    wait(400).await;
+}
+
+/// Changes the pinned dates, the events and every setting through the app's own controls.
+async fn restart_change(ui: &Rc<Ui>, run: &Run) {
+    let today = ui.st.borrow().today;
+    resize(ui, 1280, 800).await;
+
+    // Events: add one, rename one, delete one.
+    act(ui, "new-event");
+    wait(400).await;
+    match dialog(ui).and_then(|d| find(&d.upcast(), |w| w.is::<adw::EntryRow>())) {
+        Some(e) => e.downcast::<adw::EntryRow>().unwrap().set_text(ADDED),
+        None => run.fail("no title field in the editor".into()),
+    }
+    let save = t(&ui.st.borrow()).save;
+    if let Some(b) = dialog_button(ui, run, save) {
+        b.emit_clicked();
+    }
+    wait(400).await;
+    change_event(ui, run, "sara", Some(EDITED)).await;
+    change_event(ui, run, "wed", None).await;
+
+    // Pins: add three, unpin the two the app starts with, then move the last one up.
+    for d in [today.add_days(-400), today.add_days(5), today.add_days(12)] {
+        ui.select(d);
+        act(ui, "pin");
+    }
+    let starting: Vec<Day> = ui.st.borrow().pins.iter().copied().take(2).collect();
+    for d in starting {
+        ui.select(d);
+        act(ui, "pin");
+    }
+    ui.act(|st| gahshomar_core::pins::move_pin(&mut st.pins, 2, 0));
+
+    // Settings: the language first (it brings its own calendar and week), then the rest.
+    ui.set_lang(Lang::Fa);
+    wait(400).await;
+    let want = restart_prefs();
+    act(ui, "preferences");
+    wait(400).await;
+    let tt = t(&ui.st.borrow());
+    if let Some(r) = dialog_row::<adw::ComboRow>(ui, run, tt.week) {
+        r.set_selected(1);
+    }
+    if let Some(r) = dialog_row::<adw::ComboRow>(ui, run, tt.names) {
+        r.set_selected(1);
+    }
+    if let Some(r) = dialog_row::<adw::SwitchRow>(ui, run, tt.occasions) {
+        r.set_active(false);
+    }
+    if let Some(r) = dialog_row::<adw::ComboRow>(ui, run, tt.panel_style) {
+        let i = gahshomar_linux::panel::PanelStyle::ALL.iter().position(|s| *s == want.panel_style);
+        r.set_selected(i.unwrap_or(0) as u32);
+    }
+    if let Some(d) = dialog(ui) {
+        d.close();
+    }
+    wait(400).await;
+    let greg = ui.parts.borrow().as_ref().map(|p| p.controls[0].gregorian.clone());
+    if let Some(g) = greg {
+        g.set_active(true);
+    }
+    // What dragging the dividers saves.
+    ui.act(|st| (st.prefs.side, st.prefs.month3, st.prefs.side3) = (want.side, want.month3, want.side3));
+    check_restart_state(ui, run, "before the app is killed");
+}
+
+fn check_restart_state(ui: &Ui, run: &Run, when: &str) {
+    let st = ui.st.borrow();
+    let isos = |v: &[Day]| v.iter().map(|d| d.to_iso()).collect::<Vec<_>>().join(", ");
+    let want = restart_pins(st.today);
+    run.check(st.pins == want, || format!("{when}: pinned dates are [{}], not [{}]", isos(&st.pins), isos(&want)));
+    let mut titles: Vec<&str> = st.book.events().iter().map(|e| e.title.as_str()).collect();
+    titles.sort_unstable();
+    let mut events = [ADDED, EDITED, "Dad's birthday"];
+    events.sort_unstable();
+    run.check(titles == events, || format!("{when}: events are {titles:?}, not {events:?}"));
+    run.check(st.prefs == restart_prefs(), || {
+        format!("{when}: settings are {:?}, not {:?}", st.prefs, restart_prefs())
+    });
+    run.check(st.view.calendar == CalendarKind::Gregorian, || format!("{when}: the month is not Gregorian"));
+}
+
+/// After the kill: everything is there, on screen too. Then empties the table and closes normally.
+async fn restart_check(ui: &Rc<Ui>, run: &Run) {
+    resize(ui, 1280, 800).await;
+    check_restart_state(ui, run, "after the app was killed and opened again");
+    let rows: Vec<String> = ui.st.borrow().pins.iter().map(|d| d.to_iso()).collect();
+    let shown: Vec<String> = all(&win(ui))
+        .into_iter()
+        .filter(|w| w.is::<gtk::ListBoxRow>() && w.is_mapped() && rows.contains(&w.widget_name().to_string()))
+        .map(|w| w.widget_name().to_string())
+        .collect();
+    run.check(shown == rows, || format!("the table shows {shown:?}, not {rows:?}"));
+    shot(ui, run, "restart-kept");
+    let clear = t(&ui.st.borrow()).clear;
+    match button_labelled(&win(ui), clear) {
+        Some(b) => b.emit_clicked(),
+        None => run.fail("no Clear All button".into()),
+    }
+    ui.win.close();
+}
+
+/// After the table was emptied: it is still empty (the starting dates do not come back).
+async fn restart_empty(ui: &Rc<Ui>, run: &Run) {
+    let n = ui.st.borrow().pins.len();
+    run.check(n == 0, || format!("{n} pinned dates came back after Clear All"));
+    let n = ui.st.borrow().book.events().len();
+    run.check(n == 3, || format!("{n} events, not 3"));
+    shot(ui, run, "restart-empty");
 }
