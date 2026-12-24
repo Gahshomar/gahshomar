@@ -2,7 +2,8 @@
 # The top-bar extension in a real, headless GNOME Shell:
 #   linux/tests/gnome-shell.sh OUT_DIR path/to/gahshomar [--no-service]
 # Without the app (dates and occasions only), then with the app's D-Bus service
-# running on the same bus (events), in English and Persian. The extension and
+# running on the same bus (events, and its results in the Activities search), in English and
+# Persian. The extension and
 # the shell's clock both use the real date, so every picture shows one today;
 # the expected texts come from `gahshomar panel --format json`. Each step is checked
 # through the shell's Eval and photographed; the pictures are also joined into a
@@ -43,6 +44,11 @@ echo '{"lang":"en"}' > "$GAHSHOMAR_HOME/prefs.json"
 gsettings set org.gnome.shell enabled-extensions "['gahshomar@gahshomar.org']"
 gsettings set org.gnome.shell disable-user-extensions false
 gsettings set org.gnome.shell welcome-dialog-last-shown-version '999'
+gsettings set org.gnome.desktop.notifications show-banners false   # "Logged in as a privileged user"
+# Where the app's launcher and its search provider go later, as linux/install.sh puts them.
+APP="$HOME/app"
+mkdir -p "$APP/bin" "$APP/share/applications" "$APP/share/gnome-shell/search-providers"
+export PATH="$APP/bin:$PATH" XDG_DATA_DIRS="$APP/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
 gnome-shell --headless --unsafe-mode --virtual-monitor 1280x800 --wayland-display gs-test > "$OUT/shell.log" 2>&1 & SHELL_PID=$!
 SVC_PID=
 trap 'kill $SHELL_PID $SVC_PID 2>/dev/null || true' EXIT
@@ -113,7 +119,14 @@ if [ -z "$NO_SERVICE" ]; then
 {"app":"gahshomar","v":2,"events":[{"id":"sara","title":"تولد سارا","cal":"persian","m":$PM,"d":$PD,"y":1371,"alarm":1,"note":""},
 {"id":"baba","title":"سالگرد پدربزرگ","cal":"persian","m":10,"d":30,"alarm":1,"note":""}]}
 JSON
-  "$CLI" service & SVC_PID=$!
+  cp "$CLI" "$APP/bin/gahshomar"   # a copy: `gahshomar open` looks for the app beside itself
+  # Stands in for the app: notes the day it is asked to open.
+  printf '#!/bin/sh\necho "$@" > "%s/opened"\n' "$HOME" > "$APP/bin/gahshomar-gtk"
+  chmod +x "$APP/bin/gahshomar-gtk"
+  cp -r "$HERE/../../data/icons" "$APP/share/icons"
+  cp "$HERE/../data/org.gahshomar.Gahshomar.search-provider.ini" "$APP/share/gnome-shell/search-providers/"
+  cp "$HERE/../data/org.gahshomar.Gahshomar.desktop" "$APP/share/applications/"
+  "$APP/bin/gahshomar" service & SVC_PID=$!
   for _ in $(seq 50); do gdbus introspect --session -d org.gahshomar.Gahshomar.Service -o /org/gahshomar/Gahshomar/Service >/dev/null 2>&1 && break; sleep 0.1; done
   ev "$X.menu.open(); 'ok'" >/dev/null
   sleep 1
@@ -123,10 +136,41 @@ JSON
   ev "$X.menu.close(); 'ok'" >/dev/null
   echo '{"lang":"en"}' > "$GAHSHOMAR_HOME/prefs.json"
   sleep 1.5
+  # The shell itself takes a few seconds to notice a new launcher.
+  for _ in $(seq 100); do ev "Shell.AppSystem.get_default().lookup_app('org.gahshomar.Gahshomar.desktop') !== null" | grep -q true && break; sleep 0.1; done
   ev "$X.menu.open(); 'ok'" >/dev/null
   sleep 1
+  check "app items appear once the app is installed" "[$X._appSep, ...$X._appItems].every(i => i.visible)"
   shot en-with-app
+  ev "$X._appItems[0].activate(null); 'ok'" >/dev/null
+  for _ in $(seq 50); do [ -s "$HOME/opened" ] && break; sleep 0.1; done
+  if [ "$(cat "$HOME/opened" 2>&1)" = "$ISO" ]; then echo "ok: Open Gahshomar opens the app on the day"
+  else echo "FAIL: Open Gahshomar: $(cat "$HOME/opened" 2>&1)"; FAILS=$((FAILS+1)); fi
   ev "$X.menu.close(); 'ok'" >/dev/null
+
+  # The Activities search, asked through the shell as a user would type.
+  D="Main.overview.searchController._searchResults._providers.find(p => p.id === 'org.gahshomar.Gahshomar.desktop')?.display"
+  R="$D?._content?.get_children()[0]?.metaInfo"   # its first result
+  search() { # search NAME TEXT EXPECTED-FIRST-RESULT
+    ev "Main.overview.searchEntry.set_text(''); 'ok'" >/dev/null
+    ev "Main.overview.searchEntry.set_text('$2'); 'ok'" >/dev/null
+    for _ in $(seq 50); do [ "$(ev "$D?.visible && $R?.name === '$3'" 2>/dev/null)" = true ] && break; sleep 0.1; done
+    check "search: $2" "$D?.visible && $R?.name === '$3'"
+    check "search: $2 has its day as the icon" "$R.createIcon(24).gicon !== null"
+    shot "$1"
+  }
+  ev 'Main.overview.show(); "ok"' >/dev/null
+  sleep 1
+  search en-search yalda 'Yalda night'
+  search en-search-date 1405/10/11 'Friday January 1, 2027'
+  search en-search-gregorian 2026-12-21 'Monday 30 Azar 1405'
+  search en-search-event سارا 'تولد سارا'
+  echo '{"lang":"fa"}' > "$GAHSHOMAR_HOME/prefs.json"
+  sleep 2.5
+  search fa-search یلدا 'شب یلدا'
+  search fa-search-gregorian 2026-12-21 'دوشنبه ۳۰ آذر ۱۴۰۵'
+  search fa-search-event سارا 'تولد سارا'
+  ev 'Main.overview.searchEntry.set_text(""); Main.overview.hide(); "ok"' >/dev/null
 fi
 check "extension had no errors" "Main.extensionManager.lookup('gahshomar@gahshomar.org').error === ''"
 if grep -iE "gahshomar.*(error|exception)|JS ERROR" "$OUT/shell.log" \

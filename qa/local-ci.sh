@@ -110,6 +110,7 @@ if runs linux.yml; then
   check "linux: fmt/clippy/test cli" bash -c 'cargo fmt --check -p gahshomar-linux -p gahshomar-cli && cargo clippy -p gahshomar-linux -p gahshomar-cli --all-targets -- -D warnings && cargo test -p gahshomar-linux -p gahshomar-cli'
   if have dbus-run-session; then
     check "linux: D-Bus smoke" bash -c 'cargo build -q -p gahshomar-cli && dbus-run-session -- linux/tests/dbus-smoke.sh target/debug/gahshomar'
+    check "linux: tray smoke" bash -c 'cargo build -q -p gahshomar-cli && linux/tests/tray-smoke.sh target/debug/gahshomar "$1"' _ "$OUT/tray"
   else skip "linux: D-Bus smoke" "needs dbus-run-session"; fi
   check "linux: GNOME tables current" bash -c 'cargo run -q -p gahshomar-linux --example gnome_tables > "linux/gnome-shell/gahshomar@gahshomar.org/tables.js" && git diff --exit-code -- linux/gnome-shell'
   if pkg-config --exists gtk4 libadwaita-1 2>/dev/null && have Xvfb; then

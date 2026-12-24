@@ -5,6 +5,7 @@
 //! a day and what is coming up; every answer is JSON (see `gahshomar_linux::view`).
 //! It tells them when the date changes (`DayChanged`, also after a resume or a
 //! time-zone change) and when events or settings change (`EventsChanged`).
+//! The same process answers GNOME's Activities search (`search_provider.rs`).
 //! The interface is described in `linux/dbus/org.gahshomar.Gahshomar.Service1.xml`.
 
 use std::sync::{Arc, Mutex};
@@ -19,11 +20,11 @@ use zbus::{connection, fdo, interface};
 pub const BUS_NAME: &str = "org.gahshomar.Gahshomar.Service";
 pub const OBJECT_PATH: &str = "/org/gahshomar/Gahshomar/Service";
 
-struct State {
+pub struct State {
     store: Store,
     prefs: Prefs,
-    book: EventBook,
-    today: Day,
+    pub book: EventBook,
+    pub today: Day,
     stamps: (Option<SystemTime>, Option<SystemTime>),
 }
 
@@ -35,7 +36,7 @@ impl State {
         let stamps = stamps(&store);
         State { store, prefs, book, today, stamps }
     }
-    fn ctx(&self, lang: &str) -> Ctx {
+    pub fn ctx(&self, lang: &str) -> Ctx {
         let l = match lang {
             "fa" => Some(Lang::Fa),
             "en" => Some(Lang::En),
@@ -100,15 +101,7 @@ impl Service {
 
     /// Opens the app, on a day when `iso` is a date.
     async fn open_app(&self, iso: &str) -> fdo::Result<()> {
-        let mut c = std::process::Command::new(std::env::current_exe().map_err(|e| fdo::Error::Failed(e.to_string()))?);
-        c.arg("open");
-        if Day::parse_iso(iso).is_ok() {
-            c.arg(iso);
-        }
-        let mut child = c.spawn().map_err(|e| fdo::Error::Failed(e.to_string()))?;
-        // `gahshomar open` hands over to the app and exits; reap it so no zombie stays.
-        std::thread::spawn(move || child.wait());
-        Ok(())
+        crate::tray::open(Day::parse_iso(iso).is_ok().then_some(iso)).map_err(|e| fdo::Error::Failed(e.to_string()))
     }
 
     /// The saved language ("fa" or "en").
@@ -147,6 +140,7 @@ async fn serve() -> zbus::Result<()> {
     let state = Arc::new(Mutex::new(State::load(Store::new())));
     let conn = connection::Builder::session()?
         .serve_at(OBJECT_PATH, Service { state: state.clone() })?
+        .serve_at(crate::search_provider::OBJECT_PATH, crate::search_provider::SearchProvider::new(state.clone()))?
         .name(BUS_NAME)?
         .build()
         .await?;

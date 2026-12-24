@@ -498,7 +498,8 @@ class GahshomarIndicator extends PanelMenu.Button {
         }
         // New rows take the menu's direction, so START is the right edge in Persian.
         this._comingBox.set_text_direction(this._dir);
-        // The app's menu items only when the app is installed.
+        // The app's menu items only when the app is installed (it can come or go meanwhile).
+        this._app = Shell.AppSystem.get_default().lookup_app(`${APP_ID}.desktop`);
         const app = this._app !== null;
         for (const it of [this._appSep, ...this._appItems])
             it.visible = app;
