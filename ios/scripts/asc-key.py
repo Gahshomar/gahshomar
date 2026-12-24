@@ -9,7 +9,7 @@ never prints a secret.
 Usage: asc-key.py check            exit 0: Apple accepts the key; 1: it does not, or it can't upload
        asc-key.py write <folder>   writes AuthKey.p8, key-id, issuer-id and team-id for xcodebuild
 """
-import base64, json, os, re, subprocess, sys, tempfile, time
+import base64, http.client, json, os, re, subprocess, sys, tempfile, time
 import urllib.error, urllib.parse, urllib.request
 
 API = os.environ.get('ASC_API', 'https://api.appstoreconnect.apple.com')
@@ -88,24 +88,31 @@ def token(s, key_file, individual=False):
     return (text + b'.' + b64(raw_signature(r.stdout))).decode()
 
 
-def ask(path, bearer):
+def ask(path, bearer, method='GET', body=None):
     """(HTTP status, Apple's error code, answer)"""
-    req = urllib.request.Request(API + path, headers={'Authorization': 'Bearer ' + bearer})
+    req = urllib.request.Request(API + path, method=method, headers={'Authorization': 'Bearer ' + bearer})
+    if body is not None:
+        req.data = json.dumps(body).encode()
+        req.add_header('Content-Type', 'application/json')
     for wait in (3, 10, None):
+        # A request that makes something is sent once: Apple may have made it without saying so.
+        again = wait and method in ('GET', 'DELETE')
         try:
             with urllib.request.urlopen(req, timeout=30) as r:
-                return r.status, '', json.load(r)
+                text = r.read()
+                return r.status, '', json.loads(text) if text else {}
         except urllib.error.HTTPError as e:
-            if e.code >= 500 and wait:
+            if again and (e.code >= 500 or e.code == 429):
                 time.sleep(wait)
                 continue
             try:
-                code = json.load(e)['errors'][0].get('code', '')
+                answer = json.load(e)
+                code = answer['errors'][0].get('code', '')
             except Exception:
-                code = ''
-            return e.code, re.sub(r'[^A-Z_.]', '', code), {}
-        except (urllib.error.URLError, TimeoutError):
-            if not wait:
+                answer, code = {}, ''
+            return e.code, re.sub(r'[^A-Z_.]', '', code), answer
+        except (OSError, ValueError, http.client.HTTPException):
+            if not again:
                 raise Problem('Apple did not answer. Run this again later.')
             time.sleep(wait)
 
@@ -122,6 +129,8 @@ def check(s, key_file):
         raise Problem('Apple does not accept the key. Either ASC_KEY_ID or ASC_ISSUER_ID does not belong to the .p8 file in ASC_KEY_P8, or the key was revoked.')
     if 'AGREEMENT' in code:
         raise Problem('An agreement with Apple is waiting. The account holder has to accept it on developer.apple.com/account or in App Store Connect > Business.')
+    if status >= 500 or status == 429:
+        raise Problem('Apple is busy. Run this again later.')
     if status != 200:
         raise Problem('Apple knows the key but refuses this request. The key may need the Admin role.')
     if not apps.get('data'):

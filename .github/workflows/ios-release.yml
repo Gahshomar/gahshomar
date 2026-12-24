@@ -7,15 +7,15 @@
 #   APPLE_TEAM_ID       the 10-character Team ID (developer.apple.com > Account > Membership details)
 #   ASC_KEY_ID          an App Store Connect API key's Key ID (App Store Connect > Users and Access >
 #   ASC_ISSUER_ID         Integrations > App Store Connect API; the Issuer ID is above the key list;
-#   ASC_KEY_P8            the key needs the Admin role so Xcode can create the signing certificate and
-#                         profiles itself), and the downloaded AuthKey_XXXX.p8 file's whole text
+#   ASC_KEY_P8            the key needs the Admin role to make the signing certificate and profiles),
+#                         and the downloaded AuthKey_XXXX.p8 file's whole text
 # and an app record exists in App Store Connect with the bundle ID org.gahshomar.Gahshomar.
 #
 # The archive is signed "to run locally" (ios/scripts/adhoc-sign.sh, which only records each
-# bundle's entitlements), and signed for the App Store when it is exported: with the API key, Xcode
-# registers the bundle IDs and the App Group and makes the certificate and profiles. Archiving with
-# automatic signing would ask for a development profile, which Apple gives only to a team with a
-# registered device. Nothing is kept here.
+# bundle's entitlements), and signed for the App Store when it is exported, with a certificate and
+# profiles that ios/scripts/asc-sign.py makes through Apple's API for this one upload and removes
+# after it. Xcode's automatic signing would do the same, but its own sign-in refuses the API key.
+# Nothing is kept here.
 name: iOS release
 
 on:
@@ -59,6 +59,7 @@ jobs:
             echo "ok=false" >> "$GITHUB_OUTPUT"
           else
             python3 ios/scripts/asc-key.py check
+            python3 ios/scripts/asc-sign.py ids
             echo "ok=true" >> "$GITHUB_OUTPUT"
           fi
   release:
@@ -69,6 +70,15 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+      # Before the build, so that a problem at Apple shows in a minute.
+      - name: Make the certificate and profiles
+        if: needs.key.outputs.ok == 'true'
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          P8: ${{ secrets.ASC_KEY_P8 }}
+        run: python3 ios/scripts/asc-sign.py prepare "$RUNNER_TEMP/asc"
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-apple-watchos,aarch64-apple-watchos-sim
@@ -108,6 +118,9 @@ jobs:
           done
           unset b
           codesign --verify --deep --strict "$app"
+      - name: Sign for the App Store
+        if: needs.key.outputs.ok == 'true'
+        run: ios/scripts/testflight-export.sh "$RUNNER_TEMP/Gahshomar.xcarchive" "$RUNNER_TEMP/asc"
       - name: Upload to App Store Connect (TestFlight)
         if: needs.key.outputs.ok == 'true'
         env:
@@ -116,22 +129,28 @@ jobs:
           ISSUER: ${{ secrets.ASC_ISSUER_ID }}
           P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
-          python3 ios/scripts/asc-key.py write "$RUNNER_TEMP/asc"
-          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0"><dict>
-            <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>upload</string>
-            <key>teamID</key><string>$(cat "$RUNNER_TEMP/asc/team-id")</string>
-            <key>signingStyle</key><string>automatic</string>
-            <key>manageAppVersionAndBuildNumber</key><false/>
-          </dict></plist>
-          EOF
-          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Gahshomar.xcarchive" \
-            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" \
-            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey.p8" \
-            -authenticationKeyID "$(cat "$RUNNER_TEMP/asc/key-id")" -authenticationKeyIssuerID "$(cat "$RUNNER_TEMP/asc/issuer-id")"
-      - name: Remove the key
-        if: always()
-        run: rm -rf "$RUNNER_TEMP/asc"
+          python3 ios/scripts/asc-sign.py upload "$RUNNER_TEMP"/asc/export/*.ipa \
+            "$(sed 's/-.*//' ios/testflight-version.txt)" ${{ github.run_number }}
+      - name: Revoke the certificate and delete the profiles
+        if: always() && needs.key.outputs.ok == 'true'
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          P8: ${{ secrets.ASC_KEY_P8 }}
+        run: python3 ios/scripts/asc-sign.py clean "$RUNNER_TEMP/asc"
+  # Apple checks the build after the upload, which takes some minutes and needs no Mac.
+  arrived:
+    needs: [key, release]
+    if: needs.key.outputs.ok == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Wait until TestFlight has the build
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          P8: ${{ secrets.ASC_KEY_P8 }}
+        run: python3 ios/scripts/asc-sign.py arrived ${{ github.run_number }}
