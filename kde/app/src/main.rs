@@ -1,8 +1,8 @@
 //! Gahshomar for KDE Plasma. The app is a Kirigami window (qml/) over the shared model
 //! (gahshomar-kde-model), which uses the Rust core for every date.
 //!
-//! `gahshomar-kde [YYYY-MM-DD]` opens on that day; `gahshomar-kde --new` opens the editor for
-//! a new yearly event, `--settings` the settings; `--krunner` is Plasma search's runner
+//! `gahshomar-kde [YYYY-MM-DD]` opens on that day; `gahshomar-kde --new[=YYYY-MM-DD]` opens the
+//! editor for a new yearly event, `--settings` the settings; `--krunner` is Plasma search's runner
 //! (runner.cpp), started by D-Bus. A running window takes the argument instead (start.cpp).
 
 mod bridge;

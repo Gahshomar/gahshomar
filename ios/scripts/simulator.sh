@@ -37,6 +37,8 @@ xcrun simctl boot "$ID" >/dev/null 2>&1 || true
 xcrun simctl bootstatus "$ID" -b >/dev/null
 # The iPad shows the runner's date beside the clock, which is not the app's fixed day (18 Dec 2026).
 xcrun simctl spawn "$ID" defaults write com.apple.UIKit StatusBarHidesDate 1 >&2 || true
+# No first-use page over the keyboard ("Speed up your typing by sliding your finger").
+xcrun simctl spawn "$ID" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction 1 >&2 || true
 xcrun simctl status_bar "$ID" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 \
   --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100 >&2 || true
 echo "$ID"

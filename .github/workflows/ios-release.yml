@@ -82,6 +82,8 @@ jobs:
           ios/scripts/adhoc-sign.sh "$RUNNER_TEMP/Gahshomar.xcarchive/Products/Applications/Gahshomar.app"
       - name: Check the archive (embedded watch app, both watch architectures, privacy manifests, versions, entitlements)
         run: |
+          # Names the check that failed, and in which of the bundles.
+          trap 'echo "::error::Archive check failed: $BASH_COMMAND${b:+ (in $b)}"' ERR
           app="$RUNNER_TEMP/Gahshomar.xcarchive/Products/Applications/Gahshomar.app"
           watch="$app/Watch/GahshomarWatch.app"
           test -d "$app/PlugIns/GahshomarWidgets.appex"
@@ -93,6 +95,7 @@ jobs:
             test "$(plutil -extract CFBundleShortVersionString raw "$b/Info.plist")" = "$(sed 's/-.*//' ios/testflight-version.txt)"
             codesign -d --entitlements - --xml "$b" 2> /dev/null | grep -q group.org.gahshomar.Gahshomar
           done
+          unset b
           codesign --verify --deep --strict "$app"
       - name: Upload to App Store Connect (TestFlight)
         if: steps.ready.outputs.ok == 'true'

@@ -80,6 +80,27 @@ function callService(method, args, cancellable = null) {
     });
 }
 
+/// Tags every text under `actor` with the menu's language, so Persian is shaped as
+/// Persian (the digits ۴, ۵ and ۶ above all) on a desktop in another language too:
+/// otherwise Pango picks fonts and shapes by the desktop's own language. The tag is
+/// markup, because St replaces a text's attribute list whenever its style changes.
+function setTextLang(actor, lang) {
+    const tag = lang === 'fa' ? 'fa' : 'en';
+    const walk = a => {
+        if (a instanceof Clutter.Text) {
+            const text = a.get_text();
+            if (text && (a._gahshomarLang !== tag || a._gahshomarText !== text)) {
+                a.set_markup(`<span lang="${tag}">${GLib.markup_escape_text(text, -1)}</span>`);
+                a._gahshomarLang = tag;
+                a._gahshomarText = a.get_text();
+            }
+        }
+        for (const c of a.get_children())
+            walk(c);
+    };
+    walk(actor);
+}
+
 // Today, or the day GAHSHOMAR_TODAY (YYYY-MM-DD) names, for the tests.
 function today() {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(GLib.getenv('GAHSHOMAR_TODAY') ?? '');
@@ -170,6 +191,7 @@ class GahshomarIndicator extends PanelMenu.Button {
     _updateLabel() {
         const p = this._prefs;
         this._label.text = C.inRange(this._today) ? C.panelText(this._today, p.panelStyle, p.lang, p.monthNames) : '';
+        setTextLang(this._label, p.lang);
     }
 
     /// Back to today's Persian month (glance surfaces open on the Persian date).
@@ -227,8 +249,10 @@ class GahshomarIndicator extends PanelMenu.Button {
 
         const row2 = new St.BoxLayout({style_class: 'gahshomar-row'});
         const icon = name => new St.Icon({icon_name: name, style_class: 'popup-menu-icon'});
-        const back = rtl ? 'go-next-symbolic' : 'go-previous-symbolic';
-        const fwd = rtl ? 'go-previous-symbolic' : 'go-next-symbolic';
+        // On a right-to-left desktop St mirrors these icons itself, whatever the menu's language.
+        const swap = rtl !== (Clutter.get_default_text_direction() === Clutter.TextDirection.RTL);
+        const back = swap ? 'go-next-symbolic' : 'go-previous-symbolic';
+        const fwd = swap ? 'go-previous-symbolic' : 'go-next-symbolic';
         this._prevBtn = this._button(null, 'gahshomar-arrow', () => this._step(-1), icon(back), this._s('prevMonth'));
         this._nextBtn = this._button(null, 'gahshomar-arrow', () => this._step(1), icon(fwd), this._s('nextMonth'));
         this._monthBtn = this._button('', 'gahshomar-pill gahshomar-picker', () => this._toggle('months'));
@@ -478,6 +502,7 @@ class GahshomarIndicator extends PanelMenu.Button {
         const app = this._app !== null;
         for (const it of [this._appSep, ...this._appItems])
             it.visible = app;
+        setTextLang(this.menu.box, lang);
     }
 
     // ---- the app ----

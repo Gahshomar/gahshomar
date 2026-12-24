@@ -8,6 +8,8 @@
 //  - plasmoid (spec "plasmoid:<out>:<kde/plasmoid folder>"): the Plasma applet's views
 //    (plasmoid/tests/Harness.qml) against the running D-Bus service: screenshots, checks of
 //    what each control does, and the same width checks.
+//  - restart-1 … restart-4: change everything, close or be killed, and check what a new run
+//    shows (tests/restart.sh starts, closes and kills the app).
 // Every check that fails prints "[drive] FAIL ..." and the app exits with status 1.
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -22,7 +24,7 @@ Item {
     property int failures: 0
     property var scope: null      // where find() looks first (the applet harness)
     property string appletDir: ""
-    property bool slow: script.startsWith("flows") || script.startsWith("plasmoidflows")
+    property bool slow: script.startsWith("flows") || script.startsWith("plasmoidflows") || script.startsWith("plasmoidhandover")
     parent: QQC2.Overlay.overlay
     anchors.fill: parent
     z: 2000
@@ -45,6 +47,9 @@ Item {
         else if (script === "flows-fa" || script === "flows-en") flows(script.slice(6))
         else if (script === "plasmoid") plasmoid(false)
         else if (script === "plasmoidflows" || script === "plasmoidflows-en") plasmoid(true, script.endsWith("-en") ? "en" : "fa")
+        // tests/plasma-film.sh: the applet film, then a pause in which KRunner is called up over it
+        else if (script === "plasmoidhandover" || script === "plasmoidhandover-en") plasmoid(true, script.endsWith("-en") ? "en" : "fa", true)
+        else if (script.startsWith("restart-")) restart(Number(script.slice(8)))
         else { fail("unknown script " + script) }
         then(() => { log("done, failures: " + failures); Qt.exit(failures ? 1 : 0) })
         next()
@@ -76,7 +81,6 @@ Item {
             if (it.objectName === name && it.visible !== false) return it
             const kids = it.children || []
             for (let i = kids.length - 1; i >= 0; i--) stack.push(kids[i])
-            if (it.contentItem && it.contentItem !== it && kids.indexOf(it.contentItem) < 0) stack.push(it.contentItem)
         }
         return null
     }
@@ -120,7 +124,8 @@ Item {
             target.grabToImage(r => { if (!r.saveToFile(drv.out + "/" + name + ".png")) drv.fail("could not save " + name) })
         }, 400)
     }
-    function resize(w, h) { then(() => { root.width = w; root.height = h }, 600) }
+    // Without a window manager the window can lose the focus when a dialog closes: take it back.
+    function resize(w, h) { then(() => { root.width = w; root.height = h; root.requestActivate() }, 600) }
     // Waits (up to 10 s) until cond() holds; fails with `what` if it never does.
     function waitFor(cond, what) {
         then(() => {
@@ -180,7 +185,9 @@ Item {
             then(() => root.closePopups())
             then(() => { const ev = JSON.parse(Backend.export_info()).events[0]; root.editEvent(ev.id) }, 600)
             grab(lang + "-editor")
-            then(() => eventDialog.close())
+            press("edMonth")
+            grab(lang + "-editor-month")
+            then(() => { root.targets.edMonths.close(); eventDialog.close() })
             then(() => root.newEvent(), 600)
             grab(lang + "-editor-new")
             then(() => eventDialog.close())
@@ -189,11 +196,17 @@ Item {
             then(() => exportDialog.close())
             then(() => root.settings(), 900)
             grab(lang + "-settings-general", () => settingsDialog.configViewItem ? settingsDialog.configViewItem.contentItem.children[0] : null)
-            then(() => settingsDialog.configViewItem.close(), 300)
+            then(() => { scope = settingsDialog.configViewItem.contentItem; find("prefWeek").popup.open() }, 300)
+            grab(lang + "-settings-week", () => find("prefWeek").popup.contentItem.parent)
+            then(() => { find("prefWeek").popup.close(); scope = null; settingsDialog.configViewItem.close() }, 300)
             then(() => settingsDialog.openDialog("events"), 900)
             grab(lang + "-settings-events", () => settingsDialog.configViewItem ? settingsDialog.configViewItem.contentItem.children[0] : null)
             then(() => settingsDialog.configViewItem.close(), 300)
+            then(() => settingsDialog.openDialog("about"), 900)
+            grab(lang + "-settings-about", () => settingsDialog.configViewItem ? settingsDialog.configViewItem.contentItem.children[0] : null)
+            then(() => settingsDialog.configViewItem.close(), 300)
             then(() => { tour.begin(); tour.i = 7 }, 500)
+            then(() => expect(tour.step && tour.step.title !== "" && tour.box.width > 0, "the tour names a control and frames it"))
             grab(lang + "-tour")
             then(() => { tour.running = false })
             resize(1600, 820)
@@ -203,6 +216,12 @@ Item {
             then(() => { root.act("clearPins") })
             resize(1240, 720)
             grab(lang + "-nopins")
+            // no pins and nothing in the next 60 days: both empty texts, side by side and stacked
+            then(() => { root.act("setPref", { key: "occasions", value: false }); root.act("select", "2027-04-10") })
+            then(() => expect(root.v.list.length === 0, "nothing coming up"))
+            grab(lang + "-empty")
+            resize(440, 1000)
+            grab(lang + "-empty-narrow")
         }
     }
 
@@ -225,7 +244,7 @@ Item {
     function rectOf(it) { const p = it.mapToItem(null, 0, 0); return Qt.rect(p.x, p.y, it.width, it.height) }
     function overlap(a, b) { return a.x + 1 < b.x + b.width && b.x + 1 < a.x + a.width && a.y + 1 < b.y + b.height && b.y + 1 < a.y + a.height }
     // Dates and the month must never be cut short.
-    readonly property var keep: ["pinMain", "pinOther", "pinOther2", "pinEv", "selLong", "selWday", "wdHead", "monthBtn"]
+    readonly property var keep: ["pinMain", "pinOther", "pinOther2", "pinEv", "upTitle", "upSub", "xTitle", "xEvTitle", "xEvEvery", "selLong", "selWday", "wdHead", "monthBtn"]
 
     function check(tag, top) {
         top = top || QQC2.Overlay.overlay.parent
@@ -248,6 +267,8 @@ Item {
             }
             const r = rectOf(it)
             if (r.x < -1 || r.x + r.width > W + 1) { fail(tag + ": runs off the window: '" + it.text + "'"); n++ }
+            // Persian joins parts with "، ": a middle dot reads like the Persian zero.
+            if (root.v.lang === "fa" && String(it.text).indexOf("·") >= 0) { fail(tag + ": middle dot in Persian text: '" + it.text + "'"); n++ }
         }
         // 2. no text under a scroll bar that is showing
         const bars = []
@@ -265,6 +286,16 @@ Item {
             const tr = Qt.rect(it.effectiveHorizontalAlignment === Text.AlignRight ? r.x + r.width - w : r.x, r.y, w, r.height)
             for (const b of bars) if (overlap(tr, rectOf(b))) { fail(tag + ": text under a scroll bar: '" + it.text + "'"); n++ }
         }
+        // ...nor a button
+        const bs = [top]
+        while (bs.length) {
+            const it = bs.pop()
+            if (!it || !it.visible || it.opacity === 0) continue
+            if (typeof it.checkable === "boolean" && typeof it.pressed === "boolean" && it.width > 1 && bars.indexOf(it) < 0) {
+                for (const b of bars) if (overlap(rectOf(it), rectOf(b)) && !isInside(b, it)) { fail(tag + ": button under a scroll bar: " + desc(it)); n++ }
+            }
+            for (const k of it.children || []) bs.push(k)
+        }
         // 3. controls side by side in one row or flow must not overlap
         const stack = [top]
         while (stack.length) {
@@ -281,8 +312,33 @@ Item {
             }
             for (const k of it.children || []) stack.push(k)
         }
+        // 4. every month in a month grid fits its button
+        const ms = [top]
+        while (ms.length) {
+            const it = ms.pop()
+            if (!it || !it.visible) continue
+            if (/^(edM|m)onth-\d+$/.test(it.objectName || "")) {
+                nameMetrics.font = it.font
+                nameMetrics.text = it.text
+                if (nameMetrics.advanceWidth > it.availableWidth + 1) {
+                    fail(tag + ": month name cut in its grid button: '" + it.text + "' (" + Math.round(nameMetrics.advanceWidth) + " > " + Math.round(it.availableWidth) + ")"); n++
+                }
+            }
+            for (const k of it.children || []) ms.push(k)
+        }
+        // 5. a pinned row holds all its lines (dates, event, days)
+        for (const { it } of leaves(top)) {
+            const col = it.parent
+            const tall = col && col.objectName === "pinDates" && col.implicitHeight > col.parent.height + 1
+            if (tall || it.objectName === "pinEv" && it.contentHeight > col.height + 1) {
+                fail(tag + ": pinned row too short for its lines: '" + it.text + "'"); n++
+                break
+            }
+        }
         if (!n) log("ok " + tag + " (" + texts + " texts)")
     }
+    TextMetrics { id: nameMetrics }
+    function isInside(a, b) { for (let p = a; p; p = p.parent) if (p === b) return true; return false }
     function inside(r, c) { return r.x >= c.x - 1 && r.y >= c.y - 1 && r.x + r.width <= c.x + c.width + 1 && r.y + r.height <= c.y + c.height + 1 }
     function desc(it) { return (it.objectName || String(it).split("(")[0]) + (it.text ? " '" + it.text + "'" : "") }
 
@@ -312,8 +368,84 @@ Item {
                 resize(w, h)
                 then(() => check(lang + " " + w + "x" + h), 50)
                 grab("sweep-" + lang + "-" + w + "x" + h)
+                then(() => {
+                    const l = find("c-events"), rows = l ? l.contentItem.children.filter(r => r.visible && r.height > 0 && r.modelData) : []
+                    if (l && !l.interactive && !(rows.length === root.v.list.length && rows.every(r => r.mapToItem(null, 0, r.height).y <= find("c-side").footer.mapToItem(null, 0, 0).y + 1)))
+                        fail(lang + " " + w + "x" + h + ": Coming up is cut on a narrow window")
+                }, 0)
+                // where the pinned table is below the fold, scroll to it and check and picture it too
+                then(() => { pinsScrolled = scrollToPins() }, 50)
+                then(() => { if (pinsScrolled) check(lang + " " + w + "x" + h + " pinned rows") }, 300)
+                then(() => { if (pinsScrolled) grabNow("sweep-" + lang + "-" + w + "x" + h + "-pins") }, 50)
+                then(() => scrollBack(), 50)
+            }
+            // a very long event name: whole in the pinned table and in Coming up at every width
+            then(() => {
+                const fa = lang === "fa"
+                root.act("saveEvent", { id: "", title: fa ? "سالگرد ازدواج مادربزرگ و پدربزرگ، ناهار با همهٔ خانواده در باغ دایی بهرام" : "Grandmother and Grandfather’s wedding anniversary, lunch with the whole family", cal: "persian", m: 11, d: 10, y: "1340", alarm: 1, note: "" })
+            }, 300)
+            for (const [w, h] of [[360, 740], [360, 1180], [600, 960], [1024, 768], [1280, 800]]) {
+                resize(w, h)
+                // the whole name in Coming up, then in the pinned table
+                if (w < 900) {
+                    then(() => { if (scrollToPins()) pinsFlick.contentY = Math.max(0, find("c-events").mapToItem(pinsFlick.contentItem, 0, 0).y) }, 50)
+                    then(() => check(lang + " " + w + "x" + h + " long name coming up"), 300)
+                    then(() => grabNow("sweep-" + lang + "-" + w + "x" + h + "-long-name-coming-up"), 50)
+                    then(() => scrollBack(), 50)
+                }
+                then(() => {
+                    pinsScrolled = scrollToPins()
+                    if (pinsScrolled) pinsFlick.contentY = pinsFlick.contentHeight - pinsFlick.height
+                    else find("pinList").positionViewAtEnd()
+                }, 50)
+                then(() => { check(lang + " " + w + "x" + h + " long name"); if (!find("pin-2027-01-30")) fail("no pinned row for the long name") }, 300)
+                then(() => grabNow("sweep-" + lang + "-" + w + "x" + h + "-long-name"), 50)
+                then(() => scrollBack(), 50)
+            }
+            for (const [w, h] of [[360, 740], [360, 1180], [1280, 800]]) {
+                resize(w, h)
+                then(() => root.exportIcs(), 600)
+                then(() => { check(lang + " " + w + "x" + h + " long name export", exportDialog.background.parent) }, 50)
+                grab("sweep-" + lang + "-" + w + "x" + h + "-long-name-export")
+                then(() => exportDialog.close(), 300)
+            }
+            then(() => { for (const e of JSON.parse(Backend.export_info()).events) if (e.title.length > 60) root.act("deleteEvent", e.id) }, 300)
+            // the dialogs, at a phone and a desktop size
+            for (const [w, h] of [[360, 740], [1280, 800]]) {
+                resize(w, h)
+                then(() => { const ev = JSON.parse(Backend.export_info()).events[0]; root.editEvent(ev.id) }, 600)
+                then(() => check(lang + " " + w + "x" + h + " editor", eventDialog.background.parent), 50)
+                press("edMonth")
+                then(() => { check(lang + " " + w + "x" + h + " editor month grid", eventDialog.background.parent); check(lang + " " + w + "x" + h + " editor month grid", root.targets.edMonths.contentItem) }, 600)
+                grab("sweep-" + lang + "-" + w + "x" + h + "-editor-month")
+                then(() => { root.targets.edMonths.close(); eventDialog.close() }, 300)
+                then(() => root.exportIcs(), 600)
+                then(() => check(lang + " " + w + "x" + h + " export", exportDialog.background.parent), 50)
+                grab("sweep-" + lang + "-" + w + "x" + h + "-export")
+                then(() => exportDialog.close(), 300)
             }
         }
+    }
+
+    // The scrolling page the pinned table sits in on narrow windows, if any.
+    property bool pinsScrolled: false
+    property var pinsFlick: null
+    function scrollToPins() {
+        const t = root.targets.pins
+        if (!t || !t.visible) return false
+        for (let p = t.parent; p; p = p.parent) {
+            if (p.contentY !== undefined && p.contentHeight > p.height + 1) {
+                const y = t.mapToItem(p.contentItem, 0, 0).y
+                p.contentY = Math.max(0, Math.min(p.contentHeight - p.height, y))
+                pinsFlick = p
+                return true
+            }
+        }
+        return false
+    }
+    function scrollBack() { if (pinsFlick) pinsFlick.contentY = 0; pinsFlick = null }
+    function grabNow(name) {
+        QQC2.Overlay.overlay.parent.grabToImage(r => { if (!r.saveToFile(drv.out + "/" + name + ".png")) drv.fail("could not save " + name) })
     }
 
     // Names the step about to happen, in the video's language, for its caption (drive.sh).
@@ -382,6 +514,12 @@ Item {
         press("newBtn")
         then(() => { const f = find("edTitle"); if (f) { f.text = ""; typing.target = f; typing.text = fa ? "تولد آرش" : "Arash’s birthday"; typing.start() } }, 2200)
         then(() => { const y = find("edYear"); if (y) y.text = fa ? "۱۳۹۸" : "1398" }, 1000)
+        step("ماه رویداد از جدول ماه‌ها، سه در چهار: دی", "The event's month from the 3×4 grid: Dey")
+        press("edMonth")
+        then(() => expect(root.targets.edMonths && root.targets.edMonths.opened, "the editor's month opens a 3×4 grid"), 1400)
+        press("edMonth-10")
+        then(() => expect(find("edMonth").text === (fa ? "دی" : "Dey"), "pick the event's month"))
+        hold()
         step("ذخیره‌ی رویداد", "Save the event")
         press("edSave")
         then(() => expect(JSON.parse(Backend.export_info()).events.some(e => e.title === (fa ? "تولد آرش" : "Arash’s birthday")), "save a new yearly event"))
@@ -430,17 +568,116 @@ Item {
         then(() => settingsDialog.configViewItem && settingsDialog.configViewItem.close(), 600)
         resize(1400, 900)
         // the tour, step by step, each captioned with its own title
-        const tourCap = () => { if (tour.running) log("step " + tour.step.title + (capLang === "fa" ? "، " : ", ") + tour.step.count) }
+        const tourCap = () => log("step " + (tour.running ? tour.step.title + (capLang === "fa" ? "، " : ", ") + tour.step.count : capLang === "fa" ? "پایان راهنما" : "The tour ends"))
         then(() => { tour.begin(); tourCap() }, 2300)
         for (let k = 0; k < 13; k++) then(() => { tour.go(1); tourCap() }, 2300)
         then(() => expect(!tour.running, "tour runs to the end"))
-        resize(440, 900)
         step("پنجره‌ی باریک: تقویم و تاریخ‌ها زیر هم", "Narrow window: everything in one column")
+        resize(440, 900)
         hold(2200)
-        resize(1600, 900)
-        hold(600)
         step("پنجره‌ی پهن: سه ستون", "Wide window: three panes")
+        resize(1600, 900)
         hold(2500)
+    }
+
+    // ---- what a restart must keep (tests/restart.sh) ----
+    // Everything the user entered or chose, as the app shows it now.
+    function kept() {
+        const events = JSON.parse(Backend.export_info()).events.map(e => {
+            const x = JSON.parse(Backend.editor(e.id))
+            return { id: x.id, title: x.title, cal: x.cal, m: x.m, d: x.d, y: x.y, alarm: x.alarm, note: x.note }
+        })
+        return JSON.stringify({ prefs: root.v.prefs, cal: root.v.cal, pins: root.v.pins.map(p => p.iso), events: events, state: root.v.state })
+    }
+    function pick(combo, value) {
+        then(() => {
+            const c = find(combo)
+            if (!c) { fail("no " + combo); return }
+            c.currentIndex = c.indexOfValue(value)
+            c.activated(c.currentIndex)
+        }, 400)
+    }
+    function setChecked(name, on) {
+        then(() => { const c = find(name); if (!c) { fail("no " + name); return } if (c.checked !== on) { c.toggle(); c.toggled() } }, 400)
+    }
+    // The settings are a window of their own.
+    function inSettings(fn) {
+        then(() => root.settings(), 900)
+        then(() => { scope = settingsDialog.configViewItem ? settingsDialog.configViewItem.contentItem : null; if (!scope) fail("no settings window") })
+        fn()
+        then(() => { scope = null; settingsDialog.configViewItem.close() }, 600)
+    }
+    function addEvent(title, year, note) {
+        press("newBtn")
+        then(() => { find("edTitle").text = title; find("edYear").text = year; find("edNote").text = note }, 400)
+        press("edSave")
+        then(() => expect(JSON.parse(Backend.export_info()).events.some(e => e.title === title), "add " + title), 400)
+    }
+    function pinDay(iso) {
+        then(() => root.act("select", iso))
+        press("pinBtn")
+        then(() => expect(root.v.pins.some(p => p.iso === iso), "pin " + iso))
+    }
+    function restart(run) {
+        resize(1240, 760)
+        if (run === 1) {
+            // a first run, in English: change everything with the app's own controls, then close the window
+            then(() => { expect(tour.running === false && !root.v.state.toured, "a first run"); tour.begin() })
+            then(() => tour.end())
+            for (const iso of ["2026-12-25", "2027-03-21", "2027-01-23", "2026-12-21"]) pinDay(iso)
+            press("unpin-2027-01-23")
+            // the last row, dragged by its grip to the top with the real pointer by the shell
+            then(() => {
+                const row = n => find("pin-" + root.v.pins[n].iso), x = root.targets.pins.gripW / 2
+                const a = row(2).mapToGlobal(x, row(2).height / 2), b = row(0).mapToGlobal(x, 3)
+                log("drag " + [a.x, a.y, b.x, b.y].map(Math.round).join(" "))
+            }, 300)
+            waitFor(() => root.v.pins[0].iso === "2026-12-21", "drag the last pinned row to the top")
+            addEvent("Sara’s birthday", "1371", "Cake")
+            addEvent("Book club", "", "")
+            addEvent("To delete", "", "")
+            then(() => root.editEvent(JSON.parse(Backend.export_info()).events.find(e => e.title === "Book club").id), 400)
+            then(() => { find("edTitle").text = "Reading club" }, 300)
+            press("edSave")
+            then(() => root.act("deleteEvent", JSON.parse(Backend.export_info()).events.find(e => e.title === "To delete").id))
+            press("cal-persian")
+            inSettings(() => {
+                pick("prefWeek", "sunday")
+                setChecked("prefNamesAf", true)
+                setChecked("prefOccasions", false)
+                pick("prefLang", "fa")
+            })
+            // the divider, dragged with the real pointer by the shell
+            then(() => { const side = find("c-side"), p = side.mapToGlobal(root.v.rtl ? side.width : 0, side.height / 2); log("drag " + [p.x, p.y, p.x + 60, p.y].map(Math.round).join(" ")) }, 0)
+            waitFor(() => root.v.state.side > 0, "drag the divider")
+            then(() => {
+                const v = root.v
+                expect(v.pins.map(p => p.iso).join() === "2026-12-21,2026-12-25,2027-03-21", "three pinned dates, the last one moved first")
+                expect(v.lang === "fa" && v.prefs.weekStart === "sunday" && v.prefs.monthNames === "afghan" && !v.prefs.occasions && v.cal === "persian", "every setting changed")
+            })
+            grab("restart-1-before")
+            then(() => log("kept " + kept()))
+            then(() => { log("closing"); root.close(); return "hold" })
+        } else if (run === 2) {
+            // after a normal close: all there; then empty the table, change again, and be killed
+            then(() => log("found " + kept()), 600)
+            then(() => expect(!tour.running, "the tour does not start again"))
+            grab("restart-2-after-close")
+            press("clearPins")
+            then(() => root.act("deleteEvent", JSON.parse(Backend.export_info()).events.find(e => e.title === "Reading club").id))
+            inSettings(() => { setChecked("prefOccasions", true); pick("prefWeek", "monday"); setChecked("prefNamesIr", true) })
+            press("cal-gregorian")
+            then(() => { log("kept " + kept()); log("kill"); return "hold" })
+        } else if (run === 3) {
+            // after a kill: the emptied table stays empty; pin one day and be killed at once
+            then(() => log("found " + kept()), 600)
+            then(() => expect(root.v.pins.length === 0, "an emptied table stays empty"))
+            grab("restart-3-after-kill")
+            then(() => { root.act("select", "2026-12-25"); find("pinBtn").click(); log("kept " + kept()); log("kill"); return "hold" })
+        } else {
+            then(() => log("found " + kept()), 600)
+            grab("restart-4-after-kill")
+        }
     }
 
     // ---- the Plasma applet ----
@@ -463,12 +700,13 @@ Item {
     }
     function appletShows(lang) {
         const fa = lang === "fa"
-        waitFor(() => harness.svc.lang === lang && harness.view.coming.length > 2 && harness.svc.todayLabel === (fa ? "۲۸" : "28")
+        waitFor(() => harness.svc.lang === lang && harness.view.coming.length > 2 && harness.view.coming.some(e => e.title === (fa ? "تولد سارا" : "Sara’s birthday")) && !harness.view.coming.some(e => e.sample) && harness.svc.todayLabel === (fa ? "۲۸" : "28")
                 && harness.view.grid && harness.view.grid.monthName === (fa ? "آذر" : "Azar"),
                 lang + ": the applet shows today, the month and what is coming up")
+        then(() => {}, 700) // painted, before a film or a picture begins
     }
     // `filmed`: at human speed for the video, in one language (filmLang) and without the width checks.
-    function plasmoid(filmed, filmLang) {
+    function plasmoid(filmed, filmLang, handover) {
         then(() => {
             const c = Qt.createComponent("file://" + appletDir + "/tests/Harness.qml")
             if (c.status !== Component.Ready) { fail("applet harness: " + c.errorString()); return }
@@ -478,16 +716,17 @@ Item {
             scope = harness
         })
         const v = () => harness.view
-        if (filmed) {
-            capLang = filmLang
-            step("ابزارک پلاسما در قاب آزمایشی؛ پنل واقعی پلاسما بدون کارت گرافیک اجرا نمی‌شود", "The Plasma applet in a test frame (a real Plasma panel cannot run without a GPU)")
-            hold(3000)
-        }
+        if (filmed) capLang = filmLang
         for (const lang of filmed ? [filmLang] : ["fa", "en"]) {
             const fa = lang === "fa"
             seed(lang)
             frameSize(34, 23)
             appletShows(lang)
+            // The film starts at its first caption, once the applet shows the film's language.
+            if (filmed) {
+                step("ابزارک پلاسما در قاب آزمایشی؛ پنل واقعی پلاسما بدون کارت گرافیک اجرا نمی‌شود", "The Plasma applet in a test frame (a real Plasma panel cannot run without a GPU)")
+                hold(3000)
+            }
             step("نماد پنل: روز امروز در تقویم شمسی، در هر اندازه", "The panel icon: today's Persian day, at every size")
             then(() => expect(v().heading === (fa ? "شنبه ۲۸ آذر ۱۴۰۵" : "Saturday 28 Azar 1405"), lang + ": heading is today's Persian date"))
             then(() => expect([16, 22, 24, 32, 48].every(px => find("page-" + px) && find("datePageDay", find("page-" + px)).text === (fa ? "۲۸" : "28")), lang + ": the date page shows today's Persian day at every size"))
@@ -496,6 +735,7 @@ Item {
             if (filmed) hold(1800)
             step("انتخاب فروردین از جدول ماه‌ها، سه در چهار", "Pick Farvardin from the 3×4 month grid")
             press("monthBtn")
+            then(() => check(lang + " applet month grid", find("month-1").parent))
             grab(lang + "-applet-month")
             if (filmed) hold(800)
             press("month-1")
@@ -560,7 +800,8 @@ Item {
         frameSize(34, 23)
         step("«رویداد سالانه‌ی تازه» در ابزارک، ویرایشگر برنامه را باز می‌کند", "New Yearly Event in the applet opens the app's editor")
         press("newBtn")
-        waitFor(() => eventDialog.visible, "New Yearly Event in the applet opens the app's editor")
+        // the app has another day selected: the editor must take the applet's day
+        waitFor(() => eventDialog.visible && eventDialog.ed.m === 9 && eventDialog.ed.d === 28, "New Yearly Event in the applet opens the app's editor on the applet's day")
         if (filmed) then(() => { harness.visible = false }, 2500)
         then(() => { eventDialog.close(); harness.visible = true }, 600)
         step("«باز کردن گاه‌شمار» برنامه را روی روز انتخاب‌شده باز می‌کند", "Open Gahshomar shows the picked day in the app")
@@ -577,6 +818,9 @@ Item {
             if (w.x !== undefined) { w.x = 20; w.y = 60; w.width = 600; w.height = 560; w.raise() }
         }, 2500)
         then(() => settingsDialog.configViewItem.close(), 600)
+        // tests/plasma-film.sh opens KRunner on "handover", over the applet (lowered so KRunner
+        // shows on top), so no frame is empty.
+        if (handover) { then(() => { log("handover"); root.lower() }, 300); hold(8000) }
     }
 
     // Types into a field one letter at a time, for the video.

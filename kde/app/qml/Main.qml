@@ -23,9 +23,12 @@ Kirigami.ApplicationWindow {
 
     // Items the tour and the UI tests point at, by name.
     property var targets: ({})
-    function register(name, item) { const m = targets; m[name] = item; targets = m }
+    // A new object each time, so what depends on it (the tour's steps) follows a new layout.
+    function register(name, item) { const m = Object.assign({}, targets); m[name] = item; targets = m }
 
     title: t("app")
+    // The same name for dialogs and the task manager; Qt adds a differing one to every title.
+    Binding { target: Qt.application; property: "displayName"; value: root.title }
     width: Kirigami.Units.gridUnit * 62
     height: Kirigami.Units.gridUnit * 36
     minimumWidth: Kirigami.Units.gridUnit * 18
@@ -47,9 +50,12 @@ Kirigami.ApplicationWindow {
     Timer { interval: 5000; running: true; repeat: true; onTriggered: Backend.tick() }
 
     function newEvent() { eventDialog.openFor("") }
-    // From the command line or the Plasma applet: a day to show, or "--new" for the editor.
+    // From the command line or the Plasma applet: a day to show, "--new" for the editor on
+    // the selected day, or "--new=YYYY-MM-DD" for the editor on that day.
     function activate(arg) {
-        if (arg === "--new") newEvent()
+        const day = /^--new=(\d{4}-\d{2}-\d{2})$/.exec(arg)
+        if (day) { act("select", day[1]); newEvent() }
+        else if (arg === "--new") newEvent()
         else if (arg === "--settings") settings()
         else if (/^\d{4}-\d{2}-\d{2}$/.test(arg)) act("select", arg)
         root.raise()
@@ -74,13 +80,26 @@ Kirigami.ApplicationWindow {
     Shortcut { sequence: StandardKey.New; onActivated: root.newEvent() }
     Shortcut { sequence: StandardKey.Preferences; onActivated: root.settings() }
 
+    // Split views do not mirror: in Persian the panes are put in the opposite order, so the
+    // month stays at the start (right) and the selected day at the end (left).
+    function orderPanes(split, panes) {
+        const want = v.rtl ? panes.slice().reverse() : panes
+        for (let i = 0; i < want.length; i++)
+            for (let j = i + 1; j < split.count; j++)
+                if (split.itemAt(j) === want[i]) split.moveItem(j, i)
+    }
+
     // Two panes: the month with pinned dates under it, and the selected day at the end.
     Component {
         id: twoPanes
         QQC2.SplitView {
             id: split
             orientation: Qt.Horizontal
+            readonly property bool rtl: root.v.rtl
+            onRtlChanged: root.orderPanes(split, [main2, side2])
+            Component.onCompleted: root.orderPanes(split, [main2, side2])
             ColumnLayout {
+                id: main2
                 QQC2.SplitView.fillWidth: true
                 QQC2.SplitView.minimumWidth: Kirigami.Units.gridUnit * 22
                 spacing: 0
@@ -94,9 +113,8 @@ Kirigami.ApplicationWindow {
                 QQC2.SplitView.preferredWidth: root.v.state.side > 0 ? root.v.state.side : Kirigami.Units.gridUnit * 20
                 QQC2.SplitView.minimumWidth: Kirigami.Units.gridUnit * 16
                 QQC2.SplitView.maximumWidth: Kirigami.Units.gridUnit * 40
-                onWidthChanged: if (split.resizing) saveSide.restart()
-                Timer { id: saveSide; interval: 400; onTriggered: root.act("setWidths", { side: side2.width }) }
             }
+            onResizingChanged: if (!resizing) root.act("setWidths", { side: side2.width })
         }
     }
 
@@ -106,6 +124,9 @@ Kirigami.ApplicationWindow {
         QQC2.SplitView {
             id: split3
             orientation: Qt.Horizontal
+            readonly property bool rtl: root.v.rtl
+            onRtlChanged: root.orderPanes(split3, [monthPane, pins3, side3])
+            Component.onCompleted: root.orderPanes(split3, [monthPane, pins3, side3])
             ColumnLayout {
                 id: monthPane
                 QQC2.SplitView.preferredWidth: root.v.state.month3 > 0 ? root.v.state.month3 : Kirigami.Units.gridUnit * 21
@@ -116,6 +137,7 @@ Kirigami.ApplicationWindow {
                 Item { Layout.fillHeight: true }
             }
             PinsTable {
+                id: pins3
                 pane: true
                 QQC2.SplitView.fillWidth: true
                 QQC2.SplitView.minimumWidth: Kirigami.Units.gridUnit * 34

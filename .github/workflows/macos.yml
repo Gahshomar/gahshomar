@@ -2,9 +2,10 @@
 # and its widgets from ios/mac.yml, then runs its UI tests on the runner's desktop in Persian and
 # English, light and dark, which also take the screenshots for the visual review (`mac-screenshots-*`)
 # while the screen is recorded (`mac-videos-*`). Two jobs side by side: `ui` (behaviour, every screen,
-# menu bar panel, widgets) and `layout` (window widths from the minimum to a large display, failing on
-# overlapping or clipped controls). Signed to run locally only: mac-release.yml makes the TestFlight build.
-# `ui` runs on macOS 26, whose controls look different, and `layout` on macOS 15.
+# menu bar panel, widgets) on macOS 26, whose controls look different, and `layout` on macOS 15: the same
+# tests, then window widths from the minimum to a large display, failing on overlapping or clipped
+# controls. GitHub has few macOS 26 machines, so everything also runs on macOS 15.
+# Signed to run locally only: mac-release.yml makes the TestFlight build.
 name: Mac app
 
 on:
@@ -46,7 +47,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: macos
-          save-if: ${{ github.ref == 'refs/heads/master' && matrix.suite == 'ui' }}
+          save-if: ${{ github.ref == 'refs/heads/master' && matrix.suite == 'layout' }}
       - name: Build the core (xcframework + Swift bindings)
         run: ios/scripts/build-core.sh release
       - name: Generate the Xcode project
@@ -54,6 +55,7 @@ jobs:
           brew install xcodegen ffmpeg
           cd ios && xcodegen generate --spec mac.yml
       - name: Build
+        id: build
         run: |
           xcodebuild -version
           xcodebuild build-for-testing -project ios/GahshomarMac.xcodeproj -scheme GahshomarMac \
@@ -73,7 +75,6 @@ jobs:
           defaults write com.apple.finder ShowRemovableMediaOnDesktop -bool false
           killall Finder || true
       - name: UI tests and screenshots
-        if: matrix.suite == 'ui'
         env:
           TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots/mac
         run: |
@@ -84,7 +85,7 @@ jobs:
             -destination "platform=macOS" -derivedDataPath ios/DerivedData -resultBundlePath ios/MacResults.xcresult \
             2>&1 | ios/scripts/mac-captions.py stamp ios/videos/raw/mac-ui-tests.log
       - name: Menu bar and Dock with the whole Mac in dark mode
-        if: matrix.suite == 'ui'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         env:
           TEST_RUNNER_SYSTEM_DARK: "1"
         run: |
@@ -99,7 +100,7 @@ jobs:
             -only-testing:GahshomarMacUITests/MacUITests/testSystemDark -resultBundlePath ios/MacDark.xcresult \
             2>&1 | ios/scripts/mac-captions.py stamp ios/videos/raw/mac-system-dark.log
       - name: Layout sweep (window widths, both pane layouts)
-        if: matrix.suite == 'layout'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.suite == 'layout' }}
         env:
           TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots/mac-layout
           TEST_RUNNER_LAYOUT: "1"
@@ -142,7 +143,7 @@ jobs:
           ios/scripts/xcresult-shots.py ios/MacDark.xcresult ios/screenshots/mac
           ios/scripts/xcresult-shots.py ios/MacLayout.xcresult ios/screenshots/mac-layout
       - name: Website pictures
-        if: matrix.suite == 'ui' && github.ref == 'refs/heads/master'
+        if: matrix.suite == 'layout' && github.ref == 'refs/heads/master'
         run: |
           mkdir -p ios/website-shots
           for l in fa en; do
@@ -151,7 +152,7 @@ jobs:
             cp ios/screenshots/mac/menubar-$l-$m.png ios/website-shots/mac-bar-$l.png
           done
       - name: Upload website pictures
-        if: matrix.suite == 'ui' && github.ref == 'refs/heads/master'
+        if: matrix.suite == 'layout' && github.ref == 'refs/heads/master'
         uses: actions/upload-artifact@v4
         with:
           name: website-shots

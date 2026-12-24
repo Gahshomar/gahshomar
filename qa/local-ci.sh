@@ -114,6 +114,7 @@ if runs linux.yml; then
   check "linux: GNOME tables current" bash -c 'cargo run -q -p gahshomar-linux --example gnome_tables > "linux/gnome-shell/gahshomar@gahshomar.org/tables.js" && git diff --exit-code -- linux/gnome-shell'
   if pkg-config --exists gtk4 libadwaita-1 2>/dev/null && have Xvfb; then
     check "linux: GTK clippy + build" bash -c 'cargo clippy -p gahshomar-gtk --all-targets -- -D warnings && cargo build -p gahshomar-gtk'
+    check "linux: GTK restart keeps everything" linux/tests/gtk.sh restart "$OUT/gtk-restart"
     check "linux: GTK width sweep" linux/tests/gtk.sh sweep "$OUT/gtk-sweep"
   else skip "linux: GTK app + sweep" "needs gtk4/libadwaita dev files and Xvfb; CI uses a Fedora container"; fi
   if have gjs; then check "linux: extension date logic" gjs -m linux/gnome-shell/tests/test-cal.js

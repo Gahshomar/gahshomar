@@ -459,6 +459,29 @@ public class AppModelTests
     }
 
     [Fact]
+    public void OneEventIsNotPlural() =>
+        Assert.Equal("1 event, 20 dates, until 2046.", Strings.En.ExportSummary("1", "20", "2046"));
+
+    [Fact]
+    public void SideColumnsFitTheWindow()
+    {
+        for (var width = 792.0; width <= 2000; width += 7)
+        {
+            var day = PaneFit.Two(width, 400);
+            Assert.InRange(PaneFit.Left2 + PaneFit.Divider + day, 0, width);
+            Assert.True(day >= PaneFit.Day2);
+        }
+        for (var width = 1402.0; width <= 2600; width += 7)
+        {
+            var (cal, day) = PaneFit.Three(width, 520, 400);
+            Assert.InRange(cal + day + PaneFit.Pins3 + 2 * PaneFit.Divider, 0, width + 0.01);
+            Assert.True(cal >= PaneFit.Cal3 && day >= PaneFit.Day3);
+        }
+        // Room enough: as the user chose.
+        Assert.Equal((520, 400), PaneFit.Three(1700, 520, 400));
+    }
+
+    [Fact]
     public void StringsAreComplete()
     {
         foreach (var l in AppLangs.All)
