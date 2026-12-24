@@ -1,4 +1,4 @@
-# The Linux desktops the films run on (linux/tests/desktops/*.sh): GNOME Shell, Xfce,
+# The Linux desktops the films run on (linux/tests/desktops/*.sh): GNOME Shell, Xfce, Cinnamon,
 # Sway with Waybar, i3 with Polybar and i3blocks, on virtual screens.
 #   docker build -t gahshomar-desktops linux/tests/desktops
 # Target "try" adds Plasma, Gahshomar itself and a screen that opens in a browser, to use the
@@ -12,6 +12,7 @@ RUN echo '%_install_langs all' > /etc/rpm/macros.image-language-conf \
       xorg-x11-server-Xvfb xsetroot xdotool ImageMagick ffmpeg-free python3 python3-pillow \
       xfce4-panel xfwm4 xfdesktop xfce4-settings xfce4-genmon-plugin \
       gcc meson json-glib-devel xfce4-panel-devel \
+      cinnamon gcr3 \
       sway waybar grim wf-recorder i3 i3blocks polybar \
       google-noto-sans-fonts google-noto-sans-mono-fonts vazirmatn-fonts \
       glibc-langpack-en glibc-langpack-fa \

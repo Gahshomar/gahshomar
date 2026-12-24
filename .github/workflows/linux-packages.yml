@@ -6,7 +6,7 @@ name: Linux packages
 on:
   push:
     branches: [master]
-    paths: ['linux/packaging/**', 'linux/install.sh', 'linux/data/**', 'linux/dbus/**', 'linux/gnome-shell/**', 'linux/LICENSE', 'kde/flatpak/**', 'kde/install.sh', 'kde/data/**', 'kde/plasmoid/**', 'data/icons/**', '**/Cargo.toml', 'Cargo.lock', 'kde/Cargo.lock', '.github/workflows/linux-packages.yml']
+    paths: ['linux/packaging/**', 'linux/install.sh', 'linux/data/**', 'linux/dbus/**', 'linux/gnome-shell/**', 'linux/panels/**', 'linux/cinnamon/**', 'linux/LICENSE', 'kde/flatpak/**', 'kde/install.sh', 'kde/data/**', 'kde/plasmoid/**', 'data/icons/**', '**/Cargo.toml', 'Cargo.lock', 'kde/Cargo.lock', '.github/workflows/linux-packages.yml']
   schedule:
     - cron: '17 5 * * 1'
 
@@ -48,7 +48,8 @@ jobs:
                    /usr/share/dbus-1/services/org.gahshomar.Gahshomar.Service.service \
                    /usr/share/gnome-shell/extensions/gahshomar@gahshomar.org/metadata.json \
                    /usr/share/plasma/plasmoids/org.gahshomar.gahshomar.applet/metadata.json \
-                   /usr/lib/xfce4/panel/plugins/libgahshomar.so /usr/share/xfce4/panel/plugins/gahshomar.desktop; do
+                   /usr/lib/xfce4/panel/plugins/libgahshomar.so /usr/share/xfce4/panel/plugins/gahshomar.desktop \
+                   /usr/share/cinnamon/applets/gahshomar@gahshomar.org/applet.js; do
             test -e "$f" || { echo "missing $f"; exit 1; }
           done
           grep -q "Exec=/usr/bin/gahshomar service" /usr/share/dbus-1/services/org.gahshomar.Gahshomar.Service.service

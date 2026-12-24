@@ -26,6 +26,8 @@ call MonthGrid persian 1405 9 en | json | check 'd["title"] == "Azar 1405" and l
 call Day 2026-12-21 gregorian en | json | check 'd["other"] == "30 Azar 1405" and d["items"][0]["title"] == "Yalda night"'
 call ComingUp 30 en | json | check 'd[0]["title"] == "Sara'"'"'s birthday" and d[0]["inText"] == "Tomorrow" and d[0]["yearsText"] == "34 years"'
 call Labels fa | json | check 'd["rtl"] and d["comingUp"] == "پیش رو" and d["openApp"]'
+icon=$(call DayIcon en)
+[[ "$icon" == *"<svg "*" d="* ]] || { echo "FAIL: DayIcon: $icon"; exit 1; }; echo "ok: the day's icon"
 if call MonthGrid persian 1405 13 en 2>/dev/null; then echo "month 13 should fail"; exit 1; fi
 echo ok: bad month refused
 

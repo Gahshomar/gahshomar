@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One Linux desktop with Gahshomar on it, on a VNC screen for linux/try/server.py:
-#   linux/try/session.sh gnome|plasma|xfce|sway|i3 fa|en light|dark WIDTH HEIGHT
+#   linux/try/session.sh gnome|plasma|xfce|cinnamon|sway|i3 fa|en light|dark WIDTH HEIGHT
 # Runs until killed, as a normal user, in the image of linux/tests/desktops/Dockerfile (target
 # "try"). Prints "ready" once the desktop is up. Nothing of Gahshomar is set beforehand: the
 # first opening is the real first start. Each desktop and language keeps its own home.
@@ -146,6 +146,13 @@ RC
     xfwm4 --compositor=off & xfdesktop & xfce4-panel &
     sleep 3
     gahshomar tray & ;;
+  cinnamon)
+    only_apps nemo
+    . "$FILMS/cinnamon-config.inc"
+    gsettings set org.cinnamon favorite-apps "['org.gahshomar.Gahshomar.desktop', 'nemo.desktop']"
+    cinnamon &
+    sleep 4
+    gahshomar tray & ;; # steps aside for the applet
   sway)
     . "$FILMS/sway-config.inc"
     export XDG_CURRENT_DESKTOP=sway XDG_SESSION_TYPE=wayland

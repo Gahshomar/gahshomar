@@ -150,7 +150,7 @@ jobs:
       - run: cargo build -p gahshomar-gtk
 
   # Films of every Linux desktop, in Persian and English, captioned and checked by
-  # qa/media.py: GNOME, Xfce, Sway with Waybar, i3 with Polybar and i3blocks, and
+  # qa/media.py: GNOME, Xfce, Cinnamon, Sway with Waybar, i3 with Polybar and i3blocks, and
   # the first start (linux/tests/desktops). Artifact `desktop-films`.
   desktops:
     runs-on: ubuntu-24.04
@@ -172,6 +172,11 @@ jobs:
         run: >
           docker run --rm -v "$PWD:/src:ro" -v "$RUNNER_TEMP/popup:/out" gahshomar-desktops
           /src/linux/tests/panels.sh /out /src/target/release/gahshomar
+      - name: The Cinnamon applet
+        if: ${{ !cancelled() }}
+        run: >
+          docker run --rm -v "$PWD:/src:ro" -v "$RUNNER_TEMP/popup/cinnamon:/out" gahshomar-desktops
+          /src/linux/tests/cinnamon.sh /out /src/target/release/gahshomar
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:

@@ -1,0 +1,8 @@
+{
+  "uuid": "gahshomar@gahshomar.org",
+  "name": "Gahshomar Persian Calendar",
+  "description": "Today's Persian date on the panel; a click opens the month, your yearly events and the occasions coming up",
+  "icon": "org.gahshomar.Gahshomar",
+  "website": "https://gahshomar.org",
+  "max-instances": -1
+}

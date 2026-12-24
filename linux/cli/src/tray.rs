@@ -7,13 +7,14 @@
 //! and what is coming up. Clicking opens the app. Redrawn at midnight, on
 //! resume and on a time-zone change, and when the app's settings or events change.
 
-use ab_glyph::{Font, FontVec, PxScale, ScaleFont, VariableFont};
+use ab_glyph::{Font, FontVec, OutlineCurve, PxScale, ScaleFont, VariableFont};
 use gahshomar_core::{Day, EventBook, Lang};
 use gahshomar_linux::i18n::strings;
 use gahshomar_linux::panel::coming_lines;
 use gahshomar_linux::view::{today_view, Ctx};
 use gahshomar_linux::{clock, Prefs, Store};
 use ksni::blocking::TrayMethods;
+use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
 use std::time::{Duration, SystemTime};
 
 /// Icon sizes offered; the tray picks the closest.
@@ -207,30 +208,75 @@ pub fn open_or_log(iso: Option<&str>) {
 pub fn run() -> i32 {
     // In a Flatpak the tray cannot own its usual bus name; hosts find it without one.
     let sandboxed = std::path::Path::new("/.flatpak-info").exists();
-    let handle = match Tray::new().assume_sni_available(true).disable_dbus_name(sandboxed).spawn() {
-        Ok(h) => h,
-        Err(e) => {
-            eprintln!("gahshomar: cannot show the tray icon: {e}");
-            return 1;
+    let show = || Tray::new().assume_sni_available(true).disable_dbus_name(sandboxed).spawn();
+    let (applet, applet_changed) = watch_applet();
+    let mut handle = None;
+    if !applet {
+        match show() {
+            Ok(h) => handle = Some(h),
+            Err(e) => {
+                eprintln!("gahshomar: cannot show the tray icon: {e}");
+                return 1;
+            }
         }
-    };
+    }
     // Every 30 s, cheaply: has the date changed (midnight, resume, time zone)
     // or the app's settings or events? Then everything is read again.
     let store = Store::new();
     let mut seen = (clock::today(), stamps(&store));
     loop {
-        std::thread::sleep(Duration::from_secs(30));
+        match applet_changed.recv_timeout(Duration::from_secs(30)) {
+            Ok(true) => {
+                if let Some(h) = handle.take() {
+                    h.shutdown().wait();
+                }
+            }
+            Ok(false) if handle.is_none() => {
+                handle = show().inspect_err(|e| eprintln!("gahshomar: cannot show the tray icon: {e}")).ok()
+            }
+            Ok(false) | Err(RecvTimeoutError::Timeout) => {}
+            // The session's bus is gone, and the session with it.
+            Err(RecvTimeoutError::Disconnected) => return 0,
+        }
         let now = (clock::today(), stamps(&store));
         if now != seen {
             seen = now;
-            if handle.update(|t: &mut Tray| t.reload()).is_none() {
-                return 0;
+            if let Some(h) = &handle {
+                h.update(|t: &mut Tray| t.reload());
             }
         }
-        if handle.is_closed() {
+        if handle.as_ref().is_some_and(|h| h.is_closed()) {
             return 0;
         }
     }
+}
+
+/// Owned on the session bus by a panel applet that shows the same day-number icon
+/// (linux/cinnamon): while it is there, the tray icon steps aside.
+const APPLET_NAME: &str = "org.gahshomar.Gahshomar.Applet";
+
+/// Whether the panel applet is there, and then each time that changes.
+fn watch_applet() -> (bool, Receiver<bool>) {
+    let (send, changes) = channel();
+    let (first, there) = channel();
+    std::thread::spawn(move || {
+        let watch = || -> zbus::Result<()> {
+            let bus = zbus::blocking::Connection::session()?;
+            let dbus = zbus::blocking::fdo::DBusProxy::new(&bus)?;
+            let owners = dbus.receive_name_owner_changed_with_args(&[(0, APPLET_NAME)])?;
+            let _ = first.send(dbus.name_has_owner(APPLET_NAME.try_into()?)?);
+            for change in owners {
+                if send.send(change.args()?.new_owner().is_some()).is_err() {
+                    break;
+                }
+            }
+            Ok(())
+        };
+        if let Err(e) = watch() {
+            eprintln!("gahshomar: {e}");
+        }
+    });
+    (there.recv().unwrap_or(false), changes)
 }
 
 /// When the settings and events files last changed.
@@ -350,6 +396,43 @@ pub fn calendar_icon(font: &FontVec, text: &str, size: u32) -> ksni::Icon {
     ksni::Icon { width: size as i32, height: size as i32, data }
 }
 
+/// The same page as one shape for a symbolic icon, which a desktop tints like the others
+/// on its panel: the band and the page are filled, and the day number is cut out of the page.
+/// An SVG of 16 units, the size symbolic icons are drawn at.
+pub fn symbolic_icon(font: &FontVec, text: &str) -> String {
+    use std::fmt::Write;
+    // Digits as wide as `width` and as high as `height` at most, in the middle of the page.
+    let (width, height, middle) = (12.0f32, 8.0f32, (8.0f32, 10.4f32));
+    let glyphs: Vec<_> = text.chars().map(|c| font.glyph_id(c)).collect();
+    let eight = font.outline(font.glyph_id('8')).map(|o| o.bounds);
+    let (top, bottom) = eight.map_or((700.0, 0.0), |b| (b.max.y.max(b.min.y), b.max.y.min(b.min.y)));
+    let advance: f32 = glyphs.iter().map(|&g| font.h_advance_unscaled(g)).sum();
+    let scale = (height / (top - bottom)).min(width / advance);
+    let mut pen = middle.0 - advance * scale / 2.0;
+    let baseline = middle.1 + (top + bottom) * scale / 2.0;
+    let mut d = String::from("M3.5 1h9A2.5 2.5 0 0 1 15 3.5V4.5H1V3.5A2.5 2.5 0 0 1 3.5 1zM1 5.5H15V12.5A2.5 2.5 0 0 1 12.5 15h-9A2.5 2.5 0 0 1 1 12.5z");
+    for g in glyphs {
+        let at = |p: ab_glyph::Point| format!("{:.3} {:.3}", pen + p.x * scale, baseline - p.y * scale);
+        let mut last = None;
+        for c in font.outline(g).map(|o| o.curves).unwrap_or_default() {
+            let (from, to, step) = match c {
+                OutlineCurve::Line(a, b) => (a, b, format!("L{}", at(b))),
+                OutlineCurve::Quad(a, p, b) => (a, b, format!("Q{} {}", at(p), at(b))),
+                OutlineCurve::Cubic(a, p, q, b) => (a, b, format!("C{} {} {}", at(p), at(q), at(b))),
+            };
+            if last != Some(from) {
+                let _ = write!(d, "M{}", at(from));
+            }
+            d.push_str(&step);
+            last = Some(to);
+        }
+        pen += font.h_advance_unscaled(g) * scale;
+    }
+    format!(
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><path fill="#2e3436" fill-rule="evenodd" d="{d}"/></svg>"##
+    )
+}
+
 fn mix(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
     [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
 }
@@ -377,5 +460,26 @@ mod tests {
             return; // no fonts on this machine
         };
         assert!(open_font(bytes, 7 << 16).is_some());
+    }
+
+    /// The day number is cut out of the page: its outlines (three for an 8, one for a 1)
+    /// follow the page's two, inside the 16 by 16 square.
+    #[test]
+    fn symbolic_icon_has_the_day() {
+        let Some(font) = system_font(Lang::En) else {
+            return; // no fonts on this machine
+        };
+        let paths = |text: &str| {
+            let svg = symbolic_icon(&font, text);
+            let d = svg.split(" d=\"").nth(1).unwrap().split('"').next().unwrap().to_string();
+            for n in
+                d.split(|c: char| c.is_ascii_alphabetic() || c == ' ' || c == ',').filter_map(|n| n.parse::<f32>().ok())
+            {
+                assert!((-16.0..=16.0).contains(&n), "{n} in {d}");
+            }
+            d.matches('M').count()
+        };
+        assert_eq!(paths("8"), 2 + 3);
+        assert_eq!(paths("18"), 2 + 1 + 3);
     }
 }

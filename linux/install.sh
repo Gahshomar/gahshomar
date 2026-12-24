@@ -39,4 +39,10 @@ if [ -z "${NO_EXTENSION:-}" ]; then
   mkdir -p "$EXT"
   install -m644 "$HERE"/gnome-shell/gahshomar@gahshomar.org/*.{js,json,css} "$EXT/"
 fi
+APPLET=$DEST/share/cinnamon/applets/gahshomar@gahshomar.org
+if [ -z "${NO_EXTENSION:-}" ]; then
+  rm -rf "$APPLET"
+  mkdir -p "$APPLET"
+  install -m644 "$HERE"/cinnamon/gahshomar@gahshomar.org/*.{js,json,css} "$APPLET/"
+fi
 echo "installed into $DEST"
