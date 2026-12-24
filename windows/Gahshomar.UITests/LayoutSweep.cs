@@ -113,6 +113,7 @@ public class LayoutSweep
         {
             if (button.Properties.IsOffscreen.ValueOrDefault) continue;
             var br = button.BoundingRectangle;
+            if (string.IsNullOrWhiteSpace(button.N())) problems.Add($"a screen reader has no name for button {button.Properties.AutomationId.ValueOrDefault} {br}");
             foreach (var text in button.FindAllDescendants(cf => cf.ByControlType(ControlType.Text)))
             {
                 var tr = text.BoundingRectangle;

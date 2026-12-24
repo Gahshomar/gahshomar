@@ -219,6 +219,7 @@ public sealed class TrayFlyout : Window
                 year.Tag = $"{firstYear}{f.Lang}";
             }
             year.SelectedIndex = mo.Year - firstYear;
+            AutomationProperties.SetName(today, t.Today);
             AutomationProperties.SetName(prev, t.PreviousMonth);
             AutomationProperties.SetName(next, t.NextMonth);
             AutomationProperties.SetName(year, t.YearPicker);
@@ -243,6 +244,7 @@ public sealed class TrayFlyout : Window
             }
             openApp.Content = t.OpenApp;
             newEvent.Content = Icon("\uE710", t.NewEvent);
+            AutomationProperties.SetName(newEvent, t.NewEvent);
         }
         finally { refreshing = false; }
     }
