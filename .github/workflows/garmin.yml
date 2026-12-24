@@ -24,7 +24,9 @@ concurrency:
 env:
   SDK_VERSION: 9.3.1
   # The private beta's own app id.
-  BETA_APP_ID: 3cb8784e-b74d-430a-b185-60c18885ebde
+  # A new id whenever the app type in garmin/manifest.xml changes: Garmin refuses an
+  # update with another type. (The first beta, 3cb8784e-b74d-430a-b185-60c18885ebde, was a widget.)
+  BETA_APP_ID: 2c1fe1ab-0e29-489c-9457-0266dbc08e45
   SDK_ZIP: connectiq-sdk-lin-9.3.1-2026-12-07-7ab200325.zip
   SDK_MANAGER: github.com/lindell/connect-iq-sdk-manager-cli@v0.8.4
 
