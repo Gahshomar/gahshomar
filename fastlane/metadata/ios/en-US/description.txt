@@ -4,9 +4,9 @@ ONE MONTH, BOTH CALENDARS
 Switch the month between Persian and Gregorian in one tap, jump to any month or year, and tap a day to see it in the other calendar. Cultural occasions such as Yalda, Chaharshanbe Suri, Nowruz and Sizdah Bedar are marked, and you can hide them.
 
 BIRTHDAYS THAT STAY ON THEIR PERSIAN DATE
-Most calendars cannot repeat an event on a Persian date. Gahshomar keeps your yearly events on the Persian calendar and writes the coming years as one .ics file that your calendar app imports, reminders included.
+Most calendars cannot repeat an event on a Persian date. Gahshomar keeps your yearly events on the Persian calendar and adds the coming years to a calendar on your iPhone or iPad, reminders included. It can also write them as one .ics file for a computer.
 • Shows how many years each birthday or anniversary marks
-• Writes up to 50 years ahead
+• Goes up to 50 years ahead
 • Handles 30 Esfand in years that do not have it
 
 PIN DATES AND COUNT THE DAYS BETWEEN
