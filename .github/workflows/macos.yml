@@ -55,6 +55,7 @@ jobs:
           brew install xcodegen ffmpeg
           cd ios && xcodegen generate --spec mac.yml
       - name: Build
+        id: build
         run: |
           xcodebuild -version
           xcodebuild build-for-testing -project ios/GahshomarMac.xcodeproj -scheme GahshomarMac \
@@ -84,7 +85,7 @@ jobs:
             -destination "platform=macOS" -derivedDataPath ios/DerivedData -resultBundlePath ios/MacResults.xcresult \
             2>&1 | ios/scripts/mac-captions.py stamp ios/videos/raw/mac-ui-tests.log
       - name: Menu bar and Dock with the whole Mac in dark mode
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         env:
           TEST_RUNNER_SYSTEM_DARK: "1"
         run: |
@@ -99,7 +100,7 @@ jobs:
             -only-testing:GahshomarMacUITests/MacUITests/testSystemDark -resultBundlePath ios/MacDark.xcresult \
             2>&1 | ios/scripts/mac-captions.py stamp ios/videos/raw/mac-system-dark.log
       - name: Layout sweep (window widths, both pane layouts)
-        if: ${{ !cancelled() && matrix.suite == 'layout' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.suite == 'layout' }}
         env:
           TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots/mac-layout
           TEST_RUNNER_LAYOUT: "1"
