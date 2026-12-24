@@ -90,7 +90,7 @@
       "workflow": "garmin.yml",
       "paths": [
         "garmin/source",
-        "garmin/resources"
+        "garmin/resources*"
       ],
       "commit": "22135ff68766850002907151465e495f0cd7ea1b",
       "shots": [
@@ -270,7 +270,7 @@
       "workflow": "garmin.yml",
       "paths": [
         "garmin/source",
-        "garmin/resources"
+        "garmin/resources*"
       ],
       "commit": "22135ff68766850002907151465e495f0cd7ea1b",
       "shots": []
