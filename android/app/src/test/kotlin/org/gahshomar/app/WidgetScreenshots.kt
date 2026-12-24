@@ -98,7 +98,11 @@ class WidgetLongNames {
             whole && (0 until l.lineCount).any { l.getEllipsisCount(it) > 0 } || l.height > t.height + 1 || !t.getLocalVisibleRect(r) || r.height() < t.height || r.width() < t.width
         }
         org.junit.Assert.assertTrue("Cut in $name: " + cut.map { it.text }, cut.isEmpty())
-        org.junit.Assert.assertTrue(t.toString(), t.any { title in it })
+        // The name, and in the Month widget every control (rule quick-controls), at any size.
+        org.junit.Assert.assertTrue("$name: $t", t.any { (if (whole) title else title.take(4)) in it })
+        val f = org.gahshomar.shared.Fmt(lang, org.gahshomar.core.MonthNames.IRANIAN)
+        if (w is MonthWidget) for (c in listOf("‹", "›", f.t.today) + org.gahshomar.core.CalendarKind.entries.map { f.calName(it) })
+            org.junit.Assert.assertTrue("$name lacks $c", c in t)
     }
 
     /** Every widget size a launcher may give, at normal, large and largest text. */
@@ -107,13 +111,11 @@ class WidgetLongNames {
         val bad = mutableListOf<String>()
         for (scale in listOf(1f, 1.3f, 2f)) {
             for ((w, h) in listOf(250 to 110, 250 to 170, 320 to 110, 320 to 170, 360 to 170, 360 to 250, 420 to 200)) {
-                // The smallest widgets can't hold a long name in the largest text: there it may end in "…", never be sliced.
-                val whole = scale == 1f || scale == 1.3f && h >= 170 && w >= 320
+                val whole = true
                 runCatching { shot("sweep/widget-coming-$l-${w}x$h-${(scale * 100).toInt()}", lang, ComingUpWidget(), DpSize(w.dp, h.dp), scale, whole = whole) }.onFailure { bad += it.message!! }
             }
             for ((w, h) in listOf(250 to 250, 250 to 380, 320 to 300, 320 to 380, 360 to 300, 360 to 380, 360 to 500, 420 to 600)) for (months in listOf(false, true)) {
-                if (scale == 2f && h < 380) continue
-                val whole = scale == 1f && h >= 300 || scale == 1.3f && h >= 380
+                val whole = true
                 runCatching { shot("sweep/widget-month-$l-${w}x$h-${(scale * 100).toInt()}" + if (months) "-months" else "", lang, MonthWidget(), DpSize(w.dp, h.dp), scale, months, whole) }.onFailure { bad += it.message!! }
             }
         }

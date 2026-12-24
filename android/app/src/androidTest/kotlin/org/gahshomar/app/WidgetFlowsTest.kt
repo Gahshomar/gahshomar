@@ -82,8 +82,10 @@ class WidgetFlowsTest {
 
         // The month widget: next month, the 12 months, pick one, Gregorian, back to Today.
         step("Month widget: next month x2", "ابزارک ماه: دو بار ماه بعد")
-        click("›")
-        click("›")
+        // On this English phone a Persian widget runs right to left, so its "next" points left.
+        val next = if (lang == Lang.FA && ctx.resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_LTR) "‹" else "›"
+        click(next)
+        click(next)
         val title = f.monthTitle(monthOf(CalendarKind.PERSIAN, today()))
         val head = device.wait(Until.findObject(By.textContains("▾")), 8_000)
         assertNotNull("No month title on the widget ($title)", head)

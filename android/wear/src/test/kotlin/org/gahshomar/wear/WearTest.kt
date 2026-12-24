@@ -304,7 +304,7 @@ class WearTileTest {
     /** From the smallest to the largest text size Wear OS offers. */
     private fun textSizes() {
         val bad = mutableListOf<String>()
-        for (scale in listOf(0.94f, 1.12f, 1.24f)) for ((lang, long) in listOf(Lang.EN to longEn, Lang.FA to longFa)) for ((name, events) in listOf("today" to SAMPLES, "long" to long)) {
+        for (scale in listOf(0.94f, 1f, 1.12f, 1.24f)) for ((lang, long) in listOf(Lang.EN to longEn, Lang.FA to longFa)) for ((name, events) in listOf("today" to SAMPLES, "long" to long)) {
             runCatching { picture("$name-${(scale * 100).toInt()}", lang, events, scale) }.onFailure { bad += "$name $lang $scale: ${it.message}" }
         }
         org.junit.Assert.assertTrue(bad.joinToString("\n"), bad.isEmpty())
