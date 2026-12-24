@@ -28,10 +28,21 @@ SIZES = {
     "l": (0.082, 18, "Bold"),
     "m": (0.052, 14, "SemiBold"),
     "s": (0.041, 12, "Regular"),
+    # The glance: the date and the app's name above it, as large as the watch's own English
+    # there. They hold only the letters those lines need (GLANCE).
+    "g": (0.1, 22, "Bold"),
+    "t": (0.068, 15, "Regular"),
 }
 PUA = 0xE000
 ZWJ = "\u200d"
 LETTERS = "ءآأؤإئابةتثجحخدذرزسشصضطظعغفقلمنهوپچژکگیۀ"
+# What each glance font can be asked to draw: numbers with the months of both name sets
+# (CoreTables.mc), and the app's name (Words.get(:app)).
+GLANCE = {
+    "g": "فروردین اردیبهشت خرداد تیر مرداد شهریور مهر آبان آذر دی بهمن اسفند "
+         "حمل ثور جوزا سرطان اسد سنبله میزان عقرب قوس جدی دلو حوت ۰۱۲۳۴۵۶۷۸۹",
+    "t": "گاه\u200cشمار",
+}
 LAM_ALEF = "آأإا"  # lam + these join into one glyph
 
 
@@ -130,7 +141,8 @@ def main():
         os.makedirs(d, exist_ok=True)
         xml = ["<fonts>"]
         for name in SIZES:
-            base, sheet, fnt = render(ttf_dir, w, name, to_render)
+            wanted = [i for i in to_render if name not in GLANCE or set(i[1]) - {ZWJ} <= set(GLANCE[name])]
+            base, sheet, fnt = render(ttf_dir, w, name, wanted)
             sheet.save(os.path.join(d, base + ".png"))
             with open(os.path.join(d, base + ".fnt"), "w") as f:
                 f.write(fnt)

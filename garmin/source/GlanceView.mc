@@ -15,28 +15,49 @@ class DateGlance extends WatchUi.GlanceView {
         var h = dc.getHeight();
         // Only the Persian date: the watch already shows the Gregorian one, and
         // events stay inside the app.
-        // Lines start where the watch's own glances start (left): the right part
-        // of the row can sit under the screen's edge or a bezel window. Persian
-        // lines are right-aligned within the width of the longer one.
-        var maxW = w * 3 / 4;
-        var title = Txt.fit(dc, Txt.S, Words.get(:app), maxW);
-        // The date drops to the small size before it is ever cut short.
+        // Lines start where the watch's own glances start (left). Persian lines are
+        // right-aligned within the width of the longer one.
+        var fa = Store.isFa();
         var date = Words.date(Cal.PERSIAN, Cal.today(), true);
-        var f = Txt.width(dc, Txt.M, date) <= maxW ? Txt.M : Txt.S;
+        var f = dateSize(dc, date, w, h);
+        var maxW = room(w);
+        var title = Txt.fit(dc, Txt.T, Words.get(:app), maxW);
         date = Txt.fit(dc, f, date, maxW);
         var textX = 2;
-        if (Store.isFa()) {
+        if (fa) {
             var bw = Txt.width(dc, f, date);
-            var tw = Txt.width(dc, Txt.S, title);
+            var tw = Txt.width(dc, Txt.T, title);
             textX = 2 + (bw > tw ? bw : tw);
         }
         var just = Txt.start() | Graphics.TEXT_JUSTIFY_VCENTER;
-        var hS = Txt.height(dc, Txt.S);
-        var hM = Txt.height(dc, f);
-        var y = h / 2 - (hS + hM) / 2;
+        var hT = Txt.height(dc, Txt.T);
+        var hD = Txt.height(dc, f);
+        var tight = fa ? TIGHT : 100;
         dc.setColor(Ui.DIM, Graphics.COLOR_TRANSPARENT);
-        Txt.draw(dc, textX, y + hS / 2, Txt.S, title, just);
+        Txt.draw(dc, textX, h / 2 - hD * tight / 200, Txt.T, title, just);
         dc.setColor(Ui.FG, Graphics.COLOR_TRANSPARENT);
-        Txt.draw(dc, textX, y + hS + hM / 2, f, date, just);
+        Txt.draw(dc, textX, h / 2 + hT * tight / 200, f, date, just);
+    }
+
+    // The Persian fonts have more room above and below their letters than the watch's
+    // own, so their lines stand closer: this much of their height, in percent.
+    private const TIGHT = 85;
+
+    //! How wide a line may be. In English the right part of the row stays free, as it
+    //! can sit under the screen's edge; the larger Persian date needs most of the row.
+    private function room(w as Number) as Number {
+        return Store.isFa() ? w * 92 / 100 : w * 3 / 4;
+    }
+
+    //! The largest size in which the date fits the row, so that it is not cut short.
+    function dateSize(dc as Dc, date as String, w as Number, h as Number) as Number {
+        var sizes = Store.isFa() ? [Txt.G, Txt.L, Txt.M] : [Txt.G];
+        for (var i = 0; i < sizes.size(); i++) {
+            var tall = (Txt.height(dc, Txt.T) + Txt.height(dc, sizes[i])) * TIGHT / 100;
+            if (Txt.width(dc, sizes[i], date) <= room(w) && (tall <= h || !Store.isFa())) {
+                return sizes[i];
+            }
+        }
+        return Txt.S;
     }
 }

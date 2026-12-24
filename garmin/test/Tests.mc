@@ -300,6 +300,26 @@ module Tests {
         return ok;
     }
 
+    //! The Persian date in the glance is large in every month, not half as large as the English one.
+    (:test)
+    function glanceDateLarge(logger as Logger) as Boolean {
+        Storage.setValue("langSet", "fa");
+        Txt.release();
+        var w = System.getDeviceSettings().screenWidth;
+        var dc = (Graphics.createBufferedBitmap({:width => w, :height => w}).get() as Graphics.BufferedBitmap).getDc();
+        var g = new DateGlance();
+        var ok = true;
+        for (var m = 1; m <= 12; m++) {
+            var date = Txt.num(28) + " " + CoreTables.MONTHS_FA[m - 1] + " " + Txt.num(1405);
+            // The row is about three quarters of the screen wide and a quarter high.
+            var size = g.dateSize(dc, date, w * 3 / 4, w / 4);
+            ok = eq(logger, date, size == Txt.G || size == Txt.L, true) && ok;
+        }
+        Storage.deleteValue("langSet");
+        Txt.release();
+        return ok;
+    }
+
     //! Updating from the beta that got its settings from the phone.
     (:test)
     function phoneSettingsStay(logger as Logger) as Boolean {
