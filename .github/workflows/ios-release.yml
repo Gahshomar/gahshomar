@@ -74,6 +74,7 @@ jobs:
       - uses: actions/checkout@v4
       # For uploading the last tested app while a newer one on master still waits for its tests.
       - name: Go to the commit named on the version file's second line, if there is one
+        if: github.ref == 'refs/heads/master'
         run: |
           version=$(sed -n 1p ios/testflight-version.txt)
           commit=$(sed -n 2p ios/testflight-version.txt)

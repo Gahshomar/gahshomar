@@ -16,7 +16,7 @@ final class Tour {
     var exportInMenu = false
 
     func text(_ s: TourStep, _ t: Strings) -> TourText {
-        s == .export && exportInMenu ? TourText(title: t.tour(s).title, body: t.tourExportInMenu) : t.tour(s)
+        t.tour(s, exportInMenu: exportInMenu)
     }
 
     /// Set by end(), so a step still on its way does not open after the tour was skipped.

@@ -88,7 +88,10 @@ public struct Strings: Sendable {
     public let saved: String, deleted: String
     public let previousMonth: String, nextMonth: String
 
-    public func tour(_ s: TourStep) -> TourText { tour[s]! }
+    /// `exportInMenu`: on the iPhone's layout "Add to My Calendar" is in the ⋯ menu.
+    public func tour(_ s: TourStep, exportInMenu: Bool = false) -> TourText {
+        s == .export && exportInMenu ? TourText(title: tour[s]!.title, body: tourExportInMenu) : tour[s]!
+    }
 }
 
 extension Strings {
