@@ -1,5 +1,6 @@
 import GahshomarKit
 import SwiftUI
+import os
 
 /// The iPhone's Pinned tab: the month grid, where a tap pins or unpins a day, and under it the pinned
 /// dates in both calendars, with the days from each one to the one before it. Rows can be reordered
@@ -48,7 +49,7 @@ struct PinnedView: View {
                         ForEach(rows) { r in
                             PinnedRowView(row: r)
                         }
-                        .onMove { model.movePins(from: $0, to: $1) }
+                        .onMove { model.dropPins(from: $0, to: $1) }
                         .onDelete { model.removePins(at: $0) }
                     } header: {
                         PinnedHeader()
@@ -73,6 +74,16 @@ struct PinnedView: View {
         }
         .background(Color(.systemGroupedBackground))
         .onChange(of: foldable) { _, _ in open = false }
+    }
+}
+
+extension AppModel {
+    /// A pinned date was let go at a new place in a list. Logged, so that a drag that jumped back shows
+    /// whether iOS reported the drop.
+    func dropPins(from: IndexSet, to: Int) {
+        Logger(subsystem: "org.gahshomar.Gahshomar", category: "pins")
+            .notice("dropped \(Array(from), privacy: .public) at \(to)")
+        movePins(from: from, to: to)
     }
 }
 

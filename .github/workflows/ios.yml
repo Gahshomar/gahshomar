@@ -31,12 +31,12 @@ jobs:
   ios:
     name: ${{ matrix.suite }}
     runs-on: macos-15
-    # `ui` takes about 45 minutes on a slow Mac.
+    # `ui` takes about 45 minutes on a slow Mac, so the iPad's tests have a Mac of their own.
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        suite: [ui, layout, small, watch]
+        suite: [ui, ipad, layout, small, watch]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -74,13 +74,12 @@ jobs:
           xcodebuild test-without-building -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
             -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath ios/DerivedData \
             -resultBundlePath ios/TestResults.xcresult
-      - name: iPad screenshots
-        if: matrix.suite == 'ui' && (success() || failure())
+      - name: iPad UI tests and screenshots
+        if: matrix.suite == 'ipad'
         env:
           TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots
           TEST_RUNNER_STEPS_FILE: ${{ github.workspace }}/ios/videos/ipad-ui-tests.steps.jsonl
         run: |
-          xcrun simctl shutdown all || true
           PAD=$(ios/scripts/simulator.sh iPad)
           ios/scripts/record.sh start "$PAD" ios/videos/ipad-ui-tests.mp4
           trap 'ios/scripts/record.sh stop' EXIT
@@ -89,7 +88,8 @@ jobs:
             -only-testing:GahshomarUITests/GahshomarUITests/testTablet \
             -only-testing:GahshomarUITests/GahshomarUITests/testTabletTour \
             -only-testing:GahshomarUITests/GahshomarUITests/testTabletPinsInALongList \
-            -only-testing:GahshomarUITests/GahshomarUITests/testTabletKeptAfterReopening -resultBundlePath ios/TabletResults.xcresult
+            -only-testing:GahshomarUITests/GahshomarUITests/testTabletPinDrags \
+            -only-testing:GahshomarUITests/GahshomarUITests/testTabletKeptAfterReopening -resultBundlePath ios/TestResults.xcresult
       - name: Layout checks (small iPhone, 11-inch iPad, Split View widths, large text)
         if: matrix.suite == 'layout'
         env:
@@ -162,7 +162,7 @@ jobs:
           xcodebuild build-for-testing -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
             -destination "generic/platform=iOS Simulator" -derivedDataPath ios/DerivedData -quiet ARCHS=arm64
           ios/scripts/watch-sync-test.sh ios/DerivedData ios/screenshots/watch
-      - name: Website pictures (phone, widgets, iPad landscape)
+      - name: Website pictures (phone, widgets)
         if: matrix.suite == 'ui'
         run: |
           # gahshomar.org's picture names (site/tools/sources.json); site.yml frames them.
@@ -176,10 +176,13 @@ jobs:
           ios-export-fa export-fa-light
           ios-yalda-en selected-yalda-en-dark
           ios-year-en year-wheel-en-dark
-          ipad-en ipad-landscape-en-dark
           MAP
+      - name: Website pictures (iPad landscape)
+        if: matrix.suite == 'ipad'
+        run: |
+          mkdir -p ios/website-shots
           # Landscape iPad screenshots come out turned on their side: turn them back.
-          sips -r 270 $out/ipad-en.png > /dev/null
+          sips -r 270 ios/screenshots/ipad-landscape-en-dark.png --out ios/website-shots/ipad-en.png > /dev/null
       - name: Website pictures (Apple Watch)
         if: matrix.suite == 'watch'
         run: |
@@ -190,7 +193,7 @@ jobs:
             cp ios/screenshots/watch/watch-convert-$lang.png ios/website-shots/awatch-month-$lang.png
           done
       - name: Upload website pictures
-        if: matrix.suite == 'ui' || matrix.suite == 'watch'
+        if: contains(fromJSON('["ui", "ipad", "watch"]'), matrix.suite)
         uses: actions/upload-artifact@v4
         with:
           name: website-shots-${{ matrix.suite }}
@@ -210,7 +213,7 @@ jobs:
           path: ios/screenshots
           if-no-files-found: ignore
       - name: Upload test results
-        if: failure() && matrix.suite == 'ui'
+        if: failure() && contains(fromJSON('["ui", "ipad"]'), matrix.suite)
         uses: actions/upload-artifact@v4
         with:
           name: ios-test-results-${{ matrix.suite }}
@@ -263,7 +266,7 @@ jobs:
         # Each on its own Mac: the iPhone's tests took 42 minutes there on 2026-12-24.
         include:
           - { device: iphone, sim: newest, only: "" }
-          - { device: ipad, sim: newest-ipad, only: "testTablet testTabletTour testTabletPinsInALongList testTabletKeptAfterReopening" }
+          - { device: ipad, sim: newest-ipad, only: "testTablet testTabletTour testTabletPinsInALongList testTabletPinDrags testTabletKeptAfterReopening" }
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
@@ -294,7 +297,12 @@ jobs:
           }
           # A Mac that is still busy with a fresh simulator can time out before the first test. Only
           # then try once more; a failed test is never run again.
-          run || { ! grep -q "^Test Case .* started" test.log && echo "No test started: trying once more" && run; }
+          ok=0
+          run || { ! grep -q "^Test Case .* started" test.log && echo "No test started: trying once more" && run; } || ok=1
+          # What the app logged itself: drops of pinned dates, what it gave to the search.
+          xcrun simctl spawn "$SIM" log show --last 60m --style compact \
+            --predicate 'subsystem == "org.gahshomar.Gahshomar"' | grep -v "^Filtering\|^Timestamp" || true
+          exit $ok
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -316,7 +324,7 @@ jobs:
 
   website-shots:
     # One artifact, `website-shots`, with the phone, iPad and watch pictures for gahshomar.org. It
-    # comes from the ui and watch jobs, so a layout failure does not hold it back.
+    # comes from the ui, ipad and watch jobs, so a layout failure does not hold it back.
     needs: ios
     if: always() && (needs.ios.result == 'success' || needs.ios.result == 'failure')
     runs-on: ubuntu-latest

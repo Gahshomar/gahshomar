@@ -2,6 +2,7 @@ import Foundation
 import GahshomarCore
 #if canImport(CoreSpotlight)
 import CoreSpotlight
+import os
 import UniformTypeIdentifiers
 #endif
 
@@ -51,14 +52,19 @@ public enum Spotlight {
         let found = items(model).map { it in
             let attrs = CSSearchableItemAttributeSet(contentType: .content)
             attrs.title = it.title
+            // Developers report items not found without it since iOS 17 (developer.apple.com/forums/thread/734996).
+            attrs.displayName = it.title
             attrs.contentDescription = it.detail
             attrs.keywords = [it.title, "Gahshomar", "گاه‌شمار"]
             attrs.thumbnailData = picture?(it.date)
             return CSSearchableItem(uniqueIdentifier: it.id, domainIdentifier: domain, attributeSet: attrs)
         }
-        let index = CSSearchableIndex.default()
+        let index = CSSearchableIndex.default(), log = Logger(subsystem: "org.gahshomar.Gahshomar", category: "search")
         index.deleteSearchableItems(withDomainIdentifiers: [domain]) { _ in
-            index.indexSearchableItems(found) { _ in done() }
+            index.indexSearchableItems(found) { error in
+                log.notice("search has \(found.count) items, error: \(String(describing: error), privacy: .public)")
+                done()
+            }
         }
     }
 

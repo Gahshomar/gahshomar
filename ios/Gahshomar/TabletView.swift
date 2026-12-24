@@ -302,7 +302,7 @@ struct PinnedTable: View {
                                         .accessibilityIdentifier("pin-\(r.date)")
                                 }
                             }
-                            .onMove { model.movePins(from: $0, to: $1) }
+                            .onMove { model.dropPins(from: $0, to: $1) }
                             .onDelete { model.removePins(at: $0) }
                         } header: {
                             if stacked { PinnedHeader() } else { HStack(spacing: 8) {
