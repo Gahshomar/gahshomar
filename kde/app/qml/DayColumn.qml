@@ -117,7 +117,7 @@ QQC2.Page {
             delegate: Item {
                 id: slot
                 required property var modelData
-                readonly property real bar: list.QQC2.ScrollBar.vertical.visible ? list.QQC2.ScrollBar.vertical.width : 0
+                readonly property real bar: list.QQC2.ScrollBar.vertical.visible ? list.QQC2.ScrollBar.vertical.width + Kirigami.Units.smallSpacing : 0
                 width: ListView.view.width
                 implicitHeight: row.implicitHeight
                 QQC2.ItemDelegate {
