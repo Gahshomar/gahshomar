@@ -68,7 +68,7 @@ struct QuickControls: View {
                     .buttonStyle(.bordered)
                     .buttonBorderShape(.capsule)
                     .accessibilityIdentifier("today")
-                    .tourTip(.today, tour, t)
+                    .tourTarget(.today, tour)
             }
             Button {
                 withAnimation { model.nextMonth() }
@@ -86,7 +86,7 @@ struct QuickControls: View {
         // Like Calendar's own month view, the controls and grid stop growing at the largest
         // standard text size; the lists below keep growing with the accessibility sizes.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .tourTip(.month, tour, t)
+        .tourTarget(.month, tour)
     }
 }
 
@@ -188,10 +188,7 @@ struct MonthGridView: View {
                 }
             }
             .accessibilityIdentifier("grid")
-            // The grid's tip sits right under the grid, pointing up at it. As a popover, iOS 18.5 on a
-            // 667-point iPhone never showed it (anchored to the grid, a strip under it or a day), so
-            // the tour stopped there.
-            InlineTourTip(step: .grid, tour: tour, t: model.t).padding(.top, 6)
+            .tourTarget(.grid, tour)
         }
         .contentShape(Rectangle())
         .gesture(

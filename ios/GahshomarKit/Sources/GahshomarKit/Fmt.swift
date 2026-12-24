@@ -15,8 +15,8 @@ public struct Fmt: Sendable {
     }
 
     /// Joins parts of a line. In Persian a middle dot reads as the digit zero (۰), so it is the
-    /// Persian comma there.
-    public var sep: String { lang == .fa ? "، " : " · " }
+    /// Persian comma there. The dot sticks to the word before it, so a wrapped line never starts with one.
+    public var sep: String { lang == .fa ? "، " : "\u{00A0}· " }
 
     public func num(_ n: Int) -> String { formatNumber(n: Int64(n), lang: l) }
     public func long(_ iso: String, _ cal: CalendarKind) -> String { date(iso, cal, .long) }

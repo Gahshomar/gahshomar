@@ -1,6 +1,5 @@
 import GahshomarKit
 import SwiftUI
-import TipKit
 import WidgetKit
 
 @main
@@ -18,7 +17,6 @@ struct GahshomarApp: App {
         if args.reset {
             UserDefaults.standard.removePersistentDomain(forName: Bundle.main.bundleIdentifier ?? "org.gahshomar.Gahshomar")
             Shared.defaults.removePersistentDomain(forName: Shared.appGroup)
-            try? Tips.resetDatastore()
         }
         let store = DefaultsStore(Shared.defaults)
         let languages = Locale.preferredLanguages
@@ -35,7 +33,6 @@ struct GahshomarApp: App {
             QuickAction.pending = QuickAction(rawValue: "org.gahshomar." + qa) // UI tests
         }
         width = args.width
-        try? Tips.configure([.displayFrequency(.immediate)])
         PhoneWatchSync.shared.start()
     }
 
