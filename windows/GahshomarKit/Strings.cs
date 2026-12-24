@@ -111,7 +111,7 @@ public sealed class Strings
         ExportIntro = "Your calendar app cannot repeat an event on a Persian date, so Gahshomar writes each year’s date as its own all-day event. Reminders come from your calendar app.",
         YearsAhead = "Years ahead", YearsN = s => $"{s} years",
         IncludeReminders = "Include reminders",
-        ExportSummary = (e, d, u) => $"{e} events, {d} dates, until {u}.",
+        ExportSummary = (e, d, u) => $"{e} {(e == "1" ? "event" : "events")}, {d} {(d == "1" ? "date" : "dates")}, until {u}.",
         PickOne = "Pick at least one event.", SaveIcs = "Save .ics file…", IcsFileType = "iCalendar file", Steps = "Steps",
         ExportSteps =
         [

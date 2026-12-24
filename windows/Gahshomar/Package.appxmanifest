@@ -92,19 +92,9 @@
             </uap3:Properties>
           </uap3:AppExtension>
         </uap3:Extension>
-      </Extensions>
-    </Application>
-    <!-- The `gahshomar` command for terminals (today, month, upcoming, convert, export, open):
-         the Rust command line, reading the events this app saved. No Start menu entry. -->
-    <Application Id="Cli" Executable="gahshomar-cli.exe" EntryPoint="Windows.FullTrustApplication" desktop4:SupportsMultipleInstances="true">
-      <uap:VisualElements
-        DisplayName="Gahshomar command line"
-        Description="Persian dates and your yearly events in a terminal"
-        BackgroundColor="transparent"
-        Square150x150Logo="Assets\Square150x150Logo.png"
-        Square44x44Logo="Assets\Square44x44Logo.png"
-        AppListEntry="none" />
-      <Extensions>
+        <!-- The `gahshomar` command for terminals (today, month, upcoming, convert, export, open):
+             the Rust command line, reading the events this app saved. It belongs to this
+             Application because the Store takes no package with two. -->
         <uap5:Extension Category="windows.appExecutionAlias" Executable="gahshomar-cli.exe" EntryPoint="Windows.FullTrustApplication">
           <uap5:AppExecutionAlias desktop4:Subsystem="console">
             <uap5:ExecutionAlias Alias="gahshomar.exe" />
