@@ -11,6 +11,13 @@
       <arg type="s" direction="out"/>
     </method>
     <!--
+     The words around the data, for a panel applet: {lang, rtl, app, today, persian, comingUp, openApp, ...}.
+     -->
+    <method name="Labels">
+      <arg name="lang" type="s" direction="in"/>
+      <arg type="s" direction="out"/>
+    </method>
+    <!--
      A month of `calendar` ("persian" or "gregorian"), laid out in weeks.
      -->
     <method name="MonthGrid">

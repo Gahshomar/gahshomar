@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
 use gahshomar_core::{CalendarKind, Day, EventBook, Lang, Month};
-use gahshomar_linux::view::{coming_up, day_view, month_view, today_view, Ctx};
+use gahshomar_linux::view::{coming_up, day_view, labels_view, month_view, today_view, Ctx};
 use gahshomar_linux::{clock, Prefs, Store};
 use zbus::object_server::SignalEmitter;
 use zbus::{connection, fdo, interface};
@@ -77,6 +77,11 @@ impl Service {
     async fn today(&self, lang: &str) -> String {
         let s = self.state.lock().unwrap();
         json(&today_view(&s.ctx(lang), s.today))
+    }
+
+    /// The words around the data, for a panel applet: {lang, rtl, app, today, persian, comingUp, openApp, ...}.
+    async fn labels(&self, lang: &str) -> String {
+        json(&labels_view(&self.state.lock().unwrap().ctx(lang)))
     }
 
     /// A month of `calendar` ("persian" or "gregorian"), laid out in weeks.

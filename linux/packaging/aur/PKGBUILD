@@ -3,15 +3,17 @@
 pkgname=gahshomar
 pkgver=6.0.0
 pkgrel=1
-pkgdesc="Gahshomar Persian Calendar: Persian and Gregorian dates, with your yearly events; app, top-bar extension, tray, panel text and Plasma widget"
+pkgdesc="Gahshomar Persian Calendar: Persian and Gregorian dates, with your yearly events; app, top-bar extension, tray, panel text, Xfce and Plasma panel applets"
 arch=('x86_64' 'aarch64')
 url="https://gahshomar.org"
 license=('MIT' 'LicenseRef-Gahshomar-icon') # the icon: data/icons/LICENSE, installed as LICENSE.icon
 depends=('gtk4' 'libadwaita' 'fontconfig' 'dbus'
          'qt6-base' 'qt6-declarative' 'qt6-svg' 'kirigami' 'kirigami-addons' 'qqc2-desktop-style')
-makedepends=('cargo' 'clang' 'git')
+makedepends=('cargo' 'clang' 'git' 'meson' 'json-glib' 'xfce4-panel')
 optdepends=('gnome-shell: the top-bar extension and the Activities search'
-            'plasma-workspace: the Plasma widget and KRunner search')
+            'plasma-workspace: the Plasma widget and KRunner search'
+            'xfce4-panel: the Xfce panel plugin (with json-glib)'
+            'json-glib: the Xfce panel plugin')
 source=("$pkgname-$pkgver.tar.gz::https://github.com/Gahshomar/gahshomar/archive/refs/tags/linux-v$pkgver.tar.gz")
 sha256sums=('SKIP')
 options=('!lto')
@@ -30,6 +32,8 @@ build() {
   export RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR=target
   cargo build --frozen --release -p gahshomar-cli -p gahshomar-gtk
   (cd kde && CARGO_TARGET_DIR=target cargo build --frozen --release -p gahshomar-kde)
+  arch-meson linux/panels build-panels -Dxfce=enabled
+  meson compile -C build-panels
 }
 
 check() {
@@ -41,5 +45,6 @@ package() {
   cd "$(_src)"
   PREFIX=/usr DESTDIR="$pkgdir" linux/install.sh target/release
   PREFIX=/usr DESTDIR="$pkgdir" kde/install.sh kde/target/release/gahshomar-kde
+  DESTDIR="$pkgdir" meson install -C build-panels
   install -Dm644 linux/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

@@ -25,6 +25,7 @@ call Today fa | json | check 'd["text"] == "۲۷ آذر ۱۴۰۵"'
 call MonthGrid persian 1405 9 en | json | check 'd["title"] == "Azar 1405" and len(d["days"]) % 7 == 0 and [c for c in d["days"] if c["today"]][0]["label"] == "27" and [c for c in d["days"] if c["iso"] == "2026-12-19"][0]["events"] == 1'
 call Day 2026-12-21 gregorian en | json | check 'd["other"] == "30 Azar 1405" and d["items"][0]["title"] == "Yalda night"'
 call ComingUp 30 en | json | check 'd[0]["title"] == "Sara'"'"'s birthday" and d[0]["inText"] == "Tomorrow" and d[0]["yearsText"] == "34 years"'
+call Labels fa | json | check 'd["rtl"] and d["comingUp"] == "پیش رو" and d["openApp"]'
 if call MonthGrid persian 1405 13 en 2>/dev/null; then echo "month 13 should fail"; exit 1; fi
 echo ok: bad month refused
 

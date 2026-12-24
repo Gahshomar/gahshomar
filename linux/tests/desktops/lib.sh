@@ -18,6 +18,11 @@ mkdir -p "$OUT"
 W=${SCREEN_W:-1280} H=${SCREEN_H:-800}
 
 PREFIX=/usr "$ROOT/linux/install.sh" "$BIN_DIR" >/dev/null
+# The panel plugins, on the desktops that have them (they need that desktop's headers).
+case $DESK in xfce|firstrun)
+  B=$(mktemp -d)
+  { meson setup "$B" "$ROOT/linux/panels" --prefix=/usr && meson install -C "$B"; } >"$B/log" 2>&1 || { cat "$B/log"; exit 1; } ;;
+esac
 # What a package's install hook does: refresh the icon cache, or the app grid shows a stock icon.
 for t in /usr/share/icons/hicolor /usr/share/icons/HighContrast; do
   gtk4-update-icon-cache -q -f -t "$t" 2>/dev/null || gtk-update-icon-cache -q -f -t "$t" 2>/dev/null || true

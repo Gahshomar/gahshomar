@@ -5,10 +5,13 @@
 # desktops by hand (linux/try). .devcontainer builds it from the repository's root:
 #   docker build -t gahshomar-try --target try -f linux/tests/desktops/Dockerfile .
 FROM fedora:latest AS desktops
-RUN dnf -y -q install \
-      gnome-shell gjs dbus-daemon dbus-x11 glib2 gtk4 libadwaita adwaita-icon-theme \
+# The image leaves out every translation but English; a Persian desktop needs its own.
+RUN echo '%_install_langs all' > /etc/rpm/macros.image-language-conf \
+ && dnf -y -q install \
+      gnome-shell gjs dbus-daemon dbus-x11 glib2 gtk4 libadwaita adwaita-icon-theme adwaita-sans-fonts \
       xorg-x11-server-Xvfb xsetroot xdotool ImageMagick ffmpeg-free python3 python3-pillow \
       xfce4-panel xfwm4 xfdesktop xfce4-settings xfce4-genmon-plugin \
+      gcc meson json-glib-devel xfce4-panel-devel \
       sway waybar grim wf-recorder i3 i3blocks polybar \
       google-noto-sans-fonts google-noto-sans-mono-fonts vazirmatn-fonts \
       glibc-langpack-en glibc-langpack-fa \
@@ -16,6 +19,7 @@ RUN dnf -y -q install \
 
 FROM fedora:latest AS build
 RUN dnf -y -q install cargo clang gcc-c++ lld gtk4-devel libadwaita-devel \
+      meson json-glib-devel xfce4-panel-devel \
       qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtsvg-devel kf6-kirigami-devel \
  && dnf -q clean all
 COPY . /src
@@ -23,7 +27,8 @@ WORKDIR /src
 # lld: Fedora's own linker stops at an indirect use of Qt D-Bus in the KDE app.
 RUN cargo build --release -p gahshomar-cli -p gahshomar-gtk \
  && cd kde && QMAKE=/usr/bin/qmake6 cargo rustc --release -p gahshomar-kde -- -C link-arg=-fuse-ld=lld \
- && cd .. && DESTDIR=/out PREFIX=/usr linux/install.sh && DESTDIR=/out PREFIX=/usr kde/install.sh
+ && cd .. && DESTDIR=/out PREFIX=/usr linux/install.sh && DESTDIR=/out PREFIX=/usr kde/install.sh \
+ && meson setup /panels linux/panels --prefix=/usr && DESTDIR=/out meson install -C /panels
 
 FROM desktops AS try
 RUN dnf -y -q install git sudo procps-ng tigervnc-x11-server novnc python3-websockify \

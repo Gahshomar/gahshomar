@@ -1,4 +1,5 @@
-# The Xfce panel: the tray, the date (genmon) and the clock, kept apart by spacers so
+# The Xfce panel: the tray, the date (Gahshomar's plugin, or Generic Monitor with
+# XFCE_DATE=genmon) and the clock, kept apart by spacers so
 # bar_items can tell them apart. Sourced by xfce-panel.inc and linux/try/session.sh; needs
 # THEME and XDG_CONFIG_HOME.
 P=$XDG_CONFIG_HOME/xfce4/xfconf/xfce-perchannel-xml
@@ -35,7 +36,7 @@ cat > "$P/xfce4-panel.xml" <<XML
     <property name="plugin-2" type="string" value="systray">
       <property name="square-icons" type="bool" value="true"/>
     </property>
-    <property name="plugin-3" type="string" value="genmon">
+    <property name="plugin-3" type="string" value="${XFCE_DATE:-gahshomar}">
       <property name="command" type="string" value="gahshomar panel --format genmon"/>
       <property name="use-label" type="bool" value="false"/>
       <property name="update-period" type="int" value="60000"/>

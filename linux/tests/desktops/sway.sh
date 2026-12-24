@@ -15,6 +15,8 @@ read -r -a ITEMS <<< "$(bar_items 0 30 20)"
 echo "waybar: ${ITEMS[*]}"
 n=${#ITEMS[@]}
 DATE=${ITEMS[$((n-2))]} TRAY=${ITEMS[$((n-1))]}
+# In Persian Waybar puts everything the other way round.
+if [ "$LANGC" = fa ]; then DATE=${ITEMS[1]} TRAY=${ITEMS[0]}; fi
 film_x
 sleep 0.5
 step "Sway with Waybar (as on Omarchy): today's Persian date beside the clock" "Sway با Waybar (مانند Omarchy): تاریخ شمسی امروز کنار ساعت"

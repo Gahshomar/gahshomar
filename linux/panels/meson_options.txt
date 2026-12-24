@@ -1,0 +1,1 @@
+option('xfce', type: 'feature', value: 'auto', description: 'Xfce panel plugin')

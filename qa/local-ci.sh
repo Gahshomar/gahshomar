@@ -127,10 +127,14 @@ if runs linux.yml; then
         check "linux: GTK $t on Fedora, as in CI" docker run --rm -v "$PWD:/src:ro" -v "$OUT/fedora-$t:/out" -w /src \
           -e GAHSHOMAR_TEST_FAST=1 gahshomar-desktops linux/tests/gtk.sh "$t" /out
       done
-    else skip "linux: GTK sweep and flows on Fedora, as in CI" "needs Docker and: docker build -t gahshomar-desktops linux/tests/desktops"; fi
+      mkdir -p "$OUT/panels" "$OUT/gnome-shell"
+      check "linux: panels' month popup" docker run --rm -v "$PWD:/src:ro" -v "$OUT/panels:/out" gahshomar-desktops \
+        /src/linux/tests/panels.sh /out /src/target/debug/gahshomar
+      check "linux: extension date logic" docker run --rm -v "$PWD:/src:ro" -w /src gahshomar-desktops gjs -m linux/gnome-shell/tests/test-cal.js
+      check "linux: extension and search in GNOME Shell" docker run --rm -v "$PWD:/src:ro" -v "$OUT/gnome-shell:/out" gahshomar-desktops \
+        /src/linux/tests/gnome-shell.sh /out /src/target/debug/gahshomar
+    else skip "linux: GTK, panels and GNOME Shell on Fedora, as in CI" "needs Docker and: docker build -t gahshomar-desktops linux/tests/desktops"; fi
   else skip "linux: GTK app + sweep" "needs gtk4/libadwaita dev files and Xvfb; CI uses a Fedora container"; fi
-  if have gjs; then check "linux: extension date logic" gjs -m linux/gnome-shell/tests/test-cal.js
-  else skip "linux: GNOME Shell extension" "needs gjs and gnome-shell"; fi
 fi
 
 # ---- KDE (kde.yml) ----------------------------------------------------------------------
