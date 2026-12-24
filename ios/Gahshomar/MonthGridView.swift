@@ -80,6 +80,8 @@ struct QuickControls: View {
             .accessibilityLabel(t.nextMonth)
             .accessibilityIdentifier("nextMonth")
         }
+        // Its full height always: next to a long month the names shrank, and grew again with one week.
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.top, withToday ? 0 : 4)
         // Like Calendar's own month view, the controls and grid stop growing at the largest
         // standard text size; the lists below keep growing with the accessibility sizes.

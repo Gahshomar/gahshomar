@@ -103,8 +103,8 @@ struct RootView: View {
         }
         // Keeps the tabs at the bottom in a narrow iPad window too, where they would cover the bar.
         .environment(\.horizontalSizeClass, .compact)
-        .onAppear { tour.exportInMenu = true }
-        .onDisappear { tour.exportInMenu = false }
+        .onAppear { tour.inMenu = true }
+        .onDisappear { tour.inMenu = false }
         .onChange(of: tour.step) { _, s in if s != nil { tab = .calendar } }
     }
 }
