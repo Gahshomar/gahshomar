@@ -64,7 +64,7 @@ struct ExportSheet: View {
                     .accessibilityIdentifier("exportSummary")
                 }
                 Section(t.steps) {
-                    ForEach(Array(t.exportSteps.enumerated()), id: \.offset) { i, s in
+                    ForEach(Array(MacWords.exportSteps(t).enumerated()), id: \.offset) { i, s in
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text(f.num(i + 1) + ".").foregroundStyle(.secondary).monospacedDigit()
                             (Text(s.0).bold() + Text(" " + s.1)).fixedSize(horizontal: false, vertical: true)

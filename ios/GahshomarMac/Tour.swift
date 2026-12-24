@@ -52,6 +52,14 @@ struct TourTip: Tip {
 
 /// Where the Mac words a step differently: you click rather than tap, and there is no swiping a month.
 enum MacWords {
+    /// The steps after saving the file. On a Mac there is nothing to share or tap for Apple Calendar.
+    static func exportSteps(_ t: Strings) -> [(String, String)] {
+        let apple = t.app == AppLang.fa.strings.app
+            ? "فایل ذخیره‌شده را باز کنید و تقویمی برگزینید."
+            : "Open the saved file and choose a calendar."
+        return [(t.exportSteps[0].0, apple)] + t.exportSteps.dropFirst()
+    }
+
     static func tour(_ s: TourStep, _ t: Strings) -> (title: String, body: String) {
         let fa = t.app == AppLang.fa.strings.app
         switch s {
