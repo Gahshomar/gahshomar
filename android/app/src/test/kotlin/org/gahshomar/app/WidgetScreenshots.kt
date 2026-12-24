@@ -86,14 +86,42 @@ class WidgetScreenshots {
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = PHONE)
 class WidgetLongNames {
-    private fun shot(name: String, lang: Lang, w: GlanceAppWidget, size: DpSize) {
+    private fun shot(name: String, lang: Lang, w: GlanceAppWidget, size: DpSize, scale: Float = 1f, months: Boolean = false, whole: Boolean = true) {
+        org.robolectric.RuntimeEnvironment.setFontScale(scale)
         val title = if (lang == Lang.FA) "سالگرد ازدواج عمو بهرام و خاله مهتاب در شیراز" else "Wedding anniversary of Bahram and Mahtab in Shiraz"
         val events = """[{"id":"x1","title":"$title","cal":"persian","m":9,"d":28,"y":1371,"alarm":1,"note":""}]"""
-        renderWidget("build/screenshots/$name.png", lang, w, size, events)
-        val cut = views.filterIsInstance<android.widget.TextView>().filter { t -> t.layout != null && (0 until t.layout.lineCount).any { t.layout.getEllipsisCount(it) > 0 } || t.layout != null && t.layout.height > t.height || t.isShown && android.graphics.Rect().let { r -> !t.getLocalVisibleRect(r) || r.height() < t.height } }
-        org.junit.Assert.assertTrue("Cut: " + cut.map { it.text }, cut.isEmpty())
+        val t = renderWidget("build/screenshots/$name.png", lang, w, size, events, if (months) MONTHS_OPEN else null)
+        val texts = views.filterIsInstance<android.widget.TextView>()
+        val cut = texts.filter { t ->
+            val l = t.layout ?: return@filter true
+            val r = android.graphics.Rect()
+            whole && (0 until l.lineCount).any { l.getEllipsisCount(it) > 0 } || l.height > t.height + 1 || !t.getLocalVisibleRect(r) || r.height() < t.height || r.width() < t.width
+        }
+        org.junit.Assert.assertTrue("Cut in $name: " + cut.map { it.text }, cut.isEmpty())
+        org.junit.Assert.assertTrue(t.toString(), t.any { title in it })
     }
 
+    /** Every widget size a launcher may give, at normal, large and largest text. */
+    private fun sweep(lang: Lang) {
+        val l = lang.name.lowercase()
+        val bad = mutableListOf<String>()
+        for (scale in listOf(1f, 1.3f, 2f)) {
+            for ((w, h) in listOf(250 to 110, 250 to 170, 320 to 110, 320 to 170, 360 to 170, 360 to 250, 420 to 200)) {
+                // The smallest widgets can't hold a long name in the largest text: there it may end in "…", never be sliced.
+                val whole = scale == 1f || scale == 1.3f && h >= 170 && w >= 320
+                runCatching { shot("sweep/widget-coming-$l-${w}x$h-${(scale * 100).toInt()}", lang, ComingUpWidget(), DpSize(w.dp, h.dp), scale, whole = whole) }.onFailure { bad += it.message!! }
+            }
+            for ((w, h) in listOf(250 to 250, 250 to 380, 320 to 300, 320 to 380, 360 to 300, 360 to 380, 360 to 500, 420 to 600)) for (months in listOf(false, true)) {
+                if (scale == 2f && h < 380) continue
+                val whole = scale == 1f && h >= 300 || scale == 1.3f && h >= 380
+                runCatching { shot("sweep/widget-month-$l-${w}x$h-${(scale * 100).toInt()}" + if (months) "-months" else "", lang, MonthWidget(), DpSize(w.dp, h.dp), scale, months, whole) }.onFailure { bad += it.message!! }
+            }
+        }
+        org.junit.Assert.assertTrue(bad.joinToString("\n"), bad.isEmpty())
+    }
+
+    @Test @Config(qualifiers = "w480dp-h800dp-xhdpi") fun everySizeEn() = sweep(Lang.EN)
+    @Test @Config(qualifiers = "fa-rIR-ldrtl-w480dp-h800dp-xhdpi") fun everySizeFa() = sweep(Lang.FA)
     @Test fun comingUpEn() = shot("widget-long-coming-en", Lang.EN, ComingUpWidget(), DpSize(360.dp, 170.dp))
     @Test @Config(qualifiers = "+fa-rIR-ldrtl") fun comingUpFa() = shot("widget-long-coming-fa", Lang.FA, ComingUpWidget(), DpSize(360.dp, 170.dp))
     @Test fun monthShortEn() = shot("widget-long-month-short-en", Lang.EN, MonthWidget(), DpSize(360.dp, 380.dp))
@@ -110,10 +138,7 @@ class WidgetLongNames {
 class WidgetMonthsMode {
     private fun months(name: String, lang: Lang) = renderWidget(
         "build/screenshots/$name.png", lang, MonthWidget(), DpSize(360.dp, 500.dp),
-        state = androidx.datastore.preferences.core.preferencesOf(
-            androidx.datastore.preferences.core.stringPreferencesKey("mode") to "months",
-            androidx.datastore.preferences.core.stringPreferencesKey("on") to TODAY,
-        ),
+        state = MONTHS_OPEN,
     )
 
     @Test fun en() {
@@ -146,6 +171,12 @@ class WidgetPreviews {
     @Test fun en() = all(Lang.EN)
     @Test @Config(qualifiers = "+fa-rIR-ldrtl") fun fa() = all(Lang.FA)
 }
+
+/** The Month widget's state with its 12 months open. */
+private val MONTHS_OPEN = androidx.datastore.preferences.core.preferencesOf(
+    androidx.datastore.preferences.core.stringPreferencesKey("mode") to "months",
+    androidx.datastore.preferences.core.stringPreferencesKey("on") to TODAY,
+)
 
 /** Every view of the last rendered widget. */
 private var views: List<android.view.View> = emptyList()

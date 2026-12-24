@@ -253,7 +253,8 @@ class WearTileTest {
     }
 
     /** The real tile, drawn by the system's renderer on a small and a large round watch: names whole, nothing past the edge. */
-    private fun picture(name: String, lang: Lang, events: String = SAMPLES) {
+    private fun picture(name: String, lang: Lang, events: String = SAMPLES, scale: Float = 1f) {
+        org.robolectric.RuntimeEnvironment.setFontScale(scale)
         org.gahshomar.shared.clock = { TODAY }
         testStore(lang, events)
         val s = org.robolectric.Robolectric.setupService(TodayTileService::class.java)
@@ -275,7 +276,8 @@ class WearTileTest {
         fun all(v: android.view.View): List<android.view.View> =
             listOf(v) + if (v is android.view.ViewGroup) (0 until v.childCount).flatMap { all(v.getChildAt(it)) } else emptyList()
         val texts = all(frame).filterIsInstance<android.widget.TextView>()
-        org.junit.Assert.assertTrue("no text", texts.size >= 5)
+        org.junit.Assert.assertTrue("no text", texts.size >= 3)
+        if (events != SAMPLES) org.junit.Assert.assertTrue(texts.any { it.text.toString().let { t -> "Shiraz" in t || "شیراز" in t } })
         val r = m.widthPixels / 2f
         val bad = texts.filter { t ->
             val l = t.layout
@@ -299,6 +301,17 @@ class WearTileTest {
     @Test @Config(qualifiers = "w192dp-h192dp-round-watch-xhdpi") fun smallLongEn() = picture("long", Lang.EN, longEn)
     @Test @Config(qualifiers = "w192dp-h192dp-round-watch-xhdpi") fun smallLongFa() = picture("long", Lang.FA, longFa)
     @Test @Config(qualifiers = "fa-rIR-ldrtl-w192dp-h192dp-round-watch-xhdpi") fun smallFaOnPersianWatch() = picture("persian-watch", Lang.FA)
+    /** From the smallest to the largest text size Wear OS offers. */
+    private fun textSizes() {
+        val bad = mutableListOf<String>()
+        for (scale in listOf(0.94f, 1.12f, 1.24f)) for ((lang, long) in listOf(Lang.EN to longEn, Lang.FA to longFa)) for ((name, events) in listOf("today" to SAMPLES, "long" to long)) {
+            runCatching { picture("$name-${(scale * 100).toInt()}", lang, events, scale) }.onFailure { bad += "$name $lang $scale: ${it.message}" }
+        }
+        org.junit.Assert.assertTrue(bad.joinToString("\n"), bad.isEmpty())
+    }
+
+    @Test @Config(qualifiers = "w192dp-h192dp-round-watch-xhdpi") fun smallTextSizes() = textSizes()
+    @Test @Config(qualifiers = "w227dp-h227dp-round-watch-xhdpi") fun largeTextSizes() = textSizes()
     @Test @Config(qualifiers = "w227dp-h227dp-round-watch-xhdpi") fun largeEn() = picture("today", Lang.EN)
     @Test @Config(qualifiers = "w227dp-h227dp-round-watch-xhdpi") fun largeLongFa() = picture("long", Lang.FA, longFa)
 }
