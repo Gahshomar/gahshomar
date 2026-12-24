@@ -176,7 +176,27 @@ public class CliTests
         using var p = Process.Start(psi)!;
         var output = p.StandardOutput.ReadToEndAsync();
         var errors = p.StandardError.ReadToEndAsync();
-        Assert.True(p.WaitForExit(180000), "the film did not finish");
+        var box = false;
+        using (var automation = new UIA3Automation())
+            for (var end = DateTime.Now.AddMinutes(3); !p.WaitForExit(2000) && DateTime.Now < end;)
+                box |= MessageBoxInTerminal(automation);
+        Assert.True(p.HasExited, "the film did not finish");
         Assert.True(p.ExitCode == 0, $"the film failed: {output.Result} {errors.Result}");
+        Assert.False(box, "Windows Terminal shows a message box over the film");
+    }
+
+    /// <summary>Whether a Windows Terminal window shows a message of its own, such as "Failed to load
+    /// settings", over the text.</summary>
+    static bool MessageBoxInTerminal(UIA3Automation automation)
+    {
+        try
+        {
+            return automation.GetDesktop().FindAllChildren(cf => cf.ByClassName("CASCADIA_HOSTING_WINDOW_CLASS"))
+                .Any(w => w.FindFirstDescendant(cf => cf.ByName("Failed to load settings").Or(cf.ByName("OK"))) is not null);
+        }
+        catch (Exception)
+        {
+            return false; // the window closed while it was read
+        }
     }
 }

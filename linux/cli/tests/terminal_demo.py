@@ -62,12 +62,18 @@ def main():
         # A readable size, only on CI: on someone's own PC their terminal settings stay as they are.
         if wt and os.environ.get('GITHUB_ACTIONS'):
             local = os.environ['LOCALAPPDATA']
+            # With no profile listed here, the terminal shows an error box over the film from its
+            # second start on ("All profiles were hidden in your settings").
+            profile = '{0caa0dad-35be-5f56-a8ff-afceeeaa6101}'
+            settings = {'defaultProfile': profile, 'profiles': {
+                'defaults': {'font': {'size': 18}},
+                'list': [{'guid': profile, 'name': 'Command Prompt', 'commandline': 'cmd.exe', 'hidden': False}]}}
             # Installed as a package, or unpacked from its zip.
             for state in (os.path.join(local, 'Packages', 'Microsoft.WindowsTerminal_8wekyb3d8bbwe', 'LocalState'),
                           os.path.join(local, 'Microsoft', 'Windows Terminal')):
                 os.makedirs(state, exist_ok=True)
                 with open(os.path.join(state, 'settings.json'), 'w', encoding='utf-8') as f:
-                    json.dump({'profiles': {'defaults': {'font': {'size': 18}}}}, f)
+                    json.dump(settings, f)
         start_terminal = (lambda: subprocess.Popen([wt, '-w', 'new', '--maximized', 'cmd.exe', '/c', script])) if wt \
             else (lambda: subprocess.Popen(['cmd.exe', '/c', 'start', '/max', 'conhost.exe', 'cmd.exe', '/c', script]))
     elif system == 'Darwin':
