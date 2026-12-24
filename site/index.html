@@ -474,7 +474,7 @@ const PL = {
   web: { icon: 'web', st: 'ok', shots: { all: [['web', 'laptop', 'cWeb'], ['wtab', 'atab', 'cWtab'], ['wphone', 'aphone', 'cWphone'], ['export', 'aphone', 'cExport']] } },
   android: { icon: 'android', st: 'wip', shots: { all: [['and-phone', 'aphone', 'cAndPhone'], ['fold-open', 'fold', 'cFold', 1], ['tablet', 'atab', 'cTablet'], ['and-wmonth', 'card sm', 'cWmonth'], ['and-coming', 'card sm', 'cComing'], ['tile', 'card sm', 'cTile'], ['wear', 'wear', 'cWear'], ['wear-month', 'wear', 'cWearMonth']] } },
   apple: { icon: 'apple', st: 'test', shots: { fa: [['iphone', 'iphone', 'cIphone'], ['widgets', 'iphone', 'cWidgets'], ['ios-month', 'iphone', 'cIosMonth'], ['ios-export', 'iphone', 'cIosExport'], ['awatch-today', 'awatch', 'cAWToday'], ['awatch-month', 'awatch', 'cAWMonth']], en: [['iphone', 'iphone', 'cIphone'], ['widgets', 'iphone', 'cWidgets'], ['ipad', 'ipad', 'cIpad'], ['ios-yalda', 'iphone', 'cYalda'], ['ios-year', 'iphone', 'cYear'], ['awatch-today', 'awatch', 'cAWToday'], ['awatch-month', 'awatch', 'cAWMonth']] } },
-  garmin: { icon: 'garmin', st: 'test', shots: { all: [['garmin', 'garmin', 'cGToday'], ['garmin-coming', 'garmin', 'cGComing'], ['garmin-fr965', 'garmin', 'cGFr']] } },
+  garmin: { icon: 'garmin', st: 'test', shots: { all: [['garmin', 'garmin', 'cGToday'], ['garmin-dates', 'garmin', 'cGDates'], ['garmin-coming', 'garmin', 'cGComing'], ['garmin-fr965', 'garmin', 'cGFr']] } },
   mac: { icon: 'mac', st: 'plan', shots: { all: [['mac', 'wall', 'cMac', 1], ['mac-bar', 'card', 'cMacBar', 1]] } },
   win: { icon: 'win', st: 'plan', shots: { all: [['win', 'wall', 'cWin', 1], ['win-tray', 'card', 'cWinTray', 1]] } },
   linux: { icon: 'linux', st: 'plan', shots: { all: [['gnome', 'wall', 'cGnome', 1], ['gshell', 'card sm', 'cGshell', 1], ['kde', 'wall', 'cKde', 1], ['omarchy', 'card', 'cOmarchy', 1], ['xfce', 'card sm', 'cXfce', 1]] } },
@@ -487,7 +487,7 @@ const PT = {
     cWeb: 'Month grid, pinned dates and what’s coming up, on a laptop', cWtab: 'On a tablet', cWphone: 'On a phone: the calendar and a tab for pinned dates', cExport: 'Adding yearly events to your own calendar',
     cAndPhone: 'Android phone', cFold: 'Unfolded: the month and pinned dates beside the day', cTablet: 'Tablet: pinned dates under the month', cWmonth: 'Month widget', cComing: 'Coming up widget', cTile: 'Today widget', cWear: 'Wear OS: today', cWearMonth: 'Wear OS: the month',
     cIphone: 'iPhone', cWidgets: 'Home Screen widgets', cIosMonth: 'Months as a 3×4 grid', cPinned: 'Pinned dates', cIosExport: 'Add to Apple Calendar', cIpad: 'iPad in landscape', cYalda: 'A day with an occasion', cYear: 'Picking a year', cAWToday: 'Apple Watch: today', cAWMonth: 'Apple Watch: the month',
-    cGGlance: 'Glance in the widget loop', cGToday: 'fēnix 8: today', cGFr: 'Forerunner 965: the same app on a smaller screen', cGComing: 'Coming up',
+    cGGlance: 'Glance in the widget loop', cGToday: 'fēnix 8: today', cGFr: 'Forerunner 965: the same app on a smaller screen', cGComing: 'Coming up', cGDates: 'Two dates: change one and the other follows',
     cMac: 'Mac app', cMacBar: 'Menu bar date and desktop widgets', cWin: 'Windows app', cWinTray: 'Tray date, flyout and Widgets board',
     cGnome: 'GNOME app', cGshell: 'GNOME top bar', cKde: 'KDE Plasma app', cOmarchy: 'Waybar and Walker on Omarchy', cXfce: 'Xfce panel',
     p: {
@@ -524,7 +524,7 @@ const PT = {
     cWeb: 'جدول ماه، تاریخ‌های سنجاق‌شده و پیش رو، روی لپ‌تاپ', cWtab: 'روی تبلت', cWphone: 'روی گوشی: تقویم و زبانه‌ای برای سنجاق‌ها', cExport: 'افزودن رویدادهای سالانه به تقویم خودتان',
     cAndPhone: 'گوشی اندروید', cFold: 'تاشوی باز: ماه و سنجاق‌ها کنار روز', cTablet: 'تبلت: سنجاق‌ها زیر ماه', cWmonth: 'ابزارک ماه', cComing: 'ابزارک پیش رو', cTile: 'ابزارک امروز', cWear: 'Wear OS: امروز', cWearMonth: 'Wear OS: ماه',
     cIphone: 'آیفون', cWidgets: 'ابزارک‌های صفحهٔ اصلی', cIosMonth: 'ماه‌ها در جدول ۳×۴', cPinned: 'تاریخ‌های سنجاق‌شده', cIosExport: 'افزودن به تقویم اپل', cIpad: 'آیپد افقی', cYalda: 'روزی با مناسبت', cYear: 'انتخاب سال', cAWToday: 'اپل واچ: امروز', cAWMonth: 'اپل واچ: ماه',
-    cGGlance: 'نگاه سریع در فهرست ابزارک‌ها', cGToday: 'fēnix 8: امروز', cGFr: 'Forerunner 965: همان برنامه روی صفحهٔ کوچک‌تر', cGComing: 'پیش رو',
+    cGGlance: 'نگاه سریع در فهرست ابزارک‌ها', cGToday: 'fēnix 8: امروز', cGFr: 'Forerunner 965: همان برنامه روی صفحهٔ کوچک‌تر', cGComing: 'پیش رو', cGDates: 'دو تاریخ: یکی را عوض کنید، دیگری هم عوض می‌شود',
     cMac: 'برنامهٔ مک', cMacBar: 'تاریخ در نوار منو و ابزارک‌های میز کار', cWin: 'برنامهٔ ویندوز', cWinTray: 'تاریخ در سینی سیستم، پنجرهٔ ماه و صفحهٔ ابزارک‌ها',
     cGnome: 'برنامهٔ گنوم', cGshell: 'نوار بالای گنوم', cKde: 'برنامهٔ KDE Plasma', cOmarchy: 'Waybar و Walker در Omarchy', cXfce: 'پنل Xfce',
     p: {

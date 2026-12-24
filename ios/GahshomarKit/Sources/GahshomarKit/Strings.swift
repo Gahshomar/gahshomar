@@ -161,7 +161,7 @@ extension Strings {
             .settings: TourText(title: "Settings", body: "Language, first day of the week, Afghan month names, cultural occasions, backups, and this tour again."),
         ],
         tourExportInMenu: "Open this menu to add your events to Apple, Google or Outlook calendar, with reminders. There is no account: everything is saved on this device.",
-        tourSettingsInMenu: "In the same menu: language, first day of the week, Afghan month names, cultural occasions, backups, and this tour again.",
+        tourSettingsInMenu: "In this menu: language, first day of the week, Afghan month names, cultural occasions, backups, and this tour again.",
         saved: "Saved", deleted: "Deleted",
         previousMonth: "Previous month", nextMonth: "Next month"
     )
@@ -227,7 +227,7 @@ extension Strings {
             .settings: TourText(title: "تنظیمات", body: "زبان، آغاز هفته، نام ماه‌های افغانستان، مناسبت‌ها، پشتیبان‌گیری و دیدن دوبارهٔ همین راهنما."),
         ],
         tourExportInMenu: "این فهرست را باز کنید تا رویدادهایتان را با یادآوری به تقویم اپل، گوگل یا اوتلوک بیفزایید. حسابی در کار نیست: همه چیز روی همین دستگاه ذخیره می‌شود.",
-        tourSettingsInMenu: "در همین فهرست: زبان، آغاز هفته، نام ماه‌های افغانستان، مناسبت‌ها، پشتیبان‌گیری و دیدن دوبارهٔ همین راهنما.",
+        tourSettingsInMenu: "در این فهرست: زبان، آغاز هفته، نام ماه‌های افغانستان، مناسبت‌ها، پشتیبان‌گیری و دیدن دوبارهٔ همین راهنما.",
         saved: "ذخیره شد", deleted: "حذف شد",
         previousMonth: "ماه قبل", nextMonth: "ماه بعد"
     )

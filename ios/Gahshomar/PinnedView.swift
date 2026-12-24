@@ -7,6 +7,8 @@ import SwiftUI
 struct PinnedView: View {
     @Environment(AppModel.self) private var model
     @Binding var sheet: RootView.Sheet?
+    /// The tour itself: its step about the pinned dates opens this tab and points at the list.
+    let realTour: Tour
     /// With this many pinned dates the grid shows one week, until it is opened (like the web app).
     static let foldAt = 5
     @State private var open = false
@@ -67,6 +69,7 @@ struct PinnedView: View {
             .contentMargins(.top, 8, for: .scrollContent)
             .environment(\.editMode, .constant(.active))
             .accessibilityIdentifier("pinnedList")
+            .tourTarget(.pins, realTour)
         }
         .background(Color(.systemGroupedBackground))
         .onChange(of: foldable) { _, _ in open = false }

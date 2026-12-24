@@ -55,7 +55,7 @@ struct TabletView: View {
                     Button { sheet = .settings } label: { Image(systemName: "ellipsis.circle") }
                         .accessibilityLabel(t.settings)
                         .accessibilityIdentifier("settings")
-                        .tourTip(.settings, tour, t)
+                        .tourTarget(.settings, tour)
                 }
             }
         }
@@ -168,12 +168,12 @@ struct TabletControls: View {
         let t = model.t
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 12) {
-                CalendarSwitch().tourTip(.calendar, tour, t)
+                CalendarSwitch().tourTarget(.calendar, tour)
                 QuickControls(withToday: true).fixedSize()
                 Spacer(minLength: 0)
             }
             VStack(alignment: .leading, spacing: 8) {
-                CalendarSwitch().tourTip(.calendar, tour, t)
+                CalendarSwitch().tourTarget(.calendar, tour)
                 QuickControls(withToday: true)
             }
         }
@@ -220,7 +220,7 @@ struct TabletGrid: View {
                 withAnimation { towardsStart ? model.nextMonth() : model.previousMonth() }
             }
         )
-        .tourTip(.grid, tour, model.t)
+        .tourTarget(.grid, tour)
     }
 
     private func cell(_ d: GridDay, _ f: Fmt) -> some View {
@@ -280,7 +280,6 @@ struct PinnedTable: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
-            .tourTip(.pins, tour, t)
             if rows.isEmpty {
                 Text(t.noPins).font(.subheadline).foregroundStyle(.secondary).padding(.horizontal, 16)
                 Spacer(minLength: 0)
@@ -324,6 +323,10 @@ struct PinnedTable: View {
             }
         }
         .background(Color(.secondarySystemBackground))
+        // A container, so its id does not replace the rows' own ids.
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("pinnedTable")
+        .tourTarget(.pins, tour)
     }
 
     @ViewBuilder
@@ -372,21 +375,21 @@ struct SideColumn: View {
                 Text(f.long(sel, cal))
                     .font(.title2.weight(.bold))
                     .accessibilityIdentifier("selectedDay")
-                    .tourTip(.day, tour, t)
+                    .tourTarget(.day, tour)
                 Button {
                     withAnimation { model.setCalendar(cal.other) }
                 } label: {
                     LabeledContent(f.calName(cal.other), value: f.long(sel, cal.other))
                 }
                 .accessibilityIdentifier("otherDate")
-                .tourTip(.other, tour, t)
+                .tourTarget(.other, tour)
                 Button {
                     model.togglePin()
                 } label: {
                     Label(model.isPinned ? t.unpin : t.pin, systemImage: model.isPinned ? "pin.slash" : "pin")
                 }
                 .accessibilityIdentifier("pinButton")
-                .tourTip(.pin, tour, t)
+                .tourTarget(.pin, tour)
             } header: {
                 Text(f.weekday(sel)).textCase(nil)
             }
@@ -394,11 +397,11 @@ struct SideColumn: View {
                 let rows = model.dayRows
                 if rows.isEmpty {
                     Text(t.noUpcoming).foregroundStyle(.secondary)
-                        .modifier(TipIf(on: true, step: .events, tour: tour, t: t))
+                        .tourEventRow(0, of: 1, tour)
                 }
                 ForEach(Array(rows.enumerated()), id: \.element.id) { i, r in
                     DayRowView(row: r, edit: edit)
-                        .modifier(TipIf(on: i == 0, step: .events, tour: tour, t: t))
+                        .tourEventRow(i, of: rows.count, tour)
                 }
             } header: {
                 Text(t.comingUp).textCase(nil)
@@ -415,24 +418,13 @@ struct SideColumn: View {
             Section {
                 Button(action: newEvent) { Label(t.newEvent, systemImage: "plus") }
                     .accessibilityIdentifier("newEventSide")
-                    .tourTip(.new, tour, t)
+                    .tourTarget(.new, tour)
                 Button(action: export) { Label(t.addToCalendar + "…", systemImage: "calendar.badge.plus") }
                     .accessibilityIdentifier("export")
-                    .tourTip(.export, tour, t)
+                    .tourTarget(.export, tour)
             }
         }
         .listStyle(.insetGrouped)
         .id(model.prefs.lang) // see PinnedTable
-    }
-}
-
-struct TipIf: ViewModifier {
-    let on: Bool
-    let step: TourStep
-    let tour: Tour
-    let t: Strings
-
-    func body(content: Content) -> some View {
-        if on { content.tourTip(step, tour, t) } else { content }
     }
 }

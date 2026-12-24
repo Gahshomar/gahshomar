@@ -1,16 +1,30 @@
 import GahshomarKit
 import SwiftUI
-import TipKit
 
-/// The first-run tour: TipKit tips, one per step, each pointing at exactly the control its text
-/// names (the same steps as the web app's tour). It opens once on the first launch and again from
-/// Settings > Help.
+/// The first-run tour: one card at a time, each at exactly the control its text names, which is
+/// ringed and left undimmed (the same steps as the web app's tour). It opens once on the first launch
+/// and again from Settings > Help.
+///
+/// The card is a view of the app's own over the screen, not a popover: with TipKit's popovers a step
+/// sometimes never opened after Next, on iOS 18 and iOS 27, and the tour stopped there.
 @MainActor
 @Observable
 final class Tour {
     private(set) var step: TourStep?
-    /// A new run gets new tip ids, so tips TipKit already closed can show again.
-    private(set) var run = 0
+
+    /// Where each step's control is on the screen, in global coordinates (see `tourTarget`).
+    fileprivate(set) var frames: [TourStep: CGRect] = [:]
+    /// The same for the rows of the iPad's Coming up, which has no view of its own around them.
+    fileprivate var rows: [Int: CGRect] = [:]
+    fileprivate var rowCount = 0
+
+    fileprivate func frame(_ s: TourStep) -> CGRect? {
+        if let f = frames[s] { return f }
+        guard s == .events else { return nil }
+        // The rows' own padding belongs to the list.
+        return (0..<rowCount).compactMap { rows[$0] }
+            .reduce(nil as CGRect?) { $0?.union($1) ?? $1 }?.insetBy(dx: -10, dy: -6)
+    }
 
     /// On the iPhone's layout "Add to My Calendar" and Settings are in the ⋯ menu.
     var inMenu = false
@@ -19,109 +33,199 @@ final class Tour {
         t.tour(s, inMenu: inMenu)
     }
 
-    /// Set by end(), so a step still on its way does not open after the tour was skipped.
-    private var ended = false
+    func start() { step = TourStep.allCases.first }
 
-    func start() {
-        run += 1
-        ended = false
-        step = TourStep.allCases.first
-    }
+    func next() { step = step.flatMap { TourStep(rawValue: $0.rawValue + 1) } }
 
-    /// Closes this step's tip, then opens the next one once the closing popover is gone: iOS 18
-    /// silently drops a popover presented while another is still going away, and the tour stopped.
-    func next() {
-        guard let s = step else { return }
-        step = nil
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(500))
-            // Skipped or restarted meanwhile: leave it.
-            guard step == nil, !ended else { return }
-            step = TourStep(rawValue: s.rawValue + 1)
-        }
-    }
-
-    func end() {
-        ended = true
-        step = nil
-    }
-
-    /// The tip to show on the control for `s`, or nil while another step is showing.
-    func tip(_ s: TourStep, _ t: Strings) -> TourTip? {
-        step == s ? TourTip(step: s, run: run, t: t, tour: self, text: text(s, t)) : nil
-    }
-}
-
-struct TourTip: Tip {
-    let step: TourStep
-    let run: Int
-    let t: Strings
-    let tour: Tour
-
-    var id: String { "tour.\(run).\(step.rawValue)" }
-    let text: TourText
-    var title: Text { Text(text.title) }
-    var message: Text? { Text(text.body) }
-    var actions: [Action] {
-        let last = step == TourStep.allCases.last
-        let tour = tour
-        let next = Action(id: "next", title: last ? t.tourDone : t.tourNext) { Task { @MainActor in tour.next() } }
-        let skip = Action(id: "skip", title: t.tourSkip) { Task { @MainActor in tour.end() } }
-        if last { return [next] }
-        // iOS 26 stacks the buttons and fills the first one: that has to be Next, not Skip.
-        if #available(iOS 26, *) { return [next, skip] }
-        return [skip, next]
-    }
+    func end() { step = nil }
 }
 
 extension View {
-    /// Shows the tour's tip for `step` on this view while that step is current.
-    @ViewBuilder
-    func tourTip(_ step: TourStep, _ tour: Tour, _ t: Strings, arrow: Edge = .top) -> some View {
-        let tip = tour.tip(step, t)
-        Group {
-            if #available(iOS 18.4, *) {
-                popoverTip(tip, arrowEdge: arrow)
-            } else {
-                // Before iOS 18.4: the same tip in a plain popover. Closing it (tapping outside)
-                // ends the tour.
-                let shown = Binding(get: { tip != nil }, set: { if !$0, tour.step == step { tour.end() } })
-                popover(isPresented: shown, arrowEdge: arrow) {
-                    // The adaptation sits outside the `if`: inside it, iOS showed the tip as a sheet.
-                    Group { if let tip { TipView(tip).frame(width: 320) } }
-                        .presentationCompactAdaptation(.popover)
-                }
-            }
+    /// Marks this view as the control that the tour's `step` names.
+    func tourTarget(_ step: TourStep, _ tour: Tour) -> some View {
+        onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { frame in
+            if tour.frames[step] != frame { tour.frames[step] = frame }
         }
-        .task(id: tip?.id) { await endWhenClosed(tip, step, tour) }
+    }
+
+    /// Marks this view as one of the rows that together are the control of the step about what's coming.
+    func tourEventRow(_ i: Int, of count: Int, _ tour: Tour) -> some View {
+        onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { frame in
+            if tour.rows[i] != frame { tour.rows[i] = frame }
+            if tour.rowCount != count { tour.rowCount = count }
+            // Left by the iPhone's layout, before the window grew.
+            if tour.frames[.events] != nil { tour.frames[.events] = nil }
+        }
     }
 }
 
-/// The tour's tip for `step` in the layout (not a popover), with its arrow pointing up at the
-/// view above it (or down, with `arrow: .bottom`), while that step is current.
-struct InlineTourTip: View {
-    let step: TourStep
-    let tour: Tour
+/// The current step over the whole window: everything dimmed but its control, and the card at it.
+struct TourOverlay: View {
     let t: Strings
-    var arrow: Edge = .top
+    @Environment(Tour.self) private var tour
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.layoutDirection) private var direction
+    @State private var cardHeight: CGFloat = 180
+    /// A step's control can appear a moment after the step (the Pinned tab opens for its own).
+    @State private var waited = false
+    @AccessibilityFocusState private var focused: Bool
+
+    private static let margin: CGFloat = 16
+    private static let arrow = CGSize(width: 22, height: 11)
 
     var body: some View {
-        let tip = tour.tip(step, t)
-        Group { if let tip { TipView(tip, arrowEdge: arrow) } }
-            .task(id: tip?.id) { await endWhenClosed(tip, step, tour) }
+        if let step = tour.step {
+            GeometryReader { geo in
+                let area = geo.frame(in: .global)
+                let target = spot(step, area)
+                let place = placement(target, geo.size)
+                ZStack(alignment: .topLeading) {
+                    // Nothing under the tour reacts until it is finished or skipped.
+                    Color.black.opacity(0.001).ignoresSafeArea().onTapGesture {}
+                    Dimming(hole: target, inside: step == .month ? spot(.today, area) : nil)
+                        .fill(.black.opacity(scheme == .dark ? 0.6 : 0.3), style: FillStyle(eoFill: true))
+                        .allowsHitTesting(false)
+                    if let target {
+                        RoundedRectangle(cornerRadius: Dimming.radius(target), style: .continuous)
+                            .strokeBorder(Color.accentColor, lineWidth: 2)
+                            .frame(width: target.width, height: target.height)
+                            .offset(x: target.minX, y: target.minY)
+                            .allowsHitTesting(false)
+                    }
+                    if target != nil || waited {
+                        if let x = place.arrowX {
+                            Triangle()
+                                .fill(Self.cardColor)
+                                .frame(width: Self.arrow.width, height: Self.arrow.height)
+                                .rotationEffect(.degrees(place.below ? 0 : 180))
+                                .offset(x: x - Self.arrow.width / 2,
+                                        y: place.below ? place.card.minY - Self.arrow.height : place.card.maxY)
+                                .allowsHitTesting(false)
+                        }
+                        card(step)
+                            .environment(\.layoutDirection, direction)
+                            .frame(width: place.card.width)
+                            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { cardHeight = $0 }
+                            .offset(x: place.card.minX, y: place.card.minY)
+                    }
+                }
+                // Screen coordinates run from the left in Persian too.
+                .environment(\.layoutDirection, .leftToRight)
+            }
+            .task(id: step) {
+                waited = false
+                focused = true
+                try? await Task.sleep(for: .milliseconds(600))
+                waited = true
+            }
+        }
+    }
+
+    private static let cardColor = Color(.secondarySystemGroupedBackground)
+
+    private func card(_ step: TourStep) -> some View {
+        let text = tour.text(step, t)
+        let last = step == TourStep.allCases.last
+        return VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(text.title).font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityFocused($focused)
+                Text(text.body).font(.subheadline).foregroundStyle(.secondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            // Side by side; one above the other when large text needs the width.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { buttons(last) }
+                VStack(spacing: 8) { buttons(last) }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background(Self.cardColor, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .shadow(color: .black.opacity(0.2), radius: 16, y: 4)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+
+    @ViewBuilder
+    private func buttons(_ last: Bool) -> some View {
+        if !last {
+            Button { tour.end() } label: { Text(t.tourSkip).lineLimit(1).frame(maxWidth: .infinity) }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .controlSize(.large)
+                .accessibilityIdentifier("tourSkip")
+        }
+        Button { tour.next() } label: { Text(last ? t.tourDone : t.tourNext).lineLimit(1).frame(maxWidth: .infinity) }
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+            .controlSize(.large)
+            .accessibilityIdentifier("tourNext")
+    }
+
+    /// The step's control in the overlay's coordinates, with a little air around it; nil while it is
+    /// not on the screen.
+    private func spot(_ step: TourStep, _ area: CGRect) -> CGRect? {
+        guard let f = tour.frame(step), f.width > 0, f.height > 0 else { return nil }
+        let air = f.offsetBy(dx: -area.minX, dy: -area.minY).insetBy(dx: -6, dy: -6)
+        let seen = air.intersection(CGRect(origin: .zero, size: area.size).insetBy(dx: 2, dy: 2))
+        return seen.isNull || seen.width < 16 || seen.height < 16 ? nil : seen
+    }
+
+    /// Under the control when the card fits there, else over it, else beside it (the iPad's full-height
+    /// table of pinned dates); always whole on the screen.
+    private func placement(_ target: CGRect?, _ size: CGSize) -> (card: CGRect, below: Bool, arrowX: CGFloat?) {
+        let w = min(size.width - 2 * Self.margin, 360)
+        guard let target else {
+            return (CGRect(x: (size.width - w) / 2, y: max((size.height - cardHeight) / 2, Self.margin), width: w, height: cardHeight), true, nil)
+        }
+        let gap = Self.arrow.height + 4
+        let under = size.height - target.maxY - gap - Self.margin
+        let over = target.minY - gap - Self.margin
+        let left = target.minX - 2 * Self.margin, right = size.width - target.maxX - 2 * Self.margin
+        if max(under, over) < cardHeight, max(left, right) >= w {
+            let y = min(max(target.midY - cardHeight / 2, Self.margin), max(size.height - Self.margin - cardHeight, Self.margin))
+            let x = right >= left ? target.maxX + Self.margin : target.minX - Self.margin - w
+            return (CGRect(x: x, y: y, width: w, height: cardHeight), true, nil)
+        }
+        let below = under >= cardHeight || under >= over
+        let y = below ? target.maxY + gap : target.minY - gap - cardHeight
+        let x = min(max(target.midX - w / 2, Self.margin), size.width - Self.margin - w)
+        let top = min(max(y, Self.margin), max(size.height - Self.margin - cardHeight, Self.margin))
+        // Pushed onto its control by lack of room, the card has no arrow.
+        let arrowX = abs(top - y) < 1 ? min(max(target.midX, x + 32), x + w - 32) : nil
+        return (CGRect(x: x, y: top, width: w, height: cardHeight), below, arrowX)
     }
 }
 
-/// The tip's X closes it in TipKit; then the tour ends too instead of waiting on a step that no
-/// longer shows.
-@MainActor
-private func endWhenClosed(_ tip: TourTip?, _ step: TourStep, _ tour: Tour) async {
-    guard let tip else { return }
-    var seen = false
-    for await show in tip.shouldDisplayUpdates {
-        if show { seen = true } else if seen {
-            if tour.step == step { tour.end() }
-            return
+/// The whole window and more (the status bar too), except the control. `inside`: a control between its
+/// parts that the step does not name stays dimmed (the iPad's Today, between ‹ and ›).
+private struct Dimming: Shape {
+    let hole: CGRect?
+    let inside: CGRect?
+
+    static func radius(_ r: CGRect) -> CGFloat { min(r.height / 2, 16) }
+
+    func path(in rect: CGRect) -> Path {
+        var p = Path(rect.insetBy(dx: -2000, dy: -2000))
+        if let hole {
+            p.addRoundedRect(in: hole, cornerSize: CGSize(width: Self.radius(hole), height: Self.radius(hole)), style: .continuous)
+            if let inside, hole.contains(inside.insetBy(dx: 6, dy: 6)) {
+                let r = inside.insetBy(dx: 3, dy: 6)
+                p.addRoundedRect(in: r, cornerSize: CGSize(width: Self.radius(r), height: Self.radius(r)), style: .continuous)
+            }
+        }
+        return p
+    }
+}
+
+private struct Triangle: Shape {
+    func path(in r: CGRect) -> Path {
+        Path { p in
+            p.move(to: CGPoint(x: r.midX, y: r.minY))
+            p.addLine(to: CGPoint(x: r.maxX, y: r.maxY))
+            p.addLine(to: CGPoint(x: r.minX, y: r.maxY))
+            p.closeSubpath()
         }
     }
 }

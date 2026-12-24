@@ -1,10 +1,10 @@
 # Checks the Mac app: builds the Rust core (universal macOS slice, UniFFI Swift bindings), the app
 # and its widgets from ios/mac.yml, then runs its UI tests on the runner's desktop in Persian and
 # English, light and dark, which also take the screenshots for the visual review (`mac-screenshots-*`)
-# while the screen is recorded (`mac-videos-*`). Two jobs side by side: `ui` (behaviour, every screen,
-# menu bar panel, widgets) on macOS 26, whose controls look different, and `layout` on macOS 15: the same
-# tests, then window widths from the minimum to a large display, failing on overlapping or clipped
-# controls. GitHub has few macOS 26 machines, so everything also runs on macOS 15.
+# while the screen is recorded (`mac-videos-*`). One job builds; two test that build side by side:
+# `ui` (behaviour, every screen, menu bar panel, widgets) on macOS 27, the newest, and `layout` on
+# macOS 15: the same tests, then window widths from the minimum to a large display, failing on
+# overlapping or clipped controls.
 # Signed to run locally only: mac-release.yml makes the TestFlight build.
 name: Mac app
 
@@ -13,7 +13,7 @@ on:
     branches: [master]
     # Everything in ios/ except what only the iPhone, iPad and Watch apps use and scripts not used here; the last ios/
     # entries are the files the Mac app shares with them (sources in ios/mac.yml).
-    paths: ['core/**', 'ffi/**', 'ios/**', '!ios/scripts/**', 'ios/scripts/build-core.sh', 'ios/scripts/mac-*', 'ios/scripts/record-mac.sh', 'ios/scripts/xcresult-shots.py', '!ios/project.yml', '!ios/*testflight-version.txt', '!ios/GahshomarUITests/**', '!ios/GahshomarWatch/**', '!ios/GahshomarWatchWidgets/**', '!ios/GahshomarWatchUITests/**', '!ios/GahshomarWidgets/**', '!ios/Gahshomar/**', 'ios/GahshomarWidgets/Views/**', 'ios/Gahshomar/Intents.swift', 'ios/Gahshomar/*.lproj/**', 'ios/Gahshomar/PrivacyInfo.xcprivacy', 'ios/GahshomarWidgets/PrivacyInfo.xcprivacy', 'Cargo.toml', 'Cargo.lock', 'qa/caption_video.py', '.github/workflows/macos.yml']
+    paths: ['core/**', 'ffi/**', 'ios/**', '!ios/scripts/**', 'ios/scripts/build-core.sh', 'ios/scripts/mac-*', 'ios/scripts/install-xcodegen.sh', 'ios/scripts/record-mac.sh', 'ios/scripts/xcresult-shots.py', '!ios/project.yml', '!ios/*testflight-version.txt', '!ios/GahshomarUITests/**', '!ios/GahshomarWatch/**', '!ios/GahshomarWatchWidgets/**', '!ios/GahshomarWatchUITests/**', '!ios/GahshomarWidgets/**', '!ios/Gahshomar/**', 'ios/GahshomarWidgets/Views/**', 'ios/Gahshomar/Intents.swift', 'ios/Gahshomar/*.lproj/**', 'ios/Gahshomar/PrivacyInfo.xcprivacy', 'ios/GahshomarWidgets/PrivacyInfo.xcprivacy', 'Cargo.toml', 'Cargo.lock', 'qa/caption_video.py', '.github/workflows/macos.yml']
 
 permissions:
   contents: read
@@ -23,43 +23,73 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # The Xcode the TestFlight build uses (mac-release.yml), on both systems.
-  DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
   CARGO_PROFILE_RELEASE_LTO: "false"
   CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
 
 jobs:
-  mac:
-    name: ${{ matrix.suite }}
-    runs-on: ${{ matrix.os }}
+  # Built once, with the Xcode of the TestFlight build (mac-release.yml) and on an Intel Mac like it:
+  # the newest macOS has no such Xcode, and Apple silicon Macs are scarce.
+  build:
+    runs-on: macos-15-intel
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { suite: ui, os: macos-26 }
-          - { suite: layout, os: macos-15 }
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: x86_64-apple-darwin,aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-apple-watchos,aarch64-apple-watchos-sim
+          targets: aarch64-apple-darwin,aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-apple-watchos,aarch64-apple-watchos-sim
       - uses: Swatinem/rust-cache@v2
         with:
-          key: macos
-          save-if: ${{ github.ref == 'refs/heads/master' && matrix.suite == 'layout' }}
+          key: macos-intel
+          save-if: ${{ github.ref == 'refs/heads/master' }}
       - name: Build the core (xcframework + Swift bindings)
-        run: ios/scripts/build-core.sh release
-      - name: Generate the Xcode project
         run: |
-          brew install xcodegen ffmpeg
-          cd ios && xcodegen generate --spec mac.yml
+          ios/scripts/build-core.sh release
+          ios/scripts/mac-core-universal.sh
+      - name: XcodeGen
+        run: ios/scripts/install-xcodegen.sh
+      - name: Generate the Xcode project
+        run: cd ios && xcodegen generate --spec mac.yml
       - name: Build
-        id: build
         run: |
           xcodebuild -version
+          # For Apple silicon, which both test machines are.
           xcodebuild build-for-testing -project ios/GahshomarMac.xcodeproj -scheme GahshomarMac \
-            -destination "platform=macOS" -derivedDataPath ios/DerivedData -quiet
+            -destination "generic/platform=macOS" -derivedDataPath ios/DerivedData -quiet ARCHS=arm64
+          # tar keeps the links and permissions inside the app bundles.
+          tar -czf products.tgz -C ios/DerivedData/Build Products
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-test-build
+          path: products.tgz
+          retention-days: 3
+
+  mac:
+    needs: build
+    name: ${{ matrix.suite }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { suite: ui, os: xcode-27, xcode: '27.2' } # GitHub's name for its macOS 27 machine
+          - { suite: layout, os: macos-15, xcode: '26.3' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: mac-test-build
+      - name: Unpack the build
+        id: build
+        run: |
+          sw_vers
+          tar -xzf products.tgz
+          ls Products/*.xctestrun
+          brew install ffmpeg
       - name: Screen (as large as the runner allows)
         run: ios/scripts/mac-display.sh
       - name: The tests' day on the Mac's clock
@@ -81,8 +111,8 @@ jobs:
           set -o pipefail
           ios/scripts/record-mac.sh start ios/videos/raw/mac-ui-tests.mp4
           trap 'ios/scripts/record-mac.sh stop' EXIT
-          xcodebuild test-without-building -project ios/GahshomarMac.xcodeproj -scheme GahshomarMac \
-            -destination "platform=macOS" -derivedDataPath ios/DerivedData -resultBundlePath ios/MacResults.xcresult \
+          xcodebuild test-without-building -xctestrun Products/*.xctestrun \
+            -destination "platform=macOS" -resultBundlePath ios/MacResults.xcresult \
             2>&1 | ios/scripts/mac-captions.py stamp ios/videos/raw/mac-ui-tests.log
       - name: Menu bar and Dock with the whole Mac in dark mode
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -95,8 +125,8 @@ jobs:
           sleep 3
           ios/scripts/record-mac.sh start ios/videos/raw/mac-system-dark.mp4
           trap 'ios/scripts/record-mac.sh stop; osascript -e "tell application \"System Events\" to tell appearance preferences to set dark mode to false" || true' EXIT
-          xcodebuild test-without-building -project ios/GahshomarMac.xcodeproj -scheme GahshomarMac \
-            -destination "platform=macOS" -derivedDataPath ios/DerivedData \
+          xcodebuild test-without-building -xctestrun Products/*.xctestrun \
+            -destination "platform=macOS" \
             -only-testing:GahshomarMacUITests/MacUITests/testSystemDark -resultBundlePath ios/MacDark.xcresult \
             2>&1 | ios/scripts/mac-captions.py stamp ios/videos/raw/mac-system-dark.log
       - name: Layout sweep (window widths, both pane layouts)
@@ -108,8 +138,8 @@ jobs:
           set -o pipefail
           ios/scripts/record-mac.sh start ios/videos/raw/mac-layout.mp4
           trap 'ios/scripts/record-mac.sh stop' EXIT
-          xcodebuild test-without-building -project ios/GahshomarMac.xcodeproj -scheme GahshomarMac \
-            -destination "platform=macOS" -derivedDataPath ios/DerivedData \
+          xcodebuild test-without-building -xctestrun Products/*.xctestrun \
+            -destination "platform=macOS" \
             -only-testing:GahshomarMacUITests/MacUITests/testLayouts -resultBundlePath ios/MacLayout.xcresult \
             2>&1 | ios/scripts/mac-captions.py stamp ios/videos/raw/mac-layout.log
       - name: Captions on the videos
