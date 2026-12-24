@@ -50,6 +50,12 @@ lit() {
   read -r x y size < <(python3 "$here/tools/sim-button.py" "$device" screen 17 17 66) && [ -n "$size" ] || return 1
   [ "$(convert "$outdir/$1.png" -crop "${size}x$size+$x+$y" +repage -colorspace Gray -threshold 60% -format '%[fx:round(mean*w*h)]' info:)" -gt 200 ]
 }
+face_of() {
+  # What a picture shows inside the watch's screen, without the simulator's window around it.
+  local x y size
+  read -r x y size < <(python3 "$here/tools/sim-button.py" "$device" screen 17 17 66)
+  convert "$outdir/$1.png" -crop "${size}x$size+$x+$y" +repage rgb:- | md5sum
+}
 press() {
   # Presses a watch button by clicking it on the simulator's watch image
   # (key presses do not reach the simulator without a window manager).
@@ -198,6 +204,20 @@ walk() {
   step "Occasions on again" "مناسبت‌ها دوباره روشن"
   press menu; press down; press enter; press esc
   sleep 2
+  # The last setting, and the app in the other language after it.
+  step "Hold Up: settings" "نگه داشتن بالا: تنظیمات"
+  press menu
+  step "Down to the last setting: language" "پایین تا آخرین تنظیم: زبان"
+  press down; press down; press down
+  shot "$p-10-settings-language"
+  step "Start: Persian" "شروع: انگلیسی"
+  press enter
+  shot "$p-11-settings-switched"
+  step "Back: Today in Persian" "بازگشت: امروز به انگلیسی"
+  press esc
+  shot "$p-12-switched"
+  [ "$(face_of "$p-12-switched")" = "$(face_of "$p-1-today")" ] && { echo "::error::$device $lang: the language did not change"; failed=1; }
+  sleep 1
 }
 
 for device in "$@"; do
