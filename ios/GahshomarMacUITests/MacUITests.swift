@@ -206,6 +206,43 @@ final class MacUITests: XCTestCase {
         }
     }
 
+    /// The steps of the how-to video, in the order a person does them: the video is made from these
+    /// pictures, because macOS dims its screen while a test runs.
+    func testHowTo() {
+        for lang in [AppLang.en, .fa] {
+            let t = launch(lang)
+            func step(_ name: String) {
+                settle()
+                snap("howto-\(name)-\(lang.rawValue)")
+            }
+            let today = text("selectedDay")
+            step("today")
+            app.radioButtons[lang == .fa ? t.gregorian : t.persian].firstMatch.click()
+            XCTAssertNotEqual(text("selectedDay"), today, "the other calendar did not open")
+            step("switched")
+            app.radioButtons[lang == .fa ? t.persian : t.gregorian].firstMatch.click()
+            XCTAssertEqual(text("selectedDay"), today)
+
+            click("day-2026-12-21")
+            click("pinButton")
+            XCTAssertTrue(el("pin-2026-12-21").waitForExistence(timeout: 3))
+            step("pinned")
+
+            click("day-2026-12-20") // in this month in both calendars
+            click("newEventSide")
+            XCTAssertTrue(el("eventTitle").waitForExistence(timeout: 3))
+            let title = lang == .fa ? "تولد آرش" : "Arash’s birthday"
+            el("eventTitle").typeText(title)
+            step("editor")
+            click("save")
+            XCTAssertTrue(el("eventTitle").waitForNonExistence(timeout: 3))
+            let row = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 3), "the new event is not in the day's list")
+            step("saved")
+            app.terminate()
+        }
+    }
+
     /// The menu bar item, its panel (also with its 3x4 months open) and the Dock tile: whole-screen
     /// pictures, so the system's own appearance shows.
     func menuBarPictures(_ tag: String) {

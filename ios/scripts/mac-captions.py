@@ -26,6 +26,7 @@ TESTS = {
     'testMenuBar': 'Menu bar date and panel',
     'testPins': 'Pinned dates',
     'testScreens': 'Every screen',
+    'testHowTo': 'The steps of the how-to video',
     'testSelectingADayConverts': 'A day in both calendars',
     'testSettings': 'Settings',
     'testWidgets': 'Desktop widgets',
