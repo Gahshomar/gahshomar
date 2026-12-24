@@ -23,6 +23,8 @@ import sys
 
 from PIL import Image
 
+from ci_paths import RELEASES
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Written by this script or by a reviewer, so never evidence.
 OWN_FILES = {'manifest.json', 'checks.txt', 'diff.patch', 'files.json', 'filed.md'}
@@ -38,7 +40,9 @@ def git(*args):
 def is_app_file(path):
     """False for files that cannot change what a picture or film shows."""
     parts = path.split('/')
+    # The TestFlight version files start the uploads; no build that is tested or filmed reads them.
     return not (parts[0] in ('qa', '.github') or path.endswith('.md')
+                or any(path in files for files in RELEASES.values())
                 or any(p.lower() in ('test', 'tests', 'e2e') or p.endswith('Tests') for p in parts[:-1]))
 
 
