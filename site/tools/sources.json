@@ -24,7 +24,7 @@
         "ios/GahshomarWidgets",
         "ios/GahshomarKit/Sources"
       ],
-      "commit": "12d19318440f3ea301d71848e4a52315cea65c9a",
+      "commit": "5c3c1fb4dd4e0ad819d0bc120f8ad53c5d9c2e19",
       "shots": [
         "iphone-fa",
         "iphone-en",
@@ -44,7 +44,7 @@
         "ios/GahshomarWatch",
         "ios/GahshomarWatchWidgets"
       ],
-      "commit": "12d19318440f3ea301d71848e4a52315cea65c9a",
+      "commit": "5c3c1fb4dd4e0ad819d0bc120f8ad53c5d9c2e19",
       "shots": [
         "awatch-today-fa",
         "awatch-today-en",
