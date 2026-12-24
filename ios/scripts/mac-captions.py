@@ -6,12 +6,14 @@
   mac-captions.py steps LOG START STEPS.json            writes the caption steps for the video that
                                                         started at START (the file record-mac.sh wrote)
                                                         and prints where to cut it: start second, length
+  mac-captions.py white VIDEO START LENGTH              prints how bright white is in that part (0 to 1)
 
 A caption names the test that is running and its current step: the control it clicks, the key
 it presses or the screenshot it takes.
 """
 import json
 import re
+import subprocess
 import sys
 import time
 
@@ -142,8 +144,25 @@ def steps(log, start_file, out):
     print(f'{first:.1f} {max(1.0, last - first + 3):.1f}')
 
 
+def white(video, start, length):
+    """macOS dims the screen to 40% under its "Automation Running" notice. The notice's own text and
+    the mouse pointer stay bright, so the brightest point says nothing: this takes a level that at
+    least 0.5% of the screen reaches, once a second, and the upper quartile of those. A dark
+    screen has no white to measure, so anything darker than 40% counts as the known dimming."""
+    import numpy as np
+    w, h = 480, 270
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-ss', start, '-t', length, '-i', video, '-an', '-vf',
+                          f'fps=1,scale={w}:{h}:flags=neighbor', '-f', 'rawvideo', '-pix_fmt', 'gray', '-'],
+                         stdout=subprocess.PIPE, check=True).stdout
+    frames = np.frombuffer(raw, np.uint8).reshape(-1, w * h)
+    level = np.percentile(np.percentile(frames, 99.5, axis=1), 75) / 255 if len(frames) else 1
+    print(f'{min(1.0, max(0.40, level)):.2f}')
+
+
 if __name__ == '__main__':
     if sys.argv[1] == 'stamp':
         stamp(sys.argv[2])
+    elif sys.argv[1] == 'white':
+        white(*sys.argv[2:5])
     else:
         steps(*sys.argv[2:5])

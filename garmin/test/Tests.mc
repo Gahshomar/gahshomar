@@ -62,6 +62,8 @@ module Tests {
 
     (:test)
     function occasions(logger as Logger) as Boolean {
+        // The screenshots before this leave choices made on the watch, which win over "occ".
+        Store.set("occSet", null);
         Store.set("occ", true);
         Store.set("events", [] as Array<PropertyValueType>);
         Store.set("langSet", "en");

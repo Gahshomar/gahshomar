@@ -26,12 +26,17 @@ env:
   DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
 
 jobs:
-  release:
-    runs-on: macos-15
-    timeout-minutes: 45
+  # Asks Apple in seconds, on a cheap Linux machine, whether the key works: Xcode only finds out after
+  # the whole build, and then says "Authentication failed" without the reason.
+  key:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ok: ${{ steps.key.outputs.ok }}
     steps:
-      - name: Check the App Store Connect secrets
-        id: ready
+      - uses: actions/checkout@v4
+      - name: Check the App Store Connect key with Apple
+        id: key
         env:
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
           KEY: ${{ secrets.ASC_KEY_ID }}
@@ -42,8 +47,14 @@ jobs:
             echo "::notice::App Store secrets not set yet: building without uploading. See the top of .github/workflows/ios-release.yml."
             echo "ok=false" >> "$GITHUB_OUTPUT"
           else
+            python3 ios/scripts/asc-key.py check
             echo "ok=true" >> "$GITHUB_OUTPUT"
           fi
+  release:
+    needs: key
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -91,29 +102,29 @@ jobs:
           test -f "$app/Contents/Resources/AppIcon.icns"
           codesign --verify --deep --strict "$app"
       - name: Upload to App Store Connect (TestFlight)
-        if: steps.ready.outputs.ok == 'true'
+        if: needs.key.outputs.ok == 'true'
         env:
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
           KEY: ${{ secrets.ASC_KEY_ID }}
           ISSUER: ${{ secrets.ASC_ISSUER_ID }}
           P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
-          printf '%s\n' "$P8" > "$RUNNER_TEMP/AuthKey.p8"
+          python3 ios/scripts/asc-key.py write "$RUNNER_TEMP/asc"
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0"><dict>
             <key>method</key><string>app-store-connect</string>
             <key>destination</key><string>upload</string>
-            <key>teamID</key><string>$TEAM</string>
+            <key>teamID</key><string>$(cat "$RUNNER_TEMP/asc/team-id")</string>
             <key>signingStyle</key><string>automatic</string>
             <key>manageAppVersionAndBuildNumber</key><false/>
           </dict></plist>
           EOF
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/GahshomarMac.xcarchive" \
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" \
-            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
-            -authenticationKeyID "$KEY" -authenticationKeyIssuerID "$ISSUER"
+            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey.p8" \
+            -authenticationKeyID "$(cat "$RUNNER_TEMP/asc/key-id")" -authenticationKeyIssuerID "$(cat "$RUNNER_TEMP/asc/issuer-id")"
       - name: Remove the key
         if: always()
-        run: rm -f "$RUNNER_TEMP/AuthKey.p8"
+        run: rm -rf "$RUNNER_TEMP/asc"

@@ -8,6 +8,7 @@ use gahshomar_core::ItemKind;
 use gahshomar_linux::view::coming_up;
 
 use crate::app::St;
+use crate::room::Room;
 use crate::ui::{t, Ui};
 
 pub struct SideView {
@@ -226,7 +227,7 @@ impl SideView {
             let v = gtk::Box::new(gtk::Orientation::Vertical, 2);
             v.set_hexpand(true);
             let title = gtk::Label::builder().label(&it.title).xalign(0.0).wrap(true).build();
-            v.append(&title);
+            v.append(&Room::text(&title));
             if !it.sub.is_empty() {
                 let sub = gtk::Label::builder().label(&it.sub).xalign(0.0).wrap(true).build();
                 sub.add_css_class("dim-label");

@@ -30,7 +30,9 @@
   </Resources>
 
   <Applications>
-    <Application Id="App" Executable="$targetnametoken$.exe" EntryPoint="$targetentrypoint$">
+    <!-- SupportsMultipleInstances is required by the console alias below; Program.cs keeps the
+         app itself to one instance. -->
+    <Application Id="App" Executable="$targetnametoken$.exe" EntryPoint="$targetentrypoint$" desktop4:SupportsMultipleInstances="true">
       <uap:VisualElements
         DisplayName="Gahshomar"
         Description="Persian and Gregorian calendar, yearly events on Persian dates"

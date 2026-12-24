@@ -285,7 +285,7 @@ impl PinsView {
                     let e = lab(&ev_text);
                     e.add_css_class("dim-label");
                     e.set_wrap(true);
-                    eb.append(&e);
+                    eb.append(&Room::text(&e));
                     v.append(&eb);
                 }
                 hb.append(&v);
@@ -309,7 +309,7 @@ impl PinsView {
                     // Long names wrap; with less room than this the rows are stacked instead.
                     e.set_wrap(true);
                     e.set_width_chars(ev_text.chars().count().min(14) as i32);
-                    eb.append(&e);
+                    eb.append(&Room::text(&e));
                 }
                 hb.append(&eb);
             }

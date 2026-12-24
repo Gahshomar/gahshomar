@@ -116,6 +116,14 @@ if runs linux.yml; then
     check "linux: GTK clippy + build" bash -c 'cargo clippy -p gahshomar-gtk --all-targets -- -D warnings && cargo build -p gahshomar-gtk'
     check "linux: GTK restart keeps everything" linux/tests/gtk.sh restart "$OUT/gtk-restart"
     check "linux: GTK width sweep" linux/tests/gtk.sh sweep "$OUT/gtk-sweep"
+    # CI has Fedora's newest GTK, which lays out differently from an older one here.
+    if docker image inspect gahshomar-desktops >/dev/null 2>&1; then
+      for t in sweep flows; do
+        mkdir -p "$OUT/fedora-$t"
+        check "linux: GTK $t on Fedora, as in CI" docker run --rm -v "$PWD:/src:ro" -v "$OUT/fedora-$t:/out" -w /src \
+          -e GAHSHOMAR_TEST_FAST=1 gahshomar-desktops linux/tests/gtk.sh "$t" /out
+      done
+    else skip "linux: GTK sweep and flows on Fedora, as in CI" "needs Docker and: docker build -t gahshomar-desktops linux/tests/desktops"; fi
   else skip "linux: GTK app + sweep" "needs gtk4/libadwaita dev files and Xvfb; CI uses a Fedora container"; fi
   if have gjs; then check "linux: extension date logic" gjs -m linux/gnome-shell/tests/test-cal.js
   else skip "linux: GNOME Shell extension" "needs gjs and gnome-shell"; fi

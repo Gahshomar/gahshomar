@@ -18,9 +18,18 @@ public class WidgetsBoardTests
     {
         if (Environment.GetEnvironmentVariable("GAHSHOMAR_WIDGETS_BOARD") is null) Assert.Skip("run by windows.yml on Windows 11");
         // The app's own data, with the example events, for the widgets to show.
-        using (new App("en", ownData: true)) { }
+        // The job starts on Windows' first sign-in page, before there is a taskbar: the app opens
+        // all the same, and its icon comes when the taskbar does.
         using var automation = new UIA3Automation();
         var desktop = automation.GetDesktop();
+        using (var app = new App("en", ownData: true))
+        {
+            Stage(desktop, "0-start");
+            PastSignInPage(desktop);
+            Stage(desktop, "0-taskbar");
+            App.Settle(3000);
+            ShellTests.TrayIcon(app, Gahshomar.Kit.Strings.En.App);
+        }
         using var film = new Recorder(Path.Combine(App.Videos, "widgets-en.mp4"), desktop.BoundingRectangle);
         film.Step("Windows + W opens the Widgets board");
         Keyboard.TypeSimultaneously(VirtualKeyShort.LWIN, VirtualKeyShort.KEY_W);
@@ -49,6 +58,21 @@ public class WidgetsBoardTests
         film.Step("Today’s Persian date and the month on the board");
         Stage(desktop, "5-pinned");
         App.Settle(3000);
+    }
+
+    /// <summary>Clicks through "Choose privacy settings for your device" until the taskbar is there.</summary>
+    static void PastSignInPage(AutomationElement desktop)
+    {
+        var end = DateTime.Now.AddMinutes(3);
+        for (var quiet = 0; quiet < 3;)
+        {
+            Assert.True(DateTime.Now < end, "no taskbar after Windows' first sign-in page");
+            var button = desktop.FindAllChildren().Select(w => w.FindFirstDescendant(cf => cf.ByControlType(ControlType.Button)
+                .And(cf.ByName("Next").Or(cf.ByName("Accept"))))).FirstOrDefault(b => b is not null);
+            if (button is not null) { try { button.AsButton().Invoke(); } catch (Exception) { } }
+            quiet = button is null && desktop.FindFirstChild(cf => cf.ByClassName("Shell_TrayWnd")) is not null ? quiet + 1 : 0;
+            App.Settle(2000);
+        }
     }
 
     static AutomationElement? Named(AutomationElement desktop, params string[] names) =>
