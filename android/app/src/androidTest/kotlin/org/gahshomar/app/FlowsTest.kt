@@ -66,11 +66,7 @@ class FlowsTest {
         rule.onAllNodes(m, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
     /** A day cell, whichever calendar the grid shows. */
-    @Suppress("UNUSED_PARAMETER")
-    private fun day(iso: String, cal: CalendarKind) = node(
-        hasContentDescription(f.long(iso, CalendarKind.PERSIAN), substring = true) or
-            hasContentDescription(f.long(iso, CalendarKind.GREGORIAN), substring = true),
-    )
+    private fun day(iso: String) = CalendarKind.entries.map { hasContentDescription(f.wday(iso) + " " + f.long(iso, it)) }.let { (a, b) -> node(a or b) }
 
     @Test fun mainFlows() {
         clock = { "2026-12-19" }
@@ -90,7 +86,7 @@ class FlowsTest {
 
         // Pick Yalda in the grid and pin it.
         step("Tap Yalda (30 Azar) in the grid, then Pin", "زدن روی یلدا (۳۰ آذر) در جدول، سپس سنجاق")
-        tap(day("2026-12-21", CalendarKind.PERSIAN))
+        tap(day("2026-12-21"))
         tap(node(hasTestTag("tour-Pin")))
 
         // Move month by month, then pick a month from the 3x4 grid and a year from the list.
@@ -103,10 +99,14 @@ class FlowsTest {
         step("Year menu: pick the next year", "فهرست سال: انتخاب سال بعد")
         tap(node(hasContentDescription(t.year + ":", substring = true)))
         tap(node(hasText(f.num(if (main == CalendarKind.PERSIAN) 1406 else 2027))))
-        // Nowruz 1406, pinned too.
-        step("Tap Nowruz (1 Farvardin 1406), then Pin", "زدن روی نوروز (۱ فروردین ۱۴۰۶)، سپس سنجاق")
-        tap(day("2027-03-21", CalendarKind.PERSIAN))
+        // Nowruz 1406 is one of the two dates pinned on the first run: unpin it, then pin it again.
+        step("Tap Nowruz (1 Farvardin 1406): unpin, then pin again", "زدن روی نوروز (۱ فروردین ۱۴۰۶): برداشتن سنجاق، سپس دوباره سنجاق")
+        tap(day("2027-03-21"))
+        assertTrue("Nowruz is not pinned on the first run", "2027-03-21" in store.pins)
         tap(node(hasTestTag("tour-Pin")))
+        assertTrue("Nowruz is still pinned", "2027-03-21" !in store.pins)
+        tap(node(hasTestTag("tour-Pin")))
+        assertTrue("Nowruz is not pinned again", "2027-03-21" in store.pins)
 
         // Switch to the Gregorian month and back, then Today.
         step("Switch to Gregorian and back, then Today", "رفتن به میلادی و بازگشت، سپس امروز")
@@ -146,7 +146,7 @@ class FlowsTest {
     /** Every setting, changed on camera; each change is checked where it shows, then undone. */
     private fun settings(store: Store) {
         val yalda = if (lang == Lang.FA) "یلدا" else "Yalda"
-        tap(day("2026-12-21", CalendarKind.PERSIAN))
+        tap(day("2026-12-21"))
 
         // Cultural occasions off: Yalda leaves the day, the list and the grid; then on again.
         step("Settings: cultural occasions off, Yalda disappears; then on", "تنظیمات: خاموش کردن مناسبت‌ها، یلدا پنهان می‌شود؛ سپس روشن")
