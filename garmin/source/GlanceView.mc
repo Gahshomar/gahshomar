@@ -1,5 +1,6 @@
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.System;
 import Toybox.WatchUi;
 
 //! The row in the glance list: today's Persian date. The watch
@@ -43,10 +44,15 @@ class DateGlance extends WatchUi.GlanceView {
     // own, so their lines stand closer: this much of their height, in percent.
     private const TIGHT = 85;
 
-    //! How wide a line may be. The right part of the row stays free: on watches that show
-    //! the row at the top of the list it is under the round edge, more so for the line above.
+    //! How wide a line may be. Watches with a Down button show the chosen row in the middle,
+    //! where it is free of the round edge. Others show it at the top of the list, with the
+    //! right part of the row under the edge. (English lines are short.)
     private function room(w as Number) as Number {
-        return w * (Store.isFa() ? 69 : 75) / 100;
+        if (!Store.isFa()) {
+            return w * 75 / 100;
+        }
+        var buttons = System.getDeviceSettings().inputButtons;
+        return w * ((buttons & System.BUTTON_INPUT_DOWN) != 0 ? 92 : 69) / 100;
     }
 
     //! The largest size in which the date fits the row, so that it is not cut short.
