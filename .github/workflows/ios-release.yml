@@ -2,6 +2,8 @@
 # App Store Connect, where it goes to TestFlight and no further: nothing here submits to the App
 # Store. It runs when a new version is merged in ios/testflight-version.txt (decided 2026-12-23), or
 # on a tag like ios-v6.0.0.
+# A second line in that file names the master commit to build (all 40 characters); without one it
+# builds the commit that changed the file.
 #
 # Until these repository secrets exist it only builds and checks the archive (Settings > Secrets and variables > Actions):
 #   APPLE_TEAM_ID       the 10-character Team ID (developer.apple.com > Account > Membership details)
@@ -70,6 +72,19 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+      # For uploading the last tested app while a newer one on master still waits for its tests.
+      - name: Go to the commit named on the version file's second line, if there is one
+        if: github.ref == 'refs/heads/master'
+        run: |
+          version=$(sed -n 1p ios/testflight-version.txt)
+          commit=$(sed -n 2p ios/testflight-version.txt)
+          if [ -n "$commit" ]; then
+            [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
+            git fetch --depth 1 origin "$commit"
+            git checkout --detach FETCH_HEAD
+            echo "$version" > ios/testflight-version.txt
+          fi
+          echo "Building $version from $(git rev-parse HEAD)"
       # Before the build, so that a problem at Apple shows in a minute.
       - name: Make the certificate and profiles
         if: needs.key.outputs.ok == 'true'
