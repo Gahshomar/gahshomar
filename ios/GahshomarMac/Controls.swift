@@ -1,3 +1,4 @@
+import AppKit
 import GahshomarKit
 import SwiftUI
 
@@ -46,18 +47,72 @@ struct MonthYearControls: View {
                 }
             }
 
-            Picker(model.t.yearLabel, selection: Binding(get: { Int(m.year) }, set: { y in withAnimation { model.setYear(y) } })) {
-                ForEach((Int(m.year) - 60)...(Int(m.year) + 60), id: \.self) { y in
-                    Text(f.digits(String(y))).tag(y)
-                }
-            }
-            .pickerStyle(.menu)
-            .labelsHidden()
-            .fixedSize()
-            .accessibilityIdentifier("yearButton")
+            YearButton()
         }
         .tourTarget(.month, tour) // the step names both: the month and the year
     }
+}
+
+/// The year, which opens a pop-up list of years. A button with AppKit's own menu: SwiftUI's menu
+/// picker shows only its arrows in a macOS 27 toolbar, without the year.
+private struct YearButton: View {
+    @Environment(AppModel.self) private var model
+    @State private var popUp = YearPopUp()
+
+    var body: some View {
+        let f = model.fmt, year = Int(model.month.year)
+        Button {
+            popUp.open(year: year, title: { f.digits(String($0)) }, rightToLeft: model.prefs.lang.isRTL) { y in
+                withAnimation { model.setYear(y) }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Text(f.digits(String(year))).monospacedDigit().fixedSize()
+                Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+            }
+        }
+        .background(YearPopUpAnchor(popUp: popUp))
+        .accessibilityLabel(model.t.yearLabel)
+        .accessibilityValue(f.digits(String(year)))
+        .accessibilityIdentifier("yearButton")
+    }
+}
+
+@MainActor
+private final class YearPopUp: NSObject {
+    fileprivate weak var anchor: NSView?
+    private var pick: ((Int) -> Void)?
+
+    /// Opens the list over the button, on its year, like every pop-up button.
+    func open(year: Int, title: (Int) -> String, rightToLeft: Bool, pick: @escaping (Int) -> Void) {
+        guard let anchor else { return }
+        self.pick = pick
+        let menu = NSMenu()
+        menu.userInterfaceLayoutDirection = rightToLeft ? .rightToLeft : .leftToRight
+        for y in (year - 60)...(year + 60) {
+            let item = NSMenuItem(title: title(y), action: #selector(picked(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = y
+            item.state = y == year ? .on : .off
+            menu.addItem(item)
+        }
+        let corner = NSPoint(x: rightToLeft ? anchor.bounds.maxX : 0, y: anchor.isFlipped ? 0 : anchor.bounds.maxY)
+        menu.popUp(positioning: menu.item(withTag: year), at: corner, in: anchor)
+    }
+
+    @objc private func picked(_ item: NSMenuItem) { pick?(item.tag) }
+}
+
+private struct YearPopUpAnchor: NSViewRepresentable {
+    let popUp: YearPopUp
+
+    func makeNSView(context: Context) -> NSView {
+        let v = NSView()
+        popUp.anchor = v
+        return v
+    }
+
+    func updateNSView(_ v: NSView, context: Context) { popUp.anchor = v }
 }
 
 /// ‹ Today ›
@@ -67,7 +122,8 @@ struct NavButtons: View {
 
     var body: some View {
         let t = model.t
-        ControlGroup {
+        // Not a ControlGroup: newer toolbars take that apart, and the tour then pointed at the arrow.
+        HStack(spacing: 4) {
             Button {
                 withAnimation { model.previousMonth() }
             } label: {
@@ -79,6 +135,7 @@ struct NavButtons: View {
             Button(t.today) { withAnimation { model.goToday() } }
                 .help(t.today)
                 .accessibilityIdentifier("today")
+                .tourTarget(.today, tour)
             Button {
                 withAnimation { model.nextMonth() }
             } label: {
@@ -89,7 +146,6 @@ struct NavButtons: View {
             .accessibilityIdentifier("nextMonth")
         }
         .fixedSize()
-        .tourTarget(.today, tour) // Today is the middle one, where the popover points
     }
 }
 

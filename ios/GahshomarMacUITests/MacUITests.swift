@@ -1,4 +1,5 @@
 import GahshomarKit
+import Vision
 import XCTest
 
 /// The Mac app: behaviour in Persian and English, the screenshots for the visual review (written to
@@ -85,6 +86,28 @@ final class MacUITests: XCTestCase {
         return [e.label, e.value as? String ?? "", e.title].first { !$0.isEmpty } ?? ""
     }
 
+    /// Reads the toolbar in the picture: on macOS 27 the year was there for the tests but not drawn.
+    func checkToolbarText() {
+        let shot = window.screenshot().image
+        guard let all = shot.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return XCTFail("no picture") }
+        let points = 52 * CGFloat(all.width) / window.frame.width
+        guard let bar = all.cropping(to: CGRect(x: 0, y: 0, width: CGFloat(all.width), height: points)),
+              // Three times as large, which reads better.
+              let c = CGContext(data: nil, width: bar.width * 3, height: bar.height * 3, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return XCTFail("no picture of the toolbar") }
+        c.interpolationQuality = .high
+        c.draw(bar, in: CGRect(x: 0, y: 0, width: c.width, height: c.height))
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        try? VNImageRequestHandler(cgImage: c.makeImage()!).perform([request])
+        let read = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")
+        for word in ["Persian", "Gregorian", "December", "2026", "Today"] {
+            XCTAssertTrue(read.contains(word), "the toolbar does not show \(word), only: \(read)")
+        }
+    }
+
     func pressEscape() { app.typeKey(.escape, modifierFlags: []) }
 
     // MARK: screens for the visual review
@@ -99,6 +122,7 @@ final class MacUITests: XCTestCase {
             click("day-2026-12-21")
             settle()
             snap("main-\(tag)")
+            if lang == .en { checkToolbarText() }
             app.terminate()
             launch(lang, dark: dark, size: "1560x680")
             click("day-2026-12-21")
@@ -110,6 +134,11 @@ final class MacUITests: XCTestCase {
             XCTAssertTrue(el("month-12").waitForExistence(timeout: 3))
             settle()
             snap("months-\(tag)")
+            pressEscape()
+
+            click("yearButton")
+            settle()
+            snap("years-\(tag)", screen: true)
             pressEscape()
 
             click("newEvent")
@@ -165,10 +194,12 @@ final class MacUITests: XCTestCase {
                 if step == steps.last { pressEscape() } else { app.typeKey(.return, modifierFlags: []) }
                 XCTAssertTrue(title.waitForNonExistence(timeout: 5), "tour step \(i + 1) stayed open")
             }
-            // Escape on the first step skips the rest.
+            // Escape on the first step skips the rest, also after a click in the window.
             again()
             let first = el("tour-\(steps[0].rawValue)")
             XCTAssertTrue(first.waitForExistence(timeout: 8), "the tour did not open again")
+            click("day-2026-12-24") // the main window has the keyboard now
+            XCTAssertTrue(first.exists, "a click in the window closed the tour")
             pressEscape()
             XCTAssertTrue(first.waitForNonExistence(timeout: 5), "Escape did not end the tour")
             XCTAssertFalse(el("tour-\(steps[1].rawValue)").waitForExistence(timeout: 2), "Escape went on to the next step")
@@ -283,6 +314,12 @@ final class MacUITests: XCTestCase {
         XCTAssertEqual(text("selectedDay"), "27 Azar 1405")
         app.typeKey("2", modifierFlags: .command)
         XCTAssertEqual(text("selectedDay"), "December 18, 2026")
+        click("yearButton")
+        let later = app.menuItems["2028"].firstMatch
+        XCTAssertTrue(later.waitForExistence(timeout: 3), "the list of years did not open")
+        later.click()
+        XCTAssertTrue(el("day-2028-12-15").waitForExistence(timeout: 3), "December 2028 shown")
+        XCTAssertEqual(el("yearButton").value as? String, "2028")
     }
 
     func testSelectingADayConverts() {
