@@ -92,7 +92,7 @@
         "garmin/source",
         "garmin/resources*"
       ],
-      "commit": "0cd9fc41cb21b215ffe8d83526f07c28fb3422be",
+      "commit": "64271a901627cd975dfd353a2071aab03c39aa2b",
       "shots": [
         "garmin-fa",
         "garmin-en",
