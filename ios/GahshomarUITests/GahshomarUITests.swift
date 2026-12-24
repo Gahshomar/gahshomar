@@ -756,22 +756,27 @@ final class GahshomarUITests: XCTestCase {
                 .export: "more", .pin: "pinButton", .settings: "more",
             ]
             for step in TourStep.allCases {
-                let title = app.staticTexts[t.tour(step).title].firstMatch
-                XCTAssertTrue(title.waitForExistence(timeout: 8), "\(lang) step \(step) did not show")
                 self.step("Tour step \(step.rawValue + 1): \(t.tour(step).title)",
                           "راهنما، گام \(Self.faDigits(step.rawValue + 1)): \(t.tour(step).title)")
-                let words = step == .export ? t.tourExportInMenu : t.tour(step).body
-                XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", words)).firstMatch.exists, "\(lang) step \(step) body")
+                // Wait for the tip's text: a title such as "Today" is on the screen without the tip too.
+                let words = t.tour(step, inMenu: true).body
+                let body = app.staticTexts.matching(NSPredicate(format: "label == %@", words)).firstMatch
+                XCTAssertTrue(body.waitForExistence(timeout: 8), "\(lang) step \(step) did not show")
+                settle()
                 // The tip sits next to its control, not somewhere else on the screen.
                 let target = targets[step].map(el) ?? pinnedTab
                 XCTAssertTrue(target.exists, "no target for \(step)")
                 // Measured from the tip's nearest part (title on top, buttons at the bottom), so tall tips
                 // above a bottom-bar control count as next to it.
-                let body = app.staticTexts.matching(NSPredicate(format: "label == %@", words)).firstMatch
                 let last = step == TourStep.allCases.last
                 let next = app.buttons[last ? t.tourDone : t.tourNext].firstMatch
                 XCTAssertTrue(next.exists)
-                var tf = title.frame.union(body.frame).union(next.frame)
+                // The tip's own title: the one right above its text.
+                let bf = body.frame
+                let title = app.staticTexts.matching(NSPredicate(format: "label == %@", t.tour(step).title))
+                    .allElementsBoundByIndex.map(\.frame).first { abs(bf.minY - $0.maxY) < 30 }
+                XCTAssertNotNil(title, "\(lang) step \(step) title")
+                var tf = bf.union(title ?? bf).union(next.frame)
                 let skip = app.buttons[t.tourSkip].firstMatch
                 if !last && skip.exists { tf = tf.union(skip.frame) }
                 let gf = target.frame
@@ -779,7 +784,6 @@ final class GahshomarUITests: XCTestCase {
                 if step != .events && step != .grid {
                     XCTAssertLessThan(gap, 140, "\(lang) step \(step): tip is \(gap) pt from its control")
                 }
-                settle()
                 snap("tour-\(lang.rawValue)-\(step.rawValue + 1)-\(step)")
                 next.tap()
             }

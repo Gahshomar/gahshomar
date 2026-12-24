@@ -12,11 +12,11 @@ final class Tour {
     /// A new run gets new tip ids, so tips TipKit already closed can show again.
     private(set) var run = 0
 
-    /// On the iPhone's layout "Add to My Calendar" is in the ⋯ menu.
-    var exportInMenu = false
+    /// On the iPhone's layout "Add to My Calendar" and Settings are in the ⋯ menu.
+    var inMenu = false
 
     func text(_ s: TourStep, _ t: Strings) -> TourText {
-        t.tour(s, exportInMenu: exportInMenu)
+        t.tour(s, inMenu: inMenu)
     }
 
     /// Set by end(), so a step still on its way does not open after the tour was skipped.
