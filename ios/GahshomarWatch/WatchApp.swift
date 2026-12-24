@@ -126,6 +126,8 @@ struct ConvertPage: View {
     /// The calendar on the wheels: Persian until the button swaps it, then kept.
     @AppStorage("watchConvertFromGregorian", store: Shared.defaults) private var fromGregorian = false
     @State private var date: DateConverter?
+    /// The wheel that the Digital Crown turns, by its identifier.
+    @FocusState private var wheelInUse: String?
 
     var body: some View {
         let f = model.fmt
@@ -201,6 +203,9 @@ struct ConvertPage: View {
         }
         .pickerStyle(.wheel)
         .labelsHidden()
+        // A tap alone does not move the crown from one wheel to the next.
+        .focused($wheelInUse, equals: id)
+        .simultaneousGesture(TapGesture().onEnded { wheelInUse = id })
         .accessibilityIdentifier(id)
     }
 }
