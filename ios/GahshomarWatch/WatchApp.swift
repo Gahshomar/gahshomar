@@ -64,6 +64,9 @@ struct WatchRoot: View {
     return GlanceData(store: DefaultsStore(Shared.defaults), languages: Locale.preferredLanguages)
 }
 
+// The pages have no navigation title: in Persian the system sets it right under the clock, and the
+// tall letters of گاه‌شمار run into the time.
+
 struct TodayPage: View {
     @Environment(AppModel.self) private var model
 
@@ -82,7 +85,6 @@ struct TodayPage: View {
             // The system's margin: clear of the rounded corners and the scroll indicator.
             .scenePadding(.horizontal)
         }
-        .navigationTitle(model.prefs.lang == .fa ? "گاه‌شمار" : "Gahshomar")
         .accessibilityIdentifier("watchToday")
     }
 }
@@ -91,9 +93,12 @@ struct ComingUpPage: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        List(glance(model).upcoming(from: model.today, count: 12)) { WatchRow(item: $0) }
-            .navigationTitle(model.prefs.lang == .fa ? "پیش رو" : "Coming up")
-            .accessibilityIdentifier("watchComing")
+        List {
+            Section(model.prefs.lang == .fa ? "پیش رو" : "Coming up") {
+                ForEach(glance(model).upcoming(from: model.today, count: 12)) { WatchRow(item: $0) }
+            }
+        }
+        .accessibilityIdentifier("watchComing")
     }
 }
 
