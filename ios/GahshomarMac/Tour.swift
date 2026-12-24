@@ -46,7 +46,7 @@ struct TourTip: Tip {
         let tour = tour
         let next = Action(id: "next", title: last ? t.tourDone : t.tourNext) { Task { @MainActor in tour.next() } }
         let skip = Action(id: "skip", title: t.tourSkip) { Task { @MainActor in tour.end() } }
-        return last ? [next] : [skip, next]
+        return last ? [next] : [next, skip] // macOS 26 fills the first button
     }
 }
 
