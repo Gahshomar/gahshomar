@@ -329,7 +329,7 @@ rules:
     since: 2026-12-24
     rule: >-
       In the Garmin glance the Persian date and the app's name are about as large as the
-      English ones and use the width of the row. A long date may take a slightly smaller size.
+      English ones and use the width of the row. A long date may take a smaller size, down to about 70% of the largest.
     applies: [garmin]
     review: Side by side, is the Persian glance about as large as the English one, on every watch in the pictures, with nothing cut?
 

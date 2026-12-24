@@ -31,7 +31,7 @@ SIZES = {
     # The glance: the date and the app's name above it, as large as the watch's own English
     # there. They hold only the letters those lines need (GLANCE).
     "g": (0.1, 22, "Bold"),
-    "h": (0.065, 13, "Bold"),  # for the long dates
+    "h": (0.072, 14, "Bold"),  # for the long dates
     "t": (0.068, 15, "Regular"),
 }
 PUA = 0xE000
