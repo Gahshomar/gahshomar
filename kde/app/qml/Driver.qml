@@ -106,8 +106,9 @@ Item {
     property var tc: null
     property var touch: null
     property var held: ({})
-    function dragRow(how, from, to, what, quick) {
-        const at = {}, n = slow ? 24 : quick ? 2 : 12
+    // `pace`: "flick", "hand" (a quarter of a second) or "slow" (three seconds, and a rest half way).
+    function dragRow(how, from, to, what, pace) {
+        const at = {}, n = pace === "slow" ? 40 : pace === "flick" ? 2 : 12
         let iso
         then(() => {
             if (!tc) tc = Qt.createQmlObject('import QtTest; TestCase { name: "drive"; when: false; optional: true }', drv)
@@ -128,7 +129,19 @@ Item {
             else tc.mouseRelease(drv, at.x, y)
         }
         then(() => { pointer.held = true; send(at.y, "press") }, 100)
-        for (let k = 1; k <= n; k++) then(() => send(at.y + at.dy * k / n, "move"), quick ? 5 : slow ? 60 : k === n ? 350 : 20)
+        // The held row stays with the pointer: it trails by less than a row from the start.
+        const heldAt = () => { const r = find("pin-" + iso[from]); return r.mapToItem(drv, 0, r.height / 2).y }
+        const stays = () => Math.abs(heldAt() - pointer.y) < find("pin-" + iso[from]).height
+        for (let k = 1; k <= n; k++) {
+            then(() => send(at.y + at.dy * k / n, "move"), pace === "flick" ? 5 : pace === "slow" ? 60 : k === n ? 350 : 20)
+            if (pace !== "slow") continue
+            then(() => { if (!stays()) fail(what + ": the row is not with the pointer at step " + k) }, 0)
+            if (k !== n / 2) continue
+            then(() => { at.rest = heldAt(); at.order = root.v.pins.map(p => p.iso).join() }, 1500)
+            then(() => expect(Math.abs(heldAt() - at.rest) < 1 && stays() && find("grip-" + iso[from]).dragActive && root.v.pins.map(p => p.iso).join() === at.order,
+                              what + ": resting half way, the row stays held where it is"))
+            if (!slow) grab("reorder-" + what.slice(0, what.indexOf(":")).replace(" ", "-") + "-" + how + "-resting")
+        }
         if (what.indexOf("three with") > 0) grab("reorder-" + what.slice(0, what.indexOf(":")).replace(" ", "-") + "-held")
         then(() => { send(at.y + at.dy, "release"); pointer.held = false }, 500) // until the rows have slid into place
         then(() => {
@@ -181,15 +194,19 @@ Item {
                 resize(w, h)
                 then(() => { if (w < 900 && scrollToPins()) pinsFlick.contentY = pinsFlick.contentHeight - pinsFlick.height }, 200)
                 const tag = lang + " " + w + ": "
-                // every row to every place, slowly and with a quick flick
-                for (const how of w < 900 ? [] : ["mouse", "touch"])
-                    for (const quick of [false, true])
+                // every row to every place, at a hand's pace and with a quick flick (the mouse in one language, touch in the other)
+                for (const how of w < 900 ? [] : [lang === "fa" ? "mouse" : "touch"])
+                    for (const pace of ["hand", "flick"])
                         for (let a = 0; a < 5; a++) for (let b = 0; b < 5; b++)
-                            if (a !== b) dragRow(how, a, b, tag + how + (quick ? " quickly " : " ") + (a + 1) + " to " + (b + 1), quick)
+                            if (a !== b) dragRow(how, a, b, tag + how + (pace === "flick" ? " flicks " : " ") + (a + 1) + " to " + (b + 1), pace)
                 dragRow("mouse", 0, 3, tag + "drag the first row down three with the mouse")
                 dragRow("mouse", 4, 0, tag + "drag the last row to the top with the mouse")
                 dragRow("touch", 0, 2, tag + "drag the first row down two by touch")
                 dragRow("touch", 3, 1, tag + "drag a row up two by touch")
+                for (const how of ["mouse", "touch"]) {
+                    dragRow(how, 4, 0, tag + "slowly to the top, with a rest half way, by " + how, "slow")
+                    dragRow(how, 0, 4, tag + "slowly back down, with a rest half way, by " + how, "slow")
+                }
                 keyRows(tag.slice(0, -2))
                 then(() => scrollBack(), 50)
             }
@@ -594,7 +611,7 @@ Item {
         then(() => expect(root.v.pins.some(p => p.iso === "2026-12-25"), "pin the day"))
         hold()
         step("کشیدن ردیف سنجاق‌شده به بالای جدول", "Drag the pinned row to the top")
-        dragRow("mouse", 5, 0, "drag the pinned row to the top")
+        dragRow("mouse", 5, 0, "drag the pinned row to the top", "slow")
         hold()
         step("برداشتن سنجاق از جدول", "Unpin it from the table")
         press("unpin-2026-12-25")
