@@ -103,7 +103,7 @@ const TABLE: &[(&str, &str, &str)] = &[
     ("version", "Version {}", "نسخهٔ {}"),
     ("aboutB", "Persian and Gregorian dates, your yearly events and cultural occasions", "تاریخ‌های شمسی و میلادی، رویدادهای سالانهٔ شما و مناسبت‌های فرهنگی"),
     ("aboutCode", "Free software under the MIT licence", "نرم‌افزار آزاد با پروانهٔ MIT"),
-    // the icon's credit (data/icons/LICENSE); {0} and {1} are its links
+    // what data/icons/LICENSE says
     ("aboutIcon", "The app icon is not under that licence: © 2026 Gahshomar, all rights reserved", "نماد برنامه زیر این پروانه نیست: © ۲۰۲۶ گاه‌شمار، همهٔ حقوق محفوظ است"),
     ("tourAgain", "Show the Tour Again", "دیدن دوبارهٔ راهنما"),
     ("tourNext", "Next", "بعدی"),
