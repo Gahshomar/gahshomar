@@ -48,6 +48,8 @@ WORKFLOWS = {
     'devices.yml': {'crates': [], 'reads': []},
     # Packs gahshomar-cli.exe into the MSIX and films it; captions on Linux.
     'windows.yml': {'crates': ['ffi', 'linux/cli'], 'reads': ['windows/**', 'qa/caption_video.py', 'qa/media.py']},
+    # Takes the package windows.yml built, so app changes do not start it.
+    'windows-widgets.yml': {'crates': [], 'reads': ['.github/scripts/widgets-board/**']},
     # The terminal command on macOS: Homebrew formula and films.
     'cli.yml': {'crates': ['linux/cli'], 'reads': ['HomebrewFormula/**', 'qa/caption_video.py', 'qa/media.py']},
     'linux.yml': {'crates': ['linux/cli', 'linux/gtk'], 'reads': ['linux/**', 'rustfmt.toml']},
@@ -115,7 +117,9 @@ def required(name, text, graph):
         need.update(_ws_files(graph[c][0]) if c in graph else [])
     need.update('.github/actions/' + a + '/**' for a in re.findall(r'uses:\s*\./\.github/actions/([\w.-]+)', text))
     need.update(re.findall(r'\bios/scripts/[\w.-]+\.(?:sh|py)\b', text))
-    need.update('.github/scripts/' + s for s in re.findall(r'\.github/scripts/([\w.-]+)', text))
+    for s in re.findall(r'\.github/scripts/([\w.-]+)', text):
+        s = '.github/scripts/' + s
+        need.add(s + '/**' if os.path.isdir(os.path.join(ROOT, s)) else s)
     need.update(re.findall(r'\bqa/[\w-]+\.py\b', text))
     return need
 
