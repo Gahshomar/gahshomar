@@ -149,8 +149,6 @@ for (const app of ['app', 'wear']) for (const [name, svg] of Object.entries(laye
 }
 const store = 'fastlane/metadata/android/en-US/images';
 write(`${store}/icon.png`, await render(full(FULL, 0.94), 512, 512, true));
-write(`${store}/featureGraphic.png`, await render(wrap('0 0 1024 500',
-  `${gradient(FULL)}\n  <rect width="1024" height="500" fill="url(#bg)"/>\n  <g transform="translate(297 35) scale(4.3)">${art(FULL)}</g>`), 1024, 500, true));
 
 // ---- Web --------------------------------------------------------------------------------
 write('web/public/icon.svg', icon);

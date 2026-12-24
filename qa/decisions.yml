@@ -20,7 +20,7 @@ rules:
       sand-coloured ground, as written by data/icons/build.mjs. The Persian year starts at the top (red);
       1 January (blue) sits 79 days before it. No platform draws its own logo, letter or glyph instead.
     exceptions: >-
-      A complication or tile icon that the OS draws in one colour may be a monochrome silhouette of the Gahshomar icon; a different glyph (letter, plain calendar sign) is never allowed. The dynamic date icons of rule dynamic-small-icons (today's Persian day number on a page, on the QS tile, the Wear tile header and similar) are that rule's date, not a logo, and are allowed.
+      A complication or tile icon that the OS draws in one colour may be a monochrome silhouette of the Gahshomar icon; a different glyph (letter, plain calendar sign) is never allowed. The dynamic date icons of rule dynamic-small-icons (today's Persian day number on a page, on the QS tile, the Wear tile header and similar) are that rule's date, not a logo, and are allowed. The Microsoft Store super hero (approved 2026-12-24) shows the icon's own ibex large, without its ground, because Windows lays the app's name over that picture.
     applies: [all]
     auto: icons_match_canonical
     review: Is the icon in every launcher, store, watch list and website picture the Gahshomar icon (the ibex with the round horn), not a letter, an invented glyph or the old orange icon?
@@ -45,6 +45,20 @@ rules:
       Garmin has no system accent colour: the colours of the approved Garmin mockups are used (white text on black, occasion dots as in the other apps).
     applies: [ios, mac, watch, android, wear, windows, gnome, kde, garmin]
     review: Does any app screen use a custom accent colour, custom font (other than a Persian fallback where the OS has none) or custom-drawn controls where a stock one exists?
+
+  - id: native-store-and-website-look
+    since: 2026-12-24
+    rule: >-
+      Store pages and the website share one design language, "Native": the app's own real
+      widgets and screens are the artwork, on a neutral light (#F3F3F5) or dark (#0D0D0F) ground.
+      Our own buttons and labels are ink only; colour comes from the real screens and the icon.
+      Texts are set in Estedad, in Persian and English. Everything works in light and dark.
+      Devices are real device pictures with clean, transparent edges, never drawn. No CSS
+      drop-shadow filter on pictures: it can show as a square around the device.
+    exceptions: >-
+      The apps themselves have no such look (rule no-own-branding).
+    applies: [site]
+    review: Do the website and store pictures use only the neutral ground, ink controls and Estedad, with real screens in cleanly cut real devices, in light and dark?
 
   - id: web-platform-look
     since: 2026-12-19

@@ -38,6 +38,8 @@ def duplicates(root):
 done = {}
 for name, g in src['groups'].items():
     wf = g.get('workflow')
+    if g.get('review'):
+        continue  # cut-outs: see cutouts.py
     if not wf or wf in done:
         if wf in done and done[wf]:
             g['commit'] = done[wf]

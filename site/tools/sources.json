@@ -1,5 +1,5 @@
 {
-  "about": "Where each website picture comes from. CI (.github/workflows/site.yml) re-captures the web pictures from the current build and takes app pictures from each app's CI (artifact website-shots, PNGs named as below); check_sync.py fails when a picture is older than the app or design it shows. 'commit' = the master commit whose app the picture shows; 'canvas' = sha256 of the mockups canvas board the design picture was rendered from.",
+  "about": "Where each website picture comes from. CI (.github/workflows/site.yml) re-captures the web pictures from the current build and takes app pictures from each app's CI (artifact website-shots, PNGs named as below); check_sync.py fails when a picture is older than the app it shows. 'commit' = the master commit whose app the picture shows; 'canvas' = sha256 of the mockups canvas board the web app was built to.",
   "groups": {
     "web": {
       "from": "web app build, captured by capture-web.mjs in CI",
@@ -28,8 +28,6 @@
       "shots": [
         "iphone-fa",
         "iphone-en",
-        "widgets-fa",
-        "widgets-en",
         "ios-month-fa",
         "ios-export-fa",
         "ios-yalda-en",
@@ -137,39 +135,25 @@
       ],
       "commit": "7146c75ad56c047df716eeec27cef2599d05bce3"
     },
-    "design": {
-      "from": "mockups canvas boards, rendered by a Claude session (CI cannot open the canvas); checked by the scheduled sync audit",
-      "canvas": {
-        "Android-Foldables.dc.html": "572e0aa14ff814b0a88f49f80839d38dff27f89dfa78c861317327a38495ed31",
-        "Linux-GNOME.dc.html": "a88ebc289c246104994f5d5fd373e5f6127b4fa82f24d9bcf5b18103d4c34f6e",
-        "Linux-GNOME-Shell.dc.html": "6e1eb70daa8fd5c60e02605991bce7f54cc12fef8a867f14cbc23e6f3cf61095",
-        "Linux-Desktops.dc.html": "8d5bfa638ec43dafebd90d2007afa882207c95ca5f170eae2a62798c7490322b"
-      },
-      "shots": [
-        "fold-open-fa",
-        "fold-open-en",
-        "gnome-fa",
-        "gnome-en",
-        "gshell-fa",
-        "gshell-en",
-        "omarchy-fa",
-        "omarchy-en",
-        "xfce-fa",
-        "xfce-en"
-      ]
-    },
-    "linux": {
-      "from": "linux.yml (gtk job) artifact website-shots; also read as PNG by the Flathub metainfo",
+    "linux-real": {
+      "from": "real Linux desktops in the master run 51488337166 of linux.yml (artifacts gnome-shell-screenshots and desktop-films, cropped to the panel), and the GNOME app from linux/data/screenshots; a person or Claude session makes them and looks at the result, so check_sync.py only warns",
+      "review": true,
       "workflow": "linux.yml",
       "paths": [
         "linux/gtk",
         "linux/common",
-        "linux/data"
+        "linux/gnome-shell"
       ],
       "commit": "9aac0a003cb178ebcba7c920041de9dc66a863cb",
       "shots": [
-        "linux-desktop-en",
-        "linux-phone-fa"
+        "gnome-fa",
+        "gnome-en",
+        "gshell-fa",
+        "gshell-en",
+        "waybar-fa",
+        "waybar-en",
+        "xfce-fa",
+        "xfce-en"
       ]
     },
     "kde": {
@@ -185,6 +169,111 @@
         "kde-fa",
         "kde-en"
       ]
+    },
+    "cutouts-ios": {
+      "from": "ios.yml artifact ios-screenshots-ui, cut out by cutouts.py; a person or Claude session runs it and looks at the result, so check_sync.py only warns",
+      "review": true,
+      "workflow": "ios.yml",
+      "paths": [
+        "ios/GahshomarWidgets",
+        "ios/Gahshomar/EventEditor.swift"
+      ],
+      "commit": "5c3c1fb4dd4e0ad819d0bc120f8ad53c5d9c2e19",
+      "shots": [
+        "w/ios-small-fa-l",
+        "w/ios-small-fa-d",
+        "w/ios-small-en-l",
+        "w/ios-small-en-d",
+        "w/ios-medium-fa-l",
+        "w/ios-medium-fa-d",
+        "w/ios-medium-en-l",
+        "w/ios-medium-en-d",
+        "w/ios-large-fa-l",
+        "w/ios-large-fa-d",
+        "w/ios-large-en-l",
+        "w/ios-large-en-d",
+        "w/widgets-fa-l",
+        "w/widgets-fa-d",
+        "w/widgets-en-l",
+        "w/widgets-en-d",
+        "w/editor-en-d"
+      ]
+    },
+    "cutouts-android": {
+      "from": "android.yml artifacts screenshots and store-shots, cut out by cutouts.py; a person or Claude session runs it and looks at the result, so check_sync.py only warns",
+      "review": true,
+      "workflow": "android.yml",
+      "paths": [
+        "android/app/src/main",
+        "android/core/src/main"
+      ],
+      "commit": "358cd605f510ee662d9711474a9096cdd0cc2053",
+      "shots": [
+        "w/and-coming-fa-l",
+        "w/and-coming-fa-d",
+        "w/and-coming-en-l",
+        "w/and-coming-en-d",
+        "w/and-month-fa-l",
+        "w/and-month-fa-d",
+        "w/and-month-en-l",
+        "w/and-month-en-d",
+        "w/pins-fa-l",
+        "w/pins-fa-d",
+        "w/pins-en-l",
+        "w/pins-en-d",
+        "w/editor-en-l",
+        "w/editor-fa-l",
+        "w/editor-fa-d"
+      ]
+    },
+    "cutouts-mac": {
+      "from": "macos.yml artifact mac-screenshots-ui, cut out by cutouts.py; a person or Claude session runs it and looks at the result, so check_sync.py only warns",
+      "review": true,
+      "workflow": "macos.yml",
+      "paths": [
+        "ios/GahshomarMac"
+      ],
+      "commit": "358cd605f510ee662d9711474a9096cdd0cc2053",
+      "shots": [
+        "w/pc-fa-d",
+        "w/pc-en-d"
+      ]
+    },
+    "cutouts-windows": {
+      "from": "windows.yml artifact website-shots, cut out by cutouts.py; a person or Claude session runs it and looks at the result, so check_sync.py only warns",
+      "review": true,
+      "workflow": "windows.yml",
+      "paths": [
+        "windows/Gahshomar",
+        "windows/GahshomarKit"
+      ],
+      "commit": "7146c75ad56c047df716eeec27cef2599d05bce3",
+      "shots": [
+        "w/pc-fa-l",
+        "w/pc-en-l"
+      ]
+    },
+    "store-android": {
+      "from": "the phone pictures and feature graphics in fastlane/metadata/android, made by hand in the approved store design; check_sync.py only warns",
+      "review": true,
+      "workflow": "android.yml",
+      "paths": [
+        "android/app/src/main",
+        "android/core/src/main"
+      ],
+      "commit": "358cd605f510ee662d9711474a9096cdd0cc2053",
+      "shots": []
+    },
+    "store-linux": {
+      "from": "linux/data/screenshots, made by hand in the approved store design; check_sync.py only warns",
+      "review": true,
+      "workflow": "linux.yml",
+      "paths": [
+        "linux/gtk",
+        "linux/common"
+      ],
+      "commit": "b676aa5eeabc808a2ba3c49fc53317b684df4712",
+      "shots": []
     }
   },
   "webDesign": {

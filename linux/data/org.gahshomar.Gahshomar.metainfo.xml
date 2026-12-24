@@ -6,8 +6,8 @@
   <project_license>MIT AND LicenseRef-proprietary=https://github.com/Gahshomar/gahshomar/blob/master/data/icons/LICENSE</project_license>
   <name>Gahshomar Persian Calendar</name>
   <name xml:lang="fa">گاه‌شمار، تقویم شمسی</name>
-  <summary>Persian and Gregorian dates, with your yearly events</summary>
-  <summary xml:lang="fa">تاریخ شمسی و میلادی، با رویدادهای سالانهٔ شما</summary>
+  <summary>See Persian and Gregorian dates</summary>
+  <summary xml:lang="fa">تاریخ شمسی و میلادی کنار هم</summary>
   <developer id="org.gahshomar">
     <name>Gahshomar</name>
   </developer>
@@ -19,12 +19,18 @@
       تا آن را در دیگری ببینید، و تاریخ‌ها را سنجاق کنید تا مقایسه کنید و روزهای میانشان را بشمارید.</p>
     <ul>
       <li>Birthdays, anniversaries and memorials that repeat every year on their Persian date</li>
+      <li xml:lang="fa">تولدها، سالگردها و یادبودهایی که هر سال در تاریخ شمسی خود تکرار می‌شوند</li>
       <li>Cultural occasions such as Nowruz, Yalda and Chaharshanbe Suri</li>
+      <li xml:lang="fa">مناسبت‌های فرهنگی مانند نوروز، یلدا و چهارشنبه‌سوری</li>
       <li>Add your events to GNOME, Google, Apple or Outlook calendar, with reminders</li>
+      <li xml:lang="fa">افزودن رویدادها به تقویم گنوم، گوگل، اپل یا اوت‌لوک، همراه با یادآور</li>
       <li>Today's Persian date in the top bar, the tray, or bars such as Waybar and Polybar</li>
+      <li xml:lang="fa">تاریخ شمسی امروز در نوار بالا، سینی سیستم، یا نوارهایی مانند Waybar و Polybar</li>
       <li>Persian and English, right to left in Persian</li>
+      <li xml:lang="fa">فارسی و انگلیسی، با چیدمان راست‌به‌چپ در فارسی</li>
     </ul>
     <p>Everything stays on your computer.</p>
+    <p xml:lang="fa">همه‌چیز روی رایانهٔ خودتان می‌ماند.</p>
   </description>
   <launchable type="desktop-id">org.gahshomar.Gahshomar.desktop</launchable>
   <provides>
@@ -57,16 +63,26 @@
   <screenshots>
     <screenshot type="default">
       <caption>The month, pinned dates and what is coming up</caption>
-      <image>https://raw.githubusercontent.com/Gahshomar/gahshomar/master/site/shots/linux-desktop-en.png</image>
+      <caption xml:lang="fa">ماه، تاریخ‌های سنجاق‌شده و پیش رو</caption>
+      <image>https://raw.githubusercontent.com/Gahshomar/gahshomar/master/linux/data/screenshots/1-calendar-en.png</image>
+      <image xml:lang="fa">https://raw.githubusercontent.com/Gahshomar/gahshomar/master/linux/data/screenshots/1-calendar-fa.png</image>
     </screenshot>
     <screenshot>
-      <caption>In Persian, on a phone</caption>
-      <image>https://raw.githubusercontent.com/Gahshomar/gahshomar/master/site/shots/linux-phone-fa.png</image>
+      <caption>The same window in dark style</caption>
+      <caption xml:lang="fa">همان پنجره در حالت تیره</caption>
+      <image>https://raw.githubusercontent.com/Gahshomar/gahshomar/master/linux/data/screenshots/2-dark-en.png</image>
+      <image xml:lang="fa">https://raw.githubusercontent.com/Gahshomar/gahshomar/master/linux/data/screenshots/2-dark-fa.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>On a narrow screen, with pinned dates one tap away</caption>
+      <caption xml:lang="fa">روی صفحهٔ باریک، با تاریخ‌های سنجاق‌شده در یک لمس</caption>
+      <image>https://raw.githubusercontent.com/Gahshomar/gahshomar/master/linux/data/screenshots/3-narrow-en.png</image>
+      <image xml:lang="fa">https://raw.githubusercontent.com/Gahshomar/gahshomar/master/linux/data/screenshots/3-narrow-fa.png</image>
     </screenshot>
   </screenshots>
   <branding>
-    <color type="primary" scheme_preference="light">#f6f5f4</color>
-    <color type="primary" scheme_preference="dark">#353535</color>
+    <color type="primary" scheme_preference="light">#E4E4EA</color>
+    <color type="primary" scheme_preference="dark">#1C1C20</color>
   </branding>
   <content_rating type="oars-1.1"/>
   <releases>
