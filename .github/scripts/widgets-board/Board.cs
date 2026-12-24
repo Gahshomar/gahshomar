@@ -89,46 +89,61 @@ sealed class Board(string output) : IDisposable
         App(En);
         Open();
         Stage("board");
-        if (DashboardWindow() is null || Button("Install") is not null) { Console.WriteLine("the board, or its own parts, are missing"); return false; }
+        if (Plus is null || Button("Install") is not null) { Console.WriteLine("the board, or its own parts, are missing"); return false; }
         RemoveOthers();
         Stage("empty");
         Pin();
         Stage("pinned");
-        if (Date is null || Calendar is null) { Console.WriteLine("both widgets are not on the board"); return false; }
-        Resize(Date!, "Small");
-        Stage("small");
-        Small(En, "light");
-
-        Use(En);
-        Use(Fa);
+        Check(Date is not null, "the date widget is on the board");
+        Check(Calendar is not null, "the calendar widget is on the board");
+        if (Date is null && Calendar is null) return false;
+        Try("en light, small", () => { Resize(Date, "Small"); Small(En, "light"); });
+        Try("en light", () => Use(En));
+        Try("fa light", () => Use(Fa));
 
         foreach (var w in new[] { Fa, En })
         {
-            // Dark, with every button again.
-            Theme.Set(dark: true);
-            App(w);
-            Open();
-            Pictures(w, "dark");
-            Buttons(w, null, "dark");
-            NewEvent(w, "dark");
-            // The board starts the app itself when it is closed.
-            foreach (var p in Process.GetProcessesByName("Gahshomar")) { p.Kill(); p.WaitForExit(5000); }
-            ChooseLanguage(w);
-            Open();
-            Buttons(w, null, "app closed");
-            Check(Process.GetProcessesByName("Gahshomar").Length > 0, $"{w.Lang}: the board starts the closed app");
-            Stage($"{w.Lang}-app-closed");
-            // The small size, dark and light.
-            Resize(Date!, "Small");
-            Small(w, "dark");
-            Theme.Set(dark: false);
-            Open();
-            Small(w, "light");
-            Resize(Date!, "Medium");
+            Try($"{w.Lang} dark", () =>
+            {
+                // Every button again.
+                Theme.Set(dark: true);
+                App(w);
+                Open();
+                Pictures(w, "dark");
+                Buttons(w, null, "dark");
+                NewEvent(w, "dark");
+            });
+            Try($"{w.Lang} app closed", () =>
+            {
+                // The board starts the app itself when it is closed.
+                foreach (var p in Process.GetProcessesByName("Gahshomar")) { p.Kill(); p.WaitForExit(5000); }
+                ChooseLanguage(w);
+                Open();
+                Buttons(w, null, "app closed");
+                Check(Process.GetProcessesByName("Gahshomar").Length > 0, $"{w.Lang}: the board starts the closed app");
+                Stage($"{w.Lang}-app-closed");
+            });
+            Try($"{w.Lang} small", () =>
+            {
+                Resize(Date, "Small");
+                Small(w, "dark");
+                Theme.Set(dark: false);
+                Open();
+                Small(w, "light");
+                Resize(Date, "Medium");
+            });
         }
 
         foreach (var p in problems) Console.WriteLine("PROBLEM " + p);
         return problems.Count == 0;
+    }
+
+    /// <summary>One part of the test; what stops it is a problem, and the next parts still run.</summary>
+    void Try(string part, Action run)
+    {
+        Console.WriteLine($"-- {part}");
+        try { run(); }
+        catch (Exception e) { Console.WriteLine(e); Check(false, $"{part}: {e.Message}"); }
     }
 
     /// <summary>Every button of both widgets, on video.</summary>
@@ -141,7 +156,7 @@ sealed class Board(string output) : IDisposable
         Open();
         Stage($"{w.Lang}-board");
         film.Step(w.CaptionMedium);
-        Resize(Date!, "Medium");
+        Resize(Date, "Medium");
         Pictures(w, "light");
         Buttons(w, film, "light");
         film.Step(w.CaptionNew);
@@ -209,17 +224,17 @@ sealed class Board(string output) : IDisposable
 
     void Small(Words w, string theme)
     {
+        Check(Wait(() => Has(Date, w.Day) && Has(Date, w.Weekday) && Has(Date, w.MonthYear) && !Has(Date, "+ " + w.New)), $"{w.Lang} {theme}: the small date widget");
         Stage($"{w.Lang}-small-{theme}");
         Picture($"date-small-{w.Lang}-{theme}", Date);
-        Check(Has(Date, w.Day) && Has(Date, w.Weekday) && Has(Date, w.MonthYear) && !Has(Date, "+ " + w.New), $"{w.Lang} {theme}: the small date widget");
     }
 
     void Pictures(Words w, string theme)
     {
+        Check(Wait(() => Has(Date, w.Date) && Has(Date, w.Weekday) && Has(Date, "+ " + w.New) && Has(Calendar, w.Date)), $"{w.Lang} {theme}: both widgets say {w.Date}");
         Stage($"{w.Lang}-{theme}");
         Picture($"date-medium-{w.Lang}-{theme}", Date);
         Picture($"calendar-{w.Lang}-{theme}", Calendar);
-        Check(Has(Date, w.Date) && Has(Date, w.Weekday) && Has(Date, "+ " + w.New) && Has(Calendar, w.Date), $"{w.Lang} {theme}: both widgets say {w.Date}");
     }
 
     /// <summary>The app with its example events, out of the way.</summary>
@@ -248,18 +263,26 @@ sealed class Board(string output) : IDisposable
     void Open()
     {
         if (DashboardWindow() is not null) { Keyboard.TypeSimultaneously(VirtualKeyShort.LWIN, VirtualKeyShort.KEY_W); Settle(2500); }
-        for (var i = 0; i < 5 && DashboardWindow() is null; i++)
+        for (var i = 0; i < 5; i++)
         {
-            Keyboard.TypeSimultaneously(VirtualKeyShort.LWIN, VirtualKeyShort.KEY_W);
-            var came = Retry.WhileNull(DashboardWindow, TimeSpan.FromSeconds(12)).Result is not null;
-            Settle(6000);
-            if (DashboardWindow() is null) Console.WriteLine(came ? "the board closed again" : "the board did not open");
+            if (DashboardWindow() is null) Keyboard.TypeSimultaneously(VirtualKeyShort.LWIN, VirtualKeyShort.KEY_W);
+            Retry.WhileNull(DashboardWindow, TimeSpan.FromSeconds(12));
+            // On a fresh machine it shows a turning ring first, for a while.
+            var clock = Stopwatch.StartNew();
+            while (DashboardWindow() is not null && Plus is null && clock.Elapsed < TimeSpan.FromSeconds(100)) Settle(500);
+            Settle(5000);
+            if (Plus is not null) return;
+            Console.WriteLine(DashboardWindow() is null ? "the board is not open" : $"the board is still loading after {clock.Elapsed.TotalSeconds:0} s");
+            Stage("not-loaded");
+            if (DashboardWindow() is not null) { Keyboard.TypeSimultaneously(VirtualKeyShort.LWIN, VirtualKeyShort.KEY_W); Settle(2500); }
         }
     }
 
     /// <summary>Takes Windows' own widgets off, so that the pictures show ours.</summary>
     void RemoveOthers()
     {
+        Wait(() => Cards().Count > 0, 30);
+        Settle(3000);
         for (var i = 0; i < 12; i++)
         {
             var other = Cards().FirstOrDefault(c => c.Properties.Name.ValueOrDefault != Provider);
@@ -275,10 +298,10 @@ sealed class Board(string output) : IDisposable
         for (var i = 0; i < 6 && (Date is null || Calendar is null); i++)
         {
             var had = Cards().Count;
-            if (DashboardWindow()?.FindFirstDescendant(cf => cf.ByAutomationId("WidgetPickerButton")) is not { } plus) { Console.WriteLine("no Add Widgets button"); return; }
+            if (Plus is not { } plus) { Console.WriteLine("no Add Widgets button"); return; }
             Press(plus, "Add Widgets");
             Settle(3500);
-            if (Dialog()?.FindFirstDescendant(cf => cf.ByName(Provider).And(cf.ByControlType(ControlType.ListItem))) is not { } mine) { Stage("no-provider"); return; }
+            if (Wait(() => Dialog()?.FindFirstDescendant(cf => cf.ByName(Provider).And(cf.ByControlType(ControlType.ListItem))), 30) is not { } mine) { Stage("no-provider"); return; }
             Press(mine, Provider);
             Settle(5000);
             Stage("picker");
@@ -296,22 +319,22 @@ sealed class Board(string output) : IDisposable
             var buttons = Dialog()?.FindAllDescendants(cf => cf.ByName("Add widget").And(cf.ByControlType(ControlType.Button))) ?? [];
             Console.WriteLine($"{buttons.Length} Add widget buttons");
             var button = buttons.LastOrDefault(b => b.IsEnabled && !b.IsOffscreen);
-            if (button is not null) { Press(button, "Add widget"); Settle(6000); }
+            if (button is not null) { Press(button, "Add widget"); Wait(() => Cards().Count > had && Cards().All(Drawn), 30); Settle(3000); }
             if (Dialog()?.FindFirstDescendant(cf => cf.ByAutomationId("Close")) is { } close) { Press(close, "Close"); Settle(1500); }
             Console.WriteLine($"{had} widgets before, {Cards().Count} now; date {Date is not null}, calendar {Calendar is not null}");
         }
     }
 
-    void Resize(AutomationElement card, string size)
+    void Resize(AutomationElement? card, string size)
     {
         if (!Menu(card, size)) problems.Add($"no size {size} in the widget's menu");
         Settle(4000);
     }
 
     /// <summary>An entry of a widget's "More options" menu.</summary>
-    bool Menu(AutomationElement card, string entry)
+    bool Menu(AutomationElement? card, string entry)
     {
-        if (card.FindFirstDescendant(cf => cf.ByAutomationId("WidgetFrame_MoreButton")) is not { } more) return false;
+        if (card?.FindFirstDescendant(cf => cf.ByAutomationId("WidgetFrame_MoreButton")) is not { } more) return false;
         Press(more, "More options");
         Settle(1200);
         var items = Desktop.FindAllChildren().Where(w => w.Properties.ClassName.ValueOrDefault is not ("Progman" or "Shell_TrayWnd"))
@@ -328,12 +351,25 @@ sealed class Board(string output) : IDisposable
         return true;
     }
 
+    /// <summary>The board's Add Widgets button, there once the board has loaded.</summary>
+    AutomationElement? Plus => DashboardWindow()?.FindFirstDescendant(cf => cf.ByAutomationId("WidgetPickerButton"));
+
+    static T? Wait<T>(Func<T?> get, int seconds = 15) where T : class => Retry.WhileNull(get, TimeSpan.FromSeconds(seconds), TimeSpan.FromMilliseconds(400)).Result;
+    static bool Wait(Func<bool> done, int seconds = 15) => Retry.WhileFalse(done, TimeSpan.FromSeconds(seconds), TimeSpan.FromMilliseconds(400)).Success;
+
     AutomationElement? DashboardWindow() => Desktop.FindFirstChild(cf => cf.ByClassName("WindowsDashboard"));
     AutomationElement? Dialog() => DashboardWindow()?.FindFirstDescendant(cf => cf.ByName("Add widget").And(cf.ByControlType(ControlType.Window)));
     AutomationElement? Button(string name) => DashboardWindow()?.FindFirstDescendant(cf => cf.ByControlType(ControlType.Button).And(cf.ByName(name)));
 
     /// <summary>The widgets on the board: each is named after its provider.</summary>
     List<AutomationElement> Cards() => DashboardWindow()?.FindAllDescendants(cf => cf.ByAutomationId("RootGrid").And(cf.ByControlType(ControlType.Group))).ToList() ?? [];
+    /// <summary>Whether a widget shows more than its own name yet.</summary>
+    static bool Drawn(AutomationElement c)
+    {
+        try { return c.FindAllDescendants(cf => cf.ByControlType(ControlType.Text)).Length > 2; }
+        catch (System.Runtime.InteropServices.COMException) { return false; }
+    }
+
     static bool IsCalendar(AutomationElement c) => Has(c, En.Gregorian) || Has(c, Fa.Gregorian);
     AutomationElement? Calendar => Cards().FirstOrDefault(c => c.Properties.Name.ValueOrDefault == Provider && IsCalendar(c));
     AutomationElement? Date => Cards().FirstOrDefault(c => c.Properties.Name.ValueOrDefault == Provider && !IsCalendar(c));
