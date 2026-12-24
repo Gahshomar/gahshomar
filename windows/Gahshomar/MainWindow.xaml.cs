@@ -25,6 +25,9 @@ public sealed partial class MainWindow : Window
         Root.SizeChanged += (_, _) => { if (tourIndex >= 0) ShowTourStep(); };
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
+        // Windows draws the minimise, maximise and close buttons: light on a dark title bar.
+        Root.ActualThemeChanged += (_, _) => TitleBarButtons();
+        Root.Loaded += (_, _) => TitleBarButtons();
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         if (AppWindow.Presenter is OverlappedPresenter p)
         {
@@ -61,6 +64,9 @@ public sealed partial class MainWindow : Window
         };
         Refresh();
     }
+
+    void TitleBarButtons() =>
+        AppWindow.TitleBar.PreferredTheme = Root.ActualTheme == ElementTheme.Dark ? TitleBarTheme.Dark : TitleBarTheme.Light;
 
     bool quitting;
     public new void Close() { quitting = true; base.Close(); }

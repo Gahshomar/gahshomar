@@ -240,25 +240,61 @@ public class ShellTests
         big.Save(file, System.Drawing.Imaging.ImageFormat.Png);
     }
 
-    /// <summary>Sets Windows' mode (light or dark taskbar) for one test and puts it back after.</summary>
+    /// <summary>The minimise, maximise and close buttons, which Windows draws, stand out on the title
+    /// bar: when the app follows Windows, light or dark, and when Windows changes while it is open.</summary>
+    [Theory, InlineData("fa"), InlineData("en")]
+    public void WindowButtons(string lang)
+    {
+        using (new WindowsMode(dark: true))
+        using (var app = new App(lang, theme: ""))
+            Buttons(app, dark: true, $"window-buttons-{lang}-dark");
+        using (new WindowsMode(dark: false))
+        using (var app = new App(lang, theme: ""))
+        {
+            Buttons(app, dark: false, $"window-buttons-{lang}-light");
+            using (new WindowsMode(dark: true)) Buttons(app, dark: true, $"window-buttons-{lang}-turned-dark");
+        }
+        // The app dark on a light Windows, as the other tests picture it.
+        using (new WindowsMode(dark: false))
+        using (var app = new App(lang, "dark"))
+            Buttons(app, dark: true, $"window-buttons-{lang}-only-app-dark");
+    }
+
+    static void Buttons(App app, bool dark, string name)
+    {
+        app.Window.SetForeground();
+        Mouse.MoveTo(new Point(App.Frame(app.Window).Left + 300, App.Frame(app.Window).Top + 300));
+        using var shot = new Bitmap(app.Shot(name));
+        // The three buttons, 46 x 32 each: on the left in Persian. The window's border is left out.
+        var area = new Rectangle(app.Lang == "fa" ? 4 : shot.Width - 138, 4, 134, 24);
+        var light = Enumerable.Range(area.Left, area.Width)
+            .SelectMany(x => Enumerable.Range(area.Top, area.Height), (x, y) => shot.GetPixel(x, y).GetBrightness()).ToArray();
+        var bar = light.Order().ElementAt(light.Length / 2);
+        Assert.True(dark ? bar < 0.3 : bar > 0.7, $"{name}: the title bar is not {(dark ? "dark" : "light")} ({bar:0.00})");
+        Assert.True((dark ? light.Max() - bar : bar - light.Min()) > 0.5, $"{name}: the window's buttons are hard to see");
+    }
+
+    /// <summary>Sets Windows' mode (light or dark, the taskbar and the apps) for one test and puts it back after.</summary>
     sealed class WindowsMode : IDisposable
     {
         const string Key = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
-        readonly object? before;
+        static readonly string[] Names = ["SystemUsesLightTheme", "AppsUseLightTheme"];
+        readonly object?[] before;
 
         public WindowsMode(bool dark)
         {
             using var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(Key);
-            before = k.GetValue("SystemUsesLightTheme");
-            k.SetValue("SystemUsesLightTheme", dark ? 0 : 1, Microsoft.Win32.RegistryValueKind.DWord);
+            before = [.. Names.Select(n => k.GetValue(n))];
+            foreach (var n in Names) k.SetValue(n, dark ? 0 : 1, Microsoft.Win32.RegistryValueKind.DWord);
             Broadcast();
         }
 
         public void Dispose()
         {
             using var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(Key);
-            if (before is null) k.DeleteValue("SystemUsesLightTheme", throwOnMissingValue: false);
-            else k.SetValue("SystemUsesLightTheme", before, Microsoft.Win32.RegistryValueKind.DWord);
+            foreach (var (n, value) in Names.Zip(before))
+                if (value is null) k.DeleteValue(n, throwOnMissingValue: false);
+                else k.SetValue(n, value, Microsoft.Win32.RegistryValueKind.DWord);
             Broadcast();
         }
 

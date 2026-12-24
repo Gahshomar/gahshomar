@@ -1,6 +1,6 @@
 // Draws the Widgets board cards (written by GahshomarKit.Tests' WriteCardsForPictures into
 // GAHSHOMAR_CARDS) with the Adaptive Cards JavaScript renderer, at the board's sizes, light and dark,
-// for the visual review. The Widgets board is missing on Windows Server, so CI cannot picture it.
+// for the website and the visual review. The real board is filmed by windows-widgets.yml.
 //   node windows/scripts/render-widgets.mjs <cards dir> <out dir> <adaptivecards.js> [fonts dir]
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -59,6 +59,8 @@ for (const f of fs.readdirSync(cards).filter((f) => f.endsWith('.json')).sort())
       el.style.background = cfg.containerStyles.default.backgroundColor;
       el.style.color = cfg.containerStyles.default.foregroundColors.default.default;
       el.appendChild(card.render());
+      // The board keeps the height of a line that holds only a space (a day without a dot).
+      for (const t of el.querySelectorAll('.ac-textBlock')) if (!t.textContent.trim()) (t.querySelector('p') ?? t).textContent = '\u00a0';
     }, { json: fs.readFileSync(path.join(cards, f), 'utf8'), cfg: host(dark), w, h });
     await page.locator('#w').screenshot({ path: path.join(out, `widget-${name}-${dark ? 'dark' : 'light'}.png`) });
   }
