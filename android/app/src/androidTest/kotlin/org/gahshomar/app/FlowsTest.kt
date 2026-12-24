@@ -1,5 +1,8 @@
 package org.gahshomar.app
 
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -116,12 +119,11 @@ class FlowsTest {
 
         // The pinned dates: their own tab on phones, under the month on big screens.
         step("Pinned dates: both calendars, days between", "تاریخ‌های سنجاق‌شده: هر دو تقویم و فاصلهٔ روزها")
-        if (exists(hasText(t.pinnedTab))) {
-            tap(node(hasText(t.pinnedTab)), 2500)
-            tap(node(hasText(t.calendarTab)))
-        } else {
-            beat(1500)
-        }
+        val tab = exists(hasText(t.pinnedTab))
+        if (tab) tap(node(hasText(t.pinnedTab)), 2500) else beat(1500)
+        step("Drag the first pinned date down, rest, then let go", "کشیدن نخستین تاریخ به پایین، مکث، سپس رها کردن")
+        dragFirstPinDown(store)
+        if (tab) tap(node(hasText(t.calendarTab)))
 
         // A new yearly event.
         step("New yearly event: type a title, Save", "رویداد سالانهٔ تازه: نوشتن عنوان، ذخیره")
@@ -131,6 +133,38 @@ class FlowsTest {
         tap(node(hasTestTag("save")), 1800)
 
         settings(store)
+    }
+
+    /** A slow finger, sent through the system's own input: it rests before the first move and
+     *  half way, passes every row and lets go over the last place. */
+    private fun dragFirstPinDown(store: Store) {
+        val before = store.pins
+        val last = node(hasTestTag("pin-" + before.last()))
+        runCatching { last.performScrollTo() }
+        rule.waitForIdle()
+        val handle = node(hasTestTag("handle-" + before.first())).fetchSemanticsNode()
+        val x = handle.positionOnScreen.x + handle.size.width / 2f
+        val y = handle.positionOnScreen.y + handle.size.height / 2f
+        val lastRow = last.fetchSemanticsNode()
+        val firstRow = node(hasTestTag("pin-" + before.first())).fetchSemanticsNode()
+        val far = lastRow.positionOnScreen.y + lastRow.size.height - firstRow.positionOnScreen.y - firstRow.size.height
+        val at = SystemClock.uptimeMillis()
+        fun touch(action: Int, dy: Float) {
+            val e = MotionEvent.obtain(at, SystemClock.uptimeMillis(), action, x, y + dy, 0)
+            e.source = InputDevice.SOURCE_TOUCHSCREEN
+            assertTrue("the touch was not delivered", InstrumentationRegistry.getInstrumentation().uiAutomation.injectInputEvent(e, true))
+            e.recycle()
+        }
+        val steps = 60
+        touch(MotionEvent.ACTION_DOWN, 0f)
+        Thread.sleep(900)
+        for (i in 1..steps) {
+            touch(MotionEvent.ACTION_MOVE, far * i / steps)
+            Thread.sleep(if (i == steps / 2) 1500 else 25)
+        }
+        touch(MotionEvent.ACTION_UP, far)
+        beat(1500)
+        assertEquals("the date did not land last", before.drop(1) + before.first(), store.pins)
     }
 
     private fun count(m: androidx.compose.ui.test.SemanticsMatcher) =
