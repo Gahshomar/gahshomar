@@ -128,6 +128,7 @@ open class Strings {
     open val widgetToday = "Today"
     open val widgetComingUp = "Coming up"
     open val widgetMonth = "Month"
+    open val convert = "Convert"
     open fun daysShort(n: String) = "${n}d"
     open val openApp = "Open Gahshomar"
 }
@@ -250,6 +251,7 @@ object Fa : Strings() {
     override val widgetToday = "امروز"
     override val widgetComingUp = "پیش رو"
     override val widgetMonth = "ماه"
+    override val convert = "تبدیل"
     override fun daysShort(n: String) = "$n روز"
     override val openApp = "باز کردن گاه‌شمار"
 }

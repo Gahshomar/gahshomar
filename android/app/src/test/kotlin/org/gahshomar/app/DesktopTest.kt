@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import org.gahshomar.app.ui.GahshomarApp
 import org.gahshomar.app.ui.GahshomarTheme
@@ -115,5 +116,43 @@ class ResizeTest {
         val own = android.content.pm.ActivityInfo.CONFIG_SCREEN_SIZE or android.content.pm.ActivityInfo.CONFIG_SMALLEST_SCREEN_SIZE or
             android.content.pm.ActivityInfo.CONFIG_SCREEN_LAYOUT or android.content.pm.ActivityInfo.CONFIG_ORIENTATION or android.content.pm.ActivityInfo.CONFIG_DENSITY
         assertTrue("the window's changes restart the app", info.configChanges and own == own)
+    }
+}
+
+/** The Persian app on an English device: every window it opens starts right to left. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "en-" + PHONE)
+class DialogWindowTest {
+    init {
+        val s = Store.get(ApplicationProvider.getApplicationContext())
+        s.tourSeen = true; s.prefs = s.prefs.copy(lang = Lang.FA)
+    }
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+
+    @Test fun formOpensRightToLeftWithReadableStatusBar() {
+        assertEquals(android.view.View.LAYOUT_DIRECTION_RTL, rule.activity.resources.configuration.layoutDirection)
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithTag("tour-New").performSemanticsAction(SemanticsActions.OnClick)
+        // The very first frame: the close button is at the right, Save at the left.
+        val closeButton = rule.onAllNodes(hasContentDescription("انصراف"))
+        for (i in 0 until 10) { rule.mainClock.advanceTimeByFrame(); if (closeButton.fetchSemanticsNodes().isNotEmpty()) break }
+        val close = closeButton[0].fetchSemanticsNode().positionInRoot.x
+        val save = rule.onNodeWithTag("save").fetchSemanticsNode().positionInRoot.x
+        assertTrue("mirrored: close at $close, save at $save", close > save)
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!
+        assertTrue(androidx.core.view.WindowCompat.getInsetsController(dialog, dialog.decorView).isAppearanceLightStatusBars)
+    }
+
+    @Test fun aNewLanguageTurnsTheWindow() {
+        rule.runOnIdle { ViewModelProvider(rule.activity)[StateHolder::class.java].state.run { settings = true; updatePrefs(prefs.copy(lang = Lang.EN)) } }
+        rule.waitForIdle()
+        rule.activityRule.scenario.onActivity {
+            assertEquals(android.view.View.LAYOUT_DIRECTION_LTR, it.resources.configuration.layoutDirection)
+            assertTrue("Settings stays open", ViewModelProvider(it)[StateHolder::class.java].state.settings)
+        }
     }
 }

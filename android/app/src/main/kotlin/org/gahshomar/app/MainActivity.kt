@@ -1,8 +1,11 @@
 package org.gahshomar.app
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.app.Application
+import android.content.Context
 import android.os.Bundle
+import android.view.View
 import androidx.activity.viewModels
 import androidx.lifecycle.AndroidViewModel
 import org.gahshomar.core.weekdayOf
@@ -23,6 +26,7 @@ import org.gahshomar.app.ui.TOUR_STEPS
 import org.gahshomar.app.ui.Tab
 import org.gahshomar.core.Lang
 import org.gahshomar.shared.Store
+import java.util.Locale
 
 /** Keeps the screen state (tab, selected day, open editor) across rotation. */
 class StateHolder(app: Application) : AndroidViewModel(app) {
@@ -32,6 +36,14 @@ class StateHolder(app: Application) : AndroidViewModel(app) {
 class MainActivity : ComponentActivity() {
     private val holder: StateHolder by viewModels()
     private val state get() = holder.state
+
+    /** The app's language, not the device's, gives the window its direction: dialogs and menus have
+     *  windows of their own, which would otherwise draw their first frame the other way round. */
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        val rtl = Store.get(base).prefs.lang == Lang.FA
+        applyOverrideConfiguration(Configuration().apply { setLayoutDirection(Locale.forLanguageTag(if (rtl) "fa" else "en")) })
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -47,7 +59,12 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             val s = remember { state }
-            GahshomarTheme(rtl = s.prefs.lang == Lang.FA) {
+            val rtl = s.prefs.lang == Lang.FA
+            // A new language starts the window again in its direction, as Android's own language setting does.
+            LaunchedEffect(rtl) {
+                if (rtl != (resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL)) recreate()
+            }
+            GahshomarTheme(rtl = rtl) {
                 GahshomarApp(s)
             }
             // A first run opens the guided tour once, after the first frame (so its targets exist).

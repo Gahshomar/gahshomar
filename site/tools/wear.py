@@ -33,5 +33,5 @@ def wearframe(shot,out_w=420):
     f=fore.copy(); f.putalpha(f.getchannel('A').point(lambda v:int(v*0.35))); can.alpha_composite(f,(30,pad))
     return fin(can,out_w)
 for L in ['fa','en']:
-    for k in ['wear','wear-month']:
+    for k in ['wear','wear-dates']:
         save(wearframe(Image.open(SH+f'{k}-{L}.webp').convert('RGB')),f'{k}-{L}')

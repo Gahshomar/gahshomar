@@ -74,6 +74,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -261,7 +268,7 @@ private fun Phone(s: AppState, snack: SnackbarHostState, short: Boolean = false,
             }
         } else if (s.tab == Tab.Calendar) {
             // The list ends above the button's band, so the button never covers a row, the example note or its link.
-            LazyColumn(Modifier.fillMaxSize().padding(pad).padding(bottom = 80.dp).testTag("calendar"), state = listState, contentPadding = PaddingValues(bottom = 8.dp)) {
+            LazyColumn(Modifier.fillMaxSize().padding(pad).padding(bottom = 80.dp).fadeEnd(listState).testTag("calendar"), state = listState, contentPadding = PaddingValues(bottom = 8.dp)) {
                 item { QuickNav(s, Modifier.padding(start = 12.dp, end = 4.dp)) }
                 // A small phone gets lower rows, so what is coming up still shows without scrolling.
                 item { MonthGridView(s, cellHeight = dayHeight, modifier = Modifier.padding(horizontal = 8.dp)) }
@@ -290,6 +297,16 @@ private fun Phone(s: AppState, snack: SnackbarHostState, short: Boolean = false,
             }
         }
     }
+}
+
+/** While there is more below, the list fades out at its end instead of cutting a line of text. */
+private fun Modifier.fadeEnd(list: LazyListState) = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+    drawContent()
+    val h = 24.dp.toPx()
+    if (list.canScrollForward) drawRect(
+        Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = size.height - h, endY = size.height),
+        topLeft = Offset(0f, size.height - h), blendMode = BlendMode.DstIn,
+    )
 }
 
 /** The tour steps about the selected day's line and the list under it. */

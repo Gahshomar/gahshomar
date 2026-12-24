@@ -69,6 +69,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
@@ -101,6 +106,12 @@ private fun AppDialog(
     action: (@Composable () -> Unit)? = null, bottom: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
 ) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = !fullScreen)) {
+        // A dialog has its own window, whose clock and icons would stay white on the light page.
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+        if (fullScreen && window != null) SideEffect {
+            WindowCompat.getInsetsController(window, window.decorView).run { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light }
+        }
         val shape = if (fullScreen) RoundedCornerShape(0.dp) else RoundedCornerShape(28.dp)
         Surface(
             if (fullScreen) Modifier.fillMaxSize() else Modifier.width(560.dp).heightIn(max = 720.dp).padding(vertical = 24.dp),
