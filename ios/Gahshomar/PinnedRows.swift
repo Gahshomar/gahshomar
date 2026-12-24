@@ -97,11 +97,17 @@ final class PinnedRowsSource<Row: View, Header: View>: NSObject, UITableViewData
         }
         // The days from the row before, names and columns, without a reload, which would end a drag. By
         // date, as a row being dragged past others is not at its place in `rows`.
-        for case let cell as PinnedCell in table.visibleCells {
-            if let r = rows.first(where: { $0.date == cell.date }) { cell.contentConfiguration = view.content(r) }
-        }
+        table.visibleCells.forEach(fill)
         table.headerView(forSection: 0)?.contentConfiguration = view.text(view.header().environment(view.model))
     }
+
+    private func fill(_ cell: UITableViewCell) {
+        guard let cell = cell as? PinnedCell, let r = rows.first(where: { $0.date == cell.date }) else { return }
+        cell.contentConfiguration = view.content(r)
+    }
+
+    /// A row that was made ready beside the screen may be from before the last change.
+    func tableView(_ table: UITableView, willDisplay cell: UITableViewCell, forRowAt path: IndexPath) { fill(cell) }
 
     func numberOfSections(in table: UITableView) -> Int { view.clearAll == nil ? 1 : 2 }
 
