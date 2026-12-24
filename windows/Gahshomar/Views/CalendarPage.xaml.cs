@@ -288,6 +288,9 @@ public sealed partial class CalendarPage : UserControl
             AutomationProperties.SetName(NextButton, t.NextMonth);
             ToolTipService.SetToolTip(PrevButton, t.PreviousMonth);
             ToolTipService.SetToolTip(NextButton, t.NextMonth);
+            // The toolkit's own name is the raw id of a text it cannot find.
+            AutomationProperties.SetName(Split0, t.Divider);
+            AutomationProperties.SetName(Split1, t.Divider);
             TodayText.Text = t.Today;
             Month.Show(M.Grid, M.Selected, f);
 

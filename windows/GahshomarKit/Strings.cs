@@ -80,7 +80,7 @@ public sealed class Strings
     public required string TourNext, TourDone, TourSkip;
     public required Func<string, string, string> TourCount;
     public required Dictionary<TourStep, TourText> Tour;
-    public required string PreviousMonth, NextMonth, MonthPicker, YearPicker;
+    public required string PreviousMonth, NextMonth, MonthPicker, YearPicker, Divider;
     public required string OpenApp, Quit, PinnedJump, Tasks, Every;
 
     public static readonly Strings En = new()
@@ -149,7 +149,7 @@ public sealed class Strings
             [TourStep.Pins] = new("Pinned dates", "Your pinned dates side by side in both calendars, with the days from each one to the one before it."),
             [TourStep.Settings] = new("Settings", "Language, first day of the week, Afghan month names, cultural occasions, backups, and this tour again."),
         },
-        PreviousMonth = "Previous month", NextMonth = "Next month", MonthPicker = "Month", YearPicker = "Year",
+        PreviousMonth = "Previous month", NextMonth = "Next month", MonthPicker = "Month", YearPicker = "Year", Divider = "Column width",
         OpenApp = "Open Gahshomar", Quit = "Quit", PinnedJump = "Pinned dates", Tasks = "Tasks", Every = "every year on",
     };
 
@@ -219,7 +219,7 @@ public sealed class Strings
             [TourStep.Pins] = new("تاریخ‌های سنجاق‌شده", "تاریخ‌های سنجاق‌شده کنار هم در هر دو تقویم، با شمار روزها از هر کدام تا تاریخ پیش از آن."),
             [TourStep.Settings] = new("تنظیمات", "زبان، آغاز هفته، نام ماه‌های افغانستان، مناسبت‌ها، پشتیبان‌گیری و دیدن دوبارهٔ همین راهنما."),
         },
-        PreviousMonth = "ماه قبل", NextMonth = "ماه بعد", MonthPicker = "ماه", YearPicker = "سال",
+        PreviousMonth = "ماه قبل", NextMonth = "ماه بعد", MonthPicker = "ماه", YearPicker = "سال", Divider = "پهنای ستون",
         OpenApp = "باز کردن گاه‌شمار", Quit = "خروج", PinnedJump = "تاریخ‌های سنجاق‌شده", Tasks = "کارها", Every = "هر سال در",
     };
 }

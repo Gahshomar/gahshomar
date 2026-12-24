@@ -101,6 +101,7 @@ public class LayoutSweep
         {
             var split = app.TryFind(id);
             if (split is null || split.IsOffscreen) continue;
+            if (split.N() is not ("Column width" or "پهنای ستون")) problems.Add($"a screen reader reads the divider {id} as \"{split.N()}\"");
             var sr = split.BoundingRectangle;
             foreach (var (e, r, label) in leaves)
             {
