@@ -13,7 +13,8 @@ only warns; once it has finished, pictures that are still old fail. A run whose 
 dropped for lack of a machine counts as still waiting for a day, so that it can be restarted. site.yml, which has just taken
 the pictures, passes --taken-at <seconds since 1970> instead of the 30 minutes: only a run that
 finished after that moment is still waited for. Without access to GitHub, old pictures fail. A
-design picture is out of date when its canvas board changed.
+design picture is out of date when its canvas board changed. A group marked `review`
+(cut-outs, store pictures) is made by hand and only warns.
 """
 import datetime, json, os, re, subprocess, sys, time
 
@@ -78,6 +79,12 @@ def main():
     listed |= {s.rsplit('-', 2)[0] for g in src.values() for s in g['shots'] if s.endswith(('-light', '-dark'))}
     for u in sorted(used - listed):
         problems.append(f'{u}: shown on the website but not in sources.json')
+    # cut-outs are shown in both languages, in light (l) and dark (d)
+    cut = set(re.findall(r'data-w="([a-z-]+)"', page)) | set(re.findall(r"\['([a-z0-9-]+)', 'cut", page))
+    for u in sorted(cut - {'watch'}):  # the watch is a framed picture
+        for s in (f'w/{u}-{lang}-{m}' for lang in ('fa', 'en') for m in 'ld'):
+            if not any(s in g['shots'] for g in src.values()):
+                problems.append(f'{s}: shown on the website but not in sources.json')
     for g in src.values():
         if 'workflow' in g and not g.get('commit'):
             continue  # an app whose CI has not delivered its first pictures yet
@@ -94,6 +101,10 @@ def main():
         if 'paths' not in g or not g.get('commit'):
             continue
         newer = git('log', '--format=%h %s', f"{g['commit']}..HEAD", '--', *g['paths'])
+        if newer and g.get('review'):
+            warnings.append(f"{name}: the app changed after these pictures were made; make them again and look at them ({g['from']}):\n    "
+                            + '\n    '.join(newer.splitlines()[:8]))
+            continue
         if newer:
             runs = master_runs(g['workflow'])
             wait = waiting(runs, newer.split()[0], grace) if runs is not None else None

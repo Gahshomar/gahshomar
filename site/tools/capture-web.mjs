@@ -2,7 +2,7 @@
 //   node site/tools/capture-web.mjs [base URL, default http://localhost:4173/]
 // Writes PNGs to $CAPTURE (default /tmp/shots); site/tools/run.py web wtab wphone export frames them.
 // Same content every time: the clock is fixed, four sample events (the public subset of the test samples),
-// and the device sizes the frames expect: laptop 1440x810, tablet 1280x800,
+// and the device sizes the frames expect: laptop 1440x852, tablet 1280x800,
 // phone 412x924 less the 37 px its status bar takes (run.py adds that above the picture).
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -12,7 +12,7 @@ const { chromium, devices } = require('@playwright/test');
 const BASE = process.argv[2] || 'http://localhost:4173/';
 const OUT = (process.env.CAPTURE || '/tmp/shots') + '/';
 mkdirSync(OUT, { recursive: true });
-const NOW = new Date('2026-12-19T10:00:00');
+const NOW = new Date('2026-12-18T10:00:00');
 const SAMPLES = [
   { id: 's1', title: 'تولد سارا', titleEn: "Sara's birthday", cal: 'persian', m: 9, d: 28, y: 1371, alarm: 1, note: '' },
   { id: 's2', title: 'سالگرد ازدواج', titleEn: 'Wedding anniversary', cal: 'persian', m: 5, d: 12, y: 1395, alarm: 7, note: '' },
@@ -35,7 +35,7 @@ async function open(b, lang, scheme, opts) {
   return p;
 }
 
-// Wide windows: today and next Nowruz start pinned; pin Yalda too (two days later) and show it.
+// Wide windows: today and next Nowruz start pinned; pin Yalda too (three days later) and show it.
 async function pinTwo(p) {
   await p.locator('#grid [data-d="2026-12-21"]').click();
   await p.click('#pinBtn');
@@ -46,7 +46,7 @@ async function pinTwo(p) {
 const b = await chromium.launch();
 for (const lang of ['fa', 'en']) {
   for (const scheme of ['light', 'dark']) {
-    const p = await open(b, lang, scheme, { viewport: { width: 1440, height: 810 }, deviceScaleFactor: 1.4 });
+    const p = await open(b, lang, scheme, { viewport: { width: 1440, height: 852 }, deviceScaleFactor: 2 });
     await pinTwo(p);
     await p.screenshot({ path: `${OUT}web-${lang}-${scheme}.png` });
     await p.close();

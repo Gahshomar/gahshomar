@@ -46,6 +46,20 @@ rules:
     applies: [ios, mac, watch, android, wear, windows, gnome, kde, garmin]
     review: Does any app screen use a custom accent colour, custom font (other than a Persian fallback where the OS has none) or custom-drawn controls where a stock one exists?
 
+  - id: native-store-and-website-look
+    since: 2026-12-24
+    rule: >-
+      Store pages and the website share one design language, "Native": the app's own real
+      widgets and screens are the artwork, on a neutral light (#F3F3F5) or dark (#0D0D0F) ground.
+      Our own buttons and labels are ink only; colour comes from the real screens and the icon.
+      Texts are set in Estedad, in Persian and English. Everything works in light and dark.
+      Devices are real device pictures with clean, transparent edges, never drawn. No CSS
+      drop-shadow filter on pictures: it can show as a square around the device.
+    exceptions: >-
+      The apps themselves have no such look (rule no-own-branding).
+    applies: [site]
+    review: Do the website and store pictures use only the neutral ground, ink controls and Estedad, with real screens in cleanly cut real devices, in light and dark?
+
   - id: web-platform-look
     since: 2026-12-19
     rule: >-

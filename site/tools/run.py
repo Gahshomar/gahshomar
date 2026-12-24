@@ -9,11 +9,6 @@ def S(k):
         im=Image.open(CAP+k+'.png').convert('RGB'); im.save(SH+k+'.webp','WEBP',quality=86,method=5); return im
     return Image.open(SH+k+'.webp').convert('RGB')
 P=S
-# Pictures that other listings read straight from the repository as PNG (Flathub metainfo): kept as
-# PNG next to the webp, unframed.
-for k in ['linux-desktop-en','linux-phone-fa']:
-    if os.path.exists(CAP+k+'.png'):
-        Image.open(CAP+k+'.png').save(SH+k+'.png',optimize=False); S(k)
 def SB(im,h=96):
     # room for the phone's status bar and camera above the app. The app is captured that much shorter
     # than the phone's screen, so nothing is cut off at the bottom (its tab bar).
@@ -40,7 +35,7 @@ for L in ['fa','en']:
     if want('tablet'): save(android('pixel_tablet',S(f'tablet-{L}'),1300),f'tablet-{L}')
     for k in ['wear','wear-month']:
         if want(k): save(android('wearos_large_round',S(f'{k}-{L}'),420),f'{k}-{L}')
-    for k in ['iphone','widgets','ios-month','ios-export','ios-yalda','ios-year','pinned']:
+    for k in ['iphone','ios-month','ios-export','ios-yalda','ios-year','pinned']:
         import os
         if want(k) and os.path.exists(SH+f'{k}-{L}.webp') and k!='pinned': save(apple(IPH,S(f'{k}-{L}'),560),f'{k}-{L}')
     if want('ipad') and L=='en': save(apple(IPAD,S('ipad-en'),1300),'ipad-en')
