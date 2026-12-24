@@ -235,9 +235,9 @@ fn main() {
 fn run(cmd: Cmd, ctx: &Ctx, lang: Option<Lang>, book: &gahshomar_core::EventBook, today: Day, store: &Store) -> i32 {
     let tty = std::io::stdout().is_terminal() && console_colours();
     // The Windows console and Windows Terminal have no bidi: lines with Persian in them (the
-    // Persian output, or Persian event titles in English output) are shaped and reordered
-    // here. Persian output goes without styles (their escape codes would be reordered with the
-    // text); English lines read left to right, so theirs stay in place.
+    // Persian output, or Persian event titles in English output) are reordered here. Persian
+    // output goes without styles (their escape codes would be reordered with the text); English
+    // lines read left to right, so theirs stay in place.
     // GAHSHOMAR_BIDI_TERMINAL=1 leaves it to a terminal that does bidi itself.
     let visual = cfg!(windows) && tty && std::env::var("GAHSHOMAR_BIDI_TERMINAL").as_deref() != Ok("1");
     VISUAL.store(visual, std::sync::atomic::Ordering::Relaxed);
@@ -271,11 +271,11 @@ fn run(cmd: Cmd, ctx: &Ctx, lang: Option<Lang>, book: &gahshomar_core::EventBook
         }
         Cmd::Upcoming { days } => {
             let items: Vec<_> = coming_lines(ctx, book, today, days).into_iter().map(|(i, _)| i).collect();
-            let width = |f: fn(&gahshomar_linux::view::ItemView) -> &str| {
-                items.iter().map(|i| f(i).chars().count()).max().unwrap_or(0)
-            };
+            let cells = if visual { visual::cells_shown } else { visual::cells };
+            let width =
+                |f: fn(&gahshomar_linux::view::ItemView) -> &str| items.iter().map(|i| cells(f(i))).max().unwrap_or(0);
             let (w_in, w_date, w_title) = (width(|i| &i.in_text), width(|i| &i.date), width(|i| &i.title));
-            let pad = |s: &str, w: usize| " ".repeat(w.saturating_sub(s.chars().count()));
+            let pad = |s: &str, w: usize| " ".repeat(w.saturating_sub(cells(s)));
             for i in &items {
                 if ctx.lang == Lang::Fa {
                     // Terminals lay each line out left to right (as for the month): the columns

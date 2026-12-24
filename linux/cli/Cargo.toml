@@ -20,7 +20,6 @@ gahshomar-mcp = { path = "../../mcp" }
 clap = { version = "4", features = ["derive"] }
 serde = "1"
 serde_json = "1"
-ar-reshaper = "1.5"
 unicode-bidi = "0.3"
 
 # The D-Bus service and the tray icon exist on Linux only.
