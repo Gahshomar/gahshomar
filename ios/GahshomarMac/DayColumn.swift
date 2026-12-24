@@ -21,7 +21,7 @@ struct DayColumn: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("selectedDay")
                     }
-                    .tourTip(.day, tour, t)
+                    .tourTarget(.day, tour)
                     Button {
                         withAnimation { model.setCalendar(cal.other) }
                     } label: {
@@ -32,26 +32,26 @@ struct DayColumn: View {
                     .buttonStyle(.plain)
                     .help(f.calName(cal.other))
                     .accessibilityIdentifier("otherDate")
-                    .tourTip(.other, tour, t)
+                    .tourTarget(.other, tour)
                     Button {
                         withAnimation { model.togglePin() }
                     } label: {
                         Label(model.isPinned ? t.unpin : t.pin, systemImage: model.isPinned ? "pin.slash" : "pin")
                     }
                     .accessibilityIdentifier("pinButton")
-                    .tourTip(.pin, tour, t)
+                    .tourTarget(.pin, tour)
 
                     Text(t.comingUp).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                         .padding(.top, 8)
                     let rows = model.dayRows
                     if rows.isEmpty {
                         Text(t.noUpcoming).foregroundStyle(.secondary)
-                            .tourTip(.events, tour, t)
+                            .tourTarget(.events, tour)
                     }
                     VStack(alignment: .leading, spacing: 10) {
                         ForEach(Array(rows.enumerated()), id: \.element.id) { i, r in
                             DayRowView(row: r)
-                                .modifier(TipIf(on: i == 0, step: .events, tour: tour, t: t))
+                                .modifier(TourTargetIf(on: i == 0, step: .events, tour: tour))
                         }
                     }
                     .accessibilityElement(children: .contain)
@@ -79,14 +79,14 @@ struct DayColumn: View {
                     Label(t.newEvent, systemImage: "plus")
                 }
                 .accessibilityIdentifier("newEventSide")
-                .tourTip(.new, tour, t)
+                .tourTarget(.new, tour)
                 Button {
                     ui.sheet = .export
                 } label: {
                     Label(t.addToCalendar + "…", systemImage: "calendar.badge.plus")
                 }
                 .accessibilityIdentifier("export")
-                .tourTip(.export, tour, t)
+                .tourTarget(.export, tour)
             }
             .padding(16)
         }
@@ -134,13 +134,12 @@ struct DayRowView: View {
     }
 }
 
-struct TipIf: ViewModifier {
+struct TourTargetIf: ViewModifier {
     let on: Bool
     let step: TourStep
     let tour: Tour
-    let t: Strings
 
     func body(content: Content) -> some View {
-        if on { content.tourTip(step, tour, t) } else { content }
+        if on { content.tourTarget(step, tour) } else { content }
     }
 }

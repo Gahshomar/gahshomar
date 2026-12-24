@@ -69,7 +69,7 @@ struct MainView: View {
         .toolbar {
             ToolbarItemGroup(placement: .navigation) {
                 CalendarSwitch()
-                    .tourTip(.calendar, tour, t)
+                    .tourTarget(.calendar, tour)
                 MonthYearControls()
                 NavButtons()
             }

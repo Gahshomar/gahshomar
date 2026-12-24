@@ -1,52 +1,142 @@
+import AppKit
 import GahshomarKit
 import SwiftUI
-import TipKit
 
-/// The first-run tour: TipKit tips, one per step, each on exactly the control its text names (the
-/// same steps as the other apps). On the Mac, Settings is in the app menu (⌘,) rather than a
-/// button, so the tour ends at the pinned dates. It opens once on the first launch and again from
+/// The first-run tour: one popover at a time, each on exactly the control its text names (the same
+/// steps as the other apps). On the Mac, Settings is in the app menu (⌘,) rather than a button, so
+/// the tour ends at the pinned dates. It opens once on the first launch and again from
 /// Help > Show the tour again.
+///
+/// The tour opens and closes AppKit's popovers itself. With TipKit's popovers, whether the next one
+/// opened was up to SwiftUI, and on the iPhone it sometimes never did, so the tour stopped there.
 @MainActor
 @Observable
 final class Tour {
     nonisolated static let steps: [TourStep] = TourStep.allCases.filter { $0 != .settings }
 
     private(set) var step: TourStep?
-    /// A new run gets new tip ids, so tips TipKit already closed can show again.
-    private(set) var run = 0
+    @ObservationIgnored private var popover: TourPopover?
+    /// The view behind each step's control, to point the popover at.
+    @ObservationIgnored private var anchors: [TourStep: Weak] = [:]
 
-    func start() {
-        run += 1
-        step = Self.steps.first
-    }
+    private struct Weak { weak var view: NSView? }
+
+    func start() { show(Self.steps.first) }
 
     func next() {
         guard let s = step, let i = Self.steps.firstIndex(of: s) else { return }
-        step = i + 1 < Self.steps.count ? Self.steps[i + 1] : nil
+        show(i + 1 < Self.steps.count ? Self.steps[i + 1] : nil)
     }
 
-    func end() { step = nil }
+    func end() { show(nil) }
 
-    func tip(_ s: TourStep, _ t: Strings) -> TourTip? {
-        step == s ? TourTip(step: s, run: run, t: t, tour: self) : nil
+    fileprivate func setAnchor(_ view: NSView, for s: TourStep) { anchors[s] = Weak(view: view) }
+
+    private func show(_ s: TourStep?) {
+        step = s
+        popover?.dismiss()
+        popover = nil
+        guard let s, let model = AppDelegate.model else { return }
+        let new = TourPopover(TourCard(step: s, tour: self, model: model)) { [weak self] in self?.end() }
+        popover = new
+        Task {
+            // The main window can still be opening (from Settings, or after it was closed).
+            for _ in 0..<40 {
+                guard popover === new else { return } // skipped or restarted meanwhile
+                if let v = anchors[s]?.view, v.window?.isVisible == true, !v.bounds.isEmpty {
+                    v.scrollToVisible(v.bounds)
+                    new.show(at: v.bounds, of: v)
+                    return
+                }
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            guard popover === new else { return }
+            // Its control is not in the window (a toolbar too narrow for it): the middle of the window.
+            let window = anchors.values.lazy.compactMap { $0.view?.window }.first { $0.isVisible }
+            if let v = window?.contentView {
+                new.show(at: NSRect(x: v.bounds.midX, y: v.bounds.midY, width: 1, height: 1), of: v)
+            } else {
+                end()
+            }
+        }
     }
 }
 
-struct TourTip: Tip {
-    let step: TourStep
-    let run: Int
-    let t: Strings
-    let tour: Tour
+/// One step's popover. It stays open while the person tries the control it points at.
+@MainActor
+private final class TourPopover: NSObject, NSPopoverDelegate {
+    private let popover = NSPopover()
+    private var closed: (() -> Void)?
 
-    var id: String { "tour.\(run).\(step.rawValue)" }
-    var title: Text { Text(MacWords.tour(step, t).title) }
-    var message: Text? { Text(MacWords.tour(step, t).body) }
-    var actions: [Action] {
-        let last = step == Tour.steps.last
-        let tour = tour
-        let next = Action(id: "next", title: last ? t.tourDone : t.tourNext) { Task { @MainActor in tour.next() } }
-        let skip = Action(id: "skip", title: t.tourSkip) { Task { @MainActor in tour.end() } }
-        return last ? [next] : [next, skip] // macOS 26 fills the first button
+    /// `closed` runs when the popover goes away by itself, with its window.
+    init(_ card: TourCard, closed: @escaping () -> Void) {
+        self.closed = closed
+        super.init()
+        let content = NSHostingController(rootView: card)
+        content.sizingOptions = .preferredContentSize
+        popover.contentViewController = content
+        popover.contentSize = content.sizeThatFits(in: NSSize(width: 300, height: 1000))
+        popover.behavior = .applicationDefined
+        popover.delegate = self
+    }
+
+    func show(at rect: NSRect, of view: NSView) {
+        popover.appearance = view.effectiveAppearance
+        popover.show(relativeTo: rect, of: view, preferredEdge: view.isFlipped ? .maxY : .minY)
+        // Return and Escape press its buttons.
+        popover.contentViewController?.view.window?.makeKey()
+    }
+
+    func dismiss() {
+        closed = nil
+        popover.animates = false // gone before the next one opens
+        popover.close()
+    }
+
+    func popoverDidClose(_ notification: Notification) { closed?() }
+}
+
+private struct TourCard: View {
+    let step: TourStep
+    let tour: Tour
+    let model: AppModel
+
+    var body: some View {
+        let t = model.t, text = MacWords.tour(step, t)
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(text.title).font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("tour-\(step.rawValue)")
+                Text(text.body).foregroundStyle(.secondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Spacer()
+                if step == Tour.steps.last {
+                    Button(t.tourDone) { tour.next() }
+                        .keyboardShortcut(.defaultAction)
+                        .accessibilityIdentifier("tourDone")
+                        .background {
+                            // Escape closes the last step too, which has no Skip.
+                            Button("") { tour.end() }
+                                .keyboardShortcut(.cancelAction)
+                                .opacity(0)
+                                .accessibilityHidden(true)
+                        }
+                } else {
+                    Button(t.tourSkip) { tour.end() }
+                        .keyboardShortcut(.cancelAction)
+                        .accessibilityIdentifier("tourSkip")
+                    Button(t.tourNext) { tour.next() }
+                        .keyboardShortcut(.defaultAction)
+                        .accessibilityIdentifier("tourNext")
+                }
+            }
+        }
+        .padding(16)
+        .frame(width: 300)
+        .environment(\.layoutDirection, model.prefs.lang.isRTL ? .rightToLeft : .leftToRight)
     }
 }
 
@@ -86,30 +176,33 @@ enum MacWords {
 }
 
 extension View {
-    /// Shows the tour's tip for `step` on this view while that step is current. Closing the tip
-    /// with its × ends the tour.
-    func tourTip(_ step: TourStep, _ tour: Tour, _ t: Strings, arrow: Edge = .top) -> some View {
-        let tip = tour.tip(step, t)
-        return Group {
-            if #available(macOS 15.4, *) {
-                popoverTip(tip, arrowEdge: arrow)
-            } else {
-                // Before macOS 15.4: the same tip in a plain popover. Closing it ends the tour.
-                let shown = Binding(get: { tip != nil }, set: { if !$0, tour.step == step { tour.end() } })
-                popover(isPresented: shown, arrowEdge: arrow) {
-                    if let tip { TipView(tip).frame(width: 320) }
-                }
-            }
+    /// Marks this view as the control that the tour's `step` names.
+    func tourTarget(_ step: TourStep, _ tour: Tour) -> some View {
+        background(TourAnchor(step: step, tour: tour))
+    }
+}
+
+/// An empty view the size of the control, which AppKit can point a popover at.
+private struct TourAnchor: NSViewRepresentable {
+    let step: TourStep
+    let tour: Tour
+
+    func makeNSView(context: Context) -> Anchor {
+        let v = Anchor()
+        v.appeared = { [weak v] in if let v { tour.setAnchor(v, for: step) } }
+        return v
+    }
+
+    func updateNSView(_ v: Anchor, context: Context) {}
+
+    final class Anchor: NSView {
+        var appeared: (() -> Void)?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if window != nil { appeared?() }
         }
-        .task(id: tip?.id) {
-            guard let tip else { return }
-            var seen = false
-            for await show in tip.shouldDisplayUpdates {
-                if show { seen = true } else if seen {
-                    if tour.step == step { tour.end() }
-                    return
-                }
-            }
-        }
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
     }
 }

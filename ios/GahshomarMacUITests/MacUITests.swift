@@ -142,18 +142,36 @@ final class MacUITests: XCTestCase {
             // Every step of the tour.
             launch(lang, dark: dark, demo: false, tour: true)
             let s = lang.strings
-            XCTAssertTrue(app.buttons[s.tourNext].waitForExistence(timeout: 8), "no tour")
-            var step = 1
-            while step < 12 {
+            // All but Settings, which is in the app's menu on the Mac.
+            let steps = TourStep.allCases.filter { $0 != .settings }
+            for (i, step) in steps.enumerated() {
+                let title = el("tour-\(step.rawValue)")
+                XCTAssertTrue(title.waitForExistence(timeout: 8), "tour step \(i + 1) did not open")
+                XCTAssertEqual(text("tour-\(step.rawValue)"), s.tour(step).title)
                 settle()
-                snap("tour-\(tag)-\(step)")
-                if app.buttons[s.tourDone].exists { app.buttons[s.tourDone].firstMatch.click(); break }
-                let next = app.buttons[s.tourNext].firstMatch
-                XCTAssertTrue(next.waitForExistence(timeout: 5), "tour step \(step + 1) did not show")
-                next.click()
-                step += 1
+                snap("tour-\(tag)-\(i + 1)", screen: true) // a popover can reach past the window
+                click(step == steps.last ? "tourDone" : "tourNext")
+                XCTAssertTrue(title.waitForNonExistence(timeout: 5), "tour step \(i + 1) stayed open")
             }
-            XCTAssertGreaterThan(step, 3, "the tour has its steps")
+            // Again from Settings, with the keyboard: Return goes on, and Escape ends the last step.
+            func again() {
+                app.typeKey(",", modifierFlags: .command)
+                click("tourAgain")
+            }
+            again()
+            for (i, step) in steps.enumerated() {
+                let title = el("tour-\(step.rawValue)")
+                XCTAssertTrue(title.waitForExistence(timeout: 8), "Return did not open tour step \(i + 1)")
+                if step == steps.last { pressEscape() } else { app.typeKey(.return, modifierFlags: []) }
+                XCTAssertTrue(title.waitForNonExistence(timeout: 5), "tour step \(i + 1) stayed open")
+            }
+            // Escape on the first step skips the rest.
+            again()
+            let first = el("tour-\(steps[0].rawValue)")
+            XCTAssertTrue(first.waitForExistence(timeout: 8), "the tour did not open again")
+            pressEscape()
+            XCTAssertTrue(first.waitForNonExistence(timeout: 5), "Escape did not end the tour")
+            XCTAssertFalse(el("tour-\(steps[1].rawValue)").waitForExistence(timeout: 2), "Escape went on to the next step")
         }
     }
 
