@@ -369,6 +369,11 @@ final class MacUITests: XCTestCase {
         settle()
         XCTAssertGreaterThan(el("pin-2026-12-18").frame.midY, el("pin-2027-03-21").frame.midY, "the pinned date did not move")
         snap("pins-reordered")
+        app.terminate()
+        launch(.fa, dark: true)
+        el("pin-2027-03-21").coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).click()
+        settle()
+        snap("pins-selected-fa-dark")
     }
 
     // MARK: closing and reopening

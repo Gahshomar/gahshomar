@@ -47,9 +47,8 @@ struct PinnedTable: View {
                         }
                         .listStyle(.plain)
                         // A double click also goes back to the month of the row that is already
-                        // selected.
-                        .contextMenu(forSelectionType: String.self) { dates in
-                            Button(t.unpin) { unpin(dates) }
+                        // selected (there is no right-click menu).
+                        .contextMenu(forSelectionType: String.self) { _ in
                         } primaryAction: { dates in
                             if let date = dates.first { show(date) }
                         }
@@ -75,10 +74,6 @@ struct PinnedTable: View {
 
     private func show(_ date: String) {
         withAnimation(.snappy(duration: 0.15)) { model.select(date) }
-    }
-
-    private func unpin(_ dates: Set<String>) {
-        withAnimation { model.removePins(at: IndexSet(model.pins.indices.filter { dates.contains(model.pins[$0]) })) }
     }
 
     private func header(_ t: Strings, _ f: Fmt, wide: Bool, first: CalendarKind, second: CalendarKind) -> some View {
@@ -127,7 +122,7 @@ struct PinnedTable: View {
             if wide { events.frame(maxWidth: .infinity, alignment: .leading) }
             Text(r.fromPrevious).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).frame(width: 96, alignment: .leading)
             Button {
-                unpin([r.date])
+                withAnimation { model.removePins(at: IndexSet(integer: model.pins.firstIndex(of: r.date) ?? 0)) }
             } label: {
                 Image(systemName: "minus.circle")
             }
