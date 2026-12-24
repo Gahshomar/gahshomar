@@ -98,8 +98,9 @@ public class ShellTests
         var desktop = app.Automation.GetDesktop();
         var bar = desktop.FindFirstChild(cf => cf.ByClassName("Shell_TrayWnd"));
         if (TrayButton(bar, name) is { } visible) return visible;
-        bar.FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
-            .First(b => b.Properties.AutomationId.ValueOrDefault == "SystemTrayIcon" || b.N().Contains("hidden icons")).Click(moveMouse: true);
+        Retry.WhileNull(() => bar.FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
+                .FirstOrDefault(b => b.Properties.AutomationId.ValueOrDefault == "SystemTrayIcon" || b.N().Contains("hidden icons", StringComparison.OrdinalIgnoreCase)),
+            TimeSpan.FromSeconds(20), throwOnTimeout: true, timeoutMessage: "no Show hidden icons button").Result!.Click(moveMouse: true);
         App.Settle(1000);
         return Retry.WhileNull(() => desktop.FindAllChildren().Select(w => TrayButton(w, name)).FirstOrDefault(b => b is not null),
             TimeSpan.FromSeconds(5), throwOnTimeout: true, timeoutMessage: "no tray icon").Result!;

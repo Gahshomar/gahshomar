@@ -309,6 +309,11 @@ public sealed partial class CalendarPage : UserControl
             NewText.Text = t.NewEvent;
             ExportText.Text = t.AddToCalendar;
             ExportButton.IsEnabled = M.Events.Length > 0;
+            // A button with an icon beside its words has no name of its own for a screen reader.
+            AutomationProperties.SetName(TodayButton, t.Today);
+            AutomationProperties.SetName(PinButton, PinText.Text);
+            AutomationProperties.SetName(NewButton, t.NewEvent);
+            AutomationProperties.SetName(ExportButton, t.AddToCalendar);
             AutomationProperties.SetName(ClearAllButton, t.ClearAll);
             ToolTipService.SetToolTip(ClearAllButton, t.ClearAll);
             FitButtons();

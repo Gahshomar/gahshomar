@@ -60,18 +60,29 @@ public class WidgetsBoardTests
         App.Settle(3000);
     }
 
-    /// <summary>Clicks through "Choose privacy settings for your device" until the taskbar is there.</summary>
+    /// <summary>Clicks through "Choose privacy settings for your device" until the desktop is there.
+    /// Its one button is first "Next, tab through all privacy settings to continue", then "Accept".</summary>
     static void PastSignInPage(AutomationElement desktop)
     {
-        var end = DateTime.Now.AddMinutes(3);
+        var end = DateTime.Now.AddMinutes(4);
+        var tries = 0;
         for (var quiet = 0; quiet < 3;)
         {
-            Assert.True(DateTime.Now < end, "no taskbar after Windows' first sign-in page");
-            var button = desktop.FindAllChildren().Select(w => w.FindFirstDescendant(cf => cf.ByControlType(ControlType.Button)
-                .And(cf.ByName("Next").Or(cf.ByName("Accept"))))).FirstOrDefault(b => b is not null);
-            if (button is not null) { try { button.AsButton().Invoke(); } catch (Exception) { } }
-            quiet = button is null && desktop.FindFirstChild(cf => cf.ByClassName("Shell_TrayWnd")) is not null ? quiet + 1 : 0;
-            App.Settle(2000);
+            if (DateTime.Now > end)
+            {
+                Stage(desktop, "0-stuck");
+                Assert.Fail("Windows' first sign-in page did not go away");
+            }
+            var page = desktop.FindFirstChild(cf => cf.ByClassName("UserOOBEWindowClass"));
+            var button = desktop.FindAllChildren(cf => cf.ByClassName("Windows.UI.Core.CoreWindow"))
+                .Select(w => w.FindFirstDescendant(cf => cf.ByAutomationId("OobeSettingsAcceptButton"))).FirstOrDefault(b => b is not null);
+            if (button is not null)
+            {
+                // The page is above the app; the mouse when its own way of pressing does nothing.
+                try { if (tries++ % 2 == 0) button.AsButton().Invoke(); else button.Click(moveMouse: true); } catch (Exception) { }
+            }
+            quiet = page is null && button is null && desktop.FindFirstChild(cf => cf.ByClassName("Shell_TrayWnd")) is not null ? quiet + 1 : 0;
+            App.Settle(1500);
         }
     }
 
