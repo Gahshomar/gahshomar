@@ -530,10 +530,24 @@ rules:
     rule: >-
       Every release has interaction videos of the key flows. Every video carries a visible
       caption band naming the current step, in the video's language, for the whole video.
-      Videos start on the app, not on a blank window or setup screen.
+      Videos start on the app, not on a blank window or setup screen. Exception: rule
+      howto-videos-no-captions.
     applies: [all]
     auto: videos_have_captions
     review: Watch each video. Is a readable caption visible throughout, and does it name what is happening on screen?
+
+  - id: howto-videos-no-captions
+    since: 2026-12-24
+    rule: >-
+      How-to and store videos (YouTube, store listings) have no captions or subtitles. They are
+      made like advertisements that also teach: a few big words alone, long enough to read, then
+      the app alone, with the picture close to the part the words are about. Words and app are
+      never on screen together, except the name of a button beside it. They may open on a title,
+      and the last picture names all the platforms. This is only for these videos; recordings of
+      a release keep the caption band (rule videos-captioned), and qa/media.py is not run on
+      these.
+    applies: [all]
+    review: Watch each how-to video. Can every text be read calmly, does each scene show one thing, close enough to see it, and is there no caption band?
 
   - id: screenshots-in-sync
     since: 2026-12-19
