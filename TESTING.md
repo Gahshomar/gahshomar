@@ -100,7 +100,7 @@ start builds the desktops, 10 to 15 minutes) and open port 6080. On your own com
 
 ```sh
 docker build -t gahshomar-try --target try -f linux/tests/desktops/Dockerfile .
-docker run --init -p 127.0.0.1:6080:6080 -v "$PWD:/src" gahshomar-try sh -c '/src/linux/try/start.sh && sleep infinity'
+docker run --init -p 127.0.0.1:6080:6080 -v "$PWD:/src:ro" gahshomar-try sh -c '/src/linux/try/start.sh && sleep infinity'
 ```
 
 then open http://localhost:6080. Plasma runs without its own window manager there (KWin needs a
