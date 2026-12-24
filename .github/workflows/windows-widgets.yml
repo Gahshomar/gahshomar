@@ -1,5 +1,5 @@
-# Gahshomar's widgets on Windows 11's own Widgets board (Windows Server, where windows.yml runs, has
-# none). Installs the package that the last green windows.yml run on master built, so a try is one
+# Gahshomar's widgets on Windows 11's own Widgets board (Windows Server, where windows.yml tests the
+# app, has none). Installs the package that the last green windows.yml run on master built, so a try is one
 # short job. The machine is windows-11-arm: its image switches Windows Update off, and the board needs
 # a part from the Microsoft Store, so the job first puts those settings back to Windows' own.
 name: Windows widgets
@@ -64,6 +64,7 @@ jobs:
           Restart-Service InstallService, UsoSvc -Force -ErrorAction Continue
           "after:"; Show
           Get-ComputerInfo OsName, OsVersion, WindowsVersion, OsBuildNumber | Format-List
+          exit 0 # sc.exe start fails when a service already runs
       - name: The board's parts from the Microsoft Store
         run: |
           $ErrorActionPreference = 'Continue'
