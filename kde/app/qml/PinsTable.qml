@@ -11,8 +11,6 @@ import org.kde.kirigami as Kirigami
 QQC2.Page {
     id: tbl
     objectName: "c-pins"
-    // Three panes: the table is a pane of its own, with its title in the toolbar.
-    property bool pane: false
     // Narrow layout: part of one long scrolling page.
     property bool embedded: false
     readonly property var v: root.v
@@ -112,42 +110,37 @@ QQC2.Page {
     function colW(i, width) {
         const wd = showWd ? wdNeed : 0, d1 = merged ? dateNeed : mainNeed, d2 = merged ? 0 : otherNeed
         const spare = Math.max(0, (width === undefined ? w : width) - fixed - wd - d1 - d2 - (showEv ? evMin : 0))
-        return [wd, d1 + (showEv ? 0 : spare), d2, showEv ? evMin + spare : 0, gapUnder ? 0 : gapNeed][i]
+        // With room to spare, the columns before the events stand further apart.
+        const air = showEv ? Math.min(Kirigami.Units.gridUnit * 1.5, spare / 6) : 0
+        return [wd + (wd ? air : 0), d1 + (showEv ? air : spare), d2 + (d2 ? air : 0), showEv ? evMin + spare - air * (1 + (wd ? 1 : 0) + (d2 ? 1 : 0)) : 0, gapUnder ? 0 : gapNeed][i]
     }
     readonly property var parts: [showWd ? 1 : 0, 1, merged ? 0 : 1, showEv ? 1 : 0, gapUnder ? 0 : 1]
 
     implicitHeight: embedded ? header.implicitHeight + (pins.length ? list.contentHeight + headRow.height : noPins.implicitHeight + Kirigami.Units.gridUnit * 2) + Kirigami.Units.largeSpacing * 2 : 0
     Component.onCompleted: { syncRows(); root.register("pins", tbl) }
 
+    Kirigami.Theme.colorSet: Kirigami.Theme.View
+    Kirigami.Theme.inherit: false
     background: Rectangle { color: Kirigami.Theme.backgroundColor }
+    readonly property real side: Kirigami.Units.largeSpacing
 
-    header: QQC2.ToolBar {
-        position: QQC2.ToolBar.Header
-        // In the narrow one-column page, keep Clear All clear of the page's scroll bar
-        // (on the left in Persian).
-        readonly property real pageBar: tbl.embedded ? Kirigami.Units.gridUnit : 0
-        leftPadding: (root.v.rtl ? pageBar : 0) + Kirigami.Units.smallSpacing
-        rightPadding: (root.v.rtl ? 0 : pageBar) + Kirigami.Units.smallSpacing
-        contentItem: RowLayout {
-            Kirigami.Icon { source: "window-pin"; implicitWidth: Kirigami.Units.iconSizes.small; implicitHeight: implicitWidth; Layout.leftMargin: Kirigami.Units.smallSpacing }
-            Kirigami.Heading { id: pinsTitle; level: tbl.pane ? 4 : 5; text: root.t("pins"); elide: Text.ElideRight; Layout.fillWidth: false }
-            QQC2.Label {
-                visible: tbl.pins.length > 0
-                text: root.v.lang === "fa" ? String(tbl.pins.length).replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[d]) : tbl.pins.length
-                font: Kirigami.Theme.smallFont
-                horizontalAlignment: Text.AlignHCenter
-                leftPadding: 5; rightPadding: 5
-                background: Rectangle { radius: height / 2; color: Qt.alpha(Kirigami.Theme.highlightColor, 0.25) }
-            }
-            Item { Layout.fillWidth: true }
+    header: Item {
+        implicitHeight: headLine.implicitHeight + Kirigami.Units.largeSpacing
+        RowLayout {
+            id: headLine
+            anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+            anchors.leftMargin: tbl.side + Kirigami.Units.smallSpacing
+            anchors.rightMargin: tbl.side
+            Kirigami.Heading { id: pinsTitle; level: 3; font.weight: Font.DemiBold; text: root.t("pins"); elide: Text.ElideRight; Layout.fillWidth: true; objectName: "pinsTitle" }
             QQC2.ToolButton {
                 objectName: "clearPins"
-                visible: tbl.pins.length > 0
-                icon.name: "edit-clear-all"
+                // Keeps its height when hidden, so the page does not move with the first pinned date.
+                opacity: tbl.pins.length > 0 ? 1 : 0
+                enabled: opacity > 0
                 text: root.t("clear")
-                // just the icon (its name as a tooltip) when the title and the full button do not fit
-                readonly property real fullW: fm.advanceWidth(text) + Kirigami.Units.iconSizes.small + Kirigami.Units.gridUnit * 2
-                display: pinsTitle.implicitWidth + fullW + Kirigami.Units.gridUnit * 4 > parent.width ? QQC2.AbstractButton.IconOnly : QQC2.AbstractButton.TextBesideIcon
+                icon.name: display === QQC2.AbstractButton.IconOnly ? "edit-clear-all" : ""
+                // Just an icon (its name as a tooltip) where the title and the text do not fit.
+                display: pinsTitle.implicitWidth + fm.advanceWidth(text) + Kirigami.Units.gridUnit * 1.5 > headLine.width ? QQC2.AbstractButton.IconOnly : QQC2.AbstractButton.TextOnly
                 QQC2.ToolTip.text: text
                 QQC2.ToolTip.visible: display === QQC2.AbstractButton.IconOnly && hovered
                 onClicked: root.act("clearPins")
@@ -156,27 +149,17 @@ QQC2.Page {
     }
 
     contentItem: Item {
-        QQC2.Frame {
+        Item {
             id: frame
             anchors.fill: parent
-            anchors.margins: Kirigami.Units.largeSpacing
-            anchors.topMargin: Kirigami.Units.smallSpacing
-            padding: 0
-            Kirigami.Theme.colorSet: Kirigami.Theme.View
-            Kirigami.Theme.inherit: false
+            anchors.leftMargin: tbl.side
+            anchors.rightMargin: tbl.side
+            anchors.bottomMargin: Kirigami.Units.smallSpacing
             visible: tbl.pins.length > 0
-            background: Rectangle {
-                color: Kirigami.Theme.backgroundColor
-                border.color: Qt.alpha(Kirigami.Theme.textColor, 0.2)
-                radius: Kirigami.Units.cornerRadius
-            }
 
-            // Header row, with separators between columns like a QHeaderView.
-            Rectangle { x: 1; y: 1; width: headRow.width; height: headRow.height; color: Kirigami.Theme.alternateBackgroundColor; radius: Kirigami.Units.cornerRadius }
             Row {
                 id: headRow
-                x: 1; y: 1
-                width: parent.width - 2
+                width: parent.width
                 height: Kirigami.Units.gridUnit * 1.5
                 Item { width: tbl.gripW; height: parent.height }
                 Repeater {
@@ -195,22 +178,18 @@ QQC2.Page {
                         height: parent.height
                         text: modelData.t
                         font: Kirigami.Theme.smallFont
+                        color: Kirigami.Theme.disabledTextColor
                         elide: Text.ElideRight
                         verticalAlignment: Text.AlignVCenter
                         leftPadding: Kirigami.Units.smallSpacing; rightPadding: Kirigami.Units.smallSpacing
-                        Kirigami.Separator { anchors.left: parent.left; height: parent.height * 0.6; anchors.verticalCenter: parent.verticalCenter }
                     }
                 }
             }
-            Kirigami.Separator { anchors.top: headRow.bottom; width: parent.width }
-
             ListView {
                 id: list
                 objectName: "pinList"
                 anchors.top: headRow.bottom
-                anchors.topMargin: 1
                 anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-                anchors.margins: 1
                 clip: true
                 interactive: !tbl.embedded
                 model: pinRows
@@ -238,8 +217,8 @@ QQC2.Page {
                         width: slot.width
                         height: slot.height
                         // Opaque, also when selected: a dragged row passes over the others.
-                        readonly property color base: slot.index % 2 ? Kirigami.Theme.alternateBackgroundColor : Kirigami.Theme.backgroundColor
-                        color: modelData.sel ? Qt.tint(base, Qt.alpha(Kirigami.Theme.highlightColor, 0.2)) : base
+                        radius: Kirigami.Units.cornerRadius
+                        color: Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.highlightColor, modelData.sel ? 0.18 : hovered || grip.dragActive ? 0.1 : 0))
                         activeFocusOnTab: true
                         Accessible.role: Accessible.Row
                         Accessible.name: modelData.main + ", " + modelData.other
@@ -253,7 +232,7 @@ QQC2.Page {
                             e.accepted = true
                         }
                         HoverHandler { id: hover }
-                        Rectangle { anchors.fill: parent; color: "transparent"; border.color: Kirigami.Theme.focusColor; visible: r.activeFocus }
+                        Rectangle { anchors.fill: parent; color: "transparent"; radius: parent.radius; border.color: Kirigami.Theme.focusColor; visible: r.activeFocus }
                         TapHandler { onTapped: { r.forceActiveFocus(); root.act("select", r.modelData.iso) } }
 
                         Row {
@@ -381,13 +360,16 @@ QQC2.Page {
                 }
             }
         }
-        Kirigami.PlaceholderMessage {
+        // One quiet line.
+        QQC2.Label {
             id: noPins
             objectName: "noPins"
             anchors.centerIn: parent
-            width: parent.width - Kirigami.Units.gridUnit * 4
+            width: parent.width - Kirigami.Units.gridUnit * 2
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
             visible: tbl.pins.length === 0
-            icon.name: "window-pin"
+            color: Kirigami.Theme.disabledTextColor
             text: root.t("none")
         }
     }

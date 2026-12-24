@@ -79,7 +79,7 @@ Item {
         while (stack.length) {
             const it = stack.pop()
             if (!it) continue
-            if (it.objectName === name && it.visible !== false) return it
+            if ((it.objectName === name || it.action && it.action.objectName === name) && it.visible !== false) return it
             const kids = it.children || []
             for (let i = kids.length - 1; i >= 0; i--) stack.push(kids[i])
         }
@@ -294,6 +294,11 @@ Item {
             grab(lang + "-month-popup")
             then(() => root.closePopups())
             press("yearBox")
+            then(() => {}, 400)
+            then(() => { // it opens at the year on show, in view and marked
+                const l = root.targets.yearList, it = l.currentItem
+                expect(it && it.text === root.v.month.yearText && it.y >= l.contentY && it.y + it.height <= l.contentY + l.height, lang + ": the year list opens at the shown year")
+            })
             grab(lang + "-year-popup")
             then(() => root.closePopups())
             then(() => { const ev = JSON.parse(Backend.export_info()).events[0]; root.editEvent(ev.id) }, 600)
@@ -319,7 +324,7 @@ Item {
             grab(lang + "-settings-about", () => settingsDialog.configViewItem ? settingsDialog.configViewItem.contentItem.children[0] : null)
             then(() => settingsDialog.configViewItem.close(), 300)
             then(() => { tour.begin(); tour.i = 7 }, 500)
-            then(() => expect(tour.step && tour.step.title !== "" && tour.box.width > 0, "the tour names a control and frames it"))
+            then(() => expect(tour.step && tour.step.title !== "" && find("tourFrame").width > 0, "the tour names a control and frames it"))
             grab(lang + "-tour")
             then(() => { tour.running = false })
             resize(1600, 820)
@@ -356,8 +361,8 @@ Item {
     function isText(it) { return typeof it.contentWidth === "number" && typeof it.text === "string" && it.elide !== undefined && it.wrapMode !== undefined && it.truncated !== undefined }
     function rectOf(it) { const p = it.mapToItem(null, 0, 0); return Qt.rect(p.x, p.y, it.width, it.height) }
     function overlap(a, b) { return a.x + 1 < b.x + b.width && b.x + 1 < a.x + a.width && a.y + 1 < b.y + b.height && b.y + 1 < a.y + a.height }
-    // Dates and the month must never be cut short.
-    readonly property var keep: ["pinMain", "pinOther", "pinOther2", "pinEv", "upTitle", "upSub", "xTitle", "xEvTitle", "xEvEvery", "selLong", "selWday", "wdHead", "monthBtn"]
+    // The only text that may be cut short: event names in the month's day boxes.
+    readonly property var mayCut: ["dayEv"]
 
     function check(tag, top) {
         top = top || QQC2.Overlay.overlay.parent
@@ -375,7 +380,7 @@ Item {
             if (it.elide === Text.ElideNone && it.wrapMode === Text.NoWrap && it.contentWidth > it.width + 2 && it.width > 0) {
                 fail(tag + ": text spills out of its box: '" + it.text + "' (" + Math.round(it.contentWidth) + " > " + Math.round(it.width) + ")"); n++
             }
-            if (it.truncated && (keep.indexOf(it.objectName) >= 0 || keep.indexOf(it.parent && it.parent.objectName) >= 0)) {
+            if (it.truncated && mayCut.indexOf(it.objectName) < 0) {
                 fail(tag + ": cut short: '" + it.text + "'"); n++
             }
             const r = rectOf(it)
@@ -537,6 +542,23 @@ Item {
                 grab("sweep-" + lang + "-" + w + "x" + h + "-export")
                 then(() => exportDialog.close(), 300)
             }
+            // the tour on a phone and a tablet width: every step frames its control beside the strip, not under it
+            for (const [w, h] of [[360, 740], [768, 1024]]) {
+                const at = lang + " " + w + "x" + h + " tour"
+                resize(w, h)
+                then(() => tour.begin(), 500)
+                for (let k = 0; k < root.tourSteps.length; k++) {
+                    then(() => {
+                        const r = find("tourFrame"), f = r.mapToItem(null, 0, 0), s = tour.mapToItem(null, 0, 0), t = tour.target.mapToItem(null, tour.target.width / 2, 0)
+                        if (!tour.running || tour.i !== k) return fail(at + ": step " + (k + 1) + " is missing")
+                        if (!r.visible || r.height < 10 || t.x < f.x || t.x > f.x + r.width || t.y < f.y - 1 || t.y > f.y + r.height) fail(at + ": " + tour.step.id + " is not framed")
+                        if (f.y < s.y + tour.height - 1 && f.y + r.height > s.y + 1 + 3) fail(at + ": the strip covers " + tour.step.id)
+                        if (k === 0 || k === 7 || k === 11) grabNow("sweep-" + lang + "-" + w + "x" + h + "-tour-" + (k + 1))
+                    }, 100)
+                    then(() => tour.go(1), 350)
+                }
+                then(() => { if (tour.running) fail(at + ": more steps than checked"); tour.running = false; scrollBack() }, 300)
+            }
         }
     }
 
@@ -599,7 +621,7 @@ Item {
         then(() => expect(root.v.month.num === 12, "previous month twice"))
         hold()
         step("برگشت به امروز", "Back to today")
-        press("c-todayEnd")
+        press("c-today")
         then(() => expect(root.v.month.isToday && root.v.sel.isToday, "back to today"))
         hold()
         step("انتخاب یک روز: ۴ دی ۱۴۰۵", "Pick a day: Friday December 25")

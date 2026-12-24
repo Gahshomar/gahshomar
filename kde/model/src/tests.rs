@@ -73,6 +73,17 @@ fn coming_up_counts_from_selected_day() {
 }
 
 #[test]
+fn day_boxes_name_their_events() {
+    let (a, dir) = app("fa");
+    let v = a.view();
+    let box_of = |iso: &str| v["days"].as_array().unwrap().iter().find(|d| d["iso"] == iso).unwrap().clone();
+    assert_eq!(box_of("2026-12-21")["ev"], "شب یلدا");
+    assert_eq!(box_of("2026-12-21")["more"], "");
+    assert_eq!(box_of("2026-12-20")["ev"], "");
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[test]
 fn occasions_switch_hides_them() {
     let (mut a, dir) = app("en");
     a.act("setPref", &json!({"key": "occasions", "value": false}));

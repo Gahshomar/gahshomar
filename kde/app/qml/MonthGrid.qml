@@ -1,7 +1,8 @@
-// The month: weekday names over whole weeks. Today is filled with the accent colour, the
-// selected day gets an accent frame, a dot under a day marks an event (orange) or a cultural
-// occasion (purple). Days never turn red. Click to select; arrow keys move the selection,
-// the mouse wheel changes the month.
+// The month: weekday names over ruled whole weeks. Today's number is filled with the accent
+// colour, the selected day's box is tinted and framed. A day's event (orange) or cultural
+// occasion (purple) is named in its box, on one line; a box with no room for names shows a dot,
+// and the side column always has the whole name. Days never turn red. Click to select; arrow
+// keys move the selection, the mouse wheel changes the month.
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
@@ -10,12 +11,23 @@ import org.kde.kirigami as Kirigami
 Item {
     id: grid
     objectName: "c-grid"
-    // Compact: the grid is a little shorter on big screens, so more pinned rows fit under it.
-    property bool compact: false
+    // The height the grid may take; the boxes get lower rather than take more (0: no limit).
+    property real room: 0
     readonly property var v: root.v
     readonly property int rows: v.days.length / 7
-    readonly property real cellH: compact ? Kirigami.Units.gridUnit * 1.75 : Kirigami.Units.gridUnit * 2.2
-    implicitHeight: head.height + rows * cellH + Kirigami.Units.largeSpacing
+    FontMetrics { id: numM; font: Kirigami.Theme.defaultFont }
+    FontMetrics { id: nameM; font: Kirigami.Theme.smallFont }
+    readonly property real pad: Kirigami.Units.smallSpacing
+    readonly property real numH: numM.height + 4
+    readonly property real chipH: nameM.height + 3
+    readonly property bool wideBoxes: width / 7 >= Kirigami.Units.gridUnit * 4.4
+    // On a scrolling page with no room for names the boxes are lower.
+    readonly property real tall: !wideBoxes && room === 0 ? Math.max(low, Kirigami.Units.gridUnit * 2.4)
+                               : Math.max(numH + chipH + pad * 2, Kirigami.Units.gridUnit * (rows > 5 ? 2.8 : 3.2))
+    readonly property real low: numH + pad + 6
+    readonly property real cellH: Math.floor(Math.max(low, Math.min(tall, room > 0 ? (room - head.height) / rows : tall)))
+    readonly property bool names: wideBoxes && cellH >= numH + chipH + pad
+    implicitHeight: head.height + rows * cellH
     Component.onCompleted: root.register("grid", grid)
 
     Kirigami.Theme.colorSet: Kirigami.Theme.View
@@ -51,16 +63,16 @@ Item {
     Row {
         id: head
         FontMetrics { id: metrics; font: Kirigami.Theme.smallFont }
-        readonly property string headForm: ["long", "short", "narrow"].find(k => grid.v.weekdays.every(w => metrics.advanceWidth(w[k]) <= width / 7 - 4)) || "narrow"
-        x: Kirigami.Units.largeSpacing
-        y: Kirigami.Units.smallSpacing
-        width: parent.width - 2 * Kirigami.Units.largeSpacing
+        readonly property string headForm: ["long", "short", "narrow"].find(k => grid.v.weekdays.every(w => metrics.advanceWidth(w[k]) <= width / 7 - Kirigami.Units.smallSpacing * 2 - 4)) || "narrow"
+        width: parent.width
         Repeater {
             model: grid.v.weekdays
             QQC2.Label {
                 required property var modelData
                 width: head.width / 7
-                horizontalAlignment: Text.AlignHCenter
+                horizontalAlignment: Text.AlignLeft // mirrored to the right in Persian
+                leftPadding: root.v.rtl ? 2 : Kirigami.Units.smallSpacing * 2
+                rightPadding: root.v.rtl ? Kirigami.Units.smallSpacing * 2 : 2
                 color: Kirigami.Theme.disabledTextColor
                 font: Kirigami.Theme.smallFont
                 objectName: "wdHead"
@@ -77,7 +89,6 @@ Item {
     Grid {
         id: cells
         anchors.top: head.bottom
-        x: head.x
         width: head.width
         columns: 7
         Repeater {
@@ -85,6 +96,7 @@ Item {
             delegate: QQC2.AbstractButton {
                 id: cell
                 required property var modelData
+                required property int index
                 objectName: "day-" + modelData.iso
                 width: cells.width / 7
                 height: grid.cellH
@@ -94,20 +106,32 @@ Item {
                 onClicked: { grid.forceActiveFocus(); root.act("select", modelData.iso) }
                 onDoubleClicked: root.act("togglePin", modelData.iso)
                 contentItem: Item {}
-                background: Item {
-                    readonly property real s: Math.min(cell.height - 4, Kirigami.Units.gridUnit * 1.9)
+                leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0
+                background: Rectangle {
+                    color: cell.modelData.sel ? Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.highlightColor, 0.18))
+                         : cell.hovered ? Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.highlightColor, 0.12))
+                         : cell.modelData.inMonth ? Kirigami.Theme.backgroundColor : Kirigami.Theme.alternateBackgroundColor
+                    // The rules: above every week, and between the days.
+                    Kirigami.Separator { anchors.top: parent.top; width: parent.width }
+                    Kirigami.Separator { anchors.right: parent.right; height: parent.height; visible: cell.index % 7 < 6 }
                     Rectangle {
-                        anchors.centerIn: parent
-                        anchors.verticalCenterOffset: -1
-                        width: Math.min(cell.width - 4, parent.s * 1.25)
-                        height: parent.s
-                        radius: Kirigami.Units.cornerRadius
-                        color: cell.modelData.today ? Kirigami.Theme.highlightColor
-                             : cell.modelData.sel ? Qt.alpha(Kirigami.Theme.highlightColor, 0.18)
-                             : cell.hovered ? Qt.alpha(Kirigami.Theme.highlightColor, 0.1) : "transparent"
-                        border.width: cell.modelData.sel ? 1 : 0
+                        anchors.fill: parent
+                        visible: cell.modelData.sel
+                        color: "transparent"
+                        border.width: 2
                         border.color: Kirigami.Theme.highlightColor
+                    }
+                    Rectangle {
+                        id: num
+                        anchors.left: parent.left
+                        anchors.top: parent.top
+                        anchors.margins: grid.pad
+                        width: Math.max(height, n.implicitWidth + Kirigami.Units.smallSpacing * 2)
+                        height: grid.numH
+                        radius: Kirigami.Units.cornerRadius
+                        color: cell.modelData.today ? Kirigami.Theme.highlightColor : "transparent"
                         QQC2.Label {
+                            id: n
                             anchors.centerIn: parent
                             text: cell.modelData.n
                             font.bold: cell.modelData.today || cell.modelData.sel
@@ -115,16 +139,50 @@ Item {
                                  : cell.modelData.inMonth ? Kirigami.Theme.textColor : Kirigami.Theme.disabledTextColor
                         }
                     }
+                    // How many more events the day has than the one named.
+                    QQC2.Label {
+                        visible: grid.names && cell.modelData.more !== ""
+                        anchors.right: parent.right
+                        anchors.rightMargin: grid.pad * 2
+                        anchors.verticalCenter: num.verticalCenter
+                        text: cell.modelData.more
+                        font: Kirigami.Theme.smallFont
+                        color: Kirigami.Theme.disabledTextColor
+                    }
                     Rectangle {
-                        visible: cell.modelData.dot !== ""
-                        width: 5; height: 5; radius: 2.5
-                        color: cell.modelData.dot
-                        anchors.horizontalCenter: parent.horizontalCenter
+                        visible: grid.names && cell.modelData.ev !== ""
+                        anchors.left: parent.left
+                        anchors.right: parent.right
                         anchors.bottom: parent.bottom
-                        anchors.bottomMargin: 0
+                        anchors.margins: grid.pad
+                        height: grid.chipH
+                        radius: 3
+                        color: cell.modelData.dot === "" ? "transparent" : Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(cell.modelData.dot, 0.18))
+                        Rectangle { id: edge; anchors.left: parent.left; width: 3; height: parent.height; radius: 1; color: cell.modelData.dot || "transparent" }
+                        QQC2.Label {
+                            objectName: "dayEv"
+                            anchors.left: edge.right
+                            anchors.right: parent.right
+                            anchors.leftMargin: grid.pad
+                            anchors.rightMargin: 2
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: cell.modelData.ev
+                            font: Kirigami.Theme.smallFont
+                            horizontalAlignment: Text.AlignLeft
+                            elide: Text.ElideRight
+                        }
+                    }
+                    Rectangle {
+                        visible: !grid.names && cell.modelData.dot !== ""
+                        width: 6; height: 6; radius: 3
+                        color: cell.modelData.dot || "transparent"
+                        anchors.right: parent.right
+                        anchors.rightMargin: grid.pad * 2
+                        anchors.verticalCenter: num.verticalCenter
                     }
                 }
             }
         }
     }
+    Kirigami.Separator { anchors.bottom: parent.bottom; width: parent.width }
 }
