@@ -81,12 +81,11 @@ class MainActivity : ComponentActivity() {
         handle(intent)
     }
 
-    /** App shortcuts, widgets and the tile open the app at a day, a new event, or the pins. */
+    /** App shortcuts, widgets and the tile open the app at a day or a new event. */
     private fun handle(i: Intent?) {
         when (i?.action) {
             ACTION_NEW_EVENT -> { state.tab = Tab.Calendar; state.goToday(); state.newEvent() }
             ACTION_TODAY -> { state.tab = Tab.Calendar; state.goToday() }
-            ACTION_PINNED -> state.tab = Tab.Pinned
             // Other apps can send this: a date the core cannot read is ignored.
             ACTION_DAY -> i.getStringExtra(EXTRA_DAY)?.takeIf { runCatching { weekdayOf(it) }.isSuccess }?.let {
                 state.tab = Tab.Calendar
@@ -98,7 +97,6 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val ACTION_NEW_EVENT = "org.gahshomar.action.NEW_EVENT"
         const val ACTION_TODAY = "org.gahshomar.action.TODAY"
-        const val ACTION_PINNED = "org.gahshomar.action.PINNED"
         const val ACTION_DAY = "org.gahshomar.action.DAY"
         const val EXTRA_DAY = "day"
     }

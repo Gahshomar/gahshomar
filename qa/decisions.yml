@@ -70,6 +70,14 @@ rules:
     applies: [kde]
     review: Do the KDE pictures show this look at every width, light and dark, in Persian and English?
 
+  - id: app-icon-menu
+    since: 2026-12-24
+    rule: >-
+      The menu that opens when the app's icon is held offers a new yearly event and today, and
+      no "Pinned dates". The Pinned tab in the app stays.
+    applies: [ios, android]
+    review: Does a touch and hold on the app's icon offer no "Pinned dates"?
+
   - id: native-store-and-website-look
     since: 2026-12-24
     rule: >-
