@@ -140,9 +140,8 @@ header .sugg{min-height:40px;padding:0 16px;font-size:15px}
 .gal:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .g{margin:0;flex:none;scroll-snap-align:start;display:flex;flex-direction:column;gap:10px}
 .g>.fr{width:var(--w)}
-.g.iphone,.g.aphone,.g.cut{--w:min(270px,64vw)}.g.laptop,.g.ipad,.g.atab,.g.fold,.g.card{--w:min(620px,82vw)}.g.card.sm{--w:min(300px,70vw)}
+.g.iphone,.g.aphone,.g.cut{--w:min(270px,64vw)}.g.laptop,.g.ipad,.g.atab,.g.card{--w:min(620px,82vw)}.g.card.sm{--w:min(300px,70vw)}
 .g.wear{--w:min(230px,56vw)}.g.garmin,.g.awatch{--w:min(240px,58vw)}
-.dtag{font-size:12px;font-weight:700;padding:1px 8px;border-radius:10px;background:var(--btn)}
 .g figcaption{font-size:14px;color:var(--dim);max-width:var(--w)}
 /* Device pictures: each screenshot is composited into a real device image (shots/f/). Cards stay plain. */
 .fr{position:relative;line-height:0}
@@ -477,24 +476,24 @@ const link = (r) => (PATHS ? r + '/' : '#' + r);
 const ROUTE = { web: 'web', android: 'android', apple: 'apple', garmin: 'garmin', mac: 'mac', win: 'windows', linux: 'linux', ai: 'assistants' };
 const PL = {
   web: { icon: 'web', st: 'ok', shots: { all: [['web', 'laptop', 'cWeb'], ['wtab', 'atab', 'cWtab'], ['wphone', 'aphone', 'cWphone'], ['export', 'aphone', 'cExport']] } },
-  android: { icon: 'android', st: 'wip', shots: { all: [['and-phone', 'aphone', 'cAndPhone'], ['fold-open', 'fold', 'cFold', 1], ['tablet', 'atab', 'cTablet'], ['and-wmonth', 'card sm', 'cWmonth'], ['and-coming', 'card sm', 'cComing'], ['tile', 'card sm', 'cTile'], ['wear', 'wear', 'cWear'], ['wear-month', 'wear', 'cWearMonth']] } },
+  android: { icon: 'android', st: 'wip', shots: { all: [['and-phone', 'aphone', 'cAndPhone'], ['tablet', 'atab', 'cTablet'], ['and-wmonth', 'card sm', 'cWmonth'], ['and-coming', 'card sm', 'cComing'], ['tile', 'card sm', 'cTile'], ['wear', 'wear', 'cWear'], ['wear-month', 'wear', 'cWearMonth']] } },
   apple: { icon: 'apple', st: 'test', shots: { fa: [['iphone', 'iphone', 'cIphone'], ['widgets', 'cut', 'cWidgets'], ['ios-month', 'iphone', 'cIosMonth'], ['ios-export', 'iphone', 'cIosExport'], ['awatch-today', 'awatch', 'cAWToday'], ['awatch-month', 'awatch', 'cAWMonth']], en: [['iphone', 'iphone', 'cIphone'], ['widgets', 'cut', 'cWidgets'], ['ipad', 'ipad', 'cIpad'], ['ios-yalda', 'iphone', 'cYalda'], ['ios-year', 'iphone', 'cYear'], ['awatch-today', 'awatch', 'cAWToday'], ['awatch-month', 'awatch', 'cAWMonth']] } },
   garmin: { icon: 'garmin', st: 'test', shots: { all: [['garmin-dates', 'garmin', 'cGDates'], ['garmin', 'garmin', 'cGToday'], ['garmin-coming', 'garmin', 'cGComing'], ['garmin-fr965', 'garmin', 'cGFr']] } },
   mac: { icon: 'mac', st: 'plan', shots: { all: [['mac', 'wall', 'cMac'], ['mac-bar', 'card', 'cMacBar']] } },
   win: { icon: 'win', st: 'plan', shots: { all: [['win', 'wall', 'cWin'], ['win-tray', 'card', 'cWinTray']] } },
-  linux: { icon: 'linux', st: 'plan', shots: { all: [['gnome', 'wall', 'cGnome', 1], ['gshell', 'card sm', 'cGshell', 1], ['kde', 'wall', 'cKde'], ['omarchy', 'card', 'cOmarchy', 1], ['xfce', 'card sm', 'cXfce', 1]] } },
+  linux: { icon: 'linux', st: 'plan', shots: { all: [['gnome', 'wall', 'cGnome'], ['gshell', 'card sm', 'cGshell'], ['kde', 'wall', 'cKde'], ['waybar', 'card sm', 'cWaybar'], ['xfce', 'card sm', 'cXfce']] } },
   ai: { icon: 'ai', st: 'plan', shots: { all: [] } },
 };
 const PT = {
   en: {
     back: 'All devices', more: 'More about it', whatH: 'What you get', picsH: 'Pictures', getH: 'How to get it', otherH: 'Other devices',
-    design: 'Design: the app is not built yet, so these are pictures from the design.', dTag: 'Design', prev: 'Previous picture', next: 'Next picture',
+    prev: 'Previous picture', next: 'Next picture',
     cWeb: 'Month grid, pinned dates and what’s coming up, on a laptop', cWtab: 'On a tablet', cWphone: 'On a phone: the calendar and a tab for pinned dates', cExport: 'Adding yearly events to your own calendar',
-    cAndPhone: 'Android phone', cFold: 'Unfolded: the month and pinned dates beside the day', cTablet: 'Tablet: pinned dates under the month', cWmonth: 'Month widget', cComing: 'Coming up widget', cTile: 'Today widget', cWear: 'Wear OS: today', cWearMonth: 'Wear OS: the month',
+    cAndPhone: 'Android phone', cTablet: 'Tablet: pinned dates under the month', cWmonth: 'Month widget', cComing: 'Coming up widget', cTile: 'Today widget', cWear: 'Wear OS: today', cWearMonth: 'Wear OS: the month',
     cIphone: 'iPhone', cWidgets: 'Home Screen widgets', cIosMonth: 'Months as a 3×4 grid', cPinned: 'Pinned dates', cIosExport: 'Add to Apple Calendar', cIpad: 'iPad in landscape', cYalda: 'A day with an occasion', cYear: 'Picking a year', cAWToday: 'Apple Watch: today', cAWMonth: 'Apple Watch: the month',
     cGGlance: 'Glance in the widget loop', cGToday: 'fēnix 8: today', cGFr: 'Forerunner 965: the same app on a smaller screen', cGComing: 'Coming up', cGDates: 'Two dates: change one and the other follows',
     cMac: 'Mac app', cMacBar: 'Today’s Persian date in the menu bar', cWin: 'Windows app', cWinTray: 'Tray date, flyout and Widgets board',
-    cGnome: 'GNOME app', cGshell: 'GNOME top bar', cKde: 'KDE Plasma app', cOmarchy: 'Waybar and Walker on Omarchy', cXfce: 'Xfce panel',
+    cGnome: 'GNOME app', cGshell: 'GNOME top bar', cKde: 'KDE Plasma app', cWaybar: 'Waybar', cXfce: 'Xfce panel',
     p: {
       web: { h: 'Gahshomar on the web', lede: 'The whole app in your browser, with nothing to install and nothing to sign up for. Add it to your home screen and it opens like an app.',
         f: [['Both calendars, one grid', 'Switch between Persian and Gregorian, pick a month from a 3×4 grid, and tap a day to see it in the other calendar.'], ['Yearly events on Persian dates', 'Birthdays and anniversaries stay on their Persian date, with how many years they mark.'], ['Into your own calendar', 'Download one .ics file with up to 50 years of dates for Google, Apple or Outlook, reminders included.'], ['Pinned dates', 'Pin days to compare them and see the days between.'], ['Cultural occasions', 'Yalda, Chaharshanbe Suri, Nowruz, Sizdah Bedar and more. Hide them if you like.'], ['Kept in your browser', 'No account and no server. Download a backup to move your events to another device.']],
@@ -525,13 +524,13 @@ const PT = {
   },
   fa: {
     back: 'همهٔ دستگاه‌ها', more: 'بیشتر بدانید', whatH: 'چه چیزی می‌گیرید', picsH: 'تصویرها', getH: 'چطور آن را بگیرید', otherH: 'دستگاه‌های دیگر',
-    design: 'طرح: برنامه هنوز ساخته نشده، پس این تصویرها از طراحی آن‌اند.', dTag: 'طرح', prev: 'تصویر قبلی', next: 'تصویر بعدی',
+    prev: 'تصویر قبلی', next: 'تصویر بعدی',
     cWeb: 'جدول ماه، تاریخ‌های سنجاق‌شده و پیش رو، روی لپ‌تاپ', cWtab: 'روی تبلت', cWphone: 'روی گوشی: تقویم و زبانه‌ای برای سنجاق‌ها', cExport: 'افزودن رویدادهای سالانه به تقویم خودتان',
-    cAndPhone: 'گوشی اندروید', cFold: 'تاشوی باز: ماه و سنجاق‌ها کنار روز', cTablet: 'تبلت: سنجاق‌ها زیر ماه', cWmonth: 'ابزارک ماه', cComing: 'ابزارک پیش رو', cTile: 'ابزارک امروز', cWear: 'Wear OS: امروز', cWearMonth: 'Wear OS: ماه',
+    cAndPhone: 'گوشی اندروید', cTablet: 'تبلت: سنجاق‌ها زیر ماه', cWmonth: 'ابزارک ماه', cComing: 'ابزارک پیش رو', cTile: 'ابزارک امروز', cWear: 'Wear OS: امروز', cWearMonth: 'Wear OS: ماه',
     cIphone: 'آیفون', cWidgets: 'ابزارک‌های صفحهٔ اصلی', cIosMonth: 'ماه‌ها در جدول ۳×۴', cPinned: 'تاریخ‌های سنجاق‌شده', cIosExport: 'افزودن به تقویم اپل', cIpad: 'آیپد افقی', cYalda: 'روزی با مناسبت', cYear: 'انتخاب سال', cAWToday: 'اپل واچ: امروز', cAWMonth: 'اپل واچ: ماه',
     cGGlance: 'نگاه سریع در فهرست ابزارک‌ها', cGToday: 'fēnix 8: امروز', cGFr: 'Forerunner 965: همان برنامه روی صفحهٔ کوچک‌تر', cGComing: 'پیش رو', cGDates: 'دو تاریخ: یکی را عوض کنید، دیگری هم عوض می‌شود',
     cMac: 'برنامهٔ مک', cMacBar: 'تاریخ شمسی امروز در نوار منو', cWin: 'برنامهٔ ویندوز', cWinTray: 'تاریخ در سینی سیستم، پنجرهٔ ماه و صفحهٔ ابزارک‌ها',
-    cGnome: 'برنامهٔ گنوم', cGshell: 'نوار بالای گنوم', cKde: 'برنامهٔ KDE Plasma', cOmarchy: 'Waybar و Walker در Omarchy', cXfce: 'پنل Xfce',
+    cGnome: 'برنامهٔ گنوم', cGshell: 'نوار بالای گنوم', cKde: 'برنامهٔ KDE Plasma', cWaybar: 'Waybar', cXfce: 'پنل Xfce',
     p: {
       web: { h: 'گاه‌شمار در وب', lede: 'کل برنامه در مرورگر شما، بی‌نصب و بی‌ثبت‌نام. آن را به صفحهٔ اصلی بیفزایید تا مثل یک برنامه باز شود.',
         f: [['هر دو تقویم، یک جدول', 'بین شمسی و میلادی جابه‌جا شوید، ماه را از جدول ۳×۴ برگزینید و روی روزی بزنید تا آن را در تقویم دیگر ببینید.'], ['رویدادهای سالانه روی تاریخ شمسی', 'تولدها و سالگردها روی تاریخ شمسی‌شان می‌مانند، با شمار سال‌ها.'], ['به تقویم خودتان', 'یک فایل ‎.ics‎ با تاریخ‌های تا ۵۰ سال آینده برای گوگل، اپل یا اوتلوک، همراه با یادآوری‌ها.'], ['تاریخ‌های سنجاق‌شده', 'روزها را سنجاق کنید تا بسنجید و فاصله‌شان را ببینید.'], ['مناسبت‌های فرهنگی', 'یلدا، چهارشنبه‌سوری، نوروز، سیزده‌به‌در و بیشتر. اگر خواستید پنهانشان کنید.'], ['در مرورگر خودتان', 'بی‌حساب کاربری و بی‌سرور. برای بردن رویدادها به دستگاه دیگر، پشتیبان بگیرید.']],
@@ -564,8 +563,7 @@ const PT = {
 function platPage(id, lang) {
   const t = T[lang], pt = PT[lang], pp = pt.p[id], P = PL[id];
   const shots = P.shots[lang] || P.shots.all;
-  const isDesign = shots.every((s) => s[3]);
-  const fig = ([k, kind, cap, d]) => '<figure class="g ' + kind.replace('wall', 'laptop') + '">' + FR(kind.split(' ')[0], k, pt[cap]) + '<figcaption>' + esc(pt[cap]) + (d && !isDesign ? ' <span class="dtag">' + esc(pt.dTag) + '</span>' : '') + '</figcaption></figure>';
+  const fig = ([k, kind, cap]) => '<figure class="g ' + kind.replace('wall', 'laptop') + '">' + FR(kind.split(' ')[0], k, pt[cap]) + '<figcaption>' + esc(pt[cap]) + '</figcaption></figure>';
   const short = Object.fromEntries(t.devs.map((d) => [d[0], d[1]]));
   const others = Object.keys(PL).filter((k) => k !== id).map((k) => '<a class="pill" href="' + link(ROUTE[k]) + '">' + svg(PL[k].icon) + esc(short[PL[k].icon]) + '</a>').join('');
   return '<section class="phero"><div class="w">' +
@@ -575,7 +573,7 @@ function platPage(id, lang) {
     (pp.btn ? '<div class="cta"><a class="pill' + (P.st === 'ok' || P.st === 'wip' ? ' sugg' : '') + '" href="' + esc(pp.href) + '">' + esc(pp.btn) + '</a></div>' : '') +
     '</div></section>' +
     (shots.length ? '<section class="gal-band"><div class="w"><div class="galhead"><h2>' + esc(pt.picsH) + '</h2><span class="sp"></span><button class="rb" data-dir="-1" aria-label="' + esc(pt.prev) + '"><span class="flipx">‹</span></button><button class="rb" data-dir="1" aria-label="' + esc(pt.next) + '"><span class="flipx">›</span></button></div>' +
-      (isDesign ? '<p class="dnote">' + esc(pt.design) + '</p>' : '') + '<div class="gal" tabindex="0">' + shots.map(fig).join('') + '</div></div></section>' : '') +
+      '<div class="gal" tabindex="0">' + shots.map(fig).join('') + '</div></div></section>' : '') +
     (pp.ex ? '<section class="gal-band"><div class="w"><div class="chat"><p class="q">' + esc(pp.ex[0]) + '</p><p class="a">' + esc(pp.ex[1]) + '</p><span class="dnote">' + esc(pp.ex[2]) + '</span></div></div></section>' : '') +
     '<section class="pfeat"><div class="w"><h2>' + esc(pt.whatH) + '</h2><div class="fgrid">' + pp.f.map(([h, s]) => '<div><h3>' + esc(h) + '</h3><p>' + esc(s) + '</p></div>').join('') + '</div></div></section>' +
     '<section class="pget"><div class="w"><h2>' + esc(pt.getH) + '</h2><ul>' + pp.get.map((g) => '<li>' + esc(g) + '</li>').join('') + '</ul>' +

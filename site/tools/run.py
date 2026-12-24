@@ -31,7 +31,7 @@ for L in ['fa','en']:
     if want('and-phone'): save(android('pixel_9',SB(S(f'and-phone-{L}'),140),560),f'and-phone-{L}')
     for k in ['and-coming','and-wmonth','tile']:
         if want(k): S(f'{k}-{L}')  # a widget on its wallpaper: shown as it is, no frame
-    if want('fold'): save(android('pixel_10_pro_fold/default',FC(S(f'fold-open-{L}')),1100),f'fold-open-{L}')
+    if want('fold') and os.path.exists(CAP+f'fold-open-{L}.png'): save(android('pixel_10_pro_fold/default',FC(S(f'fold-open-{L}')),1100),f'fold-open-{L}')
     if want('tablet'): save(android('pixel_tablet',S(f'tablet-{L}'),1300),f'tablet-{L}')
     for k in ['wear','wear-month']:
         if want(k): save(android('wearos_large_round',S(f'{k}-{L}'),420),f'{k}-{L}')

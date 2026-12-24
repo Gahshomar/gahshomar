@@ -2,7 +2,7 @@
 """Fails when a website picture is older than what it shows.
 
   python3 site/tools/check_sync.py                      app pictures vs the app code (CI runs this)
-  python3 site/tools/check_sync.py --canvas files.json  design pictures vs the mockups canvas, where
+  python3 site/tools/check_sync.py --canvas files.json  also the web app vs the mockups canvas, where
                                                         files.json is the canvas's file list (path, sha256)
 
 Every picture the website uses must be listed in sources.json and exist in site/shots/ (framed ones in shots/f/).
@@ -12,8 +12,8 @@ queued or running, or finished less than 30 minutes ago (site.yml then frames an
 only warns; once it has finished, pictures that are still old fail. A run whose unfinished jobs GitHub
 dropped for lack of a machine counts as still waiting for a day, so that it can be restarted. site.yml, which has just taken
 the pictures, passes --taken-at <seconds since 1970> instead of the 30 minutes: only a run that
-finished after that moment is still waited for. Without access to GitHub, old pictures fail. A
-design picture is out of date when its canvas board changed. A group marked `review`
+finished after that moment is still waited for. Without access to GitHub, old pictures fail.
+A group marked `review`
 (cut-outs, store pictures) is made by hand and only warns.
 """
 import datetime, json, os, re, subprocess, sys, time
@@ -115,14 +115,11 @@ def main():
                             + '\n    '.join(newer.splitlines()[:8])
                             + f"\n  -> refresh {', '.join(g['shots'][:3])}… from {g['from']} and set its commit in sources.json")
 
-    # 3. design pictures vs the canvas (only when its file list is given)
+    # 3. the web app vs the canvas (only when its file list is given)
     if '--canvas' in sys.argv:
         files = json.load(open(sys.argv[sys.argv.index('--canvas') + 1]))
         files = files.get('files', files)
         now = {f['path'].removeprefix('project/'): f['sha256'] for f in files if f.get('sha256')}
-        for board, sha in src['design']['canvas'].items():
-            if now.get(board) != sha:
-                problems.append(f'design: canvas board {board} changed since its website pictures were rendered')
         for board, sha in json.load(open(os.path.join(HERE, 'sources.json')))['webDesign']['canvas'].items():
             if now.get(board) != sha:
                 problems.append(f'web: canvas board {board} changed since the web app was last built to it: update the web app and the demo')

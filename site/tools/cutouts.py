@@ -106,7 +106,7 @@ for L in LANGS:
 for L, box in (('en', (1581, 33, 1881, 562)), ('fa', (271, 33, 571, 538))):
     write(rounded(rgb(RAW + f'mac/mac/menubar-{L}-dark.png').crop(box), 16), f'pc-{L}-d')
 for L in LANGS:
-    write(rounded(rgb(RAW + f'windows/win-tray-{L}.png').crop((1015, 23, 1363, 590)), 8), f'pc-{L}-l', quality=90)
+    write(rounded(rgb(RAW + f'windows/win-tray-{L}.png').crop((1017, 25, 1362, 588)), 8), f'pc-{L}-l', quality=90)
 
 # ---- the event editor in its phone ------------------------------------------------------
 def on_pixel(im):
