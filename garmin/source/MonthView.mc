@@ -8,6 +8,10 @@ class MonthView extends WatchUi.View {
     var cal as Number;
     var year as Number;
     var month as Number;
+    // The month's events, and the first day and Store.version they were looked up for.
+    var items as Array<Array> = [] as Array<Array>;
+    var itemsFrom as Number? = null;
+    var itemsVersion as Number = 0;
     // Touch targets, set while drawing: [x0, y0, x1, y1]
     var titleBox as Array<Number> = [0, 0, 0, 0];
     var switchBox as Array<Number> = [0, 0, 0, 0];
@@ -34,6 +38,21 @@ class MonthView extends WatchUi.View {
         month = d[1];
     }
 
+    //! Looks up the month's events, before the drawing where possible: the watch limits
+    //! how long each call may take.
+    function load() as Void {
+        var first = Cal.fromYmd(cal, year, month, 1);
+        if (itemsFrom != first || itemsVersion != Store.version) {
+            items = Store.between(first, first + Cal.monthLength(cal, year, month) - 1);
+            itemsFrom = first;
+            itemsVersion = Store.version;
+        }
+    }
+
+    function onShow() as Void {
+        load();
+    }
+
     function step(n as Number) as Void {
         var m = month + n;
         var y = year;
@@ -50,6 +69,7 @@ class MonthView extends WatchUi.View {
         }
         year = y;
         month = m;
+        load();
         WatchUi.requestUpdate();
     }
 
@@ -66,6 +86,7 @@ class MonthView extends WatchUi.View {
             year = d[0];
             month = d[1];
         }
+        load();
         WatchUi.requestUpdate();
     }
 
@@ -166,7 +187,7 @@ class MonthView extends WatchUi.View {
         // from the space above the switch.
         var gap = hS / 8;
         y += hS + gap;
-        var items = Store.between(first, first + len - 1);
+        load();
         var r = cellH / 2 - 1;
         if (r > cellW / 2 - 1) {
             r = cellW / 2 - 1;
