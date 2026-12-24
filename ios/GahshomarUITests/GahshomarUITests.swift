@@ -384,26 +384,21 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars[t.pinnedTitle].waitForExistence(timeout: 5))
     }
 
-    /// The app's icon among the others, on the light and the dark Home Screen.
+    /// The app's icon among the others. Light only: the simulator's Home Screen keeps light icons in dark mode.
     func testHomeScreenIcon() {
         launch(.en)
-        let device = XCUIDevice.shared
-        defer { device.appearance = .light }
+        XCUIDevice.shared.press(.home)
         let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        for dark in [false, true] {
-            device.appearance = dark ? .dark : .light
-            device.press(.home)
-            let icon = home.icons["Gahshomar"].firstMatch
-            XCTAssertTrue(icon.waitForExistence(timeout: 10), "no icon named Gahshomar")
-            step(dark ? "The icon, dark" : "The icon on the Home Screen", dark ? "نماد برنامه، تیره" : "نماد برنامه در صفحهٔ اصلی")
-            for _ in 0..<4 where !icon.isHittable {
-                home.swipeLeft()
-                sleep(1)
-            }
-            XCTAssertTrue(icon.isHittable, "the icon is not on the Home Screen")
-            sleep(2)
-            snap("home-screen-\(dark ? "dark" : "light")")
+        let icon = home.icons["Gahshomar"].firstMatch
+        XCTAssertTrue(icon.waitForExistence(timeout: 10), "no icon named Gahshomar")
+        step("The icon on the Home Screen", "نماد برنامه در صفحهٔ اصلی")
+        for _ in 0..<4 where !icon.isHittable {
+            home.swipeLeft()
+            sleep(1)
         }
+        XCTAssertTrue(icon.isHittable, "the icon is not on the Home Screen")
+        sleep(2)
+        snap("home-screen")
     }
 
     func testSelectingADayConverts() {
