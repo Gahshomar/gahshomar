@@ -29,6 +29,26 @@ QQC2.Page {
         while (pinRows.count > pins.length) pinRows.remove(pinRows.count - 1)
     }
     onPinsChanged: syncRows()
+    // The place where the row would sit closest to y (the middle of the row, in the list's content).
+    function nearestPlace(from, y) {
+        const own = list.itemAtIndex(from).height
+        let best = from, off = Infinity, top = 0
+        for (let i = 0, k = 0; i < list.count; i++, k++) {
+            if (k === from) k++ // the other rows, in order
+            const d = Math.abs(top + own / 2 - y)
+            if (d < off) { off = d; best = i }
+            const next = list.itemAtIndex(k)
+            top += next ? next.height : own
+        }
+        return best
+    }
+    // The row itself moves first, so it keeps its focus and a drag goes on; saving the new order
+    // then only refreshes the day counts.
+    function movePin(from, to) {
+        if (from === to) return
+        pinRows.move(from, to, 1)
+        root.act("movePin", { from: from, to: to })
+    }
     // Columns are sized to their longest text; when the dates do not fit side by side they
     // stack in one column, then the weekday goes, then the events. Dates are never cut.
     // The rows leave room for the scroll bar when it shows (on the left in Persian).
@@ -196,161 +216,166 @@ QQC2.Page {
                 model: pinRows
                 QQC2.ScrollBar.vertical: QQC2.ScrollBar { id: vbar }
                 readonly property real barW: vbar.visible && vbar.size < 1 ? vbar.width : 0
-                property int dragFrom: -1
-                property int dropAt: -1
-                // Before which row a drop at this height lands (rows can differ in height).
-                function rowAt(y) {
-                    let to = 0
-                    for (let i = 0; i < count; i++) {
-                        const it = itemAtIndex(i)
-                        if (it && y > it.y + it.height / 2) to = i + 1
-                    }
-                    return to
-                }
+                // The rows that make way slide, as in KDE's own lists.
+                move: Transition { NumberAnimation { property: "y"; duration: Kirigami.Units.longDuration; easing.type: Easing.InOutCubic } }
+                moveDisplaced: Transition { NumberAnimation { property: "y"; duration: Kirigami.Units.longDuration; easing.type: Easing.InOutCubic } }
 
-                // Where a dragged row would land.
-                Rectangle {
-                    visible: list.dropAt >= 0
-                    width: list.width; height: 2
-                    color: Kirigami.Theme.highlightColor
-                    y: {
-                        const at = list.itemAtIndex(list.dropAt), last = list.itemAtIndex(list.dropAt - 1)
-                        return (at ? at.y : last ? last.y + last.height : 0) - list.contentY - 1
-                    }
-                    z: 2
-                }
-
-                delegate: Rectangle {
-                    id: r
+                // The delegate keeps the row's place in the list while its child, the row, is dragged.
+                delegate: Item {
+                    id: slot
                     required property string j
                     required property int index
                     readonly property var modelData: JSON.parse(j)
-                    objectName: "pin-" + modelData.iso
                     width: ListView.view.width
                     height: Math.max(tbl.rowH, tbl.lineH * (tbl.evUnder ? tbl.dateLines + evLines : Math.max(tbl.dateLines, evLines)) + Kirigami.Units.smallSpacing * 3)
                     readonly property int evLines: modelData.ev === "" ? 0 : evProbe.lineCount
-                    Text { id: evProbe; visible: false; text: r.modelData.ev; font: Kirigami.Theme.defaultFont; wrapMode: Text.Wrap; width: tbl.evTextW }
-                    color: modelData.sel ? Qt.alpha(Kirigami.Theme.highlightColor, 0.2)
-                         : index % 2 ? Kirigami.Theme.alternateBackgroundColor : Kirigami.Theme.backgroundColor
-                    activeFocusOnTab: true
-                    Accessible.role: Accessible.Row
-                    Accessible.name: modelData.main + ", " + modelData.other
-                    Accessible.description: root.t("reorder")
-                    Keys.onPressed: (e) => {
-                        if (!(e.modifiers & Qt.AltModifier)) return
-                        const to = e.key === Qt.Key_Up ? index - 1 : e.key === Qt.Key_Down ? index + 1 : -1
-                        if (to < 0 || to >= tbl.pins.length) return
-                        root.act("movePin", { from: index, to: to })
-                        list.itemAtIndex(to)?.forceActiveFocus()
-                        e.accepted = true
-                    }
-                    Rectangle { anchors.fill: parent; color: "transparent"; border.color: Kirigami.Theme.focusColor; visible: r.activeFocus }
-                    TapHandler { onTapped: { r.forceActiveFocus(); root.act("select", r.modelData.iso) } }
+                    Text { id: evProbe; visible: false; text: slot.modelData.ev; font: Kirigami.Theme.defaultFont; wrapMode: Text.Wrap; width: tbl.evTextW }
+                    Rectangle {
+                        id: r
+                        readonly property var modelData: slot.modelData
+                        readonly property bool hovered: hover.hovered
+                        objectName: "pin-" + modelData.iso
+                        width: slot.width
+                        height: slot.height
+                        // Opaque, also when selected: a dragged row passes over the others.
+                        readonly property color base: slot.index % 2 ? Kirigami.Theme.alternateBackgroundColor : Kirigami.Theme.backgroundColor
+                        color: modelData.sel ? Qt.tint(base, Qt.alpha(Kirigami.Theme.highlightColor, 0.2)) : base
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.Row
+                        Accessible.name: modelData.main + ", " + modelData.other
+                        Accessible.description: root.t("reorder")
+                        Keys.onPressed: (e) => {
+                            if (!(e.modifiers & Qt.AltModifier)) return
+                            const to = e.key === Qt.Key_Up ? slot.index - 1 : e.key === Qt.Key_Down ? slot.index + 1 : -1
+                            if (to < 0 || to >= tbl.pins.length) return
+                            tbl.movePin(slot.index, to) // the focus moves along with the row
+                            list.positionViewAtIndex(to, ListView.Contain)
+                            e.accepted = true
+                        }
+                        HoverHandler { id: hover }
+                        Rectangle { anchors.fill: parent; color: "transparent"; border.color: Kirigami.Theme.focusColor; visible: r.activeFocus }
+                        TapHandler { onTapped: { r.forceActiveFocus(); root.act("select", r.modelData.iso) } }
 
-                    Row {
-                        anchors.fill: parent
-                        anchors.rightMargin: list.barW // mirrored to the left in Persian
-                        // the grip
-                        Item {
-                            width: tbl.gripW; height: parent.height
-                            Kirigami.Icon { anchors.centerIn: parent; source: "handle-sort"; width: Kirigami.Units.iconSizes.small; height: width; color: Kirigami.Theme.disabledTextColor }
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                                preventStealing: true
-                                onPressed: list.dragFrom = r.index
-                                onPositionChanged: (m) => {
-                                    const y = mapToItem(list.contentItem, m.x, m.y).y
-                                    list.dropAt = list.rowAt(y)
+                        Row {
+                            anchors.fill: parent
+                            anchors.rightMargin: list.barW // mirrored to the left in Persian
+                            // KDE's own drag handle: mouse and touch, scrolls at the edges, and Space
+                            // starts moving with the arrow keys.
+                            Kirigami.ListItemDragHandle {
+                                id: grip
+                                objectName: "grip-" + r.modelData.iso
+                                width: tbl.gripW; height: parent.height
+                                text: root.t("grip")
+                                QQC2.ToolTip.text: root.t("gripKeys")
+                                Accessible.description: reorderModeActive ? root.t("gripKeys") : root.t("gripSpace")
+                                padding: 0
+                                icon.width: Kirigami.Units.iconSizes.small
+                                icon.height: Kirigami.Units.iconSizes.small
+                                listItem: r
+                                listView: list
+                                onMoveRequested: (from, to) => tbl.movePin(from, to)
+                                property bool dragged: false
+                                onDragActiveChanged: if (dragActive) dragged = true
+                                // After a quick start the row trails the pointer, and the handle does not
+                                // look at the last bit of a flick: put the row where the pointer let go.
+                                property real grabbedAt // the pointer, measured from the middle of the row
+                                property real pointerY // and in the list
+                                Item { // above the handle's own mouse area, which would keep the press to itself
+                                    anchors.fill: parent
+                                    PointHandler {
+                                        onActiveChanged: if (active) grip.grabbedAt = grip.mapToItem(slot, point.position).y - slot.height / 2
+                                        onPointChanged: if (active) grip.pointerY = list.mapFromItem(null, point.scenePosition).y
+                                    }
                                 }
-                                onReleased: {
-                                    let to = list.dropAt
-                                    if (to > list.dragFrom) to -= 1
-                                    if (list.dropAt >= 0 && to !== list.dragFrom) root.act("movePin", { from: list.dragFrom, to: to })
-                                    list.dragFrom = -1; list.dropAt = -1
+                                onDropped: {
+                                    if (dragged) {
+                                        const half = r.height / 2
+                                        const y = Math.max(half, Math.min(list.height - half, pointerY - grabbedAt))
+                                        tbl.movePin(slot.index, tbl.nearestPlace(slot.index, y + list.contentY - list.originY))
+                                    }
+                                    dragged = false
                                 }
-                                onCanceled: { list.dragFrom = -1; list.dropAt = -1 }
                             }
-                        }
-                        QQC2.Label {
-                            visible: tbl.parts[0] > 0
-                            width: visible ? tbl.colW(0) : 0; height: parent.height
-                            text: r.modelData.wd
-                            elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter
-                            leftPadding: Kirigami.Units.smallSpacing; rightPadding: Kirigami.Units.smallSpacing
-                        }
-                        // the main date, with the other calendar's date under it when merged
-                        Column {
-                            objectName: "pinDates"
-                            width: tbl.colW(1); anchors.verticalCenter: parent.verticalCenter
                             QQC2.Label {
-                                objectName: "pinMain"
-                                width: parent.width
-                                text: r.modelData.main; font.weight: Font.DemiBold
-                                elide: Text.ElideNone; wrapMode: Text.NoWrap
+                                visible: tbl.parts[0] > 0
+                                width: visible ? tbl.colW(0) : 0; height: parent.height
+                                text: r.modelData.wd
+                                elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter
                                 leftPadding: Kirigami.Units.smallSpacing; rightPadding: Kirigami.Units.smallSpacing
                             }
+                            // the main date, with the other calendar's date under it when merged
+                            Column {
+                                objectName: "pinDates"
+                                width: tbl.colW(1); anchors.verticalCenter: parent.verticalCenter
+                                QQC2.Label {
+                                    objectName: "pinMain"
+                                    width: parent.width
+                                    text: r.modelData.main; font.weight: Font.DemiBold
+                                    elide: Text.ElideNone; wrapMode: Text.NoWrap
+                                    leftPadding: Kirigami.Units.smallSpacing; rightPadding: Kirigami.Units.smallSpacing
+                                }
+                                QQC2.Label {
+                                    objectName: "pinOther"
+                                    visible: tbl.merged
+                                    width: parent.width
+                                    text: r.modelData.other
+                                    color: Kirigami.Theme.disabledTextColor
+                                    leftPadding: Kirigami.Units.smallSpacing; rightPadding: Kirigami.Units.smallSpacing
+                                }
+                                RowLayout {
+                                    visible: tbl.evUnder && r.modelData.ev !== ""
+                                    width: parent.width
+                                    spacing: Kirigami.Units.smallSpacing
+                                    Item { width: Kirigami.Units.smallSpacing - parent.spacing; height: 1 }
+                                    Rectangle { visible: r.modelData.evColor !== ""; width: 8; height: 8; radius: 4; color: r.modelData.evColor || "transparent" }
+                                    QQC2.Label { objectName: "pinEv"; text: r.modelData.ev; wrapMode: Text.Wrap; Layout.fillWidth: true; rightPadding: Kirigami.Units.smallSpacing }
+                                }
+                                QQC2.Label {
+                                    visible: tbl.gapUnder && text !== ""
+                                    width: parent.width
+                                    text: r.modelData.gap
+                                    font: Kirigami.Theme.smallFont
+                                    color: Kirigami.Theme.disabledTextColor
+                                    elide: Text.ElideRight
+                                    leftPadding: Kirigami.Units.smallSpacing; rightPadding: Kirigami.Units.smallSpacing
+                                }
+                            }
                             QQC2.Label {
-                                objectName: "pinOther"
-                                visible: tbl.merged
-                                width: parent.width
+                                objectName: "pinOther2"
+                                visible: !tbl.merged
+                                width: visible ? tbl.colW(2) : 0; height: parent.height
                                 text: r.modelData.other
-                                color: Kirigami.Theme.disabledTextColor
+                                verticalAlignment: Text.AlignVCenter
                                 leftPadding: Kirigami.Units.smallSpacing; rightPadding: Kirigami.Units.smallSpacing
                             }
-                            RowLayout {
-                                visible: tbl.evUnder && r.modelData.ev !== ""
-                                width: parent.width
-                                spacing: Kirigami.Units.smallSpacing
-                                Item { width: Kirigami.Units.smallSpacing - parent.spacing; height: 1 }
-                                Rectangle { visible: r.modelData.evColor !== ""; width: 8; height: 8; radius: 4; color: r.modelData.evColor || "transparent" }
-                                QQC2.Label { objectName: "pinEv"; text: r.modelData.ev; wrapMode: Text.Wrap; Layout.fillWidth: true; rightPadding: Kirigami.Units.smallSpacing }
+                            Item {
+                                visible: tbl.parts[3] > 0
+                                width: visible ? tbl.colW(3) : 0; height: parent.height
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: Kirigami.Units.smallSpacing; anchors.rightMargin: Kirigami.Units.smallSpacing
+                                    spacing: Kirigami.Units.smallSpacing
+                                    Rectangle { visible: r.modelData.evColor !== ""; width: 8; height: 8; radius: 4; color: r.modelData.evColor || "transparent" }
+                                    QQC2.Label { objectName: "pinEv"; text: r.modelData.ev; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                                }
                             }
                             QQC2.Label {
-                                visible: tbl.gapUnder && text !== ""
-                                width: parent.width
+                                visible: !tbl.gapUnder
+                                width: visible ? tbl.colW(4) : 0; height: parent.height
                                 text: r.modelData.gap
-                                font: Kirigami.Theme.smallFont
                                 color: Kirigami.Theme.disabledTextColor
-                                elide: Text.ElideRight
+                                elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter
                                 leftPadding: Kirigami.Units.smallSpacing; rightPadding: Kirigami.Units.smallSpacing
                             }
-                        }
-                        QQC2.Label {
-                            objectName: "pinOther2"
-                            visible: !tbl.merged
-                            width: visible ? tbl.colW(2) : 0; height: parent.height
-                            text: r.modelData.other
-                            verticalAlignment: Text.AlignVCenter
-                            leftPadding: Kirigami.Units.smallSpacing; rightPadding: Kirigami.Units.smallSpacing
-                        }
-                        Item {
-                            visible: tbl.parts[3] > 0
-                            width: visible ? tbl.colW(3) : 0; height: parent.height
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: Kirigami.Units.smallSpacing; anchors.rightMargin: Kirigami.Units.smallSpacing
-                                spacing: Kirigami.Units.smallSpacing
-                                Rectangle { visible: r.modelData.evColor !== ""; width: 8; height: 8; radius: 4; color: r.modelData.evColor || "transparent" }
-                                QQC2.Label { objectName: "pinEv"; text: r.modelData.ev; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                            QQC2.ToolButton {
+                                objectName: "unpin-" + r.modelData.iso
+                                width: tbl.xW; height: Math.min(parent.height, Kirigami.Units.gridUnit * 1.6)
+                                anchors.verticalCenter: parent.verticalCenter
+                                icon.name: "window-close"
+                                display: QQC2.AbstractButton.IconOnly
+                                text: root.t("remove")
+                                onClicked: root.act("unpin", r.modelData.iso)
                             }
-                        }
-                        QQC2.Label {
-                            visible: !tbl.gapUnder
-                            width: visible ? tbl.colW(4) : 0; height: parent.height
-                            text: r.modelData.gap
-                            color: Kirigami.Theme.disabledTextColor
-                            elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter
-                            leftPadding: Kirigami.Units.smallSpacing; rightPadding: Kirigami.Units.smallSpacing
-                        }
-                        QQC2.ToolButton {
-                            objectName: "unpin-" + r.modelData.iso
-                            width: tbl.xW; height: Math.min(parent.height, Kirigami.Units.gridUnit * 1.6)
-                            anchors.verticalCenter: parent.verticalCenter
-                            icon.name: "window-close"
-                            display: QQC2.AbstractButton.IconOnly
-                            text: root.t("remove")
-                            onClicked: root.act("unpin", r.modelData.iso)
                         }
                     }
                 }
