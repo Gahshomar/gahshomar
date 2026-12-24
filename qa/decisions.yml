@@ -178,7 +178,7 @@ rules:
       for conversion, and no copy-as-text buttons.
     exceptions: >-
       The Garmin app has no month grid; there you turn the parts of a date (rule
-      garmin-converter, 2026-12-24).
+      garmin-converter, 2026-12-24). The Wear OS app has none either (rule wear-converter).
       The `gahshomar` terminal command (`gahshomar convert 1405-01-01`) takes a typed date: a
       terminal has no grid. This is about app windows, panels and widgets.
     applies: [all]
@@ -215,8 +215,7 @@ rules:
     exceptions: >-
       Watches have no room for a toolbar; each follows its approved board on the mockups
       canvas. Garmin has a converter and no month view (rule garmin-converter). Apple Watch
-      has one too (rule apple-watch-converter). Wear OS (page Android): the month view shows one
-      calendar, the main calendar of the UI language, with no switch.
+      has one too (rule apple-watch-converter), and so has Wear OS (rule wear-converter).
     applies: [all]
     review: On every main-view picture (phone, tablet, desktop, both languages), are the switch, month, year, arrows and Today all visible without opening a menu?
 
@@ -250,6 +249,19 @@ rules:
       clock's row, where the language starts.
     applies: [watch]
     review: Does the converter match its board on the mockups canvas (page Apple Watch), do the result and weekday follow the wheels, and is no month name cut in either language on the smallest watch?
+
+  - id: wear-converter
+    since: 2026-12-24
+    rule: >-
+      The Wear OS app has no month page and no month picker. In their place is a converter,
+      "Two dates" (mockup option A): both dates are always on screen, Persian above and
+      Gregorian below, with the weekday between. Every part of a date is one of Wear OS's
+      own pickers (Wear Material 3), one value high: a tap chooses it; the crown, the bezel or
+      a finger moving up or down on it changes it, and the other date follows at once. It opens
+      on today from the button under Coming up. Long month names get smaller and are never cut.
+      Today, Coming up, the tile, the complications and personal events stay.
+    applies: [wear]
+    review: Does the converter match the Android-Wear board on the mockups canvas, on a small and a large round watch, and is there no month grid?
 
   - id: garmin-battery
     since: 2026-12-24

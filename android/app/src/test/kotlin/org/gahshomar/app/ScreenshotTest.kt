@@ -47,6 +47,8 @@ class PhoneScreenshots {
 
     @Test fun calendarFa() = shot("phone-calendar-fa-light", Lang.FA, false)
     @Test fun calendarEn() = shot("phone-calendar-en-dark", Lang.EN, true)
+    @Test fun calendarDarkFa() = shot("phone-calendar-fa-dark", Lang.FA, true)
+    @Test fun calendarLightEn() = shot("phone-calendar-en-light", Lang.EN, false)
     @Test @Config(qualifiers = "w360dp-h640dp-420dpi") fun calendarCompactEn() = shot("phone-compact-calendar-en-dark", Lang.EN, true)
     @Test @Config(qualifiers = "w360dp-h640dp-420dpi") fun calendarCompactFa() = shot("phone-compact-calendar-fa-dark", Lang.FA, true)
     @Test fun pinnedFa() = shot("phone-pinned-fa-light", Lang.FA, false) { it.tab = Tab.Pinned }

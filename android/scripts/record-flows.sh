@@ -170,6 +170,11 @@ if [ "$kind" != wear ]; then
     done
   fi
   if [ "$kind" = widgets ]; then
+    # Widgets show the device's own date: film them on the day the other videos are set to.
+    adb root > /dev/null; adb wait-for-device
+    adb shell settings put global auto_time 0
+    adb shell date 121910002026.00 > /dev/null
+    adb shell am broadcast -a android.intent.action.TIME_SET > /dev/null || true
     for lang in fa en; do
       record "widgets-tile-$lang" $lang org.gahshomar.app.WidgetFlowsTest 540x1200 || status=1
     done

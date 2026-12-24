@@ -1,7 +1,11 @@
 package org.gahshomar.wear
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -14,6 +18,7 @@ import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.gahshomar.core.CalendarKind
 import org.gahshomar.core.Lang
 import org.gahshomar.core.MonthNames
 import org.gahshomar.shared.Fmt
@@ -22,9 +27,13 @@ import org.gahshomar.shared.Store
 import org.gahshomar.shared.clock
 import org.gahshomar.shared.defaultWeek
 import org.gahshomar.shared.mainCalendar
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.math.abs
+import kotlin.math.sign
 
 /** The watch app's flows at a watchable pace, for the review videos CI records (`-e lang fa|en`). */
 @OptIn(ExperimentalTestApi::class)
@@ -43,16 +52,7 @@ class WearFlowsTest {
     /** Logs a caption: the recording script writes it on the video from this moment on. */
     private fun step(en: String, fa: String) = android.util.Log.i("GahshomarFlow", "step: " + if (lang == Lang.FA) fa else en)
 
-    /** The month screen's title ("Month Year ⌄", or "Year ⌄" over the 12 months). */
-    private fun title(containing: String = "") =
-        node(hasText("⌄", substring = true).let { if (containing.isEmpty()) it else it.and(hasText(containing, substring = true)) })
-
     private fun node(m: SemanticsMatcher) = rule.onAllNodes(m, useUnmergedTree = true).onLast()
-
-    private fun crown(px: Float) {
-        rule.onAllNodes(isFocused()).onLast().performRotaryScrollInput { rotateToScrollVertically(px) }
-        beat(900)
-    }
 
     @Test fun watchFlows() {
         clock = { "2026-12-19" }
@@ -69,39 +69,53 @@ class WearFlowsTest {
         beat(1500)
         rule.onRoot().performTouchInput { swipeUp() }
         beat(1500)
-        step("Tap Month", "زدن روی ماه")
-        node(hasText(f.t.widgetMonth)).performClick()
+        step("Tap Convert: today in both calendars", "زدن روی تبدیل: امروز در هر دو تقویم")
+        node(hasText(f.t.convert)).performClick()
         beat(1800)
+        says("persian", 28, 9, 1405)
 
-        val cal = mainCalendar(lang)
-        val (y0, y1) = if (lang == Lang.EN) 2027 to 2028 else 1405 to 1406
-        step("Crown: next month", "تاج ساعت: ماه بعد"); crown(120f)
-        step("Crown: next month", "تاج ساعت: ماه بعد"); crown(120f)
-        step("Crown: back a month", "تاج ساعت: یک ماه به عقب"); crown(-120f)
-        step("Tap the title: the year and its 12 months", "زدن روی عنوان: سال و ۱۲ ماهش")
-        title().performClick()
+        step("Crown: the chosen part, here the Persian day", "تاج ساعت: بخش برگزیده، اینجا روز شمسی")
+        repeat(3) { crown(1) }
+        repeat(2) { crown(-1) }
+        says("persian", 29, 9, 1405)
+        step("Tap the Gregorian month, then turn the crown", "زدن روی ماه میلادی، سپس چرخاندن تاج")
+        part("gregorian-month").performTouchInput { click() }
+        beat(900)
+        repeat(3) { crown(1) }
+        says("gregorian", 20, 3, 2026)
+        step("Slide a finger up on the Persian year", "کشیدن انگشت به بالا روی سال شمسی")
+        slide("persian-year", 4)
+        step("Slide a finger down on the Persian month", "کشیدن انگشت به پایین روی ماه شمسی")
+        slide("persian-month", -3)
         beat(1800)
-        title(f.num(y0)).assertExists()
-        node(androidx.compose.ui.test.hasContentDescription(f.t.months)).assertExists()
-        step("Crown: next year ($y0 to $y1)", "تاج ساعت: سال بعد (${f.num(y0)} به ${f.num(y1)})")
-        crown(120f)
-        beat(1200)
-        title(f.num(y1)).assertExists()
-        step("Crown: back a year", "تاج ساعت: یک سال به عقب")
-        crown(-120f)
-        beat(1200)
-        title(f.num(y0)).assertExists()
-        step("Crown: next year again", "تاج ساعت: دوباره سال بعد")
-        crown(120f)
-        beat(1200)
-        step("Tap ${f.monthName(cal, 1)}", "زدن روی ${f.monthName(cal, 1)}")
-        node(hasText(f.monthName(cal, 1).let { if (lang == Lang.EN) it.take(3) else it })).performClick()
-        beat(1800)
-        title(f.monthName(cal, 1)).assertExists()
-        step("Tap the title, then Today", "زدن روی عنوان، سپس امروز")
-        title().performClick()
-        beat(1200)
-        node(hasText(f.t.today)).performClick()
-        beat(2000)
+    }
+
+    private fun part(tag: String) = rule.onAllNodes(hasTestTag(tag)).onLast()
+    private val density get() = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
+
+    /** One value of the crown: a little more than a picker's height, or one click on an emulator whose crown clicks. */
+    private fun crown(n: Int) {
+        node(isFocused()).performRotaryScrollInput { rotateToScrollVertically(n * 40 * density) }
+        beat(900)
+    }
+
+    /** Slides a finger `n` values up (or down) on a part in real time, and lets go. */
+    private fun slide(tag: String, n: Int) {
+        val before = value(tag)
+        val way = -sign(n.toFloat())
+        part(tag).performTouchInput { down(center); moveBy(Offset(0f, way * viewConfiguration.touchSlop)) }
+        repeat(abs(n) * 8) { part(tag).performTouchInput { moveBy(Offset(0f, way * height / 8f)) }; Thread.sleep(40) }
+        repeat(3) { part(tag).performTouchInput { moveBy(Offset.Zero, 100) } } // stands still, so letting go does not throw it
+        part(tag).performTouchInput { up() }
+        beat(900)
+        assertNotEquals("$tag did not move", before, value(tag))
+    }
+
+    /** A part's value, from what a screen reader says for it: "Persian, Day, 28". */
+    private fun value(tag: String) = part(tag).fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString("").substringAfterLast(if (lang == Lang.FA) "، " else ", ")
+
+    private fun says(cal: String, day: Int, month: Int, year: Int) {
+        val kind = if (cal == "persian") CalendarKind.PERSIAN else CalendarKind.GREGORIAN
+        assertEquals(listOf(f.num(day), f.monthName(kind, month), f.num(year)), listOf("day", "month", "year").map { value("$cal-$it") })
     }
 }

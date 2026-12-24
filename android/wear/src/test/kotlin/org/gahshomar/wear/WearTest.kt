@@ -1,6 +1,28 @@
 package org.gahshomar.wear
 
 import android.content.Context
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performRotaryScrollInput
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.Density
+import androidx.wear.compose.material3.AppScaffold
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollToIndex
@@ -23,6 +45,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
+private const val SMALL = "w192dp-h192dp-round-watch-xhdpi"
 const val TODAY = "2026-12-18"
 /** Wednesday 30 Ordibehesht 1405, about the widest date there is. */
 const val LONG_DATE = "2026-05-20"
@@ -41,6 +64,7 @@ fun testStore(lang: Lang, events: String = SAMPLES): Store {
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w227dp-h227dp-round-watch-xhdpi")
+@OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 class WearScreenshots {
     @get:Rule val rule = createComposeRule()
 
@@ -89,41 +113,159 @@ class WearScreenshots {
         org.junit.Assert.assertTrue("Text cut or shortened: $short", short.isEmpty())
     }
 
-    @Test fun monthEn() {
-        val s = testStore(Lang.EN)
-        rule.setContent { WearApp(s, TODAY, start = "month") }
-        shot("wear-month-en")
-        assertNothingCutAtRest()
-    }
+    private fun convert(lang: Lang, date: String = TODAY) =
+        testStore(lang).let { s -> rule.setContent { WearApp(s, date, start = "convert/{date}") } }
 
-    @Test fun monthFa() {
-        val s = testStore(Lang.FA)
-        rule.setContent { WearApp(s, TODAY, start = "month") }
-        shot("wear-month-fa")
-        assertNothingCutAtRest()
-    }
+    @Test fun convertEn() { convert(Lang.EN); shot("wear-convert-en"); assertNothingCutAtRest() }
+    @Test fun convertFa() { convert(Lang.FA); shot("wear-convert-fa"); assertNothingCutAtRest() }
 
-    /** Every month of a year fits the round screen, also with a sixth week and on the smallest watch. */
-    @Test fun everyMonthFa() = everyMonth("wear-year", Lang.FA)
-    @Test fun everyMonthEn() = everyMonth("wear-year", Lang.EN)
-
-    @Test @Config(qualifiers = "w192dp-h192dp-round-watch-xhdpi")
-    fun everyMonthSmallFa() = everyMonth("wear-year-small", Lang.FA)
-
-    @Test @Config(qualifiers = "w192dp-h192dp-round-watch-xhdpi")
-    fun everyMonthSmallEn() = everyMonth("wear-year-small", Lang.EN)
+    /** Every month name of both calendars fits, on the small and the large watch, at every text size. */
+    @Test fun everyMonthFa() = everyMonth("wear-convert", Lang.FA)
+    @Test fun everyMonthEn() = everyMonth("wear-convert", Lang.EN)
+    @Test @Config(qualifiers = SMALL) fun everyMonthSmallFa() = everyMonth("wear-convert-small", Lang.FA)
+    @Test @Config(qualifiers = SMALL) fun everyMonthSmallEn() = everyMonth("wear-convert-small", Lang.EN)
 
     private fun everyMonth(name: String, lang: Lang) {
-        val s = testStore(lang)
-        val f = Fmt(lang, MonthNames.IRANIAN)
-        val cal = if (lang == Lang.FA) CalendarKind.PERSIAN else CalendarKind.GREGORIAN
-        val day = androidx.compose.runtime.mutableStateOf("2026-04-10")
-        rule.setContent { WearTheme(lang == Lang.FA) { androidx.wear.compose.material3.AppScaffold(timeText = { WearTimeText(f) }) { androidx.compose.runtime.key(day.value) { MonthScreen(s, f, day.value, cal, 0) } } } }
-        for (n in 0L until 12L) {
-            day.value = java.time.LocalDate.parse("2026-04-10").plusMonths(n).toString()
-            shot("$name-${lang.name.lowercase()}-${day.value.take(7)}")
+        val scale = mutableStateOf(1f)
+        val names = mutableStateOf(MonthNames.IRANIAN)
+        val day = mutableStateOf(LONG_DATE)
+        rule.setContent {
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density, scale.value)) {
+                val f = Fmt(lang, names.value)
+                WearTheme(lang == Lang.FA) { AppScaffold(timeText = { WearTimeText(f) }) { key(day.value) { ConverterScreen(f, day.value) } } }
+            }
+        }
+        for (set in MonthNames.entries) for (size in listOf(0.94f, 1f, 1.24f)) for (n in 0L until 12L) {
+            names.value = set; scale.value = size
+            day.value = java.time.LocalDate.parse("2026-01-28").plusMonths(n).toString()
+            rule.waitForIdle()
+            if (set == MonthNames.IRANIAN || n == 0L) shot("$name${if (set == MonthNames.AFGHAN) "-afghan" else ""}-${lang.name.lowercase()}-${(size * 100).toInt()}-${day.value.take(7)}")
             assertNothingCutAtRest()
         }
+    }
+
+    private fun part(tag: String) = rule.onNodeWithTag(tag)
+    /** What a screen reader says for a part: "Persian, Day, 27". */
+    private fun value(tag: String) = part(tag).fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString("")
+    private fun ComposeContentTestRule.says(persian: String, gregorian: String, weekday: String) {
+        waitForIdle()
+        val sep = if (persian[0] > 'z') "، " else ", "
+        fun text(tag: String) = value(tag).substringAfterLast(sep)
+        assertEquals(persian, listOf("day", "month", "year").joinToString(" ") { text("persian-$it") })
+        assertEquals(gregorian, listOf("day", "month", "year").joinToString(" ") { text("gregorian-$it") })
+        onNodeWithTag("weekday").assertTextEquals(weekday)
+    }
+    /** Turns the crown `n` values on the part that has it: a little over one value (38 dp) at a time. */
+    private fun crown(n: Int) = repeat(kotlin.math.abs(n)) {
+        rule.onNode(androidx.compose.ui.test.isFocused()).performRotaryScrollInput { rotateToScrollVertically(kotlin.math.sign(n.toFloat()) * 80f) }
+        rule.waitForIdle()
+    }
+
+    /** Opens on today; the crown turns the chosen part; the other date and the weekday follow. */
+    @Test fun crownTurnsTheChosenPart() {
+        convert(Lang.EN)
+        rule.says("27 Azar 1405", "18 December 2026", "Friday")
+        crown(1)
+        rule.says("28 Azar 1405", "19 December 2026", "Saturday")
+        crown(2)
+        rule.says("30 Azar 1405", "21 December 2026", "Monday")
+        crown(-3)
+        rule.says("27 Azar 1405", "18 December 2026", "Friday")
+        part("gregorian-year").performTouchInput { click() }
+        crown(1)
+        rule.says("27 Azar 1406", "18 December 2027", "Saturday")
+        part("gregorian-month").performTouchInput { click() }
+        crown(1)
+        rule.says("28 Dey 1405", "18 January 2027", "Monday")
+        shot("wear-convert-gregorian-month-en")
+    }
+
+    /** Slides a finger `n` values up (or down) on a part, and lets go. */
+    private fun slide(tag: String, n: Int) {
+        part(tag).performTouchInput {
+            val way = -kotlin.math.sign(n.toFloat())
+            down(center); moveBy(Offset(0f, way * viewConfiguration.touchSlop))
+            repeat(kotlin.math.abs(n) * 4) { moveBy(Offset(0f, way * height / 4f), 100) }
+            repeat(3) { moveBy(Offset.Zero, 100) } // stands still, so letting go does not throw it
+            up()
+        }
+        rule.waitForIdle()
+    }
+
+    /** A finger up is the next one, down the one before, and it chooses the part under it. */
+    @Test fun aFingerTurnsThePartUnderIt() {
+        convert(Lang.FA)
+        slide("persian-month", 2)
+        rule.says("۲۷ بهمن ۱۴۰۵", "۱۶ فوریه ۲۰۲۷", "سه‌شنبه")
+        rule.onNode(androidx.compose.ui.test.isFocused()).assert(androidx.compose.ui.test.hasTestTag("persian-month"))
+        slide("gregorian-day", -1)
+        rule.says("۲۶ بهمن ۱۴۰۵", "۱۵ فوریه ۲۰۲۷", "دوشنبه")
+        shot("wear-convert-gregorian-day-fa")
+    }
+
+    /** The day list is as long as the month: 31 Shahrivar, one month on, is 30 Mehr, and the next day is 1 Mehr. */
+    @Test fun theDaysFollowTheMonth() {
+        convert(Lang.EN, "2026-09-22")
+        rule.says("31 Shahrivar 1405", "22 September 2026", "Tuesday")
+        slide("persian-month", 1)
+        rule.says("30 Mehr 1405", "22 October 2026", "Thursday")
+        slide("persian-day", 1)
+        rule.says("1 Mehr 1405", "23 September 2026", "Wednesday")
+    }
+
+    @Test fun aScreenReaderTurnsAPart() {
+        convert(Lang.EN)
+        assertEquals("Persian, Year, 1405", value("persian-year"))
+        part("persian-year").performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+        part("persian-year").performScrollToIndex(1366 - 1201)
+        rule.says("27 Azar 1366", "18 December 1987", "Friday")
+    }
+
+    /** Every month name fits its picker whole. The pickers hide their texts from the test above, so they are measured here. */
+    @Test fun everyNameFits() = namesFit()
+    @Test @Config(qualifiers = SMALL) fun everyNameFitsSmall() = namesFit()
+    private fun namesFit() {
+        val texts = Lang.entries.flatMap { l -> MonthNames.entries.flatMap { n -> CalendarKind.entries.flatMap { c -> (1..12).map { Part.MONTH to Fmt(l, n).monthName(c, it) } } } + listOf(Part.DAY to Fmt(l, MonthNames.IRANIAN).num(28), Part.YEAR to Fmt(l, MonthNames.IRANIAN).num(2068)) }.distinct()
+        rule.setContent {
+            val k = scaleOf(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp)
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density, 1.24f)) {
+                WearTheme(false) { androidx.compose.foundation.layout.Box { for ((p, t) in texts) PartText(t, k, partSize(p, k), androidx.compose.ui.graphics.Color.White) } }
+            }
+        }
+        for ((_, t) in texts) rule.onAllNodesWithText(t).fetchSemanticsNodes().forEach { n ->
+            val rs = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            n.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(rs)
+            org.junit.Assert.assertFalse("$t is cut", rs.isEmpty() || rs.any { it.hasVisualOverflow })
+        }
+    }
+
+    /** The edge button opens the converter on today; an event or occasion opens it on its own date. */
+    @Test fun buttonsOpenTheConverter() {
+        val s = testStore(Lang.EN)
+        rule.setContent { WearApp(s, TODAY) }
+        rule.onNode(hasScrollToIndexAction()).performScrollToIndex(2)
+        rule.onNodeWithText("Yalda", substring = true).performClick()
+        rule.says("30 Azar 1405", "21 December 2026", "Monday")
+    }
+
+    @Test fun endOfTheListFa() {
+        val s = testStore(Lang.FA)
+        rule.setContent { WearApp(s, TODAY) }
+        rule.onNode(hasScrollToIndexAction()).performTouchInput { repeat(8) { swipeUp() } }
+        rule.onNodeWithText("تبدیل").assertExists()
+        shot("wear-end-fa")
+    }
+
+    @Test fun theEdgeButtonOpensToday() {
+        val s = testStore(Lang.EN)
+        rule.setContent { WearApp(s, TODAY) }
+        rule.onNode(hasScrollToIndexAction()).performTouchInput { repeat(8) { swipeUp() } }
+        shot("wear-end-en")
+        rule.onNodeWithText("Convert").performSemanticsAction(SemanticsActions.OnClick)
+        rule.says("27 Azar 1405", "18 December 2026", "Friday")
     }
 
     // gahshomar.org's pictures (CI artifact `website-shots`; names are the site's contract).
@@ -135,8 +277,8 @@ class WearScreenshots {
     }
     @Test fun siteTodayFa() = site("wear-fa", Lang.FA, "today")
     @Test fun siteTodayEn() = site("wear-en", Lang.EN, "today")
-    @Test fun siteMonthFa() = site("wear-month-fa", Lang.FA, "month")
-    @Test fun siteMonthEn() = site("wear-month-en", Lang.EN, "month")
+    @Test fun siteDatesFa() = site("wear-dates-fa", Lang.FA, "convert/{date}")
+    @Test fun siteDatesEn() = site("wear-dates-en", Lang.EN, "convert/{date}")
 
     // The store listing's watch screenshots (fastlane layout; android.yml uploads them to Play).
     private fun store(lang: Lang, n: Int, start: String) {
@@ -148,8 +290,8 @@ class WearScreenshots {
     }
     @Test fun storeTodayFa() = store(Lang.FA, 1, "today")
     @Test fun storeTodayEn() = store(Lang.EN, 1, "today")
-    @Test fun storeMonthFa() = store(Lang.FA, 2, "month")
-    @Test fun storeMonthEn() = store(Lang.EN, 2, "month")
+    @Test fun storeDatesFa() = store(Lang.FA, 2, "convert/{date}")
+    @Test fun storeDatesEn() = store(Lang.EN, 2, "convert/{date}")
 
     /** Coming up, one scroll down: two-line rows with the Persian date and the countdown. */
     @Test fun comingUpFa() {
@@ -165,24 +307,39 @@ class WearScreenshots {
         rule.onNode(androidx.compose.ui.test.hasScrollToIndexAction()).performScrollToIndex(2)
         shot("wear-coming-en")
     }
+}
 
-    @Test fun monthsFa() = months("wear-months-fa", Lang.FA)
-    @Test fun monthsEn() = months("wear-months-en", Lang.EN)
+/** The arithmetic of the converter's parts. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class PartTest {
+    private val p = CalendarKind.PERSIAN
+    private val g = CalendarKind.GREGORIAN
+    private fun iso(y: Int, m: Int, d: Int) = org.gahshomar.core.fromYmd(p, y, m.toUByte(), d.toUByte())
 
-    @Test @Config(qualifiers = "w192dp-h192dp-round-watch-xhdpi")
-    fun monthsSmallFa() = months("wear-months-small-fa", Lang.FA)
-
-    @Test @Config(qualifiers = "w192dp-h192dp-round-watch-xhdpi")
-    fun monthsSmallEn() = months("wear-months-small-en", Lang.EN)
-
-    private fun months(name: String, lang: Lang) {
-        val s = testStore(lang)
-        val f = Fmt(lang, MonthNames.IRANIAN)
-        val cal = if (lang == Lang.FA) CalendarKind.PERSIAN else CalendarKind.GREGORIAN
-        rule.setContent { WearTheme(lang == Lang.FA) { androidx.wear.compose.material3.AppScaffold(timeText = { WearTimeText(f) }) { MonthScreen(s, f, TODAY, cal, 0, startInMonths = true) } } }
-        shot(name)
-        assertNothingCutAtRest()
+    @Test fun theDayStaysInsideTheMonth() {
+        assertEquals(iso(1405, 7, 30), withPart(iso(1405, 6, 31), p, Part.MONTH, 7))
+        assertEquals("2027-02-28", withPart("2028-02-29", g, Part.YEAR, 2027))
+        // 1403 is a leap year, 1404 is not.
+        assertEquals(iso(1404, 12, 29), withPart(iso(1403, 12, 30), p, Part.YEAR, 1404))
+        assertEquals(1..29, valueAndRange(iso(1404, 12, 1), p, Part.DAY).second)
+        assertEquals(1..30, valueAndRange(iso(1403, 12, 1), p, Part.DAY).second)
     }
+
+    /** No part leads out of the years 1201 to 1599, and every date there is one both calendars' pickers can show. */
+    @Test fun theYearsEnd() {
+        assertEquals(iso(1201, 1, 1), withPart(iso(1201, 1, 1), g, Part.MONTH, 1))
+        assertEquals(1201..1599, valueAndRange(TODAY, p, Part.YEAR).second)
+        for (d in listOf(iso(1201, 1, 1), iso(1599, 12, 29))) for (c in listOf(p, g)) for (part in Part.entries) {
+            val (at, range) = valueAndRange(d, c, part)
+            assertEquals(true, at in range)
+            for (to in listOf(range.first, range.last)) withPart(d, c, part, to).let { assertEquals(it, true, it >= iso(1201, 1, 1) && it <= iso(1599, 12, 29)) }
+        }
+    }
+
+    /** From any day, either date can be turned to any other: here, 12 Mordad 1366. */
+    @Test fun reachesAFarDate() =
+        assertEquals("1987-08-03", withPart(withPart(withPart(TODAY, p, Part.YEAR, 1366), p, Part.MONTH, 5), p, Part.DAY, 12))
 }
 
 @RunWith(RobolectricTestRunner::class)
