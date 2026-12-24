@@ -167,6 +167,16 @@ jobs:
       - run: cargo build --release -p gahshomar-cli -p gahshomar-gtk
       - name: Films
         run: linux/tests/desktops/run.sh "$RUNNER_TEMP/films" target/release
+      - name: The panels' month popup (in the image the films built)
+        if: ${{ !cancelled() }}
+        run: >
+          docker run --rm -v "$PWD:/src:ro" -v "$RUNNER_TEMP/popup:/out" gahshomar-desktops
+          /src/linux/tests/panels.sh /out /src/target/release/gahshomar
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: panel-popup
+          path: ${{ runner.temp }}/popup
       - uses: actions/upload-artifact@v4
         if: always()
         with:

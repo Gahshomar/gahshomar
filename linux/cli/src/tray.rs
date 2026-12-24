@@ -146,7 +146,7 @@ impl ksni::Tray for Tray {
                 let iso = it.iso.clone();
                 items.push(
                     StandardItem {
-                        label: format!("{} {} {}", it.title, s.sep(), it.in_text),
+                        label: format!("{}{}{}", it.title, s.sep(), it.in_text),
                         activate: Box::new(move |_: &mut Self| open_or_log(Some(&iso))),
                         ..Default::default()
                     }

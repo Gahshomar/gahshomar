@@ -28,6 +28,7 @@ jobs:
         run: >
           pacman -Syu --noconfirm -q --needed base-devel git cargo clang gtk4 libadwaita fontconfig dbus namcap
           qt6-base qt6-declarative qt6-svg kirigami kirigami-addons qqc2-desktop-style plasma-workspace
+          meson json-glib xfce4-panel
       - uses: actions/checkout@v4
       - name: Build the package from this commit
         run: |
@@ -46,7 +47,8 @@ jobs:
           for f in /usr/bin/gahshomar-gtk /usr/bin/gahshomar-kde /usr/share/applications/org.gahshomar.Gahshomar.desktop \
                    /usr/share/dbus-1/services/org.gahshomar.Gahshomar.Service.service \
                    /usr/share/gnome-shell/extensions/gahshomar@gahshomar.org/metadata.json \
-                   /usr/share/plasma/plasmoids/org.gahshomar.gahshomar.applet/metadata.json; do
+                   /usr/share/plasma/plasmoids/org.gahshomar.gahshomar.applet/metadata.json \
+                   /usr/lib/xfce4/panel/plugins/libgahshomar.so /usr/share/xfce4/panel/plugins/gahshomar.desktop; do
             test -e "$f" || { echo "missing $f"; exit 1; }
           done
           grep -q "Exec=/usr/bin/gahshomar service" /usr/share/dbus-1/services/org.gahshomar.Gahshomar.Service.service

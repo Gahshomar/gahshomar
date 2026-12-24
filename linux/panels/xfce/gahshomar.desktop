@@ -1,0 +1,11 @@
+[Xfce Panel]
+Type=X-XFCE-PanelPlugin
+Encoding=UTF-8
+Name=Gahshomar Persian Calendar
+Name[fa]=گاه‌شمار، تقویم شمسی
+Comment=Today's Persian date, with the month and your yearly events
+Comment[fa]=تاریخ شمسی امروز، با ماه و رویدادهای سالانهٔ شما
+Icon=org.gahshomar.Gahshomar
+X-XFCE-Module=gahshomar
+X-XFCE-Internal=false
+X-XFCE-API=2.0

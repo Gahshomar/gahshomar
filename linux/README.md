@@ -4,6 +4,8 @@
   right app for the desktop (the Plasma app on KDE).
 - `gahshomar`: the command line, the panel text for bars, the tray icon and the
   D-Bus service that the GNOME Shell extension and the Plasma applet read.
+- `panels/`: the Xfce panel plugin, in C with GTK 3. Its month popup is one widget, made
+  to be shared with other GTK 3 panels; everything in it comes from the D-Bus service.
 - `gnome-shell/`: the GNOME top-bar extension. It works on its own (date, month,
   occasions); with the app installed it also shows your events.
 
@@ -66,9 +68,13 @@ and add `"custom/gahshomar"` to `modules-center` (or left or right). The tooltip
 shows the full date, the Gregorian date, the month (in English) and what is coming up. Waybar's `tray` module also shows
 `gahshomar tray`.
 
-**Xfce**: add a *Generic Monitor* to the panel with the command
-`gahshomar panel --format genmon` and a period of 60 seconds. Clicking it opens the app;
-the tooltip is the same as Waybar's.
+**Xfce** (4.18 or newer): right-click the panel, *Panel*, *Add New Items*, and add
+*Gahshomar Persian Calendar*. It shows today's Persian date; clicking it opens the month
+with your events, and *Properties* in its menu opens the app's settings. It is built from
+`panels/` (`meson setup build linux/panels --prefix=/usr && meson install -C build`; the AUR
+package has it). A Flatpak cannot add panel plugins. Without the plugin, add a *Generic
+Monitor* with the command `gahshomar panel --format genmon` and a period of 60 seconds:
+clicking it opens the app; the tooltip is the same as Waybar's.
 
 **Polybar**:
 

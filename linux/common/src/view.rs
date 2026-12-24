@@ -143,6 +143,53 @@ pub fn today_view(ctx: &Ctx, today: Day) -> TodayView {
     }
 }
 
+/// The words around the data, for the panel applets.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LabelsView {
+    pub lang: Lang,
+    /// Right to left.
+    pub rtl: bool,
+    pub app: &'static str,
+    pub today: &'static str,
+    pub persian: &'static str,
+    pub gregorian: &'static str,
+    pub month: &'static str,
+    pub year: &'static str,
+    pub previous_month: &'static str,
+    pub next_month: &'static str,
+    pub coming_up: &'static str,
+    pub nothing_coming_up: &'static str,
+    pub open_app: &'static str,
+    /// With "…": it asks for the event's name and date.
+    pub new_event: String,
+    pub settings: &'static str,
+    /// Between a date and a countdown (" · ", "، ").
+    pub separator: &'static str,
+}
+
+pub fn labels_view(ctx: &Ctx) -> LabelsView {
+    let t = strings(ctx.lang);
+    LabelsView {
+        lang: ctx.lang,
+        rtl: ctx.lang == Lang::Fa,
+        app: t.app,
+        today: t.today,
+        persian: ctx.cal_name(CalendarKind::Persian),
+        gregorian: ctx.cal_name(CalendarKind::Gregorian),
+        month: t.month,
+        year: t.year,
+        previous_month: t.prev_month,
+        next_month: t.next_month,
+        coming_up: t.coming,
+        nothing_coming_up: t.no_up,
+        open_app: t.open_app,
+        new_event: format!("{}…", t.new_ev),
+        settings: t.settings,
+        separator: t.sep(),
+    }
+}
+
 /// One cell of a month.
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -299,6 +346,8 @@ pub fn coming_up(ctx: &Ctx, book: &EventBook, from: Day, days: u32, cal: Calenda
 #[serde(rename_all = "camelCase")]
 pub struct DayView {
     pub iso: String,
+    pub persian: YmdJson,
+    pub gregorian: YmdJson,
     pub weekday: String,
     /// The date in the calendar being viewed.
     pub long: String,
@@ -312,6 +361,8 @@ pub struct DayView {
 pub fn day_view(ctx: &Ctx, book: &EventBook, day: Day, cal: CalendarKind, today: Day) -> DayView {
     DayView {
         iso: day.to_iso(),
+        persian: day.persian().into(),
+        gregorian: day.gregorian().into(),
         weekday: ctx.weekday(day).into(),
         long: ctx.long(day, cal),
         other_calendar: ctx.cal_name(cal.other()).into(),
