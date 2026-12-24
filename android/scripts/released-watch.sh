@@ -12,10 +12,11 @@ adb logcat -c || true
 adb shell am start -W -n $pkg/org.gahshomar.wear.WearActivity > /dev/null
 sleep 10
 adb exec-out screencap -p > "$out/watch-app.png"
-debug() { adb shell am broadcast -a com.google.android.wearable.app.DEBUG_SURFACE "$@"; }
-index=$(debug --es operation add-tile --ecn component $pkg/org.gahshomar.wear.TodayTileService | tee /dev/stderr | grep -o 'Index=\[[0-9]*' | grep -o '[0-9]*$' || echo 0)
+added=$(adb shell am broadcast -a com.google.android.wearable.app.DEBUG_SURFACE --es operation add-tile --ecn component $pkg/org.gahshomar.wear.TodayTileService)
+echo "$added"
+index=$(sed -n 's/.*Index=\[\([0-9]*\).*/\1/p' <<< "$added")
 sleep 3
-debug --es operation show-tile --ei index "$index"
+adb shell am broadcast -a com.google.android.wearable.app.DEBUG_SYSUI --es operation show-tile --ei index "${index:-0}"
 sleep 10
 adb exec-out screencap -p > "$out/watch-tile.png"
 adb shell uiautomator dump /sdcard/tile.xml > /dev/null

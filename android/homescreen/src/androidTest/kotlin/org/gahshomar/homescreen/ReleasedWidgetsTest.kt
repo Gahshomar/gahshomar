@@ -8,12 +8,14 @@ import android.content.ComponentName
 import android.content.Context
 import android.icu.util.Calendar
 import android.icu.util.ULocale
+import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.util.SizeF
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -38,7 +40,7 @@ class ReleasedWidgetsTest {
     private class Spot(val key: String, val receiver: String, val width: Int, val height: Int)
 
     private val spots = listOf(
-        Spot("today-icon", "TodayWidgetReceiver", 64, 64),
+        Spot("today-icon", "TodayWidgetReceiver", 80, 80),
         Spot("today", "TodayWidgetReceiver", 170, 170),
         Spot("coming", "ComingUpWidgetReceiver", 340, 170),
         Spot("month", "MonthWidgetReceiver", 340, 380),
@@ -65,6 +67,13 @@ class ReleasedWidgetsTest {
     private fun loading(v: View) = tree(v).any { it is ProgressBar }
     private fun loaded(v: View) = !loading(v) && said(v).any { year in it || yearFa in it }
 
+    /** Texts and pictures that are not whole on the screen, or end in "…". */
+    private fun cut(v: View) = tree(v).filter { it is TextView || it is ImageView }.filter { t ->
+        val r = Rect()
+        t.width > 0 && t.height > 0 && (!t.getLocalVisibleRect(r) || r.height() < t.height || r.width() < t.width) ||
+            t is TextView && t.layout?.let { l -> l.height > t.height + 1 || (0 until l.lineCount).any { l.getEllipsisCount(it) > 0 } } == true
+    }.map { (it as? TextView)?.text ?: it.javaClass.simpleName }
+
     private fun waitFor(ms: Long, done: () -> Boolean): Boolean {
         val until = System.currentTimeMillis() + ms
         while (System.currentTimeMillis() < until) {
@@ -88,6 +97,7 @@ class ReleasedWidgetsTest {
                     val provider = ComponentName(APP, "org.gahshomar.app.glance." + s.receiver)
                     val old = kept.getInt(s.key, 0).takeIf { it != 0 && manager.getAppWidgetInfo(it) != null }
                     val id = old ?: host.allocateAppWidgetId().also {
+                        // The worst a launcher does (the Pixel's on Android 17): Android's own margin counted in the size.
                         val options = Bundle().apply {
                             putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, s.width)
                             putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, s.width)
@@ -100,7 +110,6 @@ class ReleasedWidgetsTest {
                     }
                     Log.i(TAG, "${s.key}: widget $id, ${if (old == null) "new" else "there before"}")
                     val view = host.createView(a, id, manager.getAppWidgetInfo(id))
-                    view.setPadding(0, 0, 0, 0)
                     views[s.key] = view
                     column.addView(view, LinearLayout.LayoutParams((s.width * density).toInt(), (s.height * density).toInt()).apply { bottomMargin = 24 })
                 }
@@ -108,6 +117,7 @@ class ReleasedWidgetsTest {
             try {
                 then()
             } finally {
+                Thread.sleep(1500) // the last change is drawn
                 device.executeShellCommand("screencap -p /sdcard/widgets.png")
                 main { host.stopListening() }
             }
@@ -125,6 +135,9 @@ class ReleasedWidgetsTest {
         waitFor(90_000) { views.values.all(::loaded) }
         val bad = main { views.filterValues { !loaded(it) }.map { (k, v) -> "$k: " + (if (loading(v)) "still loading" else "shows ${said(v)}") } }
         assertTrue(bad.joinToString("\n"), bad.isEmpty())
+        Thread.sleep(1500) // laid out and drawn
+        val clipped = main { views.mapValues { cut(it.value) }.filterValues { it.isNotEmpty() } }
+        assertTrue("Cut off: $clipped", clipped.isEmpty())
         val month = views.getValue("month")
         fun title() = said(month).filter { "▾" in it }
         val before = main { title() }

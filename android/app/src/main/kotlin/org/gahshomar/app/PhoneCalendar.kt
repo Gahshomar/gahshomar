@@ -48,15 +48,17 @@ class PhoneCalendars(private val resolver: ContentResolver) {
      * Makes [calendar] hold exactly [dates] for the yearly events in [ids] from [from] on, and takes
      * those events out of any other calendar they were added to before, along with the [gone] ones,
      * which the user has deleted from Gahshomar since. A date already there unchanged stays as it is,
-     * also one that came from the .ics file. Days before [from] are never touched.
+     * also one that came from the .ics file, known by its day and title: [translated] has the same dates in
+     * the app's other language, in which the file may have been made. Days before [from] are never touched.
      */
-    fun add(calendar: Long, ids: Set<String>, gone: Set<String>, from: String, dates: List<CalendarDate>): Added {
+    fun add(calendar: Long, ids: Set<String>, gone: Set<String>, from: String, dates: List<CalendarDate>, translated: List<CalendarDate> = emptyList()): Added {
         val here = rows("${Events.CALENDAR_ID} = $calendar", from)
         val ours = here.filter { it.mark != null }.associateBy { it.mark }
-        val others = here.filter { it.mark == null }.associateBy { it.content }
+        val others = here.filter { it.mark == null }.associateBy { it.content.start to it.content.title }
+        val titles = (dates + translated).groupBy({ markOf(it) }, { it.title })
         val keep = mutableSetOf<Long>()
         val new = dates.filter { d ->
-            val row = ours[markOf(d)]?.takeIf { it.content == contentOf(d) && it.alarm == minutes(d) } ?: others[contentOf(d)]
+            val row = ours[markOf(d)]?.takeIf { it.content == contentOf(d) && it.alarm == minutes(d) } ?: titles.getValue(markOf(d)).firstNotNullOfOrNull { others[millis(d.date) to it] }
             if (row != null) keep += row.id
             row == null
         }

@@ -190,6 +190,8 @@ class FlowsTest {
         val name = if (lang == Lang.FA) "شخصی" else "Personal"
         LocalCalendar.create(name)
         step("Add your events to a calendar on the phone: Android asks first", "افزودن رویدادها به تقویم گوشی: نخست اندروید اجازه می‌خواهد")
+        // The message that the event was saved covers the button on a tablet for a few seconds.
+        rule.waitUntil(15_000) { !exists(hasText(t.saved)) }
         // Big screens have it as a button, phones in the menu.
         if (!exists(hasText(t.addToCalendar))) tap(node(hasContentDescription(t.more)))
         tap(node(hasText(t.addToCalendar)), 1500)

@@ -98,6 +98,8 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
 import org.gahshomar.shared.TourStep
 import org.gahshomar.shared.other
 
@@ -119,11 +121,10 @@ fun GahshomarApp(s: AppState) {
     // One-shot: the message is taken before it shows, so a rotation, language or theme change
     // (which recreates the screen) does not show it again.
     LaunchedEffect(Unit) {
-        androidx.compose.runtime.snapshotFlow { s.message }.collect { m ->
-            if (m != null) {
-                s.message = null
-                snack.showSnackbar(m)
-            }
+        // A newer message takes the place of the one that shows, instead of waiting for it.
+        androidx.compose.runtime.snapshotFlow { s.message }.filterNotNull().collectLatest { m ->
+            s.message = null
+            snack.showSnackbar(m)
         }
     }
     // Settings hides the snackbar host, which pauses a showing message's timer: drop it there,
