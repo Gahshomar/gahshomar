@@ -38,7 +38,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /** The phone's calendar storage, as far as the app uses it: the real tables' columns in an empty database.
- *  SmokeTest does the same against Android's own on the emulator. */
+ *  PhoneCalendarDeviceTest does the same against Android's own on the emulator. */
 class FakeCalendars : ContentProvider() {
     lateinit var db: SQLiteDatabase
 
