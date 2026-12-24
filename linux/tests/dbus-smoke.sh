@@ -9,7 +9,10 @@ export GAHSHOMAR_HOME=$(mktemp -d) GAHSHOMAR_TODAY=2026-12-18
 cat > "$GAHSHOMAR_HOME/events.json" <<'JSON'
 {"app":"gahshomar","v":2,"events":[{"id":"sara","title":"Sara's birthday","cal":"persian","m":9,"d":28,"y":1371,"alarm":1,"note":""}]}
 JSON
-"$BIN" service & PID=$!
+# A copy, so that it can disappear below as in an update.
+mkdir "$GAHSHOMAR_HOME/bin"
+cp "$BIN" "$GAHSHOMAR_HOME/bin/service"
+PATH="$GAHSHOMAR_HOME/bin:$PATH" "$GAHSHOMAR_HOME/bin/service" service & PID=$!
 trap 'kill $PID 2>/dev/null || true' EXIT
 for _ in $(seq 50); do gdbus introspect --session -d org.gahshomar.Gahshomar.Service -o /org/gahshomar/Gahshomar/Service >/dev/null 2>&1 && break; sleep 0.1; done
 call() { gdbus call --session -d org.gahshomar.Gahshomar.Service -o /org/gahshomar/Gahshomar/Service -m "org.gahshomar.Gahshomar.Service1.$1" "${@:2}"; }
@@ -46,6 +49,20 @@ grep -q EventsChanged "$GAHSHOMAR_HOME/mon.txt" || { echo "FAIL: no EventsChange
 echo ok: EventsChanged
 gdbus call --session -d org.gahshomar.Gahshomar.Service -o /org/gahshomar/Gahshomar/Service -m org.freedesktop.DBus.Properties.Get org.gahshomar.Gahshomar.Service1 Lang | grep -q "'fa'" || { echo "FAIL: Lang property did not follow the settings"; exit 1; }
 echo ok: Lang property
+
+# OpenApp after an update removed the running program: the new one on PATH opens
+# the day; with none there it says so, and the GNOME extension starts the app.
+rm "$GAHSHOMAR_HOME/bin/service"
+if command -v gahshomar >/dev/null; then echo "skipped: OpenApp without the program (gahshomar is installed here)"
+elif call OpenApp 2026-12-21 2>/dev/null; then echo "FAIL: OpenApp hides that nothing started"; exit 1
+else echo ok: OpenApp reports a failed start; fi
+printf '#!/bin/sh\necho "$@" > "%s/opened"\n' "$GAHSHOMAR_HOME" > "$GAHSHOMAR_HOME/bin/gahshomar"
+chmod +x "$GAHSHOMAR_HOME/bin/gahshomar"
+opened() { for _ in $(seq 50); do [ -s "$GAHSHOMAR_HOME/opened" ] && break; sleep 0.1; done; expect "$1" "$(cat "$GAHSHOMAR_HOME/opened" 2>&1)" "$2"; rm -f "$GAHSHOMAR_HOME/opened"; }
+call OpenApp 2026-12-21 >/dev/null
+opened "OpenApp opens the day" "open 2026-12-21"
+search ActivateResult event/2026-12-19/sara "['sara']" 0 >/dev/null
+opened "a search result opens its day" "open 2026-12-19"
 
 # The published interface matches the service.
 gdbus introspect --session -d org.gahshomar.Gahshomar.Service -o /org/gahshomar/Gahshomar/Service --xml > "$GAHSHOMAR_HOME/intro.xml"

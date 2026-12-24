@@ -101,8 +101,7 @@ impl Service {
 
     /// Opens the app, on a day when `iso` is a date.
     async fn open_app(&self, iso: &str) -> fdo::Result<()> {
-        crate::tray::open(Day::parse_iso(iso).is_ok().then_some(iso));
-        Ok(())
+        crate::tray::open(Day::parse_iso(iso).is_ok().then_some(iso)).map_err(|e| fdo::Error::Failed(e.to_string()))
     }
 
     /// The saved language ("fa" or "en").

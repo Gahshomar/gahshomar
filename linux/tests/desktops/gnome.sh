@@ -109,11 +109,20 @@ ev 'Main.overview.show()'
 sleep 1
 D="Main.overview.searchController._searchResults._providers.find(p => p.id === 'org.gahshomar.Gahshomar.desktop').display"
 type_() { local i; for ((i = 1; i <= ${#1}; i++)); do ev "Main.overview.searchEntry.set_text('${1:0:i}')"; sleep 0.15; done; }
+clear_() { ev "Main.overview.searchEntry.set_text('')"; sleep 0.5; }
+if [ "$LANGC" = fa ]; then type_ سارا; else type_ sara; fi
+sleep 2.5
+still search-event
+clear_
 if [ "$LANGC" = fa ]; then type_ نوروز; else type_ nowruz; fi
-sleep 3
+sleep 2.5
 still search
-ev "Main.overview.searchEntry.set_text('')"
-sleep 0.5
+step "A Gregorian date is shown in Persian, a Persian one in Gregorian" "تاریخ میلادی به شمسی نشان داده می‌شود و تاریخ شمسی به میلادی"
+clear_
+type_ 2026-12-21
+sleep 2.5
+still search-gregorian
+clear_
 type_ 1405/10/11
 sleep 2.5
 still search-date

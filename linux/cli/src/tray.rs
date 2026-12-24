@@ -128,7 +128,7 @@ impl ksni::Tray for Tray {
     }
 
     fn activate(&mut self, _x: i32, _y: i32) {
-        open(None);
+        open_or_log(None);
     }
 
     fn menu(&self) -> Vec<ksni::MenuItem<Self>> {
@@ -148,7 +148,7 @@ impl ksni::Tray for Tray {
                 items.push(
                     StandardItem {
                         label: format!("{} {} {}", it.title, s.sep(), it.in_text),
-                        activate: Box::new(move |_: &mut Self| open(Some(&iso))),
+                        activate: Box::new(move |_: &mut Self| open_or_log(Some(&iso))),
                         ..Default::default()
                     }
                     .into(),
@@ -159,7 +159,7 @@ impl ksni::Tray for Tray {
         items.push(
             StandardItem {
                 label: s.open_app.to_string(),
-                activate: Box::new(|_: &mut Self| open(None)),
+                activate: Box::new(|_: &mut Self| open_or_log(None)),
                 ..Default::default()
             }
             .into(),
@@ -181,16 +181,26 @@ impl ksni::Tray for Tray {
     }
 }
 
-/// Opens the app through `gahshomar open`, on a day if given.
-pub fn open(iso: Option<&str>) {
-    let Ok(me) = std::env::current_exe() else { return };
+/// Opens the app through `gahshomar open`, on a day if given. The error is the
+/// caller's to report: the GNOME extension starts the app itself after one.
+pub fn open(iso: Option<&str>) -> std::io::Result<()> {
+    // After an update this program's own file can be gone: then the one on PATH.
+    let me = std::env::current_exe().ok().filter(|p| p.exists()).unwrap_or_else(|| "gahshomar".into());
     let mut c = std::process::Command::new(me);
     c.arg("open");
     if let Some(d) = iso {
         c.arg(d);
     }
-    if let Ok(mut child) = c.spawn() {
-        std::thread::spawn(move || child.wait());
+    // It hands over to the app and exits; reap it so no zombie stays.
+    let mut child = c.spawn()?;
+    std::thread::spawn(move || child.wait());
+    Ok(())
+}
+
+/// [`open`] where nobody waits for an answer (the tray, a search result).
+pub fn open_or_log(iso: Option<&str>) {
+    if let Err(e) = open(iso) {
+        eprintln!("gahshomar: cannot open the app: {e}");
     }
 }
 

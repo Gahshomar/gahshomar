@@ -13,7 +13,7 @@ use zbus::interface;
 use zbus::zvariant::{OwnedValue, Structure, Value};
 
 use crate::service::State;
-use crate::tray::{calendar_icon, open, system_font};
+use crate::tray::{calendar_icon, open_or_log, system_font};
 
 pub const OBJECT_PATH: &str = "/org/gahshomar/Gahshomar/SearchProvider";
 /// The shell draws results' icons at 24 px, at twice that on dense screens.
@@ -89,11 +89,11 @@ impl SearchProvider {
             let s = self.state.lock().unwrap();
             search::hit(&s.ctx(""), &s.book, s.today, id).map(|h| h.day)
         };
-        open(day.map(|d| d.to_iso()).as_deref());
+        open_or_log(day.map(|d| d.to_iso()).as_deref());
     }
 
     /// The app's own row in the results: the app has no search page, so it opens on today.
     async fn launch_search(&self, _terms: Vec<String>, _timestamp: u32) {
-        open(None);
+        open_or_log(None);
     }
 }

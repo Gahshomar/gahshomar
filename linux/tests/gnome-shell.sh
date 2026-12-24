@@ -119,11 +119,14 @@ if [ -z "$NO_SERVICE" ]; then
 {"app":"gahshomar","v":2,"events":[{"id":"sara","title":"تولد سارا","cal":"persian","m":$PM,"d":$PD,"y":1371,"alarm":1,"note":""},
 {"id":"baba","title":"سالگرد پدربزرگ","cal":"persian","m":10,"d":30,"alarm":1,"note":""}]}
 JSON
-  ln -s "$CLI" "$APP/bin/gahshomar"
+  cp "$CLI" "$APP/bin/gahshomar"   # a copy: `gahshomar open` looks for the app beside itself
+  # Stands in for the app: notes the day it is asked to open.
+  printf '#!/bin/sh\necho "$@" > "%s/opened"\n' "$HOME" > "$APP/bin/gahshomar-gtk"
+  chmod +x "$APP/bin/gahshomar-gtk"
   cp -r "$HERE/../../data/icons" "$APP/share/icons"
   cp "$HERE/../data/org.gahshomar.Gahshomar.search-provider.ini" "$APP/share/gnome-shell/search-providers/"
   cp "$HERE/../data/org.gahshomar.Gahshomar.desktop" "$APP/share/applications/"
-  "$CLI" service & SVC_PID=$!
+  "$APP/bin/gahshomar" service & SVC_PID=$!
   for _ in $(seq 50); do gdbus introspect --session -d org.gahshomar.Gahshomar.Service -o /org/gahshomar/Gahshomar/Service >/dev/null 2>&1 && break; sleep 0.1; done
   ev "$X.menu.open(); 'ok'" >/dev/null
   sleep 1
@@ -135,7 +138,12 @@ JSON
   sleep 1.5
   ev "$X.menu.open(); 'ok'" >/dev/null
   sleep 1
+  check "app items appear once the app is installed" "[$X._appSep, ...$X._appItems].every(i => i.visible)"
   shot en-with-app
+  ev "$X._appItems[0].activate(null); 'ok'" >/dev/null
+  for _ in $(seq 50); do [ -s "$HOME/opened" ] && break; sleep 0.1; done
+  if [ "$(cat "$HOME/opened" 2>&1)" = "$ISO" ]; then echo "ok: Open Gahshomar opens the app on the day"
+  else echo "FAIL: Open Gahshomar: $(cat "$HOME/opened" 2>&1)"; FAILS=$((FAILS+1)); fi
   ev "$X.menu.close(); 'ok'" >/dev/null
 
   # The Activities search, asked through the shell as a user would type.
@@ -153,10 +161,13 @@ JSON
   sleep 1
   search en-search yalda 'Yalda night'
   search en-search-date 1405/10/11 'Friday January 1, 2027'
+  search en-search-gregorian 2026-12-21 'Monday 30 Azar 1405'
   search en-search-event سارا 'تولد سارا'
   echo '{"lang":"fa"}' > "$GAHSHOMAR_HOME/prefs.json"
   sleep 2.5
   search fa-search یلدا 'شب یلدا'
+  search fa-search-gregorian 2026-12-21 'دوشنبه ۳۰ آذر ۱۴۰۵'
+  search fa-search-event سارا 'تولد سارا'
   ev 'Main.overview.searchEntry.set_text(""); Main.overview.hide(); "ok"' >/dev/null
 fi
 check "extension had no errors" "Main.extensionManager.lookup('gahshomar@gahshomar.org').error === ''"
