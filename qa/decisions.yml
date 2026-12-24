@@ -20,7 +20,7 @@ rules:
       sand-coloured ground, as written by data/icons/build.mjs. The Persian year starts at the top (red);
       1 January (blue) sits 79 days before it. No platform draws its own logo, letter or glyph instead.
     exceptions: >-
-      A complication or tile icon that the OS draws in one colour may be a monochrome silhouette of the Gahshomar icon; a different glyph (letter, plain calendar sign) is never allowed. The dynamic date icons of rule dynamic-small-icons (today's Persian day number on a page, on the QS tile, the Wear tile header and similar) are that rule's date, not a logo, and are allowed.
+      A complication or tile icon that the OS draws in one colour may be a monochrome silhouette of the Gahshomar icon; a different glyph (letter, plain calendar sign) is never allowed. The dynamic date icons of rule dynamic-small-icons (today's Persian day number on a page, on the QS tile, the Wear tile header and similar) are that rule's date, not a logo, and are allowed. The Microsoft Store super hero (approved 2026-12-24) shows the icon's own ibex large, without its ground, because Windows lays the app's name over that picture.
     applies: [all]
     auto: icons_match_canonical
     review: Is the icon in every launcher, store, watch list and website picture the Gahshomar icon (the ibex with the round horn), not a letter, an invented glyph or the old orange icon?

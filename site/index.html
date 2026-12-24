@@ -18,8 +18,7 @@
 --btn:light-dark(#e3e3e8,#2a2a2f);--btnh:light-dark(#d8d8de,#36363c);--card:light-dark(#ffffff,#1c1c20);
 --sh:0 0 0 1px light-dark(rgba(0,0,6,.05),rgba(255,255,255,.06));
 --big:0 0 0 1px light-dark(rgba(0,0,6,.06),rgba(255,255,255,.08)),0 24px 60px -12px light-dark(rgba(0,0,0,.22),rgba(0,0,0,.6));
---sep:light-dark(rgba(0,0,6,.08),rgba(255,255,255,.09));--acc:light-dark(#111113,#f6f6f8);--onacc:light-dark(#ffffff,#111113);--acct:var(--fg);--accs:var(--btn);
---ok:light-dark(#17693a,#8ff0a4);--oks:light-dark(rgba(46,194,126,.16),rgba(46,194,126,.2));--wip:light-dark(#7a4f00,#f8e45c);--wips:light-dark(rgba(229,165,10,.2),rgba(229,165,10,.18))}
+--sep:light-dark(rgba(0,0,6,.08),rgba(255,255,255,.09));--acc:light-dark(#111113,#f6f6f8);--onacc:light-dark(#ffffff,#111113);--acct:var(--fg);--accs:var(--btn)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:72px;scroll-behavior:smooth}
@@ -109,11 +108,11 @@ header .sugg{min-height:40px;padding:0 16px;font-size:15px}
 #devices .sub{margin-top:12px;color:var(--dim);font-size:17px;max-width:40em}
 .grid{margin-top:32px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
 .dev{background:var(--card);box-shadow:var(--sh);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:10px}
-.dev .top{display:flex;align-items:center;gap:12px}
+.dev .top{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:12px}.dev .st{grid-area:1/2;justify-self:end}
 .dev svg{width:28px;height:28px;flex:none;color:var(--fg)}
-.dev h3{font-size:19px;font-weight:800;flex:1}
-.st{font-size:13px;font-weight:700;padding:3px 10px;border-radius:12px;white-space:nowrap}
-.st.ok{background:var(--oks);color:var(--ok)}.st.wip{background:var(--wips);color:var(--wip)}.st.plan{background:var(--btn);color:var(--dim)}
+.dev h3{font-size:19px;font-weight:800;grid-area:2/1/3/3}
+.st{font-size:13px;font-weight:700;padding:3px 10px;border-radius:12px;white-space:nowrap;border:1px solid transparent}
+.st.ok{background:var(--fg);color:var(--bg)}.st.wip{border-color:currentColor;color:var(--fg)}.st.plan{background:var(--btn);color:var(--dim)}
 .dev p{color:var(--dim);font-size:15px;flex:1}
 .dev .pill{align-self:flex-start;min-height:40px;font-size:15px;padding:0 16px}
 .dev .note{font-size:13px;color:var(--dim)}

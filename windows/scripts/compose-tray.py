@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The website's Windows tray picture (win-tray-<lang>.png, site/tools/sources.json): the tray
-flyout, the same with its 3x4 months open, and the widgets, side by side on a light wallpaper.
+flyout, the same with its 3x4 months open, and the widgets, side by side on the website's light grey.
 
   python3 windows/scripts/compose-tray.py <website-shots dir> <widget pictures dir>
 
@@ -11,17 +11,6 @@ from PIL import Image, ImageDraw, ImageFilter
 
 shots, widgets = sys.argv[1:3]
 W, H, GAP, PAD = 1400, 614, 24, 24
-
-
-def wallpaper(w, h):
-    # a soft blue gradient, close to Windows 11's default light wallpaper
-    top, bottom = (222, 233, 247), (183, 205, 238)
-    im = Image.new('RGB', (w, h))
-    d = ImageDraw.Draw(im)
-    for y in range(h):
-        t = y / (h - 1)
-        d.line([(0, y), (w, y)], fill=tuple(round(a + (b - a) * t) for a, b in zip(top, bottom)))
-    return im
 
 
 def trim(im):
@@ -67,7 +56,7 @@ for lang in ['fa', 'en']:
     board = board.resize((round(board.width * scale), round(board.height * scale)), Image.LANCZOS)
 
     # the board at the left, the flyouts at the right, where the taskbar's tray is
-    out = wallpaper(W, H)
+    out = Image.new('RGB', (W, H), '#F3F3F5')  # rule native-store-and-website-look
     out.paste(board, (PAD, (H - board.height) // 2), board)
     x = W - PAD
     for p in parts:
