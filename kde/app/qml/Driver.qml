@@ -800,7 +800,8 @@ Item {
         frameSize(34, 23)
         step("«رویداد سالانه‌ی تازه» در ابزارک، ویرایشگر برنامه را باز می‌کند", "New Yearly Event in the applet opens the app's editor")
         press("newBtn")
-        waitFor(() => eventDialog.visible, "New Yearly Event in the applet opens the app's editor")
+        // the app has another day selected: the editor must take the applet's day
+        waitFor(() => eventDialog.visible && eventDialog.ed.m === 9 && eventDialog.ed.d === 28, "New Yearly Event in the applet opens the app's editor on the applet's day")
         if (filmed) then(() => { harness.visible = false }, 2500)
         then(() => { eventDialog.close(); harness.visible = true }, 600)
         step("«باز کردن گاه‌شمار» برنامه را روی روز انتخاب‌شده باز می‌کند", "Open Gahshomar shows the picked day in the app")

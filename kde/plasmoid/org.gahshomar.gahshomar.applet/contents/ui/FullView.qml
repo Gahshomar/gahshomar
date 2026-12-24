@@ -138,7 +138,8 @@ PlasmaExtras.Representation {
                 objectName: "newBtn"
                 icon.name: "list-add"
                 text: view.t("newEv")
-                onClicked: view.applet.openApp("--new")
+                readonly property var shown: view.day || view.applet.today // the heading's day
+                onClicked: view.applet.openApp("--new" + (shown ? "=" + shown.iso : ""))
             }
             PC3.Button {
                 objectName: "openBtn"

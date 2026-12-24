@@ -50,9 +50,12 @@ Kirigami.ApplicationWindow {
     Timer { interval: 5000; running: true; repeat: true; onTriggered: Backend.tick() }
 
     function newEvent() { eventDialog.openFor("") }
-    // From the command line or the Plasma applet: a day to show, or "--new" for the editor.
+    // From the command line or the Plasma applet: a day to show, "--new" for the editor on
+    // the selected day, or "--new=YYYY-MM-DD" for the editor on that day.
     function activate(arg) {
-        if (arg === "--new") newEvent()
+        const day = /^--new=(\d{4}-\d{2}-\d{2})$/.exec(arg)
+        if (day) { act("select", day[1]); newEvent() }
+        else if (arg === "--new") newEvent()
         else if (arg === "--settings") settings()
         else if (/^\d{4}-\d{2}-\d{2}$/.test(arg)) act("select", arg)
         root.raise()

@@ -66,6 +66,7 @@ Kirigami.Dialog {
             Layout.fillWidth: true
             QQC2.TextField {
                 id: titleField
+                horizontalAlignment: Text.AlignLeft // mirrored in Persian, the placeholder too
                 objectName: "edTitle"
                 Kirigami.FormData.label: root.t("title")
                 placeholderText: root.t("titleP")
@@ -113,6 +114,7 @@ Kirigami.Dialog {
                 }
                 QQC2.TextField {
                     id: yearField
+                    horizontalAlignment: Text.AlignLeft // mirrored in Persian, the placeholder too
                     objectName: "edYear"
                     placeholderText: root.t("yearP")
                     Accessible.name: root.t("yearP")
@@ -140,6 +142,7 @@ Kirigami.Dialog {
             }
             QQC2.TextArea {
                 id: noteField
+                horizontalAlignment: Text.AlignLeft // mirrored in Persian, the placeholder too
                 objectName: "edNote"
                 Kirigami.FormData.label: root.t("noteL")
                 Layout.fillWidth: true
