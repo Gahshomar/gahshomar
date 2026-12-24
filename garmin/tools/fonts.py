@@ -31,6 +31,7 @@ SIZES = {
     # The glance: the date and the app's name above it, as large as the watch's own English
     # there. They hold only the letters those lines need (GLANCE).
     "g": (0.1, 22, "Bold"),
+    "h": (0.065, 13, "Bold"),  # for the long dates
     "t": (0.068, 15, "Regular"),
 }
 PUA = 0xE000
@@ -43,6 +44,7 @@ GLANCE = {
          "حمل ثور جوزا سرطان اسد سنبله میزان عقرب قوس جدی دلو حوت ۰۱۲۳۴۵۶۷۸۹",
     "t": "گاه\u200cشمار",
 }
+GLANCE["h"] = GLANCE["g"]
 LAM_ALEF = "آأإا"  # lam + these join into one glyph
 
 

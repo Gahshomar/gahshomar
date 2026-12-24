@@ -43,15 +43,15 @@ class DateGlance extends WatchUi.GlanceView {
     // own, so their lines stand closer: this much of their height, in percent.
     private const TIGHT = 85;
 
-    //! How wide a line may be. In English the right part of the row stays free, as it
-    //! can sit under the screen's edge; the larger Persian date needs most of the row.
+    //! How wide a line may be. The right part of the row stays free: on watches that show
+    //! the row at the top of the list it is under the round edge, more so for the line above.
     private function room(w as Number) as Number {
-        return Store.isFa() ? w * 92 / 100 : w * 3 / 4;
+        return w * (Store.isFa() ? 69 : 75) / 100;
     }
 
     //! The largest size in which the date fits the row, so that it is not cut short.
     function dateSize(dc as Dc, date as String, w as Number, h as Number) as Number {
-        var sizes = Store.isFa() ? [Txt.G, Txt.L, Txt.M] : [Txt.G];
+        var sizes = Store.isFa() ? [Txt.G, Txt.L, Txt.H] : [Txt.G];
         for (var i = 0; i < sizes.size(); i++) {
             var tall = (Txt.height(dc, Txt.T) + Txt.height(dc, sizes[i])) * TIGHT / 100;
             if (Txt.width(dc, sizes[i], date) <= room(w) && (tall <= h || !Store.isFa())) {
