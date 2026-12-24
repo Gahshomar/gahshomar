@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import org.gahshomar.core.CalendarKind
@@ -39,6 +40,34 @@ fun dateGlyph(size: Int, number: String, color: Int = Color.WHITE): Bitmap {
     if (w > maxW) p.textSize *= maxW / w
     val fm = p.fontMetrics
     c.drawText(number, page.centerX(), bodyTop + bodyH / 2 - (fm.ascent + fm.descent) / 2, p)
+    return b
+}
+
+/**
+ * [text] alone, as large as [width] by [height] pixels allow, cut to its ink and white, for the
+ * system to tint. Widgets of icon size draw their date so: a font's own line height is about
+ * twice the height of Persian digits, and there is no room to give away. [like] is the text that
+ * sets the height, so that a "1" is not drawn larger than a "28".
+ */
+fun textGlyph(text: String, width: Int, height: Int, bold: Boolean, like: String = text): Bitmap {
+    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        typeface = Typeface.create(Typeface.DEFAULT, if (bold) Typeface.BOLD else Typeface.NORMAL)
+        textSize = 100f
+    }
+    val ink = Rect()
+    val line = Rect()
+    fun box() {
+        p.getTextBounds(text, 0, text.length, ink)
+        p.getTextBounds(like, 0, like.length, line)
+        line.top = minOf(line.top, ink.top)
+        line.bottom = maxOf(line.bottom, ink.bottom)
+    }
+    box()
+    p.textSize = 100f * minOf((width - 2f) / ink.width(), (height - 2f) / line.height())
+    box()
+    val b = Bitmap.createBitmap(ink.width() + 2, line.height() + 2, Bitmap.Config.ARGB_8888)
+    Canvas(b).drawText(text, 1f - ink.left, 1f - line.top, p)
     return b
 }
 

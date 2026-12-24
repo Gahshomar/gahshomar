@@ -2,6 +2,7 @@ package org.gahshomar.app.glance
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -9,9 +10,11 @@ import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
+import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.datastore.preferences.core.emptyPreferences
@@ -71,6 +74,7 @@ import org.gahshomar.shared.comingUp
 import org.gahshomar.shared.itemColor
 import org.gahshomar.shared.TextBox
 import org.gahshomar.shared.measure
+import org.gahshomar.shared.textGlyph
 import org.gahshomar.shared.today
 
 // Home-screen widgets. Glance surfaces show only the Persian date: the system already shows the
@@ -152,7 +156,47 @@ private fun dateSizes(context: Context, d: Data, height: Float, width: Float, co
     return sizes.firstOrNull { z -> dateBox(context, d, z, compact).let { l -> l.sumOf { it.height.toDouble() } <= height && l.all { it.width <= width } } } ?: sizes.last()
 }
 
-/** Small (2×2) "Today": the Persian date only (rule glance-persian-only). Tap opens the app. */
+/** Below this width or height (dp) the Today widget is about the size of an app icon. */
+private const val ICON_SIZE = 100
+private const val ICON_PAD = 6f
+private const val ICON_GAP = 6f
+
+/** Today at icon size (1×1): the day over the month, or side by side in a low cell, as large as they fit. */
+@Composable
+private fun DayAndMonth(context: Context, d: Data) {
+    val p = ymdOf(d.today, CalendarKind.PERSIAN)
+    val size = LocalSize.current
+    // One dp spare: sizes are rounded to pixels on the way to the launcher.
+    val width = size.width.value - 2 * ICON_PAD - 1
+    val height = size.height.value - 2 * ICON_PAD - 1
+    val row = size.width > size.height * 1.5f
+    val density = context.resources.displayMetrics.density
+    fun glyph(text: String, w: Float, h: Float, bold: Boolean, like: String = text) = textGlyph(text, (w * density).toInt(), (h * density).toInt(), bold, like)
+    // The month takes its room first, since its name is the longer; the day gets what is left, up to a size that suits it.
+    val month = glyph(
+        d.f.monthName(CalendarKind.PERSIAN, p.month.toInt()), if (row) width * 0.62f else width, if (row) minOf(height * 0.5f, 24f) else minOf(height * 0.34f, 20f),
+        bold = true, like = if (d.f.rtl) "آگ" else "Ag",
+    )
+    val day = glyph(
+        d.f.num(p.day.toInt()), if (row) width - month.width / density - ICON_GAP else width * 0.9f,
+        minOf(if (row) height * 0.8f else height - month.height / density - ICON_GAP, 40f), bold = false, like = d.f.num(28),
+    )
+    val dayPart = @Composable { Glyph(day, density, GlanceTheme.colors.onSurface) }
+    val monthPart = @Composable { Glyph(month, density, GlanceTheme.colors.primary) }
+    if (row) Line(d, GlanceModifier, { dayPart() }, { Spacer(GlanceModifier.width(ICON_GAP.dp)) }, { monthPart() })
+    else Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        dayPart()
+        Spacer(GlanceModifier.height(ICON_GAP.dp))
+        monthPart()
+    }
+}
+
+/** One of [DayAndMonth]'s texts; the widget's own description says the date. */
+@Composable
+private fun Glyph(b: Bitmap, density: Float, color: ColorProvider) =
+    Image(ImageProvider(b), null, GlanceModifier.size((b.width / density).dp, (b.height / density).dp), colorFilter = ColorFilter.tint(color))
+
+/** "Today": the Persian date only (rule glance-persian-only), 2×2 and down to the size of an app icon. Tap opens the app. */
 class TodayWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -168,13 +212,14 @@ class TodayWidget : GlanceAppWidget() {
 private fun TodayUi(context: Context) {
     // Read inside the composition: an update of a running session recomposes it.
     val d = Data(context)
+    val icon = LocalSize.current.let { minOf(it.width, it.height) < ICON_SIZE.dp }
     GlanceTheme {
-        Column(
-            GlanceModifier.fillMaxSize().background(GlanceTheme.colors.widgetBackground).cornerRadius(24.dp).padding(16.dp)
-                .clickable(actionStartActivity(openIntent(context, MainActivity.ACTION_TODAY)))
-                .semantics { contentDescription = d.f.wday(d.today) + " " + d.f.persianLong(d.today) },
-            horizontalAlignment = d.start,
-        ) {
+        val card = GlanceModifier.fillMaxSize().background(GlanceTheme.colors.widgetBackground).cornerRadius(if (icon) 16.dp else 24.dp)
+            .padding(if (icon) ICON_PAD.dp else 16.dp)
+            .clickable(actionStartActivity(openIntent(context, MainActivity.ACTION_TODAY)))
+            .semantics { contentDescription = d.f.wday(d.today) + " " + d.f.persianLong(d.today) }
+        if (icon) Box(card, contentAlignment = Alignment.Center) { DayAndMonth(context, d) }
+        else Column(card, horizontalAlignment = d.start) {
             DateBlock(d, dateSizes(context, d, LocalSize.current.height.value - 32, LocalSize.current.width.value - 32, compact = true), compact = true)
         }
     }

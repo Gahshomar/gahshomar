@@ -86,14 +86,25 @@ open class Strings {
     open val includeReminders = "Include reminders"
     open fun exportSummary(e: String, n: String, end: String) = "$e events, $n dates, until $end."
     open val pickOne = "Pick at least one event."
+    open val addDates = "Add to calendar"
+    open val whichCalendar = "Which calendar?"
+    open val whichCalendarNote = "Adding again later replaces what Gahshomar added before, also when you pick another calendar. Your other events stay as they are."
+    open val add = "Add"
+    open fun datesAdded(n: String, calendar: String) = "Dates added to $calendar: $n"
+    open fun datesCurrent(calendar: String) = "$calendar already has these dates."
+    open val noCalendar = "There is no calendar on this device to add to. Open your calendar app, sign in, and try again."
+    open val calendarNotAllowed = "Gahshomar may not use your calendar yet. Allow it in the device’s settings."
+    open val openSettings = "Open settings"
+    open val addFailed = "Could not add the events. Please try again."
+    open val asFile = "Or as a file"
+    open val asFileNote = "For a computer, or a calendar app that opens .ics files. Google Calendar’s phone app cannot."
     open val share = "Share…"
     open val saveIcs = "Save .ics file"
     open val saveFailed = "Could not save the file."
     open val exportSteps = listOf(
-        "Google Calendar:" to "on the web, Settings, Import & export, Import.",
+        "Google Calendar:" to "on a computer, Settings, Import & export, Import.",
         "Samsung Calendar:" to "open the file, then Save.",
-        "Outlook:" to "Add calendar, Upload from file.",
-        "Tip:" to "import into a new calendar called Gahshomar, so a later export can replace it cleanly.",
+        "Outlook:" to "on the web, Add calendar, Upload from file.",
     )
     // backups
     open val yourEvents = "Your events"
@@ -119,7 +130,7 @@ open class Strings {
         TourStep.Other to ("The other calendar" to "The same day in the other calendar. Tap it to switch the month to that calendar."),
         TourStep.Events to ("What’s coming" to "This day’s events, then what comes next: your yearly events and cultural occasions, counted in days. Tap one of your events to change it."),
         TourStep.New to ("New yearly event" to "Add a birthday, anniversary or memorial. It repeats every year on the same Persian date, even when the Gregorian date moves."),
-        TourStep.Export to ("Into your own calendar" to "Save your events for Google, Samsung or Outlook calendar, with reminders. There is no account, and nothing is sent to us."),
+        TourStep.Export to ("Into your own calendar" to "Add your events to a calendar on this device, such as Google or Samsung, with reminders. There is no account, and nothing is sent to us."),
         TourStep.Pin to ("Pin" to "Pin the selected day to keep it in the table of pinned dates."),
         TourStep.Pins to ("Pinned dates" to "Your pinned dates side by side in both calendars, with the days from each one to the one before it. Drag rows to change the order."),
         TourStep.Settings to ("Settings" to "Language, first day of the week, Afghan month names, cultural occasions, backups, and this tour again."),
@@ -212,14 +223,25 @@ object Fa : Strings() {
     override val includeReminders = "با یادآوری‌ها"
     override fun exportSummary(e: String, n: String, end: String) = "$e رویداد، $n تاریخ، تا $end."
     override val pickOne = "دست‌کم یک رویداد برگزینید."
+    override val addDates = "افزودن به تقویم"
+    override val whichCalendar = "به کدام تقویم؟"
+    override val whichCalendarNote = "اگر بعداً دوباره بیفزایید، حتی به تقویمی دیگر، آنچه گاه‌شمار پیش‌تر افزوده جایگزین می‌شود. رویدادهای دیگرتان دست نمی‌خورند."
+    override val add = "افزودن"
+    override fun datesAdded(n: String, calendar: String) = "تاریخ‌های افزوده‌شده به \u2068$calendar\u2069: $n"
+    override fun datesCurrent(calendar: String) = "این تاریخ‌ها از پیش در \u2068$calendar\u2069 هستند."
+    override val noCalendar = "روی این دستگاه تقویمی برای افزودن نیست. برنامهٔ تقویم را باز کنید، وارد حسابتان شوید و دوباره امتحان کنید."
+    override val calendarNotAllowed = "گاه‌شمار هنوز اجازهٔ دسترسی به تقویم را ندارد. در تنظیمات دستگاه اجازه دهید."
+    override val openSettings = "باز کردن تنظیمات"
+    override val addFailed = "رویدادها افزوده نشدند. دوباره امتحان کنید."
+    override val asFile = "یا به‌صورت فایل"
+    override val asFileNote = "برای رایانه، یا برنامهٔ تقویمی که فایل ‎.ics باز می‌کند. برنامهٔ گوشیِ تقویم گوگل نمی‌تواند."
     override val share = "هم‌رسانی…"
     override val saveIcs = "ذخیرهٔ فایل ‎.ics"
     override val saveFailed = "فایل ذخیره نشد."
     override val exportSteps = listOf(
-        "تقویم گوگل:" to "در وب، تنظیمات، درون‌بُرد و برون‌بُرد، درون‌بُرد.",
+        "تقویم گوگل:" to "در رایانه، تنظیمات، درون‌بُرد و برون‌بُرد، درون‌بُرد.",
         "تقویم سامسونگ:" to "فایل را باز کنید و ذخیره را بزنید.",
-        "اوتلوک:" to "Add calendar، Upload from file.",
-        "نکته:" to "در تقویم تازه‌ای به نام گاه‌شمار درون‌بُرد کنید تا خروجی بعدی را بی‌دردسر جایگزینش کنید.",
+        "اوتلوک:" to "در وب، Add calendar، Upload from file.",
     )
     override val yourEvents = "رویدادهای شما"
     override val backupSave = "ذخیرهٔ پشتیبان"
@@ -243,7 +265,7 @@ object Fa : Strings() {
         TourStep.Other to ("تقویم دیگر" to "همین روز در تقویم دیگر. آن را بزنید تا ماه به همان تقویم نشان داده شود."),
         TourStep.Events to ("آنچه در پیش است" to "رویدادهای همین روز و سپس آنچه در پیش است: رویدادهای سالانهٔ شما و مناسبت‌ها، با شمار روزها تا هر کدام. برای ویرایش، رویداد خودتان را بزنید."),
         TourStep.New to ("رویداد سالانهٔ تازه" to "تولد، سالگرد ازدواج یا سالگرد درگذشت را بیفزایید. هر سال در همان روز شمسی تکرار می‌شود، حتی وقتی روز میلادی جابه‌جا می‌شود."),
-        TourStep.Export to ("به تقویم خودتان" to "رویدادهایتان را با یادآوری برای تقویم گوگل، سامسونگ یا اوتلوک ذخیره کنید. حسابی در کار نیست و چیزی برای ما فرستاده نمی‌شود."),
+        TourStep.Export to ("به تقویم خودتان" to "رویدادهایتان را با یادآوری به یکی از تقویم‌های همین دستگاه، مانند گوگل یا سامسونگ، بیفزایید. حسابی در کار نیست و چیزی برای ما فرستاده نمی‌شود."),
         TourStep.Pin to ("سنجاق" to "روز برگزیده را سنجاق کنید تا در جدول تاریخ‌های سنجاق‌شده بماند."),
         TourStep.Pins to ("تاریخ‌های سنجاق‌شده" to "تاریخ‌های سنجاق‌شده کنار هم در هر دو تقویم، با شمار روزها از هر کدام تا تاریخ پیش از آن. برای جابه‌جایی، ردیف‌ها را بکشید."),
         TourStep.Settings to ("تنظیمات" to "زبان، آغاز هفته، نام ماه‌های افغانستان، مناسبت‌ها، پشتیبان‌گیری و دیدن دوبارهٔ همین راهنما."),

@@ -174,7 +174,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           working-directory: android
           script: |
-            ./gradlew --console=plain -PrustAbis=x86_64 :app:connectedPlayDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=org.gahshomar.app.SmokeTest
+            ./gradlew --console=plain -PrustAbis=x86_64 :app:connectedPlayDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=org.gahshomar.app.SmokeTest,org.gahshomar.app.PhoneCalendarDeviceTest
             # Kept after the app is killed and updated (rules pinned-dates-kept, events-and-settings-kept).
             bash scripts/kept-after-update.sh
             adb install -r app/build/outputs/apk/play/release/app-play-release.apk
@@ -338,7 +338,11 @@ jobs:
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           working-directory: android
-          script: bash scripts/record-flows.sh ${{ matrix.kind }} ../videos ${{ github.event_name == 'push' && github.ref_type == 'branch' && 'short' || '' }}
+          script: |
+            # Never run on an emulator before (2026-12-24): its result is in videos-wear/watch-sync.txt, and it
+            # fails the job once it has passed there.
+            ${{ matrix.kind == 'wear' && 'mkdir -p ../videos; bash scripts/watch-sync.sh 2>&1 | tee ../videos/watch-sync.txt || true' || 'true' }}
+            bash scripts/record-flows.sh ${{ matrix.kind }} ../videos ${{ github.event_name == 'push' && github.ref_type == 'branch' && 'short' || '' }}
       - name: Every video has a readable caption band in its language (rule videos-captioned)
         run: python3 qa/media.py videos videos
       - uses: actions/upload-artifact@v4

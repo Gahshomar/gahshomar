@@ -446,6 +446,24 @@ rules:
     applies: [ios]
     review: Do the search pictures show the event's name and Persian date, and does choosing it open that day?
 
+  - id: android-icon-sized-widget
+    since: 2026-12-24
+    rule: >-
+      The Android Today widget can be made as small as an app icon (1 x 1). It then shows today's
+      Persian day and month and nothing else, as large as they fit; from about 2 x 2 up it also has
+      the weekday and the year.
+    applies: [android]
+    review: Do the pictures show the Today widget at icon size, in both languages, with the day and month whole and readable?
+
+  - id: events-on-the-watch
+    since: 2026-12-24
+    rule: >-
+      The user's yearly events go from the phone to the Wear OS and Apple Watch apps, with every
+      change and deletion, also when the watch was away. The watch only shows them. Garmin has
+      none (rule garmin-converter).
+    applies: [wear, watch, android, ios]
+    review: Do tests show an event that was added, changed and deleted on the phone arrive on the watch, also after several changes at once?
+
   - id: iphone-widget-sizes
     since: 2026-12-24
     rule: >-
