@@ -328,7 +328,7 @@ final class GahshomarUITests: XCTestCase {
             XCTAssertTrue(medium.contains { $0.contains(event) }, "medium widget lists no event: \(medium)")
             // The Control Center control's icon says the day and the month, for any day.
             let l = lang.rawValue
-            for id in ["date-\(l)-iranian-9-27", "date-\(l)-iranian-2-28", "date-\(l)-afghan-6-31"] {
+            for id in ["date-\(l)-iranian-09-27", "date-\(l)-iranian-02-28", "date-\(l)-afghan-06-31"] {
                 XCTAssertTrue(el(id).exists, "no Control Center symbol \(id)")
             }
             XCTAssertFalse(el("controlMissing").exists)
@@ -396,28 +396,40 @@ final class GahshomarUITests: XCTestCase {
             system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).press(forDuration: 1.5)
         }
         try find("Add a Control", add).tap()
+        sleep(3)
+        snap("control-center-2-all") // Apple's own controls, to compare with
         step("Look for Gahshomar", "جستجوی گاه‌شمار")
         let search = try find("search field", system.searchFields.firstMatch)
         search.tap()
         search.typeText("Gahshomar")
-        sleep(2)
+        sleep(8) // the first drawing of a control takes a while on a fresh simulator
         snap("control-center-2-gallery")
+        // The keyboard covers the lower rows.
+        let hide = system.keyboards.buttons.matching(NSPredicate(format: "label ==[c] 'search'")).firstMatch
+        if hide.exists { hide.tap() }
+        sleep(2)
+        snap("control-center-2-gallery-full")
         // Its own date, on the real day of this Mac: "3 Dey" and so on.
         let today = Fmt(lang: .en, names: .iranian).dayMonth(AppModel.localToday(), .persian)
         let control = item("label CONTAINS '\(today)' OR label CONTAINS 'Persian date'")
         try find("Gahshomar control", control).tap()
-        sleep(2)
+        sleep(8)
         snap("control-center-3-added")
-        let placed = try find("added control", item("label CONTAINS '\(today)'"))
+        let placed = try find("added control", item("label CONTAINS '\(today)' OR label CONTAINS 'Persian date'"))
         // The handle in the lower right corner makes a control larger.
         step("Make it larger", "بزرگ‌تر کردن")
         for (name, x, y) in [("4-wide", 1.6, 0.0), ("5-large", 0.0, 1.6)] {
             let size = placed.frame.size
             let corner = placed.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.95))
             corner.press(forDuration: 0.3, thenDragTo: corner.withOffset(CGVector(dx: x * size.width, dy: y * size.height)))
-            sleep(2)
+            sleep(4)
+            print("Control Center: \(name) is \(placed.value ?? "?") \(placed.frame)") // "2 by 1"
             snap("control-center-\(name)")
         }
+        // Out of editing: the control as a person sees it.
+        system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).tap()
+        sleep(4)
+        snap("control-center-6-done")
         XCUIDevice.shared.press(.home)
         sleep(1)
         XCUIDevice.shared.press(.home)

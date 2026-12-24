@@ -25,7 +25,7 @@ public struct Fmt: Sendable {
     /// Made by ios/scripts/date-symbols/generate.py, one for every day of the Persian year.
     public func dateSymbol(_ iso: String) -> String? {
         guard let p = try? ymdOf(iso: iso, calendar: .persian) else { return nil }
-        return "date-\(lang == .fa ? "fa" : "en")-\(names == .afghan ? "afghan" : "iranian")-\(p.month)-\(p.day)"
+        return "date-\(lang == .fa ? "fa" : "en")-\(names == .afghan ? "afghan" : "iranian")-" + String(format: "%02d-%02d", Int(p.month), Int(p.day))
     }
     public func monthTitle(_ m: Month) -> String { date(m.firstDay, m.calendar, .monthYear) }
     public func monthName(_ cal: CalendarKind, _ m: Int) -> String {

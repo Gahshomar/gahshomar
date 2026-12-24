@@ -389,7 +389,7 @@ struct AppModelTests {
                     let month = try #require(shapes[l]?[n]?[Int(p.month) - 1].text)
                     #expect(f.dayMonth(iso, .persian) == "\(day) \(month)")
                     let symbol = try #require(f.dateSymbol(iso))
-                    #expect(symbol == "date-\(l)-\(n)-\(p.month)-\(p.day)")
+                    #expect(symbol == "date-\(l)-\(n)-" + String(format: "%02d-%02d", Int(p.month), Int(p.day)))
                     all.insert(symbol)
                 }
                 #expect(all.count == 366)
