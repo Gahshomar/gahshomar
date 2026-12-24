@@ -26,12 +26,13 @@ WIDTHS = [218, 240, 260, 280, 360, 390, 416, 454, 466]
 SIZES = {
     "xl": (0.18, 30, "Bold"),
     "l": (0.082, 18, "Bold"),
-    "m": (0.052, 14, "SemiBold"),
-    "s": (0.041, 12, "Regular"),
+    "m": (0.068, 16, "SemiBold"),
+    "s": (0.058, 14, "Medium"),
     # The glance: the date and the app's name above it, as large as the watch's own English
     # there. They hold only the letters those lines need (GLANCE).
     "g": (0.1, 22, "Bold"),
-    "h": (0.072, 14, "Bold"),  # for the long dates
+    "k": (0.084, 18, "Bold"),  # for longer dates
+    "h": (0.072, 14, "Bold"),  # for the longest dates
     "t": (0.068, 15, "Regular"),
 }
 PUA = 0xE000
@@ -44,7 +45,10 @@ GLANCE = {
          "حمل ثور جوزا سرطان اسد سنبله میزان عقرب قوس جدی دلو حوت ۰۱۲۳۴۵۶۷۸۹",
     "t": "گاه\u200cشمار",
 }
-GLANCE["h"] = GLANCE["g"]
+GLANCE["k"] = GLANCE["h"] = GLANCE["g"]
+# The largest font also draws only dates, on Today and as the converter's first try. All other
+# letters would cost a lot of memory.
+GLANCE["xl"] = GLANCE["g"] + "ژانویه فوریه مارس آوریل مه ژوئن ژوئیه اوت سپتامبر اکتبر نوامبر دسامبر"
 LAM_ALEF = "آأإا"  # lam + these join into one glyph
 
 
@@ -112,9 +116,11 @@ def render(ttf_dir, width, name, items):
         x += img.width + 1
         row_h = max(row_h, img.height)
     sheet_h = y + row_h + 1
-    sheet = Image.new("RGBA", (sheet_w, sheet_h), (255, 255, 255, 0))
+    # White letters on black, without transparency: Garmin's compiler takes the smoothing from
+    # the brightness and makes any half transparent pixel fully white (jagged, too bold letters).
+    sheet = Image.new("L", (sheet_w, sheet_h), 0)
     for cp, px, py, img, *_ in placed:
-        sheet.paste(Image.merge("RGBA", [Image.new("L", img.size, 255)] * 3 + [img]), (px, py))
+        sheet.paste(img, (px, py))
     base = f"fa_{name}"
     lines = [
         f'info face="Vazirmatn" size={size} bold=0 italic=0 charset="" unicode=1 stretchH=100 smooth=1 aa=1 padding=0,0,0,0 spacing=1,1',

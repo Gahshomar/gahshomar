@@ -325,8 +325,9 @@ module Tests {
         var ok = true;
         for (var m = 1; m <= 12; m++) {
             var date = Txt.num(m <= 6 ? 31 : 30) + " " + CoreTables.MONTHS_FA[m - 1] + " " + Txt.num(1405);
-            // The row is about three quarters of the screen wide and a quarter high.
-            var size = g.dateSize(dc, date, w * 3 / 4, w / 4);
+            // The row is a quarter of the screen high and about three quarters wide, on the
+            // Venu 3S two thirds.
+            var size = g.dateSize(dc, date, w * 2 / 3, w / 4);
             ok = eq(logger, date, size != Txt.S, true) && ok;
         }
         Storage.deleteValue("langSet");

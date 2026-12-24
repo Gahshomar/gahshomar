@@ -14,19 +14,20 @@ module Txt {
     // hold just the letters of those two lines (tools/fonts.py).
     const G = 4;
     const T = 5;
-    const H = 6; // the date, when it is a long one
+    const K = 6; // the date, when it is a long one
+    const H = 7; // the longest dates
 
-    var _fa as Array<FontResource?> = [null, null, null, null, null, null, null] as Array<FontResource?>;
+    var _fa as Array<FontResource?> = [null, null, null, null, null, null, null, null] as Array<FontResource?>;
 
     function font(size as Number) as FontType {
         if (!Store.isFa()) {
             return [Graphics.FONT_LARGE, Graphics.FONT_MEDIUM, Graphics.FONT_SMALL, Graphics.FONT_XTINY,
-                Graphics.FONT_SMALL, Graphics.FONT_XTINY, Graphics.FONT_XTINY][size];
+                Graphics.FONT_SMALL, Graphics.FONT_XTINY, Graphics.FONT_XTINY, Graphics.FONT_XTINY][size];
         }
         var f = _fa[size];
         if (f == null) {
             var ids = [Rez.Fonts.FaXL, Rez.Fonts.FaL, Rez.Fonts.FaM, Rez.Fonts.FaS, Rez.Fonts.FaG, Rez.Fonts.FaT,
-                Rez.Fonts.FaH];
+                Rez.Fonts.FaK, Rez.Fonts.FaH];
             f = WatchUi.loadResource(ids[size]) as FontResource;
             _fa[size] = f;
         }
@@ -50,7 +51,12 @@ module Txt {
 
     //! Drops the Persian fonts (the glance and the app share little memory).
     function release() as Void {
-        _fa = [null, null, null, null, null, null, null] as Array<FontResource?>;
+        _fa = [null, null, null, null, null, null, null, null] as Array<FontResource?>;
+    }
+
+    //! Drops one Persian font that turned out not to be needed.
+    function drop(size as Number) as Void {
+        _fa[size] = null;
     }
 
     function prep(s as String) as String {

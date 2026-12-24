@@ -58,19 +58,26 @@ class DateGlance extends WatchUi.GlanceView {
         return (System.getDeviceSettings().inputButtons & System.BUTTON_INPUT_DOWN) == 0;
     }
 
-    //! How wide a line may be. (English lines are short.)
+    //! How wide a line may be. Under the edge that depends on the screen, not on the row,
+    //! which has another width on each of those watches.
     private function room(w as Number) as Number {
-        return w * (Store.isFa() && !underEdge() ? 92 : 75) / 100;
+        if (underEdge()) {
+            var max = System.getDeviceSettings().screenWidth * 56 / 100;
+            return w * 92 / 100 < max ? w * 92 / 100 : max;
+        }
+        // (English lines are short.)
+        return w * (Store.isFa() ? 92 : 75) / 100;
     }
 
     //! The largest size in which the date fits the row, so that it is not cut short.
     function dateSize(dc as Dc, date as String, w as Number, h as Number) as Number {
-        var sizes = Store.isFa() ? [Txt.G, Txt.L, Txt.H] : [Txt.G];
+        var sizes = Store.isFa() ? [Txt.G, Txt.K, Txt.H] : [Txt.G];
         for (var i = 0; i < sizes.size(); i++) {
             var tall = (Txt.height(dc, Txt.T) + Txt.height(dc, sizes[i])) * TIGHT / 100;
             if (Txt.width(dc, sizes[i], date) <= room(w) && (tall <= h || !Store.isFa())) {
                 return sizes[i];
             }
+            Txt.drop(sizes[i]);
         }
         return Txt.S;
     }
