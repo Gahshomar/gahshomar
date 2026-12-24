@@ -41,7 +41,7 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w1600dp-h1400dp-mdpi")
+@Config(sdk = [35], qualifiers = "w2600dp-h1500dp-mdpi")
 class LayoutSweepTest {
     @get:Rule val rule = createComposeRule()
 
@@ -63,6 +63,22 @@ class LayoutSweepTest {
         Win("tablet-big-land", 1440, 900),
         Win("tablet-xl-land", 1600, 1000),
         Win("tablet-ultra-land", 1848, 1155),
+        // Foldables opened: square, 4:3 on its side, and the usual one turned.
+        Win("fold-square", 884, 884),
+        Win("fold-square-small", 748, 748),
+        Win("fold-4x3-land", 960, 720),
+        Win("fold-inner-land", 841, 673),
+        // Android XR opens an app as a panel of this size; the person can resize it.
+        Win("xr-panel", 1024, 720),
+        // Desktop windows (Chromebook, desktop mode): any size down to the system's smallest.
+        Win("desktop-smallest", 386, 352),
+        Win("desktop-small", 500, 400),
+        Win("desktop-narrow-tall", 400, 1300),
+        Win("desktop-wide-short", 1280, 360),
+        Win("desktop-board-min-height", 1000, 480),
+        Win("desktop-16x9", 1280, 720),
+        Win("desktop-full", 1920, 1000),
+        Win("desktop-big", 2560, 1300),
     )
 
     data class Case(val win: Win, val lang: Lang, val scale: Float, val tab: Tab)

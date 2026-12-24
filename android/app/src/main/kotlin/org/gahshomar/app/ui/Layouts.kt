@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -81,6 +82,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import org.gahshomar.shared.TourStep
 import org.gahshomar.shared.other
 
@@ -153,7 +163,7 @@ private fun Phone(s: AppState, snack: SnackbarHostState, short: Boolean = false,
     val f = s.fmt
     val list = s.list()
     val listState = rememberLazyListState()
-    LaunchedEffect(s.tour) { if (s.tour != null && s.tour != TourStep.Events) listState.scrollToItem(0) }
+    if (!short) TourScroll(s, listState, dayUnderMonth = false)
     BackHandler(s.tab == Tab.Pinned) { s.tab = Tab.Calendar }
     Scaffold(
         topBar = {
@@ -206,36 +216,46 @@ private fun Phone(s: AppState, snack: SnackbarHostState, short: Boolean = false,
         snackbarHost = { SnackbarHost(snack) },
     ) { pad ->
         if (short) {
-            // Landscape phones: a rail with New, then the grid beside the day and its list, so the
-            // whole month shows at rest and no floating button covers it.
+            // Landscape phones and low desktop windows: a rail with New, then the grid beside the
+            // day and its list, so the whole month shows at rest and no floating button covers it.
+            // A window too narrow for two columns has the day and its list under the grid.
+            val month = @Composable {
+                if (s.tab == Tab.Pinned) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        CalendarSwitch(s, Modifier.weight(1f).padding(horizontal = 4.dp))
+                        TodayIconButton(s)
+                    }
+                }
+                QuickNav(s, Modifier.padding(start = 12.dp, end = 4.dp))
+                MonthGridView(s, cellHeight = if (s.tab == Tab.Pinned) 34.dp else 38.dp, modifier = Modifier.padding(horizontal = 8.dp), tapPins = s.tab == Tab.Pinned)
+            }
             Row(Modifier.fillMaxSize().padding(pad)) {
                 PhoneRail(s)
-                Column(Modifier.weight(1.1f).verticalScroll(rememberScrollState())) {
-                    if (s.tab == Tab.Pinned) {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            CalendarSwitch(s, Modifier.weight(1f).padding(horizontal = 4.dp))
-                            TodayIconButton(s)
-                        }
-                    }
-                    QuickNav(s, Modifier.padding(start = 12.dp, end = 4.dp))
-                    MonthGridView(s, cellHeight = if (s.tab == Tab.Pinned) 34.dp else 38.dp, modifier = Modifier.padding(horizontal = 8.dp), tapPins = s.tab == Tab.Pinned)
-                }
-                if (s.tab == Tab.Calendar) {
-                    LazyColumn(Modifier.weight(1f).testTag("calendar"), state = listState) {
-                        item { DayLine(s, Modifier.padding(start = 16.dp, end = 8.dp)) }
-                        item(key = "head") {
-                            Column(Modifier.tourTarget(s, TourStep.Events)) {
-                                if (list.isEmpty()) NothingComingUp(s)
-                                list.take(3).forEach { ItemRow(s, it) }
+                BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
+                    val beside = maxWidth >= 520.dp
+                    TourScroll(s, listState, dayUnderMonth = !beside)
+                    Row(Modifier.fillMaxSize()) {
+                        if (beside) Column(Modifier.weight(1.1f).verticalScroll(rememberScrollState())) { month() }
+                        if (s.tab == Tab.Calendar) {
+                            LazyColumn(Modifier.weight(1f).testTag("calendar"), state = listState) {
+                                if (!beside) item { Column { month() } }
+                                item { DayLine(s, Modifier.padding(start = 16.dp, end = 8.dp)) }
+                                item(key = "head") {
+                                    Column(Modifier.tourTarget(s, TourStep.Events)) {
+                                        if (list.isEmpty()) NothingComingUp(s)
+                                        list.take(3).forEach { ItemRow(s, it) }
+                                    }
+                                }
+                                items(list.drop(3), key = { it.kind.name + it.id + it.date }) { ItemRow(s, it) }
+                                item { SampleNote(s, Modifier.padding(16.dp)) }
+                            }
+                        } else {
+                            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).testTag("pinned")) {
+                                if (!beside) month()
+                                DayLine(s, Modifier.padding(start = 16.dp, end = 8.dp))
+                                PinnedList(s, table = false, modifier = Modifier.padding(end = 8.dp))
                             }
                         }
-                        items(list.drop(3), key = { it.kind.name + it.id + it.date }) { ItemRow(s, it) }
-                        item { SampleNote(s, Modifier.padding(16.dp)) }
-                    }
-                } else {
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).testTag("pinned")) {
-                        DayLine(s, Modifier.padding(start = 16.dp, end = 8.dp))
-                        PinnedList(s, table = false, modifier = Modifier.padding(end = 8.dp))
                     }
                 }
             }
@@ -269,6 +289,19 @@ private fun Phone(s: AppState, snack: SnackbarHostState, short: Boolean = false,
                 PinnedList(s, table = false, modifier = Modifier.padding(end = 8.dp))
             }
         }
+    }
+}
+
+/** The tour steps about the selected day's line and the list under it. */
+private val DAY_STEPS = setOf(TourStep.Day, TourStep.Other, TourStep.Events, TourStep.Pin)
+
+/** Puts what a tour step names on screen: the month at the top of the list, or the day under it. */
+@Composable
+private fun TourScroll(s: AppState, list: LazyListState, dayUnderMonth: Boolean) {
+    LaunchedEffect(s.tour, dayUnderMonth) {
+        val step = s.tour ?: return@LaunchedEffect
+        if (dayUnderMonth && step in DAY_STEPS) list.scrollToItem(1)
+        else if (step != TourStep.Events) list.scrollToItem(0)
     }
 }
 
@@ -339,7 +372,11 @@ private fun TwoPanes(s: AppState, total: Dp) {
     val sideDp = side.coerceIn(SIDE_MIN.value, sideMax)
     Row(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = 8.dp, end = 8.dp, top = 8.dp)) {
-            MonthControls(s)
+            // Without room for month, year, arrows and Today on one line, Today goes up beside the switch.
+            BoxWithConstraints {
+                val narrow = maxWidth < 440.dp * LocalDensity.current.fontScale
+                Column { MonthControls(s, narrow) }
+            }
             // A bit smaller than on phones, so more pinned dates fit under it.
             MonthGridView(s, cellHeight = 44.dp)
             Spacer(Modifier.height(12.dp))
@@ -347,7 +384,7 @@ private fun TwoPanes(s: AppState, total: Dp) {
             Spacer(Modifier.height(16.dp))
         }
         PaneHandle("divider") { d ->
-            side = (sideDp + with(density) { d.toDp().value } * if (rtl) 1 else -1).coerceIn(SIDE_MIN.value, sideMax)
+            side = (side.coerceIn(SIDE_MIN.value, sideMax) + with(density) { d.toDp().value } * if (rtl) 1 else -1).coerceIn(SIDE_MIN.value, sideMax)
             if (d == 0f) s.store.sideWidth = side
         }
         SideColumn(s, Modifier.width(sideDp.dp).fillMaxHeight().padding(end = 12.dp, top = 8.dp, bottom = 12.dp))
@@ -372,14 +409,15 @@ private fun ThreePanes(s: AppState, total: Dp) {
             MonthGridView(s, cellHeight = 44.dp)
         }
         PaneHandle("divider-month") { d ->
-            month = (monthDp + with(density) { d.toDp().value } * sign).coerceIn(MONTH3_MIN.value, room - SIDE3_MIN.value)
+            val max = room - SIDE3_MIN.value
+            month = (month.coerceIn(MONTH3_MIN.value, max) + with(density) { d.toDp().value } * sign).coerceIn(MONTH3_MIN.value, max)
             if (d == 0f) s.store.monthWidth = month
         }
         PinsCard(s, Modifier.weight(1f).fillMaxHeight().padding(vertical = 12.dp), big = true) {
             PinnedList(s, table = true, split = true, modifier = Modifier.verticalScroll(rememberScrollState()))
         }
         PaneHandle("divider") { d ->
-            side = (sideDp - with(density) { d.toDp().value } * sign).coerceIn(SIDE3_MIN.value, room - monthDp)
+            side = (side.coerceIn(SIDE3_MIN.value, room - monthDp) - with(density) { d.toDp().value } * sign).coerceIn(SIDE3_MIN.value, room - monthDp)
             if (d == 0f) s.store.sideWidth = side
         }
         SideColumn(s, Modifier.width(sideDp.dp).fillMaxHeight().padding(end = 12.dp, top = 12.dp, bottom = 12.dp), threePanes = true)
@@ -415,17 +453,27 @@ private fun PinsCard(s: AppState, modifier: Modifier, big: Boolean = false, cont
     }
 }
 
-/** A pane divider: drag it (or use the keyboard's arrows on it) to resize. [onDrag] gets the
- *  movement in pixels, then 0 when the drag ends, to save the width. */
+/** A pane divider: drag it, or focus it and press the left and right arrow keys, to resize.
+ *  [onDrag] gets the movement in pixels, then 0 when it ends, to save the width. */
 @Composable
 private fun PaneHandle(tag: String, onDrag: (Float) -> Unit) {
+    val step = with(LocalDensity.current) { 24.dp.toPx() }
+    var focused by remember { mutableStateOf(false) }
     Box(
         Modifier.fillMaxHeight().width(16.dp).testTag(tag)
             .semantics { contentDescription = "↔" }
+            .pointerHoverIcon(PointerIcon(android.view.PointerIcon.TYPE_HORIZONTAL_DOUBLE_ARROW))
+            .onFocusChanged { focused = it.isFocused }
+            .onKeyEvent {
+                val by = when (it.key) { Key.DirectionLeft -> -step; Key.DirectionRight -> step; else -> 0f }
+                if (by != 0f) onDrag(if (it.type == KeyEventType.KeyDown) by else 0f)
+                by != 0f
+            }
+            .focusable()
             .draggable(rememberDraggableState { onDrag(it) }, Orientation.Horizontal, onDragStopped = { onDrag(0f) }),
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.width(4.dp).height(48.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.outlineVariant))
+        Box(Modifier.width(4.dp).height(48.dp).clip(RoundedCornerShape(2.dp)).background(if (focused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant))
     }
 }
 

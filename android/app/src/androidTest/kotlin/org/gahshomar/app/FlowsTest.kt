@@ -156,14 +156,29 @@ class FlowsTest {
             e.recycle()
         }
         val steps = 60
+        // The test clock stands still between the rule's own calls: run it in step with real time,
+        // or the video shows the old order and then the new one, without the drag.
+        fun live(ms: Long) {
+            val end = SystemClock.uptimeMillis() + ms
+            var last = SystemClock.uptimeMillis()
+            do {
+                Thread.sleep(16)
+                val now = SystemClock.uptimeMillis()
+                rule.mainClock.advanceTimeBy(now - last)
+                last = now
+            } while (now < end)
+        }
+        rule.mainClock.autoAdvance = false
         touch(MotionEvent.ACTION_DOWN, 0f)
-        Thread.sleep(900)
+        live(900)
         for (i in 1..steps) {
             touch(MotionEvent.ACTION_MOVE, far * i / steps)
-            Thread.sleep(if (i == steps / 2) 1500 else 25)
+            live(if (i == steps / 2) 1500 else 32)
         }
         touch(MotionEvent.ACTION_UP, far)
-        beat(1500)
+        live(1500)
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
         assertEquals("the date did not land last", before.drop(1) + before.first(), store.pins)
     }
 
