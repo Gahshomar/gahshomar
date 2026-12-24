@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- The WinUI 3 app (Windows 11), packaged as MSIX: window, tray icon and flyout, Widgets board
-       provider, Jump List and taskbar overlay. All logic is in GahshomarKit and the Rust core. -->
+       provider, PowerToys Command Palette extension, Jump List and taskbar overlay. All logic is in GahshomarKit and the Rust core. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
@@ -27,6 +27,8 @@
     <!-- Main is in Program.cs: one instance, and the Widgets board starts it as a COM server. -->
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
     <PublishTrimmed>false</PublishTrimmed>
+    <!-- The Command Palette's package brings CsWinRT; its types come ready in that package's dll. -->
+    <CsWinRTGenerateProjection>false</CsWinRTGenerateProjection>
     <!-- Version of the package: Major.Minor.Build.0 (the Store needs the last part to be 0). -->
     <ApplicationDisplayVersion>6.0.0</ApplicationDisplayVersion>
   </PropertyGroup>
@@ -39,6 +41,8 @@
     <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" Version="8.3.261208" />
     <!-- Draws the tray, overlay and Jump List day icons. -->
     <PackageReference Include="System.Drawing.Common" Version="10.0.16" />
+    <!-- The PowerToys Command Palette extension (Glance/PaletteServer.cs). -->
+    <PackageReference Include="Microsoft.CommandPalette.Extensions" Version="0.12.260812002" />
     <Manifest Include="$(ApplicationManifest)" />
   </ItemGroup>
 

@@ -1,6 +1,5 @@
 using System.Runtime.InteropServices;
 using Microsoft.Windows.Widgets.Providers;
-using WinRT;
 
 namespace Gahshomar.Glance;
 
@@ -18,8 +17,7 @@ public static class WidgetServer
         Provider = new WidgetProvider(host);
         try
         {
-            var hr = CoRegisterClassObject(Guid.Parse(ClassId), new Factory(Provider), CLSCTX_LOCAL_SERVER, REGCLS_MULTIPLEUSE, out cookie);
-            if (hr < 0) Marshal.ThrowExceptionForHR(hr);
+            cookie = ComClass.Register<IWidgetProvider>(ClassId, Provider);
             Provider.Recover();
         }
         // No Widgets board on this system (Windows Server, some editions): nothing to serve.
@@ -31,36 +29,7 @@ public static class WidgetServer
 
     public static void Stop()
     {
-        if (cookie != 0) CoRevokeClassObject(cookie);
+        if (cookie != 0) ComClass.Revoke(cookie);
         cookie = 0;
     }
-
-    [ComImport, InterfaceType(ComInterfaceType.InterfaceIsIUnknown), Guid("00000001-0000-0000-C000-000000000046")]
-    interface IClassFactory
-    {
-        [PreserveSig] int CreateInstance(IntPtr outer, ref Guid riid, out IntPtr obj);
-        [PreserveSig] int LockServer(bool lockIt);
-    }
-
-    [ComVisible(true)]
-    sealed class Factory(WidgetProvider provider) : IClassFactory
-    {
-        public int CreateInstance(IntPtr outer, ref Guid riid, out IntPtr obj)
-        {
-            obj = IntPtr.Zero;
-            if (outer != IntPtr.Zero) return CLASS_E_NOAGGREGATION;
-            var unk = MarshalInspectable<IWidgetProvider>.FromManaged(provider);
-            try { return Marshal.QueryInterface(unk, in riid, out obj); }
-            finally { Marshal.Release(unk); }
-        }
-
-        public int LockServer(bool lockIt) => 0;
-    }
-
-    const int CLASS_E_NOAGGREGATION = unchecked((int)0x80040110);
-    const uint CLSCTX_LOCAL_SERVER = 0x4;
-    const uint REGCLS_MULTIPLEUSE = 1;
-    [DllImport("ole32.dll")]
-    static extern int CoRegisterClassObject([MarshalAs(UnmanagedType.LPStruct)] Guid clsid, [MarshalAs(UnmanagedType.IUnknown)] object unk, uint context, uint flags, out uint cookie);
-    [DllImport("ole32.dll")] static extern int CoRevokeClassObject(uint cookie);
 }

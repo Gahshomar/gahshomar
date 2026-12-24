@@ -14,14 +14,10 @@ using Application = FlaUI.Core.Application;
 /// <summary>Pins Gahshomar's widgets to the Widgets board and uses them as a person would: every size,
 /// button and language, light and dark, and the calendar's buttons with the app closed. Each stage is kept as
 /// a picture and the UI Automation tree of the screen; the use in each language is filmed.</summary>
-sealed class Board(string output) : IDisposable
+sealed class Board(string output) : Driver(output)
 {
     // As in the app's manifest; the board names each widget so.
     const string Provider = "Gahshomar", DateName = "Persian date", CalendarName = "Persian calendar";
-    readonly UIA3Automation automation = new();
-    readonly List<string> problems = [];
-    AutomationElement Desktop => automation.GetDesktop();
-    int stage;
 
     /// <summary>What the widgets say today, in each language, from .NET's own calendars.</summary>
     sealed record Words(string Lang, string Persian, string Gregorian, string Today, string Previous, string Next, string New,
@@ -77,17 +73,9 @@ sealed class Board(string output) : IDisposable
 
     public bool Run()
     {
-        Console.WriteLine($"screen {Screen.Largest()}");
-        PastSignInPage();
-        // The machine opens a prompt of its own (a Linux update) at any moment; taking the focus closes the board.
-        using var prompts = new Timer(_ =>
-        {
-            foreach (var name in new[] { "wsl", "WindowsTerminal" })
-                foreach (var p in Process.GetProcessesByName(name))
-                    try { p.Kill(); Console.WriteLine($"closed {name}"); } catch (Exception) { }
-        }, null, 0, 500);
+        using var prompts = Ready();
         Theme.Set(dark: false);
-        App(En);
+        StartApp(En.Lang);
         Open();
         Stage("board");
         if (Plus is null || Button("Install") is not null) { Console.WriteLine("the board, or its own parts, are missing"); return false; }
@@ -108,7 +96,7 @@ sealed class Board(string output) : IDisposable
             {
                 // Every button again.
                 Theme.Set(dark: true);
-                App(w);
+                StartApp(w.Lang);
                 Open();
                 Pictures(w, "dark");
                 Buttons(w, null, "dark");
@@ -117,8 +105,8 @@ sealed class Board(string output) : IDisposable
             Try($"{w.Lang} app closed", () =>
             {
                 // The board starts the app itself when it is closed.
-                foreach (var p in Process.GetProcessesByName("Gahshomar")) { p.Kill(); p.WaitForExit(5000); }
-                ChooseLanguage(w);
+                Close("Gahshomar");
+                ChooseLanguage(w.Lang);
                 Open();
                 Buttons(w, null, "app closed");
                 Check(Process.GetProcessesByName("Gahshomar").Length > 0, $"{w.Lang}: the board starts the closed app");
@@ -142,24 +130,15 @@ sealed class Board(string output) : IDisposable
             foreach (var name in new[] { DateName, CalendarName }) { Preview(name, "dark"); ClosePicker(); }
         });
 
-        foreach (var p in problems) Console.WriteLine("PROBLEM " + p);
-        return problems.Count == 0;
-    }
-
-    /// <summary>One part of the test; what stops it is a problem, and the next parts still run.</summary>
-    void Try(string part, Action run)
-    {
-        Console.WriteLine($"-- {part}");
-        try { run(); }
-        catch (Exception e) { Console.WriteLine(e); Check(false, $"{part}: {e.Message}"); }
+        return Passed();
     }
 
     /// <summary>Every button of both widgets, on video.</summary>
     void Use(Words w)
     {
-        App(w);
+        StartApp(w.Lang);
         Open();
-        using var film = new Film(Path.Combine(output, $"widgets-{w.Lang}.mp4"));
+        using var film = new Film(Path.Combine(Output, $"widgets-{w.Lang}.mp4"));
         film.Step(w.CaptionBoard);
         Settle(3000);
         film.Step(w.CaptionMedium);
@@ -242,29 +221,6 @@ sealed class Board(string output) : IDisposable
         Stage($"{w.Lang}-{theme}");
         Picture($"date-medium-{w.Lang}-{theme}", Date);
         Picture($"calendar-{w.Lang}-{theme}", Calendar);
-    }
-
-    /// <summary>The app with its example events, out of the way.</summary>
-    void App(Words w)
-    {
-        foreach (var p in Process.GetProcessesByName("Gahshomar")) { p.Kill(); p.WaitForExit(5000); }
-        Application.LaunchStoreApp(Environment.GetEnvironmentVariable("GAHSHOMAR_AUMID")!, $"--reset --lang={w.Lang} --no-tour --demo");
-        Settle(8000);
-        // The app's window, and the console the machine's own agent runs in.
-        foreach (var window in Desktop.FindAllChildren(cf => cf.ByClassName("WinUIDesktopWin32WindowClass").Or(cf.ByClassName("ConsoleWindowClass"))))
-            try { window.Patterns.Window.PatternOrDefault?.SetWindowVisualState(WindowVisualState.Minimized); }
-            catch (Exception e) { Console.WriteLine(e.Message); }
-        Settle(1500);
-    }
-
-    /// <summary>What choosing the language in the app's settings saves; --lang lasts for one start.</summary>
-    static void ChooseLanguage(Words w)
-    {
-        var package = Environment.GetEnvironmentVariable("GAHSHOMAR_AUMID")!.Split('!')[0];
-        var file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages", package, "LocalState", "gahshomar.json");
-        var data = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(file))!;
-        data["prefs.v1"] = $$"""{"lang":"{{w.Lang}}","week":{{(w == Fa ? 6 : 1)}}}""";
-        File.WriteAllText(file, System.Text.Json.JsonSerializer.Serialize(data));
     }
 
     void Open()
@@ -416,9 +372,6 @@ sealed class Board(string output) : IDisposable
     /// <summary>The board's Add Widgets button, there once the board has loaded.</summary>
     AutomationElement? Plus => DashboardWindow()?.FindFirstDescendant(cf => cf.ByAutomationId("WidgetPickerButton"));
 
-    static T? Wait<T>(Func<T?> get, int seconds = 15) where T : class => Retry.WhileNull(get, TimeSpan.FromSeconds(seconds), TimeSpan.FromMilliseconds(400)).Result;
-    static bool Wait(Func<bool> done, int seconds = 15) => Retry.WhileFalse(done, TimeSpan.FromSeconds(seconds), TimeSpan.FromMilliseconds(400)).Success;
-
     AutomationElement? DashboardWindow() => Desktop.FindFirstChild(cf => cf.ByClassName("WindowsDashboard"));
     AutomationElement? Dialog() => DashboardWindow()?.FindFirstDescendant(cf => cf.ByName("Add widget").And(cf.ByControlType(ControlType.Window)));
     AutomationElement? Button(string name) => DashboardWindow()?.FindFirstDescendant(cf => cf.ByControlType(ControlType.Button).And(cf.ByName(name)));
@@ -436,28 +389,11 @@ sealed class Board(string output) : IDisposable
     AutomationElement? Calendar => Card(CalendarName);
     AutomationElement? Date => Card(DateName);
 
-    /// <summary>Whether the widget holds this text, whole (writing-direction marks aside).</summary>
-    static bool Has(AutomationElement? card, string text)
-    {
-        try { return card?.FindAllDescendants().Any(e => Plain(e.Properties.Name.ValueOrDefault) == text) == true; }
-        catch (System.Runtime.InteropServices.COMException) { return false; } // it was drawn anew meanwhile
-    }
-
-    static string Plain(string? name) => string.Concat((name ?? "").Where(c => c is not ('\u200e' or '\u200f' or (>= '\u202a' and <= '\u202e') or (>= '\u2066' and <= '\u2069')))).Trim();
-
     void Expect(string text, string what, bool gone = false)
     {
         var ok = Retry.WhileFalse(() => Calendar is { } c && (gone ? Has(c, "‹") && !Has(c, text) : Has(c, text)), TimeSpan.FromSeconds(12), TimeSpan.FromMilliseconds(400)).Success;
         Check(ok, what);
         Settle(1200);
-    }
-
-    void Check(bool ok, string what)
-    {
-        Console.WriteLine($"{(ok ? "ok  " : "FAIL")} {what}");
-        if (ok) return;
-        problems.Add(what);
-        Stage("failed");
     }
 
     /// <summary>A mouse click on a text or button of a widget (a day, a month, an arrow).</summary>
@@ -480,129 +416,6 @@ sealed class Board(string output) : IDisposable
         if (card is null) { Check(false, $"no widget for the picture {name}"); return; }
         Mouse.MoveTo(new Point(1500, 900));
         Settle(700);
-        Capture.Rectangle(card.BoundingRectangle).ToFile(Path.Combine(output, $"widget-{name}.png"));
-    }
-
-    static void Press(AutomationElement e, string what)
-    {
-        Console.WriteLine($"press {what}: {e.Properties.Name.ValueOrDefault} {e.Properties.BoundingRectangle.ValueOrDefault}");
-        try { e.Click(moveMouse: true); }
-        catch (Exception x)
-        {
-            Console.WriteLine(x.Message);
-            if (e.Patterns.Invoke.IsSupported) e.Patterns.Invoke.Pattern.Invoke();
-        }
-    }
-
-    /// <summary>"Choose privacy settings for your device", on a machine nobody has signed in to.</summary>
-    void PastSignInPage()
-    {
-        var end = DateTime.Now.AddMinutes(3);
-        var tries = 0;
-        for (var quiet = 0; quiet < 3 && DateTime.Now < end;)
-        {
-            var page = Desktop.FindFirstChild(cf => cf.ByClassName("UserOOBEWindowClass"));
-            var button = Desktop.FindAllChildren(cf => cf.ByClassName("Windows.UI.Core.CoreWindow"))
-                .Select(w => w.FindFirstDescendant(cf => cf.ByAutomationId("OobeSettingsAcceptButton"))).FirstOrDefault(b => b is not null);
-            try { if (button is not null) { if (tries++ % 2 == 0) button.AsButton().Invoke(); else button.Click(moveMouse: true); } }
-            catch (Exception) { }
-            quiet = page is null && button is null && Desktop.FindFirstChild(cf => cf.ByClassName("Shell_TrayWnd")) is not null ? quiet + 1 : 0;
-            Settle(1500);
-        }
-    }
-
-    void Stage(string name)
-    {
-        var file = Path.Combine(output, $"{++stage:00}-{name}");
-        Console.WriteLine($"== {Path.GetFileName(file)}");
-        try { Capture.Screen().ToFile(file + ".png"); } catch (Exception e) { Console.WriteLine(e.Message); }
-        var lines = new List<string>();
-        void Walk(AutomationElement e, int depth)
-        {
-            if (depth > 40 || lines.Count > 4000) return;
-            try { lines.Add($"{new string(' ', depth * 2)}{e.Properties.ControlType.ValueOrDefault} id='{e.Properties.AutomationId.ValueOrDefault}' name='{e.Properties.Name.ValueOrDefault}' class='{e.Properties.ClassName.ValueOrDefault}' {e.Properties.BoundingRectangle.ValueOrDefault}"); }
-            catch (Exception x) { lines.Add(x.Message); return; }
-            var walker = automation.TreeWalkerFactory.GetRawViewWalker();
-            for (var c = walker.GetFirstChild(e); c is not null; c = walker.GetNextSibling(c)) Walk(c, depth + 1);
-        }
-        try { Walk(Desktop, 0); } catch (Exception e) { lines.Add(e.Message); }
-        File.WriteAllLines(file + ".txt", lines);
-    }
-
-    static void Settle(int ms) => Thread.Sleep(ms);
-
-    public void Dispose() => automation.Dispose();
-}
-
-/// <summary>Films the screen with ffmpeg; the captions' times are kept beside it for qa/caption_video.py.</summary>
-sealed class Film : IDisposable
-{
-    readonly Process ffmpeg;
-    readonly Stopwatch clock = Stopwatch.StartNew();
-    readonly string path;
-    readonly List<object> steps = [];
-
-    public Film(string path)
-    {
-        this.path = path;
-        ffmpeg = Process.Start(new ProcessStartInfo("ffmpeg",
-            $"-hide_banner -loglevel error -y -f gdigrab -framerate 15 -draw_mouse 1 -i desktop -vf crop=1400:1080:0:0 -c:v libx264 -preset veryfast -pix_fmt yuv420p -crf 25 \"{path}\"")
-        { RedirectStandardInput = true, UseShellExecute = false })!;
-    }
-
-    public void Step(string text) => steps.Add(new { t = Math.Round(clock.Elapsed.TotalSeconds, 2), text });
-
-    public void Dispose()
-    {
-        ffmpeg.StandardInput.Write('q');
-        ffmpeg.StandardInput.Flush();
-        if (!ffmpeg.WaitForExit(20000)) ffmpeg.Kill();
-        File.WriteAllText(Path.ChangeExtension(path, ".steps.json"), System.Text.Json.JsonSerializer.Serialize(steps));
-    }
-}
-
-/// <summary>Windows' light or dark mode, told to every window as Settings does.</summary>
-static class Theme
-{
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    static extern IntPtr SendMessageTimeoutW(IntPtr window, uint message, IntPtr w, string l, uint flags, uint timeout, out IntPtr result);
-
-    public static void Set(bool dark)
-    {
-        using (var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"))
-            foreach (var name in new[] { "AppsUseLightTheme", "SystemUsesLightTheme" }) k.SetValue(name, dark ? 0 : 1, Microsoft.Win32.RegistryValueKind.DWord);
-        SendMessageTimeoutW(0xFFFF, 0x1A /* WM_SETTINGCHANGE */, 0, "ImmersiveColorSet", 2, 3000, out _);
-        Thread.Sleep(3000);
-    }
-}
-
-/// <summary>The runner's screen is 1024×768, too low for a large widget: the largest mode up to 1920×1200.</summary>
-static class Screen
-{
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    struct Mode
-    {
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Device;
-        public short Spec, Driver, Size, Extra;
-        public int Fields, X, Y, Orientation, Output;
-        public short Color, Duplex, YRes, TT, Collate;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Form;
-        public short LogPixels;
-        public int Bits, Width, Height, Flags, Frequency, Icm, IcmIntent, Media, Dither, R1, R2, PanX, PanY;
-    }
-
-    [DllImport("user32.dll", EntryPoint = "EnumDisplaySettingsW", CharSet = CharSet.Unicode)] static extern bool Enum(string? device, int n, ref Mode mode);
-    [DllImport("user32.dll", EntryPoint = "ChangeDisplaySettingsW", CharSet = CharSet.Unicode)] static extern int Change(ref Mode mode, int flags);
-
-    public static string Largest()
-    {
-        var best = new Mode();
-        for (var i = 0; ; i++)
-        {
-            var m = new Mode { Size = (short)Marshal.SizeOf<Mode>() };
-            if (!Enum(null, i, ref m)) break;
-            if (m.Width <= 1920 && m.Height <= 1200 && m.Bits == 32 && m.Width * m.Height > best.Width * best.Height) best = m;
-        }
-        return best.Width == 0 ? "has no modes" : $"{best.Width}x{best.Height}: {Change(ref best, 0)}";
+        Capture.Rectangle(card.BoundingRectangle).ToFile(Path.Combine(Output, $"widget-{name}.png"));
     }
 }
