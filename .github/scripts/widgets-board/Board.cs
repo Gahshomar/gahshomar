@@ -98,7 +98,7 @@ sealed class Board(string output) : IDisposable
         Check(Date is not null, "the date widget is on the board");
         Check(Calendar is not null, "the calendar widget is on the board");
         if (Date is null && Calendar is null) return false;
-        Try("en light, small", () => { Resize(Date, "Small"); Small(En, "light"); });
+        Try("en light, small", () => { Resize(DateName, "Small"); Small(En, "light"); });
         Try("en light", () => Use(En));
         Try("fa light", () => Use(Fa));
 
@@ -126,12 +126,12 @@ sealed class Board(string output) : IDisposable
             });
             Try($"{w.Lang} small", () =>
             {
-                Resize(Date, "Small");
+                Resize(DateName, "Small");
                 Small(w, "dark");
                 Theme.Set(dark: false);
                 Open();
                 Small(w, "light");
-                Resize(Date, "Medium");
+                Resize(DateName, "Medium");
             });
         }
 
@@ -163,7 +163,7 @@ sealed class Board(string output) : IDisposable
         film.Step(w.CaptionBoard);
         Settle(3000);
         film.Step(w.CaptionMedium);
-        Resize(Date, "Medium");
+        Resize(DateName, "Medium");
         Pictures(w, "light");
         Buttons(w, film, "light");
         film.Step(w.CaptionNew);
@@ -263,7 +263,7 @@ sealed class Board(string output) : IDisposable
         var package = Environment.GetEnvironmentVariable("GAHSHOMAR_AUMID")!.Split('!')[0];
         var file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages", package, "LocalState", "gahshomar.json");
         var data = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(file))!;
-        data["prefs.v1"] = $$"""{"lang":"{{w.Lang}}"}""";
+        data["prefs.v1"] = $$"""{"lang":"{{w.Lang}}","week":{{(w == Fa ? 6 : 1)}}}""";
         File.WriteAllText(file, System.Text.Json.JsonSerializer.Serialize(data));
     }
 
@@ -290,6 +290,14 @@ sealed class Board(string output) : IDisposable
     {
         Wait(() => Cards().Count > 0, 30);
         Settle(3000);
+        // How Windows' own widget takes a new size, to tell the board's ways from ours; it is no check.
+        if (Card("Weather") is { } weather)
+        {
+            var before = weather.BoundingRectangle.Height;
+            var chosen = Menu(weather, before > 400 ? "Medium" : "Large");
+            Settle(2000);
+            Console.WriteLine($"Weather: menu {chosen}, height {before} to {Card("Weather")?.BoundingRectangle.Height}");
+        }
         for (var i = 0; i < 12; i++)
         {
             var other = Cards().FirstOrDefault(c => c.Properties.Name.ValueOrDefault is not (DateName or CalendarName));
@@ -337,30 +345,53 @@ sealed class Board(string output) : IDisposable
         if (Dialog()?.FindFirstDescendant(cf => cf.ByAutomationId("Close")) is { } close) { Press(close, "Close"); Settle(1500); }
     }
 
-    void Resize(AutomationElement? card, string size)
+    // The board's sizes: a small widget is 146 high, a medium one 304, a large one 462.
+    static readonly Dictionary<string, int> Heights = new() { ["Small"] = 146, ["Medium"] = 304, ["Large"] = 462 };
+
+    void Resize(string widget, string size)
     {
-        if (!Menu(card, size)) problems.Add($"no size {size} in the widget's menu");
-        Settle(4000);
+        bool Is() => Card(widget) is { } c && Math.Abs(c.BoundingRectangle.Height - Heights[size]) < 40;
+        if (Is()) return;
+        var pressed = Menu(Card(widget), size);
+        Check(pressed && Wait(Is, 10), $"{widget} changes to {size}");
+        Settle(2000);
     }
 
-    /// <summary>An entry of a widget's "More options" menu.</summary>
-    bool Menu(AutomationElement? card, string entry)
+    /// <summary>What the open "More options" menu offers.</summary>
+    List<AutomationElement> Entries() => Desktop.FindAllChildren().Where(w => w.Properties.ClassName.ValueOrDefault is not ("Progman" or "Shell_TrayWnd"))
+        .SelectMany(w => { try { return w.FindAllDescendants(cf => cf.ByControlType(ControlType.MenuItem)); } catch (Exception) { return []; } }).ToList();
+    AutomationElement? Entry(string name) => Entries().FirstOrDefault(m => m.Properties.Name.ValueOrDefault == name);
+
+    /// <summary>Chooses an entry of a widget's "More options" menu, with the mouse; if the menu stays open, by other ways a person has.</summary>
+    bool Menu(AutomationElement? card, string name)
     {
         if (card?.FindFirstDescendant(cf => cf.ByAutomationId("WidgetFrame_MoreButton")) is not { } more) return false;
         Press(more, "More options");
-        Settle(1200);
-        var items = Desktop.FindAllChildren().Where(w => w.Properties.ClassName.ValueOrDefault is not ("Progman" or "Shell_TrayWnd"))
-            .SelectMany(w => { try { return w.FindAllDescendants(cf => cf.ByControlType(ControlType.MenuItem).Or(cf.ByControlType(ControlType.RadioButton))); } catch (Exception) { return []; } }).ToList();
-        var item = items.FirstOrDefault(m => (m.Properties.Name.ValueOrDefault ?? "").Contains(entry, StringComparison.OrdinalIgnoreCase));
-        if (item is null)
+        if (Wait(() => Entry(name)) is not { } entry)
         {
-            Console.WriteLine($"menu: {string.Join(" | ", items.Select(m => m.Properties.Name.ValueOrDefault))}");
+            Console.WriteLine($"menu: {string.Join(" | ", Entries().Select(m => m.Properties.Name.ValueOrDefault))}");
             Stage("menu");
             Keyboard.Type(VirtualKeyShort.ESCAPE);
             return false;
         }
-        Press(item, entry);
-        return true;
+        Settle(1000);
+        var r = entry.BoundingRectangle;
+        var ways = new (string Way, Action Do)[]
+        {
+            ("mouse", () => { Mouse.MoveTo(new Point(r.X + 60, r.Y + r.Height / 2)); Settle(300); Mouse.Down(MouseButton.Left); Settle(80); Mouse.Up(MouseButton.Left); }),
+            ("keyboard", () => { entry.Focus(); Settle(300); Keyboard.Type(VirtualKeyShort.ENTER); }),
+            ("toggle", () => entry.Patterns.Toggle.PatternOrDefault?.Toggle()),
+        };
+        foreach (var (way, choose) in ways)
+        {
+            try { choose(); } catch (Exception e) { Console.WriteLine(e.Message); }
+            if (Wait(() => Entry(name) is null, 4)) { Console.WriteLine($"{name}: chosen by {way}"); return true; }
+            Console.WriteLine($"{name}: the menu stays open after {way}");
+        }
+        Stage("menu-stays");
+        Keyboard.Type(VirtualKeyShort.ESCAPE);
+        Settle(1000);
+        return false;
     }
 
     /// <summary>The board's Add Widgets button, there once the board has loaded.</summary>
