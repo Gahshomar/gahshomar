@@ -137,7 +137,7 @@
         "win-tray-fa",
         "win-tray-en"
       ],
-      "commit": "b676aa5eeabc808a2ba3c49fc53317b684df4712"
+      "commit": "c42acc8bd9ea24b4f1572e0cafa86f7830f9dd56"
     },
     "design": {
       "from": "mockups canvas boards, rendered by a Claude session (CI cannot open the canvas); checked by the scheduled sync audit",
