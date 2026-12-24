@@ -225,6 +225,10 @@ jobs:
           GAHSHOMAR_SHOTS: ${{ github.workspace }}/screenshots
           GAHSHOMAR_VIDEOS: ${{ github.workspace }}/videos
         run: dotnet uitests/Gahshomar.UITests.dll -class Gahshomar.UITests.WidgetsBoardTests
+      - name: The app's own error log
+        if: failure()
+        shell: pwsh
+        run: Get-ChildItem "$env:LOCALAPPDATA\Packages\Gahshomar.GahshomarPersianCalendar_*\LocalState\crash.log" -ErrorAction SilentlyContinue | Get-Content
       - uses: actions/upload-artifact@v4
         if: success() || failure()
         with:
