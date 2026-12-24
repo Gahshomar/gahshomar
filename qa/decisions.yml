@@ -305,9 +305,7 @@ rules:
     applies: [web, iphone, android-phone, gnome-phone]
     exceptions: >-
       On a short window (a phone on its side) the grid may fold to one week, with a button
-      that shows the whole month, so that the table is on screen. The TestFlight build
-      6.0.0-beta.5 of the iPhone app, and only that one, still opens the pinned dates as a list
-      without the month (decided 2026-12-24).
+      that shows the whole month, so that the table is on screen.
     review: Does the phone Pinned tab show the month grid on top of the pinned table?
 
   - id: no-overlap-any-width
@@ -317,7 +315,7 @@ rules:
       desktop, portrait and landscape, Persian and English, and with large text. Names and dates
       are never shortened with "…" to fit: they wrap between words.
     exceptions: >-
-      On round watch screens a list row may pass under the round edge while it scrolls; at rest (first screen of each view, nothing scrolled) nothing may be cut. In the web app's month grid on wide screens, a long title in a day box is one line ending in "…", like iPad (decided 2026-12-20). On Garmin, the settings menu, which is Garmin's own scrolling menu, may show the edge of its next row at rest (decided 2026-12-20); views the app draws itself must not. The TestFlight build 6.0.0-beta.5 of the iPhone and iPad app, and only that one, still splits or cuts some words at very large text (decided 2026-12-24).
+      On round watch screens a list row may pass under the round edge while it scrolls; at rest (first screen of each view, nothing scrolled) nothing may be cut. In the web app's month grid on wide screens, a long title in a day box is one line ending in "…", like iPad (decided 2026-12-20). On Garmin, the settings menu, which is Garmin's own scrolling menu, may show the edge of its next row at rest (decided 2026-12-20); views the app draws itself must not.
     applies: [all]
     review: In the width sweep pictures, is any control crushed, overlapping, clipped or cut off, especially at tablet-portrait widths?
 

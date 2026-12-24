@@ -31,7 +31,8 @@ jobs:
   ios:
     name: ${{ matrix.suite }}
     runs-on: macos-15
-    timeout-minutes: 45
+    # `ui` takes about 45 minutes on a slow Mac.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -241,9 +242,17 @@ jobs:
           retention-days: 3
 
   newest:
+    name: newest (${{ matrix.device }})
     needs: newest-build
     runs-on: xcode-27
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each on its own Mac: the iPhone's tests take 32 minutes there.
+        include:
+          - { device: iphone, sim: newest, only: "" }
+          - { device: ipad, sim: newest-ipad, only: "testTablet testTabletTour testTabletKeptAfterReopening" }
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
@@ -254,46 +263,43 @@ jobs:
       - name: UI tests and screenshots on the newest iOS
         env:
           TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots/newest
-          TEST_RUNNER_STEPS_FILE: ${{ github.workspace }}/ios/videos/iphone-newest-ui-tests.steps.jsonl
+          TEST_RUNNER_STEPS_FILE: ${{ github.workspace }}/ios/videos/${{ matrix.device }}-newest-ui-tests.steps.jsonl
+          DEVICE: ${{ matrix.device }}
+          KIND: ${{ matrix.sim }}
+          ONLY: ${{ matrix.only }}
         run: |
+          set -o pipefail
           tar -xzf products.tgz
-          SIM=$(ios/scripts/simulator.sh newest)
+          SIM=$(ios/scripts/simulator.sh "$KIND")
           xcrun simctl list devices | grep -B99 "$SIM" | grep -e "^--" -e "$SIM" | tail -2
-          ios/scripts/record.sh start "$SIM" ios/videos/iphone-newest-ui-tests.mp4
+          ios/scripts/record.sh start "$SIM" "ios/videos/$DEVICE-newest-ui-tests.mp4"
           trap 'ios/scripts/record.sh stop' EXIT
-          xcodebuild test-without-building -xctestrun Products/*.xctestrun \
-            -destination "platform=iOS Simulator,id=$SIM" -resultBundlePath ios/NewestResults.xcresult
-      - name: iPad on the newest iOS
-        if: success() || failure()
-        env:
-          TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots/newest
-          TEST_RUNNER_STEPS_FILE: ${{ github.workspace }}/ios/videos/ipad-newest-ui-tests.steps.jsonl
-        run: |
-          xcrun simctl shutdown all || true
-          PAD=$(ios/scripts/simulator.sh newest-ipad)
-          ios/scripts/record.sh start "$PAD" ios/videos/ipad-newest-ui-tests.mp4
-          trap 'ios/scripts/record.sh stop' EXIT
-          xcodebuild test-without-building -xctestrun Products/*.xctestrun \
-            -destination "platform=iOS Simulator,id=$PAD" \
-            -only-testing:GahshomarUITests/GahshomarUITests/testTablet \
-            -only-testing:GahshomarUITests/GahshomarUITests/testTabletTour \
-            -only-testing:GahshomarUITests/GahshomarUITests/testTabletKeptAfterReopening -resultBundlePath ios/NewestTabletResults.xcresult
+          only=(); for t in $ONLY; do only+=("-only-testing:GahshomarUITests/GahshomarUITests/$t"); done
+          run() {
+            rm -rf ios/NewestResults.xcresult
+            xcodebuild test-without-building -xctestrun Products/*.xctestrun \
+              -destination "platform=iOS Simulator,id=$SIM" ${only[@]+"${only[@]}"} \
+              -resultBundlePath ios/NewestResults.xcresult 2>&1 | tee test.log
+          }
+          # A Mac that is still busy with a fresh simulator can time out before the first test. Only
+          # then try once more; a failed test is never run again.
+          run || { ! grep -q "^Test Case .* started" test.log && echo "No test started: trying once more" && run; }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ios-recordings-newest
+          name: ios-recordings-newest-${{ matrix.device }}
           path: ios/videos
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ios-screenshots-newest
+          name: ios-screenshots-newest-${{ matrix.device }}
           path: ios/screenshots
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: ios-test-results-newest
+          name: ios-test-results-newest-${{ matrix.device }}
           path: ios/NewestResults.xcresult
           if-no-files-found: ignore
 
