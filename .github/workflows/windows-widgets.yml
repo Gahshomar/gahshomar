@@ -20,7 +20,7 @@ concurrency:
 jobs:
   board:
     runs-on: windows-11-arm
-    timeout-minutes: 40
+    timeout-minutes: 60
     # The board is Windows', and changes: a failure here does not make master red.
     continue-on-error: true
     env:
