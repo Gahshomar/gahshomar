@@ -1013,6 +1013,63 @@ final class GahshomarUITests: XCTestCase {
         return inside.exists ? inside.frame : row.frame
     }
 
+    /// The visible part of the list of pinned dates.
+    func pinList() -> CGRect {
+        let list = app.collectionViews.containing(NSPredicate(format: "identifier BEGINSWITH 'pin-'")).firstMatch
+        XCTAssertTrue(list.waitForExistence(timeout: 5), "no list of pinned dates")
+        var seen = list.frame.intersection(app.windows.firstMatch.frame)
+        // The iPhone's list runs on behind the tab bar.
+        if pinnedTab.exists { seen.size.height = min(seen.maxY, app.tabBars.firstMatch.frame.minY) - seen.minY }
+        return seen
+    }
+
+    /// With more pinned dates than fit, one is dragged to the list's edge, where the finger rests while
+    /// the list scrolls past several rows: it lands there, and comes back up the same way.
+    func testPinsInALongList() { checkPinsInALongList() }
+    func testTabletPinsInALongList() { checkPinsInALongList() }
+
+    func checkPinsInALongList() {
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .portrait }
+        launch(.en, demo: false)
+        let board = !pinnedTab.exists
+        for day in 21...27 {
+            tap("day-2026-12-\(day)")
+            tap("pinButton")
+        }
+        if !board { openPinnedTab() }
+        /// The pinned dates on screen, from the top.
+        func shown() -> [String] {
+            let list = pinList()
+            return app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'pin-20'"))
+                .allElementsBoundByIndex.map { ($0.identifier, $0.frame.midY) }
+                .filter { list.minY < $0.1 && $0.1 < list.maxY }
+                .sorted { $0.1 < $1.1 }.map { String($0.0.dropFirst(4)) }
+        }
+        let today = "2026-12-18"
+        let list = pinList(), first = pinRow(today)
+        print("Pinned dates: list \(list), at the start \(shown())")
+        step("Drag the first date down while the list scrolls", "کشیدن نخستین تاریخ به پایین، همراه با پیمایش فهرست")
+        point(first.maxX - 28, first.midY).press(forDuration: 0.8, thenDragTo: point(first.maxX - 28, list.maxY - 24),
+                                                withVelocity: .slow, thenHoldForDuration: 4)
+        sleep(1)
+        snap("pins-long-down")
+        let down = shown()
+        print("Pinned dates: after the drag down \(down)")
+        XCTAssertTrue((down.firstIndex(of: today) ?? 0) > 0, "the date did not land where the finger let go: \(down)")
+
+        step("And up again", "و دوباره به بالا")
+        if down.contains(today) {
+            let low = pinRow(today)
+            point(low.maxX - 28, low.midY).press(forDuration: 0.8, thenDragTo: point(low.maxX - 28, list.minY + 24),
+                                                withVelocity: .slow, thenHoldForDuration: 4)
+            sleep(1)
+            snap("pins-long-up")
+            let up = shown()
+            print("Pinned dates: after the drag up \(up)")
+            XCTAssertTrue((up.firstIndex(of: today) ?? 9) <= 1, "the date did not come back up: \(up)")
+        }
+    }
+
     func point(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y))
     }
@@ -1055,8 +1112,9 @@ final class GahshomarUITests: XCTestCase {
                                                 withVelocity: .slow, thenHoldForDuration: 0.5)
         sleep(1)
         if pinRow("2026-12-18").midY < pinRow("2027-03-21").midY {
-            // On iOS 27 a big iPad's short list scrolls by itself during that drag, and the date
-            // jumped back (2026-12-24). Now it stands at its end: does a drag without scrolling work?
+            // On a big iPad (iOS 26 and 27) the short list scrolls by itself during that drag, and the
+            // date jumped back (2026-12-24); the film shows no frame between lifting and letting go.
+            // Now the list stands at its end: does a drag without scrolling work?
             snap("pin-jumped-back")
             let from = pinRow("2027-03-21"), to = pinRow("2026-12-21")
             point(from.maxX - 28, from.midY).press(forDuration: 0.8, thenDragTo: point(to.maxX - 28, to.midY + to.height * 0.3),
@@ -1064,7 +1122,17 @@ final class GahshomarUITests: XCTestCase {
             sleep(1)
             snap("pin-second-drag")
             let moved = pinRow("2027-03-21").midY > pinRow("2026-12-21").midY
-            XCTFail("the pinned date did not move; a drag without scrolling \(moved ? "works" : "fails too")")
+            // And one with scrolling again, by a finger that rests for some seconds before it lets go?
+            let table = pinList()
+            point(table.midX, table.minY + 60).press(forDuration: 0.05, thenDragTo: point(table.midX, table.maxY - 10))
+            sleep(1)
+            let top = pinRow("2026-12-18")
+            point(top.maxX - 28, top.midY).press(forDuration: 0.8, thenDragTo: point(top.maxX - 28, table.maxY - 24),
+                                                withVelocity: .slow, thenHoldForDuration: 3)
+            sleep(1)
+            snap("pin-third-drag")
+            let rested = pinRow("2026-12-18").midY > pinRow("2026-12-21").midY
+            XCTFail("the pinned date did not move; a drag without scrolling \(moved ? "works" : "fails too"), and one with scrolling and a resting finger \(rested ? "works" : "fails too")")
         }
         closePins()
 

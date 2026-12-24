@@ -88,6 +88,7 @@ jobs:
             -destination "platform=iOS Simulator,id=$PAD" -derivedDataPath ios/DerivedData \
             -only-testing:GahshomarUITests/GahshomarUITests/testTablet \
             -only-testing:GahshomarUITests/GahshomarUITests/testTabletTour \
+            -only-testing:GahshomarUITests/GahshomarUITests/testTabletPinsInALongList \
             -only-testing:GahshomarUITests/GahshomarUITests/testTabletKeptAfterReopening -resultBundlePath ios/TabletResults.xcresult
       - name: Layout checks (small iPhone, 11-inch iPad, Split View widths, large text)
         if: matrix.suite == 'layout'
@@ -255,14 +256,14 @@ jobs:
     name: newest (${{ matrix.device }})
     needs: newest-build
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        # Each on its own Mac: the iPhone's tests take 32 minutes there.
+        # Each on its own Mac: the iPhone's tests took 42 minutes there on 2026-12-24.
         include:
           - { device: iphone, sim: newest, only: "" }
-          - { device: ipad, sim: newest-ipad, only: "testTablet testTabletTour testTabletKeptAfterReopening" }
+          - { device: ipad, sim: newest-ipad, only: "testTablet testTabletTour testTabletPinsInALongList testTabletKeptAfterReopening" }
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
