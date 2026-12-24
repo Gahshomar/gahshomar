@@ -564,7 +564,9 @@ rules:
       A defect seen in the review folder's own pictures or videos is a pre-existing note, not
       a block (qa/review.md section 2), when either (a) master's own evidence made at the
       diff's merge-base or later (CI artifacts of a master run, or site/shots pictures whose
-      sources.json commit is the merge-base or later) already shows it, and the change
+      sources.json commit is the merge-base or later; an older master run of the app's own
+      workflow counts when the reviewer has checked that nothing it was built from changed up
+      to the merge-base, as qa/review.md section 2 says) already shows it, and the change
       neither causes, touches the code or pictures behind, nor worsens it; or (b) its cause is
       master code the diff does not change, touch or worsen (it may newly reach it), another
       thread's open pull request named in the manifest's fixed_by fixes exactly that code (the
@@ -580,8 +582,8 @@ rules:
       maintainer list the ones on what they report.
     applies: [all]
     review: >-
-      Does every pre-existing finding name either a master file at the merge-base or later
-      that shows the same problem, or another thread's open fixed_by pull request whose diff
+      Does every pre-existing finding name either a master file at the merge-base or later (or
+      from an older run checked to be of the same sources) that shows the same problem, or another thread's open fixed_by pull request whose diff
       fixes its cause? Is any block finding really pre-existing, or any pre-existing finding
       really caused, touched or worsened by the diff (beyond a fixed_by fault it newly
       reaches), or on a surface this change releases?

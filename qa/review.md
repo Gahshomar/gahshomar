@@ -129,7 +129,14 @@ not `block`, only when all of these hold:
   has seen the same problem in master's own evidence made at the manifest's `base` commit or
   later: the artifacts of a master CI run at the base or later, or a `site/shots/` picture whose
   `site/tools/sources.json` commit is the base or later (not merely a picture present at that
-  commit), and names that file with its commit or CI run under `master`;
+  commit), and names that file with its commit or CI run under `master`. A master CI run on an
+  older commit counts as one at the base when nothing it was built from has changed since. The
+  reviewer checks that itself: the run is of the app's own workflow (not `devices.yml`,
+  `linux-packages.yml` or `windows-widgets.yml`, whose map leaves the app's sources out), its
+  commit is an ancestor of the base, `python3 qa/ci_paths.py --affected <workflow>.yml
+  <run's commit> <base>` prints `run=false`, and `git diff --stat <run's commit> <base>` lists
+  no file of that surface and no shared file it could use (icons, fonts, scripts, `core/`). It
+  names both commits under `master`;
   or the cause is code already on master at `base` that the diff does not change, and an open
   pull request listed in the manifest's `fixed_by`, opened by another thread (its body links a
   different `thread=` in its "Requested by" project-thread link than this change's pull
@@ -148,7 +155,7 @@ not `block`, only when all of these hold:
 - the change does not release that surface (a store package, a published site page or a
   report of it as new work).
 
-When in doubt, or without a master file at least as new as the base (or a `fixed_by` pull
+When in doubt, or without a master file that counts as above (or a `fixed_by` pull
 request the reviewer checked) to point to, it is a `block`. A `pre-existing` finding never
 blocks; it holds the merge only as section 4 says (`filed.md`, and the `fixed_by`
 steps). After a pass, the builder files every `pre-existing` finding
