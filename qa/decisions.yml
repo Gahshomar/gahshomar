@@ -235,6 +235,15 @@ rules:
     applies: [all]
     review: At every width shown (phone, tablet portrait and landscape, desktop), does each pinned row show both dates, and does a merged column's header name both calendars?
 
+  - id: pinned-dates-drag
+    since: 2026-12-24
+    rule: >-
+      Reordering pinned dates uses the reorderable list of the toolkit the app is built with
+      where it has one. Where there is none, the row stays under the finger for the whole drag, however slow,
+      and also while the finger rests; the other rows move aside; and the row always lands.
+    applies: [all]
+    review: If the change touches reordering, do its tests or videos show a slow drag past several rows, a finger resting half way and a row landing in place, not only a quick drag?
+
   - id: pinned-dates-kept
     since: 2026-12-23
     rule: >-
