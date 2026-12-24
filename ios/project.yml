@@ -86,9 +86,6 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         # 1464 date symbols are found by name: no Swift constants for them.
         ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS: NO
-      configs:
-        Release:
-          EXCLUDED_SOURCE_FILE_NAMES: ControlProbe.xcassets
     info:
       path: GahshomarWidgets/Info.plist
       properties:

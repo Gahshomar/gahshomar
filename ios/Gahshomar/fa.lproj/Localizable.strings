@@ -1,0 +1,35 @@
+/* The Shortcuts actions (Intents.swift). Only what iOS shows by itself is here: the app's own words
+   are in GahshomarKit's Strings.swift. */
+"Today’s Persian Date" = "تاریخ شمسی امروز";
+"Says today’s date in the Persian (Solar Hijri) calendar." = "تاریخ امروز را به تقویم شمسی می‌گوید.";
+"Convert to Persian Date" = "تبدیل به تاریخ شمسی";
+"Converts a Gregorian date to the Persian calendar." = "یک تاریخ میلادی را به شمسی تبدیل می‌کند.";
+"Date" = "تاریخ";
+"Convert ${date} to Persian" = "تبدیل ${date} به شمسی";
+"Persian Month" = "ماه شمسی";
+"Farvardin" = "فروردین";
+"Ordibehesht" = "اردیبهشت";
+"Khordad" = "خرداد";
+"Tir" = "تیر";
+"Mordad" = "مرداد";
+"Shahrivar" = "شهریور";
+"Mehr" = "مهر";
+"Aban" = "آبان";
+"Azar" = "آذر";
+"Dey" = "دی";
+"Bahman" = "بهمن";
+"Esfand" = "اسفند";
+"Convert Persian Date" = "تبدیل تاریخ شمسی";
+"Converts a date in the Persian calendar to the Gregorian calendar." = "یک تاریخ شمسی را به میلادی تبدیل می‌کند.";
+"Day" = "روز";
+"Month" = "ماه";
+"Year" = "سال";
+"Convert ${day} ${month} ${year} to Gregorian" = "تبدیل ${day} ${month} ${year} به میلادی";
+"Yearly Event" = "رویداد سالانه";
+"Days Until Event" = "روزهای مانده تا رویداد";
+"Says how many days until the next return of one of your yearly events." = "می‌گوید تا بازگشت بعدی یکی از رویدادهای سالانه‌تان چند روز مانده است.";
+"Event" = "رویداد";
+"Days until ${event}" = "روزهای مانده تا ${event}";
+"Persian Date Today" = "تاریخ شمسی امروز";
+"Convert to Persian" = "تبدیل به شمسی";
+"Open Gahshomar" = "باز کردن گاه‌شمار";

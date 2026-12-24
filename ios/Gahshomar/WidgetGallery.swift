@@ -35,11 +35,11 @@ struct WidgetGallery: View {
         }
     }
 
-    /// The Control Center control's icon, from the widgets' own assets: today, the longest month name
-    /// and an Afghan one. Control Center itself is in testControlCenter.
+    /// The Control Center controls' icons, from the widgets' own assets: today, the longest month name
+    /// and an Afghan one, and the day alone. Control Center itself is in testControlCenter.
     private var controls: some View {
         let fmt = GlanceData().fmt, afghan = Fmt(lang: fmt.lang, names: .afghan)
-        let names = [fmt.dateSymbol(today), fmt.dateSymbol("2026-05-18"), afghan.dateSymbol("2026-09-22")].compactMap { $0 }
+        let names = [fmt.dateSymbol(today), fmt.dateSymbol("2026-05-18"), afghan.dateSymbol("2026-09-22"), fmt.daySymbol(today)].compactMap { $0 }
         let widgets = Bundle.main.builtInPlugInsURL.flatMap { Bundle(url: $0.appendingPathComponent("GahshomarWidgets.appex")) }
         return HStack(spacing: 18) {
             ForEach(names, id: \.self) { name in

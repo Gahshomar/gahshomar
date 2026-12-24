@@ -152,7 +152,7 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         run: |
           mkdir -p website/garmin
-          for f in {fenix847mm,fr965}-{fa,en}-1-today fenix847mm-{fa,en}-{2-coming,3-dates}; do
+          for f in venu3s-{fa,en}-1-today instinct3amoled45mm-{fa,en}-2-coming fr965-{fa,en}-3-dates fenix9pro51mm-{fa,en}-0-glance; do
             cp "shots/$f.png" website/garmin/
           done
       - uses: actions/upload-artifact@v4

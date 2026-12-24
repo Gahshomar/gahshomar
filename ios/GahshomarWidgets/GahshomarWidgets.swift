@@ -10,10 +10,7 @@ struct GahshomarWidgetBundle: WidgetBundle {
     var body: some Widget {
         TodayWidget()
         LockWidget()
-        if #available(iOS 18.0, *) { PersianDateControl() }
-        #if DEBUG
-        if #available(iOS 18.0, *) { ProbeControls().body }
-        #endif
+        if #available(iOS 18.0, *) { PersianDateControl(); LargePersianDateControl() }
     }
 }
 

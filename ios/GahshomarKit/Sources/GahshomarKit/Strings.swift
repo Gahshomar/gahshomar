@@ -58,7 +58,7 @@ public struct Strings: Sendable {
     public let weekdayColumn: String, comingUp: String
     public let todayW: String, thisDay: String, tomorrow: String
     public let inDays: @Sendable (String) -> String
-    public let occasion: String, noUpcoming: String
+    public let occasion: String, yearlyEvent: String, noUpcoming: String
     public let newEvent: String, editEvent: String, addToCalendar: String, settings: String
     public let sample: String, removeSample: String
     public let titleLabel: String, titlePlaceholder: String, needTitle: String
@@ -112,7 +112,7 @@ extension Strings {
         weekdayColumn: "Weekday", comingUp: "Coming up",
         todayW: "Today", thisDay: "This day", tomorrow: "Tomorrow",
         inDays: { "in \($0)" },
-        occasion: "Occasion", noUpcoming: "Nothing coming up.",
+        occasion: "Occasion", yearlyEvent: "Yearly event", noUpcoming: "Nothing coming up.",
         newEvent: "New Yearly Event", editEvent: "Edit Yearly Event", addToCalendar: "Add to My Calendar", settings: "Settings",
         sample: "This is an example event: open it to see how events work, or press “+” to add your own.",
         removeSample: "Remove the example",
@@ -178,7 +178,7 @@ extension Strings {
         weekdayColumn: "روز هفته", comingUp: "پیش رو",
         todayW: "امروز", thisDay: "همین روز", tomorrow: "فردا",
         inDays: { "\($0) دیگر" },
-        occasion: "مناسبت", noUpcoming: "چیزی در پیش نیست.",
+        occasion: "مناسبت", yearlyEvent: "رویداد سالانه", noUpcoming: "چیزی در پیش نیست.",
         newEvent: "رویداد سالانهٔ تازه", editEvent: "ویرایش رویداد سالانه", addToCalendar: "افزودن به تقویم خودم", settings: "تنظیمات",
         sample: "این یک رویداد نمونه است: بازش کنید تا ببینید رویدادها چگونه کار می‌کنند، یا با «+» رویداد خودتان را بیفزایید.",
         removeSample: "برداشتن نمونه",

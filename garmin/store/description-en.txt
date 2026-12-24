@@ -2,6 +2,8 @@ Gahshomar Persian Calendar
 
 Today's Persian (Solar Hijri) date, the Persian cultural occasions and a date converter, right on your wrist.
 
+Runs on about 50 round Garmin watches: Forerunner, fēnix, Venu, vívoactive, epix, Instinct (AMOLED), Enduro and MARQ models. With buttons or touch, large screen or small. The store shows whether yours is one of them.
+
 • Today: weekday, Persian date and the next occasion.
 • Coming up: occasions of the next 60 days, such as Yalda night, Chaharshanbe Suri, Nowruz and Sizdah Bedar, with days to go.
 • Two dates on one screen: Persian above, Gregorian below, with the weekday between them. Change the day, month or year of either date and the other follows.

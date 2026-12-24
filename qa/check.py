@@ -197,7 +197,7 @@ CODE_EXT = ('.rs', '.kt', '.swift', '.cs', '.ts', '.tsx', '.js', '.mjs', '.qml',
 # (end of the file's path, text on the line that may use a longer window).
 COMING_ALLOW = [
     ('wear/Glances.kt', 'val next'),
-    ('GahshomarMac/Spotlight.swift', 'book.upcoming'),
+    ('GahshomarKit/Spotlight.swift', 'book.upcoming'),
     ('linux/common/src/search.rs', 'book.upcoming'),
 ]
 

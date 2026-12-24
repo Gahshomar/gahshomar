@@ -409,11 +409,31 @@ rules:
   - id: control-day-and-month
     since: 2026-12-24
     rule: >-
-      The Control Center control says today's Persian day and month and nothing else, such as
-      "3 Farvardin", at every size, without a frame around it. At its smallest size iOS shows only
-      the icon, so the icon is the date.
+      The Control Center control says today's Persian day and month, such as "3 Farvardin", at every
+      size, without a frame around it. At its smallest size iOS shows only the icon, so the icon is
+      the date. At 2 x 1 the text beside it is the weekday and the year, never the date a second
+      time. A second control, "Persian date, large", is made for 2 x 2: a large day number, with the
+      weekday, and the month and year, as text (Amir's choice B, 2026-12-24).
     applies: [ios]
-    review: Does the control in Control Center say today's day and month, readable, without a border?
+    review: >-
+      Do the controls in Control Center say today's date once, readable, without a border: day and
+      month with weekday and year beside it, and at 2 x 2 a large day with weekday, month and year?
+
+  - id: icon-menu
+    since: 2026-12-24
+    rule: >-
+      The menu of the app icon on the Home Screen has New Yearly Event and Today, and no pinned dates.
+    applies: [ios]
+    review: Does the menu of the held app icon show New Yearly Event and Today only, beside iOS's own entries?
+
+  - id: search-finds-events
+    since: 2026-12-24
+    rule: >-
+      The iPhone's search finds the yearly events and, while they are switched on, the occasions, by
+      name, with their next Persian date and that date as the picture; choosing one opens its day.
+      Changed and deleted events leave the search. The Shortcuts actions have Persian names too.
+    applies: [ios]
+    review: Do the search pictures show the event's name and Persian date, and does choosing it open that day?
 
   - id: iphone-widget-sizes
     since: 2026-12-24
@@ -435,6 +455,18 @@ rules:
     applies: [garmin]
     review: Does the test watch face show the three dates as plain text, right for today and without an icon?
 
+  - id: garmin-many-watches
+    since: 2026-12-24
+    rule: >-
+      Public Garmin material (store texts and pictures, website, mockups, videos and their
+      descriptions) shows and names a range of the watches the app runs on, never one model
+      as the face of the app. A set of pictures has at least three clearly different families,
+      such as a Forerunner, a Venu, an Instinct and a fēnix. Naming one model is fine where a
+      step differs on it, or to say which watch a picture or video shows. The fēnix 8 stays a
+      watch the app is tested on.
+    applies: [garmin, site]
+    review: Do the store listing, website page, mockups and videos show several different Garmin watches, and does the text say that the app runs on many of them?
+
   - id: garmin-persian-glance-size
     since: 2026-12-24
     rule: >-
@@ -443,6 +475,14 @@ rules:
       Persian letters have smooth edges, and the small texts are about as large as in English.
     applies: [garmin]
     review: Side by side, is the Persian glance about as large as the English one, on every watch in the pictures, with nothing cut? Are the edges of the Persian letters smooth when enlarged?
+
+  - id: garmin-many-watches
+    since: 2026-12-24
+    rule: >-
+      Public texts, pictures and videos show that the Garmin app supports many watches.
+      Pictures use several models from different families, and no model is presented as the watch the app is for.
+    applies: [garmin, web]
+    review: Do the Garmin pictures show several clearly different watches, and does the text say that many are supported without one model as the headline?
 
   # ---- Language --------------------------------------------------------------------------
   - id: language-follows-system

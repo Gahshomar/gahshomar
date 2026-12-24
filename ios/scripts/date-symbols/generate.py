@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Makes the Control Center control's symbols: the Persian date, one for every day of the year.
+"""Makes the symbols of the Control Center controls: the Persian date, one for every day of the year.
 
 iOS draws a control's icon only from a symbol inside the app, never from text or from a picture made
 on the phone. So there is one symbol per day: the day's number over the month's name, without a
-frame, in English and Persian and with the Iranian and the Afghan month names (366 x 4). They are
+frame, in English and Persian and with the Iranian and the Afghan month names (366 x 4). The large
+control has the day's number alone, as wide as the widest date (31 x 2). They are
 SVGs in Apple's symbol template, written to ios/GahshomarWidgets/DateSymbols.xcassets, which is not
 committed. XcodeGen runs this first (preGenCommand in ios/project.yml).
 
-The names must match GahshomarKit's Fmt.dateSymbol. outlines.json holds the shapes of the 31 day
+The names must match GahshomarKit's Fmt.dateSymbol and daySymbol. outlines.json holds the shapes of the 31 day
 numbers and of the month names, made by outlines.py.
 
 Usage: ios/scripts/date-symbols/generate.py [FOLDER]
@@ -25,7 +26,8 @@ DAY = 70
 MONTH = {'en': 35, 'fa': 44.5}
 GAP = 8.5
 CAPLINE, BASELINE = 76, 146
-# The three weights that Xcode makes all the others from. The date looks the same in each.
+# The three weights that Xcode makes all the others from; the date looks the same in each. With one
+# weight only, Control Center shows an empty button (iOS 18.5), though the app shows the symbol.
 WEIGHTS = {'Ultralight': 265, 'Regular': 465, 'Black': 665}
 
 INFO = {'info': {'author': 'xcode', 'version': 1}}
@@ -91,13 +93,25 @@ def symbol(lang, day, month):
     month_high = (month['box'][3] - month['box'][1]) * size
     top = (CAPLINE + BASELINE) / 2 - (high + GAP + month_high) / 2
     wide = max((s['box'][2] - s['box'][0]) * k for s, k in ((day, number), (month, size)))
+    return template(wide, [(day, number, top + high + day['box'][1] * number), (month, size, top + high + GAP)])
+
+
+def day_symbol(day, days):
+    """The day's number alone; the same size for every day, so that the widest one has the full width."""
+    scale = WIDTH / max(s['box'][2] - s['box'][0] for s in days)
+    highest = min(s['box'][1] for s in days)
+    top = (CAPLINE + BASELINE) / 2 + highest * scale / 2
+    return template((day['box'][2] - day['box'][0]) * scale, [(day, scale, top + (day['box'][1] - highest) * scale)])
+
+
+def template(wide, parts):
+    """The parts (shape, scale, top) under each other, in each weight."""
     margins, symbols = [], []
     for weight, x in WEIGHTS.items():
         for side, at in ('left', x - wide / 2 - 4), ('right', x + wide / 2 + 4):
             margins.append(f'<path id="{side}-margin-{weight}-S" d="M{at:.1f},56 l0,110"/>')
-        symbols.append(f'<g id="{weight}-S">'
-                       f'<path d="{place(day, number, x, top + high + day["box"][1] * number)}"/>'
-                       f'<path d="{place(month, size, x, top + high + GAP)}"/></g>')
+        paths = ''.join(f'<path d="{place(shape, scale, x, top)}"/>' for shape, scale, top in parts)
+        symbols.append(f'<g id="{weight}-S">{paths}</g>')
     return TEMPLATE.format(margins='\n'.join(margins), symbols='\n'.join(symbols))
 
 
@@ -116,6 +130,9 @@ def main(folder):
     (folder / 'Contents.json').write_text(json.dumps(INFO))
     count = 0
     for lang, shapes in outlines.items():
+        for d, day in enumerate(shapes['days'], 1):
+            write(folder, f'day-{lang}-{d:02}', day_symbol(day, shapes['days']))
+            count += 1
         for names in ('iranian', 'afghan'):
             for m, month in enumerate(shapes[names], 1):
                 for d in range(1, days_in(m) + 1):

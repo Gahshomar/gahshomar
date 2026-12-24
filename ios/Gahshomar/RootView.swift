@@ -55,6 +55,12 @@ struct RootView: View {
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
         .onReceive(NotificationCenter.default.publisher(for: QuickAction.notification)) { _ in runQuickAction() }
         .onAppear { runQuickAction() }
+        .onContinueUserActivity(Spotlight.activityType) { a in
+            guard let date = Spotlight.date(of: a) else { return }
+            sheet = nil
+            tab = .calendar
+            model.select(date)
+        }
         .task {
             // The first launch shows the tour once, after the screen has settled.
             guard model.firstLaunch, !model.tourSeen else { return }
@@ -70,9 +76,6 @@ struct RootView: View {
         switch a {
         case .newEvent: sheet = .editor(model.draftEvent(), isNew: true)
         case .today: withAnimation { model.goToday() }
-        case .pinned:
-            // Nothing to do on the tablet layout: it shows the pinned dates under the month already.
-            tab = .pinned
         }
     }
 

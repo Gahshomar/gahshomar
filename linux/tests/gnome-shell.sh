@@ -136,6 +136,8 @@ JSON
   ev "$X.menu.close(); 'ok'" >/dev/null
   echo '{"lang":"en"}' > "$GAHSHOMAR_HOME/prefs.json"
   sleep 1.5
+  # The shell itself takes a few seconds to notice a new launcher.
+  for _ in $(seq 100); do ev "Shell.AppSystem.get_default().lookup_app('org.gahshomar.Gahshomar.desktop') !== null" | grep -q true && break; sleep 0.1; done
   ev "$X.menu.open(); 'ok'" >/dev/null
   sleep 1
   check "app items appear once the app is installed" "[$X._appSep, ...$X._appItems].every(i => i.visible)"
