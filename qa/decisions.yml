@@ -399,11 +399,31 @@ rules:
   - id: control-day-and-month
     since: 2026-12-24
     rule: >-
-      The Control Center control says today's Persian day and month and nothing else, such as
-      "3 Farvardin", at every size, without a frame around it. At its smallest size iOS shows only
-      the icon, so the icon is the date.
+      The Control Center control says today's Persian day and month, such as "3 Farvardin", at every
+      size, without a frame around it. At its smallest size iOS shows only the icon, so the icon is
+      the date. At 2 x 1 the text beside it is the weekday and the year, never the date a second
+      time. A second control, "Persian date, large", is made for 2 x 2: a large day number, with the
+      weekday, and the month and year, as text (Amir's choice B, 2026-12-24).
     applies: [ios]
-    review: Does the control in Control Center say today's day and month, readable, without a border?
+    review: >-
+      Do the controls in Control Center say today's date once, readable, without a border: day and
+      month with weekday and year beside it, and at 2 x 2 a large day with weekday, month and year?
+
+  - id: icon-menu
+    since: 2026-12-24
+    rule: >-
+      The menu of the app icon on the Home Screen has New Yearly Event and Today, and no pinned dates.
+    applies: [ios]
+    review: Does the menu of the held app icon show New Yearly Event and Today only, beside iOS's own entries?
+
+  - id: search-finds-events
+    since: 2026-12-24
+    rule: >-
+      The iPhone's search finds the yearly events and, while they are switched on, the occasions, by
+      name, with their next Persian date and that date as the picture; choosing one opens its day.
+      Changed and deleted events leave the search. The Shortcuts actions have Persian names too.
+    applies: [ios]
+    review: Do the search pictures show the event's name and Persian date, and does choosing it open that day?
 
   - id: iphone-widget-sizes
     since: 2026-12-24

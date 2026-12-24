@@ -2,10 +2,11 @@ import GahshomarKit
 import SwiftUI
 import UIKit
 
-/// Home Screen quick actions (touch and hold the app icon): New Yearly Event, Today, and Pinned
-/// Dates with their count. Set again each time the app goes to the background.
+/// Home Screen quick actions (touch and hold the app icon): New Yearly Event and Today, no pinned
+/// dates (qa/decisions.yml icon-menu). Set again, in the app's language, each time the app goes to
+/// the background.
 enum QuickAction: String {
-    case newEvent = "org.gahshomar.new", today = "org.gahshomar.today", pinned = "org.gahshomar.pinned"
+    case newEvent = "org.gahshomar.new", today = "org.gahshomar.today"
 
     static let notification = Notification.Name("GahshomarQuickAction")
     /// An action chosen while the app was not running, handled once the main screen shows.
@@ -19,15 +20,12 @@ enum QuickAction: String {
     }
 
     @MainActor static func update(_ model: AppModel) {
-        let t = model.t, f = model.fmt, n = model.pins.count
-        let dates = model.prefs.lang == .fa ? "\(f.num(n)) تاریخ" : (n == 1 ? "1 date" : "\(n) dates")
+        let t = model.t
         UIApplication.shared.shortcutItems = [
             UIApplicationShortcutItem(type: newEvent.rawValue, localizedTitle: t.newEvent, localizedSubtitle: nil,
                                       icon: UIApplicationShortcutIcon(systemImageName: "plus"), userInfo: nil),
             UIApplicationShortcutItem(type: today.rawValue, localizedTitle: t.today, localizedSubtitle: nil,
                                       icon: UIApplicationShortcutIcon(systemImageName: "calendar"), userInfo: nil),
-            UIApplicationShortcutItem(type: pinned.rawValue, localizedTitle: t.pinnedTitle, localizedSubtitle: dates,
-                                      icon: UIApplicationShortcutIcon(systemImageName: "pin"), userInfo: nil),
         ]
     }
 }

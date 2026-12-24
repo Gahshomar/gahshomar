@@ -52,7 +52,7 @@ final class GahshomarUITests: XCTestCase {
         if widgets {
             step("The widgets" + (dark ? ", dark mode" : ""), "ابزارک‌ها" + (dark ? "، حالت تیره" : ""))
         } else if let i = extra.firstIndex(of: "-GahshomarQuickAction"), i + 1 < extra.count {
-            step("Home Screen quick action: \(extra[i + 1])", "میان‌بر صفحه اصلی: \(extra[i + 1] == "new" ? "رویداد تازه" : "سنجاق‌شده‌ها")")
+            step("Home Screen quick action: \(extra[i + 1])", "میان‌بر صفحه اصلی: رویداد تازه")
         } else {
             step("Gahshomar in " + (lang == .fa ? "Persian" : "English") + (dark ? ", dark mode" : ""),
                  "گاهشمار به " + (lang == .fa ? "فارسی" : "انگلیسی") + (dark ? "، حالت تیره" : ""))
@@ -379,14 +379,17 @@ final class GahshomarUITests: XCTestCase {
         func item(_ format: String) -> XCUIElement {
             system.descendants(matching: .any).matching(NSPredicate(format: format)).firstMatch
         }
-        sleep(1)
-        step("Open Control Center", "باز کردن مرکز کنترل")
-        // From the top right corner; an iPhone with a Home button opens it from the bottom.
-        let homeButton = XCUIScreen.main.screenshot().image.size.height < 700
-        let from = CGVector(dx: homeButton ? 0.5 : 0.93, dy: homeButton ? 0.999 : 0.004)
-        system.coordinate(withNormalizedOffset: from).press(
-            forDuration: 0.05, thenDragTo: system.coordinate(withNormalizedOffset: CGVector(dx: from.dx, dy: homeButton ? 0.4 : 0.6)))
-        sleep(2)
+        func open() {
+            sleep(1)
+            step("Open Control Center", "باز کردن مرکز کنترل")
+            // From the top right corner; an iPhone with a Home button opens it from the bottom.
+            let homeButton = XCUIScreen.main.screenshot().image.size.height < 700
+            let from = CGVector(dx: homeButton ? 0.5 : 0.93, dy: homeButton ? 0.999 : 0.004)
+            system.coordinate(withNormalizedOffset: from).press(
+                forDuration: 0.05, thenDragTo: system.coordinate(withNormalizedOffset: CGVector(dx: from.dx, dy: homeButton ? 0.4 : 0.6)))
+            sleep(2)
+        }
+        open()
         snap("control-center-1-open")
         // The + in the corner starts editing; so does holding an empty spot.
         let add = item("label CONTAINS[c] 'Add a Control'")
@@ -409,13 +412,15 @@ final class GahshomarUITests: XCTestCase {
         if hide.exists { hide.tap() }
         sleep(2)
         snap("control-center-2-gallery-full")
-        // Its own date, on the real day of this Mac: "3 Dey" and so on.
-        let today = Fmt(lang: .en, names: .iranian).dayMonth(AppModel.localToday(), .persian)
-        let control = item("label CONTAINS '\(today)' OR label CONTAINS 'Persian date'")
+        // Its own date, on the real day of this Mac.
+        let f = Fmt(lang: .en, names: .iranian), now = AppModel.localToday()
+        let ours = "label CONTAINS '\(f.dayMonth(now, .persian))' OR label CONTAINS '\(f.year(now, .persian))' OR label CONTAINS 'Persian date'"
+        let large = "label CONTAINS 'Persian date, large'"
+        let control = item("(\(ours)) AND NOT (\(large))")
         try find("Gahshomar control", control).tap()
         sleep(8)
         snap("control-center-3-added")
-        let placed = try find("added control", item("label CONTAINS '\(today)' OR label CONTAINS 'Persian date'"))
+        let placed = try find("added control", item(ours))
         // The handle in the lower right corner makes a control larger.
         step("Make it larger", "بزرگ‌تر کردن")
         for (name, x, y) in [("4-wide", 1.6, 0.0), ("5-large", 0.0, 1.6)] {
@@ -423,15 +428,45 @@ final class GahshomarUITests: XCTestCase {
             let corner = placed.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.95))
             corner.press(forDuration: 0.3, thenDragTo: corner.withOffset(CGVector(dx: x * size.width, dy: y * size.height)))
             sleep(4)
-            print("Control Center: \(name) is \(placed.value ?? "?") \(placed.frame)") // "2 by 1"
+            // "2 by 1"; and what VoiceOver says.
+            print("Control Center: \(name) is \(placed.value ?? "?") \(placed.frame), \(placed.label)")
             snap("control-center-\(name)")
         }
-        // Out of editing: the control as a person sees it.
+        // The second control, made for 2 x 2.
+        try find("Add a Control", add).tap()
+        sleep(3)
+        let again = try find("search field", system.searchFields.firstMatch)
+        again.tap()
+        again.typeText("Gahshomar")
+        sleep(4)
+        try find("large Gahshomar control", item(large)).tap()
+        sleep(8)
+        let small = system.descendants(matching: .any).matching(NSPredicate(format: ours))
+            .allElementsBoundByIndex.first { ($0.value as? String) == "1 by 1" }
+        if let small {
+            let size = small.frame.size
+            let corner = small.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.95))
+            corner.press(forDuration: 0.3, thenDragTo: corner.withOffset(CGVector(dx: 1.6 * size.width, dy: 1.6 * size.height)))
+            sleep(4)
+        } else {
+            print("Control Center: the large control was not found\n\(system.debugDescription)")
+        }
+        snap("control-center-6-large-day")
+        // Out of editing: the controls as a person sees them.
         system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).tap()
         sleep(4)
-        snap("control-center-6-done")
+        snap("control-center-7-done")
+        print("Control Center:\n\(system.debugDescription)")
         XCUIDevice.shared.press(.home)
         sleep(1)
+        XCUIDevice.shared.press(.home)
+
+        // The same buttons when the app is in Persian.
+        launch(.fa)
+        XCUIDevice.shared.press(.home)
+        open()
+        sleep(4)
+        snap("control-center-8-persian")
         XCUIDevice.shared.press(.home)
     }
 
@@ -514,17 +549,39 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertTrue(el("monthButton").label.contains("December"))
     }
 
-    /// Home Screen quick actions: New Yearly Event opens the editor, Pinned Dates the pinned list.
+    /// Home Screen quick actions: New Yearly Event opens the editor. The menu of the icon has no
+    /// pinned dates (qa/decisions.yml icon-menu).
     func testQuickActions() {
         launch(.en, extra: ["-GahshomarQuickAction", "new"])
         XCTAssertTrue(el("eventTitle").waitForExistence(timeout: 5))
-        launch(.en, extra: ["-GahshomarQuickAction", "pinned"])
-        XCTAssertTrue(el("pinnedList").waitForExistence(timeout: 5))
+        for lang in [AppLang.en, .fa] {
+            let t = launch(lang)
+            let icon = homeScreenIcon()
+            step("Hold the icon", "نگه داشتن نماد")
+            icon.press(forDuration: 1.5)
+            let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+            func entry(_ title: String) -> XCUIElement {
+                home.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+            }
+            XCTAssertTrue(entry(t.newEvent).waitForExistence(timeout: 5), "no \(t.newEvent) in the icon's menu")
+            XCTAssertTrue(entry(t.today).exists, "no \(t.today) in the icon's menu")
+            XCTAssertFalse(entry(t.pinnedTitle).exists, "pinned dates in the icon's menu")
+            sleep(1)
+            snap("icon-menu-\(lang == .fa ? "fa" : "en")")
+            XCUIDevice.shared.press(.home)
+        }
     }
 
     /// The app's icon among the others. Light only: the simulator's Home Screen keeps light icons in dark mode.
     func testHomeScreenIcon() {
         launch(.en)
+        _ = homeScreenIcon()
+        sleep(2)
+        snap("home-screen")
+    }
+
+    /// Leaves the app and turns to the page of the Home Screen with its icon.
+    func homeScreenIcon() -> XCUIElement {
         XCUIDevice.shared.press(.home)
         let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let icon = home.icons["Gahshomar"].firstMatch
@@ -535,8 +592,89 @@ final class GahshomarUITests: XCTestCase {
             sleep(1)
         }
         XCTAssertTrue(icon.isHittable, "the icon is not on the Home Screen")
+        return icon
+    }
+
+    /// The iPhone's search finds an event and an occasion by name; choosing one opens its day. A
+    /// deleted event is gone from it (qa/decisions.yml search-finds-events).
+    func testSearch() {
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let spotlight = XCUIApplication(bundleIdentifier: "com.apple.Spotlight")
+        func search(_ words: String) -> XCUIElement {
+            XCUIDevice.shared.press(.home) // leaving the app writes the index
+            sleep(4)
+            XCUIDevice.shared.press(.home)
+            sleep(1)
+            system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+                .press(forDuration: 0.05, thenDragTo: system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)))
+            step("Search the iPhone: \(words)", "جستجو در آیفون: \(words)")
+            let field = spotlight.textFields.firstMatch.waitForExistence(timeout: 5) ? spotlight.textFields.firstMatch : spotlight.searchFields.firstMatch
+            XCTAssertTrue(field.waitForExistence(timeout: 5), spotlight.debugDescription)
+            field.typeText(words)
+            sleep(3)
+            return spotlight.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '30 Azar 1405'")).firstMatch
+        }
+        launch(.en, demo: false)
+        tap("day-2026-12-21")
+        tap("newEvent")
+        XCTAssertTrue(el("eventTitle").waitForExistence(timeout: 3))
+        el("eventTitle").typeText("Violin exam")
+        tap("save")
+        sleep(1)
+        tap("today")
+
+        let event = search("Violin exam")
+        let found = event.waitForExistence(timeout: 20)
+        snap("search-event")
+        XCTAssertTrue(found, spotlight.debugDescription)
+        step("Open it", "باز کردن آن")
+        event.tap()
+        XCTAssertTrue(el("selectedDay").waitForExistence(timeout: 10))
+        XCTAssertTrue(el("selectedDay").label.contains("30 Azar 1405"), el("selectedDay").label)
+        snap("search-opened")
+
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'row-' AND label CONTAINS 'Violin exam'")).firstMatch
+        row.tap()
+        tap("deleteEvent")
+        sleep(1)
+        let gone = search("Violin exam")
+        snap("search-deleted")
+        XCTAssertFalse(gone.exists, "a deleted event is still found")
+
+        launch(.en, demo: false)
+        let yalda = search("Yalda night")
+        XCTAssertTrue(yalda.waitForExistence(timeout: 20), spotlight.debugDescription)
+        snap("search-occasion")
+        XCUIDevice.shared.press(.home)
+    }
+
+    /// The app's actions in Apple's Shortcuts app; the first one says today's Persian date.
+    func testShortcuts() throws {
+        launch(.en) // iOS learns the actions from the installed app
+        let shortcuts = XCUIApplication(bundleIdentifier: "com.apple.shortcuts")
+        shortcuts.launch()
+        step("Apple's Shortcuts app", "برنامهٔ میان‌برهای اپل")
+        func find(_ what: String, _ e: XCUIElement) throws -> XCUIElement {
+            if e.waitForExistence(timeout: 8) { return e }
+            snap("shortcuts-stopped")
+            print("Shortcuts: no \(what)\n\(shortcuts.debugDescription)")
+            throw XCTSkip("Shortcuts has no \(what) here")
+        }
+        let next = shortcuts.buttons["Continue"].firstMatch
+        if next.waitForExistence(timeout: 5) { next.tap() }
         sleep(2)
-        snap("home-screen")
+        snap("shortcuts-1")
+        try find("Gahshomar", shortcuts.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS 'Gahshomar'")).firstMatch).tap()
+        sleep(2)
+        snap("shortcuts-2-actions")
+        for name in ["Persian Date Today", "Convert to Persian", "Convert Persian Date", "Days Until Event"] {
+            XCTAssertTrue(shortcuts.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch.exists, name)
+        }
+        step("Today's Persian date", "تاریخ شمسی امروز")
+        try find("Persian Date Today", shortcuts.buttons.matching(NSPredicate(format: "label CONTAINS 'Persian Date Today'")).firstMatch).tap()
+        sleep(4)
+        snap("shortcuts-3-answer")
     }
 
     func testSelectingADayConverts() {
@@ -603,6 +741,38 @@ final class GahshomarUITests: XCTestCase {
         row.tap()
         tap("deleteEvent")
         XCTAssertFalse(row.waitForExistence(timeout: 1))
+    }
+
+    /// The iPhone's part of ios/scripts/watch-sync-test.sh, which runs it once per change (SYNC).
+    func testWatchSync() throws {
+        let change = ProcessInfo.processInfo.environment["SYNC"] ?? ""
+        try XCTSkipIf(change.isEmpty, "runs with an Apple Watch simulator")
+        if change == "add" {
+            launch(.en, demo: false)
+            tap("day-2026-12-21")
+            tap("newEvent")
+        } else {
+            // With what the last run saved.
+            app = XCUIApplication()
+            app.launchArguments = ["-GahshomarToday", "2026-12-18", "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-GahshomarNoTour", "YES"]
+            app.launch()
+            let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'row-' AND label CONTAINS 'Violin'")).firstMatch
+            XCTAssertTrue(reveal(row), "the event is not on the iPhone")
+            row.tap()
+        }
+        let title = el("eventTitle")
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        if change == "delete" {
+            tap("deleteEvent")
+        } else {
+            title.tap()
+            title.typeText(change == "add" ? "Violin exam" : " moved")
+            tap("save")
+        }
+        sleep(1)
+        snap("sync-\(change)-phone")
+        XCUIDevice.shared.press(.home) // leaving the app sends the events
+        sleep(5)
     }
 
     func testExportSummary() {
@@ -779,7 +949,18 @@ final class GahshomarUITests: XCTestCase {
         point(first.maxX - 28, first.midY).press(forDuration: 0.8, thenDragTo: point(second.maxX - 28, second.midY + second.height * 0.3),
                                                 withVelocity: .slow, thenHoldForDuration: 0.5)
         sleep(1)
-        XCTAssertGreaterThan(pinRow("2026-12-18").midY, pinRow("2027-03-21").midY, "the pinned date did not move")
+        if pinRow("2026-12-18").midY < pinRow("2027-03-21").midY {
+            // On iOS 27 a big iPad's short list scrolls by itself during that drag, and the date
+            // jumped back (2026-12-24). Now it stands at its end: does a drag without scrolling work?
+            snap("pin-jumped-back")
+            let from = pinRow("2027-03-21"), to = pinRow("2026-12-21")
+            point(from.maxX - 28, from.midY).press(forDuration: 0.8, thenDragTo: point(to.maxX - 28, to.midY + to.height * 0.3),
+                                                  withVelocity: .slow, thenHoldForDuration: 0.5)
+            sleep(1)
+            snap("pin-second-drag")
+            let moved = pinRow("2027-03-21").midY > pinRow("2026-12-21").midY
+            XCTFail("the pinned date did not move; a drag without scrolling \(moved ? "works" : "fails too")")
+        }
         closePins()
 
         // The side column of the board, made narrower.
