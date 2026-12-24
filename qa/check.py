@@ -195,7 +195,11 @@ CODE_EXT = ('.rs', '.kt', '.swift', '.cs', '.ts', '.tsx', '.js', '.mjs', '.qml',
 
 # "The next one, however far" lookups (countdowns, search) are not Coming up lists:
 # (end of the file's path, text on the line that may use a longer window).
-COMING_ALLOW = [('wear/Glances.kt', 'val next'), ('GahshomarMac/Spotlight.swift', 'book.upcoming')]
+COMING_ALLOW = [
+    ('wear/Glances.kt', 'val next'),
+    ('GahshomarMac/Spotlight.swift', 'book.upcoming'),
+    ('linux/common/src/search.rs', 'book.upcoming'),
+]
 
 
 def coming_allowed(path, line):
