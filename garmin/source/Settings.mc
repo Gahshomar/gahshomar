@@ -95,7 +95,10 @@ class SettingsItem extends WatchUi.CustomMenuItem {
         }
         var hb = Txt.height(dc, big);
         var y = (h - hb - Txt.height(dc, Txt.S)) / 2;
-        var x = Store.isFa() ? w * 82 / 100 : w * 18 / 100;
+        // Some watches keep the left of the screen for their own mark: there a row begins
+        // inside the round edge already.
+        var inset = w < System.getDeviceSettings().screenWidth ? 6 : 18;
+        var x = Store.isFa() ? w * 82 / 100 : w * inset / 100;
         dc.setColor(isFocused() ? Ui.FG : Ui.DIM, Graphics.COLOR_TRANSPARENT);
         Txt.draw(dc, x, y, big, Words.get(id), Txt.start());
         dc.setColor(Ui.DIM, Graphics.COLOR_TRANSPARENT);

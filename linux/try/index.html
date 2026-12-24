@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gahshomar Persian Calendar on Linux desktops</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 17px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 0 auto; padding: 1.5rem; }
+  h1 { font-size: 1.5rem; margin: 0 0 1rem; }
+  fieldset { border: 1px solid GrayText; border-radius: 8px; margin: 0 0 1rem; padding: .25rem 1rem .5rem; }
+  .row { display: flex; gap: 0 1.5rem; flex-wrap: wrap; }
+  label { display: flex; align-items: center; gap: .75rem; min-height: 48px; }
+  input { width: 1.25rem; height: 1.25rem; margin: 0; flex: none; }
+  small { display: block; opacity: .75; }
+  button { font: inherit; font-weight: 600; min-height: 52px; width: 100%; border-radius: 8px; }
+  #status { min-height: 3rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+  li { margin: .25rem 0; }
+</style>
+</head>
+<body>
+<h1>Gahshomar Persian Calendar on Linux desktops</h1>
+<form id="form">
+  <fieldset><legend>Desktop</legend>
+    <label><input type="radio" name="desktop" value="gnome" checked><span>GNOME<small>The date in the top bar; the app is in the app grid</small></span></label>
+    <label><input type="radio" name="desktop" value="plasma"><span>KDE Plasma<small>Today in the panel opens the month; the KDE app is in the start menu. Its menus open mid-screen here, not at the panel: Plasma's own window manager needs a graphics card</small></span></label>
+    <label><input type="radio" name="desktop" value="xfce"><span>Xfce<small>The date and a tray icon in the panel</small></span></label>
+    <label><input type="radio" name="desktop" value="sway"><span>Sway with Waybar<small>As on Omarchy: the date beside the clock, and a tray icon</small></span></label>
+    <label><input type="radio" name="desktop" value="i3"><span>i3<small>The date in Polybar (top) and i3blocks (bottom)</small></span></label>
+  </fieldset>
+  <fieldset><legend>Language</legend><div class="row">
+    <label><input type="radio" name="lang" value="fa" checked>Persian</label>
+    <label><input type="radio" name="lang" value="en">English</label>
+  </div></fieldset>
+  <fieldset><legend>Appearance</legend><div class="row">
+    <label><input type="radio" name="theme" value="light" checked>Light</label>
+    <label><input type="radio" name="theme" value="dark">Dark</label>
+  </div></fieldset>
+  <button id="go">Start</button>
+</form>
+<p id="status" role="status"></p>
+<ul>
+  <li>Tap to click. Tap with two fingers to right-click. Drag with two fingers to scroll.</li>
+  <li>To type, open the small tab at the left edge of the screen and tap the keyboard.</li>
+  <li>Turn the tablet the way you want it before you start: the desktop takes the shape of this page.</li>
+  <li>Go back in the browser to choose another desktop. What you save in the app stays, for each desktop and language.</li>
+</ul>
+<script>
+const form = document.getElementById('form'), go = document.getElementById('go'), status = document.getElementById('status');
+form.addEventListener('submit', async e => {
+  e.preventDefault();
+  go.disabled = true;
+  status.textContent = 'Starting. This takes up to a minute.';
+  const want = Object.fromEntries(new FormData(form));
+  want.width = innerWidth; want.height = innerHeight;
+  try {
+    const r = await fetch('start', { method: 'POST', body: JSON.stringify(want) });
+    if (!r.ok) throw new Error(await r.text());
+    location.href = 'vnc.html?autoconnect=1&resize=scale&reconnect=1&path=websockify';
+  } catch (err) { status.textContent = 'It did not start. ' + err.message; }
+  go.disabled = false;
+});
+addEventListener('pageshow', () => { go.disabled = false; status.textContent = ''; });
+</script>
+</body>
+</html>

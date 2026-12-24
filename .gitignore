@@ -17,3 +17,5 @@ node_modules/
 /windows/screenshots
 /windows/videos
 /windows/website-shots
+/.github/scripts/widgets-board/bin
+/.github/scripts/widgets-board/obj

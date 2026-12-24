@@ -20,13 +20,8 @@ gsettings set org.gnome.desktop.interface clock-show-date true
 # The shell follows the colour scheme.
 if [ "$THEME" = dark ]; then gsettings set org.gnome.desktop.interface color-scheme prefer-dark
 else gsettings set org.gnome.desktop.interface color-scheme prefer-light; fi
-# This container also holds the other desktops: keep their apps out of the app grid.
-mkdir -p "$XDG_DATA_HOME/applications"
-for f in /usr/share/applications/*.desktop; do
-  case "$(basename "$f")" in org.gahshomar.*|org.gnome.*) ;; *)
-    printf '[Desktop Entry]\nType=Application\nName=x\nNoDisplay=true\n' > "$XDG_DATA_HOME/applications/$(basename "$f")" ;;
-  esac
-done
+. "$(dirname "$0")/only-apps.inc"
+only_apps org.gnome.
 bg gnome-shell --headless --unsafe-mode --virtual-monitor "${W}x${H}" --wayland-display gs-film
 ev() {
   local r
