@@ -2,6 +2,7 @@
  *   popup-test OUT_DIR NAME        (run by linux/tests/panels.sh)
  * Every step is checked in the widgets and photographed. The service's today is
  * 2026-12-18, 27 Azar 1405; the environment's TEST_LANG says which words to expect. */
+#include <glib/gstdio.h>
 #include <gtk/gtk.h>
 #include <stdlib.h>
 
@@ -130,6 +131,17 @@ static void expect_whole(const char *name) {
   result(name, ok);
 }
 
+/* What the app was started with, once it was; the note is taken away. */
+static char *started(const char *note) {
+  char *how = NULL;
+  for (int i = 0; i < 50 && !(g_file_get_contents(note, &how, NULL, NULL) && *how); i++) {
+    g_clear_pointer(&how, g_free);
+    settle(100);
+  }
+  g_remove(note);
+  return how ? g_strstrip(how) : NULL;
+}
+
 int main(int argc, char **argv) {
   gtk_init(&argc, &argv);
   if (argc < 3)
@@ -196,12 +208,11 @@ int main(int argc, char **argv) {
   press(W("Open Gahshomar", "باز کردن گاه‌شمار"));
   result("opening the app closes the popup", closed == 1);
   g_autofree char *opened = g_build_filename(home, "opened", NULL);
-  g_autofree char *how = NULL;
-  for (int i = 0; i < 50 && !(g_file_get_contents(opened, &how, NULL, NULL) && *how); i++) {
-    g_clear_pointer(&how, g_free);
-    settle(100);
-  }
-  result("on the selected day", how && g_str_equal(g_strstrip(how), "open 2026-12-18"));
+  g_autofree char *how = started(opened);
+  result("on the selected day", how && g_str_equal(how, "open 2026-12-18"));
+  press(W("New Yearly Event…", "رویداد سالانهٔ تازه…"));
+  g_autofree char *new_event = started(opened);
+  result("the other button opens the app on a new event", closed == 2 && new_event && g_str_equal(new_event, "open --new"));
 
   /* The app's settings change: the words, digits and direction follow. */
   g_autofree char *prefs = g_build_filename(home, "prefs.json", NULL);
