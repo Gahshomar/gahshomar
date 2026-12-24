@@ -9,7 +9,8 @@ if [ "${1:-}" = --link ]; then
   exit
 fi
 # The system bus that GNOME Shell needs; without this folder it uses its stand-in for a login.
-[ -S /run/dbus/system_bus_socket ] || { sudo mkdir -p /run/dbus; sudo dbus-daemon --system --fork; }
+# A stopped container leaves the old bus's files behind.
+pgrep -f 'dbus-daemon --system' >/dev/null || { sudo rm -rf /run/dbus; sudo mkdir -p /run/dbus; sudo dbus-daemon --system --fork; }
 sudo rm -rf /run/systemd/seats
 pgrep -f try/server.py >/dev/null || setsid nohup "$PWD/server.py" 6080 > /tmp/gahshomar-try-server.log 2>&1 &
 sleep 1
