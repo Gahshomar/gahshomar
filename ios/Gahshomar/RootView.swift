@@ -9,6 +9,7 @@ struct RootView: View {
     @Environment(Tour.self) private var tour
     @State private var sheet: Sheet?
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @State private var tab = PhoneTab.calendar
     @State private var quietTour = Tour()
 
@@ -41,6 +42,9 @@ struct RootView: View {
                 }
             }
         }
+        // VoiceOver reads only the tour while it runs.
+        .accessibilityHidden(voiceOver && tour.step != nil)
+        .overlay { TourOverlay(t: model.t) }
         .sheet(item: $sheet) { s in
             switch s {
             case .export: ExportView()
@@ -86,17 +90,13 @@ struct RootView: View {
                 .padding(.bottom, 8)
                 .background(Color(.systemBackground))
                 DayList(edit: { sheet = .editor($0, isNew: false) })
-                // A tip cannot hang on a tab: it sits right above the tab bar, towards the Pinned tab.
-                InlineTourTip(step: .pins, tour: tour, t: t, arrow: .bottom)
-                    .padding(.leading, 90)
-                    .padding([.trailing, .bottom], 12)
             }
             .background(Color(.systemGroupedBackground))
             .tabItem { Label(t.calendarTab, systemImage: "calendar") }
             .tag(PhoneTab.calendar)
 
-            PinnedView(sheet: $sheet)
-                // The tour runs on the Calendar tab; the same controls here show no tips.
+            PinnedView(sheet: $sheet, realTour: tour)
+                // The tour points at the Calendar tab's controls, not at the same ones here.
                 .environment(quietTour)
                 .tabItem { Label(t.pinned, systemImage: "pin") }
                 .tag(PhoneTab.pinned)
@@ -105,7 +105,7 @@ struct RootView: View {
         .environment(\.horizontalSizeClass, .compact)
         .onAppear { tour.inMenu = true }
         .onDisappear { tour.inMenu = false }
-        .onChange(of: tour.step) { _, s in if s != nil { tab = .calendar } }
+        .onChange(of: tour.step) { _, s in if let s { tab = s == .pins ? .pinned : .calendar } }
     }
 }
 
@@ -122,12 +122,12 @@ struct TopBar: View {
         let t = model.t
         HStack(spacing: 6) {
             CalendarSwitch(width: nil)
-                .tourTip(.calendar, tour, t)
+                .tourTarget(.calendar, tour)
             Button { withAnimation { model.goToday() } } label: {
                 Text(t.today).lineLimit(1).fixedSize().frame(minHeight: 40).padding(.horizontal, 6)
             }
             .accessibilityIdentifier("today")
-            .tourTip(.today, tour, t)
+            .tourTarget(.today, tour)
             Button {
                 sheet = .editor(model.draftEvent(), isNew: true)
             } label: {
@@ -135,7 +135,7 @@ struct TopBar: View {
             }
             .accessibilityLabel(t.newEvent)
             .accessibilityIdentifier("newEvent")
-            .tourTip(.new, tour, t)
+            .tourTarget(.new, tour)
             Menu {
                 Button { sheet = .export } label: { Label(t.addToCalendar + "…", systemImage: "calendar.badge.plus") }
                     .accessibilityIdentifier("export")
@@ -146,8 +146,9 @@ struct TopBar: View {
             }
             .accessibilityLabel(t.more)
             .accessibilityIdentifier("more")
-            // Both things the menu holds have a step; one tip at a time.
-            .tourTip(tour.step == .export ? .export : .settings, tour, t)
+            // Both things the menu holds have a step.
+            .tourTarget(.export, tour)
+            .tourTarget(.settings, tour)
         }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .frame(height: 44)

@@ -16,22 +16,15 @@ struct DayList: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 10)
                 .padding(.bottom, 2)
-            // The other-calendar step's tip sits right under the dates, pointing up at the other
-            // date: as a popover on that line, iOS 18.5 never showed it and the tour stopped there.
-            InlineTourTip(step: .other, tour: tour, t: t)
-                .padding(.horizontal, 16)
-                .padding(.top, 4)
             ScrollViewReader { proxy in
                 List {
                     Section {
                         if rows.isEmpty {
                             Text(t.noUpcoming).foregroundStyle(.secondary)
-                                .modifier(TipIf(on: true, step: .events, tour: tour, t: t))
                         }
                         ForEach(Array(rows.enumerated()), id: \.element.id) { i, r in
                             DayRowView(row: r, edit: edit)
                                 .id(i == 0 ? "first" : r.id)
-                                .modifier(TipIf(on: i == 0, step: .events, tour: tour, t: t))
                             // The first-run example explains itself right under its row.
                             if let id = r.eventId, model.event(id)?.sample == true {
                                 SampleNote()
@@ -46,14 +39,14 @@ struct DayList: View {
                 .contentMargins(.top, 6, for: .scrollContent)
                 .onChange(of: sel) { _, _ in proxy.scrollTo("first", anchor: .top) }
                 .accessibilityIdentifier("dayList")
+                .tourTarget(.events, tour)
             }
         }
     }
 
     /// The selected date, the other calendar's date and Pin on one line; when they do not fit (large
     /// text, narrow windows) Pin moves under the dates and the dates wrap instead of being cut.
-    /// One copy of each view (a layout, not ViewThatFits): the tour's tips on them must have one
-    /// anchor, or iOS 18 may put a tip on the copy that is not on screen and show nothing.
+    /// One copy of each view (a layout, not ViewThatFits), so the tour points at the one on screen.
     private func header(_ t: Strings, _ f: Fmt, _ sel: String, _ cal: CalendarKind) -> some View {
         DayHeaderLayout {
             dates(t, f, sel, cal, oneLine: false)
@@ -69,7 +62,7 @@ struct DayList: View {
                 .fixedSize(horizontal: false, vertical: !oneLine)
                 .foregroundStyle(.primary)
                 .accessibilityIdentifier("selectedDay")
-                .tourTip(.day, tour, t)
+                .tourTarget(.day, tour)
             Button {
                 withAnimation { model.setCalendar(cal.other) }
             } label: {
@@ -80,6 +73,7 @@ struct DayList: View {
             }
             .buttonStyle(.borderless)
             .accessibilityIdentifier("otherDate")
+            .tourTarget(.other, tour)
         }
     }
 
@@ -95,7 +89,7 @@ struct DayList: View {
         .buttonBorderShape(.capsule)
         .controlSize(.small)
         .accessibilityIdentifier("pinButton")
-        .tourTip(.pin, tour, t)
+        .tourTarget(.pin, tour)
     }
 }
 

@@ -10,7 +10,7 @@ on:
   push:
     branches: [master]
     # Everything in ios/ except the Mac app's own files (macos.yml) and scripts not used here.
-    paths: ['core/**', 'ffi/**', 'ios/**', '!ios/GahshomarMac/**', '!ios/GahshomarMacWidgets/**', '!ios/GahshomarMacUITests/**', '!ios/mac.yml', '!ios/scripts/**', 'ios/scripts/build-core.sh', 'ios/scripts/simulator.sh', 'ios/scripts/record.sh', 'ios/scripts/caption_recordings.py', 'ios/scripts/watch-pages.sh', '!ios/*testflight-version.txt', 'Cargo.toml', 'Cargo.lock', 'qa/caption_video.py', 'qa/media.py', '.github/workflows/ios.yml']
+    paths: ['core/**', 'ffi/**', 'ios/**', '!ios/GahshomarMac/**', '!ios/GahshomarMacWidgets/**', '!ios/GahshomarMacUITests/**', '!ios/mac.yml', '!ios/scripts/**', 'ios/scripts/build-core.sh', 'ios/scripts/install-xcodegen.sh', 'ios/scripts/simulator.sh', 'ios/scripts/record.sh', 'ios/scripts/caption_recordings.py', 'ios/scripts/watch-pages.sh', '!ios/*testflight-version.txt', 'Cargo.toml', 'Cargo.lock', 'qa/caption_video.py', 'qa/media.py', '.github/workflows/ios.yml']
 
 permissions:
   contents: read
@@ -86,6 +86,7 @@ jobs:
           xcodebuild test-without-building -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
             -destination "platform=iOS Simulator,id=$PAD" -derivedDataPath ios/DerivedData \
             -only-testing:GahshomarUITests/GahshomarUITests/testTablet \
+            -only-testing:GahshomarUITests/GahshomarUITests/testTabletTour \
             -only-testing:GahshomarUITests/GahshomarUITests/testTabletKeptAfterReopening -resultBundlePath ios/TabletResults.xcresult
       - name: Layout checks (small iPhone, 11-inch iPad, Split View widths, large text)
         if: matrix.suite == 'layout'
@@ -204,6 +205,98 @@ jobs:
           path: ios/TestResults.xcresult
           if-no-files-found: ignore
 
+  # The same tests on the newest iOS. iOS draws and handles its own controls differently from version
+  # to version, and people's iPhones are ahead of the Xcode that builds the app: on iOS 27 the tour's
+  # Next did nothing, while every test on iOS 26 passed. The build is made with the Xcode of the
+  # TestFlight build, on an Intel Mac (easy to get), and run on a Mac that has the newest iOS.
+  newest-build:
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-apple-watchos,aarch64-apple-watchos-sim
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ios-intel
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+      - name: Build the core for iOS and watchOS (xcframework + Swift bindings)
+        run: ios/scripts/build-core.sh release
+      - name: XcodeGen
+        run: ios/scripts/install-xcodegen.sh
+      - name: Generate the Xcode project
+        run: cd ios && xcodegen generate
+      - name: Build
+        run: |
+          xcodebuild -version
+          xcodebuild build-for-testing -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath ios/DerivedData -quiet ARCHS=arm64
+          # tar keeps the links and permissions inside the app bundles.
+          tar -czf products.tgz -C ios/DerivedData/Build Products
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-test-build
+          path: products.tgz
+          retention-days: 3
+
+  newest:
+    needs: newest-build
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ios-test-build
+      - name: UI tests and screenshots on the newest iOS
+        env:
+          TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots/newest
+          TEST_RUNNER_STEPS_FILE: ${{ github.workspace }}/ios/videos/iphone-newest-ui-tests.steps.jsonl
+        run: |
+          tar -xzf products.tgz
+          SIM=$(ios/scripts/simulator.sh newest)
+          xcrun simctl list devices | grep -B99 "$SIM" | grep -e "^--" -e "$SIM" | tail -2
+          ios/scripts/record.sh start "$SIM" ios/videos/iphone-newest-ui-tests.mp4
+          trap 'ios/scripts/record.sh stop' EXIT
+          xcodebuild test-without-building -xctestrun Products/*.xctestrun \
+            -destination "platform=iOS Simulator,id=$SIM" -resultBundlePath ios/NewestResults.xcresult
+      - name: iPad on the newest iOS
+        if: success() || failure()
+        env:
+          TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots/newest
+          TEST_RUNNER_STEPS_FILE: ${{ github.workspace }}/ios/videos/ipad-newest-ui-tests.steps.jsonl
+        run: |
+          xcrun simctl shutdown all || true
+          PAD=$(ios/scripts/simulator.sh newest-ipad)
+          ios/scripts/record.sh start "$PAD" ios/videos/ipad-newest-ui-tests.mp4
+          trap 'ios/scripts/record.sh stop' EXIT
+          xcodebuild test-without-building -xctestrun Products/*.xctestrun \
+            -destination "platform=iOS Simulator,id=$PAD" \
+            -only-testing:GahshomarUITests/GahshomarUITests/testTablet \
+            -only-testing:GahshomarUITests/GahshomarUITests/testTabletTour \
+            -only-testing:GahshomarUITests/GahshomarUITests/testTabletKeptAfterReopening -resultBundlePath ios/NewestTabletResults.xcresult
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-recordings-newest
+          path: ios/videos
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-screenshots-newest
+          path: ios/screenshots
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: ios-test-results-newest
+          path: ios/NewestResults.xcresult
+          if-no-files-found: ignore
+
   website-shots:
     # One artifact, `website-shots`, with the phone, iPad and watch pictures for gahshomar.org. It
     # comes from the ui and watch jobs, so a layout failure does not hold it back.
@@ -221,7 +314,7 @@ jobs:
   videos:
     # One clip per test and language from the recordings, each with the caption band naming every
     # step (qa/caption_video.py), checked by qa/media.py. Artifact `ios-videos`.
-    needs: ios
+    needs: [ios, newest]
     if: always() && (needs.ios.result == 'success' || needs.ios.result == 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 20

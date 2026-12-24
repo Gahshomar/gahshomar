@@ -598,6 +598,8 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts[AppLang.en.strings.tour(.calendar).title].firstMatch.waitForExistence(timeout: 8))
         step("The tour starts again", "راهنما دوباره آغاز می‌شود")
         snap("settings-effect-tour")
+        app.buttons[AppLang.en.strings.tourSkip].tap()
+        XCTAssertTrue(app.buttons[AppLang.en.strings.tourNext].waitForNonExistence(timeout: 3))
         sleep(1)
     }
 
@@ -746,48 +748,79 @@ final class GahshomarUITests: XCTestCase {
 
     // MARK: the tour
 
-    /// The first launch opens the tour. Each step's tip names one control and sits right at it.
+    /// The first launch opens the tour. Each step's card names one control and sits right at it, and
+    /// Next goes through all of them: Persian in light mode, English in dark.
     func testTour() {
+        checkTour(at: [
+            .calendar: "calendarSwitch", .today: "today", .month: "monthButton", .grid: "grid",
+            .day: "selectedDay", .other: "otherDate", .events: "dayList", .new: "newEvent",
+            .export: "more", .pin: "pinButton", .pins: "pinnedList", .settings: "more",
+        ])
+    }
+
+    /// The same on the iPad's board, Persian upright and English on its side.
+    func testTabletTour() {
+        checkTour(at: [
+            .calendar: "calendarSwitch", .today: "today", .month: "monthButton", .grid: "grid",
+            .day: "selectedDay", .other: "otherDate", .events: "", .new: "newEventSide",
+            .export: "export", .pin: "pinButton", .pins: "pinnedTable", .settings: "settings",
+        ], tablet: true)
+    }
+
+    /// `targets`: the id of each step's control; empty: the rows of the iPad's Coming up.
+    private func checkTour(at targets: [TourStep: String], tablet: Bool = false) {
+        // One misplaced card does not hide what the next steps look like.
+        continueAfterFailure = true
         for lang in AppLang.allCases {
-            let t = launch(lang, demo: false, tour: true)
-            let targets: [TourStep: String] = [
-                .calendar: "calendarSwitch", .today: "today", .month: "monthButton", .grid: "grid",
-                .day: "selectedDay", .other: "otherDate", .events: "dayList", .new: "newEvent",
-                .export: "more", .pin: "pinButton", .settings: "more",
-            ]
+            if tablet { XCUIDevice.shared.orientation = lang == .fa ? .portrait : .landscapeLeft }
+            let t = launch(lang, dark: lang == .en, demo: false, tour: true)
             for step in TourStep.allCases {
-                self.step("Tour step \(step.rawValue + 1): \(t.tour(step).title)",
-                          "راهنما، گام \(Self.faDigits(step.rawValue + 1)): \(t.tour(step).title)")
-                // Wait for the tip's text: a title such as "Today" is on the screen without the tip too.
-                let words = t.tour(step, inMenu: true).body
-                let body = app.staticTexts.matching(NSPredicate(format: "label == %@", words)).firstMatch
-                XCTAssertTrue(body.waitForExistence(timeout: 8), "\(lang) step \(step) did not show")
+                let text = t.tour(step, inMenu: !tablet)
+                self.step("Tour step \(step.rawValue + 1): \(text.title)",
+                          "راهنما، گام \(Self.faDigits(step.rawValue + 1)): \(text.title)")
+                // Wait for the card's text: a title such as "Today" is on the screen without it too.
+                let body = app.staticTexts.matching(NSPredicate(format: "label == %@", text.body)).firstMatch
+                guard body.waitForExistence(timeout: 8) else {
+                    snap("FAILED-\(tablet ? "ipad-" : "")tour-\(lang.rawValue)-\(step.rawValue + 1)")
+                    return XCTFail("\(lang) step \(step) did not show")
+                }
                 settle()
-                // The tip sits next to its control, not somewhere else on the screen.
-                let target = targets[step].map(el) ?? pinnedTab
+                let id = targets[step] ?? ""
+                let target = id.isEmpty
+                    ? app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'row-'")).firstMatch : el(id)
                 XCTAssertTrue(target.exists, "no target for \(step)")
-                // Measured from the tip's nearest part (title on top, buttons at the bottom), so tall tips
-                // above a bottom-bar control count as next to it.
                 let last = step == TourStep.allCases.last
                 let next = app.buttons[last ? t.tourDone : t.tourNext].firstMatch
                 XCTAssertTrue(next.exists)
-                // The tip's own title: the one right above its text.
+                // The card's own title: the one right above its text.
                 let bf = body.frame
-                let title = app.staticTexts.matching(NSPredicate(format: "label == %@", t.tour(step).title))
+                let title = app.staticTexts.matching(NSPredicate(format: "label == %@", text.title))
                     .allElementsBoundByIndex.map(\.frame).first { abs(bf.minY - $0.maxY) < 30 }
                 XCTAssertNotNil(title, "\(lang) step \(step) title")
-                var tf = bf.union(title ?? bf).union(next.frame)
+                var card = bf.union(title ?? bf).union(next.frame)
                 let skip = app.buttons[t.tourSkip].firstMatch
-                if !last && skip.exists { tf = tf.union(skip.frame) }
-                let gf = target.frame
-                let gap = max(tf.minY - gf.maxY, gf.minY - tf.maxY, 0)
-                if step != .events && step != .grid {
-                    XCTAssertLessThan(gap, 140, "\(lang) step \(step): tip is \(gap) pt from its control")
+                XCTAssertEqual(skip.exists, !last)
+                if !last { card = card.union(skip.frame) }
+                snap("\(tablet ? "ipad-" : "")tour-\(lang.rawValue)-\(step.rawValue + 1)-\(step)")
+                // Right above, under or beside its control, not somewhere else, and not on it.
+                // The month's own frame is its days'; what's coming is its rows' (occasions have no id).
+                var control = target.frame
+                let parts: NSPredicate? = step == .grid ? NSPredicate(format: "identifier BEGINSWITH 'day-'")
+                    : id.isEmpty ? NSPredicate(format: "label ENDSWITH %@", t.occasion) : nil
+                if let parts {
+                    control = app.descendants(matching: .any).matching(parts)
+                        .allElementsBoundByIndex.map(\.frame).reduce(control) { $0.union($1) }
                 }
-                snap("tour-\(lang.rawValue)-\(step.rawValue + 1)-\(step)")
+                let screen = app.windows.firstMatch.frame
+                XCTAssertTrue(screen.contains(card), "\(lang) step \(step): the card leaves the screen")
+                let up = max(card.minY - control.maxY, control.minY - card.maxY)
+                let aside = max(card.minX - control.maxX, control.minX - card.maxX)
+                XCTAssertLessThan(max(up, aside), 60, "\(lang) step \(step): the card is \(up) pt above or under and \(aside) pt beside its control")
+                XCTAssertGreaterThanOrEqual(max(up, aside), 0, "\(lang) step \(step): the card covers its control")
                 next.tap()
             }
-            XCTAssertFalse(app.staticTexts[t.tour(.settings).title].waitForExistence(timeout: 1))
+            XCTAssertTrue(app.buttons[t.tourDone].waitForNonExistence(timeout: 3), "the tour does not end")
         }
+        if tablet { XCUIDevice.shared.orientation = .portrait }
     }
 }
