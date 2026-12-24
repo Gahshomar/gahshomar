@@ -41,7 +41,7 @@ impl SearchProvider {
         }
         let font = self.font.as_ref()?.1.as_ref()?;
         let argb = calendar_icon(font, label, ICON_SIZE);
-        let rgba: Vec<u8> = argb.data.chunks_exact(4).flat_map(|p| [p[1], p[2], p[3], p[0]]).collect();
+        let rgba: Vec<u8> = argb.data.as_chunks::<4>().0.iter().flat_map(|&[a, r, g, b]| [r, g, b, a]).collect();
         let icon = Structure::from((argb.width, argb.height, argb.width * 4, true, 8i32, 4i32, rgba));
         Value::from(icon).try_to_owned().ok()
     }

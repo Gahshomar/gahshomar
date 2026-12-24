@@ -7,14 +7,13 @@
 //! and what is coming up. Clicking opens the app. Redrawn at midnight, on
 //! resume and on a time-zone change, and when the app's settings or events change.
 
-use ab_glyph::{Font, FontVec, PxScale, ScaleFont};
+use ab_glyph::{Font, FontVec, PxScale, ScaleFont, VariableFont};
 use gahshomar_core::{Day, EventBook, Lang};
 use gahshomar_linux::i18n::strings;
 use gahshomar_linux::panel::coming_lines;
 use gahshomar_linux::view::{today_view, Ctx};
 use gahshomar_linux::{clock, Prefs, Store};
 use ksni::blocking::TrayMethods;
-use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
 /// Icon sizes offered; the tray picks the closest.
@@ -244,19 +243,27 @@ fn stamps(store: &Store) -> Vec<Option<SystemTime>> {
         .collect()
 }
 
-/// The desktop's bold sans-serif font, with Persian digits for Persian.
+/// The desktop's bold sans-serif font, with Persian digits for Persian: the first of
+/// fontconfig's candidates that has them (a font set by hand may not).
 pub fn system_font(lang: Lang) -> Option<FontVec> {
-    let pattern = match lang {
-        Lang::Fa => "sans-serif:weight=bold:lang=fa",
-        _ => "sans-serif:weight=bold",
+    let (pattern, digit) = match lang {
+        Lang::Fa => ("sans-serif:weight=bold:lang=fa", '۳'),
+        _ => ("sans-serif:weight=bold", '3'),
     };
-    let out = std::process::Command::new("fc-match").args(["-f", "%{file}\n%{index}", pattern]).output().ok()?;
-    let text = String::from_utf8(out.stdout).ok()?;
-    let mut parts = text.lines();
-    let file = PathBuf::from(parts.next()?.trim());
-    let index: u32 = parts.next().and_then(|i| i.trim().parse().ok()).unwrap_or(0);
-    let bytes = std::fs::read(file).ok()?;
-    FontVec::try_from_vec_and_index(bytes, index).ok()
+    let out = std::process::Command::new("fc-match").args(["-s", "-f", "%{index} %{file}\n", pattern]).output().ok()?;
+    String::from_utf8(out.stdout).ok()?.lines().find_map(|line| {
+        let (index, file) = line.split_once(' ')?;
+        let font = open_font(std::fs::read(file).ok()?, index.parse().unwrap_or(0))?;
+        (font.glyph_id(digit).0 != 0).then_some(font)
+    })
+}
+
+/// The bold font at fontconfig's `index`: the face, and for a variable font (such as
+/// GNOME's Adwaita Sans) the number of a named style in the upper 16 bits.
+fn open_font(bytes: Vec<u8>, index: u32) -> Option<FontVec> {
+    let mut font = FontVec::try_from_vec_and_index(bytes, index & 0xFFFF).ok()?;
+    font.set_variation(b"wght", 700.0); // no effect on a font with fixed weights
+    Some(font)
 }
 
 /// A calendar page with `text` (the day number) on it, `size` pixels square,
@@ -355,4 +362,20 @@ fn rounded_rect_distance(x: f32, y: f32, x0: f32, y0: f32, x1: f32, y1: f32, r: 
     let ox = dx.max(0.0);
     let oy = dy.max(0.0);
     (ox * ox + oy * oy).sqrt() + dx.max(dy).min(0.0) - r
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Fontconfig numbers a variable font's named styles in the upper half of the index:
+    /// Adwaita Sans Bold is 7 << 16. The day number was missing with such a font.
+    #[test]
+    fn opens_a_named_style() {
+        let out = std::process::Command::new("fc-match").args(["-f", "%{file}", "sans-serif"]).output();
+        let Some(bytes) = out.ok().and_then(|o| std::fs::read(String::from_utf8(o.stdout).ok()?).ok()) else {
+            return; // no fonts on this machine
+        };
+        assert!(open_font(bytes, 7 << 16).is_some());
+    }
 }
