@@ -28,7 +28,7 @@ pub mod pins;
 pub use day::{CalendarKind, Day, Weekday, Ymd};
 pub use events::{EventBook, EventProblem, Filter, Item, ItemKind, Occurrence, YearlyEvent};
 pub use format::{DateStyle, Lang, MonthNames};
-pub use ics::{export_ics, IcsExport, IcsOptions};
+pub use ics::{calendar_dates, export_ics, CalendarDate, IcsExport, IcsOptions};
 pub use month::{GridDay, Month, MonthGrid};
 pub use occasions::Occasion;
 pub use pins::PinRow;
