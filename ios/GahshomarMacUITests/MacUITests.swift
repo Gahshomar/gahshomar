@@ -336,7 +336,8 @@ final class MacUITests: XCTestCase {
             launch(lang)
             let item = app.statusItems.firstMatch
             XCTAssertTrue(item.waitForExistence(timeout: 5))
-            XCTAssertTrue(item.title.contains(lang == .fa ? "آذر" : "Azar") || item.label.contains(lang == .fa ? "آذر" : "Azar"),
+            let date = lang == .fa ? "۲۷ آذر" : "27 Azar"
+            XCTAssertTrue(item.title.contains(date) || item.label.contains(date),
                           "menu bar item: \(item.title) / \(item.label)")
             openMenuBarPanel()
             XCTAssertEqual(text("panelDate"), lang == .fa ? "جمعه ۲۷ آذر ۱۴۰۵" : "Friday 27 Azar 1405")

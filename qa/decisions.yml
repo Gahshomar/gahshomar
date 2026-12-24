@@ -396,6 +396,14 @@ rules:
     applies: [ios, mac, watch, android, wear, windows, gnome, kde]
     review: Does any icon-sized surface show a fixed calendar glyph instead of today's Persian day?
 
+  - id: mac-menu-bar-text
+    since: 2026-12-24
+    rule: >-
+      The Mac's menu bar item is plain text with today's Persian day and month, "27 Azar" or
+      "۲۷ آذر" (the day on the right), without an icon or a drawn calendar page.
+    applies: [mac]
+    review: Is the Mac's menu bar item only the day and month as text, in the right order in Persian?
+
   - id: control-day-and-month
     since: 2026-12-24
     rule: >-
