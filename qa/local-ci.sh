@@ -31,8 +31,9 @@ FAILED=0
 
 have() { command -v "$1" >/dev/null 2>&1; }
 pass() { RESULTS+=("PASS      $1"); }
-skip() { RESULTS+=("SKIPPED   $1 ($2)"); }
-cionly() { RESULTS+=("CI ONLY   $1 ($2)"); }
+# The workflow at the end is for qa/review_folder.py: a review folder must name it as pending.
+skip() { RESULTS+=("SKIPPED   $1 ($2) [$WORKFLOW]"); }
+cionly() { RESULTS+=("CI ONLY   $1 ($2) [$WORKFLOW]"); }
 
 # check NAME COMMAND...: runs the command, log in $OUT/NAME.log
 check() {
@@ -55,7 +56,9 @@ else
   echo "$LIST" | sed 's/^/  /'
   AFFECTED=$(echo "$LIST" | awk -F'\t' '$2=="run"{print $1}')
 fi
-runs() { echo "$AFFECTED" | grep -qx "$1"; }
+# runs WORKFLOW: whether the change affects it; the skip and cionly lines after it name it.
+WORKFLOW=
+runs() { WORKFLOW=$1; echo "$AFFECTED" | grep -qx "$1"; }
 echo
 
 # qa/check.py reads pictures for private names with tesseract and fails without it.
@@ -163,6 +166,7 @@ if runs devices.yml; then
 fi
 runs ios.yml && cionly "iOS: logic, UI, layout and watch tests" "macOS"
 runs windows.yml && cionly "Windows: build and UI tests" "Windows"
+runs windows-widgets.yml && cionly "Windows: widgets board" "Windows"
 runs cli.yml && cionly "Command line on macOS: Homebrew, films" "macOS"
 runs site.yml && cionly "Website pictures" "uses other workflows' artifacts"
 if runs macos.yml; then

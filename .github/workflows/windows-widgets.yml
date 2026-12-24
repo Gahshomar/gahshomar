@@ -2,7 +2,8 @@
 # app, has none). windows.yml runs this with the package it just built; a change of the test alone
 # takes the package of the last green windows.yml run on master. The machine is windows-11-arm: its
 # image switches Windows Update off, and the board needs parts from the Microsoft Store, so the job
-# first puts those settings back to Windows' own.
+# first puts those settings back to Windows' own. A second job uses the app's extension in the
+# PowerToys Command Palette, on the same Windows.
 name: Windows widgets
 
 on:
@@ -37,20 +38,8 @@ jobs:
           sparse-checkout: .github
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: 10.0.x }
-      - name: The app package and the board driver
-        run: |
-          $run = '${{ inputs.package-of-this-run && github.run_id || '' }}'
-          if (!$run) { $run = gh api "repos/$env:GH_REPO/actions/workflows/windows.yml/runs?branch=master&status=success&per_page=1" --jq '.workflow_runs[0].id' }
-          "package from run $run"
-          $id = gh api "repos/$env:GH_REPO/actions/runs/$run/artifacts?per_page=100" --jq '.artifacts[]|select(.name=="windows-msix").id'
-          cmd /c "gh api repos/%GH_REPO%/actions/artifacts/$id/zip > msix.zip"
-          Expand-Archive msix.zip packages
-          Import-Certificate -FilePath packages/gahshomar-test-certificate.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
-          Add-AppxPackage -Path (Get-ChildItem packages -Filter '*_ARM64.msix')[0].FullName
-          $pkg = Get-AppxPackage -Name Gahshomar.GahshomarPersianCalendar
-          "$($pkg.Version) $($pkg.Architecture)"
-          "GAHSHOMAR_AUMID=$($pkg.PackageFamilyName)!App" | Out-File -Append $env:GITHUB_ENV
-          dotnet build .github/scripts/widgets-board -o driver -clp:ErrorsOnly
+      - name: The app package and the driver
+        run: .github/scripts/widgets-board/setup.ps1 '${{ inputs.package-of-this-run && github.run_id || '' }}'
       - name: Windows Update and the Store, as on a normal Windows
         run: |
           $ErrorActionPreference = 'Continue'
@@ -89,9 +78,61 @@ jobs:
           name: windows-widgets
           path: board
 
+  palette:
+    runs-on: windows-11-arm
+    timeout-minutes: 40
+    # PowerToys changes too: a failure here does not make master red.
+    continue-on-error: true
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - name: The app package and the driver
+        run: .github/scripts/widgets-board/setup.ps1 '${{ inputs.package-of-this-run && github.run_id || '' }}'
+      - name: PowerToys
+        run: |
+          gh release download --repo microsoft/PowerToys --pattern 'PowerToysUserSetup-*-arm64.exe' --dir setup
+          $setup = (Get-ChildItem setup)[0]
+          $setup.Name
+          $p = Start-Process $setup.FullName '/install /quiet /norestart' -PassThru
+          if (!$p.WaitForExit(600000)) { "still installing after 10 minutes" } else { "exit code $($p.ExitCode)" }
+          if (!(Get-AppxPackage Microsoft.CommandPalette)) {
+            $msix = Get-ChildItem "$env:LOCALAPPDATA\PowerToys", "$env:ProgramFiles\PowerToys" -Recurse -Filter 'Microsoft.CmdPal.UI*.msix' -ErrorAction SilentlyContinue | Select-Object -First 1
+            "from the folder: $($msix.FullName)"
+            if ($msix) { Add-AppxPackage $msix.FullName }
+          }
+          Get-AppxPackage Microsoft.CommandPalette | Format-Table Name, Version, Architecture, Status
+          choco install ffmpeg -y --no-progress | Out-Null
+          exit 0 # the test says itself what is missing
+      - name: Use Gahshomar in the Command Palette
+        run: |
+          # Something on the machine starts wsl.exe every 30 seconds, whose window would close the palette.
+          reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe" /v Debugger /d "$env:SystemRoot\System32\systray.exe" /f
+          driver/WidgetsBoard.exe palette palette
+      - name: The app's own error log, and the palette's
+        if: always()
+        run: |
+          Get-ChildItem "$env:LOCALAPPDATA\Packages\Gahshomar.GahshomarPersianCalendar_*\LocalState\crash.log" -ErrorAction SilentlyContinue | Get-Content
+          Get-ChildItem "$env:LOCALAPPDATA\Packages\Microsoft.CommandPalette_*" -Recurse -Include *.log -ErrorAction SilentlyContinue | Get-Content -Tail 200
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-palette
+          path: palette
+
   # Persian captions need Vazirmatn and raqm, as for the terminal films.
   captions:
-    needs: board
+    needs: [board, palette]
     if: ${{ !cancelled() }}
     continue-on-error: true
     runs-on: ubuntu-24.04
@@ -101,14 +142,14 @@ jobs:
         with:
           sparse-checkout: qa
       - uses: actions/download-artifact@v4
-        with: { name: windows-widgets, path: raw }
+        with: { pattern: 'windows-{widgets,palette}', path: raw, merge-multiple: true }
       - name: Caption
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q ffmpeg fonts-vazirmatn libraqm0 tesseract-ocr tesseract-ocr-fas
           pip install --quiet pyyaml numpy pillow
           mkdir films
-          ls raw/*.mp4 || { echo "::error::The board job made no films"; exit 1; }
+          ls raw/*.mp4 || { echo "::error::No job made films"; exit 1; }
           for f in raw/*.mp4; do
             n=$(basename "$f" .mp4)
             python3 qa/caption_video.py "$f" "raw/$n.steps.json" "films/$n.mp4" --lang "${n##*-}"

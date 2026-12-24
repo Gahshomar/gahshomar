@@ -47,11 +47,13 @@
         <uap5:Extension Category="windows.startupTask">
           <uap5:StartupTask TaskId="GahshomarStartup" Enabled="false" DisplayName="Gahshomar" />
         </uap5:Extension>
-        <!-- The Widgets board provider: the same exe, started by COM. -->
+        <!-- The Widgets board provider and the PowerToys Command Palette extension: the same exe,
+             started by COM. -->
         <com:Extension Category="windows.comServer">
           <com:ComServer>
-            <com:ExeServer Executable="Gahshomar.exe" Arguments="-RegisterProcessAsComServer" DisplayName="Gahshomar widgets">
+            <com:ExeServer Executable="Gahshomar.exe" Arguments="-RegisterProcessAsComServer" DisplayName="Gahshomar">
               <com:Class Id="6cbba549-ad80-48b6-865d-f0c7c8895b56" DisplayName="Gahshomar widgets" />
+              <com:Class Id="7014cd1a-5451-4fee-bd7e-b476a65f91e4" DisplayName="Gahshomar in the Command Palette" />
             </com:ExeServer>
           </com:ComServer>
         </com:Extension>
@@ -91,6 +93,20 @@
                   </Definition>
                 </Definitions>
               </WidgetProvider>
+            </uap3:Properties>
+          </uap3:AppExtension>
+        </uap3:Extension>
+        <uap3:Extension Category="windows.appExtension">
+          <uap3:AppExtension Name="com.microsoft.commandpalette" DisplayName="Gahshomar" Description="Persian dates, yearly events and occasions" Id="GahshomarPalette">
+            <uap3:Properties>
+              <CmdPalProvider>
+                <Activation>
+                  <CreateInstance ClassId="7014cd1a-5451-4fee-bd7e-b476a65f91e4" />
+                </Activation>
+                <SupportedInterfaces>
+                  <Commands />
+                </SupportedInterfaces>
+              </CmdPalProvider>
             </uap3:Properties>
           </uap3:AppExtension>
         </uap3:Extension>

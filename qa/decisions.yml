@@ -209,8 +209,8 @@ rules:
       one number; Garmin and the GNOME extension, which cannot call the core, keep their own 60.
     exceptions: >-
       "The next one, however far" lookups search up to a year on purpose: assistant lookups
-      (Android next() and byId()), KRunner, GNOME's Activities
-      and Spotlight search.
+      (Android next() and byId()), KRunner, GNOME's Activities, Spotlight and the
+      Windows Command Palette's search.
     applies: [all]
     auto: coming_up_60_days
     review: Does any Coming up list show an event more than 60 days away?
@@ -657,12 +657,13 @@ rules:
       Every commit is checked before it is pushed: qa/local-ci.sh passes (the Linux-runnable
       checks of every affected workflow). An independent reviewer checks each finished change
       once, before it merges, and again only if it found a serious problem (decided
-      2026-12-23; qa/review.md). A pull request merges with that passing verdict, only CI
+      2026-12-23; qa/review.md); when only the evidence folder was at fault, the second time is
+      the short recheck. No reviewer starts before qa/review_folder.py says the folder is ok. A pull request merges with that passing verdict, only CI
       evidence pending for the builder to check after the merge (qa/review.md section 4), every
       pre-existing finding filed with its owner (filed.md), and every fixed_by pull request
       merged, master merged in and the defect seen gone.
     applies: [all]
-    review: Did qa/local-ci.sh pass on the last commit (checks.txt)?
+    review: Does qa/review_folder.py --check say the folder is ok?
 
   - id: pre-existing-findings
     since: 2026-12-20
@@ -678,7 +679,9 @@ rules:
       thread's open pull request named in the manifest's fixed_by fixes exactly that code (the
       reviewer reads that diff itself; if that pull request closes unmerged, it blocks), and
       the change merges only after that pull request has merged, master is merged in and the
-      defect is seen gone (qa/review.md section 4). Missing evidence and failing
+      defect is seen gone (qa/review.md section 4); or (c) the change has no app files (only
+      tests, what runs them, or documents), says that the fault is open and hides no check for
+      it, and a master run or picture of any age shows it. Missing evidence and failing
       checks are never pre-existing. It still blocks when a claim says it is fixed or absent,
       or when the change releases that surface (store package, published page, report as new
       work). The reviewer names the master file with its commit or CI run, or the fixed_by pull
@@ -689,7 +692,8 @@ rules:
     applies: [all]
     review: >-
       Does every pre-existing finding name either a master file at the merge-base or later (or
-      from an older run checked to be of the same sources) that shows the same problem, or another thread's open fixed_by pull request whose diff
-      fixes its cause? Is any block finding really pre-existing, or any pre-existing finding
+      from an older run checked to be of the same sources, or of any age for a change without
+      app files) that shows the same problem, or another thread's open fixed_by pull request
+      whose diff fixes its cause? Is any block finding really pre-existing, or any pre-existing finding
       really caused, touched or worsened by the diff (beyond a fixed_by fault it newly
       reaches), or on a surface this change releases?

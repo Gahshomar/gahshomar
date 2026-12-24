@@ -6,7 +6,7 @@ using Microsoft.Windows.AppLifecycle;
 namespace Gahshomar;
 
 /// <summary>Starts the app once: a second start (Start menu, Jump List, tray, "gahshomar open" in
-/// a terminal) is handed to the running one. The Widgets board starts it with
+/// a terminal) is handed to the running one. The Widgets board and the Command Palette start it with
 /// -RegisterProcessAsComServer, without a window.</summary>
 public static class Program
 {

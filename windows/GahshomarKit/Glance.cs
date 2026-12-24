@@ -21,15 +21,18 @@ public sealed class GlanceData
         Book = book ?? new EventBook();
     }
 
-    public sealed record Upcoming(string Id, ItemKind Kind, string Title, string Date, string When, string Countdown, int Days);
+    /// <param name="Key">The event's id or the occasion's name in the core.</param>
+    public sealed record Upcoming(string Id, string Key, ItemKind Kind, string Title, string Date, string When, string Countdown, int Days);
 
     /// <summary>The next <paramref name="count"/> events and occasions from today, each once.</summary>
-    public List<Upcoming> UpcomingFrom(string today, int count)
+    public List<Upcoming> UpcomingFrom(string today, int count) => UpcomingFrom(today, count, GahshomarCore.ComingUpDays());
+
+    public List<Upcoming> UpcomingFrom(string today, int count, uint days)
     {
         var t = Fmt.T;
         var seen = new HashSet<string>();
         var list = new List<Upcoming>();
-        foreach (var it in Book.Upcoming(today, GahshomarCore.ComingUpDays(), Prefs.Occasions))
+        foreach (var it in Book.Upcoming(today, days, Prefs.Occasions))
         {
             if (list.Count >= count) break;
             var key = (it.Kind == ItemKind.Event ? "e:" : "o:") + it.Id;
@@ -37,7 +40,7 @@ public sealed class GlanceData
             var n = GahshomarCore.DaysBetween(today, it.Date);
             var rel = n == 0 ? t.TodayW : n == 1 ? t.Tomorrow : t.InDays(Fmt.Days(n));
             var title = it.Kind == ItemKind.Event ? (Book.Get(it.Id) is { } e ? Fmt.Title(e) : "") : Fmt.Occasion(it.Id);
-            list.Add(new Upcoming(key, it.Kind, title, it.Date, Fmt.DayMonth(it.Date, CalendarKind.Persian), rel, n));
+            list.Add(new Upcoming(key, it.Id, it.Kind, title, it.Date, Fmt.DayMonth(it.Date, CalendarKind.Persian), rel, n));
         }
         return list;
     }

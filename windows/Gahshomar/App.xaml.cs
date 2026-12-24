@@ -13,7 +13,7 @@ public partial class App : Application
     public AppHost Host { get; private set; } = null!;
     public MainWindow? Window { get; private set; }
     TrayIcon? tray;
-    DispatcherQueue queue = null!;
+    public DispatcherQueue Queue { get; private set; } = null!;
 
     public App(string[] args)
     {
@@ -27,9 +27,10 @@ public partial class App : Application
 
     protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
     {
-        queue = DispatcherQueue.GetForCurrentThread();
+        Queue = DispatcherQueue.GetForCurrentThread();
         Host = new AppHost(Options);
         WidgetServer.Start(Host);
+        PaletteServer.Start(Host);
         tray = new TrayIcon(Host);
         Glances.Start(Host);
         var startup = AppInstance.GetCurrent().GetActivatedEventArgs().Kind == ExtendedActivationKind.StartupTask;
@@ -43,7 +44,7 @@ public partial class App : Application
     {
         var line = e.Data is ILaunchActivatedEventArgs l ? l.Arguments : null;
         var o = Options.Parse(Options.Split(line));
-        queue.TryEnqueue(() =>
+        Queue.TryEnqueue(() =>
         {
             if (o.Tray) tray?.ShowFlyout();
             // The Widgets board or the startup task started a second process: nothing to show.
@@ -68,6 +69,7 @@ public partial class App : Application
     {
         tray?.Dispose();
         WidgetServer.Stop();
+        PaletteServer.Stop();
         Window?.Close();
         Exit();
     }
