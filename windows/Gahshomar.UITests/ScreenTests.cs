@@ -90,6 +90,10 @@ public class ScreenTests
         // The flyout is the only window open.
         var flyout = app.Window;
         Assert.Contains(lang == "fa" ? "۱۴۰۵" : "1405", app.Text("TrayDate"));
+        // What a screen reader says for each button, in the app's language.
+        var t = lang == "fa" ? Gahshomar.Kit.Strings.Fa : Gahshomar.Kit.Strings.En;
+        foreach (var (id, name) in new[] { ("TrayToday", t.Today), ("TrayPrev", t.PreviousMonth), ("TrayNext", t.NextMonth), ("TrayOpen", t.OpenApp), ("TrayNewEvent", t.NewEvent) })
+            Assert.Equal(name, app.Find(id).N());
         App.ShotOf(flyout, $"tray-flyout-{lang}-{theme}");
         var site = theme == "light" ? Environment.GetEnvironmentVariable("GAHSHOMAR_WEBSITE") : null;
         if (site is not null) Directory.CreateDirectory(site);
