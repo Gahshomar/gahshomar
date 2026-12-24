@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs one test-driver script of the app (see app/qml/Driver.qml) inside scripts/ui-env.sh:
-#   drive.sh <shots|sweep|flows-fa|flows-en|plasmoid|plasmoidflows[-en]> <out dir> [video.mp4]
+#   drive.sh <shots|sweep|reorder|flows-fa|flows-en|plasmoid|plasmoidflows[-en]> <out dir> [video.mp4]
 # Starts the Gahshomar D-Bus service first (the applet reads it) when GAHSHOMAR_CLI points at
 # the `gahshomar` binary. With a video file, the screen is filmed (scripts/film.sh) and every
 # step the driver names is captioned. Exits with the driver's status.
