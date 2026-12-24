@@ -62,8 +62,9 @@ public sealed class TrayIcon : IDisposable
             icon.ForceCreate(false);
             failed = false;
         }
-        catch (Exception)
+        catch (Exception e)
         {
+            if (!failed) Crash.Log(e);
             failed = true;
             drawn = "";
             retry.Start();
@@ -87,7 +88,11 @@ public sealed class TrayIcon : IDisposable
         drawn = key;
         using var bmp = DateIcon.Draw(glyph, DateIcon.TraySize(), light, withMonth: false);
         var h = bmp.GetHicon();
-        icon.UpdateIcon(System.Drawing.Icon.FromHandle(h));
+        if (!icon.UpdateIcon(System.Drawing.Icon.FromHandle(h)))
+        {
+            DestroyIcon(h);
+            throw new InvalidOperationException("Windows refused the notification-area icon.");
+        }
         if (hicon != IntPtr.Zero) DestroyIcon(hicon);
         hicon = h;
     }
