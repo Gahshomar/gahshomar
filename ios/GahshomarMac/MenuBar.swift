@@ -2,50 +2,17 @@ import AppKit
 import GahshomarKit
 import SwiftUI
 
-/// The menu bar item: a small calendar page with today's Persian day, then the Persian month's
-/// name ("27 Azar"). Only the Persian date: the system clock already shows the Gregorian one.
+/// The menu bar item: today's Persian day and month as plain text ("27 Azar"), like the system's own
+/// clock. Only the Persian date: that clock already shows the Gregorian one.
 struct MenuBarLabel: View {
     let model: AppModel
 
     var body: some View {
         let f = model.fmt
-        let p = (try? ymdOf(iso: model.today, calendar: .persian)) ?? Ymd(year: 1405, month: 1, day: 1)
-        Label {
-            Text(f.monthName(.persian, Int(p.month)))
-        } icon: {
-            Image(nsImage: DayIcon.image(day: f.num(Int(p.day)), size: 16))
-        }
-        .labelStyle(.titleAndIcon)
-        .accessibilityLabel(f.long(model.today, .persian))
-        .accessibilityIdentifier("menuBarItem")
-    }
-}
-
-/// Today's Persian day drawn on a small calendar page, as a template image (the menu bar tints it).
-enum DayIcon {
-    static func image(day: String, size: CGFloat) -> NSImage {
-        let w = size * 1.15, h = size
-        let img = NSImage(size: NSSize(width: w, height: h), flipped: false) { rect in
-            let r = rect.insetBy(dx: 0.75, dy: 0.75)
-            let page = NSBezierPath(roundedRect: r, xRadius: size * 0.2, yRadius: size * 0.2)
-            NSColor.black.setStroke()
-            page.lineWidth = 1.2
-            page.stroke()
-            // The page's binding: a filled band along the top.
-            let band = NSBezierPath(roundedRect: NSRect(x: r.minX, y: r.maxY - size * 0.26, width: r.width, height: size * 0.26),
-                                    xRadius: size * 0.2, yRadius: size * 0.2)
-            NSColor.black.setFill()
-            band.fill()
-            NSRect(x: r.minX, y: r.maxY - size * 0.26, width: r.width, height: size * 0.12).fill()
-            let font = NSFont.systemFont(ofSize: size * (day.count > 1 ? 0.58 : 0.62), weight: .bold)
-            let text = NSAttributedString(string: day, attributes: [.font: font, .foregroundColor: NSColor.black])
-            let ts = text.size()
-            text.draw(at: NSPoint(x: rect.midX - ts.width / 2, y: r.minY + (r.height - size * 0.26 - ts.height) / 2 + 0.5))
-            return true
-        }
-        img.isTemplate = true
-        img.accessibilityDescription = day
-        return img
+        // The mark keeps the day right of the month in Persian, whichever way the menu bar runs.
+        Text((model.prefs.lang.isRTL ? "\u{200F}" : "") + f.dayMonth(model.today, .persian))
+            .accessibilityLabel(f.long(model.today, .persian))
+            .accessibilityIdentifier("menuBarItem")
     }
 }
 
