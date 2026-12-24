@@ -54,8 +54,10 @@ jobs:
           fi
   release:
     needs: key
-    runs-on: macos-15
-    timeout-minutes: 45
+    # An Intel Mac, as in ios-release.yml: GitHub is short of Apple silicon ones and dropped this job
+    # before it started (December 2026). Nothing here runs the app.
+    runs-on: macos-15-intel
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       # Before the build, so that a problem at Apple shows in a minute.
@@ -69,9 +71,22 @@ jobs:
         run: python3 ios/scripts/asc-sign.py --mac prepare "$RUNNER_TEMP/asc"
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: x86_64-apple-darwin,aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-apple-watchos,aarch64-apple-watchos-sim
-      - name: Build the core (Apple silicon and Intel)
+          targets: aarch64-apple-darwin,aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-apple-watchos,aarch64-apple-watchos-sim
+      - name: Build the core
         run: ios/scripts/build-core.sh release
+      # On an Intel Mac build-core.sh makes the Mac library for Intel alone. The Mac app needs no other
+      # platform's library, so the framework is made again with just the Mac one, for both.
+      - name: Make the Mac library for Apple silicon and Intel
+        run: |
+          MACOSX_DEPLOYMENT_TARGET=14.0 cargo build -p gahshomar-ffi --release --target aarch64-apple-darwin --lib
+          mkdir -p target/universal-macos
+          lipo -create target/release/libgahshomar_ffi.a target/aarch64-apple-darwin/release/libgahshomar_ffi.a \
+            -output target/universal-macos/libgahshomar_ffi.a
+          lipo target/universal-macos/libgahshomar_ffi.a -verify_arch arm64 x86_64
+          framework=ios/GahshomarKit/Frameworks/GahshomarFFI.xcframework
+          rm -rf "$framework"
+          xcodebuild -create-xcframework -library target/universal-macos/libgahshomar_ffi.a \
+            -headers ios/GahshomarKit/Sources/gahshomar_ffiFFI -output "$framework"
       - name: Generate the Xcode project
         run: |
           ios/scripts/install-xcodegen.sh
