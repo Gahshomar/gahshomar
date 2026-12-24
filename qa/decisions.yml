@@ -349,6 +349,7 @@ rules:
       separator, never "·" (it reads as a Persian zero).
     exceptions: >-
       Only the app's own text counts: what the OS draws in a screenshot (status bar, system clock, notification shade) follows the OS language, not the app.
+      On Garmin the dates handed to watch faces are in Latin letters: the face draws them with its own font, which may have no Persian letters.
     applies: [all]
     review: In Persian pictures, are there Latin digits or "·" separators anywhere in the app's own text?
 

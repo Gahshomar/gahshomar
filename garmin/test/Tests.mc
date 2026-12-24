@@ -172,6 +172,20 @@ module Tests {
         d.drag(false, x, to);
     }
 
+    //! No arrow of the converter touches the arc beside the Start button.
+    (:test)
+    function arrowsClearOfStart(logger as Logger) as Boolean {
+        var ok = true;
+        var langs = ["en", "fa"];
+        for (var i = 0; i < 2; i++) {
+            var d = screen(langs[i]);
+            var w = System.getDeviceSettings().screenWidth;
+            var dc = (Graphics.createBufferedBitmap({:width => w, :height => w}).get() as Graphics.BufferedBitmap).getDc();
+            ok = eq(logger, langs[i], d.view.clearOfStart(dc), true) && ok;
+        }
+        return ok;
+    }
+
     (:test)
     function buttonsAndTouch(logger as Logger) as Boolean {
         var ok = true;

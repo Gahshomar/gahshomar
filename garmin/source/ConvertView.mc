@@ -61,7 +61,7 @@ class ConvertView extends WatchUi.View {
             var total = height(hS);
             _top = (_h - total) / 2;
             var room = Ui.halfChord(_w, _h, _top + hS + _arrow + _gap * 2) * 2 - _gap * 4;
-            if (total <= _h * 92 / 100 && _colW[0] + _colW[1] + _colW[2] + _gap * 2 <= room) {
+            if (total <= _h * 92 / 100 && _colW[0] + _colW[1] + _colW[2] + _gap * 2 <= room && clearOfStart(dc)) {
                 break;
             }
         }
@@ -72,6 +72,17 @@ class ConvertView extends WatchUi.View {
             x += _colW[i] + _gap;
         }
         _split = _colW[2] / 2 - onesWidth(dc);
+    }
+
+    //! Whether the up arrow of the Persian date's rightmost part (the day in Persian, the
+    //! year's last digit in English) keeps off the arc beside the Start button.
+    function clearOfStart(dc as Dc) as Boolean {
+        var total = _colW[0] + _colW[1] + _colW[2] + _gap * 2;
+        var part = Store.isFa() ? _colW[0] : onesWidth(dc);
+        var x = (total - part) / 2 + _arrow;
+        var y = _h / 2 - (rowTop(dc, Cal.PERSIAN) - _gap);
+        var r = _w / 2 - Hints.ARC - _gap * 2;
+        return x * x + y * y <= r * r;
     }
 
     //! Fonts to try, the largest first. English takes the watch's own narrow Roboto where it
