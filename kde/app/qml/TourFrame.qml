@@ -32,8 +32,8 @@ Item {
             const y = f.mapToItem(layer, 0, 0).y
             top = Math.max(top, y); bottom = Math.min(bottom, y + f.height)
         }
-        const left = Math.max(1, p.x - 3)
-        box = Qt.rect(left, top, Math.min(width - 1, p.x + target.width + 3) - left, Math.min(height - 1, bottom) - top)
+        const pad = target.contentHeight > 0 ? 8 : 3, left = Math.max(1, p.x - pad) // rows reach the list's very edge
+        box = Qt.rect(left, top, Math.min(width - 1, p.x + target.width + pad) - left, Math.min(height - 1, bottom) - top)
     }
     onTargetChanged: { Qt.callLater(reveal); Qt.callLater(place) }
     // Follows it while the strip opens, the window is resized or the page scrolls.

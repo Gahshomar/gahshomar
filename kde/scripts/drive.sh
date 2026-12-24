@@ -12,6 +12,7 @@ mkdir -p "$out"
 export PATH=$(dirname "$app"):$PATH
 pids=()
 if [ -n "${GAHSHOMAR_CLI:-}" ]; then "$GAHSHOMAR_CLI" service & pids+=($!); fi
+xdotool mousemove 1999 1199 # out of the way: a pointer resting on a row draws it as hovered
 . "$here/scripts/film.sh"
 [ -n "$video" ] && film_start "$out"
 set +e

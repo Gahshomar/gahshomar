@@ -65,15 +65,16 @@ Item {
                 margins: Kirigami.Units.smallSpacing
                 width: Math.max(yearBox.width, Kirigami.Units.gridUnit * 6)
                 height: Math.min(Kirigami.Units.gridUnit * 18, root.height - 2 * margins)
+                onAboutToShow: list.currentIndex = head.v.years.findIndex(y => y.text === yearBox.label)
                 onOpened: { list.positionViewAtIndex(list.currentIndex, ListView.Center); list.forceActiveFocus() }
                 contentItem: QQC2.ScrollView {
                     LayoutMirroring.enabled: root.v.rtl
                     LayoutMirroring.childrenInherit: true
                     ListView {
                         id: list
+                        Component.onCompleted: root.register("yearList", list)
                         clip: true
                         model: head.v.years
-                        currentIndex: 60 // the list is centred on the shown year
                         keyNavigationEnabled: true
                         Keys.onReturnPressed: currentItem.click()
                         delegate: QQC2.ItemDelegate {

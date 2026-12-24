@@ -294,6 +294,11 @@ Item {
             grab(lang + "-month-popup")
             then(() => root.closePopups())
             press("yearBox")
+            then(() => {}, 400)
+            then(() => { // it opens at the year on show, in view and marked
+                const l = root.targets.yearList, it = l.currentItem
+                expect(it && it.text === root.v.month.yearText && it.y >= l.contentY && it.y + it.height <= l.contentY + l.height, lang + ": the year list opens at the shown year")
+            })
             grab(lang + "-year-popup")
             then(() => root.closePopups())
             then(() => { const ev = JSON.parse(Backend.export_info()).events[0]; root.editEvent(ev.id) }, 600)

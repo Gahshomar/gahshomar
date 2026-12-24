@@ -43,8 +43,7 @@ QQC2.Page {
                     id: pinBtn
                     objectName: "pinBtn"
                     Layout.topMargin: -Kirigami.Units.smallSpacing
-                    Layout.rightMargin: root.v.rtl ? 0 : -Kirigami.Units.smallSpacing
-                    Layout.leftMargin: root.v.rtl ? -Kirigami.Units.smallSpacing : 0
+                    Layout.rightMargin: -Kirigami.Units.smallSpacing // layouts mirror it in Persian
                     icon.name: col.v.sel.pinned ? "window-unpin" : "window-pin"
                     text: col.v.sel.pinned ? root.t("unpin") : root.t("pin")
                     onClicked: root.act("togglePin", col.v.sel.iso)

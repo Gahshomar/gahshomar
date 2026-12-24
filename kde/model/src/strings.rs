@@ -17,7 +17,6 @@ const TABLE: &[(&str, &str, &str)] = &[
     ("pins", "Pinned Dates", "تاریخ‌های سنجاق‌شده"),
     ("clear", "Clear All", "پاک کردن همه"),
     ("coming", "Coming up", "پیش رو"),
-    ("selDay", "Selected day", "روز برگزیده"),
     ("wdCol", "Weekday", "روز هفته"),
     ("evCol", "Events", "رویدادها"),
     ("gap", "From previous", "از ردیف قبل"),
