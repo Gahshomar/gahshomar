@@ -30,10 +30,11 @@ public class WidgetsBoardTests
             App.Settle(3000);
             ShellTests.TrayIcon(app, Gahshomar.Kit.Strings.En.App);
         }
+        PrepareBoard(desktop);
         using var film = new Recorder(Path.Combine(App.Videos, "widgets-en.mp4"), desktop.BoundingRectangle);
         film.Step("Windows + W opens the Widgets board");
         Keyboard.TypeSimultaneously(VirtualKeyShort.LWIN, VirtualKeyShort.KEY_W);
-        App.Settle(8000);
+        App.Settle(6000);
         Stage(desktop, "1-board");
         var add = Named(desktop, "Add widgets", "Add a widget", "Add widget");
         Assert.True(add is not null, "no Add widgets button on the board (see screenshots/widgets-board)");
@@ -84,6 +85,30 @@ public class WidgetsBoardTests
             quiet = page is null && button is null && desktop.FindFirstChild(cf => cf.ByClassName("Shell_TrayWnd")) is not null ? quiet + 1 : 0;
             App.Settle(1500);
         }
+    }
+
+    /// <summary>A new Windows opens the board with "Install required dependencies" (its own parts,
+    /// from the Store) and one button. Done before the film; the board is closed again after it.</summary>
+    static void PrepareBoard(AutomationElement desktop)
+    {
+        AutomationElement? Install() => desktop.FindFirstChild(cf => cf.ByClassName("WindowsDashboard"))
+            ?.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton").And(cf.ByName("Install")));
+        // Other programs' windows are not part of the picture.
+        Keyboard.TypeSimultaneously(VirtualKeyShort.LWIN, VirtualKeyShort.KEY_M);
+        App.Settle(1500);
+        Keyboard.TypeSimultaneously(VirtualKeyShort.LWIN, VirtualKeyShort.KEY_W);
+        App.Settle(10000);
+        Stage(desktop, "1-first");
+        if (Install() is { } button)
+        {
+            button.Click(moveMouse: true);
+            Retry.WhileNotNull(Install, TimeSpan.FromMinutes(5), TimeSpan.FromSeconds(5));
+            App.Settle(15000);
+            Stage(desktop, "1-installed");
+            Assert.True(Install() is null, "Windows did not install the Widgets board's own parts");
+        }
+        Keyboard.Type(VirtualKeyShort.ESCAPE);
+        App.Settle(3000);
     }
 
     static AutomationElement? Named(AutomationElement desktop, params string[] names) =>

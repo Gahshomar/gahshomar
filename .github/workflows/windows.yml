@@ -218,6 +218,15 @@ jobs:
           "GAHSHOMAR_AUMID=$($pkg.PackageFamilyName)!App" | Out-File -Append $env:GITHUB_ENV
           Get-AppxPackage | Where-Object Name -match 'WebExperience|WidgetsPlatformRuntime' | Format-Table Name, Version
           choco install ffmpeg -y --no-progress | Out-Null
+      # The board's own parts (Widgets Platform Runtime, Start Experiences App), which a new Windows
+      # lacks. When the Store doesn't answer here, the test presses the board's Install button.
+      - name: Install the Widgets board's parts
+        shell: pwsh
+        timeout-minutes: 6
+        continue-on-error: true
+        run: |
+          foreach ($id in '9N3RK8ZV2ZR8', '9PC1H9VN18CM') { winget install --id $id --source msstore --silent --accept-package-agreements --accept-source-agreements --disable-interactivity }
+          Get-AppxPackage | Where-Object Name -match 'WebExperience|WidgetsPlatformRuntime|StartExperiences' | Format-Table Name, Version
       - name: Add the widgets to the board, on video
         shell: pwsh
         env:
