@@ -138,7 +138,7 @@ sealed class Board(string output) : Driver(output)
     {
         StartApp(w.Lang);
         Open();
-        using var film = new Film(Path.Combine(Output, $"widgets-{w.Lang}.mp4"));
+        using var film = new Film(Path.Combine(Output, $"widgets-{w.Lang}.mp4"), "1400:1080:0:0");
         film.Step(w.CaptionBoard);
         Settle(3000);
         film.Step(w.CaptionMedium);

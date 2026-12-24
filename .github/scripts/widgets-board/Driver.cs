@@ -152,11 +152,12 @@ sealed class Film : IDisposable
     readonly string path;
     readonly List<object> steps = [];
 
-    public Film(string path)
+    /// <param name="crop">The part of the screen to film, as ffmpeg's crop: width:height:x:y.</param>
+    public Film(string path, string crop)
     {
         this.path = path;
         ffmpeg = Process.Start(new ProcessStartInfo("ffmpeg",
-            $"-hide_banner -loglevel error -y -f gdigrab -framerate 15 -draw_mouse 1 -i desktop -vf crop=1400:1080:0:0 -c:v libx264 -preset veryfast -pix_fmt yuv420p -crf 25 \"{path}\"")
+            $"-hide_banner -loglevel error -y -f gdigrab -framerate 15 -draw_mouse 1 -i desktop -vf crop={crop} -c:v libx264 -preset veryfast -pix_fmt yuv420p -crf 25 \"{path}\"")
         { RedirectStandardInput = true, UseShellExecute = false })!;
     }
 
