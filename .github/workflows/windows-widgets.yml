@@ -1,0 +1,97 @@
+# Gahshomar's widgets on Windows 11's own Widgets board (Windows Server, where windows.yml runs, has
+# none). Installs the package that the last green windows.yml run on master built, so a try is one
+# short job. The machine is windows-11-arm: its image switches Windows Update off, and the board needs
+# a part from the Microsoft Store, so the job first puts those settings back to Windows' own.
+name: Windows widgets
+
+on:
+  push:
+    branches: [master]
+    paths: ['.github/workflows/windows-widgets.yml', '.github/scripts/widgets-board/**']
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: windows-widgets
+  cancel-in-progress: false
+
+jobs:
+  board:
+    runs-on: windows-11-arm
+    timeout-minutes: 40
+    # The board is Windows', and changes: a failure here does not make master red.
+    continue-on-error: true
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - name: The app package and the board driver
+        run: |
+          $run = gh api "repos/$env:GH_REPO/actions/workflows/windows.yml/runs?branch=master&status=success&per_page=1" --jq '.workflow_runs[0].id'
+          "package from run $run"
+          $id = gh api "repos/$env:GH_REPO/actions/runs/$run/artifacts?per_page=100" --jq '.artifacts[]|select(.name=="windows-msix").id'
+          cmd /c "gh api repos/%GH_REPO%/actions/artifacts/$id/zip > msix.zip"
+          Expand-Archive msix.zip packages
+          Import-Certificate -FilePath packages/gahshomar-test-certificate.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          Add-AppxPackage -Path (Get-ChildItem packages -Filter '*_ARM64.msix')[0].FullName
+          $pkg = Get-AppxPackage -Name Gahshomar.GahshomarPersianCalendar
+          "$($pkg.Version) $($pkg.Architecture)"
+          "GAHSHOMAR_AUMID=$($pkg.PackageFamilyName)!App" | Out-File -Append $env:GITHUB_ENV
+          dotnet build .github/scripts/widgets-board -o driver -clp:ErrorsOnly
+      - name: Windows Update and the Store, as on a normal Windows
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $names = 'wuauserv','WaaSMedicSvc','UsoSvc','StorSvc','BITS','DoSvc','InstallService','ClipSVC','AppXSvc','LicenseManager','TokenBroker','wlidsvc','CDPSvc'
+          function Show { Get-Service $names -ErrorAction SilentlyContinue | Format-Table Name, Status, StartType -AutoSize | Out-String }
+          "before:"; Show
+          foreach ($k in 'Microsoft\Windows\WindowsUpdate','Microsoft\WindowsStore','Microsoft\Dsh','Microsoft\Windows\AppCompat','Microsoft\Windows\DataCollection') { reg query "HKLM\SOFTWARE\Policies\$k" /s 2>$null }
+          Remove-Item HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate -Recurse -Force -ErrorAction SilentlyContinue
+          foreach ($s in 'wuauserv','StorSvc','WaaSMedicSvc') { Set-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Services\$s" -Name Start -Value 3 }
+          foreach ($s in 'CDPUserSvc','OneSyncSvc') { Set-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Services\$s" -Name Start -Value 2 }
+          foreach ($s in 'wuauserv','StorSvc') { sc.exe config $s start= demand; sc.exe start $s | Select-String STATE }
+          Restart-Service InstallService, UsoSvc -Force -ErrorAction Continue
+          "after:"; Show
+          Get-ComputerInfo OsName, OsVersion, WindowsVersion, OsBuildNumber | Format-List
+      - name: The board's parts from the Microsoft Store
+        run: |
+          $ErrorActionPreference = 'Continue'
+          function Parts { Get-AppxPackage | Where-Object Name -match 'WebExperience|WidgetsPlatformRuntime|StartExperiences|WindowsStore|StorePurchase|DesktopAppInstaller' | Format-Table Name, Version, Status -AutoSize | Out-String }
+          Parts
+          # Widgets Platform Runtime, Windows Web Experience Pack, Start Experiences App
+          driver/WidgetsBoard.exe install 9N3RK8ZV2ZR8 9MSSGKG348SP 9PC1H9VN18CM
+          Parts
+          if (-not (Get-AppxPackage *WidgetsPlatformRuntime*)) {
+            "not there: winget instead"
+            Install-PackageProvider NuGet -Force | Out-Null
+            Install-Module Microsoft.WinGet.Client -Force -Repository PSGallery
+            Repair-WinGetPackageManager -AllUsers -Verbose
+            $env:PATH += ";$env:LOCALAPPDATA\Microsoft\WindowsApps"
+            winget --info
+            winget install --id 9N3RK8ZV2ZR8 --source msstore --accept-package-agreements --accept-source-agreements --disable-interactivity --verbose-logs
+            Parts
+          }
+          Get-WinEvent -LogName 'Microsoft-Windows-Store/Operational','Microsoft-Windows-AppXDeploymentServer/Operational','Microsoft-Windows-WindowsUpdateClient/Operational' -MaxEvents 60 -ErrorAction SilentlyContinue |
+            Where-Object LevelDisplayName -in 'Error','Warning' | Select-Object -First 25 TimeCreated, Id, Message | Format-List
+          exit 0
+      - name: Pin and use the widgets
+        run: driver/WidgetsBoard.exe run board
+      - name: The app's own error log
+        if: always()
+        run: Get-ChildItem "$env:LOCALAPPDATA\Packages\Gahshomar.GahshomarPersianCalendar_*\LocalState\crash.log" -ErrorAction SilentlyContinue | Get-Content
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-widgets
+          path: board
