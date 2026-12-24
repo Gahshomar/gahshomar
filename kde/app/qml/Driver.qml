@@ -114,7 +114,7 @@ Item {
             iso = root.v.pins.map(p => p.iso)
             const a = find("grip-" + iso[from]), b = find("grip-" + iso[to])
             const p = a.mapToItem(drv, a.width / 2, a.height / 2), q = b.mapToItem(drv, b.width / 2, b.height / 2)
-            at.x = p.x; at.y = p.y; at.dy = q.y - p.y; at.row = find("pin-" + iso[from])
+            at.x = p.x; at.y = p.y; at.dy = q.y - p.y
             pointer.x = p.x; pointer.y = p.y
         }, slow ? 450 : 50)
         const send = (y, kind) => {
@@ -127,16 +127,10 @@ Item {
             else if (kind === "move") tc.mouseMove(drv, at.x, y, -1, Qt.LeftButton)
             else tc.mouseRelease(drv, at.x, y)
         }
-        then(() => send(at.y, "press"), 100)
-        for (let k = 1; k <= n; k++) then(() => send(at.y + at.dy * k / n, "move"), quick ? 5 : slow ? 60 : 20)
-        // The row trails the pointer a little, so go on until it is where it should be, as a hand does.
-        for (let k = 0; k < 4; k++) then(() => {
-            const off = at.y + at.dy - at.row.mapToItem(drv, 0, at.row.height / 2).y
-            if (k === 0) at.end = at.y + at.dy
-            if (Math.abs(off) > 1) { at.end += off; send(at.end, "move") }
-        }, 20)
+        then(() => { pointer.held = true; send(at.y, "press") }, 100)
+        for (let k = 1; k <= n; k++) then(() => send(at.y + at.dy * k / n, "move"), quick ? 5 : slow ? 60 : k === n ? 350 : 20)
         if (what.indexOf("three with") > 0) grab("reorder-" + what.slice(0, what.indexOf(":")).replace(" ", "-") + "-held")
-        then(() => send(at.end, "release"), quick ? 60 : 350)
+        then(() => { send(at.y + at.dy, "release"); pointer.held = false }, 500) // until the rows have slid into place
         then(() => {
             const want = iso.slice()
             want.splice(to, 0, want.splice(from, 1)[0])
@@ -144,7 +138,8 @@ Item {
             // the rows on screen follow the saved order
             const ys = want.map(i => find("pin-" + i).mapToItem(drv, 0, 0).y)
             expect(ys.every((y, i) => i === 0 || y > ys[i - 1]), what + ": the table shows the same order")
-        }, 200)
+            expect(want.every(i => find("pin-" + i).y === 0), what + ": every row is in its place")
+        }, 50)
     }
     // Moves a row with the keyboard: Alt+arrow on the row, and Space then arrows on the handle.
     function keyRows(lang) {
@@ -212,8 +207,9 @@ Item {
         source: "cursor-arrow"
         fallback: "input-mouse"
         x: -40; y: -40
-        Behavior on x { NumberAnimation { duration: 380; easing.type: Easing.InOutQuad } }
-        Behavior on y { NumberAnimation { duration: 380; easing.type: Easing.InOutQuad } }
+        property bool held: false // while dragging it is exactly where the events are
+        Behavior on x { enabled: !pointer.held; NumberAnimation { duration: 380; easing.type: Easing.InOutQuad } }
+        Behavior on y { enabled: !pointer.held; NumberAnimation { duration: 380; easing.type: Easing.InOutQuad } }
         Rectangle { anchors.centerIn: parent; width: 26; height: 26; radius: 13; color: "transparent"; border.color: "#3daee9"; border.width: 2; z: -1 }
     }
 

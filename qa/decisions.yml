@@ -46,6 +46,17 @@ rules:
     applies: [ios, mac, watch, android, wear, windows, gnome, kde, garmin]
     review: Does any app screen use a custom accent colour, custom font (other than a Persian fallback where the OS has none) or custom-drawn controls where a stock one exists?
 
+  - id: native-components
+    since: 2026-12-24
+    rule: >-
+      Where the platform has a ready-made component for something (reordering a list by
+      dragging, for example), the app uses it instead of a hand-written one, if possible.
+    exceptions: >-
+      A small addition around the component is fine where it falls short, such as putting a
+      quickly dropped row where the pointer let go in the KDE app.
+    applies: [ios, mac, watch, android, wear, windows, gtk, gnome, kde]
+    review: Does the diff add a hand-written control or gesture where the platform has its own?
+
   - id: web-platform-look
     since: 2026-12-19
     rule: >-

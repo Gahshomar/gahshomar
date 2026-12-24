@@ -31,6 +31,19 @@ QQC2.Page {
     onPinsChanged: syncRows()
     // The row itself moves first, so it keeps its focus and a drag goes on; saving the new order
     // then only refreshes the day counts.
+    // The place where the row would sit closest to y (the middle of the row, in the list's content).
+    function nearestPlace(from, y) {
+        const own = list.itemAtIndex(from).height
+        let best = from, off = Infinity, top = 0
+        for (let i = 0, k = 0; i < list.count; i++, k++) {
+            if (k === from) k++ // the other rows, in order
+            const d = Math.abs(top + own / 2 - y)
+            if (d < off) { off = d; best = i }
+            const next = list.itemAtIndex(k)
+            top += next ? next.height : own
+        }
+        return best
+    }
     function movePin(from, to) {
         if (from === to) return
         pinRows.move(from, to, 1)
@@ -249,6 +262,7 @@ QQC2.Page {
                             // KDE's own drag handle: mouse and touch, scrolls at the edges, and Space
                             // starts moving with the arrow keys.
                             Kirigami.ListItemDragHandle {
+                                id: grip
                                 objectName: "grip-" + r.modelData.iso
                                 width: tbl.gripW; height: parent.height
                                 text: root.t("grip")
@@ -260,6 +274,27 @@ QQC2.Page {
                                 listItem: r
                                 listView: list
                                 onMoveRequested: (from, to) => tbl.movePin(from, to)
+                                property bool dragged: false
+                                onDragActiveChanged: if (dragActive) dragged = true
+                                // After a quick start the row trails the pointer, and the handle does not
+                                // look at the last bit of a flick: put the row where the pointer let go.
+                                property real grabbedAt // the pointer, measured from the middle of the row
+                                property real pointerY // and in the list
+                                Item { // above the handle's own mouse area, which would keep the press to itself
+                                    anchors.fill: parent
+                                    PointHandler {
+                                        onActiveChanged: if (active) grip.grabbedAt = grip.mapToItem(slot, point.position).y - slot.height / 2
+                                        onPointChanged: if (active) grip.pointerY = list.mapFromItem(null, point.scenePosition).y
+                                    }
+                                }
+                                onDropped: {
+                                    if (dragged) {
+                                        const half = r.height / 2
+                                        const y = Math.max(half, Math.min(list.height - half, pointerY - grabbedAt))
+                                        tbl.movePin(slot.index, tbl.nearestPlace(slot.index, y + list.contentY - list.originY))
+                                    }
+                                    dragged = false
+                                }
                             }
                             QQC2.Label {
                                 visible: tbl.parts[0] > 0
