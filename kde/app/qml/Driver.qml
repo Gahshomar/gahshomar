@@ -44,6 +44,7 @@ Item {
         root.requestActivate() // inactive windows draw selections pale
         if (script === "shots") shots()
         else if (script === "sweep") sweep()
+        else if (script === "reorder") reorder()
         else if (script === "flows-fa" || script === "flows-en") flows(script.slice(6))
         else if (script === "plasmoid") plasmoid(false)
         else if (script === "plasmoidflows" || script === "plasmoidflows-en") plasmoid(true, script.endsWith("-en") ? "en" : "fa")
@@ -99,6 +100,105 @@ Item {
             else if (typeof it.clicked === "function") it.clicked()
             else fail("cannot press " + name)
         })
+    }
+    // Drags a pinned row by its handle into another row's place, with simulated mouse or touch
+    // events on the real window (Qt's own test tools, loaded only here).
+    property var tc: null
+    property var touch: null
+    property var held: ({})
+    function dragRow(how, from, to, what, quick) {
+        const at = {}, n = slow ? 24 : quick ? 2 : 12
+        let iso
+        then(() => {
+            if (!tc) tc = Qt.createQmlObject('import QtTest; TestCase { name: "drive"; when: false; optional: true }', drv)
+            iso = root.v.pins.map(p => p.iso)
+            const a = find("grip-" + iso[from]), b = find("grip-" + iso[to])
+            const p = a.mapToItem(drv, a.width / 2, a.height / 2), q = b.mapToItem(drv, b.width / 2, b.height / 2)
+            at.x = p.x; at.y = p.y; at.dy = q.y - p.y; at.row = find("pin-" + iso[from])
+            pointer.x = p.x; pointer.y = p.y
+        }, slow ? 450 : 50)
+        const send = (y, kind) => {
+            pointer.x = at.x; pointer.y = y
+            if (how === "touch") {
+                touch = touch || tc.touchEvent(drv)
+                touch[kind](0, drv, at.x, y).commit()
+                if (kind === "release") touch = null
+            } else if (kind === "press") tc.mousePress(drv, at.x, y)
+            else if (kind === "move") tc.mouseMove(drv, at.x, y, -1, Qt.LeftButton)
+            else tc.mouseRelease(drv, at.x, y)
+        }
+        then(() => send(at.y, "press"), 100)
+        for (let k = 1; k <= n; k++) then(() => send(at.y + at.dy * k / n, "move"), quick ? 5 : slow ? 60 : 20)
+        // The row trails the pointer a little, so go on until it is where it should be, as a hand does.
+        for (let k = 0; k < 4; k++) then(() => {
+            const off = at.y + at.dy - at.row.mapToItem(drv, 0, at.row.height / 2).y
+            if (k === 0) at.end = at.y + at.dy
+            if (Math.abs(off) > 1) { at.end += off; send(at.end, "move") }
+        }, 20)
+        if (what.indexOf("three with") > 0) grab("reorder-" + what.slice(0, what.indexOf(":")).replace(" ", "-") + "-held")
+        then(() => send(at.end, "release"), quick ? 60 : 350)
+        then(() => {
+            const want = iso.slice()
+            want.splice(to, 0, want.splice(from, 1)[0])
+            expect(root.v.pins.map(p => p.iso).join() === want.join(), what)
+            // the rows on screen follow the saved order
+            const ys = want.map(i => find("pin-" + i).mapToItem(drv, 0, 0).y)
+            expect(ys.every((y, i) => i === 0 || y > ys[i - 1]), what + ": the table shows the same order")
+        }, 200)
+    }
+    // Moves a row with the keyboard: Alt+arrow on the row, and Space then arrows on the handle.
+    function keyRows(lang) {
+        const order = () => root.v.pins.map(p => p.iso)
+        let was
+        then(() => { was = order(); find("pin-" + was[1]).forceActiveFocus(); tc.keyClick(Qt.Key_Up, Qt.AltModifier) })
+        then(() => {
+            expect(order()[0] === was[1] && find("pin-" + was[1]).activeFocus, lang + ": Alt+Up moves the row and it keeps the focus")
+            tc.keyClick(Qt.Key_Down, Qt.AltModifier); tc.keyClick(Qt.Key_Down, Qt.AltModifier)
+        }, 500)
+        then(() => {
+            expect(order()[2] === was[1], lang + ": Alt+Down twice moves it on")
+            find("grip-" + was[1]).forceActiveFocus(); tc.keyClick(Qt.Key_Space); tc.keyClick(Qt.Key_Up)
+        }, 500)
+        then(() => {
+            expect(order().join() === was.join(), lang + ": Space, then Up on the handle moves it back")
+            tc.keyClick(Qt.Key_Escape); expect(!find("grip-" + was[1]).reorderModeActive, lang + ": Escape ends moving")
+        }, 500)
+    }
+    // Every way of moving a pinned row, in both languages, in a wide and a narrow window.
+    function reorder() {
+        for (const lang of ["fa", "en"]) {
+            seed(lang)
+            // a table too short for its rows scrolls while a row is held at its edge
+            resize(1240, 420)
+            then(() => {
+                const list = find("pinList"), g = find("grip-" + root.v.pins[0].iso)
+                expect(list.contentHeight > list.height + 20, lang + ": the short table has more rows than it shows")
+                if (!tc) tc = Qt.createQmlObject('import QtTest; TestCase { name: "drive"; when: false; optional: true }', drv)
+                const p = g.mapToItem(drv, g.width / 2, g.height / 2), end = list.mapToItem(drv, 0, list.height).y
+                held.x = p.x; held.y = p.y; held.end = end; held.iso = root.v.pins[0].iso
+                tc.mousePress(drv, p.x, p.y)
+            })
+            for (let k = 1; k <= 10; k++) then(() => tc.mouseMove(drv, held.x, held.y + (held.end + 20 - held.y) * k / 10, -1, Qt.LeftButton), 30)
+            waitFor(() => find("pinList").atYEnd && root.v.pins[root.v.pins.length - 1].iso === held.iso, lang + ": held at the edge, the table scrolls and the row reaches the end")
+            then(() => tc.mouseRelease(drv, held.x, held.end + 20), 400)
+            seed(lang)
+            for (const [w, h] of [[1240, 720], [440, 1180]]) {
+                resize(w, h)
+                then(() => { if (w < 900 && scrollToPins()) pinsFlick.contentY = pinsFlick.contentHeight - pinsFlick.height }, 200)
+                const tag = lang + " " + w + ": "
+                // every row to every place, slowly and with a quick flick
+                for (const how of w < 900 ? [] : ["mouse", "touch"])
+                    for (const quick of [false, true])
+                        for (let a = 0; a < 5; a++) for (let b = 0; b < 5; b++)
+                            if (a !== b) dragRow(how, a, b, tag + how + (quick ? " quickly " : " ") + (a + 1) + " to " + (b + 1), quick)
+                dragRow("mouse", 0, 3, tag + "drag the first row down three with the mouse")
+                dragRow("mouse", 4, 0, tag + "drag the last row to the top with the mouse")
+                dragRow("touch", 0, 2, tag + "drag the first row down two by touch")
+                dragRow("touch", 3, 1, tag + "drag a row up two by touch")
+                keyRows(tag.slice(0, -2))
+                then(() => scrollBack(), 50)
+            }
+        }
     }
     function moveTo(it) {
         const p = it.mapToItem(drv, it.width / 2, it.height / 2)
@@ -497,9 +597,8 @@ Item {
         press("pinBtn")
         then(() => expect(root.v.pins.some(p => p.iso === "2026-12-25"), "pin the day"))
         hold()
-        step("بردن ردیف سنجاق‌شده به بالای جدول", "Move the pinned row to the top")
-        then(() => root.act("movePin", { from: root.v.pins.length - 1, to: 0 }))
-        then(() => expect(root.v.pins[0].iso === "2026-12-25", "move the pinned row to the top"))
+        step("کشیدن ردیف سنجاق‌شده به بالای جدول", "Drag the pinned row to the top")
+        dragRow("mouse", 5, 0, "drag the pinned row to the top")
         hold()
         step("برداشتن سنجاق از جدول", "Unpin it from the table")
         press("unpin-2026-12-25")
@@ -628,7 +727,7 @@ Item {
             press("unpin-2027-01-23")
             // the last row, dragged by its grip to the top with the real pointer by the shell
             then(() => {
-                const row = n => find("pin-" + root.v.pins[n].iso), x = root.targets.pins.gripW / 2
+                const row = n => find("pin-" + root.v.pins[n].iso), x = root.targets.pins.gripW / 2 // the handle, on the left in English
                 const a = row(2).mapToGlobal(x, row(2).height / 2), b = row(0).mapToGlobal(x, 3)
                 log("drag " + [a.x, a.y, b.x, b.y].map(Math.round).join(" "))
             }, 300)

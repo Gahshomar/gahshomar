@@ -19,7 +19,11 @@ run() { # number, how it ends: close | kill | end
         if [ "$(grep -c '\[drive\] drag [0-9]' "$log")" -gt "$dragged" ]; then
             dragged=$((dragged + 1))
             read -r x y x2 y2 < <(sed -n 's/.*\[drive\] drag \([0-9]\)/\1/p' "$log" | sed -n "${dragged}p")
-            xdotool mousemove "$x" "$y" sleep 0.3 mousedown 1 sleep 0.2 mousemove "$(((x + 2 * x2) / 3))" "$(((y + 2 * y2) / 3))" sleep 0.2 mousemove "$x2" "$y2" sleep 0.2 mouseup 1
+            xdotool mousemove "$x" "$y" sleep 0.3 mousedown 1
+            for k in 1 2 3 4 5 6 7 8 9 10 11 12; do
+                xdotool mousemove "$((x + (x2 - x) * k / 12))" "$((y + (y2 - y) * k / 12))" sleep 0.03
+            done
+            xdotool sleep 0.3 mouseup 1
         fi
         if [ "$2" = kill ] && grep -q '\[drive\] kill' "$log"; then kill -9 "$pid"; break; fi
         sleep 0.05

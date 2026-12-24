@@ -6,6 +6,7 @@
 # - the key flows filmed with captions (app and applet), for review;
 # - the KRunner runner called over D-Bus as KRunner calls it;
 # - the app closed and killed, and opened again with everything kept;
+# - pinned rows moved to every place by mouse, touch and keyboard;
 # - the installed applet loaded by Plasma's own plasmoidviewer.
 # The applet reads the D-Bus service from linux/ (`gahshomar service`), built here too.
 # On master the app's website pictures are uploaded as `website-shots` (see site/tools/app_shots.py).
@@ -87,6 +88,9 @@ jobs:
       - name: Restart test (pinned dates, events, settings and pane widths are kept)
         working-directory: kde
         run: scripts/ui-env.sh light normal tests/restart.sh "$PWD/target/debug/gahshomar-kde" "$OUT/restart"
+      - name: Reorder test (pinned rows moved by mouse, touch and keyboard)
+        working-directory: kde
+        run: scripts/ui-env.sh light normal scripts/drive.sh reorder "$OUT/reorder"
       - name: Install, and load the installed applet in plasmoidviewer
         working-directory: kde
         env:
