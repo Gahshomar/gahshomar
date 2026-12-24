@@ -67,8 +67,9 @@ final class Tour {
 private final class TourPopover: NSObject, NSPopoverDelegate {
     private let popover = NSPopover()
     private var closed: (() -> Void)?
+    private var keys: Any?
 
-    /// `closed` runs when the popover goes away by itself, with its window.
+    /// `closed` runs when Escape is pressed, and when the popover goes away with its window.
     init(_ card: TourCard, closed: @escaping () -> Void) {
         self.closed = closed
         super.init()
@@ -83,12 +84,22 @@ private final class TourPopover: NSObject, NSPopoverDelegate {
     func show(at rect: NSRect, of view: NSView) {
         popover.appearance = view.effectiveAppearance
         popover.show(relativeTo: rect, of: view, preferredEdge: view.isFlipped ? .maxY : .minY)
-        // Return and Escape press its buttons.
-        popover.contentViewController?.view.window?.makeKey()
+        // Return presses its button, which needs its window to be the key one.
+        let own = popover.contentViewController?.view.window, main = view.window
+        own?.makeKey()
+        // Escape ends the tour on every step, also after a click in the main window. (As a button's
+        // shortcut it did nothing on the last step, which has no Skip.)
+        keys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self, weak own, weak main] event in
+            guard event.keyCode == 53, let w = event.window, w === own || w === main else { return event }
+            self?.closed?()
+            return nil
+        }
     }
 
     func dismiss() {
         closed = nil
+        if let keys { NSEvent.removeMonitor(keys) }
+        keys = nil
         popover.animates = false // gone before the next one opens
         popover.close()
     }
@@ -117,16 +128,8 @@ private struct TourCard: View {
                     Button(t.tourDone) { tour.next() }
                         .keyboardShortcut(.defaultAction)
                         .accessibilityIdentifier("tourDone")
-                        .background {
-                            // Escape closes the last step too, which has no Skip.
-                            Button("") { tour.end() }
-                                .keyboardShortcut(.cancelAction)
-                                .opacity(0)
-                                .accessibilityHidden(true)
-                        }
                 } else {
                     Button(t.tourSkip) { tour.end() }
-                        .keyboardShortcut(.cancelAction)
                         .accessibilityIdentifier("tourSkip")
                     Button(t.tourNext) { tour.next() }
                         .keyboardShortcut(.defaultAction)
