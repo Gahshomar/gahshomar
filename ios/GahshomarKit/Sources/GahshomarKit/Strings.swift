@@ -73,6 +73,12 @@ public struct Strings: Sendable {
     public let includeReminders: String
     public let exportSummary: @Sendable (_ events: String, _ dates: String, _ until: String) -> String
     public let pickOne: String, shareIcs: String, steps: String
+    /// Adding the dates to a calendar on this device.
+    public let toCalendar: String, chooseCalendar: String, newCalendar: String, googleNote: String
+    public let added: String, addedNote: @Sendable (_ dates: String, _ calendar: String) -> String
+    public let noAccess: String, noAccessNote: String, openSettings: String, notAdded: String
+    /// The .ics file, for a computer.
+    public let fileNote: String
     public let exportSteps: [(String, String)]
     public let language: String, weekStartsOn: String, weekdays: [Int: String]
     public let monthNames: String, namesIranian: String, namesAfghan: String
@@ -131,8 +137,16 @@ extension Strings {
         includeReminders: "Include reminders",
         exportSummary: { "\($0) events, \($1) dates, until \($2)." },
         pickOne: "Pick at least one event.", shareIcs: "Share .ics File…", steps: "Steps",
+        toCalendar: "Add to Calendar…", chooseCalendar: "Choose a Calendar", newCalendar: "New calendar",
+        googleNote: "For Google Calendar, choose a calendar of your Google account. If it is not in the list, add the account in Settings, under the Calendar app’s accounts.",
+        added: "Added to your calendar",
+        addedNote: { "\($0) dates are in “\($1)”. If you change your events, add them again: the dates are updated, not doubled." },
+        noAccess: "Gahshomar cannot use your calendars",
+        noAccessNote: "Allow full access to Calendars in Settings. Gahshomar uses it to list your calendars and to update the dates it added.",
+        openSettings: "Open Settings", notAdded: "The dates were not added",
+        fileNote: "The .ics file is for a computer",
         exportSteps: [
-            ("Apple Calendar:", "Share to Calendar, or open the file and tap Add All."),
+            ("Apple Calendar:", "Open the file on a Mac and choose a calendar."),
             ("Google Calendar:", "Settings, Import & export, Import (on a computer)."),
             ("Outlook:", "Add calendar, Upload from file."),
             ("Tip:", "Import into a new calendar called Gahshomar, so a later export can replace it cleanly."),
@@ -197,8 +211,16 @@ extension Strings {
         includeReminders: "با یادآوری‌ها",
         exportSummary: { "\($0) رویداد، \($1) تاریخ، تا \($2)." },
         pickOne: "دست‌کم یک رویداد برگزینید.", shareIcs: "اشتراک‌گذاری فایل ‎.ics", steps: "گام‌ها",
+        toCalendar: "افزودن به تقویم…", chooseCalendar: "انتخاب تقویم", newCalendar: "تقویم تازه",
+        googleNote: "برای تقویم گوگل، یکی از تقویم‌های حساب گوگل خود را برگزینید. اگر در فهرست نیست، حساب را در تنظیمات دستگاه، در بخش حساب‌های برنامهٔ تقویم بیفزایید.",
+        added: "به تقویمتان افزوده شد",
+        addedNote: { "\($0) تاریخ در «\($1)» است. اگر رویدادهایتان را تغییر دادید، دوباره بیفزایید: تاریخ‌ها به‌روز می‌شوند و تکراری نمی‌شوند." },
+        noAccess: "گاه‌شمار به تقویم‌های شما دسترسی ندارد",
+        noAccessNote: "در تنظیمات، دسترسی کامل به تقویم‌ها را روشن کنید. گاه‌شمار با آن تقویم‌هایتان را فهرست می‌کند و تاریخ‌هایی را که افزوده به‌روز می‌کند.",
+        openSettings: "باز کردن تنظیمات", notAdded: "تاریخ‌ها افزوده نشد",
+        fileNote: "فایل ‎.ics برای رایانه است",
         exportSteps: [
-            ("تقویم اپل:", "با اشتراک‌گذاری به Calendar، یا باز کردن فایل و زدن Add All."),
+            ("تقویم اپل:", "فایل را در مک باز کنید و تقویمی برگزینید."),
             ("تقویم گوگل:", "تنظیمات، درون‌بُرد و برون‌بُرد، درون‌بُرد (در رایانه)."),
             ("اوتلوک:", "Add calendar، Upload from file."),
             ("نکته:", "در تقویم تازه‌ای به نام گاه‌شمار درون‌بُرد کنید تا خروجی بعدی را بی‌دردسر جایگزینش کنید."),

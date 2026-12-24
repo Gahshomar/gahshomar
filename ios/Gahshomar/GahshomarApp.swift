@@ -34,6 +34,7 @@ struct GahshomarApp: App {
         width = args.width
         Self.turnBars(m.prefs.lang)
         PhoneWatchSync.shared.start()
+        GahshomarShortcuts.updateAppShortcutParameters()
     }
 
     /// Navigation bars made from now on run in this language's direction. On their own they follow the
@@ -59,7 +60,14 @@ struct GahshomarApp: App {
             // The widgets show the events and settings too.
             if p == .background {
                 QuickAction.update(model)
-                Spotlight.index(model) { SearchPicture.png($0, model.fmt) }
+                // iOS lists "Days Until Event" only once it knows the names of the events.
+                GahshomarShortcuts.updateAppShortcutParameters()
+                // Time to finish: suspended half way, the search would find nothing.
+                let time = BackgroundTime()
+                time.begin()
+                Spotlight.index(model, picture: { SearchPicture.png($0, model.fmt) }, done: {
+                    Task { @MainActor in time.end() }
+                })
                 PhoneWatchSync.shared.send(DefaultsStore(Shared.defaults))
                 MidnightRefresh.reload()
                 MidnightRefresh.schedule()
@@ -118,5 +126,21 @@ struct TestWidth: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+/// Time that iOS gives the app to finish something after it is left, until `end` or until iOS wants it back.
+@MainActor
+private final class BackgroundTime {
+    private var task = UIBackgroundTaskIdentifier.invalid
+
+    func begin() {
+        task = UIApplication.shared.beginBackgroundTask { self.end() }
+    }
+
+    func end() {
+        guard task != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(task)
+        task = .invalid
     }
 }

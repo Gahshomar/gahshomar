@@ -373,6 +373,96 @@ struct AppModelTests {
         for p in phrases { #expect(phraseKeys.contains(key(p)), "no Persian for \(key(p))") }
     }
 
+    /// Calendars of a device, for the tests below.
+    final class FakeCalendars: CalendarExport.Calendars {
+        var events: [String: CalendarExport.Found] = [:]
+        var next = 0, added = 0
+        func find(_ id: String) -> CalendarExport.Found? { events[id] }
+        func find(in calendar: String, from: String, to: String) -> [CalendarExport.Found] {
+            events.values.filter { $0.calendar == calendar && $0.date >= from && $0.date <= to }
+        }
+        func add(_ e: CalendarDate, to calendar: String) throws -> String {
+            next += 1; added += 1
+            let id = "id\(next)"
+            events[id] = .init(id: id, date: e.date, title: e.title, notes: e.description, alarm: e.reminder, calendar: calendar)
+            return id
+        }
+        func remove(_ id: String) throws { events[id] = nil }
+        func commit() throws {}
+        func titles(_ calendar: String) -> [String] { events.values.filter { $0.calendar == calendar }.map { $0.date + " " + $0.title }.sorted() }
+    }
+
+    /// Adding to a calendar again updates what was added before and touches nothing else.
+    @Test func calendarExport() throws {
+        for lang in ["en", "fa"] {
+            let store = MemoryStore(), m = model(store, langs: [lang]), cal = FakeCalendars()
+            cal.events["own"] = .init(id: "own", date: "2026-12-21", title: "Dentist", notes: "", alarm: nil, calendar: "home")
+            func save(_ title: String, _ day: String, alarm: Int = 1) -> String {
+                m.select(day)
+                var e = m.draftEvent()
+                e.id = title // the clock gives two events made at once the same one
+                e.title = title
+                e.alarm = Int8(alarm)
+                #expect(m.saveEvent(e, original: nil) == nil)
+                return m.events.first { $0.title == title }!.id
+            }
+            func write(_ ids: [String], to calendar: String = "home", today: String? = nil) throws {
+                try CalendarExport.write(m.calendarDates(ids: ids, years: 5, reminders: true), to: calendar,
+                                         known: Set(m.events.map(\.id)), today: today ?? m.today, in: cal, store: store)
+            }
+            let exam = save("Exam", "2026-12-21"), party = save("Party", "2027-01-05", alarm: 0)
+            try write([exam, party])
+            #expect(cal.events.count == 11)
+            #expect(cal.titles("home").first { $0.hasPrefix("2026-12-21 Exam") } != nil)
+            #expect(cal.events.values.first { $0.title.hasPrefix("Exam") }?.alarm == -54000.0) // 9:00 the day before
+            #expect(cal.events.values.first { $0.title.hasPrefix("Party") }?.alarm == 32400.0)
+
+            // Again: nothing is written.
+            cal.added = 0
+            try write([exam, party])
+            #expect(cal.added == 0 && cal.events.count == 11)
+
+            // Renamed, with the other one left out: only the renamed one changes.
+            var e = try #require(m.event(exam))
+            let old = e
+            e.title = "Violin exam"
+            #expect(m.saveEvent(e, original: old) == nil)
+            try write([exam])
+            #expect(cal.added == 5 && cal.events.count == 11)
+            #expect(cal.titles("home").filter { $0.contains(" Exam") }.isEmpty)
+            #expect(cal.titles("home").filter { $0.contains("Party") }.count == 5)
+
+            // The device gave its events new ids, and one was removed by hand: it comes back.
+            let gone = try #require(cal.events.values.first { $0.title.hasPrefix("Party") })
+            cal.events[gone.id] = nil
+            cal.events = Dictionary(uniqueKeysWithValues: cal.events.values.map {
+                let id = $0.id == "own" ? "own" : "new-" + $0.id
+                return (id, .init(id: id, date: $0.date, title: $0.title, notes: $0.notes, alarm: $0.alarm, calendar: $0.calendar))
+            })
+            cal.added = 0
+            try write([exam, party])
+            #expect(cal.added == 1 && cal.events.count == 11)
+
+            // Installed anew, or added from the file before: found by its text, not doubled.
+            store.set(nil, forKey: CalendarExport.key)
+            cal.added = 0
+            try write([exam, party])
+            #expect(cal.added == 0 && cal.events.count == 11)
+
+            // Another calendar: they move. Deleted in Gahshomar: gone at the next time.
+            try write([exam, party], to: "work")
+            #expect(cal.titles("home") == ["2026-12-21 Dentist"] && cal.titles("work").count == 10)
+            m.deleteEvent(party)
+            try write([exam], to: "work")
+            #expect(cal.titles("work").count == 5)
+
+            // A year later the past date stays.
+            let before = cal.titles("work")
+            try write([exam], to: "work", today: "2027-06-01")
+            #expect(cal.titles("work") == before)
+        }
+    }
+
     @Test func midnight() {
         var now = "2026-12-18"
         let m = AppModel(store: MemoryStore(), languages: ["en"], clock: { now })

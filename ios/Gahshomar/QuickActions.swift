@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 
 /// Home Screen quick actions (touch and hold the app icon): New Yearly Event and Today, no pinned
-/// dates (qa/decisions.yml icon-menu). Set again, in the app's language, each time the app goes to
+/// dates (qa/decisions.yml app-icon-menu). Set again, in the app's language, each time the app goes to
 /// the background.
 enum QuickAction: String {
     case newEvent = "org.gahshomar.new", today = "org.gahshomar.today"

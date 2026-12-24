@@ -153,6 +153,7 @@ final class GahshomarUITests: XCTestCase {
             "cancel": ("Cancel", "انصراف"),
             "deleteEvent": ("Delete the event", "پاک کردن رویداد"),
             "export": ("Add to my calendar", "افزودن به تقویم من"),
+            "toCalendar": ("Add to a calendar on this device", "افزودن به تقویمی در همین دستگاه"),
             "close": ("Close", "بستن"),
             "settings": ("Open Settings", "باز کردن تنظیمات"),
             "done": ("Done", "بستن"),
@@ -435,9 +436,12 @@ final class GahshomarUITests: XCTestCase {
         // The second control, made for 2 x 2.
         try find("Add a Control", add).tap()
         sleep(3)
+        // It can still have the words of the last search.
+        let clear = item("elementType == 9 AND label ==[c] 'Clear text'")
+        if clear.waitForExistence(timeout: 2) { clear.tap() }
         let again = try find("search field", system.searchFields.firstMatch)
         again.tap()
-        again.typeText("Gahshomar")
+        if (again.value as? String)?.contains("Gahshomar") != true { again.typeText("Gahshomar") }
         sleep(4)
         try find("large Gahshomar control", item(large)).tap()
         sleep(8)
@@ -501,6 +505,12 @@ final class GahshomarUITests: XCTestCase {
                 XCTAssertTrue(pinnedTab.waitForExistence(timeout: 3))
             }
             snap("ipad-portrait-\(lang.rawValue)-\(dark ? "dark" : "light")")
+            tap("export")
+            XCTAssertTrue(el("toCalendar").waitForExistence(timeout: 5))
+            settle()
+            snap("ipad-export-\(lang.rawValue)-\(dark ? "dark" : "light")")
+            openCalendars()
+            snap("ipad-calendars-\(lang.rawValue)-\(dark ? "dark" : "light")")
             endClip() // Finish portrait before the next language rotates the iPad.
         }
     }
@@ -550,7 +560,7 @@ final class GahshomarUITests: XCTestCase {
     }
 
     /// Home Screen quick actions: New Yearly Event opens the editor. The menu of the icon has no
-    /// pinned dates (qa/decisions.yml icon-menu).
+    /// pinned dates (qa/decisions.yml app-icon-menu).
     func testQuickActions() {
         launch(.en, extra: ["-GahshomarQuickAction", "new"])
         XCTAssertTrue(el("eventTitle").waitForExistence(timeout: 5))
@@ -630,8 +640,22 @@ final class GahshomarUITests: XCTestCase {
         step("Open it", "باز کردن آن")
         event.tap()
         XCTAssertTrue(el("selectedDay").waitForExistence(timeout: 10))
-        XCTAssertTrue(el("selectedDay").label.contains("30 Azar 1405"), el("selectedDay").label)
+        // The app is on the Gregorian calendar: the Persian date is the other one.
+        XCTAssertTrue(el("otherDate").label.contains("30 Azar 1405"), el("otherDate").label)
         snap("search-opened")
+
+        // An event being written stays open when a result is chosen.
+        tap("newEvent")
+        XCTAssertTrue(el("eventTitle").waitForExistence(timeout: 3))
+        el("eventTitle").typeText("Half written")
+        let again = search("Violin exam")
+        XCTAssertTrue(again.waitForExistence(timeout: 20), spotlight.debugDescription)
+        again.tap()
+        sleep(3)
+        snap("search-editor-stays")
+        XCTAssertEqual(el("eventTitle").value as? String, "Half written")
+        tap("cancel")
+        sleep(1)
 
         let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'row-' AND label CONTAINS 'Violin exam'")).firstMatch
         row.tap()
@@ -749,7 +773,7 @@ final class GahshomarUITests: XCTestCase {
         try XCTSkipIf(change.isEmpty, "runs with an Apple Watch simulator")
         if change == "add" {
             launch(.en, demo: false)
-            tap("day-2026-12-21")
+            tap("day-2026-12-19") // the watch shows the next two; Yalda night is on the 21st
             tap("newEvent")
         } else {
             // With what the last run saved.
@@ -791,6 +815,87 @@ final class GahshomarUITests: XCTestCase {
         wait(for: [updated], timeout: 10) // slow runners take ~2 s per query
         XCTAssertFalse(sara.isSelected)
         XCTAssertTrue(el("shareIcs").isEnabled)
+    }
+
+    static let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+
+    /// Answers iOS's question about the calendars. The simulator's own language is English.
+    func answerCalendars(_ yes: Bool) {
+        let button = Self.springboard.alerts.buttons.matching(NSPredicate(format: yes ? "label == 'Allow Full Access'" : "label BEGINSWITH 'Don'")).firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 10), Self.springboard.debugDescription)
+        sleep(1)
+        snap("calendar-permission-\(yes ? "yes" : "no")")
+        step(yes ? "Allow the calendars" : "Say no to the calendars", yes ? "اجازه به تقویم‌ها" : "اجازه ندادن به تقویم‌ها")
+        button.tap()
+    }
+
+    /// From the export to the list of calendars, allowing them if iOS asks.
+    func openCalendars() {
+        tap("toCalendar")
+        if !el("cancelCalendar").waitForExistence(timeout: 4) { answerCalendars(true) }
+        XCTAssertTrue(el("cancelCalendar").waitForExistence(timeout: 10), app.debugDescription)
+        sleep(1)
+    }
+
+    /// Puts the events into a calendar of the phone, the second time without doubles: the app counts
+    /// its dates in the calendar itself. First the person says no to the calendars.
+    func testAddToCalendar() throws {
+        XCUIApplication().resetAuthorizationStatus(for: .calendar)
+        let no = launch(.fa)
+        tap("export")
+        XCTAssertTrue(el("toCalendar").waitForExistence(timeout: 5))
+        sleep(1)
+        snap("export-to-calendar-fa")
+        tap("toCalendar")
+        answerCalendars(false)
+        XCTAssertTrue(app.alerts[no.noAccess].waitForExistence(timeout: 10))
+        snap("calendar-no-access")
+        app.alerts.buttons[no.close].firstMatch.tap()
+        app.resetAuthorizationStatus(for: .calendar)
+
+        for (lang, dark, times) in [(AppLang.fa, true, ["first"]), (.en, false, ["first", "again"])] {
+            let t = launch(lang, dark: dark)
+            for time in times {
+                let tag = "\(time)-\(lang.rawValue)-\(dark ? "dark" : "light")"
+                tap("export")
+                openCalendars()
+                // A new calendar the first time; a simulator used before has it already.
+                let own = app.buttons.matching(NSPredicate(format: "identifier == 'calendar-new' OR identifier == %@", "calendar-" + t.app)).firstMatch
+                XCTAssertTrue(own.waitForExistence(timeout: 10), app.debugDescription)
+                snap("calendar-choice-\(tag)")
+                if time == "again" { XCTAssertEqual(own.identifier, "calendar-" + t.app) }
+                step("Choose the calendar", "برگزیدن تقویم")
+                own.tap()
+                let done = app.alerts[t.added]
+                XCTAssertTrue(done.waitForExistence(timeout: 30), app.debugDescription)
+                sleep(1)
+                snap("calendar-added-\(tag)")
+                let note = t.addedNote(lang == .fa ? "۶۰" : "60", t.app)
+                XCTAssertTrue(done.staticTexts.matching(NSPredicate(format: "label == %@", note)).firstMatch.exists, app.debugDescription)
+                done.buttons[t.close].firstMatch.tap()
+                tap("close")
+                sleep(1)
+            }
+        }
+
+        // In Apple's Calendar, on Sara's birthday: once.
+        let calendar = XCUIApplication(bundleIdentifier: "com.apple.mobilecal")
+        var day = DateComponents()
+        (day.year, day.month, day.day, day.hour) = (2026, 12, 19, 12)
+        let seconds = Calendar(identifier: .gregorian).date(from: day)!.timeIntervalSinceReferenceDate
+        XCUIDevice.shared.system.open(URL(string: "calshow:\(Int(seconds))")!)
+        step("Apple's Calendar has the event", "رویداد در تقویم اپل")
+        // Calendar opened for the first time greets, then asks for the location.
+        let next = calendar.buttons["Continue"].firstMatch
+        if next.waitForExistence(timeout: 5) { next.tap() }
+        let location = Self.springboard.alerts.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Don'")).firstMatch
+        if location.waitForExistence(timeout: 5) { location.tap() }
+        sleep(3)
+        snap("calendar-apple")
+        let sara = calendar.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Sara’s birthday'"))
+        XCTAssertTrue(sara.firstMatch.waitForExistence(timeout: 5), calendar.debugDescription)
+        let places = Set(sara.allElementsBoundByIndex.map { Int($0.frame.midY / 12) })
+        print("Sara's birthday in Calendar at \(places)")
     }
 
     /// Picks an option in Settings and closes Settings again.
