@@ -90,11 +90,11 @@ class WidgetScreenshots {
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = PHONE)
 class WidgetLongNames {
-    private fun shot(name: String, lang: Lang, w: GlanceAppWidget, size: DpSize, scale: Float = 1f, months: Boolean = false, day: String = TODAY) {
+    private fun shot(name: String, lang: Lang, w: GlanceAppWidget, size: DpSize, scale: Float = 1f, months: Boolean = false, day: String = TODAY, shown: DpSize = size) {
         org.robolectric.RuntimeEnvironment.setFontScale(scale)
         val title = if (lang == Lang.FA) "سالگرد ازدواج عمو بهرام و خاله مهتاب در شیراز" else "Wedding anniversary of Bahram and Mahtab in Shiraz"
         val events = """[{"id":"x1","title":"$title","cal":"persian","m":${if (day == TODAY) 9 else 2},"d":${if (day == TODAY) 28 else 31},"y":1371,"alarm":1,"note":""}]"""
-        val t = renderWidget("build/screenshots/$name.png", lang, w, size, events, if (months) monthsOpen(day) else null, day)
+        val t = renderWidget("build/screenshots/$name.png", lang, w, size, events, if (months) monthsOpen(day) else null, day, shown)
         val texts = views.filterIsInstance<android.widget.TextView>()
         val cut = texts.filter { t ->
             val l = t.layout ?: return@filter true
@@ -112,6 +112,11 @@ class WidgetLongNames {
             org.junit.Assert.assertTrue("$name lacks $c", c in t)
     }
 
+    /** Where [b] has something drawn. */
+    private fun ink(b: android.graphics.Bitmap) = android.graphics.Rect().apply {
+        for (y in 0 until b.height) for (x in 0 until b.width) if (android.graphics.Color.alpha(b.getPixel(x, y)) > 0) union(android.graphics.Rect(x, y, x + 1, y + 1))
+    }
+
     /** Every widget size a launcher may give, at normal, large and largest text. */
     private fun sweep(lang: Lang, day: String) {
         val l = lang.name.lowercase() + if (day == TODAY) "" else "-longdate"
@@ -126,8 +131,8 @@ class WidgetLongNames {
                 check("today", TodayWidget(), size, scale)
                 // Two drawn texts, whole and apart, and the full date for screen readers.
                 val drawn = views.filterIsInstance<android.widget.ImageView>().filter { it.drawable is android.graphics.drawable.BitmapDrawable }
-                val boxes = drawn.map { v -> android.graphics.Rect().also { v.getGlobalVisibleRect(it) } }
-                if (drawn.size != 2 || android.graphics.Rect.intersects(boxes[0], boxes[1])) bad += "icon size $size at $scale: $boxes"
+                val boxes = drawn.map { ink((it.drawable as android.graphics.drawable.BitmapDrawable).bitmap) }
+                if (drawn.size != 2 || boxes.any { it.isEmpty } || android.graphics.Rect.intersects(boxes[0], boxes[1])) bad += "icon size $size at $scale: $boxes"
                 val said = views.mapNotNull { it.contentDescription?.toString() }
                 val f = org.gahshomar.shared.Fmt(lang, org.gahshomar.core.MonthNames.IRANIAN)
                 if (said.none { f.persianLong(day) in it }) bad += "icon size $size says $said"
@@ -139,6 +144,23 @@ class WidgetLongNames {
         }
         org.junit.Assert.assertTrue(bad.joinToString("\n"), bad.isEmpty())
     }
+
+    /** Some launchers (the Pixel's, on Android 17) count their own margin of 8 dp a side in the size they tell. */
+    private fun margins(lang: Lang) {
+        val bad = mutableListOf<String>()
+        val m = 16
+        fun check(name: String, w: GlanceAppWidget, width: Int, height: Int, months: Boolean = false, day: String) = runCatching {
+            shot("sweep/margin-$name-${lang.name.lowercase()}-${width}x$height$day" + if (months) "-months" else "", lang, w, DpSize((width + m).dp, (height + m).dp), 1f, months, day, DpSize(width.dp, height.dp))
+        }.onFailure { bad += it.message!! }
+        for (day in listOf(TODAY, LONG_DATE)) {
+            for ((w, h) in listOf(48 to 48, 57 to 90, 64 to 64, 127 to 51, 130 to 130, 170 to 170)) check("today", TodayWidget(), w, h, day = day)
+            for ((w, h) in listOf(320 to 170, 360 to 190)) check("coming", ComingUpWidget(), w, h, day = day)
+            for ((w, h) in listOf(320 to 380, 360 to 380, 373 to 409, 420 to 600)) for (months in listOf(false, true)) check("month", MonthWidget(), w, h, months, day)
+        }
+        org.junit.Assert.assertTrue(bad.joinToString("\n"), bad.isEmpty())
+    }
+    @Test @Config(qualifiers = "w480dp-h800dp-xhdpi") fun marginsEn() = margins(Lang.EN)
+    @Test @Config(qualifiers = "fa-rIR-ldrtl-w480dp-h800dp-xhdpi") fun marginsFa() = margins(Lang.FA)
 
     @Test @Config(qualifiers = "w480dp-h800dp-xhdpi") fun everySizeEn() = sweep(Lang.EN, TODAY)
     @Test @Config(qualifiers = "w480dp-h800dp-xhdpi") fun everySizeEnLongDate() = sweep(Lang.EN, LONG_DATE)
@@ -215,7 +237,8 @@ private fun texts(v: android.view.View): List<String> =
 
 /** Renders a widget from its real RemoteViews on a wallpaper-like frame into [path]; returns its texts. */
 @OptIn(ExperimentalGlanceRemoteViewsApi::class)
-fun renderWidget(path: String, lang: Lang, w: GlanceAppWidget, size: DpSize, events: String = SAMPLES, state: androidx.datastore.preferences.core.Preferences? = null, day: String = TODAY): List<String> {
+/** Draws [w] made for [size], in a view of size [shown]: what a launcher says and what it gives can differ. */
+fun renderWidget(path: String, lang: Lang, w: GlanceAppWidget, size: DpSize, events: String = SAMPLES, state: androidx.datastore.preferences.core.Preferences? = null, day: String = TODAY, shown: DpSize = size): List<String> {
     clock = { day }
     testState(lang, events)
     val ctx = ApplicationProvider.getApplicationContext<Context>()
@@ -227,8 +250,8 @@ fun renderWidget(path: String, lang: Lang, w: GlanceAppWidget, size: DpSize, eve
     frame.setPadding(pad, pad, pad, pad)
     frame.setBackgroundColor(0xFF7C8DA6.toInt())
     val v = rv.apply(activity, frame)
-    frame.addView(v, FrameLayout.LayoutParams((size.width.value * d).toInt(), (size.height.value * d).toInt()))
-    activity.setContentView(frame, FrameLayout.LayoutParams((size.width.value * d).toInt() + 2 * pad, (size.height.value * d).toInt() + 2 * pad))
+    frame.addView(v, FrameLayout.LayoutParams((shown.width.value * d).toInt(), (shown.height.value * d).toInt()))
+    activity.setContentView(frame, FrameLayout.LayoutParams((shown.width.value * d).toInt() + 2 * pad, (shown.height.value * d).toInt() + 2 * pad))
     // Lay out now: the capture does it only when pictures are recorded, and the checks run either way.
     org.robolectric.shadows.ShadowLooper.idleMainLooper()
     frame.captureRoboImage(path)

@@ -3,6 +3,7 @@ package org.gahshomar.app.glance
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -37,6 +38,7 @@ import androidx.glance.currentState
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
+import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.RowScope
 import androidx.glance.layout.Spacer
@@ -118,6 +120,14 @@ private fun Dot(it: Item, size: Int = 8) {
 
 private val dim @Composable get() = GlanceTheme.colors.onSurfaceVariant
 
+/**
+ * The size a launcher tells can include its own margin of 8 dp a side (the Pixel's does on Android 17),
+ * so a widget that fills it exactly is cut. Texts are measured for this much less, and what has room to
+ * grow takes the rest. The smallest widgets have no such room to give away: they do without when a name
+ * would be cut.
+ */
+private const val MARGIN = 16f
+
 /** The sizes of the date's lines: the weekday, the day number, the month and the year. */
 private class DateSizes(val small: Float, val big: Float)
 
@@ -166,35 +176,40 @@ private const val ICON_GAP = 6f
 private fun DayAndMonth(context: Context, d: Data) {
     val p = ymdOf(d.today, CalendarKind.PERSIAN)
     val size = LocalSize.current
-    // One dp spare: sizes are rounded to pixels on the way to the launcher.
-    val width = size.width.value - 2 * ICON_PAD - 1
-    val height = size.height.value - 2 * ICON_PAD - 1
-    val row = size.width > size.height * 1.5f
     val density = context.resources.displayMetrics.density
-    fun glyph(text: String, w: Float, h: Float, bold: Boolean, like: String = text) = textGlyph(text, (w * density).toInt(), (h * density).toInt(), bold, like)
-    // The month takes its room first, since its name is the longer; the day gets what is left, up to a size that suits it.
-    val month = glyph(
-        d.f.monthName(CalendarKind.PERSIAN, p.month.toInt()), if (row) width * 0.62f else width, if (row) minOf(height * 0.5f, 24f) else minOf(height * 0.34f, 20f),
-        bold = true, like = if (d.f.rtl) "آگ" else "Ag",
+    val pad = 2 * ICON_PAD
+    val row = size.width > size.height * 1.5f
+    val (day, month) = dayAndMonth(
+        d.f.num(p.day.toInt()), d.f.monthName(CalendarKind.PERSIAN, p.month.toInt()), d.f.rtl, row,
+        (size.width.value - pad) * density, (size.height.value - pad) * density, density,
     )
-    val day = glyph(
-        d.f.num(p.day.toInt()), if (row) width - month.width / density - ICON_GAP else width * 0.9f,
-        minOf(if (row) height * 0.8f else height - month.height / density - ICON_GAP, 40f), bold = false, like = d.f.num(28),
-    )
-    val dayPart = @Composable { Glyph(day, density, GlanceTheme.colors.onSurface) }
-    val monthPart = @Composable { Glyph(month, density, GlanceTheme.colors.primary) }
-    if (row) Line(d, GlanceModifier, { dayPart() }, { Spacer(GlanceModifier.width(ICON_GAP.dp)) }, { monthPart() })
-    else Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        dayPart()
-        Spacer(GlanceModifier.height(ICON_GAP.dp))
-        monthPart()
+    // Two pictures of the whole room, one on the other: each in its colour, and both scale alike when the launcher gives less.
+    Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Image(ImageProvider(day), null, GlanceModifier.fillMaxSize(), ContentScale.Fit, ColorFilter.tint(GlanceTheme.colors.onSurface))
+        Image(ImageProvider(month), null, GlanceModifier.fillMaxSize(), ContentScale.Fit, ColorFilter.tint(GlanceTheme.colors.primary))
     }
 }
 
-/** One of [DayAndMonth]'s texts; the widget's own description says the date. */
-@Composable
-private fun Glyph(b: Bitmap, density: Float, color: ColorProvider) =
-    Image(ImageProvider(b), null, GlanceModifier.size((b.width / density).dp, (b.height / density).dp), colorFilter = ColorFilter.tint(color))
+/** The day and the month, each alone in a clear picture of [width] by [height] pixels, placed beside or over each other. */
+private fun dayAndMonth(dayText: String, monthText: String, rtl: Boolean, row: Boolean, width: Float, height: Float, density: Float): Pair<Bitmap, Bitmap> {
+    val gap = ICON_GAP * density
+    fun glyph(text: String, w: Float, h: Float, bold: Boolean, like: String) = textGlyph(text, w.toInt(), h.toInt(), bold, like)
+    // The month takes its room first, since its name is the longer; the day gets what is left, up to a size that suits it.
+    val month = glyph(monthText, if (row) width * 0.62f else width, if (row) minOf(height * 0.5f, 24 * density) else minOf(height * 0.34f, 20 * density), true, if (rtl) "آگ" else "Ag")
+    val day = glyph(
+        dayText, if (row) width - month.width - gap else width * 0.9f,
+        minOf(if (row) height * 0.8f else height - month.height - gap, 40 * density), false, if (rtl) "۲۸" else "28",
+    )
+    fun placed(b: Bitmap, x: Float, y: Float) = Bitmap.createBitmap(width.toInt(), height.toInt(), Bitmap.Config.ARGB_8888).also { Canvas(it).drawBitmap(b, x, y, null) }
+    if (row) {
+        val left = (width - day.width - gap - month.width) / 2
+        val dayX = if (rtl) left + month.width + gap else left
+        val monthX = if (rtl) left else left + day.width + gap
+        return placed(day, dayX, (height - day.height) / 2) to placed(month, monthX, (height - month.height) / 2)
+    }
+    val top = (height - day.height - gap - month.height) / 2
+    return placed(day, (width - day.width) / 2, top) to placed(month, (width - month.width) / 2, top + day.height + gap)
+}
 
 /** "Today": the Persian date only (rule glance-persian-only), 2×2 and down to the size of an app icon. Tap opens the app. */
 class TodayWidget : GlanceAppWidget() {
@@ -220,7 +235,7 @@ private fun TodayUi(context: Context) {
             .semantics { contentDescription = d.f.wday(d.today) + " " + d.f.persianLong(d.today) }
         if (icon) Box(card, contentAlignment = Alignment.Center) { DayAndMonth(context, d) }
         else Column(card, horizontalAlignment = d.start) {
-            DateBlock(d, dateSizes(context, d, LocalSize.current.height.value - 32, LocalSize.current.width.value - 32, compact = true), compact = true)
+            DateBlock(d, dateSizes(context, d, LocalSize.current.height.value - 32 - MARGIN, LocalSize.current.width.value - 32 - MARGIN, compact = true), compact = true)
         }
     }
 }
@@ -243,12 +258,12 @@ private fun ComingUpUi(context: Context) {
     val d = Data(context)
     GlanceTheme {
         val size = LocalSize.current
-        val height = size.height.value - 32
-        fun forItems(z: DateSizes) = size.width.value - 32 - dateBox(context, d, z, compact = false).maxOf { it.width } - 16
+        fun forItems(z: DateSizes, margin: Float) = size.width.value - 32 - margin - dateBox(context, d, z, compact = false).maxOf { it.width } - 16
         // A long month name gets smaller when the next event's whole name needs the room.
-        val dates = listOf(2000f, 72f, 60f).map { dateSizes(context, d, height, it, compact = false) }
-        val date = dates.firstOrNull { z -> d.up.isEmpty() || chip(d, d.up[0], context, forItems(z), height - CHIP_GAP).whole } ?: dates.last()
-        val width = forItems(date)
+        val dates = listOf(MARGIN, 0f).flatMap { m -> listOf(2000f, 72f, 60f).map { dateSizes(context, d, size.height.value - 32 - m, it, compact = false) to m } }
+        val (date, margin) = dates.firstOrNull { (z, m) -> d.up.isEmpty() || chip(d, d.up[0], context, forItems(z, m), size.height.value - 32 - m - CHIP_GAP).whole } ?: dates.last()
+        val height = size.height.value - 32 - margin
+        val width = forItems(date, margin)
         // The heading and "+" give way when the next name would not fit whole under them.
         val head = d.up.isEmpty() || chip(d, d.up[0], context, width).height + CHIP_GAP <= height - 38
         val dateSide: @Composable RowScope.() -> Unit = { DateBlock(d, date, compact = false) }
@@ -439,15 +454,18 @@ private fun MonthContent(context: Context, saved: Preferences) {
     val sel = st[K_SEL] ?: d.today
     val month = st[K_YEAR]?.let { y -> st[K_MONTH]?.let { m -> runCatching { makeMonth(cal, y, m.toUByte()) }.getOrNull() } } ?: monthOf(cal, sel)
     val months = st[K_MODE] == "months"
-    val width = LocalSize.current.width.value - 24
-    val height = LocalSize.current.height.value - 26 // the paddings, and 2 dp for rounding
+    val size = LocalSize.current
     val grid = d.store.book.monthGrid(month, d.prefs.week, d.today, d.prefs.occasions)
     val weeks = grid.days.chunked(7)
     val date = f.wday(sel) + " " + f.persianLong(sel)
     val up = d.store.book.comingUp(sel, d.prefs.occasions)
     val next = up.firstOrNull()?.let { d.title(it) + f.sep.replaceFirst(" ·", "\u00A0·") + f.countdown(sel, it.date, sel == d.today) }
     val title = (if (months) f.num(month.year) else f.monthTitle(month)) + if (months) " ▴" else " ▾"
-    val z = monthSizes(context, d, width, height, date, next, title, weekdayName(grid.weekdays[0], f.lang, true).take(1), rows = if (months) 4 else weeks.size, months)
+    // Less the paddings, and 2 dp for rounding.
+    fun sizes(margin: Float) = monthSizes(context, d, size.width.value - 24 - margin, size.height.value - 26 - margin, date, next, title, weekdayName(grid.weekdays[0], f.lang, true).take(1), rows = if (months) 4 else weeks.size, months)
+    val roomy = sizes(MARGIN)
+    val z = if (roomy.whole) roomy else sizes(0f)
+    val width = size.width.value - 24 - if (roomy.whole) MARGIN else 0f
 
     // "Coming up" under the grid, two items or one, when they fit whole and the grid stays easy to tap.
     val good = z.weekday + z.rows * (if (months) 36 else 27)
@@ -492,14 +510,14 @@ private fun MonthContent(context: Context, saved: Preferences) {
             val names = (1..12).map { f.monthName(cal, it) }
             val nameSp = letterSizes(context, 13f).let { l -> l.firstOrNull { sp -> names.all { n -> measure(context, n, sp).let { it.width <= width / 3 - 6 && it.height <= rowH - 4 } } } ?: l.last() }
             // Its own column, like the weeks below: a Glance column keeps at most 10 children.
-            Column(GlanceModifier.fillMaxWidth()) {
+            Column(GlanceModifier.fillMaxWidth().defaultWeight()) {
             for (r in 0 until 4) {
-                Row(GlanceModifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                Row(GlanceModifier.fillMaxWidth().defaultWeight().padding(vertical = 2.dp)) {
                     for (c in if (d.flip) 2 downTo 0 else 0..2) {
                         val m = r * 3 + c + 1
                         val on = m == month.month.toInt()
                         Box(
-                            GlanceModifier.defaultWeight().height((rowH - 4).dp).padding(horizontal = 2.dp),
+                            GlanceModifier.defaultWeight().fillMaxHeight().padding(horizontal = 2.dp),
                         ) {
                             Box(
                                 GlanceModifier.fillMaxSize().cornerRadius(16.dp).background(if (on) GlanceTheme.colors.primary else GlanceTheme.colors.surfaceVariant)
@@ -524,17 +542,17 @@ private fun MonthContent(context: Context, saved: Preferences) {
             val mark = maxOf((cellH - 6).coerceAtMost(30f), dayH + if (dots) 3 else 0).coerceAtMost(cell)
             // Its own column: a Glance column keeps at most 10 children, and a 6-week month
             // with its header rows went past that, dropping the last week (30 Azar, Yalda).
-            Column(GlanceModifier.fillMaxWidth()) {
+            Column(GlanceModifier.fillMaxWidth().defaultWeight()) {
             Row(GlanceModifier.fillMaxWidth()) {
                 (if (d.flip) grid.weekdays.reversed() else grid.weekdays).forEach { w ->
                     Words(d, weekdayName(w, f.lang, true).take(1), modifier = GlanceModifier.defaultWeight(), style = TextStyle(color = dim, fontSize = (11 * z.k).sp, textAlign = TextAlign.Center))
                 }
             }
             weeks.forEach { week ->
-                Row(GlanceModifier.fillMaxWidth()) {
+                Row(GlanceModifier.fillMaxWidth().defaultWeight()) {
                     (if (d.flip) week.reversed() else week).forEach { g ->
                         val isSel = g.date == sel
-                        Box(GlanceModifier.defaultWeight().height(cellH.dp).clickable(act(Nav.SELECT, g.date)), contentAlignment = Alignment.Center) {
+                        Box(GlanceModifier.defaultWeight().fillMaxHeight().clickable(act(Nav.SELECT, g.date)), contentAlignment = Alignment.Center) {
                             Box(
                                 GlanceModifier.size(mark.dp).cornerRadius((mark / 2).dp).background(
                                     when {
