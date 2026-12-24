@@ -57,7 +57,7 @@
         "android/app/src/main",
         "android/core/src/main"
       ],
-      "commit": "860499a8f7aa48aa272ca8703a6c1d3e977c1fcd",
+      "commit": "4c38ab0b1ceab58e33f02fbd8bd4879f664cf9a9",
       "shots": [
         "and-phone-fa",
         "and-phone-en",
@@ -77,7 +77,7 @@
       "paths": [
         "android/wear/src/main"
       ],
-      "commit": "860499a8f7aa48aa272ca8703a6c1d3e977c1fcd",
+      "commit": "4c38ab0b1ceab58e33f02fbd8bd4879f664cf9a9",
       "shots": [
         "wear-fa",
         "wear-en",
@@ -92,7 +92,7 @@
         "garmin/source",
         "garmin/resources*"
       ],
-      "commit": "1bffb164bb39d39f45ba754bb218e83fcddc6935",
+      "commit": "0cd9fc41cb21b215ffe8d83526f07c28fb3422be",
       "shots": [
         "garmin-fa",
         "garmin-en",
@@ -164,7 +164,7 @@
         "kde/model",
         "kde/data"
       ],
-      "commit": "1bffb164bb39d39f45ba754bb218e83fcddc6935",
+      "commit": "3b01d438d7457d5fed27a643b14f5accdc275d06",
       "shots": [
         "kde-fa",
         "kde-en"
@@ -254,14 +254,14 @@
       ]
     },
     "store-android": {
-      "from": "the phone pictures and feature graphics in fastlane/metadata/android, made by hand in the approved store design; check_sync.py only warns",
+      "from": "the phone and tablet pictures and feature graphics in fastlane/metadata/android, made by hand in the approved store design; check_sync.py only warns",
       "review": true,
       "workflow": "android.yml",
       "paths": [
         "android/app/src/main",
         "android/core/src/main"
       ],
-      "commit": "358cd605f510ee662d9711474a9096cdd0cc2053",
+      "commit": "9bf2908e9efb65248497a288d32ecd0d08a8256a",
       "shots": []
     },
     "store-garmin": {

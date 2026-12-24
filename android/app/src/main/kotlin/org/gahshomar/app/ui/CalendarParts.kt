@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -319,7 +321,8 @@ private fun DayCell(s: AppState, d: GridDay, modifier: Modifier, tapPins: Boolea
     ) {
         val circle = (if (sel) Modifier.background(cs.primary, CircleShape) else Modifier)
             .then(if (d.isToday && !sel) Modifier.border(1.dp, cs.primary, CircleShape) else Modifier)
-        Box(Modifier.size(40.dp).then(circle), contentAlignment = Alignment.Center) {
+        // Round also in a low row, where 40 dp do not fit.
+        Box(Modifier.sizeIn(maxWidth = 40.dp, maxHeight = 40.dp).aspectRatio(1f).then(circle), contentAlignment = Alignment.Center) {
             Text(
                 f.num(d.dayOfMonth.toInt()),
                 style = MaterialTheme.typography.bodyLarge,

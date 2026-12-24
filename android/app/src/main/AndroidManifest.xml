@@ -10,8 +10,11 @@
         android:localeConfig="@xml/locales_config"
         android:supportsRtl="true"
         android:theme="@style/Theme.Gahshomar">
+        <!-- The app lays itself out again on its own when its window changes (a fold, a rotation,
+             a desktop window being dragged larger), so nothing on screen is lost or flickers. -->
         <activity
             android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation"
             android:exported="true"
             android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize">
