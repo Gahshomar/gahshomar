@@ -136,7 +136,7 @@
       "commit": "d43ad5b93a7a87a0bf3939fa91bbe4c0e817b819"
     },
     "linux-real": {
-      "from": "real Linux desktops in the master run 51488337166 of linux.yml (artifacts gnome-shell-screenshots and desktop-films, cropped to the panel), and the GNOME app from linux/data/screenshots; a person or Claude session makes them and looks at the result, so check_sync.py only warns",
+      "from": "real Linux desktops in the master run 51488337166 of linux.yml (artifacts gnome-shell-screenshots and desktop-films, cropped to the panel), xfce from run 51687617838 (b1e655a), and the GNOME app from linux/data/screenshots; a person or Claude session makes them and looks at the result, so check_sync.py only warns",
       "review": true,
       "workflow": "linux.yml",
       "paths": [
