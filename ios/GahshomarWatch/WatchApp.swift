@@ -103,9 +103,10 @@ struct WatchRow: View {
     var body: some View {
         HStack(spacing: 8) {
             RoundedRectangle(cornerRadius: 2).fill(item.kind == .event ? Color.orange : Color.purple).frame(width: 4)
+            // Both wrap as far as they need: a name or a count is never cut.
             VStack(alignment: .leading, spacing: 0) {
-                Text(item.title).font(.headline).lineLimit(2)
-                Text(item.when).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                Text(item.title).font(.headline)
+                Text(item.when).font(.footnote).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
         }
