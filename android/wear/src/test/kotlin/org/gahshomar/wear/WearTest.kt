@@ -24,6 +24,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 const val TODAY = "2026-12-18"
+/** Wednesday 30 Ordibehesht 1405, about the widest date there is. */
+const val LONG_DATE = "2026-05-20"
 const val SAMPLES = """[{"id":"s1","title":"تولد سارا","titleEn":"Sara's birthday","cal":"persian","m":9,"d":28,"y":1371,"alarm":1,"note":"","sample":true},{"id":"s3","title":"سالگرد پدربزرگ","titleEn":"Baba Bozorg's memorial","cal":"persian","m":11,"d":3,"y":1380,"alarm":3,"note":"","sample":true}]"""
 
 fun testStore(lang: Lang, events: String = SAMPLES): Store {
@@ -253,9 +255,9 @@ class WearTileTest {
     }
 
     /** The real tile, drawn by the system's renderer on a small and a large round watch: names whole, nothing past the edge. */
-    private fun picture(name: String, lang: Lang, events: String = SAMPLES, scale: Float = 1f) {
+    private fun picture(name: String, lang: Lang, events: String = SAMPLES, scale: Float = 1f, day: String = TODAY) {
         org.robolectric.RuntimeEnvironment.setFontScale(scale)
-        org.gahshomar.shared.clock = { TODAY }
+        org.gahshomar.shared.clock = { day }
         testStore(lang, events)
         val s = org.robolectric.Robolectric.setupService(TodayTileService::class.java)
         val tile: androidx.wear.tiles.TileBuilders.Tile =
@@ -277,7 +279,9 @@ class WearTileTest {
             listOf(v) + if (v is android.view.ViewGroup) (0 until v.childCount).flatMap { all(v.getChildAt(it)) } else emptyList()
         val texts = all(frame).filterIsInstance<android.widget.TextView>()
         org.junit.Assert.assertTrue("no text", texts.size >= 3)
-        if (events != SAMPLES) org.junit.Assert.assertTrue(texts.any { it.text.toString().let { t -> "Shiraz" in t || "شیراز" in t } })
+        val months = listOf("Azar", "Ordibehesht", "آذر", "اردیبهشت")
+        org.junit.Assert.assertTrue("no month", texts.any { t -> months.any { it in t.text } })
+        if ("x1" in events) org.junit.Assert.assertTrue(texts.any { it.text.toString().let { t -> "Shiraz" in t || "شیراز" in t } })
         val r = m.widthPixels / 2f
         val bad = texts.filter { t ->
             val l = t.layout
@@ -301,17 +305,20 @@ class WearTileTest {
     @Test @Config(qualifiers = "w192dp-h192dp-round-watch-xhdpi") fun smallLongEn() = picture("long", Lang.EN, longEn)
     @Test @Config(qualifiers = "w192dp-h192dp-round-watch-xhdpi") fun smallLongFa() = picture("long", Lang.FA, longFa)
     @Test @Config(qualifiers = "fa-rIR-ldrtl-w192dp-h192dp-round-watch-xhdpi") fun smallFaOnPersianWatch() = picture("persian-watch", Lang.FA)
-    /** From the smallest to the largest text size Wear OS offers. */
-    private fun textSizes() {
+    /** From the smallest to the largest text size Wear OS offers, on a short date and on the longest one. */
+    private fun textSizes(lang: Lang) {
         val bad = mutableListOf<String>()
-        for (scale in listOf(0.94f, 1f, 1.12f, 1.24f)) for ((lang, long) in listOf(Lang.EN to longEn, Lang.FA to longFa)) for ((name, events) in listOf("today" to SAMPLES, "long" to long)) {
-            runCatching { picture("$name-${(scale * 100).toInt()}", lang, events, scale) }.onFailure { bad += "$name $lang $scale: ${it.message}" }
+        for (scale in listOf(0.94f, 1f, 1.12f, 1.24f)) for (day in listOf(TODAY, LONG_DATE)) for ((name, events) in listOf("today" to SAMPLES, "long" to if (lang == Lang.FA) longFa else longEn)) {
+            val e = if (day == TODAY) events else events.replace("\"m\":9,\"d\":28", "\"m\":2,\"d\":31")
+            runCatching { picture("$name-${(scale * 100).toInt()}" + if (day == TODAY) "" else "-longdate", lang, e, scale, day) }.onFailure { bad += "$name $lang $scale $day: ${it.message}" }
         }
         org.junit.Assert.assertTrue(bad.joinToString("\n"), bad.isEmpty())
     }
 
-    @Test @Config(qualifiers = "w192dp-h192dp-round-watch-xhdpi") fun smallTextSizes() = textSizes()
-    @Test @Config(qualifiers = "w227dp-h227dp-round-watch-xhdpi") fun largeTextSizes() = textSizes()
+    @Test @Config(qualifiers = "w192dp-h192dp-round-watch-xhdpi") fun smallTextSizesFa() = textSizes(Lang.FA)
+    @Test @Config(qualifiers = "w227dp-h227dp-round-watch-xhdpi") fun largeTextSizesFa() = textSizes(Lang.FA)
+    @Test @Config(qualifiers = "w192dp-h192dp-round-watch-xhdpi") fun smallTextSizesEn() = textSizes(Lang.EN)
+    @Test @Config(qualifiers = "w227dp-h227dp-round-watch-xhdpi") fun largeTextSizesEn() = textSizes(Lang.EN)
     @Test @Config(qualifiers = "w227dp-h227dp-round-watch-xhdpi") fun largeEn() = picture("today", Lang.EN)
     @Test @Config(qualifiers = "w227dp-h227dp-round-watch-xhdpi") fun largeLongFa() = picture("long", Lang.FA, longFa)
 }

@@ -198,7 +198,10 @@ class TodayTileService : TileService() {
             val icon = LayoutElementBuilders.Image.Builder().setResourceId(ICON_ID).setWidth(dp(20f)).setHeight(dp(20f)).build()
             Part(row(f, icon, gap(4f), name.element), name.width + 24, maxOf(20f, name.height))
         }
-        val date = line(f.wday(g.day) + " " + f.dm(g.day, CalendarKind.PERSIAN), 18f, white, bold = true)
+        /** The date on one line, or a long one ("Wednesday 30 Ordibehesht") with the weekday above it. */
+        fun date(split: Boolean, k: Float = 1f) =
+            if (split) listOf(line(f.wday(g.day), 14 * k, white), line(f.dm(g.day, CalendarKind.PERSIAN), 18 * k, white, bold = true))
+            else listOf(line(f.wday(g.day) + " " + f.dm(g.day, CalendarKind.PERSIAN), 18 * k, white, bold = true))
         val year = line(f.num(g.ymd.year), 14f, grey)
         val button = line(f.t.open, 14f, 0xFF002D6E.toInt(), bold = true).let {
             Part(boxed(it.element, 18f, pad + 1, 16f, 0xFFB0C6FF.toInt(), open), it.width + 36, it.height + 2 * pad + 2)
@@ -222,9 +225,9 @@ class TodayTileService : TileService() {
             return Part(boxed(row(f, dot(i), gap(), both), 10f, pad, 14f, CHIP), w + 32, name.height + left.height + 2 * pad)
         }
 
-        fun tile(items: List<Part>, head: Boolean = true, withYear: Boolean = true, withOpen: Boolean = true): List<Part> = buildList {
+        fun tile(items: List<Part>, dateParts: List<Part>, head: Boolean = true, withYear: Boolean = true, withOpen: Boolean = true): List<Part> = buildList {
             if (head) { add(header); add(gapOf(2f)) }
-            add(date)
+            addAll(dateParts)
             if (withYear) add(year)
             add(gapOf(if (f.rtl) 1f else 8f))
             items.forEach { add(it); add(gapOf(4f)) }
@@ -234,10 +237,12 @@ class TodayTileService : TileService() {
         // app's name, the year and Open (the whole tile opens the app) give way to them.
         val sets = if (g.items.isEmpty()) listOf(listOf(line(f.t.nothingComingUp, 13f, grey)))
         else listOfNotNull(g.items.take(2).takeIf { it.size == 2 }?.map(::oneLine), listOf(oneLine(g.items[0])), listOf(wrapped(g.items[0])))
-        val parts = sets.flatMap { s -> listOf(tile(s), tile(s, head = false), tile(s, head = false, withYear = false)) }.firstOrNull { fits(it, screen) }
-            // The largest text on the smallest watch: the date and the name alone, the name a little smaller if it must be.
-            ?: (sets + listOf(0.92f, 0.85f, 0.78f).mapNotNull { k -> g.items.firstOrNull()?.let { listOf(wrapped(it, k)) } })
-                .map { tile(it, head = false, withYear = false, withOpen = false) }.let { l -> l.firstOrNull { fits(it, screen) } ?: l.last() }
+        val dates = listOf(date(split = false), date(split = true))
+        val parts = sets.flatMap { s -> dates.flatMap { listOf(tile(s, it), tile(s, it, head = false), tile(s, it, head = false, withYear = false)) } }.firstOrNull { fits(it, screen) }
+            // The largest text on the smallest watch: the date and the name alone, a little smaller if they must be.
+            ?: (listOf(1f to sets) + listOf(0.92f, 0.85f, 0.78f, 0.7f).map { k -> k to listOfNotNull(g.items.firstOrNull()?.let { listOf(wrapped(it, k)) } ?: sets[0]) })
+                .flatMap { (k, l) -> listOf(true, false).flatMap { o -> l.flatMap { s -> listOf(false, true).map { tile(s, date(it, k), head = false, withYear = false, withOpen = o) } } } }
+                .let { l -> l.firstOrNull { fits(it, screen) } ?: l.last() }
         val col = LayoutElementBuilders.Column.Builder().setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
         parts.forEach { col.addContent(it.element) }
         return LayoutElementBuilders.Box.Builder()

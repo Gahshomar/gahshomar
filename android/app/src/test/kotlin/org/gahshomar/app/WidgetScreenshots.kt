@@ -86,47 +86,49 @@ class WidgetScreenshots {
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = PHONE)
 class WidgetLongNames {
-    private fun shot(name: String, lang: Lang, w: GlanceAppWidget, size: DpSize, scale: Float = 1f, months: Boolean = false, whole: Boolean = true) {
+    private fun shot(name: String, lang: Lang, w: GlanceAppWidget, size: DpSize, scale: Float = 1f, months: Boolean = false, day: String = TODAY) {
         org.robolectric.RuntimeEnvironment.setFontScale(scale)
         val title = if (lang == Lang.FA) "سالگرد ازدواج عمو بهرام و خاله مهتاب در شیراز" else "Wedding anniversary of Bahram and Mahtab in Shiraz"
-        val events = """[{"id":"x1","title":"$title","cal":"persian","m":9,"d":28,"y":1371,"alarm":1,"note":""}]"""
-        val t = renderWidget("build/screenshots/$name.png", lang, w, size, events, if (months) MONTHS_OPEN else null)
+        val events = """[{"id":"x1","title":"$title","cal":"persian","m":${if (day == TODAY) 9 else 2},"d":${if (day == TODAY) 28 else 31},"y":1371,"alarm":1,"note":""}]"""
+        val t = renderWidget("build/screenshots/$name.png", lang, w, size, events, if (months) monthsOpen(day) else null, day)
         val texts = views.filterIsInstance<android.widget.TextView>()
         val cut = texts.filter { t ->
             val l = t.layout ?: return@filter true
             val r = android.graphics.Rect()
-            whole && (0 until l.lineCount).any { l.getEllipsisCount(it) > 0 } || l.height > t.height + 1 || !t.getLocalVisibleRect(r) || r.height() < t.height || r.width() < t.width
+            org.gahshomar.shared.breaksWord(l) || (0 until l.lineCount).any { l.getEllipsisCount(it) > 0 } || l.height > t.height + 1 || !t.getLocalVisibleRect(r) || r.height() < t.height || r.width() < t.width
         }
         // Buttons, chips and the selected day's round mark, too.
         val clipped = views.filter { v -> v.width > 0 && v.height > 0 && android.graphics.Rect().let { r -> !v.getLocalVisibleRect(r) || r.width() < v.width || r.height() < v.height } }
         org.junit.Assert.assertTrue("Clipped in $name: " + clipped.map { "${it.javaClass.simpleName} ${it.width}x${it.height}" }, clipped.isEmpty())
         org.junit.Assert.assertTrue("Cut in $name: " + cut.map { it.text }, cut.isEmpty())
         // The name, and in the Month widget every control (rule quick-controls), at any size.
-        org.junit.Assert.assertTrue("$name: $t", t.any { (if (whole) title else title.take(4)) in it })
+        org.junit.Assert.assertTrue("$name: $t", w is TodayWidget || t.any { title in it })
         val f = org.gahshomar.shared.Fmt(lang, org.gahshomar.core.MonthNames.IRANIAN)
         if (w is MonthWidget) for (c in listOf("‹", "›", f.t.today) + org.gahshomar.core.CalendarKind.entries.map { f.calName(it) })
             org.junit.Assert.assertTrue("$name lacks $c", c in t)
     }
 
     /** Every widget size a launcher may give, at normal, large and largest text. */
-    private fun sweep(lang: Lang) {
-        val l = lang.name.lowercase()
+    private fun sweep(lang: Lang, day: String) {
+        val l = lang.name.lowercase() + if (day == TODAY) "" else "-longdate"
         val bad = mutableListOf<String>()
+        fun check(name: String, w: GlanceAppWidget, size: Pair<Int, Int>, scale: Float, months: Boolean = false) =
+            runCatching {
+                shot("sweep/widget-$name-$l-${size.first}x${size.second}-${(scale * 100).toInt()}" + if (months) "-months" else "", lang, w, DpSize(size.first.dp, size.second.dp), scale, months, day)
+            }.onFailure { bad += it.message!! }
         for (scale in listOf(1f, 1.3f, 2f)) {
-            for ((w, h) in listOf(250 to 110, 250 to 170, 320 to 110, 320 to 170, 360 to 170, 360 to 250, 420 to 200)) {
-                val whole = true
-                runCatching { shot("sweep/widget-coming-$l-${w}x$h-${(scale * 100).toInt()}", lang, ComingUpWidget(), DpSize(w.dp, h.dp), scale, whole = whole) }.onFailure { bad += it.message!! }
-            }
-            for ((w, h) in listOf(250 to 250, 250 to 380, 250 to 450, 250 to 600, 300 to 600, 320 to 300, 320 to 380, 360 to 300, 360 to 380, 360 to 500, 420 to 600)) for (months in listOf(false, true)) {
-                val whole = true
-                runCatching { shot("sweep/widget-month-$l-${w}x$h-${(scale * 100).toInt()}" + if (months) "-months" else "", lang, MonthWidget(), DpSize(w.dp, h.dp), scale, months, whole) }.onFailure { bad += it.message!! }
-            }
+            for (size in listOf(110 to 110, 110 to 170, 150 to 150, 170 to 170, 250 to 110)) check("today", TodayWidget(), size, scale)
+            for (size in listOf(250 to 110, 250 to 170, 320 to 110, 320 to 170, 360 to 170, 360 to 250, 420 to 200)) check("coming", ComingUpWidget(), size, scale)
+            for (size in listOf(250 to 250, 250 to 380, 250 to 450, 250 to 600, 300 to 600, 320 to 300, 320 to 380, 360 to 300, 360 to 380, 360 to 500, 420 to 600))
+                for (months in listOf(false, true)) check("month", MonthWidget(), size, scale, months)
         }
         org.junit.Assert.assertTrue(bad.joinToString("\n"), bad.isEmpty())
     }
 
-    @Test @Config(qualifiers = "w480dp-h800dp-xhdpi") fun everySizeEn() = sweep(Lang.EN)
-    @Test @Config(qualifiers = "fa-rIR-ldrtl-w480dp-h800dp-xhdpi") fun everySizeFa() = sweep(Lang.FA)
+    @Test @Config(qualifiers = "w480dp-h800dp-xhdpi") fun everySizeEn() = sweep(Lang.EN, TODAY)
+    @Test @Config(qualifiers = "w480dp-h800dp-xhdpi") fun everySizeEnLongDate() = sweep(Lang.EN, LONG_DATE)
+    @Test @Config(qualifiers = "fa-rIR-ldrtl-w480dp-h800dp-xhdpi") fun everySizeFa() = sweep(Lang.FA, TODAY)
+    @Test @Config(qualifiers = "fa-rIR-ldrtl-w480dp-h800dp-xhdpi") fun everySizeFaLongDate() = sweep(Lang.FA, LONG_DATE)
     @Test fun comingUpEn() = shot("widget-long-coming-en", Lang.EN, ComingUpWidget(), DpSize(360.dp, 170.dp))
     @Test @Config(qualifiers = "+fa-rIR-ldrtl") fun comingUpFa() = shot("widget-long-coming-fa", Lang.FA, ComingUpWidget(), DpSize(360.dp, 170.dp))
     @Test fun monthShortEn() = shot("widget-long-month-short-en", Lang.EN, MonthWidget(), DpSize(360.dp, 380.dp))
@@ -143,7 +145,7 @@ class WidgetLongNames {
 class WidgetMonthsMode {
     private fun months(name: String, lang: Lang) = renderWidget(
         "build/screenshots/$name.png", lang, MonthWidget(), DpSize(360.dp, 500.dp),
-        state = MONTHS_OPEN,
+        state = monthsOpen(TODAY),
     )
 
     @Test fun en() {
@@ -177,10 +179,13 @@ class WidgetPreviews {
     @Test @Config(qualifiers = "+fa-rIR-ldrtl") fun fa() = all(Lang.FA)
 }
 
+/** Wednesday 30 Ordibehesht 1405, about the widest date there is. */
+private const val LONG_DATE = "2026-05-20"
+
 /** The Month widget's state with its 12 months open. */
-private val MONTHS_OPEN = androidx.datastore.preferences.core.preferencesOf(
+private fun monthsOpen(day: String) = androidx.datastore.preferences.core.preferencesOf(
     androidx.datastore.preferences.core.stringPreferencesKey("mode") to "months",
-    androidx.datastore.preferences.core.stringPreferencesKey("on") to TODAY,
+    androidx.datastore.preferences.core.stringPreferencesKey("on") to day,
 )
 
 /** Every view of the last rendered widget. */
@@ -195,8 +200,8 @@ private fun texts(v: android.view.View): List<String> =
 
 /** Renders a widget from its real RemoteViews on a wallpaper-like frame into [path]; returns its texts. */
 @OptIn(ExperimentalGlanceRemoteViewsApi::class)
-fun renderWidget(path: String, lang: Lang, w: GlanceAppWidget, size: DpSize, events: String = SAMPLES, state: androidx.datastore.preferences.core.Preferences? = null): List<String> {
-    clock = { TODAY }
+fun renderWidget(path: String, lang: Lang, w: GlanceAppWidget, size: DpSize, events: String = SAMPLES, state: androidx.datastore.preferences.core.Preferences? = null, day: String = TODAY): List<String> {
+    clock = { day }
     testState(lang, events)
     val ctx = ApplicationProvider.getApplicationContext<Context>()
     val rv = runBlocking { w.compose(ctx, size = size, state = state) }

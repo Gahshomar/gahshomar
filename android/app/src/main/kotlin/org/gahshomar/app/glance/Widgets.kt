@@ -143,12 +143,13 @@ private fun dateBox(context: Context, d: Data, z: DateSizes, compact: Boolean): 
         )).map { (t, sp) -> measure(context, t, sp, bold = true) }
 }
 
-/** The largest date that fits [room] dp of height: first the day number gives way, then the other lines. */
-private fun dateSizes(context: Context, d: Data, room: Float, compact: Boolean): DateSizes {
+/** The largest date that fits [height] by [width] dp: the largest lines, then the largest day number with them. */
+private fun dateSizes(context: Context, d: Data, height: Float, width: Float, compact: Boolean): DateSizes {
     // Persian digits need more line height: keep the block about the same height in both languages.
     val k = if (d.f.rtl) 0.75f else 1f
-    val sizes = listOf(44f to 1f, 38f to 1f, 32f to 1f, 28f to 1f, 28f to 0.85f, 24f to 0.75f, 20f to 0.65f, 16f to 0.55f, 13f to 0.45f, 10f to 0.35f, 8f to 0.28f).map { (b, small) -> DateSizes(small, b * k) }
-    return sizes.firstOrNull { z -> dateBox(context, d, z, compact).sumOf { it.height.toDouble() } <= room } ?: sizes.last()
+    val sizes = listOf(1f to 28f, 0.85f to 24f, 0.75f to 20f, 0.65f to 18f, 0.55f to 15f, 0.45f to 13f, 0.35f to 10f, 0.28f to 8f)
+        .flatMap { (small, least) -> listOf(44f, 38f, 32f, 28f, 24f, 20f, 18f, 15f, 13f, 10f, 8f).filter { it >= least }.map { DateSizes(small, it * k) } }
+    return sizes.firstOrNull { z -> dateBox(context, d, z, compact).let { l -> l.sumOf { it.height.toDouble() } <= height && l.all { it.width <= width } } } ?: sizes.last()
 }
 
 /** Small (2×2) "Today": the Persian date only (rule glance-persian-only). Tap opens the app. */
@@ -174,7 +175,7 @@ private fun TodayUi(context: Context) {
                 .semantics { contentDescription = d.f.wday(d.today) + " " + d.f.persianLong(d.today) },
             horizontalAlignment = d.start,
         ) {
-            DateBlock(d, dateSizes(context, d, LocalSize.current.height.value - 32, compact = true), compact = true)
+            DateBlock(d, dateSizes(context, d, LocalSize.current.height.value - 32, LocalSize.current.width.value - 32, compact = true), compact = true)
         }
     }
 }
@@ -198,12 +199,14 @@ private fun ComingUpUi(context: Context) {
     GlanceTheme {
         val size = LocalSize.current
         val height = size.height.value - 32
-        val date = dateSizes(context, d, height, compact = false)
-        val dateWidth = dateBox(context, d, date, compact = false).maxOf { it.width }
-        val width = size.width.value - 32 - dateWidth - 16
+        fun forItems(z: DateSizes) = size.width.value - 32 - dateBox(context, d, z, compact = false).maxOf { it.width } - 16
+        // A long month name gets smaller when the next event's whole name needs the room.
+        val dates = listOf(2000f, 72f, 60f).map { dateSizes(context, d, height, it, compact = false) }
+        val date = dates.firstOrNull { z -> d.up.isEmpty() || chip(d, d.up[0], context, forItems(z), height - CHIP_GAP).whole } ?: dates.last()
+        val width = forItems(date)
         // The heading and "+" give way when the next name would not fit whole under them.
         val head = d.up.isEmpty() || chip(d, d.up[0], context, width).height + CHIP_GAP <= height - 38
-        val dates: @Composable RowScope.() -> Unit = { DateBlock(d, date, compact = false) }
+        val dateSide: @Composable RowScope.() -> Unit = { DateBlock(d, date, compact = false) }
         val items: @Composable RowScope.() -> Unit = {
             Column(GlanceModifier.defaultWeight(), horizontalAlignment = d.start) {
                 if (head) {
@@ -228,15 +231,15 @@ private fun ComingUpUi(context: Context) {
             GlanceModifier.fillMaxSize().background(GlanceTheme.colors.widgetBackground).cornerRadius(24.dp).padding(16.dp)
                 .clickable(actionStartActivity(openIntent(context, MainActivity.ACTION_TODAY))),
         ) {
-            (if (d.flip) items else dates)()
+            (if (d.flip) items else dateSide)()
             Spacer(GlanceModifier.width(16.dp))
-            (if (d.flip) dates else items)()
+            (if (d.flip) dateSide else items)()
         }
     }
 }
 
 /** How an item is drawn: its countdown beside the name, or under it when that is what a long name needs. */
-private class Chip(val item: Item, val lines: Int, val under: Boolean, val height: Float, val scale: Float)
+private class Chip(val item: Item, val lines: Int, val under: Boolean, val height: Float, val scale: Float, val whole: Boolean)
 
 private const val CHIP_GAP = 4f
 
@@ -246,24 +249,25 @@ private const val CHIP_GAP = 4f
  */
 private fun chip(d: Data, item: Item, context: Context, width: Float, room: Float = Float.MAX_VALUE): Chip {
     val letters = 13 * context.resources.configuration.fontScale
-    val scales = listOf(1f, 0.92f, 0.85f, 0.75f, 0.65f, 0.55f, 0.45f).filter { it == 1f || letters * it >= 11 }
-    return scales.firstNotNullOfOrNull { k -> chipAt(d, item, context, width, room, k).takeIf { it.second }?.first } ?: chipAt(d, item, context, width, room, scales.last()).first
+    val least = (11 / letters).coerceAtMost(1f)
+    val scales = listOf(1f, 0.92f, 0.85f, 0.75f, 0.65f, 0.55f, 0.45f).filter { it > least } + least
+    return scales.firstNotNullOfOrNull { k -> chipAt(d, item, context, width, room, k).takeIf { it.whole } } ?: chipAt(d, item, context, width, room, scales.last())
 }
 
-/** The chip at text scale [k], and whether it is whole. */
-private fun chipAt(d: Data, item: Item, context: Context, width: Float, room: Float, k: Float): Pair<Chip, Boolean> {
+/** The chip at text scale [k]. */
+private fun chipAt(d: Data, item: Item, context: Context, width: Float, room: Float, k: Float): Chip {
     val text = width - 36 // the paddings, the dot and its space
     val left = measure(context, d.f.countdownShort(d.today, item.date), 12 * k, bold = true)
     // A little slack: the launcher's own font may be a touch wider.
     val beside = measure(context, d.title(item), 13 * k, text - left.width - 12)
     val under = measure(context, d.title(item), 13 * k, text - 4)
-    val isUnder = text - left.width < 60 || beside.height > under.height + left.height
+    val isUnder = text - left.width < 60 || beside.broken || beside.height > under.height + left.height
     val name = if (isUnder) under else beside
     val rest = 10 + if (isUnder) left.height else 0f
     val line = name.height / name.lines
     val lines = name.lines.coerceAtMost(((room - rest) / line).toInt().coerceAtLeast(1))
     val height = (lines * line + rest).coerceAtLeast(34f)
-    return Chip(item, lines, isUnder, height, k) to (lines == name.lines && height <= room)
+    return Chip(item, lines, isUnder, height, k, whole = lines == name.lines && height <= room && !name.broken)
 }
 
 /** The first of [items] in as much of [room] dp as there is, then those that still fit whole. */
@@ -403,8 +407,9 @@ private fun MonthContent(context: Context, saved: Preferences) {
     // "Coming up" under the grid, two items or one, when they fit whole and the grid stays easy to tap.
     val good = z.weekday + z.rows * (if (months) 36 else 27)
     val listHead = 4 + measure(context, f.t.widgetComingUp, 13f, bold = true).height
-    val list = (2 downTo 1).map { n -> up.take(n).map { chip(d, it, context, width) } }
-        .firstOrNull { l -> l.isNotEmpty() && z.room - listHead - l.sumOf { it.height + CHIP_GAP.toDouble() } >= good } ?: emptyList()
+    val listRoom = z.room - listHead - good
+    val list = up.take(2).map { chip(d, it, context, width) }.takeIf { l -> l.size == 2 && l.sumOf { it.height + CHIP_GAP.toDouble() } <= listRoom }
+        ?: up.take(1).map { chip(d, it, context, width, listRoom - CHIP_GAP) }.filter { it.whole }
     val gridH = z.room - if (list.isEmpty()) 0f else listHead + list.sumOf { it.height + CHIP_GAP.toDouble() }.toFloat()
 
     Column(GlanceModifier.fillMaxSize().background(GlanceTheme.colors.widgetBackground).cornerRadius(24.dp).padding(12.dp), horizontalAlignment = d.start) {
