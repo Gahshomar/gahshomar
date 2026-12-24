@@ -215,9 +215,7 @@ rules:
     exceptions: >-
       Watches have no room for a toolbar; each follows its approved board on the mockups
       canvas. Garmin has a converter and no month view (rule garmin-converter). Apple Watch
-      (page Apple): the month view shows the
-      Persian/Gregorian switch, and month, year, arrows and Today are one tap or button press
-      away (month picker, crown or buttons). Wear OS (page Android): the month view shows one
+      has one too (rule apple-watch-converter). Wear OS (page Android): the month view shows one
       calendar, the main calendar of the UI language, with no switch.
     applies: [all]
     review: On every main-view picture (phone, tablet, desktop, both languages), are the switch, month, year, arrows and Today all visible without opening a menu?
@@ -238,6 +236,21 @@ rules:
     applies: [garmin]
     review: Does the watch app match its board on the mockups canvas (page Garmin, made from real screenshots), can each part of both dates be changed by button and by touch, and is there no month grid or personal event?
 
+  - id: apple-watch-converter
+    since: 2026-12-24
+    rule: >-
+      The Apple Watch app has no month page and no month picker. In their place is a converter,
+      "Wheels" (mockup option B): the system's own wheels for day, month and year, turned with
+      the Digital Crown or a finger, and the same day in the other calendar live under them with
+      its weekday. A button at the top swaps the calendars and keeps the day. It opens on today
+      and has no title. Today, Coming up, the complications and personal events stay.
+    exceptions: >-
+      The board has the swap button beside the clock, which it puts on the left in Persian.
+      watchOS keeps the clock on the right in both languages, so the button is just under the
+      clock's row, where the language starts.
+    applies: [watch]
+    review: Does the converter match its board on the mockups canvas (page Apple Watch), do the result and weekday follow the wheels, and is no month name cut in either language on the smallest watch?
+
   - id: garmin-battery
     since: 2026-12-24
     rule: >-
@@ -252,6 +265,7 @@ rules:
   - id: month-picker-3x4
     since: 2026-12-18
     rule: Picking a month always opens a 3x4 grid of months, never a long list, on every platform.
+    exceptions: The watch converters (rules garmin-converter and apple-watch-converter) have no month picker; the month is one part of the date.
     applies: [all]
     review: Does any month picker (main view, glance surfaces, event editor) show a list instead of a 3x4 grid?
 

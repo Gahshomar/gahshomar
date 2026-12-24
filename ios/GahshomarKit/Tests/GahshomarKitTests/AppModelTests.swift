@@ -363,3 +363,28 @@ struct AppModelTests {
     w.goToday("2026-12-18"); #expect(!w.persian && w.month == 12 && w.year == 2026)
     w.setCalendar(persian: true); w.goToday("2026-12-18"); #expect(w.persian && w.month == 9 && w.year == 1405)
 }
+
+@Test func watchConverter() {
+    var d = DateConverter(iso: "2026-12-18", from: .persian)
+    #expect(d.day == 27 && d.month == 9 && d.year == 1405 && d.daysInMonth == 30)
+    // Swapping keeps the day.
+    d.swap(); #expect(d.iso == "2026-12-18" && d.from == .gregorian && d.day == 18 && d.month == 12 && d.year == 2026)
+    d.swap(); #expect(d.iso == "2026-12-18" && d.year == 1405)
+    // A day the month doesn't have becomes its last one.
+    d.setMonth(6); d.setDay(31); #expect(d.iso == "2026-09-22")
+    d.setMonth(7); #expect(d.day == 30 && d.month == 7 && d.year == 1405)
+    d.setYear(1403); d.setMonth(12); #expect(d.daysInMonth == 30 && d.iso == "2025-03-20")
+    d.setYear(1404); #expect(d.day == 29 && d.month == 12)
+    // Every year on the wheels is a real one, also after swapping at either end.
+    for c in [CalendarKind.persian, .gregorian] {
+        for year in [DateConverter.years(c).lowerBound, DateConverter.years(c).upperBound] {
+            for month in [1, 12] {
+                var e = DateConverter(iso: "2026-12-18", from: c)
+                e.setYear(year); e.setMonth(month)
+                #expect(e.year == year && e.month == month)
+                e.swap()
+                #expect(DateConverter.years(e.from).contains(e.year))
+            }
+        }
+    }
+}
