@@ -1,21 +1,21 @@
 # Gahshomar's widgets on Windows 11's own Widgets board (Windows Server, where windows.yml tests the
-# app, has none). Installs the package that the last green windows.yml run on master built, so a try is one
-# short job. The machine is windows-11-arm: its image switches Windows Update off, and the board needs
-# parts from the Microsoft Store, so the job first puts those settings back to Windows' own.
+# app, has none). windows.yml runs this with the package it just built; a change of the test alone
+# takes the package of the last green windows.yml run on master. The machine is windows-11-arm: its
+# image switches Windows Update off, and the board needs parts from the Microsoft Store, so the job
+# first puts those settings back to Windows' own.
 name: Windows widgets
 
 on:
   push:
     branches: [master]
     paths: ['.github/workflows/windows-widgets.yml', '.github/scripts/widgets-board/**', 'qa/caption_video.py', 'qa/media.py']
+  workflow_call:
+    inputs:
+      package-of-this-run: { type: boolean, default: false }
 
 permissions:
   contents: read
   actions: read
-
-concurrency:
-  group: windows-widgets
-  cancel-in-progress: false
 
 jobs:
   board:
@@ -39,7 +39,8 @@ jobs:
         with: { dotnet-version: 10.0.x }
       - name: The app package and the board driver
         run: |
-          $run = gh api "repos/$env:GH_REPO/actions/workflows/windows.yml/runs?branch=master&status=success&per_page=1" --jq '.workflow_runs[0].id'
+          $run = '${{ inputs.package-of-this-run && github.run_id || '' }}'
+          if (!$run) { $run = gh api "repos/$env:GH_REPO/actions/workflows/windows.yml/runs?branch=master&status=success&per_page=1" --jq '.workflow_runs[0].id' }
           "package from run $run"
           $id = gh api "repos/$env:GH_REPO/actions/runs/$run/artifacts?per_page=100" --jq '.artifacts[]|select(.name=="windows-msix").id'
           cmd /c "gh api repos/%GH_REPO%/actions/artifacts/$id/zip > msix.zip"

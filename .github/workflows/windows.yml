@@ -188,63 +188,16 @@ jobs:
             windows/store/*.msixupload
             windows/store/certification.xml
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        with:
-          name: windows-uitests
-          path: windows/Gahshomar.UITests/bin/Debug/net10.0-windows10.0.26100.0
-          retention-days: 3
 
-  # Windows Server has no Widgets board; this runner is Windows 11 (ARM64), so it also checks that
-  # package. Its result does not hold the others back: the board is Windows', and changes.
+  # Windows Server has no Widgets board: the widgets of this build on Windows 11's own.
   widgets-board:
     needs: build
-    runs-on: windows-11-arm
-    timeout-minutes: 25
-    continue-on-error: true
-    steps:
-      - uses: actions/download-artifact@v4
-        with: { name: windows-msix, path: packages }
-      - uses: actions/download-artifact@v4
-        with: { name: windows-uitests, path: uitests }
-      - uses: actions/setup-dotnet@v4
-        with: { dotnet-version: 10.0.x }
-      - name: Install the app and ffmpeg
-        shell: pwsh
-        run: |
-          Import-Certificate -FilePath packages/gahshomar-test-certificate.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
-          Add-AppxPackage -Path (Get-ChildItem packages -Filter '*_ARM64.msix')[0].FullName
-          $pkg = Get-AppxPackage -Name Gahshomar.GahshomarPersianCalendar
-          "$($pkg.Version) $($pkg.Architecture)"
-          "GAHSHOMAR_AUMID=$($pkg.PackageFamilyName)!App" | Out-File -Append $env:GITHUB_ENV
-          Get-AppxPackage | Where-Object Name -match 'WebExperience|WidgetsPlatformRuntime' | Format-Table Name, Version
-          choco install ffmpeg -y --no-progress | Out-Null
-      # The board's own parts (Widgets Platform Runtime, Start Experiences App), which a new Windows
-      # lacks. When the Store doesn't answer here, the test presses the board's Install button.
-      - name: Install the Widgets board's parts
-        shell: pwsh
-        timeout-minutes: 6
-        continue-on-error: true
-        run: |
-          foreach ($id in '9N3RK8ZV2ZR8', '9PC1H9VN18CM') { winget install --id $id --source msstore --silent --accept-package-agreements --accept-source-agreements --disable-interactivity }
-          Get-AppxPackage | Where-Object Name -match 'WebExperience|WidgetsPlatformRuntime|StartExperiences' | Format-Table Name, Version
-      - name: Add the widgets to the board, on video
-        shell: pwsh
-        env:
-          GAHSHOMAR_WIDGETS_BOARD: "1"
-          GAHSHOMAR_SHOTS: ${{ github.workspace }}/screenshots
-          GAHSHOMAR_VIDEOS: ${{ github.workspace }}/videos
-        run: dotnet uitests/Gahshomar.UITests.dll -class Gahshomar.UITests.WidgetsBoardTests
-      - name: The app's own error log
-        if: failure()
-        shell: pwsh
-        run: Get-ChildItem "$env:LOCALAPPDATA\Packages\Gahshomar.GahshomarPersianCalendar_*\LocalState\crash.log" -ErrorAction SilentlyContinue | Get-Content
-      - uses: actions/upload-artifact@v4
-        if: success() || failure()
-        with:
-          name: windows-widgets-board
-          path: |
-            screenshots
-            videos
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/windows-widgets.yml
+    with:
+      package-of-this-run: true
 
   # The console films with their captions (Persian needs Vazirmatn and raqm, as on Linux).
   cli-films:
@@ -275,8 +228,7 @@ jobs:
           path: films
 
   captions:
-    needs: [build, widgets-board]
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -297,17 +249,6 @@ jobs:
             python3 qa/caption_video.py "$f" "${f%.mp4}.steps.json" "videos/${f##*/}"
           done
           python3 qa/media.py videos videos
-      # The Widgets board's film, if that job made one; like the job, it holds nothing back.
-      - uses: actions/download-artifact@v4
-        continue-on-error: true
-        with: { name: windows-widgets-board, path: board }
-      - name: Caption the Widgets board recording
-        continue-on-error: true
-        run: |
-          mkdir captioned
-          python3 qa/caption_video.py board/videos/widgets-en.mp4 board/videos/widgets-en.steps.json captioned/widgets-en.mp4
-          python3 qa/media.py videos captioned
-          mv captioned/widgets-en.mp4 videos/
       - uses: actions/upload-artifact@v4
         if: always()
         with:

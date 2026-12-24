@@ -69,6 +69,18 @@ public class WidgetCardTests
         Assert.Null(WidgetCards.Arg("nope", "month"));
     }
 
+    /// <summary>A month of six weeks fills the widget, and the board drops what does not fit: no
+    /// "Coming up" heading then, as nothing would stand under it.</summary>
+    [Theory]
+    [InlineData("en", false)] // Azar 1405 from Monday: six weeks
+    [InlineData("fa", true)] // from Saturday: five
+    public void ComingUpOnlyWhereItFits(string lang, bool fits)
+    {
+        var g = Glance(lang);
+        var texts = Texts(JsonNode.Parse(WidgetCards.Month(g, "2026-12-18", WidgetMonth.Start("2026-12-18"), "2026-12-18"))!).ToList();
+        Assert.Equal(fits, texts.Contains(lang == "fa" ? Strings.Fa.ComingUp : Strings.En.ComingUp));
+    }
+
     /// <summary>Writes every widget card (fa/en; Today small and medium, Month days and months) to
     /// GAHSHOMAR_CARDS, for windows/scripts/render-widgets.mjs to draw for the visual review: the
     /// Widgets board itself is missing on the CI's Windows Server.</summary>
