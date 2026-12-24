@@ -90,7 +90,7 @@
       "workflow": "garmin.yml",
       "paths": [
         "garmin/source",
-        "garmin/resources"
+        "garmin/resources*"
       ],
       "commit": "22135ff68766850002907151465e495f0cd7ea1b",
       "shots": [
@@ -262,6 +262,17 @@
         "android/core/src/main"
       ],
       "commit": "358cd605f510ee662d9711474a9096cdd0cc2053",
+      "shots": []
+    },
+    "store-garmin": {
+      "from": "garmin/store/hero.png and the screenshots uploaded to the Connect IQ store, made by hand in the approved store design; check_sync.py only warns",
+      "review": true,
+      "workflow": "garmin.yml",
+      "paths": [
+        "garmin/source",
+        "garmin/resources*"
+      ],
+      "commit": "22135ff68766850002907151465e495f0cd7ea1b",
       "shots": []
     },
     "store-linux": {
