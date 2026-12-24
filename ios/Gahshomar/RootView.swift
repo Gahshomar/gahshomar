@@ -9,6 +9,7 @@ struct RootView: View {
     @Environment(Tour.self) private var tour
     @State private var sheet: Sheet?
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var textSize
 
     enum Sheet: Identifiable {
         case pinned, export, settings
@@ -36,7 +37,9 @@ struct RootView: View {
                 if isTablet(geo.size.width) {
                     TabletView(sheet: $sheet)
                 } else {
-                    phone(narrow: geo.size.width < 360)
+                    // A narrow switch leaves room for New event and Settings. On an iPhone SE at large
+                    // text sizes iOS otherwise hides Settings behind its own "…" menu.
+                    phone(narrow: geo.size.width < 360 || (geo.size.width < 400 && textSize >= .xxLarge))
                 }
             }
         }

@@ -18,12 +18,29 @@ mkdir -p "$OUT"
 W=${SCREEN_W:-1280} H=${SCREEN_H:-800}
 
 PREFIX=/usr "$ROOT/linux/install.sh" "$BIN_DIR" >/dev/null
+# What a package's install hook does: refresh the icon cache, or the app grid shows a stock icon.
+for t in /usr/share/icons/hicolor /usr/share/icons/HighContrast; do
+  gtk4-update-icon-cache -q -f -t "$t" 2>/dev/null || gtk-update-icon-cache -q -f -t "$t" 2>/dev/null || true
+done
 export HOME=$(mktemp -d) XDG_RUNTIME_DIR=$(mktemp -d)
 chmod 700 "$XDG_RUNTIME_DIR"
 export XDG_CONFIG_HOME=$HOME/.config XDG_DATA_HOME=$HOME/.local/share
 mkdir -p "$XDG_CONFIG_HOME/gahshomar" "$XDG_DATA_HOME/gahshomar"
 if [ "$LANGC" = fa ]; then export LANG=fa_IR.UTF-8; else export LANG=en_US.UTF-8; fi
 export LC_ALL=$LANG GSK_RENDERER=cairo GTK_A11Y=none NO_AT_BRIDGE=1
+# Light and dark: the Persian films run dark, the English ones light (THEME overrides),
+# so each surface is seen in both. GTK 3 panels, bars and menus follow the user's GTK
+# settings; the app (libadwaita) follows the colour scheme. (GTK_THEME would replace
+# libadwaita's own style sheet, so it is not used.)
+THEME=${THEME:-$([ "$LANGC" = fa ] && echo dark || echo light)}
+mkdir -p "$XDG_CONFIG_HOME/gtk-3.0"
+if [ "$THEME" = dark ]; then
+  export ADW_DEBUG_COLOR_SCHEME=prefer-dark
+  printf '[Settings]\ngtk-theme-name=Adwaita\ngtk-application-prefer-dark-theme=1\n' > "$XDG_CONFIG_HOME/gtk-3.0/settings.ini"
+else
+  export ADW_DEBUG_COLOR_SCHEME=prefer-light
+  printf '[Settings]\ngtk-theme-name=Adwaita\n' > "$XDG_CONFIG_HOME/gtk-3.0/settings.ini"
+fi
 TODAY=$(gahshomar --lang en panel --format json)
 jq_() { python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print(eval(sys.argv[2], {}, d))' "$TODAY" "$1"; }
 PM=$(jq_ "persian['m']") PD=$(jq_ "persian['d']")
@@ -98,8 +115,11 @@ start_sway() {
 T0=
 STEPS=()
 film_x() {
+  rm -f "$OUT/$NAME.raw.mkv"
   ffmpeg -loglevel error -y -f x11grab -draw_mouse 1 -framerate 15 -video_size "${W}x${H}" -i "$DISPLAY" \
     -c:v ffv1 "$OUT/$NAME.raw.mkv" & FILM=$!
+  # The film starts when ffmpeg has opened the screen and made its file.
+  for _ in $(seq 100); do [ -e "$OUT/$NAME.raw.mkv" ] && break; sleep 0.02; done
   T0=$(date +%s.%N)
 }
 # step "English caption" "Persian caption": the caption from now until the next step.

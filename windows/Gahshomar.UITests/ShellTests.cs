@@ -123,7 +123,7 @@ public class ShellTests
         app.Find("TrayDate");
         App.Settle(2000);
         app.Step("The other calendar", "تقویم دیگر");
-        app.Mouse(lang == "fa" ? "TrayGregorian" : "TrayPersian");
+        app.Mouse("TrayGregorian");
         App.Settle(1500);
         app.Step("Pick a month from the grid of twelve", "برگزیدن ماه از جدول دوازده‌تایی");
         app.Mouse("TrayMonthButton");
@@ -143,7 +143,7 @@ public class ShellTests
     {
         var name = lang == "fa" ? Gahshomar.Kit.Strings.Fa.App : Gahshomar.Kit.Strings.En.App;
         var t = lang == "fa" ? Gahshomar.Kit.Strings.Fa : Gahshomar.Kit.Strings.En;
-        using var app = new App(lang, pins: ScreenTests.Pins, video: $"jumplist-{lang}", videoArea: new Rectangle(0, 0, 1240, 1080));
+        using var app = new App(lang, pins: ScreenTests.Pins, video: $"jumplist-{lang}", videoArea: new Rectangle(0, 0, 1440, 1080));
         app.Step("Today’s Persian day on the taskbar button", "روز شمسی امروز روی دکمهٔ نوار وظیفه");
         App.Settle(3000);
         var desktop = app.Automation.GetDesktop();

@@ -106,6 +106,11 @@ module Tests {
         ok = eq(logger, "feb 29 clamp", Cal.toGregorian(up[1][0] as Number), [2027, 2, 28]) && ok;
         // ... and 30 Esfand on 29 Esfand.
         ok = eq(logger, "leap clamp", Cal.toPersian(up[2][0] as Number), [1405, 12, 29]) && ok;
+        // What is kept of Coming up goes when the phone or the watch changes something.
+        Store.set("occ", true);
+        ok = eq(logger, "occasions on", Store.upcoming(today, 9).size() > 1, true) && ok;
+        Store.set("occ", false);
+        ok = eq(logger, "occasions off again", Store.upcoming(today, 9).size(), 1) && ok;
         // Before its start year an event does not happen.
         var early = Store.between(Cal.fromPersian(1379, 1, 1), Cal.fromPersian(1379, 12, 29));
         var sara = false;
@@ -235,7 +240,10 @@ module Tests {
             }
             ok = eq(logger, d + " found", all.size() >= 2, true) && ok;
         }
+        Store.receive({"events" => [{"t" => "x", "c" => 1, "m" => 1, "d" => 2}]});
+        ok = eq(logger, "one event", Store.upcoming(Cal.fromGregorian(2027, 1, 1), 1).size(), 1) && ok;
         Store.receive({"events" => []});
+        ok = eq(logger, "phone removed it", Store.upcoming(Cal.fromGregorian(2027, 1, 1), 1).size(), 0) && ok;
         Store.set("occ", true);
         Store.set("langSet", null);
         return ok;

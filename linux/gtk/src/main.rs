@@ -10,6 +10,7 @@ mod app;
 mod dialogs;
 mod grid;
 mod pins;
+mod room;
 mod side;
 mod testing;
 mod tour;
@@ -20,6 +21,11 @@ use adw::prelude::*;
 pub const APP_ID: &str = "org.gahshomar.Gahshomar";
 
 fn main() -> gtk::glib::ExitCode {
+    // Persian is the only Arabic-script language here. Without this, Pango on a desktop in
+    // another language may pick a font's Arabic digit shapes, where ۴ looks like ۳.
+    if std::env::var_os("PANGO_LANGUAGE").is_none() {
+        std::env::set_var("PANGO_LANGUAGE", "fa");
+    }
     let app = adw::Application::builder()
         .application_id(APP_ID)
         .flags(gtk::gio::ApplicationFlags::HANDLES_COMMAND_LINE)

@@ -57,6 +57,10 @@ pub struct Ui {
     pages: gtk::Stack,
     /// Set while widgets are being filled in, so their change signals do nothing.
     pub filling: Cell<bool>,
+    /// The window is short (landscape phone): the Pinned tab's grid shows one week.
+    pub short: Cell<bool>,
+    /// There, the user asked for the whole month.
+    pub whole_month: Cell<bool>,
 }
 
 pub fn t(st: &St) -> &'static Strings {
@@ -157,6 +161,8 @@ impl Ui {
             me: RefCell::new(Weak::new()),
             pages,
             filling: Cell::new(false),
+            short: Cell::new(false),
+            whole_month: Cell::new(false),
         });
         *ui.me.borrow_mut() = Rc::downgrade(&ui);
         ui.install();
@@ -166,6 +172,15 @@ impl Ui {
                 // Rebuild after the breakpoint has finished applying.
                 let u = ui.clone();
                 glib::idle_add_local_once(move || u.rebuild_if_needed());
+            }
+        });
+        // A short window shows one week on the phone's Pinned tab: redraw when that changes.
+        let w = Rc::downgrade(&ui);
+        ui.win.connect_notify_local(Some("css-classes"), move |win, _| {
+            let short = win.has_css_class("gs-short");
+            let Some(ui) = w.upgrade() else { return };
+            if ui.short.replace(short) != short {
+                glib::idle_add_local_once(move || ui.refresh());
             }
         });
         // The date changes at midnight (or after a resume or time-zone change) without a restart.
@@ -235,7 +250,7 @@ impl Ui {
     /// Redraws everything from the state.
     pub fn refresh(&self) {
         let st = self.st.borrow();
-        self.win.set_title(Some(t(&st).app));
+        self.win.set_title(Some(t(&st).app_full));
         self.filling.set(true);
         if let Some(p) = self.parts.borrow().as_ref() {
             for c in &p.controls {
@@ -249,6 +264,9 @@ impl Ui {
             }
             for s in &p.sides {
                 s.refresh(&st);
+                // A short window (a phone on its side) packs the column tighter, so its
+                // buttons are on screen.
+                s.root.set_spacing(if self.short.get() { 4 } else { 10 });
             }
         }
         self.filling.set(false);
@@ -624,13 +642,9 @@ impl Ui {
         b.set_margin_end(12);
         b.set_margin_top(6);
         b.set_margin_bottom(12);
-        b.append(&row1);
         b.append(&g1.root);
         b.append(&side.root);
-        let cal_page = gtk::ScrolledWindow::builder()
-            .hscrollbar_policy(gtk::PolicyType::Never)
-            .child(&adw::Clamp::builder().maximum_size(640).child(&b).build())
-            .build();
+        let cal_page = fixed_top(&row1, &b);
         let p1 = stack.add_titled(&cal_page, Some("calendar"), tt.tab_cal);
         p1.set_icon_name(Some("x-office-calendar-symbolic"));
         // Pinned view: the same controls and month (tap a day to pin it), then the table.
@@ -643,13 +657,9 @@ impl Ui {
         b2.set_margin_end(12);
         b2.set_margin_top(6);
         b2.set_margin_bottom(12);
-        b2.append(&row2);
         b2.append(&g2.root);
         b2.append(&pins.root);
-        let pin_page = gtk::ScrolledWindow::builder()
-            .hscrollbar_policy(gtk::PolicyType::Never)
-            .child(&adw::Clamp::builder().maximum_size(640).child(&b2).build())
-            .build();
+        let pin_page = fixed_top(&row2, &b2);
         let p2 = stack.add_titled(&pin_page, Some("pinned"), tt.tab_pin);
         p2.set_icon_name(Some("view-pin-symbolic"));
         let bar = adw::ViewSwitcherBar::builder().stack(&stack).reveal(true).build();
@@ -667,6 +677,26 @@ impl Ui {
         parts.stack = Some(stack);
         (tv.upcast(), parts)
     }
+}
+
+/// A phone page: the quick controls stay at the top (always one tap away), and what
+/// is under them scrolls.
+fn fixed_top(controls: &gtk::FlowBox, body: &gtk::Box) -> gtk::Box {
+    body.set_margin_top(0);
+    let top = adw::Clamp::builder().maximum_size(640).child(controls).build();
+    top.set_margin_start(12);
+    top.set_margin_end(12);
+    top.set_margin_top(6);
+    top.set_margin_bottom(4);
+    let scroll = gtk::ScrolledWindow::builder()
+        .hscrollbar_policy(gtk::PolicyType::Never)
+        .vexpand(true)
+        .child(&adw::Clamp::builder().maximum_size(640).child(body).build())
+        .build();
+    let page = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    page.append(&top);
+    page.append(&scroll);
+    page
 }
 
 /// Phone controls: the calendar switch, then month and year, on one line when they fit

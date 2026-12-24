@@ -24,8 +24,8 @@
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
             </Grid>
-            <toolkit:GridSplitter x:Name="Split0" Grid.Column="1" ResizeBehavior="PreviousAndNext" ResizeDirection="Columns" AutomationProperties.AutomationId="Split0" ManipulationCompleted="Splitter_Done" />
-            <toolkit:GridSplitter x:Name="Split1" Grid.Column="3" ResizeBehavior="PreviousAndNext" ResizeDirection="Columns" AutomationProperties.AutomationId="Split1" Visibility="Collapsed" ManipulationCompleted="Splitter_Done" />
+            <toolkit:GridSplitter x:Name="Split0" Grid.Column="1" ResizeBehavior="PreviousAndNext" ResizeDirection="Columns" AutomationProperties.AutomationId="Split0" ManipulationCompleted="Splitter_Done" KeyUp="Splitter_KeyUp" />
+            <toolkit:GridSplitter x:Name="Split1" Grid.Column="3" ResizeBehavior="PreviousAndNext" ResizeDirection="Columns" AutomationProperties.AutomationId="Split1" Visibility="Collapsed" ManipulationCompleted="Splitter_Done" KeyUp="Splitter_KeyUp" />
         </Grid>
         <!-- One column (narrow windows): the quick controls stay on top, the rest scrolls. -->
         <Grid x:Name="Single" Visibility="Collapsed">

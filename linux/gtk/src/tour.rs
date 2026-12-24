@@ -113,6 +113,16 @@ fn finish(ui: &Ui) {
     }
 }
 
+/// The part of `w` on screen, in `to`'s coordinates: a list inside a scrolled pane
+/// is cut to the pane, so the ring never takes in what lies past its edge.
+fn visible_bounds(w: &gtk::Widget, to: &impl IsA<gtk::Widget>) -> Option<gtk::graphene::Rect> {
+    let r = w.compute_bounds(to)?;
+    match w.ancestor(gtk::ScrolledWindow::static_type()).and_then(|sw| sw.compute_bounds(to)) {
+        Some(view) => r.intersection(&view),
+        None => Some(r),
+    }
+}
+
 const GAP: f32 = 14.0;
 const EDGE: f32 = 10.0;
 
@@ -191,7 +201,7 @@ fn show(ui: &Rc<Ui>, from: usize) {
     {
         let a = anchor.clone();
         dim.set_draw_func(move |da, cr, w, h| {
-            let Some(r) = a.compute_bounds(da) else { return };
+            let Some(r) = visible_bounds(&a, da) else { return };
             let pad = 4.0;
             let (x, y, rw, rh) =
                 (r.x() as f64 - pad, r.y() as f64 - pad, r.width() as f64 + 2.0 * pad, r.height() as f64 + 2.0 * pad);
@@ -228,7 +238,7 @@ fn show(ui: &Rc<Ui>, from: usize) {
                 return None;
             }
             let (lw, lh) = (layer.width() as f32, layer.height() as f32);
-            let r = a.compute_bounds(layer)?;
+            let r = visible_bounds(&a, layer)?;
             let (min_w, nat_w, _, _) = c.measure(gtk::Orientation::Horizontal, -1);
             let cw = (nat_w as f32).min(lw - 2.0 * EDGE).max(min_w as f32);
             let (_, ch, _, _) = c.measure(gtk::Orientation::Vertical, cw as i32);

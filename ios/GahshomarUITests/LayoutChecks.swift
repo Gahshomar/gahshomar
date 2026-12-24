@@ -103,7 +103,9 @@ extension GahshomarUITests {
                 let backdrop = e.elementType == .image && f.width >= window.width * 0.9 && f.height >= window.height * 0.6
                 // Undo, Redo and Paste are the system's keyboard shortcut bar on iPad.
                 let shortcutBar = ["undo", "Redo", "Paste"].contains(e.label) && f.minY >= window.maxY - 120
-                if f.width > 1, f.height > 1, !backdrop, !shortcutBar, f.intersects(area.insetBy(dx: 0, dy: 1)) {
+                // The keyboard's own shade, wider than the screen on purpose.
+                let keyboardShade = e.elementType == .image && (e.identifier + e.label).contains("AdditionalDimmingOverlay")
+                if f.width > 1, f.height > 1, !backdrop, !shortcutBar, !keyboardShade, f.intersects(area.insetBy(dx: 0, dy: 1)) {
                     let text = e.label.isEmpty ? e.identifier : e.label
                     leaves.append(Leaf(label: "\(e.elementType.rawValue):\(text.prefix(40))", frame: f, scroller: s))
                 }

@@ -44,6 +44,7 @@ public sealed partial class CalendarPage : UserControl
     void Host_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         Layout(e.NewSize.Width);
+        FitPanes();
         ArrangeControls();
         FitClearAll();
         FitButtons();
@@ -67,7 +68,6 @@ public sealed partial class CalendarPage : UserControl
 
         Single.Visibility = mode == Mode.One ? Visibility.Visible : Visibility.Collapsed;
         Panes.Visibility = mode == Mode.One ? Visibility.Collapsed : Visibility.Visible;
-        var widths = LoadWidths();
         switch (mode)
         {
             case Mode.One:
@@ -86,9 +86,9 @@ public sealed partial class CalendarPage : UserControl
                 LeftStack.Children.Add(PinnedPart);
                 Grid.SetColumn(DayPart, 2);
                 Panes.Children.Add(DayPart);
-                Col0.Width = new GridLength(1, GridUnitType.Star); Col0.MinWidth = 480;
+                Col0.Width = new GridLength(1, GridUnitType.Star); Col0.MinWidth = PaneFit.Left2; Col0.MaxWidth = double.PositiveInfinity;
                 ColSplit0.Width = new GridLength(16);
-                Col1.Width = new GridLength(widths.Day2, GridUnitType.Pixel); Col1.MinWidth = 300; Col1.MaxWidth = 560;
+                Col1.MinWidth = PaneFit.Day2;
                 ColSplit1.Width = new GridLength(0); Col2.Width = new GridLength(0); Col2.MinWidth = 0;
                 Split1.Visibility = Visibility.Collapsed;
                 ComingScroll.MaxHeight = double.PositiveInfinity;
@@ -101,11 +101,11 @@ public sealed partial class CalendarPage : UserControl
                 Panes.Children.Add(PinnedPart);
                 Grid.SetColumn(DayPart, 4);
                 Panes.Children.Add(DayPart);
-                Col0.Width = new GridLength(widths.Cal3, GridUnitType.Pixel); Col0.MinWidth = 320;
+                Col0.MinWidth = PaneFit.Cal3;
                 ColSplit0.Width = new GridLength(16);
-                Col1.Width = new GridLength(1, GridUnitType.Star); Col1.MinWidth = 680; Col1.MaxWidth = double.PositiveInfinity;
+                Col1.Width = new GridLength(1, GridUnitType.Star); Col1.MinWidth = PaneFit.Pins3; Col1.MaxWidth = double.PositiveInfinity;
                 ColSplit1.Width = new GridLength(16);
-                Col2.Width = new GridLength(widths.Day3, GridUnitType.Pixel); Col2.MinWidth = 340;
+                Col2.MinWidth = PaneFit.Day3;
                 Split1.Visibility = Visibility.Visible;
                 ComingScroll.MaxHeight = double.PositiveInfinity;
                 Pinned.Scrolls = true;
@@ -116,6 +116,28 @@ public sealed partial class CalendarPage : UserControl
         Month.RowHeight = mode == Mode.Three ? 52 : 44;
         Pinned.Layout(mode == Mode.Three);
         FitButtons();
+    }
+
+    /// <summary>The side columns at the widths the user chose, or narrower when the window has no
+    /// room for them; the dividers can't take more than there is either.</summary>
+    void FitPanes()
+    {
+        var width = Host.ActualWidth - Panes.Margin.Left - Panes.Margin.Right;
+        var saved = LoadWidths();
+        if (Current == Mode.Two)
+        {
+            Col1.MaxWidth = PaneFit.MostDay(width);
+            Col1.Width = new GridLength(PaneFit.Two(width, saved.Day2), GridUnitType.Pixel);
+        }
+        else if (Current == Mode.Three)
+        {
+            var (cal, day) = PaneFit.Three(width, saved.Cal3, saved.Day3);
+            var sides = PaneFit.Sides(width);
+            Col0.MaxWidth = sides - day;
+            Col2.MaxWidth = sides - cal;
+            Col0.Width = new GridLength(cal, GridUnitType.Pixel);
+            Col2.Width = new GridLength(day, GridUnitType.Pixel);
+        }
     }
 
     /// <summary>Quick controls: one row when they fit (Persian | Gregorian, month, year, ‹ ›,
@@ -211,21 +233,32 @@ public sealed partial class CalendarPage : UserControl
         catch (System.Text.Json.JsonException) { return d; }
     }
 
-    void Splitter_Done(object sender, Microsoft.UI.Xaml.Input.ManipulationCompletedRoutedEventArgs e)
+    void Splitter_Done(object sender, Microsoft.UI.Xaml.Input.ManipulationCompletedRoutedEventArgs e) => Moved(sender);
+
+    // The dividers move with the arrow keys too.
+    void Splitter_KeyUp(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
     {
-        SaveWidths();
+        if (e.Key is Windows.System.VirtualKey.Left or Windows.System.VirtualKey.Right) Moved(sender);
+    }
+
+    void Moved(object divider)
+    {
+        SaveWidths(divider);
+        FitPanes();
         ArrangeControls();
         FitClearAll();
         FitButtons();
     }
 
-    void SaveWidths()
+    // Only the column that was moved: the other one may be narrower than chosen, for lack of room.
+    void SaveWidths(object divider)
     {
         var w = LoadWidths();
         w = Current switch
         {
             Mode.Two => w with { Day2 = Col1.ActualWidth },
-            Mode.Three => w with { Cal3 = Col0.ActualWidth, Day3 = Col2.ActualWidth },
+            Mode.Three when divider == Split0 => w with { Cal3 = Col0.ActualWidth },
+            Mode.Three => w with { Day3 = Col2.ActualWidth },
             _ => w,
         };
         M.Set(AppModel.Keys.Panes, System.Text.Json.JsonSerializer.Serialize(w));

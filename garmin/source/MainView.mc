@@ -10,6 +10,12 @@ class MainView extends WatchUi.View {
         View.initialize();
     }
 
+    //! Looks through the events before the first drawing: the watch limits how long each
+    //! call may take, and drawing a long name needs most of that on a Forerunner 255.
+    function onShow() as Void {
+        Store.upcoming(Cal.today(), 1);
+    }
+
     function onUpdate(dc as Dc) as Void {
         Ui.clear(dc);
         Sub.draw(dc);
