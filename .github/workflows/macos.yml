@@ -123,12 +123,8 @@ jobs:
             name=$(basename "$raw" .mp4)
             read -r from length < <(ios/scripts/mac-captions.py steps "ios/videos/raw/$name.log" "$raw.start" "ios/videos/raw/$name.json")
             # macOS dims the whole screen under its "Automation Running" notice while UI tests
-            # run (no setting turns it off): find where white ended up (the middle of each
-            # second's brightest value; 16 to 235 in the video) and undo that dimming.
-            white=$(ffmpeg -v error -ss "$from" -t "$length" -i "$raw" -an \
-              -vf "fps=1,signalstats,metadata=print:key=lavfi.signalstats.YMAX:file=-" -f null - \
-              | sed -n 's/.*YMAX=//p' | sort -n \
-              | awk '{v[NR]=$1} END {w=(v[int((NR+1)/2)]-16)/219; if (NR==0 || w>1) w=1; if (w<0.3) w=0.3; printf "%.2f", w}')
+            # run (no setting turns it off): find where white ended up and undo that dimming.
+            white=$("$RUNNER_TEMP/cap/bin/python" ios/scripts/mac-captions.py white "$raw" "$from" "$length")
             echo "$name: white at $white"
             ffmpeg -v error -y -ss "$from" -t "$length" -i "$raw" -vf "colorlevels=rimax=$white:gimax=$white:bimax=$white" \
               -c:v libx264 -preset veryfast -crf 23 -pix_fmt yuv420p "ios/videos/raw/$name-cut.mp4"

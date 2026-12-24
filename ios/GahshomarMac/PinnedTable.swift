@@ -36,15 +36,22 @@ struct PinnedTable: View {
                     VStack(spacing: 0) {
                         header(t, f, wide: wide, first: first, second: second)
                         Divider()
-                        List {
+                        // Clicks go through the list's own selection: a tap gesture on a row
+                        // would keep macOS from dragging it.
+                        List(selection: shown) {
                             ForEach(rows) { r in
                                 row(r, wide: wide, first: first, second: second, f: f)
                                     .listRowSeparator(.visible)
-                                    .listRowBackground(r.date == model.selected ? Color.accentColor.opacity(0.12) : nil)
                             }
                             .onMove { model.movePins(from: $0, to: $1) }
                         }
                         .listStyle(.plain)
+                        // A double click also goes back to the month of the row that is already
+                        // selected (there is no right-click menu).
+                        .contextMenu(forSelectionType: String.self) { _ in
+                        } primaryAction: { dates in
+                            if let date = dates.first { show(date) }
+                        }
                         .scrollContentBackground(.hidden)
                         .alternatingRowBackgrounds()
                         // Rows reused after a language change keep the old direction otherwise.
@@ -59,6 +66,14 @@ struct PinnedTable: View {
                 .accessibilityIdentifier("pinnedTable")
             }
         }
+    }
+
+    private var shown: Binding<String?> {
+        Binding { model.selected } set: { if let date = $0 { show(date) } }
+    }
+
+    private func show(_ date: String) {
+        withAnimation(.snappy(duration: 0.15)) { model.select(date) }
     }
 
     private func header(_ t: Strings, _ f: Fmt, wide: Bool, first: CalendarKind, second: CalendarKind) -> some View {
@@ -120,8 +135,8 @@ struct PinnedTable: View {
         }
         .padding(.vertical, 2)
         .contentShape(Rectangle())
-        .onTapGesture { withAnimation(.snappy(duration: 0.15)) { model.select(r.date) } }
         .accessibilityElement(children: .combine)
+        .accessibilityAction { show(r.date) }
         .accessibilityIdentifier("pin-\(r.date)")
     }
 }

@@ -206,8 +206,10 @@ final class MacUITests: XCTestCase {
     func testAbout() {
         for lang in AppLang.allCases {
             let t = launch(lang)
-            app.menuBars.menuBarItems.element(boundBy: 1).click() // the app's menu, after the Apple menu
-            let about = app.menuItems.matching(NSPredicate(format: "title CONTAINS %@", lang == .fa ? "دربارهٔ" : "About")).firstMatch
+            // The app's own menu, after the Apple menu (which has an "About This Mac").
+            let menu = app.menuBars.menuBarItems.element(boundBy: 1)
+            menu.click()
+            let about = menu.menuItems.matching(NSPredicate(format: "title CONTAINS %@", lang == .fa ? "دربارهٔ" : "About")).firstMatch
             XCTAssertTrue(about.waitForExistence(timeout: 3), "no About in the app's menu")
             about.click()
             let name = app.staticTexts.matching(NSPredicate(format: "value == %@ OR label == %@", t.fullName, t.fullName)).firstMatch
@@ -342,10 +344,22 @@ final class MacUITests: XCTestCase {
                        "occasions hidden")
     }
 
-    /// Dragging a pinned row changes the order.
+    /// Clicking a pinned row shows that day, and dragging one changes the order.
     func testReorderPins() {
         launch(.en)
         let first = el("pin-2026-12-18"), second = el("pin-2027-03-21")
+        second.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).click()
+        XCTAssertTrue(el("day-2027-03-21").waitForExistence(timeout: 3), "a click does not show the pinned day")
+        XCTAssertEqual(text("selectedDay"), "March 21, 2027")
+        settle()
+        snap("pins-selected")
+        click("nextMonth")
+        click("nextMonth")
+        XCTAssertTrue(el("day-2027-03-21").waitForNonExistence(timeout: 3))
+        second.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).doubleClick()
+        XCTAssertTrue(el("day-2027-03-21").waitForExistence(timeout: 3), "a double click does not go back to the pinned day")
+        first.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).click()
+        settle()
         XCTAssertLessThan(first.frame.midY, second.frame.midY)
         XCTContext.runActivity(named: "Drag the first pinned date below the second") { _ in
             let from = first.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
@@ -355,6 +369,11 @@ final class MacUITests: XCTestCase {
         settle()
         XCTAssertGreaterThan(el("pin-2026-12-18").frame.midY, el("pin-2027-03-21").frame.midY, "the pinned date did not move")
         snap("pins-reordered")
+        app.terminate()
+        launch(.fa, dark: true)
+        el("pin-2027-03-21").coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).click()
+        settle()
+        snap("pins-selected-fa-dark")
     }
 
     // MARK: closing and reopening
