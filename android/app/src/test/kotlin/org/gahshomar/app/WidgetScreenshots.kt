@@ -73,6 +73,10 @@ class WidgetScreenshots {
     }
 
     @Test @Config(qualifiers = "+night") fun monthEnDark() { shot("widget-month-en-dark", Lang.EN, MonthWidget(), DpSize(360.dp, 380.dp)) }
+    @Test fun todayIconEn() { shot("widget-today-icon-en", Lang.EN, TodayWidget(), DpSize(64.dp, 64.dp)) }
+    @Test @Config(qualifiers = "+night") fun todayIconEnDark() { shot("widget-today-icon-en-dark", Lang.EN, TodayWidget(), DpSize(64.dp, 64.dp)) }
+    @Test @Config(qualifiers = "+fa-rIR-ldrtl") fun todayIconFa() { shot("widget-today-icon-fa", Lang.FA, TodayWidget(), DpSize(64.dp, 64.dp)) }
+    @Test @Config(qualifiers = "+fa-rIR-ldrtl-night") fun todayIconFaDark() { shot("widget-today-icon-fa-dark", Lang.FA, TodayWidget(), DpSize(64.dp, 64.dp)) }
     @Test @Config(qualifiers = "+night") fun todayEnDark() { shot("widget-today-en-dark", Lang.EN, TodayWidget(), DpSize(170.dp, 170.dp)) }
 
     @Test fun monthTallEn() {
@@ -117,7 +121,18 @@ class WidgetLongNames {
                 shot("sweep/widget-$name-$l-${size.first}x${size.second}-${(scale * 100).toInt()}" + if (months) "-months" else "", lang, w, DpSize(size.first.dp, size.second.dp), scale, months, day)
             }.onFailure { bad += it.message!! }
         for (scale in listOf(1f, 1.3f, 2f)) {
-            for (size in listOf(110 to 110, 110 to 170, 150 to 150, 170 to 170, 250 to 110)) check("today", TodayWidget(), size, scale)
+            // One cell of a phone upright and sideways, of a tablet, and long one-cell strips: day and month.
+            for (size in listOf(40 to 40, 48 to 48, 57 to 102, 64 to 64, 80 to 80, 127 to 51, 57 to 220, 276 to 57)) {
+                check("today", TodayWidget(), size, scale)
+                // Two drawn texts, whole and apart, and the full date for screen readers.
+                val drawn = views.filterIsInstance<android.widget.ImageView>().filter { it.drawable is android.graphics.drawable.BitmapDrawable }
+                val boxes = drawn.map { v -> android.graphics.Rect().also { v.getGlobalVisibleRect(it) } }
+                if (drawn.size != 2 || android.graphics.Rect.intersects(boxes[0], boxes[1])) bad += "icon size $size at $scale: $boxes"
+                val said = views.mapNotNull { it.contentDescription?.toString() }
+                val f = org.gahshomar.shared.Fmt(lang, org.gahshomar.core.MonthNames.IRANIAN)
+                if (said.none { f.persianLong(day) in it }) bad += "icon size $size says $said"
+            }
+            for (size in listOf(130 to 102, 110 to 110, 110 to 170, 150 to 150, 170 to 170, 250 to 110)) check("today", TodayWidget(), size, scale)
             for (size in listOf(250 to 110, 250 to 170, 320 to 110, 320 to 170, 360 to 170, 360 to 250, 420 to 200)) check("coming", ComingUpWidget(), size, scale)
             for (size in listOf(250 to 250, 250 to 380, 250 to 450, 250 to 600, 300 to 600, 320 to 300, 320 to 380, 360 to 300, 360 to 380, 360 to 500, 420 to 600))
                 for (months in listOf(false, true)) check("month", MonthWidget(), size, scale, months)

@@ -446,6 +446,37 @@ rules:
     applies: [ios]
     review: Do the search pictures show the event's name and Persian date, and does choosing it open that day?
 
+  - id: released-build-is-tested
+    since: 2026-12-24
+    rule: >-
+      Widgets, tiles and watch surfaces are tested in the very build people install, minified and
+      signed for release, not only in the test build; a widget that keeps loading fails. No Android build is
+      handed over or published before that has passed (6.0.0-dev.190 went out with widgets that never loaded).
+    exceptions: >-
+      The watch tile's test (job watch in android.yml) has never run before and may fail without stopping
+      the build until it has passed once; from then on it stops it too. Until then the builder opens the
+      picture it makes of the released watch app's tile, and hands over no watch build if the tile is not right.
+    applies: [android, wear]
+    review: Does the evidence, or for CI-made evidence the pending list, include the widgets on a Home Screen from the released APK, new and as an update?
+
+  - id: android-icon-sized-widget
+    since: 2026-12-24
+    rule: >-
+      The Android Today widget can be made as small as an app icon (1 x 1). It then shows today's
+      Persian day and month and nothing else, as large as they fit; from about 2 x 2 up it also has
+      the weekday and the year.
+    applies: [android]
+    review: Do the pictures show the Today widget at icon size, in both languages, with the day and month whole and readable?
+
+  - id: events-on-the-watch
+    since: 2026-12-24
+    rule: >-
+      The user's yearly events go from the phone to the Wear OS and Apple Watch apps, with every
+      change and deletion, also when the watch was away. The watch only shows them. Garmin has
+      none (rule garmin-converter).
+    applies: [wear, watch, android, ios]
+    review: Do tests show an event that was added, changed and deleted on the phone arrive on the watch, also after several changes at once?
+
   - id: iphone-widget-sizes
     since: 2026-12-24
     rule: >-

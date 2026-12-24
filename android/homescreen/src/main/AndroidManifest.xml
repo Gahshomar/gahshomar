@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The app whose widgets it shows. -->
+    <queries><package android:name="org.gahshomar.gahshomar" /></queries>
+    <application android:label="Home Screen for tests" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+        <activity android:name="android.app.Activity" android:exported="true" />
+    </application>
+</manifest>

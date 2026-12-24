@@ -1,0 +1,62 @@
+[
+  {
+    "step": "added",
+    "sent": {
+      "events": "[{\"id\":\"e1\",\"title\":\"Arash's birthday\",\"cal\":\"persian\",\"m\":10,\"d\":5,\"alarm\":1,\"note\":\"\"}]",
+      "lang": "EN",
+      "names": "IRANIAN",
+      "occasions": true,
+      "week": "MONDAY"
+    }
+  },
+  {
+    "step": "another added",
+    "sent": {
+      "events": "[{\"id\":\"e1\",\"title\":\"Arash's birthday\",\"cal\":\"persian\",\"m\":10,\"d\":5,\"alarm\":1,\"note\":\"\"},{\"id\":\"e2\",\"title\":\"تولد مینا\",\"cal\":\"persian\",\"m\":11,\"d\":12,\"alarm\":1,\"note\":\"\"}]",
+      "lang": "EN",
+      "names": "IRANIAN",
+      "occasions": true,
+      "week": "MONDAY"
+    }
+  },
+  {
+    "step": "changed",
+    "sent": {
+      "events": "[{\"id\":\"e1\",\"title\":\"Arash\",\"cal\":\"persian\",\"m\":10,\"d\":9,\"alarm\":1,\"note\":\"\"},{\"id\":\"e2\",\"title\":\"تولد مینا\",\"cal\":\"persian\",\"m\":11,\"d\":12,\"alarm\":1,\"note\":\"\"}]",
+      "lang": "EN",
+      "names": "IRANIAN",
+      "occasions": true,
+      "week": "MONDAY"
+    }
+  },
+  {
+    "step": "deleted",
+    "sent": {
+      "events": "[{\"id\":\"e1\",\"title\":\"Arash\",\"cal\":\"persian\",\"m\":10,\"d\":9,\"alarm\":1,\"note\":\"\"}]",
+      "lang": "EN",
+      "names": "IRANIAN",
+      "occasions": true,
+      "week": "MONDAY"
+    }
+  },
+  {
+    "step": "settings changed",
+    "sent": {
+      "events": "[{\"id\":\"e1\",\"title\":\"Arash\",\"cal\":\"persian\",\"m\":10,\"d\":9,\"alarm\":1,\"note\":\"\"}]",
+      "lang": "FA",
+      "names": "AFGHAN",
+      "occasions": false,
+      "week": "MONDAY"
+    }
+  },
+  {
+    "step": "last one deleted",
+    "sent": {
+      "events": "[]",
+      "lang": "FA",
+      "names": "AFGHAN",
+      "occasions": false,
+      "week": "MONDAY"
+    }
+  }
+]

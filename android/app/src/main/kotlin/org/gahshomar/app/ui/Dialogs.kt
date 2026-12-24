@@ -1,6 +1,9 @@
 package org.gahshomar.app.ui
 
+import android.Manifest
 import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -36,6 +39,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -57,6 +61,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,6 +75,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.DialogWindowProvider
@@ -77,6 +83,11 @@ import androidx.core.view.WindowCompat
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.gahshomar.app.PhoneCalendar
+import org.gahshomar.app.PhoneCalendars
 import org.gahshomar.core.CalendarKind
 import org.gahshomar.core.CoreException
 import org.gahshomar.core.EventProblem
@@ -253,7 +264,7 @@ fun EventEditor(s: AppState, editing: Editing, fullScreen: Boolean) {
     }
 }
 
-/** Add to my calendar: an .ics file of the chosen events, each year's date as its own all-day event. */
+/** Add to my calendar: the chosen events, each year's date as its own all-day event, into a calendar on the phone or an .ics file. */
 @Composable
 fun ExportScreen(s: AppState, fullScreen: Boolean) {
     val f = s.fmt
@@ -282,16 +293,61 @@ fun ExportScreen(s: AppState, fullScreen: Boolean) {
         val send = Intent(Intent.ACTION_SEND).setType("text/calendar").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         ctx.startActivity(Intent.createChooser(send, t.addToCalendar))
     }
+    // Straight into a calendar on the phone: Google Calendar's phone app cannot open the file.
+    val phone = remember { PhoneCalendars(ctx.contentResolver) }
+    val scope = rememberCoroutineScope()
+    var calendars by remember { mutableStateOf<List<PhoneCalendar>?>(null) }
+    var refused by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    var adding by remember { mutableStateOf(false) }
+    fun choose() = scope.launch {
+        val found = withContext(Dispatchers.IO) { runCatching { phone.writable() }.getOrDefault(emptyList()) }
+        if (found.isEmpty()) problem = t.noCalendar else calendars = found
+    }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { given ->
+        if (given.values.all { it }) choose() else refused = true
+    }
+    fun addDates(to: PhoneCalendar) {
+        adding = true
+        scope.launch {
+            val done = withContext(Dispatchers.IO) { 
+                runCatching {
+                    val gone = s.store.inCalendar - events.map { it.id }.toSet()
+                    s.store.inCalendar += ids
+                    phone.add(to.id, ids.toSet(), gone, s.today, s.store.book.calendarDates(ids, opts)).also { s.store.inCalendar -= gone }
+                }
+            }
+            adding = false
+            calendars = null
+            done.onSuccess {
+                s.message = if (it.written == 0) t.datesCurrent(to.name) else t.datesAdded(f.num(it.written), to.name)
+                s.exporting = false
+            }.onFailure { problem = t.addFailed }
+        }
+    }
+    calendars?.let { CalendarPicker(s, it, adding, onClose = { calendars = null }, onAdd = ::addDates) }
     BackHandler { s.exporting = false }
     AppDialog(
         title = t.exportTitle, closeLabel = t.close, onClose = { s.exporting = false }, fullScreen = fullScreen,
         bottom = {
             Column {
                 HorizontalDivider()
-                Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) {
-                    OutlinedButton(onClick = ::share, enabled = exp != null) { Text(t.share) }
-                    Button(onClick = { save.launch("gahshomar.ics") }, enabled = exp != null, modifier = Modifier.testTag("saveIcs")) { Text(t.saveIcs) }
+                if (refused) Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(t.calendarNotAllowed, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = {
+                        refused = false
+                        ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null)))
+                    }) { Text(t.openSettings) }
                 }
+                problem?.let { Text(it, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+                Button(
+                    onClick = {
+                        problem = null
+                        refused = false
+                        permission.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR))
+                    },
+                    enabled = exp != null, modifier = Modifier.fillMaxWidth().padding(16.dp).testTag("addDates"),
+                ) { Text(t.addDates) }
             }
         },
     ) {
@@ -328,14 +384,57 @@ fun ExportScreen(s: AppState, fullScreen: Boolean) {
             if (exp == null) t.pickOne else t.exportSummary(f.num(exp.events.toInt()), f.num(exp.dates.toInt()), f.long(exp.until, s.cal) + " (" + f.long(exp.until, s.cal.let { if (it == CalendarKind.PERSIAN) CalendarKind.GREGORIAN else CalendarKind.PERSIAN }) + ")"),
             Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.titleSmall,
         )
-        t.exportSteps.forEachIndexed { i, (a, b) ->
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+        SectionHeader(t.asFile)
+        Text(t.asFileNote, style = MaterialTheme.typography.bodyMedium)
+        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onClick = ::share, enabled = exp != null) { Text(t.share) }
+            OutlinedButton(onClick = { save.launch("gahshomar.ics") }, enabled = exp != null, modifier = Modifier.testTag("saveIcs")) { Text(t.saveIcs) }
+        }
+        t.exportSteps.forEach { (a, b) ->
             Row(Modifier.padding(vertical = 3.dp)) {
-                Text(f.num(i + 1), Modifier.width(24.dp), style = MaterialTheme.typography.bodySmall)
                 Text(buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(a) }; append(" "); append(b) }, style = MaterialTheme.typography.bodySmall)
             }
         }
         Spacer(Modifier.size(24.dp))
     }
+}
+
+/** The calendars on the phone the dates can go into, one chosen, as Android's own choice dialogs. */
+@Composable
+private fun CalendarPicker(s: AppState, calendars: List<PhoneCalendar>, adding: Boolean, onClose: () -> Unit, onAdd: (PhoneCalendar) -> Unit) {
+    val t = s.fmt.t
+    var on by remember { mutableStateOf(calendars.first()) }
+    AlertDialog(
+        onDismissRequest = { if (!adding) onClose() },
+        title = { Text(t.whichCalendar) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                calendars.forEach { c ->
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 56.dp).selectable(c == on, enabled = !adding, role = Role.RadioButton) { on = c }.testTag("calendar-${c.id}"),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(c == on, null)
+                        Spacer(Modifier.width(12.dp))
+                        Box(Modifier.size(12.dp).background(Color(c.color).copy(alpha = 1f), CircleShape))
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text(c.name, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyLarge)
+                            if (c.account.isNotBlank() && c.account != c.name) Text(c.account, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+                Text(t.whichCalendarNote, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodyMedium)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onAdd(on) }, enabled = !adding, modifier = Modifier.testTag("addNow")) {
+                if (adding) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text(t.add)
+            }
+        },
+        dismissButton = { TextButton(onClick = onClose, enabled = !adding) { Text(t.cancel) } },
+    )
 }
 
 /** Settings: language, week start, month names, occasions, backups, the tour. */

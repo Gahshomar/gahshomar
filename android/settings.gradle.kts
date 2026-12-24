@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "gahshomar-android"
-include(":core", ":app", ":wear")
+include(":core", ":app", ":wear", ":homescreen")

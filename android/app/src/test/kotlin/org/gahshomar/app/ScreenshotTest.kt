@@ -57,6 +57,7 @@ class PhoneScreenshots {
     @Test fun editorFa() = shot("phone-editor-fa-dark", Lang.FA, true) { it.newEvent() }
     @Test fun editorWithYearFa() = shot("phone-editor-fa-year-light", Lang.FA, false) { it.edit(it.store.book.get("s1")!!) }
     @Test fun exportEn() = shot("phone-export-en-light", Lang.EN, false) { it.exporting = true }
+    @Test fun exportFa() = shot("phone-export-fa-dark", Lang.FA, true) { it.exporting = true }
     @Test fun settingsFa() = shot("phone-settings-fa-light", Lang.FA, false) { it.settings = true }
     @Test fun settingsEn() = shot("phone-settings-en-dark", Lang.EN, true) { it.settings = true }
     /** The week-start list open, dialog included: Saturday, Sunday, Monday. */
@@ -95,6 +96,8 @@ class TabletScreenshots {
     @Test fun boardFa() = shot("tablet-board-fa-light", Lang.FA, false) { it.select("2026-12-21") }
     @Test fun boardEn() = shot("tablet-board-en-dark", Lang.EN, true) { it.select("2026-12-21") }
     @Test fun editorEn() = shot("tablet-editor-en-light", Lang.EN, false) { it.newEvent() }
+    @Test fun exportEn() = shot("tablet-export-en-light", Lang.EN, false) { it.exporting = true }
+    @Test fun exportFa() = shot("tablet-export-fa-dark", Lang.FA, true) { it.exporting = true }
     @Test fun tourPinsFa() = shot("tablet-tour-fa-11", Lang.FA, false) { it.tour = TourStep.Pins }
 }
 

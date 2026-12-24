@@ -175,6 +175,11 @@ class Store private constructor(private val sp: SharedPreferences, deviceTags: (
         saveEvents()
     }
 
+    /** The yearly events that were added to the phone's calendar, so that one deleted here can be taken out there. */
+    var inCalendar: Set<String>
+        get() = sp.getStringSet(K_IN_CALENDAR, emptySet())!!.toSet()
+        set(v) = sp.edit().putStringSet(K_IN_CALENDAR, v).apply()
+
     private fun changed() {
         _rev.value += 1
         listeners.forEach { it() }
@@ -195,6 +200,7 @@ class Store private constructor(private val sp: SharedPreferences, deviceTags: (
         private const val K_WEEK = "week"
         private const val K_NAMES = "names"
         private const val K_PINS = "pins"
+        private const val K_IN_CALENDAR = "inCalendar"
         private const val K_TOUR = "tourSeen"
         private const val K_SIDE = "sideWidth"
         private const val K_MONTH = "monthWidth"

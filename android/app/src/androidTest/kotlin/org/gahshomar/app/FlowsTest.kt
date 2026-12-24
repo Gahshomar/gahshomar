@@ -132,6 +132,9 @@ class FlowsTest {
         beat(800)
         tap(node(hasTestTag("save")), 1800)
 
+        // Below Android 10 a test cannot make the calendar this needs.
+        if (android.os.Build.VERSION.SDK_INT >= 29) intoTheCalendar()
+
         settings(store)
     }
 
@@ -180,6 +183,31 @@ class FlowsTest {
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()
         assertEquals("the date did not land last", before.drop(1) + before.first(), store.pins)
+    }
+
+    /** Your events into a calendar on the phone: Android asks for access, then the app asks which calendar. */
+    private fun intoTheCalendar() {
+        val name = if (lang == Lang.FA) "شخصی" else "Personal"
+        LocalCalendar.create(name)
+        step("Add your events to a calendar on the phone: Android asks first", "افزودن رویدادها به تقویم گوشی: نخست اندروید اجازه می‌خواهد")
+        // Big screens have it as a button, phones in the menu.
+        if (!exists(hasText(t.addToCalendar))) tap(node(hasContentDescription(t.more)))
+        tap(node(hasText(t.addToCalendar)), 1500)
+        rule.onAllNodes(hasTestTag("addDates")).onLast().performClick()
+        val allow = device.wait(androidx.test.uiautomator.Until.findObject(androidx.test.uiautomator.By.res(java.util.regex.Pattern.compile(".*:id/permission_allow_button"))), 10_000)
+        assertTrue("Android did not ask for calendar access", allow != null)
+        Thread.sleep(1500)
+        allow!!.click()
+        step("Pick the calendar, then Add", "انتخاب تقویم، سپس افزودن")
+        rule.waitUntil(15_000) { runCatching { exists(hasText(name)) }.getOrDefault(false) }
+        beat(1500)
+        tap(node(hasText(name)), 1200)
+        node(hasTestTag("addNow")).performClick()
+        rule.waitUntil(30_000) { !exists(hasTestTag("addDates")) }
+        beat(2500)
+        val phone = PhoneCalendars(InstrumentationRegistry.getInstrumentation().targetContext.contentResolver)
+        assertTrue("$name is not on the phone", phone.writable().any { it.name == name })
+        LocalCalendar.delete(name)
     }
 
     private fun count(m: androidx.compose.ui.test.SemanticsMatcher) =

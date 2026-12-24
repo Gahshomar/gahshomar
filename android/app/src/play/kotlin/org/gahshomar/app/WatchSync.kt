@@ -12,17 +12,18 @@ object WatchSync {
     const val WATCH_PATH = "/gahshomar/state"
 
     fun send(context: Context) {
-        val store = Store.get(context)
+        runCatching { Wearable.getDataClient(context).putDataItem(state(Store.get(context)).asPutDataRequest().setUrgent()) }
+    }
+
+    /** All the watch needs, each time: a watch that was away gets the latest state, not the steps to it. */
+    fun state(store: Store): PutDataMapRequest {
         val p = store.prefs
-        runCatching {
-            val req = PutDataMapRequest.create(WATCH_PATH).apply {
-                dataMap.putString("events", store.book.toJson())
-                dataMap.putString("lang", p.lang.name)
-                dataMap.putString("names", p.names.name)
-                dataMap.putString("week", p.week.name)
-                dataMap.putBoolean("occasions", p.occasions)
-            }.asPutDataRequest().setUrgent()
-            Wearable.getDataClient(context).putDataItem(req)
+        return PutDataMapRequest.create(WATCH_PATH).apply {
+            dataMap.putString("events", store.book.toJson())
+            dataMap.putString("lang", p.lang.name)
+            dataMap.putString("names", p.names.name)
+            dataMap.putString("week", p.week.name)
+            dataMap.putBoolean("occasions", p.occasions)
         }
     }
 }
