@@ -78,9 +78,13 @@ sealed class Board(string output) : IDisposable
     {
         Console.WriteLine($"screen {Screen.Largest()}");
         PastSignInPage();
-        // A window of the machine's own (a Linux update prompt) stands in the pictures otherwise.
-        foreach (var name in new[] { "wsl", "WindowsTerminal", "OpenConsole" })
-            foreach (var p in Process.GetProcessesByName(name)) try { p.Kill(); } catch (Exception) { }
+        // The machine opens a prompt of its own (a Linux update) at any moment; taking the focus closes the board.
+        using var prompts = new Timer(_ =>
+        {
+            foreach (var name in new[] { "wsl", "WindowsTerminal" })
+                foreach (var p in Process.GetProcessesByName(name))
+                    try { p.Kill(); Console.WriteLine($"closed {name}"); } catch (Exception) { }
+        }, null, 0, 500);
         Theme.Set(dark: false);
         App(En);
         Open();
@@ -219,12 +223,15 @@ sealed class Board(string output) : IDisposable
     }
 
     /// <summary>The app with its example events, out of the way.</summary>
-    static void App(Words w)
+    void App(Words w)
     {
         foreach (var p in Process.GetProcessesByName("Gahshomar")) { p.Kill(); p.WaitForExit(5000); }
         Application.LaunchStoreApp(Environment.GetEnvironmentVariable("GAHSHOMAR_AUMID")!, $"--reset --lang={w.Lang} --no-tour --demo");
         Settle(8000);
-        Keyboard.TypeSimultaneously(VirtualKeyShort.LWIN, VirtualKeyShort.KEY_M);
+        // The app's window, and the console the machine's own agent runs in.
+        foreach (var window in Desktop.FindAllChildren(cf => cf.ByClassName("WinUIDesktopWin32WindowClass").Or(cf.ByClassName("ConsoleWindowClass"))))
+            try { window.Patterns.Window.PatternOrDefault?.SetWindowVisualState(WindowVisualState.Minimized); }
+            catch (Exception e) { Console.WriteLine(e.Message); }
         Settle(1500);
     }
 
@@ -241,12 +248,13 @@ sealed class Board(string output) : IDisposable
     void Open()
     {
         if (DashboardWindow() is not null) { Keyboard.TypeSimultaneously(VirtualKeyShort.LWIN, VirtualKeyShort.KEY_W); Settle(2500); }
-        for (var i = 0; i < 3 && DashboardWindow() is null; i++)
+        for (var i = 0; i < 5 && DashboardWindow() is null; i++)
         {
             Keyboard.TypeSimultaneously(VirtualKeyShort.LWIN, VirtualKeyShort.KEY_W);
-            Retry.WhileNull(DashboardWindow, TimeSpan.FromSeconds(12));
+            var came = Retry.WhileNull(DashboardWindow, TimeSpan.FromSeconds(12)).Result is not null;
+            Settle(6000);
+            if (DashboardWindow() is null) Console.WriteLine(came ? "the board closed again" : "the board did not open");
         }
-        Settle(6000);
     }
 
     /// <summary>Takes Windows' own widgets off, so that the pictures show ours.</summary>
