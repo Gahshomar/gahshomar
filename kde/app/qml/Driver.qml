@@ -542,6 +542,23 @@ Item {
                 grab("sweep-" + lang + "-" + w + "x" + h + "-export")
                 then(() => exportDialog.close(), 300)
             }
+            // the tour on a phone and a tablet width: every step frames its control beside the strip, not under it
+            for (const [w, h] of [[360, 740], [768, 1024]]) {
+                const at = lang + " " + w + "x" + h + " tour"
+                resize(w, h)
+                then(() => tour.begin(), 500)
+                for (let k = 0; k < root.tourSteps.length; k++) {
+                    then(() => {
+                        const r = find("tourFrame"), f = r.mapToItem(null, 0, 0), s = tour.mapToItem(null, 0, 0), t = tour.target.mapToItem(null, tour.target.width / 2, 0)
+                        if (!tour.running || tour.i !== k) return fail(at + ": step " + (k + 1) + " is missing")
+                        if (!r.visible || r.height < 10 || t.x < f.x || t.x > f.x + r.width || t.y < f.y - 1 || t.y > f.y + r.height) fail(at + ": " + tour.step.id + " is not framed")
+                        if (f.y < s.y + tour.height - 1 && f.y + r.height > s.y + 1 + 3) fail(at + ": the strip covers " + tour.step.id)
+                        if (k === 0 || k === 7 || k === 11) grabNow("sweep-" + lang + "-" + w + "x" + h + "-tour-" + (k + 1))
+                    }, 100)
+                    then(() => tour.go(1), 350)
+                }
+                then(() => { if (tour.running) fail(at + ": more steps than checked"); tour.running = false; scrollBack() }, 300)
+            }
         }
     }
 
