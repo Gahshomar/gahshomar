@@ -26,6 +26,7 @@ struct _GahshomarPopup {
   int select_day; /* after picking a month: the day to select in it, or 0 */
   int year_page;
   gboolean persian, updating;
+  gboolean to_today; /* asked back to today; the service's answer takes us there */
 
   GtkWidget *caption, *title;
   GtkWidget *cal_persian, *cal_gregorian, *today_button;
@@ -178,13 +179,14 @@ static void show_day(GahshomarPopup *self) {
 static void refresh(GahshomarPopup *self);
 
 static void day_clicked(GtkButton *button, GahshomarPopup *self) {
+  self->to_today = FALSE;
   g_free(self->selected);
   self->selected = g_strdup(g_object_get_data(G_OBJECT(button), "iso"));
   GList *cells = gtk_container_get_children(GTK_CONTAINER(self->grid));
   for (GList *l = cells; l; l = l->next) {
     const char *iso = g_object_get_data(l->data, "iso");
     GtkStyleContext *c = gtk_widget_get_style_context(l->data);
-    if (iso && g_str_equal(iso, self->selected) && !g_str_equal(iso, self->today))
+    if (iso && g_str_equal(iso, self->selected) && g_strcmp0(iso, self->today) != 0)
       gtk_style_context_add_class(c, "gahshomar-selected");
     else
       gtk_style_context_remove_class(c, "gahshomar-selected");
@@ -406,8 +408,9 @@ static void got_today(GObject *bus, GAsyncResult *result, gpointer data) {
   GahshomarPopup *self = data;
   JsonObject *o = json_node_get_object(node);
   const char *iso = json_object_get_string_member(o, "iso");
-  /* A new day, or the first: the popup moves to it. */
-  if (g_strcmp0(iso, self->today) != 0) {
+  /* Asked for, a new day, or the first: the popup moves to it. */
+  if (self->to_today || g_strcmp0(iso, self->today) != 0) {
+    self->to_today = FALSE;
     g_free(self->today);
     self->today = g_strdup(iso);
     g_free(self->selected);
@@ -488,8 +491,7 @@ static void calendar_toggled(GtkToggleButton *button, GahshomarPopup *self) {
 
 /* Today, in the calendar on screen. */
 static void today_clicked(GtkButton *button, GahshomarPopup *self) {
-  /* Forgetting the last answer makes the next one move the popup. */
-  g_clear_pointer(&self->today, g_free);
+  self->to_today = TRUE;
   call(self, "Today", g_variant_new("(s)", ""), self->cancel, got_today);
 }
 

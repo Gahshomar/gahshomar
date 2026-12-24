@@ -220,11 +220,29 @@ int main(int argc, char **argv) {
   expect("a changed language shows at once", W("جمعه ۲۷ آذر ۱۴۰۵", "Friday 27 Azar 1405"));
   picture("other-language");
 
-  /* The service ends (an update, say): it is started again. */
+  /* The service hangs: what is pressed meanwhile happens once it answers again. */
+  g_autofree char *freeze = g_strdup_printf("kill -STOP $(cat '%s/service.pid')", home);
+  g_autofree char *thaw = g_strdup_printf("kill -CONT $(cat '%s/service.pid')", home);
   g_file_set_contents(prefs, fa ? "{\"lang\":\"fa\"}" : "{\"lang\":\"en\"}", -1, NULL);
+  expect("and back", W("Friday 27 Azar 1405", "جمعه ۲۷ آذر ۱۴۰۵"));
+  result("the service hangs", system(freeze) == 0);
+  gahshomar_popup_reset(GAHSHOMAR_POPUP(popup));
+  settle(300);
+  press(W("21", "۲۱"));
+  settle(300);
+  result("and goes on", system(thaw) == 0);
+  expect("a day pressed meanwhile is shown", W("Saturday 21 Azar 1405", "شنبه ۲۱ آذر ۱۴۰۵"));
+  press(W("Today", "امروز"));
+  expect("and Today still works", W("Friday 27 Azar 1405", "جمعه ۲۷ آذر ۱۴۰۵"));
+
+  /* The service ends (an update, say): it is started again. */
   g_autofree char *stop = g_strdup_printf("%s/stop-service", home);
   result("stopping the service", system(stop) == 0);
-  expect("a stopped service is started again", W("Friday 27 Azar 1405", "جمعه ۲۷ آذر ۱۴۰۵"));
+  gahshomar_popup_reset(GAHSHOMAR_POPUP(popup));
+  press(W("21", "۲۱")); /* before it is back */
+  expect("a stopped service is started again", W("Saturday 21 Azar 1405", "شنبه ۲۱ آذر ۱۴۰۵"));
+  press(W("Today", "امروز"));
+  expect("and all goes on", W("Friday 27 Azar 1405", "جمعه ۲۷ آذر ۱۴۰۵"));
 
   gtk_widget_destroy(window);
   settle(200);
