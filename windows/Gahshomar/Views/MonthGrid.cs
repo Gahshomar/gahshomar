@@ -89,8 +89,8 @@ public sealed class MonthGrid : UserControl
             var size = Math.Min(rowHeight - 12, Compact ? 26 : 34);
             var cell = new Grid { Width = size, Height = size, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 0, 0) };
             var circle = new Ellipse { Width = size, Height = size };
-            if (isSel) circle.Fill = (Brush)res["AccentFillColorDefaultBrush"];
-            else if (d.IsToday) { circle.Stroke = (Brush)res["AccentFillColorDefaultBrush"]; circle.StrokeThickness = 2; }
+            if (isSel) circle.Style = (Style)res["AccentShape"];
+            else if (d.IsToday) circle.Style = (Style)res["AccentRing"];
             cell.Children.Add(circle);
             cell.Children.Add(new TextBlock
             {
@@ -98,7 +98,7 @@ public sealed class MonthGrid : UserControl
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
                 FontSize = Compact ? 12 : 14,
                 FontWeight = isSel || d.IsToday ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal,
-                Foreground = (Brush)res[isSel ? "TextOnAccentFillColorPrimaryBrush" : d.InMonth ? "TextFillColorPrimaryBrush" : "TextFillColorTertiaryBrush"],
+                Style = (Style)res[isSel ? "DayTextSelected" : d.InMonth ? "DayText" : "DayTextOtherMonth"],
             });
             var dots = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 3) };
             if (d.HasEvents) dots.Children.Add(new Ellipse { Width = 5, Height = 5, Fill = (Brush)res["EventBrush"] });

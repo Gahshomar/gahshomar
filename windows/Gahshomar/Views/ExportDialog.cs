@@ -26,7 +26,7 @@ public static class ExportDialog
             var label = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             label.Children.Add(new Microsoft.UI.Xaml.Shapes.Ellipse { Width = 7, Height = 7, Fill = (Brush)res["EventBrush"], VerticalAlignment = VerticalAlignment.Center });
             label.Children.Add(new TextBlock { Text = f.Title(e) });
-            label.Children.Add(new TextBlock { Text = f.Every(e), Style = (Style)res["CaptionTextBlockStyle"], Foreground = (Brush)res["TextFillColorSecondaryBrush"], VerticalAlignment = VerticalAlignment.Center });
+            label.Children.Add(new TextBlock { Text = f.Every(e), Style = (Style)res["SecondaryCaption"], VerticalAlignment = VerticalAlignment.Center });
             var cb = new CheckBox { Content = label, IsChecked = !e.Sample || events.Length == 1 };
             AutomationProperties.SetAutomationId(cb, "export-" + e.Id);
             AutomationProperties.SetName(cb, f.Title(e) + f.Sep + f.Every(e));

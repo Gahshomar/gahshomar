@@ -182,7 +182,7 @@ public sealed class Strings
         YearsAhead = "چند سال آینده", YearsN = s => $"{s} سال",
         IncludeReminders = "با یادآوری‌ها",
         ExportSummary = (e, d, u) => $"{e} رویداد، {d} تاریخ، تا {u}.",
-        PickOne = "دست‌کم یک رویداد برگزینید.", SaveIcs = "ذخیرهٔ فایل ‎.ics…", IcsFileType = "فایل تقویم", Steps = "گام‌ها",
+        PickOne = "دست‌کم یک رویداد برگزینید.", SaveIcs = "ذخیرهٔ فایل ics…", IcsFileType = "فایل تقویم", Steps = "گام‌ها",
         ExportSteps =
         [
             ("تقویم گوگل:", "تنظیمات، درون‌بُرد و برون‌بُرد، درون‌بُرد."),
