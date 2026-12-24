@@ -74,7 +74,7 @@
                     <ThemeResources>
                       <Icons><Icon Path="Assets\Square44x44Logo.png" /></Icons>
                       <Screenshots><Screenshot Path="Assets\WidgetToday.png" DisplayAltText="Today’s Persian date" /></Screenshots>
-                      <DarkMode />
+                      <DarkMode><Screenshots><Screenshot Path="Assets\WidgetTodayDark.png" DisplayAltText="Today’s Persian date" /></Screenshots></DarkMode>
                       <LightMode />
                     </ThemeResources>
                   </Definition>
@@ -85,7 +85,7 @@
                     <ThemeResources>
                       <Icons><Icon Path="Assets\Square44x44Logo.png" /></Icons>
                       <Screenshots><Screenshot Path="Assets\WidgetMonth.png" DisplayAltText="The month in the Persian calendar" /></Screenshots>
-                      <DarkMode />
+                      <DarkMode><Screenshots><Screenshot Path="Assets\WidgetMonthDark.png" DisplayAltText="The month in the Persian calendar" /></Screenshots></DarkMode>
                       <LightMode />
                     </ThemeResources>
                   </Definition>

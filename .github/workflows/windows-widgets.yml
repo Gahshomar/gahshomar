@@ -75,7 +75,10 @@ jobs:
           choco install ffmpeg -y --no-progress | Out-Null
           exit 0 # the board says itself what it lacks
       - name: Pin and use the widgets
-        run: driver/WidgetsBoard.exe run board
+        run: |
+          # Something on the machine starts wsl.exe every 30 seconds, whose window would close the board and stand in the films.
+          reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe" /v Debugger /d "$env:SystemRoot\System32\systray.exe" /f
+          driver/WidgetsBoard.exe run board
       - name: The app's own error log
         if: always()
         run: Get-ChildItem "$env:LOCALAPPDATA\Packages\Gahshomar.GahshomarPersianCalendar_*\LocalState\crash.log" -ErrorAction SilentlyContinue | Get-Content

@@ -16,7 +16,8 @@ using Application = FlaUI.Core.Application;
 /// a picture and the UI Automation tree of the screen; the use in each language is filmed.</summary>
 sealed class Board(string output) : IDisposable
 {
-    const string Provider = "Gahshomar";
+    // As in the app's manifest; the board names each widget so.
+    const string Provider = "Gahshomar", DateName = "Persian date", CalendarName = "Persian calendar";
     readonly UIA3Automation automation = new();
     readonly List<string> problems = [];
     AutomationElement Desktop => automation.GetDesktop();
@@ -134,6 +135,13 @@ sealed class Board(string output) : IDisposable
             });
         }
 
+        Try("previews, dark", () =>
+        {
+            Theme.Set(dark: true);
+            Open();
+            foreach (var name in new[] { DateName, CalendarName }) { Preview(name, "dark"); ClosePicker(); }
+        });
+
         foreach (var p in problems) Console.WriteLine("PROBLEM " + p);
         return problems.Count == 0;
     }
@@ -150,11 +158,10 @@ sealed class Board(string output) : IDisposable
     void Use(Words w)
     {
         App(w);
-        using var film = new Film(Path.Combine(output, $"widgets-{w.Lang}.mp4"));
-        // It starts as the board comes up.
-        film.Step(w.CaptionBoard);
         Open();
-        Stage($"{w.Lang}-board");
+        using var film = new Film(Path.Combine(output, $"widgets-{w.Lang}.mp4"));
+        film.Step(w.CaptionBoard);
+        Settle(3000);
         film.Step(w.CaptionMedium);
         Resize(Date, "Medium");
         Pictures(w, "light");
@@ -271,7 +278,7 @@ sealed class Board(string output) : IDisposable
             var clock = Stopwatch.StartNew();
             while (DashboardWindow() is not null && Plus is null && clock.Elapsed < TimeSpan.FromSeconds(100)) Settle(500);
             Settle(5000);
-            if (Plus is not null) return;
+            if (Plus is not null) { Wait(() => Cards().Any(Drawn)); return; }
             Console.WriteLine(DashboardWindow() is null ? "the board is not open" : $"the board is still loading after {clock.Elapsed.TotalSeconds:0} s");
             Stage("not-loaded");
             if (DashboardWindow() is not null) { Keyboard.TypeSimultaneously(VirtualKeyShort.LWIN, VirtualKeyShort.KEY_W); Settle(2500); }
@@ -285,44 +292,49 @@ sealed class Board(string output) : IDisposable
         Settle(3000);
         for (var i = 0; i < 12; i++)
         {
-            var other = Cards().FirstOrDefault(c => c.Properties.Name.ValueOrDefault != Provider);
+            var other = Cards().FirstOrDefault(c => c.Properties.Name.ValueOrDefault is not (DateName or CalendarName));
             if (other is null) return;
-            if (!Menu(other, "Unpin")) { Console.WriteLine($"cannot take {other.Properties.Name.ValueOrDefault} off"); return; }
+            if (!Menu(other, "Remove")) { Check(false, $"cannot take {other.Properties.Name.ValueOrDefault} off"); return; }
             Settle(1500);
         }
     }
 
     void Pin()
     {
-        // The picker lists providers; the provider's widgets are shown beside it, one at a time or below each other.
-        for (var i = 0; i < 6 && (Date is null || Calendar is null); i++)
-        {
-            var had = Cards().Count;
-            if (Plus is not { } plus) { Console.WriteLine("no Add Widgets button"); return; }
-            Press(plus, "Add Widgets");
-            Settle(3500);
-            if (Wait(() => Dialog()?.FindFirstDescendant(cf => cf.ByName(Provider).And(cf.ByControlType(ControlType.ListItem))), 30) is not { } mine) { Stage("no-provider"); return; }
-            Press(mine, Provider);
-            Settle(5000);
-            Stage("picker");
-            var want = Date is null ? "Persian date" : "Persian calendar";
-            var add = Dialog()?.FindFirstDescendant(cf => cf.ByName("Add widget").And(cf.ByControlType(ControlType.Button)));
-            if (Dialog()?.FindFirstDescendant(cf => cf.ByName(want)) is { } named && i % 2 == 0) { Press(named, want); Settle(2000); }
-            else if (Date is not null || i > 0)
+        foreach (var name in new[] { DateName, CalendarName })
+            for (var i = 0; i < 3 && Card(name) is null; i++)
             {
-                // The next one: its page, or further down.
-                if (Dialog()?.FindFirstDescendant(cf => cf.ByName("Next", PropertyConditionFlags.MatchSubstring | PropertyConditionFlags.IgnoreCase).And(cf.ByControlType(ControlType.Button))) is { } next) Press(next, "Next");
-                else if (add is not null) { Mouse.MoveTo(new Point(add.BoundingRectangle.X + 60, add.BoundingRectangle.Y - 200)); Mouse.Scroll(-6); }
-                Settle(2500);
+                if (!Preview(name, "light")) return;
+                if (Dialog()?.FindFirstDescendant(cf => cf.ByName("Add widget").And(cf.ByControlType(ControlType.Button))) is { } add) Press(add, "Add widget");
+                Wait(() => Card(name) is { } card && Drawn(card), 30);
+                ClosePicker();
+                Console.WriteLine($"on the board: {string.Join(", ", Cards().Select(c => c.Properties.Name.ValueOrDefault))}");
             }
-            Stage("chosen");
-            var buttons = Dialog()?.FindAllDescendants(cf => cf.ByName("Add widget").And(cf.ByControlType(ControlType.Button))) ?? [];
-            Console.WriteLine($"{buttons.Length} Add widget buttons");
-            var button = buttons.LastOrDefault(b => b.IsEnabled && !b.IsOffscreen);
-            if (button is not null) { Press(button, "Add widget"); Wait(() => Cards().Count > had && Cards().All(Drawn), 30); Settle(3000); }
-            if (Dialog()?.FindFirstDescendant(cf => cf.ByAutomationId("Close")) is { } close) { Press(close, "Close"); Settle(1500); }
-            Console.WriteLine($"{had} widgets before, {Cards().Count} now; date {Date is not null}, calendar {Calendar is not null}");
+    }
+
+    /// <summary>Opens Windows' Add widget dialog at one of our widgets, and pictures it with the preview.</summary>
+    bool Preview(string name, string theme)
+    {
+        if (Plus is not { } plus) { Check(false, "no Add Widgets button"); return false; }
+        Press(plus, "Add Widgets");
+        if (Wait(() => Dialog()?.FindFirstDescendant(cf => cf.ByName(Provider).And(cf.ByControlType(ControlType.ListItem))), 30) is not { } mine) { Check(false, "Gahshomar is not in the Add widget dialog"); return false; }
+        Settle(1500);
+        Press(mine, Provider);
+        Settle(4000);
+        // Our widgets are pages in the dialog, in the order of the app's manifest.
+        if (name == CalendarName)
+        {
+            if (Dialog()?.FindFirstDescendant(cf => cf.ByAutomationId("NextPageButton")) is not { } next) { Check(false, "no second page in the Add widget dialog"); return false; }
+            Press(next, "Next Page");
+            Settle(2500);
         }
+        Picture($"add-{(name == DateName ? "date" : "calendar")}-{theme}", Dialog());
+        return true;
+    }
+
+    void ClosePicker()
+    {
+        if (Dialog()?.FindFirstDescendant(cf => cf.ByAutomationId("Close")) is { } close) { Press(close, "Close"); Settle(1500); }
     }
 
     void Resize(AutomationElement? card, string size)
@@ -361,7 +373,7 @@ sealed class Board(string output) : IDisposable
     AutomationElement? Dialog() => DashboardWindow()?.FindFirstDescendant(cf => cf.ByName("Add widget").And(cf.ByControlType(ControlType.Window)));
     AutomationElement? Button(string name) => DashboardWindow()?.FindFirstDescendant(cf => cf.ByControlType(ControlType.Button).And(cf.ByName(name)));
 
-    /// <summary>The widgets on the board: each is named after its provider.</summary>
+    /// <summary>The widgets on the board.</summary>
     List<AutomationElement> Cards() => DashboardWindow()?.FindAllDescendants(cf => cf.ByAutomationId("RootGrid").And(cf.ByControlType(ControlType.Group))).ToList() ?? [];
     /// <summary>Whether a widget shows more than its own name yet.</summary>
     static bool Drawn(AutomationElement c)
@@ -370,9 +382,9 @@ sealed class Board(string output) : IDisposable
         catch (System.Runtime.InteropServices.COMException) { return false; }
     }
 
-    static bool IsCalendar(AutomationElement c) => Has(c, En.Gregorian) || Has(c, Fa.Gregorian);
-    AutomationElement? Calendar => Cards().FirstOrDefault(c => c.Properties.Name.ValueOrDefault == Provider && IsCalendar(c));
-    AutomationElement? Date => Cards().FirstOrDefault(c => c.Properties.Name.ValueOrDefault == Provider && !IsCalendar(c));
+    AutomationElement? Card(string name) => Cards().FirstOrDefault(c => c.Properties.Name.ValueOrDefault == name);
+    AutomationElement? Calendar => Card(CalendarName);
+    AutomationElement? Date => Card(DateName);
 
     /// <summary>Whether the widget holds this text, whole (writing-direction marks aside).</summary>
     static bool Has(AutomationElement? card, string text)
