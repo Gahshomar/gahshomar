@@ -445,6 +445,18 @@ rules:
     applies: [garmin]
     review: Does the test watch face show the three dates as plain text, right for today and without an icon?
 
+  - id: garmin-many-watches
+    since: 2026-12-24
+    rule: >-
+      Public Garmin material (store texts and pictures, website, mockups, videos and their
+      descriptions) shows and names a range of the watches the app runs on, never one model
+      as the face of the app. A set of pictures has at least three clearly different families,
+      such as a Forerunner, a Venu, an Instinct and a fēnix. Naming one model is fine where a
+      step differs on it, or to say which watch a picture or video shows. The fēnix 8 stays a
+      watch the app is tested on.
+    applies: [garmin, site]
+    review: Do the store listing, website page, mockups and videos show several different Garmin watches, and does the text say that the app runs on many of them?
+
   - id: garmin-persian-glance-size
     since: 2026-12-24
     rule: >-
