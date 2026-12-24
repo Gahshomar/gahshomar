@@ -36,7 +36,7 @@ sealed class CommandPalette(string output) : Driver(output)
         StartApp(En.Lang, Day);
         Open();
         Stage("palette");
-        if (Window() is null) { Check(false, "the Command Palette opens"); return Passed(); }
+        if (!InFront()) { Check(false, "the Command Palette opens"); return Passed(); }
         foreach (var w in new[] { En, Fa })
             Try($"{w.Lang} light", () =>
             {
@@ -114,6 +114,7 @@ sealed class CommandPalette(string output) : Driver(output)
     }
 
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
 
     /// <summary>The app on the mockups' day and a palette that knows only it.</summary>
     void Fresh(Words w)
@@ -126,19 +127,32 @@ sealed class CommandPalette(string output) : Driver(output)
 
     void Open()
     {
-        for (var i = 0; i < 5 && Box() is null; i++)
+        for (var i = 0; i < 5 && !InFront(); i++)
         {
+            // Windows opens its Start menu by itself on a new machine; it stays above the palette and takes the typing.
+            var front = FrontProcess();
+            Console.WriteLine($"in front: {front}");
+            if (front is "StartMenuExperienceHost" or "SearchHost" or "ShellExperienceHost") { Keyboard.Type(VirtualKeyShort.ESCAPE); Settle(1500); }
             Application.LaunchStoreApp("Microsoft.CommandPalette_8wekyb3d8bbwe!App");
-            Wait(() => Box() is not null, 25);
+            Wait(InFront, 25);
         }
         Settle(4000);
+    }
+
+    /// <summary>What is typed now goes to the palette.</summary>
+    bool InFront() => Box() is not null && FrontProcess() == Palette;
+
+    static string FrontProcess()
+    {
+        GetWindowThreadProcessId(GetForegroundWindow(), out var id);
+        try { return Process.GetProcessById((int)id).ProcessName; } catch (ArgumentException) { return ""; }
     }
 
     /// <summary>Puts this in the search box in place of what is there.</summary>
     void Type(string text)
     {
-        if (Box() is null) Open();
-        if (Box() is not { } box) { Check(false, "no search box in the palette"); return; }
+        if (!InFront()) Open();
+        if (!InFront() || Box() is not { } box) { Check(false, $"the palette is in front to type “{text}”, not {FrontProcess()}"); return; }
         box.Focus();
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
         Settle(300);
@@ -179,6 +193,7 @@ sealed class CommandPalette(string output) : Driver(output)
     void Picture(string name)
     {
         if (Window() is not { } window) { Check(false, $"no palette for the picture {name}"); return; }
+        Console.WriteLine($"{name}: {string.Join(" | ", Rows().Select(r => Plain(r.Properties.Name.ValueOrDefault)))}");
         Capture.Rectangle(window.BoundingRectangle).ToFile(Path.Combine(Output, $"palette-{name}.png"));
     }
 }
