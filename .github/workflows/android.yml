@@ -425,7 +425,7 @@ jobs:
         with: { name: reproducible, path: repro/*.apk }
 
   # An android-v* tag goes to Google Play's closed test: phone and tablet bundle, Wear OS bundle,
-  # store listing (fastlane/metadata/android, screenshots from the build job). Needs the secret
+  # store listing (fastlane/metadata/android, watch screenshots from the build job). Needs the secret
   # FIREBASE_TEST_LAB_KEY (the service account devices.yml also uses, invited in Play Console with
   # release rights); the app's first upload is made by hand in Play Console.
   play:
@@ -454,10 +454,8 @@ jobs:
         if: env.PLAY_JSON != ''
         run: |
           gem install fastlane --no-document -v '~> 2.230' > /dev/null
-          # The tablet and watch screenshots join the texts, art and phone pictures committed in
+          # The watch screenshots join the texts, art, phone and tablet pictures committed in
           # fastlane/metadata/android.
-          rm -rf store-shots/app/build/store-shots/*/images/phoneScreenshots
-          cp -r store-shots/app/build/store-shots/. fastlane/metadata/android/
           cp -r store-shots/wear/build/store-shots/. fastlane/metadata/android/
           find fastlane/metadata/android -name '*.png' | sort
           up() {

@@ -254,14 +254,14 @@
       ]
     },
     "store-android": {
-      "from": "the phone pictures and feature graphics in fastlane/metadata/android, made by hand in the approved store design; check_sync.py only warns",
+      "from": "the phone and tablet pictures and feature graphics in fastlane/metadata/android, made by hand in the approved store design; check_sync.py only warns",
       "review": true,
       "workflow": "android.yml",
       "paths": [
         "android/app/src/main",
         "android/core/src/main"
       ],
-      "commit": "358cd605f510ee662d9711474a9096cdd0cc2053",
+      "commit": "9bf2908e9efb65248497a288d32ecd0d08a8256a",
       "shots": []
     },
     "store-garmin": {
