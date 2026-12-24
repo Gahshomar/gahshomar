@@ -97,6 +97,9 @@ class WidgetLongNames {
             val r = android.graphics.Rect()
             whole && (0 until l.lineCount).any { l.getEllipsisCount(it) > 0 } || l.height > t.height + 1 || !t.getLocalVisibleRect(r) || r.height() < t.height || r.width() < t.width
         }
+        // Buttons, chips and the selected day's round mark, too.
+        val clipped = views.filter { v -> v.width > 0 && v.height > 0 && android.graphics.Rect().let { r -> !v.getLocalVisibleRect(r) || r.width() < v.width || r.height() < v.height } }
+        org.junit.Assert.assertTrue("Clipped in $name: " + clipped.map { "${it.javaClass.simpleName} ${it.width}x${it.height}" }, clipped.isEmpty())
         org.junit.Assert.assertTrue("Cut in $name: " + cut.map { it.text }, cut.isEmpty())
         // The name, and in the Month widget every control (rule quick-controls), at any size.
         org.junit.Assert.assertTrue("$name: $t", t.any { (if (whole) title else title.take(4)) in it })
@@ -114,7 +117,7 @@ class WidgetLongNames {
                 val whole = true
                 runCatching { shot("sweep/widget-coming-$l-${w}x$h-${(scale * 100).toInt()}", lang, ComingUpWidget(), DpSize(w.dp, h.dp), scale, whole = whole) }.onFailure { bad += it.message!! }
             }
-            for ((w, h) in listOf(250 to 250, 250 to 380, 320 to 300, 320 to 380, 360 to 300, 360 to 380, 360 to 500, 420 to 600)) for (months in listOf(false, true)) {
+            for ((w, h) in listOf(250 to 250, 250 to 380, 250 to 450, 250 to 600, 300 to 600, 320 to 300, 320 to 380, 360 to 300, 360 to 380, 360 to 500, 420 to 600)) for (months in listOf(false, true)) {
                 val whole = true
                 runCatching { shot("sweep/widget-month-$l-${w}x$h-${(scale * 100).toInt()}" + if (months) "-months" else "", lang, MonthWidget(), DpSize(w.dp, h.dp), scale, months, whole) }.onFailure { bad += it.message!! }
             }

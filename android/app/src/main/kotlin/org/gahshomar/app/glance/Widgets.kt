@@ -396,7 +396,7 @@ private fun MonthContent(context: Context, saved: Preferences) {
     val weeks = grid.days.chunked(7)
     val date = f.wday(sel) + " " + f.persianLong(sel)
     val up = d.store.book.comingUp(sel, d.prefs.occasions)
-    val next = up.firstOrNull()?.let { d.title(it) + f.sep + f.countdown(sel, it.date, sel == d.today) }
+    val next = up.firstOrNull()?.let { d.title(it) + f.sep.replaceFirst(" ·", "\u00A0·") + f.countdown(sel, it.date, sel == d.today) }
     val title = (if (months) f.num(month.year) else f.monthTitle(month)) + if (months) " ▴" else " ▾"
     val z = monthSizes(context, d, width, height, date, next, title, weekdayName(grid.weekdays[0], f.lang, true).take(1), rows = if (months) 4 else weeks.size, months)
 
@@ -465,11 +465,13 @@ private fun MonthContent(context: Context, saved: Preferences) {
             }
         } else {
             val cellH = ((gridH - z.weekday) / weeks.size).coerceIn(12f, 44f)
-            val daySp = letterSizes(context, 12f).let { l -> l.firstOrNull { measure(context, f.num(30), it, bold = true).height + 3 <= cellH } ?: l.last() }
+            // The number, its event dot and the round mark around them fit the cell both ways.
+            val cell = minOf(cellH, width / 7 - 1)
+            val daySp = letterSizes(context, 12f).let { l -> l.firstOrNull { sp -> measure(context, f.num(30), sp, bold = true).let { it.height + 3 <= cell && it.width <= cell - 2 } } ?: l.last() }
             val dayH = measure(context, f.num(30), daySp, bold = true).height
             val dots = dayH + 3 <= cellH
             // The round mark: at most 30 dp, but never less than its number and event dot need.
-            val mark = maxOf((cellH - 6).coerceAtMost(30f), dayH + if (dots) 3 else 0)
+            val mark = maxOf((cellH - 6).coerceAtMost(30f), dayH + if (dots) 3 else 0).coerceAtMost(cell)
             // Its own column: a Glance column keeps at most 10 children, and a 6-week month
             // with its header rows went past that, dropping the last week (30 Azar, Yalda).
             Column(GlanceModifier.fillMaxWidth()) {
