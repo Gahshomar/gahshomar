@@ -23,8 +23,8 @@ private fun storeEvents(lang: Lang) = PUBLIC_SAMPLES.replace("\"sample\":true", 
 
 /**
  * The store listing's screenshots, into build/store-shots/<locale>/images/ in fastlane's layout.
- * CI copies them into fastlane/metadata/android before it uploads to Google Play. Public samples
- * only. Phones: at most 2:1 (Play refuses taller pictures), so 411x820 dp.
+ * The pictures in fastlane/metadata/android are made from them by hand, in the store design. Public
+ * samples only. Phones: at most 2:1 (Play refuses taller pictures), so 411x820 dp.
  */
 private fun storePath(lang: Lang, kind: String, n: Int) =
     "build/store-shots/${if (lang == Lang.FA) "fa-IR" else "en-US"}/images/$kind/$n.png"
