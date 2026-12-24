@@ -22,6 +22,18 @@ cat > "$GAHSHOMAR_HOME/events.json" <<JSON
 {"app":"gahshomar","v":2,"events":[{"id":"sara","title":"Sara's birthday","cal":"persian","m":$PM,"d":$PD,"y":1371,"alarm":1,"note":""}]}
 JSON
 FAILS=0
+# A copy of the program with a stand-in app beside it, which notes how it was opened.
+mkdir "$GAHSHOMAR_HOME/bin"
+cp "$BIN" "$GAHSHOMAR_HOME/bin/gahshomar"; BIN="$GAHSHOMAR_HOME/bin/gahshomar"
+printf '#!/bin/sh\necho "opened $*" > "%s/opened"\n' "$GAHSHOMAR_HOME" > "$GAHSHOMAR_HOME/bin/gahshomar-gtk"
+chmod +x "$GAHSHOMAR_HOME/bin/gahshomar-gtk"
+opened() { # opened NAME ARGS LABEL-IN-THE-MENU
+  local id; rm -f "$GAHSHOMAR_HOME/opened"
+  id=$(python3 -c 'import re,sys; print(re.findall(r"\((\d+), \{[^}]*" + re.escape(sys.argv[2]), sys.argv[1])[0])' "$menu" "$3")
+  gdbus call --session -d "$N" -o /MenuBar -m com.canonical.dbusmenu.Event "$id" clicked '<"">' 0 >/dev/null
+  for _ in $(seq 50); do [ -s "$GAHSHOMAR_HOME/opened" ] && break; sleep 0.1; done
+  check "$1" "$(cat "$GAHSHOMAR_HOME/opened" 2>&1)" "opened $2"
+}
 check() { if [ "$2" = "$3" ]; then echo "ok: $1"; else echo "FAIL $1: got [$2], want [$3]"; FAILS=$((FAILS+1)); fi; }
 has() { case "$2" in *"$3"*) echo "ok: $1" ;; *) echo "FAIL $1: [$3] not in [$2]"; FAILS=$((FAILS+1)) ;; esac; }
 
@@ -37,7 +49,8 @@ for lang in en fa; do
     has "en tooltip title" "$(get ToolTip)" "$LONG"
     has "en tooltip has the Gregorian date" "$(get ToolTip)" "$OTHER"
     has "en menu shows the event" "$menu" "Sara's birthday"
-    has "en menu opens the app" "$menu" "Open Gahshomar"
+    opened "en menu opens the app" "" "Open Gahshomar"
+    opened "en menu opens an event's day" "$GAHSHOMAR_TODAY" "Sara's birthday"
   else
     check "fa title is the Persian date only" "$(get Title)" "(<'$FA_TEXT'>,)"
     # GVariant prints the zero-width non-joiner in سه‌شنبه as a Unicode escape.
