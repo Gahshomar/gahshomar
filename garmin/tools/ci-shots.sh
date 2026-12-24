@@ -209,14 +209,14 @@ walk() {
   press menu
   step "Down to the last setting: language" "پایین تا آخرین تنظیم: زبان"
   press down; press down; press down
-  shot "$p-10-language"
+  shot "$p-10-settings-language"
   step "Start: Persian" "شروع: انگلیسی"
   press enter
-  shot "$p-11-switched"
+  shot "$p-11-settings-switched"
   step "Back: Today in Persian" "بازگشت: امروز به انگلیسی"
   press esc
-  shot "$p-12-today-switched"
-  [ "$(face_of "$p-12-today-switched")" = "$(face_of "$p-1-today")" ] && { echo "::error::$device $lang: the language did not change"; failed=1; }
+  shot "$p-12-switched"
+  [ "$(face_of "$p-12-switched")" = "$(face_of "$p-1-today")" ] && { echo "::error::$device $lang: the language did not change"; failed=1; }
   sleep 1
 }
 
