@@ -304,9 +304,9 @@ final class GahshomarUITests: XCTestCase {
                 XCTAssertTrue(el("eventTitle").waitForExistence(timeout: 3))
                 step("Give the event a title", "نوشتن عنوان رویداد")
                 el("eventTitle").tap()
-                el("eventTitle").typeText("تولد مینا")
+                el("eventTitle").typeText("سالگرد ازدواج")
                 tap("save")
-                XCTAssertTrue(reveal(app.buttons.matching(NSPredicate(format: "label CONTAINS 'تولد مینا'")).firstMatch))
+                XCTAssertTrue(reveal(app.buttons.matching(NSPredicate(format: "label CONTAINS 'سالگرد ازدواج'")).firstMatch))
             }
         }
         for (lang, dark) in [(AppLang.fa, true), (.en, false)] {
@@ -837,6 +837,7 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertTrue(row.waitForNonExistence(timeout: 3))
         sleep(1)
         change("language", to: "فارسی")
+        snap("language-turned-\(board ? "ipad" : "iphone")") // in the running app, before it is closed
 
         reopen(in: .fa)
         XCTAssertTrue(el("today").label.contains("امروز"), el("today").label)

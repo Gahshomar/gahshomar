@@ -6,7 +6,9 @@ import WidgetKit
 // redraws the widget. Built into the app too, which runs them for its widget gallery.
 
 private func change(_ f: (inout WidgetMonth, String) -> Void) {
-    let store = DefaultsStore(Shared.defaults), today = AppModel.localToday()
+    // The UI tests' fixed day (a launch argument of the app; never set in the widget itself).
+    let today = UserDefaults.standard.string(forKey: "GahshomarToday") ?? AppModel.localToday()
+    let store = DefaultsStore(Shared.defaults)
     var w = WidgetMonth.load(store, today: today)
     f(&w, today)
     w.save(store)

@@ -29,7 +29,7 @@ CAPLINE, BASELINE = 76, 146
 WEIGHTS = {'Ultralight': 265, 'Regular': 465, 'Black': 665}
 
 INFO = {'info': {'author': 'xcode', 'version': 1}}
-# Drawn in one colour, which the system chooses: Control Center shows an icon only like this.
+# Drawn in one colour, which the system chooses.
 PLAIN = {'properties': {'symbol-rendering-intent': 'template'}}
 TEMPLATE = '''<?xml version="1.0" encoding="UTF-8"?>
 <svg version="1.1" xmlns="http://www.w3.org/2000/svg" width="800" height="600">
