@@ -163,11 +163,9 @@ write('web/public/icon-512.png', await render(tileAt(512), 512));
 write('web/public/favicon.ico', await ico([16, 32]));
 
 // ---- Garmin -----------------------------------------------------------------------------
-// Garmin's own launcher icons are round. The complication is drawn in one colour.
+// Garmin's own launcher icons are round.
 write('garmin/resources/drawables/launcher_icon.png', await render(tile({ margin: 2.5, corner: 0.5 }), 80));
 write('garmin/store/icon.png', await render(tileAt(500), 500));
-write('garmin/resources/drawables/date_icon.svg',
-  `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="4 4 92 92">${art(mono('#ffffff', 0), true)}</svg>\n`);
 
 // ---- Windows ----------------------------------------------------------------------------
 const assets = 'windows/Gahshomar/Assets';

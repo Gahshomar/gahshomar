@@ -1,4 +1,5 @@
 <drawables>
     <bitmap id="LauncherIcon" filename="launcher_icon.png" />
-    <bitmap id="DateIcon" filename="date_icon.svg" />
+    <!-- Dates on watch faces have no icon, but Garmin requires one: an empty picture. -->
+    <bitmap id="NoIcon" filename="no_icon.svg" />
 </drawables>

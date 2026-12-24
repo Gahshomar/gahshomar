@@ -23,7 +23,7 @@ concurrency:
 
 env:
   SDK_VERSION: 9.3.1
-  # The private beta's own app id. Events reach the beta only from phone apps that send to this id too.
+  # The private beta's own app id.
   BETA_APP_ID: 3cb8784e-b74d-430a-b185-60c18885ebde
   SDK_ZIP: connectiq-sdk-lin-9.3.1-2026-12-07-7ab200325.zip
   SDK_MANAGER: github.com/lindell/connect-iq-sdk-manager-cli@v0.8.4
@@ -150,7 +150,7 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         run: |
           mkdir -p website/garmin
-          for f in fenix847mm-{fa,en}-{1-today,2-coming,3-month,4-picker} fr965-{fa,en}-1-today; do
+          for f in {fenix847mm,fr965}-{fa,en}-1-today fenix847mm-{fa,en}-{2-coming,3-dates}; do
             cp "shots/$f.png" website/garmin/
           done
       - uses: actions/upload-artifact@v4
@@ -216,7 +216,7 @@ jobs:
   store:
     # What the Connect IQ Store upload needs: Gahshomar.iq and the private beta
     # Gahshomar-beta.iq, signed with the permanent release key, the icon, descriptions and screenshots. Master
-    # master pushes only, so pull requests (and forks) never see the key.
+    # pushes only, so pull requests (and forks) never see the key.
     name: Store package
     needs: devices
     if: ${{ !cancelled() && needs.devices.result != 'failure' && github.event_name == 'push' && github.ref == 'refs/heads/master' }}

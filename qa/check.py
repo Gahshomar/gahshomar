@@ -225,6 +225,13 @@ def coming_up_60_days(files):
     return bad
 
 
+def garmin_permissions(files):
+    p = 'garmin/manifest.xml'
+    asked = re.findall(r'<iq:uses-permission\s+id="(\w+)"', text_of(p) or '') if p in files else []
+    return [f'{p}: asks for the permission {n}; the watch app needs only the date on watch faces'
+            for n in asked if n not in ('Background', 'ComplicationPublisher')]
+
+
 def site_pictures_current(files):
     tool = os.path.join(ROOT, 'site', 'tools', 'check_sync.py')
     if not os.path.exists(tool):
@@ -300,7 +307,7 @@ def ci_runs_what_changed(files):
 
 CHECKS = {f.__name__: f for f in [ci_runs_what_changed, icons_match_canonical, masked_icons_full_bleed, solar_hijri_only_secondary,
                                   no_private_words, manifests_mit, icon_licence, no_notification_permission,
-                                  coming_up_60_days, site_pictures_current, videos_have_captions, week_start_order, full_app_name]}
+                                  coming_up_60_days, garmin_permissions, site_pictures_current, videos_have_captions, week_start_order, full_app_name]}
 
 # Rules that need the full git history or a slow tool; CI runs them, `--quick` skips them.
 SLOW = {'site_pictures_current'}

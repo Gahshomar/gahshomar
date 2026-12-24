@@ -1,6 +1,9 @@
 <strings>
     <string id="AppName">Gahshomar</string>
-    <string id="DateLong">Persian date</string>
+    <!-- What watch faces list to choose from. -->
+    <string id="DayLong">Persian day</string>
+    <string id="MonthLong">Persian day and month</string>
+    <string id="YearLong">Persian day, month, year</string>
     <string id="DateShort">Date</string>
     <!-- Lines of the app's name above the settings (one beside the icon on Instinct). -->
     <string id="TitleLines" translatable="false">2</string>

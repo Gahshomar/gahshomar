@@ -238,7 +238,7 @@ module Words {
         return withYear ? s + " " + Txt.num(d[0]) : s;
     }
 
-    //! "Tomorrow", "in 3 days" style countdowns, short.
+    //! "Tomorrow", "3d" style countdowns, short.
     function until(days as Number) as String {
         var fa = Store.isFa();
         if (days == 0) {
@@ -256,18 +256,16 @@ module Words {
             case :app: return fa ? "گاه‌شمار" : "Gahshomar";
             case :subtitle: return fa ? "تقویم شمسی" : "Persian Calendar";
             case :upcoming: return fa ? "پیش رو" : "Coming up";
-            case :today: return fa ? "امروز" : "Today";
-            case :nothing: return fa ? "رویدادی نیست" : "Nothing coming up";
-            case :monthCal: return fa ? "تقویم ماه" : "Month calendar";
-            case :occasions: return fa ? "مناسبت‌ها" : "Occasions";
+            case :nothing: return fa ? "مناسبتی نیست" : "Nothing coming up";
             case :afghan: return fa ? "نام ماه‌های افغانی" : "Afghan month names";
             case :language: return fa ? "زبان" : "Language";
+            case :occasions: return fa ? "مناسبت‌ها" : "Occasions";
+            case :faces: return fa ? "همگام‌سازی صفحه‌ساعت" : "Watch face sync";
+            case :facesOn: return fa ? "تاریخ، روزی یک بار" : "Date, once a day";
             case :on: return fa ? "روشن" : "On";
             case :off: return fa ? "خاموش" : "Off";
-            case :samePhone: return fa ? "مانند گوشی" : "Same as phone";
             case :persianLang: return fa ? "فارسی" : "Persian";
             case :englishLang: return fa ? "انگلیسی" : "English";
-            case :syncHint: return fa ? "رویدادها از برنامهٔ گوشی می‌آیند" : "Events come from the phone app";
         }
         return "";
     }

@@ -2,9 +2,11 @@
 # Takes simulator screenshots of every screen, and a video per watch, for visual
 # review (CI, under Xvfb).
 #   tools/ci-shots.sh KEY.der OUTDIR DEVICE...
-# Each device: glance, Today, Coming up, month, month picker and settings, in
-# English and in Persian (a build whose default language is Persian), then Today,
-# Coming up and the month with 200 events, most with long names.
+# Each device, in English and in Persian (a build whose default language is
+# Persian): the glance, Today, Coming up, then the converter used with every button the
+# watch has and, on touch watches, with taps and moving fingers, then the settings, and
+# last the date on a watch face. The app prints what each press did (Walk in Ui.mc) and
+# check-walk.py fails the run when a press, tap or finger did nothing or the wrong thing.
 set -uo pipefail
 key=$1
 outdir=$2
@@ -25,9 +27,9 @@ start_sim() {
 }
 # The complication test face runs on every watch the app does.
 face=$here/tools/complication-face
-grep '<iq:product ' "$here/manifest.xml" > "$face/products.tmp"
-sed -e "/<!-- PRODUCTS -->/r $face/products.tmp" -e '/<!-- PRODUCTS -->/d' "$face/manifest.in.xml" > "$face/manifest.xml"
-rm -f "$face/products.tmp"
+products=$(mktemp)
+grep '<iq:product ' "$here/manifest.xml" > "$products"
+sed -e "/<!-- PRODUCTS -->/r $products" -e '/<!-- PRODUCTS -->/d' "$face/manifest.in.xml" > "$face/manifest.xml"
 
 win() {
   local w=""
@@ -45,43 +47,63 @@ shot() {
 press() {
   # Presses a watch button by clicking it on the simulator's watch image
   # (key presses do not reach the simulator without a window manager).
-  local w how x y arg
+  local w x y hold
   w=$(win)
-  read -r how x y arg < <(python3 "$here/tools/sim-button.py" "$device" "$1") || return 0
+  read -r _ x y hold < <(python3 "$here/tools/sim-button.py" "$device" "$1") || return 0
   xdotool mousemove --window "$w" "$x" "$y"
-  if [ "$how" = swipe ]; then
-    xdotool mousedown 1 mousemove_relative --sync -- 0 "$((arg / 2))" mousemove_relative --sync -- 0 "$((arg / 2))" mouseup 1
-  elif [ "$arg" = 1 ]; then
+  if [ "$hold" = 1 ]; then
     xdotool mousedown 1; sleep 1.5; xdotool mouseup 1
   else
     xdotool click 1
   fi
   sleep 1
 }
+# Watches with a touch screen, and those with Up and Down buttons.
+has_touch() { python3 "$here/tools/sim-button.py" "$device" touch; }
+has_updown() { python3 "$here/tools/sim-button.py" "$device" down >/dev/null 2>&1; }
+# Notes what check-walk.py should find in the app's log.
+did() { echo "$*" >> "$outdir/$device-$lang-walk.txt"; }
+finger() {
+  # finger X Y [DY]: taps the screen at X, Y percent of its size, or puts the finger
+  # there and moves it by DY percent (up when negative), slowly like a hand.
+  local w x y dy
+  w=$(win)
+  read -r x y dy < <(python3 "$here/tools/sim-button.py" "$device" screen "$1" "$2" "${3:-0}")
+  xdotool mousemove --window "$w" "$x" "$y"
+  if [ -z "${3:-}" ]; then
+    xdotool click 1
+  else
+    xdotool mousedown 1
+    for _ in 1 2 3 4 5 6 7 8; do
+      sleep 0.05
+      xdotool mousemove_relative --sync -- 0 "$((dy / 8))"
+    done
+    sleep 0.2
+    xdotool mouseup 1
+  fi
+  sleep 1
+}
+# The next page: Down, or a swipe on watches without that button.
+down() { if has_updown; then press down; else finger 50 75 -40; fi; }
 run() {
   # monkeydo keeps running with the app, so it goes to the background.
   for _ in 1 2 3 4 5 6; do
     pkill -f "monkeydo|shell --transport" 2>/dev/null || true
-    monkeydo "$1" "$2" >"$outdir/$2-$3.log" 2>&1 &
+    stdbuf -oL monkeydo "$1" "$2" >"$outdir/$2-$3.log" 2>&1 &
     sleep 6
     grep -q "Unable to connect" "$outdir/$2-$3.log" || return 0
   done
   return 1
 }
 
-# The simulator shows an app with a glance only as its glance and does not
-# open it from there, so the walk-through uses a build without the glance
-# (getGlanceView is left out), built as a device app, which opens straight
-# into its first screen.
-sed 's/type="widget"/type="watch-app"/' "$here/manifest.xml" > "$here/shots-manifest.xml"
-printf 'project.manifest = shots-manifest.xml\nbase.sourcePath = source\nbase.excludeAnnotations = withGlance;defaultFa;demoEvents\n' > "$here/shots.jungle"
-# The Persian walk-through: the same build, Persian until the phone says otherwise.
-printf 'project.manifest = shots-manifest.xml\nbase.sourcePath = source\nbase.excludeAnnotations = withGlance;defaultEn;demoEvents\n' > "$here/shots-fa.jungle"
-printf 'project.manifest = manifest.xml\nbase.sourcePath = source\nbase.excludeAnnotations = defaultEn;demoEvents\n' > "$here/glance-fa.jungle"
-# The same walk-through builds with a long event name, which has to wrap.
-sed 's/demoEvents/realEvents/' "$here/shots.jungle" > "$here/long-shots.jungle"
-sed 's/demoEvents/realEvents/' "$here/shots-fa.jungle" > "$here/long-shots-fa.jungle"
-trap 'kill $sim 2>/dev/null || true; rm -f "$here/shots-manifest.xml" "$here"/*shots*.jungle "$here/glance-fa.jungle"' EXIT
+# The simulator shows an app with a glance only as its glance and does not open it
+# from there, so the walk-through uses a build without getGlanceView, which opens
+# straight into Today, and which prints what each press did.
+printf 'project.manifest = manifest.xml\nbase.sourcePath = source\nbase.excludeAnnotations = withGlance;defaultFa;noTrace\n' > "$here/shots.jungle"
+# The Persian builds: the same, but Persian until another language is chosen.
+printf 'project.manifest = manifest.xml\nbase.sourcePath = source\nbase.excludeAnnotations = withGlance;defaultEn;noTrace\n' > "$here/shots-fa.jungle"
+printf 'project.manifest = manifest.xml\nbase.sourcePath = source\nbase.excludeAnnotations = defaultEn;trace\n' > "$here/glance-fa.jungle"
+trap 'kill $sim 2>/dev/null || true; rm -f "${here:?}/shots.jungle" "${here:?}/shots-fa.jungle" "${here:?}/glance-fa.jungle"' EXIT
 
 record() {
   # A video of one walk-through, cropped to the simulator window.
@@ -108,37 +130,68 @@ step() {
   printf '  {"t": %s, "text": "%s"},\n' "$(awk "BEGIN{print $(date +%s.%N) - $t0}")" "$text" >> "$outdir/$device-$lang.steps.json"
 }
 walk() {
-  # Today -> Coming up -> month (next month and back) -> month picker -> back -> settings.
-  local p=$device-$1
-  step "Today: weekday, Persian date, next event" "امروز: روز هفته، تاریخ شمسی، رویداد بعدی"
+  local p=$device-$lang year=80
+  # The year is on the right in English and on the left in Persian.
+  [ "$lang" = fa ] && year=20
+  : > "$outdir/$p-walk.txt"
+  did page 0
+  step "Today: weekday, Persian date, next occasion" "امروز: روز هفته، تاریخ شمسی، مناسبت بعدی"
   shot "$p-1-today"
-  step "Down: coming up" "پایین: پیش رو"
-  press down;  shot "$p-2-coming"
-  step "Down: the month grid" "پایین: جدول ماه"
-  press down;  shot "$p-3-month"
-  step "Down, Up: next month and back" "پایین، بالا: ماه بعد و برگشت"
-  press down;  press up
-  step "Start: pick a month (3×4)" "شروع: انتخاب ماه (۳ در ۴)"
-  press enter; shot "$p-4-picker"
-  step "Back to the month, then to coming up" "برگشت به ماه، سپس پیش رو"
-  press esc
-  press esc
-  step "Menu: settings" "منو: تنظیمات"
-  press menu;  shot "$p-5-settings"
-  press down;  sleep 1
-  # Watches with buttons only: the second setting has the focus now.
-  if [ "$(python3 "$here/tools/sim-button.py" "$device" down | cut -d' ' -f1)" != swipe ]; then
-    step "Occasions off: nothing coming up" "مناسبت‌ها خاموش: رویدادی نیست"
-    press enter; sleep 1
-    press esc;   shot "$p-9-empty-coming"
-    press up;    shot "$p-10-empty-today"
-    step "Occasions on again" "مناسبت‌ها دوباره روشن"
-    press menu;  press down
-    press enter; sleep 1
-    press esc
-  else
-    press esc
+  step "$(has_updown && echo Down || echo Swipe up): coming up" "$(has_updown && echo پایین || echo کشیدن به بالا): پیش رو"
+  down; did page 1
+  shot "$p-2-coming"
+  step "$(has_updown && echo Down || echo Swipe up) again: convert a date" "$(has_updown && echo پایین || echo کشیدن به بالا)، دوباره: تبدیل تاریخ"
+  down; did page convert
+  shot "$p-3-dates"
+  if has_updown; then
+    step "Up, Up, Down: change the selected part" "بالا، بالا، پایین: تغییر بخش انتخاب‌شده"
+    press up; did up; press up; did up; press down; did down
   fi
+  step "Start: go to the next part" "شروع: رفتن به بخش بعدی"
+  press enter; did start
+  if has_updown; then
+    step "Up: the next Persian month, and the Gregorian date follows" "بالا: ماه شمسی بعدی، تاریخ میلادی هم عوض می‌شود"
+    press up; did up
+  fi
+  shot "$p-4-month"
+  step "Start, Start: the year, in tens and in ones" "شروع، شروع: سال، ده‌تایی و یکی‌یکی"
+  press enter; did start; press enter; did start
+  step "Start: on to the Gregorian date" "شروع: رفتن به تاریخ میلادی"
+  press enter; did start
+  if has_touch; then
+    step "Tap the Gregorian month" "لمس ماه میلادی"
+    finger 50 68; did tap 5
+    step "Move a finger up: later months" "کشیدن انگشت به بالا: ماه‌های بعد"
+    finger 50 68 -28; did drag 5 up
+    step "Tap the Persian month" "لمس ماه شمسی"
+    finger 50 32; did tap 1
+    step "Move a finger down over the year: earlier years" "کشیدن انگشت به پایین روی سال: سال‌های پیش"
+    finger $year 60 28; did drag year down
+  else
+    step "Start, Down: the Gregorian month" "شروع، پایین: ماه میلادی"
+    press enter; did start; press down; did down
+  fi
+  shot "$p-5-gregorian"
+  if has_updown; then
+    step "Hold Up: settings" "نگه داشتن بالا: تنظیمات"
+  else
+    step "Long press: settings" "لمس طولانی: تنظیمات"
+  fi
+  press menu; did menu
+  shot "$p-6-settings"
+  has_updown || return 0
+  # The second setting. With buttons only the focus says which one Start changes.
+  step "Down, Start: occasions off" "پایین، شروع: مناسبت‌ها خاموش"
+  press down; press enter
+  step "Back, back: nothing coming up" "بازگشت، بازگشت: مناسبتی نیست"
+  press esc; press esc; did page 1
+  shot "$p-7-empty-coming"
+  step "Up: Today, without an occasion" "بالا: امروز، بدون مناسبت"
+  press up; did page 0
+  shot "$p-8-empty-today"
+  step "Occasions on again" "مناسبت‌ها دوباره روشن"
+  press menu; press down; press enter; press esc
+  sleep 2
 }
 
 for device in "$@"; do
@@ -150,41 +203,36 @@ for device in "$@"; do
       start_sim
       # Every run starts from a fresh install: nothing left by the previous one.
       find /tmp -path "*com.garmin.connectiq*" \( -ipath "*APPS/DATA*" -o -ipath "*APPS/SETTINGS*" \) -type f -delete 2>/dev/null
-      glance=$here/monkey.jungle app=$here/shots.jungle long=$here/long-shots.jungle
-      [ $lang = fa ] && glance=$here/glance-fa.jungle app=$here/shots-fa.jungle long=$here/long-shots-fa.jungle
+      glance=$here/monkey.jungle app=$here/shots.jungle
+      [ $lang = fa ] && glance=$here/glance-fa.jungle app=$here/shots-fa.jungle
       monkeyc -f "$glance" -d "$device" -y "$key" -w -o "$dir/glance-$lang.prg" || continue 3
       monkeyc -f "$app" -d "$device" -y "$key" -w -o "$dir/app-$lang.prg" || continue 3
-      monkeyc -f "$long" -d "$device" -y "$key" -w -o "$dir/long-$lang.prg" || continue 3
       run "$dir/glance-$lang.prg" "$device" "glance-$lang" || { echo "$device: simulator did not take the app"; continue 3; }
       sleep 10
-      # One video per watch and language: the glance (launcher icon and date), the
-      # app's pages, then the complication on a watch face.
+      # One video per watch and language: the glance (launcher icon and date), then the app.
       record "$device-$lang"
       step "Glance list: Gahshomar icon and today's Persian date" "فهرست نگاه سریع: نماد گاه‌شمار و تاریخ شمسی امروز"
       sleep 2
       # The glance list opens with ours at the top; one step brings it to the middle.
-      press down
+      if has_updown; then press down; else finger 50 75 -33; fi
       sleep 1  # let the list finish scrolling (instinctcrossoveramoled was caught mid-scroll)
       shot "$device-$lang-0-glance"
       step "Opening Gahshomar" "باز کردن گاه‌شمار"
       run "$dir/app-$lang.prg" "$device" "app-$lang" || { stop "$device-$lang"; continue 3; }
       sleep 8
-      walk $lang
+      walk
       if [ -f "$dir/face.prg" ] || monkeyc -f "$here/tools/complication-face/monkey.jungle" -d "$device" -y "$key" -w -o "$dir/face.prg"; then
-        step "Watch face with the “Persian date” complication" "صفحه‌ساعت با کمپلیکیشن «تاریخ شمسی»"
-        run "$dir/face.prg" "$device" "face-$lang" && { sleep 6; shot "$device-$lang-6-complication"; sleep 2; }
+        step "Watch face with the three Persian dates to choose from" "صفحه‌ساعت با سه تاریخ شمسی که می‌توان برگزید"
+        run "$dir/face.prg" "$device" "face-$lang" && { sleep 6; shot "$device-$lang-9-complication"; sleep 2; }
       fi
-      step "Many events with long names: they wrap, nothing is cut" "رویدادهای زیاد با نام‌های بلند: در چند خط، بدون کوتاه شدن"
-      run "$dir/long-$lang.prg" "$device" "long-$lang" && { sleep 4; shot "$device-$lang-7-long-today"; press down; shot "$device-$lang-8-long-coming"; step "The month grid with many events" "جدول ماه با رویدادهای زیاد"; press down; shot "$device-$lang-11-long-month"; sleep 1; }
       stop "$device-$lang"
-      # The app must not crash, with the heaviest list of events included.
       if grep -liE "app crash|watchdog" "$outdir/$device"-*-"$lang.log"; then
         echo "::error::$device $lang: the app crashed"; failed=1
       fi
-      n=$(md5sum "$outdir/$device-$lang"-[1234]-*.png 2>/dev/null | cut -c1-32 | sort -u | wc -l)
-      [ "$n" -ge 4 ] && break
-      if [ $attempt = 1 ]; then echo "$device $lang: only $n distinct pages, taking them again"
-      else echo "::error::$device $lang: only $n distinct pages after a second try"; failed=1; fi
+      n=$(md5sum "$outdir/$device-$lang"-[1-6]-*.png 2>/dev/null | cut -c1-32 | sort -u | wc -l)
+      [ "$n" -ge 6 ] && python3 "$here/tools/check-walk.py" "$outdir/$device-$lang-walk.txt" "$outdir/$device-app-$lang.log" && break
+      if [ $attempt = 1 ]; then echo "$device $lang: $n distinct pages or a wrong answer to a press, trying again"
+      else echo "::error::$device $lang: $n distinct pages or a wrong answer to a press, twice"; failed=1; fi
     done
   done
 done

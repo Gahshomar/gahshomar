@@ -2,7 +2,7 @@ import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.WatchUi;
 
-//! The app's two first pages: Today and Coming up. Down from Coming up opens the month.
+//! The app's two first pages: Today and Coming up. Down from Coming up opens the converter.
 class MainView extends WatchUi.View {
     var page as Number = 0;
 
@@ -10,15 +10,15 @@ class MainView extends WatchUi.View {
         View.initialize();
     }
 
-    //! Looks through the events before the first drawing: the watch limits how long each
+    //! Looks up the occasions before the first drawing: the watch limits how long each
     //! call may take, and drawing a long name needs most of that on a Forerunner 255.
     function onShow() as Void {
-        Store.upcoming(Cal.today(), 1);
+        Occasions.upcoming(Cal.today());
+        Walk.page(page.toString());
     }
 
     function onUpdate(dc as Dc) as Void {
         Ui.clear(dc);
-        Sub.draw(dc);
         if (page == 0) {
             drawToday(dc);
         } else {
@@ -45,13 +45,11 @@ class MainView extends WatchUi.View {
         }
         var big = top;
         var mid = big < Txt.L ? Txt.L : Txt.M;
-        var head = Sub.header();
-        var next = Store.upcoming(today, 1);
+        var next = Occasions.upcoming(today);
         var dot = hS / 5;
         var f = Txt.M;
         var lines = [] as Array<String>;
-        var fixed = head == null ? hS : 0;
-        var total = fixed + Txt.height(dc, big) + Txt.height(dc, mid);
+        var total = hS + Txt.height(dc, big) + Txt.height(dc, mid);
         if (next.size() > 0) {
             var name = next[0][1] as String;
             var rel = Words.until((next[0][0] as Number) - today);
@@ -61,7 +59,7 @@ class MainView extends WatchUi.View {
             // lines (the name, then the countdown on its own), with the date smaller to make room.
             for (var n = 1; n <= 5; n++) {
                 var step = n < 3 ? Txt.XL : n == 3 ? Txt.L : Txt.M;
-                if (n == 1 && total + hS * 3 / 2 > (h - Sub.top()) * 9 / 10) {
+                if (n == 1 && total + hS * 3 / 2 > h * 9 / 10) {
                     step = Txt.L;
                 }
                 big = step > top ? step : top;
@@ -69,8 +67,8 @@ class MainView extends WatchUi.View {
                 var room = 0;
                 for (var k = n == 1 ? 0 : 1; k < 2; k++) {
                     f = k == 0 ? Txt.M : Txt.S;
-                    total = fixed + Txt.height(dc, big) + Txt.height(dc, mid) + hS / 2 + (n == 1 ? hS : n * Txt.height(dc, f));
-                    room = Ui.halfChord(w, h, Sub.center(h, total) + total) * 2 - dot * 3 - 12;
+                    total = hS + Txt.height(dc, big) + Txt.height(dc, mid) + hS / 2 + (n == 1 ? hS : n * Txt.height(dc, f));
+                    room = Ui.halfChord(w, h, (h + total) / 2) * 2 - dot * 3 - 12;
                     if (room < w / 3) {
                         room = w / 3;
                     }
@@ -89,15 +87,11 @@ class MainView extends WatchUi.View {
                 }
             }
         }
-        var y = Sub.center(h, total);
+        var y = (h - total) / 2;
         var cx = w / 2;
         dc.setColor(Ui.DIM, Graphics.COLOR_TRANSPARENT);
-        if (head == null) {
-            Txt.draw(dc, cx, y, Txt.M, Words.weekday(today), Graphics.TEXT_JUSTIFY_CENTER);
-            y += hS;
-        } else {
-            Txt.draw(dc, head[0], head[1], Txt.M, Txt.fit(dc, Txt.M, Words.weekday(today), Sub.headerWidth()), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-        }
+        Txt.draw(dc, cx, y, Txt.M, Words.weekday(today), Graphics.TEXT_JUSTIFY_CENTER);
+        y += hS;
         dc.setColor(Ui.FG, Graphics.COLOR_TRANSPARENT);
         Txt.draw(dc, cx, y, big, date, Graphics.TEXT_JUSTIFY_CENTER);
         y += Txt.height(dc, big);
@@ -105,7 +99,6 @@ class MainView extends WatchUi.View {
         Txt.draw(dc, cx, y, mid, Txt.num(p[0]), Graphics.TEXT_JUSTIFY_CENTER);
         y += Txt.height(dc, mid) + hS / 2;
         if (next.size() > 0) {
-            var it = next[0];
             var fa = Store.isFa();
             var lh = Txt.height(dc, f);
             var tw = 0;
@@ -115,7 +108,7 @@ class MainView extends WatchUi.View {
             }
             var startX = cx - (tw + dot * 3) / 2;
             var first = lines.size() == 1 ? y + (hS - lh) / 2 : y;
-            dc.setColor(Ui.kindColor(it[2] as Number), Graphics.COLOR_TRANSPARENT);
+            dc.setColor(Ui.OCCASION, Graphics.COLOR_TRANSPARENT);
             dc.fillCircle(fa ? startX + tw + dot * 2 : startX + dot, first + lh / 2, dot);
             dc.setColor(Ui.FG, Graphics.COLOR_TRANSPARENT);
             for (var i = 0; i < lines.size(); i++) {
@@ -136,32 +129,23 @@ class MainView extends WatchUi.View {
         var hM = Txt.height(dc, Txt.M);
         var rowH = hM + hS + hS / 2;
         var top = h / 12;
-        var head = Sub.header();
         dc.setColor(Ui.DIM, Graphics.COLOR_TRANSPARENT);
         var y = top + hS + hS / 3;
-        if (head == null) {
-            Txt.draw(dc, w / 2, top, Txt.S, Words.get(:upcoming), Graphics.TEXT_JUSTIFY_CENTER);
-        } else {
-            Txt.draw(dc, head[0], head[1], Txt.S, Txt.fit(dc, Txt.S, Words.get(:upcoming), Sub.headerWidth()), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-            y = Sub.top();
-        }
+        Txt.draw(dc, w / 2, top, Txt.S, Words.get(:upcoming), Graphics.TEXT_JUSTIFY_CENTER);
         var bottom = h - h / 10;
         var count = (bottom - y) / rowH;
         if (count < 1) {
             count = 1;
         }
-        var items = Store.upcoming(today, count);
+        var items = Occasions.upcoming(today);
+        if (items.size() > count) {
+            items = items.slice(0, count);
+        }
         if (items.size() == 0) {
-            var hint = Wrap.lines(dc, Txt.S, Words.get(:syncHint), w * 7 / 10);
             var none = Wrap.lines(dc, Txt.M, Words.get(:nothing), w * 8 / 10);
-            var ny = h / 2 - none.size() * hM;
             dc.setColor(Ui.FG, Graphics.COLOR_TRANSPARENT);
             for (var i = 0; i < none.size(); i++) {
-                Txt.draw(dc, w / 2, ny + i * hM, Txt.M, none[i], Graphics.TEXT_JUSTIFY_CENTER);
-            }
-            dc.setColor(Ui.DIM, Graphics.COLOR_TRANSPARENT);
-            for (var i = 0; i < hint.size(); i++) {
-                Txt.draw(dc, w / 2, h / 2 + i * hS, Txt.S, hint[i], Graphics.TEXT_JUSTIFY_CENTER);
+                Txt.draw(dc, w / 2, (h - none.size() * hM) / 2 + i * hM, Txt.M, none[i], Graphics.TEXT_JUSTIFY_CENTER);
             }
             return;
         }
@@ -212,7 +196,7 @@ class MainView extends WatchUi.View {
             }
             var cy = y + rh / 2;
             // Dot at the start side, countdown at the end side.
-            dc.setColor(Ui.kindColor(it[2] as Number), Graphics.COLOR_TRANSPARENT);
+            dc.setColor(Ui.OCCASION, Graphics.COLOR_TRANSPARENT);
             dc.fillCircle(fa ? right - dot : left + dot, cy, dot);
             var tx = fa ? right - dot * 3 : left + dot * 3;
             var ty = cy - textH / 2;
@@ -238,6 +222,8 @@ class MainView extends WatchUi.View {
     }
 }
 
+//! A tap comes as onSelect and a swipe as onNextPage or onPreviousPage. Here that is right:
+//! a swipe turns the page and a tap opens the converter, wherever the finger is.
 class MainDelegate extends WatchUi.BehaviorDelegate {
     var view as MainView;
 
@@ -246,28 +232,30 @@ class MainDelegate extends WatchUi.BehaviorDelegate {
         view = v;
     }
 
-    function onNextPage() as Boolean {
-        if (view.page == 0) {
-            view.page = 1;
-            WatchUi.requestUpdate();
-        } else {
-            MonthView.open(WatchUi.SLIDE_UP);
-        }
+    function show(page as Number) as Boolean {
+        view.page = page;
+        Walk.page(page.toString());
+        WatchUi.requestUpdate();
         return true;
+    }
+
+    function convert(slide as WatchUi.SlideType) as Boolean {
+        var v = new ConvertView();
+        Walk.page("convert");
+        WatchUi.pushView(v, new ConvertDelegate(v), slide);
+        return true;
+    }
+
+    function onNextPage() as Boolean {
+        return view.page == 0 ? show(1) : convert(WatchUi.SLIDE_UP);
     }
 
     function onPreviousPage() as Boolean {
-        if (view.page == 1) {
-            view.page = 0;
-            WatchUi.requestUpdate();
-            return true;
-        }
-        return false;
+        return view.page == 1 ? show(0) : false;
     }
 
     function onSelect() as Boolean {
-        MonthView.open(WatchUi.SLIDE_LEFT);
-        return true;
+        return convert(WatchUi.SLIDE_LEFT);
     }
 
     function onMenu() as Boolean {
@@ -277,7 +265,6 @@ class MainDelegate extends WatchUi.BehaviorDelegate {
 
     //! A long press on the screen, for touch watches without a menu button (vivoactive6).
     function onHold(e as ClickEvent) as Boolean {
-        Settings.open();
-        return true;
+        return onMenu();
     }
 }

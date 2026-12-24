@@ -37,7 +37,6 @@ struct GahshomarApp: App {
         width = args.width
         try? Tips.configure([.displayFrequency(.immediate)])
         PhoneWatchSync.shared.start()
-        GarminSync.shared.resume()
     }
 
     var body: some Scene {
@@ -51,7 +50,6 @@ struct GahshomarApp: App {
                 .environment(\.locale, model.prefs.lang.locale)
                 .preferredColorScheme(appearance)
                 .modifier(TestWidth(width: width))
-                .onOpenURL { GarminSync.shared.handle($0) }
         }
         .onChange(of: phase) { _, p in
             if p == .active { model.refreshToday() }
@@ -59,7 +57,6 @@ struct GahshomarApp: App {
             if p == .background {
                 QuickAction.update(model)
                 PhoneWatchSync.shared.send(DefaultsStore(Shared.defaults))
-                GarminSync.shared.send(DefaultsStore(Shared.defaults))
                 WidgetCenter.shared.reloadAllTimelines()
                 if #available(iOS 18.0, *) { ControlCenter.shared.reloadAllControls() }
             }

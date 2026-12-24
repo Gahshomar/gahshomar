@@ -5,8 +5,8 @@ import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.Wearable
 import org.gahshomar.shared.Store
 
-/** Play build: sends the events and preferences to a paired watch, Wear OS (Data Layer) and
- *  Garmin (Connect IQ). Without the watch or its phone companion this does nothing. */
+/** Play build: sends the events and preferences to a paired Wear OS watch
+ *  (Data Layer). Without a watch this does nothing. */
 object WatchSync {
     /** The Data Layer path the Wear OS app listens on (wear/.../Sync.kt). */
     const val WATCH_PATH = "/gahshomar/state"
@@ -24,6 +24,5 @@ object WatchSync {
             }.asPutDataRequest().setUrgent()
             Wearable.getDataClient(context).putDataItem(req)
         }
-        GarminSync.send(context)
     }
 }

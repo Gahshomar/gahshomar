@@ -42,17 +42,6 @@ struct SettingsView: View {
                     .accessibilityIdentifier("occasions")
                 }
                 Section {
-                    Button(t.chooseGarmin) { GarminSync.shared.chooseWatches() }
-                        .accessibilityIdentifier("chooseGarmin")
-                    ForEach(GarminSync.shared.watchNames, id: \.self) { name in
-                        Text(name)
-                    }
-                } header: {
-                    Text(t.garmin)
-                } footer: {
-                    Text(t.garminNote)
-                }
-                Section {
                     if let url = Self.backupFile(model.backupJSON()) {
                         ShareLink(item: url) { Text(t.downloadBackup) }
                             .accessibilityIdentifier("backup")

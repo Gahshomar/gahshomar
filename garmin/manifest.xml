@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <iq:manifest version="3" xmlns:iq="http://www.garmin.com/xml/connectiq">
-    <iq:application id="4a1f6c0e-9b3d-4e57-8a2c-6d1e0f5b7c93" type="widget" name="@Strings.AppName" entry="GahshomarApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="4.2.0">
+    <iq:application id="4a1f6c0e-9b3d-4e57-8a2c-6d1e0f5b7c93" type="watch-app" name="@Strings.AppName" entry="GahshomarApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="4.2.0">
         <iq:products>
             <iq:product id="epix2"/>
             <iq:product id="epix2pro42mm"/>
@@ -54,7 +54,6 @@
         </iq:products>
         <iq:permissions>
             <iq:uses-permission id="Background"/>
-            <iq:uses-permission id="Communications"/>
             <iq:uses-permission id="ComplicationPublisher"/>
         </iq:permissions>
         <iq:languages>

@@ -1,6 +1,12 @@
 <complications>
-    <!-- Keep the id stable: watch faces store it. -->
-    <complication id="0" access="public" longLabel="@Strings.DateLong" shortLabel="@Strings.DateShort" icon="@Drawables.DateIcon" glancePreview="true">
-        <faceIt defaultText="@Strings.DateLong" />
+    <!-- Keep the ids stable: watch faces store them. The app writes all three (Publish.dates). -->
+    <complication id="0" access="public" longLabel="@Strings.MonthLong" shortLabel="@Strings.DateShort" icon="@Drawables.NoIcon" glancePreview="true">
+        <faceIt defaultText="@Strings.MonthLong" />
+    </complication>
+    <complication id="1" access="public" longLabel="@Strings.DayLong" shortLabel="@Strings.DateShort" icon="@Drawables.NoIcon">
+        <faceIt defaultText="@Strings.DayLong" />
+    </complication>
+    <complication id="2" access="public" longLabel="@Strings.YearLong" shortLabel="@Strings.DateShort" icon="@Drawables.NoIcon">
+        <faceIt defaultText="@Strings.YearLong" />
     </complication>
 </complications>

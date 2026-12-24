@@ -38,7 +38,7 @@ maintenance keep their own triggers.
   newest pending run in the same concurrency group, so a run can cover several merges.
 - **Only what a change can break runs:** each workflow has `paths:` filters. `qa/ci_paths.py`
   is the dependency map (Rust crates from `cargo metadata`, local actions and scripts, and
-  other cross-project files such as the Garmin message the phone apps send); the Decisions
+  other cross-project files such as the Mac app's share of the iPhone sources); the Decisions
   check fails when a filter would miss one. Add a new workflow or cross-project file there.
 - **Run it locally first:** `qa/local-ci.sh` runs, before you push, the Linux-runnable checks
   of every workflow your commit affects (same map, same commands) and lists what only CI can
