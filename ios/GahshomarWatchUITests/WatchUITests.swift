@@ -54,8 +54,7 @@ final class WatchUITests: XCTestCase {
             XCTAssertTrue(app.staticTexts[fa ? "۲۷ آذر ۱۴۰۵" : "27 Azar 1405"].waitForExistence(timeout: 15))
             XCTAssertTrue(app.staticTexts[fa ? "تولد سارا" : "Sara’s birthday"].exists)
             // Named once the app is on screen, so the clip opens on it (not on the watch face).
-            step("Gahshomar on the watch, today: the Persian date and what is next",
-                 "گاهشمار روی ساعت، امروز: تاریخ شمسی و رویداد بعدی")
+            step("Today, and what is next", "امروز و رویداد بعدی")
             sleep(3)
 
             // Coming up, one page down.
