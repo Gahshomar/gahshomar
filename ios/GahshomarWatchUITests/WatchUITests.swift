@@ -112,6 +112,11 @@ final class WatchUITests: XCTestCase {
             XCTAssertTrue(app.staticTexts[fa ? "تولد سارا" : "Sara’s birthday"].waitForExistence(timeout: 15), "the events are gone")
             step("Closed and opened again: the events are kept", "بسته و دوباره باز شد: رویدادها مانده‌اند")
             sleep(2)
+            step("Swipe up to Coming up", "رفتن به پیش رو")
+            app.swipeUp()
+            XCTAssertTrue(app.staticTexts[fa ? "شب یلدا" : "Yalda night"].waitForExistence(timeout: 5))
+            sleep(2)
+            step("Swipe up to the month", "رفتن به ماه")
             swipeToMonth()
             XCTAssertEqual(title.label, chosen, "the calendar chosen on the watch is lost")
             // The month's last week (Azar 1405 has six) stays clear of the buttons, the smallest watch included.
