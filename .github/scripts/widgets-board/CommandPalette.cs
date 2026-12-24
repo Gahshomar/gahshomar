@@ -23,11 +23,11 @@ sealed class CommandPalette(string output) : Driver(output)
     static readonly Words En = new("en", "Gahshomar", "Today", "Friday 27 Azar 1405", ["Sara’s birthday", "Tomorrow", "Yalda night", "in 3 days"],
         "yalda", "Yalda night", "Monday 30 Azar 1405", "in 3 days", ["Date", "Kind", "Occasion"],
         "zzzz", "Nothing found", "December 21, 2026", "Open in Gahshomar",
-        "Type a name in the Command Palette", "Gahshomar’s page: today, and what is coming up", "Search events and occasions", "Enter opens the day in Gahshomar");
+        "Type Gahshomar in the Command Palette", "Gahshomar’s page: today, and what is coming up", "Search events and occasions", "Enter opens the day in Gahshomar");
     static readonly Words Fa = new("fa", "گاه‌شمار", "امروز", "جمعه ۲۷ آذر ۱۴۰۵", ["تولد سارا", "فردا", "شب یلدا", "۳ روز دیگر"],
         "یلدا", "شب یلدا", "دوشنبه ۳۰ آذر ۱۴۰۵", "۳ روز دیگر", ["تاریخ", "نوع", "مناسبت"],
         "zzzz", "چیزی پیدا نشد", "۳۰ آذر ۱۴۰۵", "باز کردن در گاه‌شمار",
-        "نامی را در پالت فرمان بنویسید", "صفحهٔ گاه‌شمار: امروز و آنچه در پیش است", "جست‌وجوی رویدادها و مناسبت‌ها", "با Enter همان روز در گاه‌شمار باز می‌شود");
+        "«گاه‌شمار» را در پالت فرمان بنویسید", "صفحهٔ گاه‌شمار: امروز و آنچه در پیش است", "جست‌وجوی رویدادها و مناسبت‌ها", "با Enter همان روز در گاه‌شمار باز می‌شود");
 
     public bool Run()
     {
@@ -41,7 +41,8 @@ sealed class CommandPalette(string output) : Driver(output)
             Try($"{w.Lang} light", () =>
             {
                 Fresh(w);
-                using var film = new Film(Path.Combine(Output, $"palette-{w.Lang}.mp4"));
+                // Without the taskbar's clock, which has the real day.
+                using var film = new Film(Path.Combine(Output, $"palette-{w.Lang}.mp4"), "1680:1080:0:0");
                 Use(w, "light", film);
                 Settle(2000);
             });
@@ -58,7 +59,7 @@ sealed class CommandPalette(string output) : Driver(output)
                 Check(Wait(() => Process.GetProcessesByName("Gahshomar").Length > 0, 40), $"{w.Lang}: the palette starts the closed app");
                 Check(Desktop.FindFirstChild(cf => cf.ByClassName("WinUIDesktopWin32WindowClass").And(cf.ByName(w.App))) is null, $"{w.Lang}: without a window");
                 Type(w.Yalda);
-                Check(Wait(() => Row(w.YaldaName) is not null, 30), $"{w.Lang}, app closed: finds {w.YaldaName}");
+                Check(Wait(() => OnFirstPage(w.YaldaName), 30), $"{w.Lang}, app closed: finds {w.YaldaName}");
                 Picture($"closed-{w.Lang}");
             });
         return Passed();
@@ -67,14 +68,16 @@ sealed class CommandPalette(string output) : Driver(output)
     void Use(Words w, string theme, Film? film)
     {
         void Then(bool ok, string what) => Check(ok, $"{w.Lang} {theme}: {what}");
+        if (film is null)
+        {
+            Type(w.Yalda);
+            Then(Wait(() => OnFirstPage(w.YaldaName)), $"“{w.Yalda}” on the first page finds {w.YaldaName}");
+            Settle(1500);
+            Picture($"first-{w.Lang}-{theme}");
+        }
+
         film?.Step(w.CaptionFirst);
         Settle(film is null ? 0 : 2000);
-        Type(w.Yalda);
-        Then(Wait(() => Row(w.YaldaName) is not null), $"“{w.Yalda}” on the first page finds {w.YaldaName}");
-        Settle(1500);
-        Picture($"first-{w.Lang}-{theme}");
-
-        film?.Step(w.CaptionApp);
         Type(w.App);
         // Windows' own entry for the app has the same name; ours says today's date.
         var ours = Wait(() => Rows().FirstOrDefault(r => Has(r, w.TodayDate)));
@@ -82,6 +85,7 @@ sealed class CommandPalette(string output) : Driver(output)
         Settle(1000);
         Picture($"entry-{w.Lang}-{theme}");
         if (ours is null) return;
+        film?.Step(w.CaptionApp);
         Activate(ours);
         Then(Wait(() => Row(w.Today) is not null && w.Upcoming.All(t => Has(Window(), t))), "the page: today, and what is coming up");
         Settle(2500);
@@ -106,6 +110,7 @@ sealed class CommandPalette(string output) : Driver(output)
         Type(w.Yalda);
         Wait(() => Row(w.YaldaName) is not null);
         Settle(1500);
+        Then(InFront(), "the palette is still in front");
         Keyboard.Type(VirtualKeyShort.ENTER);
         Then(Wait(() => AppWindow() is { } a && Has(a, w.Opened)), $"Enter opens the app on {w.Opened}");
         Settle(2000);
@@ -145,7 +150,7 @@ sealed class CommandPalette(string output) : Driver(output)
     static string FrontProcess()
     {
         GetWindowThreadProcessId(GetForegroundWindow(), out var id);
-        try { return Process.GetProcessById((int)id).ProcessName; } catch (ArgumentException) { return ""; }
+        try { return Process.GetProcessById((int)id).ProcessName; } catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return ""; }
     }
 
     /// <summary>Puts this in the search box in place of what is there.</summary>
@@ -182,6 +187,17 @@ sealed class CommandPalette(string output) : Driver(output)
 
     List<AutomationElement> Rows() => Window()?.FindAllDescendants(cf => cf.ByControlType(ControlType.ListItem))
         .Where(r => r.BoundingRectangle.Height > 0 && r.FindAllDescendants().Length > 1).ToList() ?? [];
+
+    /// <summary>The palette puts other apps' results below its own, often past the visible part of the list.</summary>
+    bool OnFirstPage(string title)
+    {
+        if (Row(title) is { } seen && !seen.Properties.IsOffscreen.ValueOrDefault) return true;
+        var row = Window()?.FindAllDescendants(cf => cf.ByControlType(ControlType.ListItem)).FirstOrDefault(r => Has(r, title) || Plain(r.Properties.Name.ValueOrDefault) == title);
+        try { row?.Patterns.ScrollItem.PatternOrDefault?.ScrollIntoView(); }
+        catch (System.Runtime.InteropServices.COMException e) { Console.WriteLine(e.Message); }
+        return false;
+    }
+
     AutomationElement? Row(string title) => Rows().FirstOrDefault(r => Has(r, title));
 
     AutomationElement? AppWindow()
@@ -193,7 +209,11 @@ sealed class CommandPalette(string output) : Driver(output)
     void Picture(string name)
     {
         if (Window() is not { } window) { Check(false, $"no palette for the picture {name}"); return; }
-        Console.WriteLine($"{name}: {string.Join(" | ", Rows().Select(r => Plain(r.Properties.Name.ValueOrDefault)))}");
         Capture.Rectangle(window.BoundingRectangle).ToFile(Path.Combine(Output, $"palette-{name}.png"));
+        try
+        {
+            Console.WriteLine($"{name}: {string.Join(" | ", Rows().Select(r => Plain(r.Properties.Name.ValueOrDefault)))}");
+        }
+        catch (System.Runtime.InteropServices.COMException e) { Console.WriteLine($"{name}: {e.Message}"); } // drawn anew meanwhile
     }
 }
