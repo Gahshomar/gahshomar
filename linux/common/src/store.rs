@@ -1,10 +1,12 @@
-//! Where events and settings live, and reading and writing them safely.
+//! Where events, pinned dates and settings live, and reading and writing them safely.
 //!
 //! - events: `$XDG_DATA_HOME/gahshomar/events.json` (default `~/.local/share`),
 //!   in the core's backup format, the same file a backup download makes;
+//! - the GTK app's pinned dates: `pins.json` beside the events (`{"v":1,"pins":["2026-12-19"]}`,
+//!   in the user's order; panels don't show them, so writing them wakes nobody);
 //! - settings: `$XDG_CONFIG_HOME/gahshomar/prefs.json` (default `~/.config`).
 //!
-//! `GAHSHOMAR_HOME` puts both in one folder instead (tests, screenshots).
+//! `GAHSHOMAR_HOME` puts all in one folder instead (tests, screenshots).
 //!
 //! On macOS and Windows the command line reads what the Mac or Windows app
 //! saved instead ([`crate::native`]), and never writes it.
@@ -21,10 +23,11 @@ use gahshomar_core::{Day, EventBook};
 use crate::native;
 use crate::prefs::Prefs;
 
-/// The two files and what was read from them.
+/// The files.
 #[derive(Clone, Debug)]
 pub struct Store {
     pub events_path: PathBuf,
+    pub pins_path: PathBuf,
     pub prefs_path: PathBuf,
     /// Read the Mac or Windows app's saved values instead of the two files.
     pub native: bool,
@@ -43,6 +46,10 @@ fn xdg(var: &str, fallback: &str) -> PathBuf {
 /// What [`Store::load`] found.
 pub struct Loaded {
     pub book: EventBook,
+    /// Pinned dates, in the user's order.
+    pub pins: Vec<Day>,
+    /// The pinned dates were read from a file, not the ones the table starts with.
+    pub pins_saved: bool,
     pub prefs: Prefs,
     /// No settings were stored yet: the app runs for the first time.
     pub first_run: bool,
@@ -60,16 +67,23 @@ impl Store {
         if let Some(h) = std::env::var_os("GAHSHOMAR_HOME") {
             return Store::in_dir(Path::new(&h));
         }
+        let data = xdg("XDG_DATA_HOME", ".local/share").join("gahshomar");
         Store {
-            events_path: xdg("XDG_DATA_HOME", ".local/share").join("gahshomar/events.json"),
+            events_path: data.join("events.json"),
+            pins_path: data.join("pins.json"),
             prefs_path: xdg("XDG_CONFIG_HOME", ".config").join("gahshomar/prefs.json"),
             native: cfg!(any(target_os = "macos", windows)),
         }
     }
 
-    /// Both files in one folder.
+    /// Every file in one folder.
     pub fn in_dir(dir: &Path) -> Self {
-        Store { events_path: dir.join("events.json"), prefs_path: dir.join("prefs.json"), native: false }
+        Store {
+            events_path: dir.join("events.json"),
+            pins_path: dir.join("pins.json"),
+            prefs_path: dir.join("prefs.json"),
+            native: false,
+        }
     }
 
     /// The folders to watch for changes made by another program.
@@ -111,28 +125,49 @@ impl Store {
                 None => EventBook::new(),
             };
         }
-        match fs::read_to_string(&self.events_path) {
-            Ok(s) => match EventBook::from_json(&s) {
-                Ok(b) => b,
-                Err(_) => {
-                    if for_app {
-                        // Only the app writes; keep the unreadable text before it saves over it.
-                        let aside = self.events_path.with_extension(format!("json.unreadable-{}", unix_now()));
-                        let _ = fs::copy(&self.events_path, aside);
-                    }
-                    EventBook::new()
+        match read_text(&self.events_path) {
+            Ok(None) if welcome => return EventBook::with_welcome(today),
+            Ok(None) => return EventBook::new(),
+            Ok(Some(s)) => {
+                if let Ok(b) = EventBook::from_json(&s) {
+                    return b;
                 }
-            },
-            Err(_) if welcome => EventBook::with_welcome(today),
-            Err(_) => EventBook::new(),
+            }
+            Err(_) => {}
         }
+        if for_app {
+            // Only the app writes; keep the unreadable file before it saves over it.
+            copy_aside(&self.events_path);
+        }
+        EventBook::new()
     }
 
-    /// Settings and events, as the app reads them at start.
+    /// The pinned dates, and whether they were saved before. An emptied table stays empty.
+    /// With nothing saved, the table starts with today and the next Nowruz, to show what it is for.
+    fn load_pins(&self, today: Day) -> (Vec<Day>, bool) {
+        match read_text(&self.pins_path) {
+            Ok(Some(s)) => match pins_from_json(&s) {
+                Some(pins) => return (pins, true),
+                None => copy_aside(&self.pins_path),
+            },
+            Ok(None) => {}
+            Err(_) => copy_aside(&self.pins_path),
+        }
+        let nowruz = Day::from_persian(today.persian().year + 1, 1, 1).ok();
+        (std::iter::once(today).chain(nowruz).collect(), false)
+    }
+
+    /// Settings, events and pinned dates, as the app reads them at start.
     pub fn load(&self, today: Day) -> Loaded {
         let (prefs, first_run) = self.load_prefs();
         let book = self.read_book(today, first_run, true);
-        Loaded { book, prefs, first_run }
+        let (pins, pins_saved) = self.load_pins(today);
+        Loaded { book, pins, pins_saved, prefs, first_run }
+    }
+
+    pub fn save_pins(&self, pins: &[Day]) -> std::io::Result<()> {
+        self.writable()?;
+        write_atomic(&self.pins_path, pins_to_json(pins).as_bytes())
     }
 
     pub fn save_book(&self, book: &EventBook) -> std::io::Result<()> {
@@ -163,6 +198,38 @@ impl Store {
         }
         Ok(())
     }
+}
+
+/// A file's text: `None` when there is no file, an error when there is one that is not text.
+fn read_text(path: &Path) -> std::io::Result<Option<String>> {
+    match fs::read_to_string(path) {
+        Ok(s) => Ok(Some(s)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+/// Keeps a copy of a file that cannot be read, before the app saves over it.
+fn copy_aside(path: &Path) {
+    let _ = fs::copy(path, path.with_extension(format!("json.unreadable-{}", unix_now())));
+}
+
+/// The pinned dates as they are stored.
+pub fn pins_to_json(pins: &[Day]) -> String {
+    let isos: Vec<String> = pins.iter().map(|d| d.to_iso()).collect();
+    serde_json::json!({ "v": 1, "pins": isos }).to_string()
+}
+
+/// Reads stored pinned dates, each once; an entry that is no date is left out.
+fn pins_from_json(json: &str) -> Option<Vec<Day>> {
+    let v: serde_json::Value = serde_json::from_str(json).ok()?;
+    let mut pins = Vec::new();
+    for d in v.get("pins")?.as_array()?.iter().filter_map(|x| Day::parse_iso(x.as_str()?).ok()) {
+        if !pins.contains(&d) {
+            pins.push(d);
+        }
+    }
+    Some(pins)
 }
 
 fn unix_now() -> u64 {
@@ -228,5 +295,47 @@ mod tests {
             .filter(|e| e.as_ref().unwrap().file_name().to_string_lossy().contains("unreadable"))
             .count();
         assert_eq!(kept, 1);
+    }
+
+    #[test]
+    fn pins_are_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let s = Store::in_dir(dir.path());
+        let d = |iso| Day::parse_iso(iso).unwrap();
+        let today = d("2026-12-19");
+        // Nothing saved: today and the next Nowruz.
+        let l = s.load(today);
+        assert_eq!((l.pins, l.pins_saved), (vec![today, d("2027-03-21")], false));
+        // The user's order, not sorted, also on another day.
+        let mine = vec![d("2026-12-31"), d("2025-11-14"), d("2027-03-21")];
+        s.save_pins(&mine).unwrap();
+        let l = s.load(d("2027-01-05"));
+        assert_eq!((l.pins, l.pins_saved), (mine, true));
+        // An emptied table stays empty.
+        s.save_pins(&[]).unwrap();
+        assert!(s.load(today).pins.is_empty());
+        // A wrong entry or a repeated date costs only itself.
+        fs::write(&s.pins_path, r#"{"v":1,"pins":["2026-12-31","soon",7,"2026-12-31","2025-11-14"]}"#).unwrap();
+        assert_eq!(s.load(today).pins, vec![d("2026-12-31"), d("2025-11-14")]);
+    }
+
+    #[test]
+    fn unreadable_files_are_copied() {
+        for bytes in [&b"{broken"[..], &b"\xff\xfe not text"[..]] {
+            let dir = tempfile::tempdir().unwrap();
+            let s = Store::in_dir(dir.path());
+            fs::write(&s.pins_path, bytes).unwrap();
+            fs::write(&s.events_path, bytes).unwrap();
+            let l = s.load(Day::parse_iso("2026-12-19").unwrap());
+            assert!(l.pins.len() == 2 && !l.pins_saved && l.book.events().is_empty());
+            for name in ["pins.json.unreadable-", "events.json.unreadable-"] {
+                let copy = fs::read_dir(dir.path())
+                    .unwrap()
+                    .map(|e| e.unwrap().path())
+                    .find(|p| p.file_name().unwrap().to_string_lossy().starts_with(name))
+                    .unwrap_or_else(|| panic!("no {name} copy"));
+                assert_eq!(fs::read(copy).unwrap(), bytes);
+            }
+        }
     }
 }
