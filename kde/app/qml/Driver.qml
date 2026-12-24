@@ -79,7 +79,7 @@ Item {
         while (stack.length) {
             const it = stack.pop()
             if (!it) continue
-            if (it.objectName === name && it.visible !== false) return it
+            if ((it.objectName === name || it.action && it.action.objectName === name) && it.visible !== false) return it
             const kids = it.children || []
             for (let i = kids.length - 1; i >= 0; i--) stack.push(kids[i])
         }
@@ -319,7 +319,7 @@ Item {
             grab(lang + "-settings-about", () => settingsDialog.configViewItem ? settingsDialog.configViewItem.contentItem.children[0] : null)
             then(() => settingsDialog.configViewItem.close(), 300)
             then(() => { tour.begin(); tour.i = 7 }, 500)
-            then(() => expect(tour.step && tour.step.title !== "" && tour.box.width > 0, "the tour names a control and frames it"))
+            then(() => expect(tour.step && tour.step.title !== "" && find("tourFrame").width > 0, "the tour names a control and frames it"))
             grab(lang + "-tour")
             then(() => { tour.running = false })
             resize(1600, 820)
@@ -357,7 +357,7 @@ Item {
     function rectOf(it) { const p = it.mapToItem(null, 0, 0); return Qt.rect(p.x, p.y, it.width, it.height) }
     function overlap(a, b) { return a.x + 1 < b.x + b.width && b.x + 1 < a.x + a.width && a.y + 1 < b.y + b.height && b.y + 1 < a.y + a.height }
     // Dates and the month must never be cut short.
-    readonly property var keep: ["pinMain", "pinOther", "pinOther2", "pinEv", "upTitle", "upSub", "xTitle", "xEvTitle", "xEvEvery", "selLong", "selWday", "wdHead", "monthBtn"]
+    readonly property var keep: ["pinMain", "pinOther", "pinOther2", "pinEv", "upTitle", "upSub", "xTitle", "xEvTitle", "xEvEvery", "selLong", "selWday", "wdHead", "headText"]
 
     function check(tag, top) {
         top = top || QQC2.Overlay.overlay.parent
@@ -599,7 +599,7 @@ Item {
         then(() => expect(root.v.month.num === 12, "previous month twice"))
         hold()
         step("برگشت به امروز", "Back to today")
-        press("c-todayEnd")
+        press("c-today")
         then(() => expect(root.v.month.isToday && root.v.sel.isToday, "back to today"))
         hold()
         step("انتخاب یک روز: ۴ دی ۱۴۰۵", "Pick a day: Friday December 25")

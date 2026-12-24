@@ -254,6 +254,7 @@ impl App {
             .days
             .iter()
             .map(|g| {
+                let items = self.book.items_on(g.date, &filter);
                 let dot = if g.has_events {
                     EVENT_COLOR
                 } else if g.has_occasions {
@@ -269,6 +270,8 @@ impl App {
                     "sel": g.date == self.sel,
                     "pinned": pins.contains(&g.date),
                     "dot": dot,
+                    "ev": items.first().map(|it| f.item_title(it, &self.book)).unwrap_or_default(),
+                    "more": if items.len() > 1 { format!("+{}", f.num(items.len() as i64 - 1)) } else { String::new() },
                     "label": format!("{}{}{}", f.wday(g.date), f.sep(), f.long(g.date, cal)),
                 })
             })

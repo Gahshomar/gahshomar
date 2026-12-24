@@ -57,6 +57,19 @@ rules:
     applies: [ios, mac, watch, android, wear, windows, linux, gnome, kde]
     review: Does the diff add a hand-written control or gesture where the platform has its own?
 
+  - id: kde-calendar-look
+    since: 2026-12-24
+    rule: >-
+      The KDE app looks like KDE's own calendar app: one toolbar across the window (arrows and
+      Today, the Persian/Gregorian switch, New Yearly Event and the menu), the month and year as
+      the page's heading, a ruled month with event names inside the days (a coloured dot where
+      the box is too narrow), a plain table of pinned dates without a frame, and a grey side
+      column with Add to My Calendar at its bottom. The tour is a strip under the toolbar that
+      covers nothing, and the control it explains gets an outline. Stock Kirigami and Breeze
+      parts win over the drawing where they differ a little.
+    applies: [kde]
+    review: Do the KDE pictures show this look at every width, light and dark, in Persian and English?
+
   - id: native-store-and-website-look
     since: 2026-12-24
     rule: >-
@@ -317,7 +330,7 @@ rules:
       desktop, portrait and landscape, Persian and English, and with large text. Names and dates
       are never shortened with "…" to fit: they wrap between words.
     exceptions: >-
-      On round watch screens a list row may pass under the round edge while it scrolls; at rest (first screen of each view, nothing scrolled) nothing may be cut. In the web app's month grid on wide screens, a long title in a day box is one line ending in "…", like iPad (decided 2026-12-20). On Garmin, the settings menu, which is Garmin's own scrolling menu, may show the edge of its next row at rest (decided 2026-12-20); views the app draws itself must not. The TestFlight build 6.0.0-beta.5 of the iPhone and iPad app, and only that one, still splits or cuts some words at very large text (decided 2026-12-24).
+      On round watch screens a list row may pass under the round edge while it scrolls; at rest (first screen of each view, nothing scrolled) nothing may be cut. In the web app's month grid on wide screens, a long title in a day box is one line ending in "…", like iPad (decided 2026-12-20); so is a name in a day box of the KDE app, whose side column has the whole name (decided 2026-12-24). On Garmin, the settings menu, which is Garmin's own scrolling menu, may show the edge of its next row at rest (decided 2026-12-20); views the app draws itself must not. The TestFlight build 6.0.0-beta.5 of the iPhone and iPad app, and only that one, still splits or cuts some words at very large text (decided 2026-12-24).
     applies: [all]
     review: In the width sweep pictures, is any control crushed, overlapping, clipped or cut off, especially at tablet-portrait widths?
 

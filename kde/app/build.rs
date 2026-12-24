@@ -2,7 +2,8 @@ use cxx_qt_build::{CxxQtBuilder, QmlModule};
 
 const QML: &[&str] = &[
     "qml/Main.qml",
-    "qml/QuickControls.qml",
+    "qml/TopBar.qml",
+    "qml/MonthHead.qml",
     "qml/MonthGrid.qml",
     "qml/MonthPopup.qml",
     "qml/DayColumn.qml",
@@ -11,6 +12,7 @@ const QML: &[&str] = &[
     "qml/ExportDialog.qml",
     "qml/SettingsDialog.qml",
     "qml/Tour.qml",
+    "qml/TourFrame.qml",
     "qml/Driver.qml",
 ];
 

@@ -1,5 +1,5 @@
-// The main window: quick date controls and the month on top, pinned dates under the month,
-// the selected day with its events in a column at the end. Very wide windows get three panes
+// The main window: one toolbar across it, then the month with the pinned dates under it, and
+// the selected day with its events in a grey column at the end. Very wide windows get three panes
 // (month | pinned dates | selected day); narrow ones stack everything in one scrolling column.
 // The panes are split by SplitView handles; their widths are remembered.
 import QtQuick
@@ -29,8 +29,8 @@ Kirigami.ApplicationWindow {
     title: t("app")
     // The same name for dialogs and the task manager; Qt adds a differing one to every title.
     Binding { target: Qt.application; property: "displayName"; value: root.title }
-    width: Kirigami.Units.gridUnit * 62
-    height: Kirigami.Units.gridUnit * 36
+    width: Kirigami.Units.gridUnit * 66
+    height: Kirigami.Units.gridUnit * 40
     minimumWidth: Kirigami.Units.gridUnit * 18
     minimumHeight: Kirigami.Units.gridUnit * 22
     pageStack.globalToolBar.style: Kirigami.ApplicationHeaderStyle.None
@@ -38,12 +38,21 @@ Kirigami.ApplicationWindow {
         id: page
         padding: 0
         globalToolBarStyle: Kirigami.ApplicationHeaderStyle.None
-        Loader {
+        ColumnLayout {
             anchors.fill: parent
+            spacing: 0
             LayoutMirroring.enabled: root.v.rtl
             LayoutMirroring.childrenInherit: true
-            sourceComponent: root.narrow ? stacked : root.three ? threePanes : twoPanes
+            TopBar { Layout.fillWidth: true }
+            Tour { id: tour; Layout.fillWidth: true }
+            Loader {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                sourceComponent: root.narrow ? stacked : root.three ? threePanes : twoPanes
+            }
         }
+        // Around the part of the window the tour is on; under the dialogs and menus.
+        TourFrame { anchors.fill: parent; z: 10; tour: tour }
     }
 
     // Midnight, resume, time zone changes, and edits made by the GTK app.
@@ -103,9 +112,9 @@ Kirigami.ApplicationWindow {
                 QQC2.SplitView.fillWidth: true
                 QQC2.SplitView.minimumWidth: Kirigami.Units.gridUnit * 22
                 spacing: 0
-                QuickControls { Layout.fillWidth: true; showToday: true }
-                MonthGrid { Layout.fillWidth: true; compact: true }
-                Kirigami.Separator { Layout.fillWidth: true }
+                MonthHead { id: head2; Layout.fillWidth: true }
+                // leaves room for the heading of the pinned dates and a few of them
+                MonthGrid { Layout.fillWidth: true; room: main2.height - head2.height - Kirigami.Units.gridUnit * 10 }
                 PinsTable { Layout.fillWidth: true; Layout.fillHeight: true }
             }
             DayColumn {
@@ -129,16 +138,15 @@ Kirigami.ApplicationWindow {
             Component.onCompleted: root.orderPanes(split3, [monthPane, pins3, side3])
             ColumnLayout {
                 id: monthPane
-                QQC2.SplitView.preferredWidth: root.v.state.month3 > 0 ? root.v.state.month3 : Kirigami.Units.gridUnit * 21
+                QQC2.SplitView.preferredWidth: root.v.state.month3 > 0 ? root.v.state.month3 : Kirigami.Units.gridUnit * 22
                 QQC2.SplitView.minimumWidth: Kirigami.Units.gridUnit * 18
                 spacing: 0
-                QuickControls { Layout.fillWidth: true; showToday: false; stackNav: true }
-                MonthGrid { Layout.fillWidth: true; compact: true }
-                Item { Layout.fillHeight: true }
+                MonthHead { id: head3; Layout.fillWidth: true }
+                MonthGrid { Layout.fillWidth: true; room: monthPane.height - head3.height }
+                Rectangle { Layout.fillWidth: true; Layout.fillHeight: true; Kirigami.Theme.colorSet: Kirigami.Theme.View; Kirigami.Theme.inherit: false; color: Kirigami.Theme.backgroundColor }
             }
             PinsTable {
                 id: pins3
-                pane: true
                 QQC2.SplitView.fillWidth: true
                 QQC2.SplitView.minimumWidth: Kirigami.Units.gridUnit * 34
             }
@@ -169,9 +177,8 @@ Kirigami.ApplicationWindow {
                 width: sv.availableWidth
                 x: root.v.rtl && vbar.visible ? vbar.width : 0 // the scroll bar is on the left in Persian
                 spacing: 0
-                QuickControls { Layout.fillWidth: true; showToday: true }
-                MonthGrid { Layout.fillWidth: true; compact: true }
-                Kirigami.Separator { Layout.fillWidth: true }
+                MonthHead { Layout.fillWidth: true }
+                MonthGrid { Layout.fillWidth: true }
                 DayColumn { Layout.fillWidth: true; embedded: true }
                 Kirigami.Separator { Layout.fillWidth: true }
                 PinsTable { Layout.fillWidth: true; embedded: true }
@@ -182,7 +189,6 @@ Kirigami.ApplicationWindow {
     EventDialog { id: eventDialog }
     ExportDialog { id: exportDialog }
     SettingsDialog { id: settingsDialog }
-    Tour { id: tour }
     Driver { id: driver }
 
     Component.onCompleted: {

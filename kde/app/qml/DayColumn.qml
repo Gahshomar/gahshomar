@@ -1,6 +1,6 @@
 // The selected day: its weekday, its date in the calendar on show, the same day in the other
 // calendar (click it to switch calendars) and Pin. Then one list: this day's events, then
-// what comes in the next 60 days, counted in days from this day. Then the two actions.
+// what comes in the next 60 days, counted in days from this day. At the bottom, the export.
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
@@ -12,82 +12,61 @@ QQC2.Page {
     // In the narrow layout the column is part of one long scrolling page.
     property bool embedded: false
     readonly property var v: root.v
-    implicitHeight: embedded ? body.implicitHeight + 2 * Kirigami.Units.largeSpacing + header.implicitHeight + footer.implicitHeight : 0
+    readonly property real side: Kirigami.Units.largeSpacing * 2
+    implicitHeight: embedded ? body.implicitHeight + 2 * side + footer.implicitHeight : 0
 
-    Kirigami.Theme.colorSet: Kirigami.Theme.View
+    Kirigami.Theme.colorSet: Kirigami.Theme.Window
     Kirigami.Theme.inherit: false
     background: Rectangle { color: Kirigami.Theme.backgroundColor }
-
-    header: QQC2.ToolBar {
-        position: QQC2.ToolBar.Header
-        contentItem: RowLayout {
-            Kirigami.Heading {
-                level: 5
-                text: root.t("selDay")
-                Layout.fillWidth: true
-                elide: Text.ElideRight
-                Layout.leftMargin: Kirigami.Units.smallSpacing
-            }
-            QQC2.ToolButton {
-                id: menuBtn
-                objectName: "menuBtn"
-                icon.name: "application-menu"
-                display: QQC2.AbstractButton.IconOnly
-                text: root.t("menu")
-                down: menu.opened || pressed
-                onClicked: menu.opened ? menu.close() : menu.popup(menuBtn, 0, menuBtn.height)
-                Component.onCompleted: root.register("settings", menuBtn)
-                QQC2.Menu {
-                    id: menu
-                    QQC2.MenuItem { text: root.t("configure"); icon.name: "configure"; onTriggered: root.settings() }
-                    QQC2.MenuItem { text: root.t("tourAgain"); icon.name: "help-hint"; onTriggered: tour.begin() }
-                }
-            }
-        }
-    }
 
     ColumnLayout {
         id: body
         anchors.fill: parent
-        anchors.margins: Kirigami.Units.largeSpacing
+        anchors.margins: col.side
+        anchors.bottomMargin: Kirigami.Units.smallSpacing
         spacing: Kirigami.Units.smallSpacing
 
-        RowLayout {
+        ColumnLayout {
+            objectName: "c-day"
             Layout.fillWidth: true
-            spacing: Kirigami.Units.largeSpacing
-            ColumnLayout {
-                id: dayBox
-                objectName: "c-day"
-                Layout.fillWidth: true
-                spacing: 0
-                Component.onCompleted: root.register("day", dayBox)
+            spacing: 0
+            // Pin sits beside the weekday, so the date below has the whole width.
+            RowLayout {
+                spacing: Kirigami.Units.largeSpacing
                 QQC2.Label {
                     objectName: "selWday"
+                    Layout.fillWidth: true
                     text: col.v.sel.wday
                     color: Kirigami.Theme.disabledTextColor
-                    font: Kirigami.Theme.smallFont
                 }
-                Kirigami.Heading {
-                    objectName: "selLong"
-                    level: 2
-                    text: col.v.sel.long
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
+                QQC2.ToolButton {
+                    id: pinBtn
+                    objectName: "pinBtn"
+                    Layout.topMargin: -Kirigami.Units.smallSpacing
+                    Layout.rightMargin: root.v.rtl ? 0 : -Kirigami.Units.smallSpacing
+                    Layout.leftMargin: root.v.rtl ? -Kirigami.Units.smallSpacing : 0
+                    icon.name: col.v.sel.pinned ? "window-unpin" : "window-pin"
+                    text: col.v.sel.pinned ? root.t("unpin") : root.t("pin")
+                    onClicked: root.act("togglePin", col.v.sel.iso)
+                    Component.onCompleted: root.register("pin", pinBtn)
                 }
             }
-            QQC2.Button {
-                id: pinBtn
-                objectName: "pinBtn"
-                Layout.alignment: Qt.AlignTop
-                icon.name: col.v.sel.pinned ? "window-unpin" : "window-pin"
-                text: col.v.sel.pinned ? root.t("unpin") : root.t("pin")
-                onClicked: root.act("togglePin", col.v.sel.iso)
-                Component.onCompleted: root.register("pin", pinBtn)
+            Kirigami.Heading {
+                id: longDate
+                objectName: "selLong"
+                level: 1
+                font.weight: Font.DemiBold
+                text: col.v.sel.long
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                Component.onCompleted: root.register("day", longDate)
             }
         }
         // The same day in the other calendar: a link that switches the month to it.
         QQC2.AbstractButton {
             id: altDate
+            padding: 0
+            Layout.topMargin: -Kirigami.Units.smallSpacing
             objectName: "altDate"
             Layout.fillWidth: true
             hoverEnabled: true
@@ -95,7 +74,7 @@ QQC2.Page {
             onClicked: root.act("setCal", col.v.sel.otherCal)
             Component.onCompleted: root.register("other", altDate)
             contentItem: QQC2.Label {
-                text: col.v.sel.otherName + (root.v.lang === "fa" ? ": " : ": ") + col.v.sel.otherLong
+                text: col.v.sel.otherLong
                 color: altDate.hovered ? Kirigami.Theme.linkColor : Kirigami.Theme.disabledTextColor
                 font.underline: altDate.hovered
                 wrapMode: Text.Wrap
@@ -103,12 +82,11 @@ QQC2.Page {
         }
 
         Kirigami.Heading {
-            level: 5
+            level: 4
+            font.weight: Font.DemiBold
             text: root.t("coming")
-            color: Kirigami.Theme.disabledTextColor
-            Layout.topMargin: Kirigami.Units.largeSpacing
+            Layout.topMargin: Kirigami.Units.largeSpacing * 2
         }
-        Kirigami.Separator { Layout.fillWidth: true }
 
         ListView {
             id: list
@@ -128,11 +106,12 @@ QQC2.Page {
             Component.onCompleted: root.register("events", list)
             Connections { target: root; function onVChanged() { if (list.lastSel !== root.v.sel.iso) { list.lastSel = root.v.sel.iso; list.positionViewAtBeginning() } } }
             property string lastSel: ""
-            Kirigami.PlaceholderMessage {
+            QQC2.Label {
                 id: nothing
-                anchors.centerIn: parent
-                width: parent.width - Kirigami.Units.gridUnit * 2
+                width: parent.width
                 visible: list.count === 0
+                color: Kirigami.Theme.disabledTextColor
+                wrapMode: Text.Wrap
                 text: root.t("noUp")
             }
             // The rows leave room for the scroll bar, which is on the left in Persian.
@@ -147,8 +126,8 @@ QQC2.Page {
                     readonly property var modelData: slot.modelData
                     anchors.fill: parent
                     anchors.rightMargin: slot.bar // mirrored to the left in Persian
-                    leftPadding: Kirigami.Units.smallSpacing
-                    rightPadding: Kirigami.Units.smallSpacing
+                    leftPadding: 0
+                    rightPadding: 0
                     objectName: "ev-" + modelData.id
                     hoverEnabled: modelData.event
                     down: modelData.event && pressed
@@ -156,12 +135,12 @@ QQC2.Page {
                     Accessible.name: modelData.title + ", " + modelData.when
                     contentItem: RowLayout {
                         spacing: Kirigami.Units.largeSpacing
-                        Rectangle { width: 8; height: 8; radius: 4; color: row.modelData.color; Layout.alignment: Qt.AlignVCenter }
+                        Rectangle { width: 8; height: 8; radius: 4; color: row.modelData.color; Layout.alignment: Qt.AlignTop; Layout.topMargin: (title.height / Math.max(1, title.lineCount) - height) / 2 }
                         ColumnLayout {
                             spacing: 0
                             Layout.fillWidth: true
                             // Names and dates wrap rather than being cut short.
-                            QQC2.Label { objectName: "upTitle"; text: row.modelData.title; Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.DemiBold }
+                            QQC2.Label { id: title; objectName: "upTitle"; text: row.modelData.title; Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.DemiBold }
                             QQC2.Label {
                                 objectName: "upSub"
                                 visible: text !== ""
@@ -173,6 +152,9 @@ QQC2.Page {
                             }
                         }
                         QQC2.Label {
+                            Layout.alignment: Qt.AlignTop
+                            Layout.preferredHeight: title.height / Math.max(1, title.lineCount)
+                            verticalAlignment: Text.AlignVCenter
                             text: row.modelData.when
                             font: Kirigami.Theme.smallFont
                             color: row.modelData.soon ? Kirigami.Theme.linkColor : Kirigami.Theme.disabledTextColor
@@ -182,38 +164,30 @@ QQC2.Page {
             }
         }
 
-        Kirigami.InlineMessage {
+        // What the example event is for, until it is removed.
+        ColumnLayout {
             objectName: "sampleNote"
             Layout.fillWidth: true
             visible: col.v.hasSamples
-            text: root.t("sample")
-            actions: [ Kirigami.Action { text: root.t("rmSample"); icon.name: "edit-delete-remove"; onTriggered: root.act("removeSamples") } ]
+            spacing: 0
+            QQC2.Label { text: root.t("sample"); Layout.fillWidth: true; wrapMode: Text.Wrap; color: Kirigami.Theme.disabledTextColor; font: Kirigami.Theme.smallFont }
+            QQC2.ToolButton { objectName: "rmSample"; text: root.t("rmSample"); Layout.leftMargin: -Kirigami.Units.smallSpacing; onClicked: root.act("removeSamples") }
         }
     }
 
-    footer: QQC2.Pane {
-        Kirigami.Theme.colorSet: Kirigami.Theme.View
-        background: Item { Kirigami.Separator { width: parent.width; anchors.top: parent.top } }
-        contentItem: ColumnLayout {
-            spacing: Kirigami.Units.smallSpacing
-            QQC2.Button {
-                id: newBtn
-                objectName: "newBtn"
-                Layout.fillWidth: true
-                icon.name: "list-add"
-                text: root.t("newEv")
-                onClicked: root.newEvent()
-                Component.onCompleted: root.register("new", newBtn)
-            }
-            QQC2.Button {
-                id: expBtn
-                objectName: "expBtn"
-                Layout.fillWidth: true
-                icon.name: "document-export"
-                text: root.t("exp")
-                onClicked: root.exportIcs()
-                Component.onCompleted: root.register("export", expBtn)
-            }
+    footer: Item {
+        implicitHeight: expBtn.implicitHeight + 2 * Kirigami.Units.largeSpacing
+        QQC2.ToolButton {
+            id: expBtn
+            objectName: "expBtn"
+            anchors.left: parent.left
+            anchors.leftMargin: col.side - Kirigami.Units.largeSpacing
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(implicitWidth, parent.width - 2 * anchors.leftMargin)
+            icon.name: "document-export"
+            text: root.t("exp")
+            onClicked: root.exportIcs()
+            Component.onCompleted: root.register("export", expBtn)
         }
     }
 }
