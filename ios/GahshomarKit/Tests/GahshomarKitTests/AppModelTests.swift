@@ -387,7 +387,8 @@ struct AppModelTests {
             events[id] = .init(id: id, date: e.date, title: e.title, notes: e.description, alarm: e.reminder, calendar: calendar)
             return id
         }
-        func remove(_ id: String) throws { events[id] = nil }
+        struct Gone: Error {}
+        func remove(_ id: String) throws { if events.removeValue(forKey: id) == nil { throw Gone() } }
         func commit() throws {}
         func titles(_ calendar: String) -> [String] { events.values.filter { $0.calendar == calendar }.map { $0.date + " " + $0.title }.sorted() }
     }
@@ -407,7 +408,8 @@ struct AppModelTests {
                 return m.events.first { $0.title == title }!.id
             }
             func write(_ ids: [String], to calendar: String = "home", today: String? = nil) throws {
-                try CalendarExport.write(m.calendarDates(ids: ids, years: 5, reminders: true), to: calendar,
+                try CalendarExport.write(m.calendarDates(ids: ids, years: 5, reminders: true),
+                                         spellings: m.calendarDatesInAllLanguages(ids: ids, years: 5, reminders: true), to: calendar,
                                          known: Set(m.events.map(\.id)), today: today ?? m.today, in: cal, store: store)
             }
             let exam = save("Exam", "2026-12-21"), party = save("Party", "2027-01-05", alarm: 0)
@@ -461,6 +463,54 @@ struct AppModelTests {
             try write([exam], to: "work", today: "2027-06-01")
             #expect(cal.titles("work") == before)
         }
+    }
+
+    /// Added in one language, then again in the other: the same events, changed, also when nothing is
+    /// known of the first time (another device with the same calendar, or an earlier install).
+    @Test(arguments: [false, true]) func calendarExportInTheOtherLanguage(forgotten: Bool) throws {
+        let store = MemoryStore(), m = model(store, langs: ["fa"]), cal = FakeCalendars()
+        // The first run's example has a title in each language; this one has its number of years.
+        let sample = try #require(m.events.first { $0.sample }).id
+        m.select("2026-12-21")
+        var e = m.draftEvent()
+        (e.id, e.title, e.year) = ("sara", "Sara", 1371)
+        #expect(m.saveEvent(e, original: nil) == nil)
+        func write() throws {
+            let ids = [sample, "sara"]
+            try CalendarExport.write(m.calendarDates(ids: ids, years: 5, reminders: true),
+                                     spellings: m.calendarDatesInAllLanguages(ids: ids, years: 5, reminders: true),
+                                     to: "home", known: Set(m.events.map(\.id)), today: m.today, in: cal, store: store)
+        }
+        try write()
+        let persian = cal.titles("home")
+        #expect(persian.contains("2026-12-21 Sara (۳۴ سال)"))
+        if forgotten { store.set(nil, forKey: CalendarExport.key) }
+        m.setLanguage(.en)
+        try write()
+        let english = cal.titles("home")
+        #expect(english.count == persian.count)
+        #expect(english.contains("2026-12-21 Sara (34 years)"))
+        #expect(!english.contains { $0.contains("سال") })
+
+        // Doubled before, once in each language: one of each stays.
+        let twice = MemoryStore(), other = FakeCalendars()
+        for (i, title) in (persian + english).enumerated() {
+            let date = String(title.prefix(10)), text = String(title.dropFirst(11))
+            other.events["x\(i)"] = .init(id: "x\(i)", date: date, title: text, notes: "Gahshomar", alarm: nil, calendar: "home")
+        }
+        try CalendarExport.write(m.calendarDates(ids: [sample, "sara"], years: 5, reminders: true),
+                                 spellings: m.calendarDatesInAllLanguages(ids: [sample, "sara"], years: 5, reminders: true),
+                                 to: "home", known: Set(m.events.map(\.id)), today: m.today, in: other, store: twice)
+        #expect(other.titles("home") == english)
+
+        // The same again beside the dates it knows, from a second device: gone at the next time.
+        for (i, f) in Array(other.events.values).enumerated() {
+            other.events["y\(i)"] = .init(id: "y\(i)", date: f.date, title: f.title, notes: f.notes, alarm: f.alarm, calendar: f.calendar)
+        }
+        try CalendarExport.write(m.calendarDates(ids: [sample, "sara"], years: 5, reminders: true),
+                                 spellings: m.calendarDatesInAllLanguages(ids: [sample, "sara"], years: 5, reminders: true),
+                                 to: "home", known: Set(m.events.map(\.id)), today: m.today, in: other, store: twice)
+        #expect(other.titles("home") == english)
     }
 
     @Test func midnight() {

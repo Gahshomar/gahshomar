@@ -391,6 +391,13 @@ def test_review_folder_evidence_must_not_be_older_than_the_app_edit(review_repo)
     assert any('`evidence_commit` is missing' in p for p in review_folder.problems(folder))
 
 
+def test_a_testflight_version_leaves_the_evidence_as_it_was():
+    for path in ('ios/testflight-version.txt', 'ios/mac-testflight-version.txt'):
+        assert not review_folder.is_app_file(path)
+    assert review_folder.is_app_file('ios/GahshomarMac/MainView.swift')
+    assert review_folder.is_app_file('ios/mac.yml')
+
+
 def test_short_recheck_only_when_the_folder_alone_was_at_fault(review_repo):
     commit, write, folder = review_repo
     first = commit('web/a.txt', 'two')

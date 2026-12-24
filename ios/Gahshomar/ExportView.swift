@@ -17,7 +17,7 @@ struct ExportView: View {
     /// What to add and the calendars to choose from.
     struct Choice: Identifiable {
         let id = UUID()
-        let dates: [CalendarDate], targets: [DeviceCalendars.Target]
+        let dates: [CalendarDate], spellings: [CalendarDate], targets: [DeviceCalendars.Target]
     }
 
     enum Outcome {
@@ -87,8 +87,10 @@ struct ExportView: View {
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 8) {
                     Button {
-                        let dates = model.calendarDates(ids: events.map(\.id).filter(ids.contains), years: years, reminders: reminders)
-                        Task { await choose(dates) }
+                        let picked = events.map(\.id).filter(ids.contains)
+                        let dates = model.calendarDates(ids: picked, years: years, reminders: reminders)
+                        let spellings = model.calendarDatesInAllLanguages(ids: picked, years: years, reminders: reminders)
+                        Task { await choose(dates, spellings) }
                     } label: {
                         Label(t.toCalendar, systemImage: "calendar.badge.plus").frame(maxWidth: .infinity)
                     }
@@ -118,7 +120,7 @@ struct ExportView: View {
             .sheet(item: $choosing) { c in
                 CalendarChoice(targets: c.targets) { target in
                     choosing = nil
-                    Task { await add(c.dates, to: target) }
+                    Task { await add(c, to: target) }
                 }
             }
             .alert(title(t), isPresented: $told, presenting: outcome) { o in
@@ -153,18 +155,18 @@ struct ExportView: View {
         }
     }
 
-    private func choose(_ dates: [CalendarDate]) async {
+    private func choose(_ dates: [CalendarDate], _ spellings: [CalendarDate]) async {
         guard await device.allowed() else {
             outcome = .noAccess
             told = true
             return
         }
-        choosing = Choice(dates: dates, targets: await device.targets(newName: model.t.app))
+        choosing = Choice(dates: dates, spellings: spellings, targets: await device.targets(newName: model.t.app))
     }
 
-    private func add(_ dates: [CalendarDate], to target: DeviceCalendars.Target) async {
+    private func add(_ choice: Choice, to target: DeviceCalendars.Target) async {
         do {
-            let count = try await device.write(dates, to: target, known: Set(model.events.map(\.id)), today: model.today)
+            let count = try await device.write(choice.dates, spellings: choice.spellings, to: target, known: Set(model.events.map(\.id)), today: model.today)
             outcome = .added(dates: count, calendar: target.name)
         } catch {
             outcome = .failed(error.localizedDescription)

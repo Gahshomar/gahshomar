@@ -44,4 +44,16 @@ class MessageTest {
         rule.waitForIdle()
         rule.onNodeWithText("Saved").assertDoesNotExist()
     }
+
+    @Test fun aNewerMessageTakesThePlaceOfTheOneThatShows() {
+        val s = testState(Lang.EN)
+        s.store.tourSeen = true
+        rule.setContent { GahshomarTheme(rtl = false, dark = false) { GahshomarApp(s) } }
+        rule.runOnIdle { s.message = "Saved" }
+        rule.waitForIdle()
+        rule.runOnIdle { s.message = "Dates added to Work: 100" }
+        rule.waitForIdle()
+        rule.onNodeWithText("Dates added to Work: 100").assertExists()
+        rule.onNodeWithText("Saved").assertDoesNotExist()
+    }
 }
