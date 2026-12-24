@@ -1,13 +1,13 @@
 # Gahshomar's widgets on Windows 11's own Widgets board (Windows Server, where windows.yml tests the
 # app, has none). Installs the package that the last green windows.yml run on master built, so a try is one
 # short job. The machine is windows-11-arm: its image switches Windows Update off, and the board needs
-# a part from the Microsoft Store, so the job first puts those settings back to Windows' own.
+# parts from the Microsoft Store, so the job first puts those settings back to Windows' own.
 name: Windows widgets
 
 on:
   push:
     branches: [master]
-    paths: ['.github/workflows/windows-widgets.yml', '.github/scripts/widgets-board/**']
+    paths: ['.github/workflows/windows-widgets.yml', '.github/scripts/widgets-board/**', 'qa/caption_video.py', 'qa/media.py']
 
 permissions:
   contents: read
@@ -67,25 +67,13 @@ jobs:
           exit 0 # sc.exe start fails when a service already runs
       - name: The board's parts from the Microsoft Store
         run: |
-          $ErrorActionPreference = 'Continue'
-          function Parts { Get-AppxPackage | Where-Object Name -match 'WebExperience|WidgetsPlatformRuntime|StartExperiences|WindowsStore|StorePurchase|DesktopAppInstaller' | Format-Table Name, Version, Status -AutoSize | Out-String }
+          function Parts { Get-AppxPackage | Where-Object Name -match 'WebExperience|WidgetsPlatformRuntime|StartExperiences' | Format-Table Name, Version, Status -AutoSize | Out-String }
           Parts
-          # Widgets Platform Runtime, Windows Web Experience Pack, Start Experiences App
-          driver/WidgetsBoard.exe install 9N3RK8ZV2ZR8 9MSSGKG348SP 9PC1H9VN18CM
+          # Windows Web Experience Pack (the board), Start Experiences App
+          driver/WidgetsBoard.exe install 9MSSGKG348SP 9PC1H9VN18CM
           Parts
-          if (-not (Get-AppxPackage *WidgetsPlatformRuntime*)) {
-            "not there: winget instead"
-            Install-PackageProvider NuGet -Force | Out-Null
-            Install-Module Microsoft.WinGet.Client -Force -Repository PSGallery
-            Repair-WinGetPackageManager -AllUsers -Verbose
-            $env:PATH += ";$env:LOCALAPPDATA\Microsoft\WindowsApps"
-            winget --info
-            winget install --id 9N3RK8ZV2ZR8 --source msstore --accept-package-agreements --accept-source-agreements --disable-interactivity --verbose-logs
-            Parts
-          }
-          Get-WinEvent -LogName 'Microsoft-Windows-Store/Operational','Microsoft-Windows-AppXDeploymentServer/Operational','Microsoft-Windows-WindowsUpdateClient/Operational' -MaxEvents 60 -ErrorAction SilentlyContinue |
-            Where-Object LevelDisplayName -in 'Error','Warning' | Select-Object -First 25 TimeCreated, Id, Message | Format-List
-          exit 0
+          choco install ffmpeg -y --no-progress | Out-Null
+          exit 0 # the board says itself what it lacks
       - name: Pin and use the widgets
         run: driver/WidgetsBoard.exe run board
       - name: The app's own error log
@@ -96,3 +84,33 @@ jobs:
         with:
           name: windows-widgets
           path: board
+
+  # Persian captions need Vazirmatn and raqm, as for the terminal films.
+  captions:
+    needs: board
+    if: ${{ !cancelled() }}
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: qa
+      - uses: actions/download-artifact@v4
+        with: { name: windows-widgets, path: raw }
+      - name: Caption
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ffmpeg fonts-vazirmatn libraqm0 tesseract-ocr tesseract-ocr-fas
+          pip install --quiet pyyaml numpy pillow
+          mkdir films
+          for f in raw/*.mp4; do
+            n=$(basename "$f" .mp4)
+            python3 qa/caption_video.py "$f" "raw/$n.steps.json" "films/$n.mp4" --lang "${n##*-}"
+          done
+          python3 qa/media.py videos films
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-widgets-videos
+          path: films

@@ -11,74 +11,371 @@ using FlaUI.Core.WindowsAPI;
 using FlaUI.UIA3;
 using Application = FlaUI.Core.Application;
 
-/// <summary>Pins Gahshomar's widgets to the Widgets board and uses them. Every stage is kept as a
-/// picture and the UI Automation tree of what was on the screen (the board is Windows', and changes).</summary>
+/// <summary>Pins Gahshomar's widgets to the Widgets board and uses them as a person would: every size,
+/// button and language, light and dark, and the calendar's buttons with the app closed. Each stage is kept as
+/// a picture and the UI Automation tree of the screen; the use in each language is filmed.</summary>
 sealed class Board(string output) : IDisposable
 {
+    const string Provider = "Gahshomar";
     readonly UIA3Automation automation = new();
+    readonly List<string> problems = [];
     AutomationElement Desktop => automation.GetDesktop();
     int stage;
+
+    /// <summary>What the widgets say today, in each language, from .NET's own calendars.</summary>
+    sealed record Words(string Lang, string Persian, string Gregorian, string Today, string Previous, string Next, string New,
+        string[] PersianMonths, string[] GregorianMonths, string[] Weekdays,
+        string CaptionBoard, string CaptionMedium, string CaptionGregorian, string CaptionNext, string CaptionPrevious, string CaptionToday, string CaptionPersian, string CaptionMonths, string CaptionPick, string CaptionDay, string CaptionNew)
+    {
+        static readonly System.Globalization.PersianCalendar Calendar = new();
+        static readonly DateTime Now = DateTime.Today;
+        static readonly int Y = Calendar.GetYear(Now), M = Calendar.GetMonth(Now), D = Calendar.GetDayOfMonth(Now);
+
+        string Num(int n) => Lang == "fa" ? string.Concat(n.ToString().Select(c => (char)('۰' + c - '0'))) : n.ToString();
+        string GregorianTitle(DateTime d) => $"{GregorianMonths[d.Month - 1]} {Num(d.Year)} ⌄";
+        /// <summary>The Gregorian month in which the open Persian month starts: what the switch opens.</summary>
+        static DateTime Opened => Calendar.ToDateTime(Y, M, 1, 0, 0, 0, 0);
+
+        public string Weekday => Weekdays[(int)Now.DayOfWeek];
+        public string Day => Num(D);
+        public string MonthYear => $"{PersianMonths[M - 1]} {Num(Y)}";
+        public string Date => $"{Num(D)} {PersianMonths[M - 1]} {Num(Y)}";
+        // The month's name ends in the ⌄ that opens the twelve months; the date above it has none.
+        public string Title => $"{PersianMonths[M - 1]} {Num(Y)} ⌄";
+        public string GregorianOpened => GregorianTitle(Opened);
+        public string GregorianBefore => GregorianTitle(Opened.AddMonths(-1));
+        public string GregorianNext => GregorianTitle(Opened.AddMonths(1));
+        public string GregorianToday => GregorianTitle(Now);
+        /// <summary>The Persian month in which this Gregorian month starts: where the switch leads back to.</summary>
+        public string Returned
+        {
+            get
+            {
+                var first = new DateTime(Now.Year, Now.Month, 1);
+                return $"{PersianMonths[Calendar.GetMonth(first) - 1]} {Num(Calendar.GetYear(first))} ⌄";
+            }
+        }
+        public string Picked => PersianMonths[M == 1 ? 1 : 0];
+        public string PickedTitle => $"{Picked} {Num(Y)} ⌄";
+        public string Other => Num(D == 10 ? 11 : 10);
+        public string OtherDate => $"{Other} {PersianMonths[M - 1]} {Num(Y)}";
+    }
+
+    static readonly Words En = new("en", "Persian", "Gregorian", "Today", "‹", "›", "New yearly event",
+        ["Farvardin", "Ordibehesht", "Khordad", "Tir", "Mordad", "Shahrivar", "Mehr", "Aban", "Azar", "Dey", "Bahman", "Esfand"],
+        ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+        ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+        "Gahshomar on the Widgets board", "The date widget in its medium size", "The other calendar", "The next month", "The month before", "Back to today", "The Persian calendar again",
+        "The month’s name opens the twelve months", "Pick a month", "Click a day: its Persian date is at the top", "New yearly event opens the app");
+    static readonly Words Fa = new("fa", "شمسی", "میلادی", "امروز", "›", "‹", "رویداد سالانهٔ تازه",
+        ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"],
+        ["ژانویه", "فوریه", "مارس", "آوریل", "مه", "ژوئن", "ژوئیه", "اوت", "سپتامبر", "اکتبر", "نوامبر", "دسامبر"],
+        ["یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه", "شنبه"],
+        "گاه‌شمار روی تختهٔ ابزارک‌های ویندوز", "ابزارک تاریخ در اندازهٔ متوسط", "تقویم دیگر", "ماه بعد", "ماه قبل", "بازگشت به امروز", "دوباره تقویم شمسی",
+        "نام ماه، دوازده ماه را باز می‌کند", "برگزیدن ماه", "با کلیک روی یک روز، تاریخ شمسی آن بالا می‌آید", "رویداد سالانهٔ تازه برنامه را باز می‌کند");
 
     public bool Run()
     {
         Console.WriteLine($"screen {Screen.Largest()}");
         PastSignInPage();
-        Application.LaunchStoreApp(Environment.GetEnvironmentVariable("GAHSHOMAR_AUMID")!, "--reset --lang=en --no-tour --demo");
-        Settle(8000);
-        Stage("app");
-        Keyboard.TypeSimultaneously(VirtualKeyShort.LWIN, VirtualKeyShort.KEY_M);
-        Settle(1500);
+        // A window of the machine's own (a Linux update prompt) stands in the pictures otherwise.
+        foreach (var name in new[] { "wsl", "WindowsTerminal", "OpenConsole" })
+            foreach (var p in Process.GetProcessesByName(name)) try { p.Kill(); } catch (Exception) { }
+        Theme.Set(dark: false);
+        App(En);
         Open();
         Stage("board");
-        if (Button("Install") is { } install)
+        if (DashboardWindow() is null || Button("Install") is not null) { Console.WriteLine("the board, or its own parts, are missing"); return false; }
+        RemoveOthers();
+        Stage("empty");
+        Pin();
+        Stage("pinned");
+        if (Date is null || Calendar is null) { Console.WriteLine("both widgets are not on the board"); return false; }
+        Resize(Date!, "Small");
+        Stage("small");
+        Small(En, "light");
+
+        Use(En);
+        Use(Fa);
+
+        foreach (var w in new[] { Fa, En })
         {
-            Press(install, "Install");
-            var gone = Retry.WhileNotNull(() => Button("Install"), TimeSpan.FromMinutes(4), TimeSpan.FromSeconds(3)).Success;
-            Settle(10000);
-            Stage("installed");
-            if (DashboardWindow() is null) { Open(); Stage("again"); }
-            if (!gone || Button("Install") is not null) { Console.WriteLine("the board's own parts are still missing"); return false; }
+            // Dark, with every button again.
+            Theme.Set(dark: true);
+            App(w);
+            Open();
+            Pictures(w, "dark");
+            Buttons(w, null, "dark");
+            NewEvent(w, "dark");
+            // The board starts the app itself when it is closed.
+            foreach (var p in Process.GetProcessesByName("Gahshomar")) { p.Kill(); p.WaitForExit(5000); }
+            ChooseLanguage(w);
+            Open();
+            Buttons(w, null, "app closed");
+            Check(Process.GetProcessesByName("Gahshomar").Length > 0, $"{w.Lang}: the board starts the closed app");
+            Stage($"{w.Lang}-app-closed");
+            // The small size, dark and light.
+            Resize(Date!, "Small");
+            Small(w, "dark");
+            Theme.Set(dark: false);
+            Open();
+            Small(w, "light");
+            Resize(Date!, "Medium");
         }
-        var all = true;
-        foreach (var name in new[] { "Persian date", "Persian calendar" })
-        {
-            var add = Named("Add widget");
-            if (add is null) { Stage("no-add"); Console.WriteLine("no Add widgets button"); return false; }
-            Press(add, "Add widgets");
-            Settle(4000);
-            Stage("add");
-            var item = Named(name);
-            if (item is null) { Console.WriteLine($"the board does not offer {name}"); all = false; }
-            else
-            {
-                Press(item, name);
-                Settle(3000);
-                Stage("choose");
-                if (Named("Pin") is { } pin) { Press(pin, "Pin"); Settle(4000); }
-            }
-            if (Named("Close") is { } close && Named("Pin") is not null) { Press(close, "Close"); Settle(1500); }
-            Stage("pinned");
-        }
+
+        foreach (var p in problems) Console.WriteLine("PROBLEM " + p);
+        return problems.Count == 0;
+    }
+
+    /// <summary>Every button of both widgets, on video.</summary>
+    void Use(Words w)
+    {
+        App(w);
+        using var film = new Film(Path.Combine(output, $"widgets-{w.Lang}.mp4"));
+        // It starts as the board comes up.
+        film.Step(w.CaptionBoard);
+        Open();
+        Stage($"{w.Lang}-board");
+        film.Step(w.CaptionMedium);
+        Resize(Date!, "Medium");
+        Pictures(w, "light");
+        Buttons(w, film, "light");
+        film.Step(w.CaptionNew);
+        NewEvent(w, "light");
+        Settle(1500);
+    }
+
+    /// <summary>Every button of the calendar widget, each checked by the month's name or the date at the top.</summary>
+    void Buttons(Words w, Film? film, string when)
+    {
+        void Then(string text, string what) => Expect(text, $"{w.Lang}, {when}: {what}");
+        Then(w.Title, "this month");
+        film?.Step(w.CaptionGregorian);
+        ClickText(Calendar, w.Gregorian, ControlType.Button);
+        Then(w.GregorianOpened, "the other calendar");
+        if (film is not null) Picture($"calendar-gregorian-{w.Lang}", Calendar);
+        film?.Step(w.CaptionNext);
+        ClickText(Calendar, w.Next);
+        Then(w.GregorianNext, "next month");
+        film?.Step(w.CaptionPrevious);
+        ClickText(Calendar, w.Previous);
+        Then(w.GregorianOpened, "previous month");
+        ClickText(Calendar, w.Previous);
+        Then(w.GregorianBefore, "a month before");
+        film?.Step(w.CaptionToday);
+        ClickText(Calendar, w.Today, ControlType.Button);
+        Then(w.GregorianToday, "today");
+        film?.Step(w.CaptionPersian);
+        ClickText(Calendar, w.Persian, ControlType.Button);
+        Then(w.Returned, "back to the Persian calendar");
+        film?.Step(w.CaptionNext);
+        ClickText(Calendar, w.Next);
+        ClickText(Calendar, w.Next);
+        Expect(w.Title, $"{w.Lang}, {when}: two months on", gone: true);
+        film?.Step(w.CaptionToday);
+        ClickText(Calendar, w.Today, ControlType.Button);
+        Then(w.Title, "today in the Persian calendar");
+        film?.Step(w.CaptionMonths);
+        ClickText(Calendar, w.Title);
+        Then(w.Picked, "the twelve months");
+        if (film is not null) Picture($"calendar-months-{w.Lang}", Calendar);
+        film?.Step(w.CaptionPick);
+        ClickText(Calendar, w.Picked);
+        Then(w.PickedTitle, "a picked month");
+        film?.Step(w.CaptionToday);
+        ClickText(Calendar, w.Today, ControlType.Button);
+        Then(w.Title, "today after a picked month");
+        film?.Step(w.CaptionDay);
+        ClickText(Calendar, w.Other);
+        Then(w.OtherDate, "a clicked day");
+        if (film is not null) Picture($"calendar-day-{w.Lang}", Calendar);
+        film?.Step(w.CaptionToday);
+        ClickText(Calendar, w.Today, ControlType.Button);
+        Then(w.Date, "today after a clicked day");
+    }
+
+    void NewEvent(Words w, string when)
+    {
+        ClickText(Date, "+ " + w.New);
+        Settle(5000);
+        Stage($"{w.Lang}-new-event-{when}");
+        Check(Desktop.FindAllChildren(cf => cf.ByClassName("WinUIDesktopWin32WindowClass")).Any(x => x.FindFirstDescendant(cf => cf.ByControlType(ControlType.Edit)) is not null),
+            $"{w.Lang}, {when}: New yearly event opens the app's form");
+    }
+
+    void Small(Words w, string theme)
+    {
+        Stage($"{w.Lang}-small-{theme}");
+        Picture($"date-small-{w.Lang}-{theme}", Date);
+        Check(Has(Date, w.Day) && Has(Date, w.Weekday) && Has(Date, w.MonthYear) && !Has(Date, "+ " + w.New), $"{w.Lang} {theme}: the small date widget");
+    }
+
+    void Pictures(Words w, string theme)
+    {
+        Stage($"{w.Lang}-{theme}");
+        Picture($"date-medium-{w.Lang}-{theme}", Date);
+        Picture($"calendar-{w.Lang}-{theme}", Calendar);
+        Check(Has(Date, w.Date) && Has(Date, w.Weekday) && Has(Date, "+ " + w.New) && Has(Calendar, w.Date), $"{w.Lang} {theme}: both widgets say {w.Date}");
+    }
+
+    /// <summary>The app with its example events, out of the way.</summary>
+    static void App(Words w)
+    {
+        foreach (var p in Process.GetProcessesByName("Gahshomar")) { p.Kill(); p.WaitForExit(5000); }
+        Application.LaunchStoreApp(Environment.GetEnvironmentVariable("GAHSHOMAR_AUMID")!, $"--reset --lang={w.Lang} --no-tour --demo");
         Settle(8000);
-        Stage("widgets");
-        return all;
+        Keyboard.TypeSimultaneously(VirtualKeyShort.LWIN, VirtualKeyShort.KEY_M);
+        Settle(1500);
+    }
+
+    /// <summary>What choosing the language in the app's settings saves; --lang lasts for one start.</summary>
+    static void ChooseLanguage(Words w)
+    {
+        var package = Environment.GetEnvironmentVariable("GAHSHOMAR_AUMID")!.Split('!')[0];
+        var file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages", package, "LocalState", "gahshomar.json");
+        var data = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(file))!;
+        data["prefs.v1"] = $$"""{"lang":"{{w.Lang}}"}""";
+        File.WriteAllText(file, System.Text.Json.JsonSerializer.Serialize(data));
     }
 
     void Open()
     {
-        Keyboard.TypeSimultaneously(VirtualKeyShort.LWIN, VirtualKeyShort.KEY_W);
-        Settle(10000);
+        if (DashboardWindow() is not null) { Keyboard.TypeSimultaneously(VirtualKeyShort.LWIN, VirtualKeyShort.KEY_W); Settle(2500); }
+        for (var i = 0; i < 3 && DashboardWindow() is null; i++)
+        {
+            Keyboard.TypeSimultaneously(VirtualKeyShort.LWIN, VirtualKeyShort.KEY_W);
+            Retry.WhileNull(DashboardWindow, TimeSpan.FromSeconds(12));
+        }
+        Settle(6000);
+    }
+
+    /// <summary>Takes Windows' own widgets off, so that the pictures show ours.</summary>
+    void RemoveOthers()
+    {
+        for (var i = 0; i < 12; i++)
+        {
+            var other = Cards().FirstOrDefault(c => c.Properties.Name.ValueOrDefault != Provider);
+            if (other is null) return;
+            if (!Menu(other, "Unpin")) { Console.WriteLine($"cannot take {other.Properties.Name.ValueOrDefault} off"); return; }
+            Settle(1500);
+        }
+    }
+
+    void Pin()
+    {
+        // The picker lists providers; the provider's widgets are shown beside it, one at a time or below each other.
+        for (var i = 0; i < 6 && (Date is null || Calendar is null); i++)
+        {
+            var had = Cards().Count;
+            if (DashboardWindow()?.FindFirstDescendant(cf => cf.ByAutomationId("WidgetPickerButton")) is not { } plus) { Console.WriteLine("no Add Widgets button"); return; }
+            Press(plus, "Add Widgets");
+            Settle(3500);
+            if (Dialog()?.FindFirstDescendant(cf => cf.ByName(Provider).And(cf.ByControlType(ControlType.ListItem))) is not { } mine) { Stage("no-provider"); return; }
+            Press(mine, Provider);
+            Settle(5000);
+            Stage("picker");
+            var want = Date is null ? "Persian date" : "Persian calendar";
+            var add = Dialog()?.FindFirstDescendant(cf => cf.ByName("Add widget").And(cf.ByControlType(ControlType.Button)));
+            if (Dialog()?.FindFirstDescendant(cf => cf.ByName(want)) is { } named && i % 2 == 0) { Press(named, want); Settle(2000); }
+            else if (Date is not null || i > 0)
+            {
+                // The next one: its page, or further down.
+                if (Dialog()?.FindFirstDescendant(cf => cf.ByName("Next", PropertyConditionFlags.MatchSubstring | PropertyConditionFlags.IgnoreCase).And(cf.ByControlType(ControlType.Button))) is { } next) Press(next, "Next");
+                else if (add is not null) { Mouse.MoveTo(new Point(add.BoundingRectangle.X + 60, add.BoundingRectangle.Y - 200)); Mouse.Scroll(-6); }
+                Settle(2500);
+            }
+            Stage("chosen");
+            var buttons = Dialog()?.FindAllDescendants(cf => cf.ByName("Add widget").And(cf.ByControlType(ControlType.Button))) ?? [];
+            Console.WriteLine($"{buttons.Length} Add widget buttons");
+            var button = buttons.LastOrDefault(b => b.IsEnabled && !b.IsOffscreen);
+            if (button is not null) { Press(button, "Add widget"); Settle(6000); }
+            if (Dialog()?.FindFirstDescendant(cf => cf.ByAutomationId("Close")) is { } close) { Press(close, "Close"); Settle(1500); }
+            Console.WriteLine($"{had} widgets before, {Cards().Count} now; date {Date is not null}, calendar {Calendar is not null}");
+        }
+    }
+
+    void Resize(AutomationElement card, string size)
+    {
+        if (!Menu(card, size)) problems.Add($"no size {size} in the widget's menu");
+        Settle(4000);
+    }
+
+    /// <summary>An entry of a widget's "More options" menu.</summary>
+    bool Menu(AutomationElement card, string entry)
+    {
+        if (card.FindFirstDescendant(cf => cf.ByAutomationId("WidgetFrame_MoreButton")) is not { } more) return false;
+        Press(more, "More options");
+        Settle(1200);
+        var items = Desktop.FindAllChildren().Where(w => w.Properties.ClassName.ValueOrDefault is not ("Progman" or "Shell_TrayWnd"))
+            .SelectMany(w => { try { return w.FindAllDescendants(cf => cf.ByControlType(ControlType.MenuItem).Or(cf.ByControlType(ControlType.RadioButton))); } catch (Exception) { return []; } }).ToList();
+        var item = items.FirstOrDefault(m => (m.Properties.Name.ValueOrDefault ?? "").Contains(entry, StringComparison.OrdinalIgnoreCase));
+        if (item is null)
+        {
+            Console.WriteLine($"menu: {string.Join(" | ", items.Select(m => m.Properties.Name.ValueOrDefault))}");
+            Stage("menu");
+            Keyboard.Type(VirtualKeyShort.ESCAPE);
+            return false;
+        }
+        Press(item, entry);
+        return true;
     }
 
     AutomationElement? DashboardWindow() => Desktop.FindFirstChild(cf => cf.ByClassName("WindowsDashboard"));
-
+    AutomationElement? Dialog() => DashboardWindow()?.FindFirstDescendant(cf => cf.ByName("Add widget").And(cf.ByControlType(ControlType.Window)));
     AutomationElement? Button(string name) => DashboardWindow()?.FindFirstDescendant(cf => cf.ByControlType(ControlType.Button).And(cf.ByName(name)));
 
-    /// <summary>Something to press on the board whose name holds this text.</summary>
-    AutomationElement? Named(string text) => Retry.WhileNull(() =>
-        DashboardWindow()?.FindFirstDescendant(cf => cf.ByName(text, PropertyConditionFlags.IgnoreCase | PropertyConditionFlags.MatchSubstring)
-            .And(cf.ByControlType(ControlType.Button).Or(cf.ByControlType(ControlType.ListItem)).Or(cf.ByControlType(ControlType.TreeItem)).Or(cf.ByControlType(ControlType.MenuItem)))),
-        TimeSpan.FromSeconds(10)).Result;
+    /// <summary>The widgets on the board: each is named after its provider.</summary>
+    List<AutomationElement> Cards() => DashboardWindow()?.FindAllDescendants(cf => cf.ByAutomationId("RootGrid").And(cf.ByControlType(ControlType.Group))).ToList() ?? [];
+    static bool IsCalendar(AutomationElement c) => Has(c, En.Gregorian) || Has(c, Fa.Gregorian);
+    AutomationElement? Calendar => Cards().FirstOrDefault(c => c.Properties.Name.ValueOrDefault == Provider && IsCalendar(c));
+    AutomationElement? Date => Cards().FirstOrDefault(c => c.Properties.Name.ValueOrDefault == Provider && !IsCalendar(c));
+
+    /// <summary>Whether the widget holds this text, whole (writing-direction marks aside).</summary>
+    static bool Has(AutomationElement? card, string text)
+    {
+        try { return card?.FindAllDescendants().Any(e => Plain(e.Properties.Name.ValueOrDefault) == text) == true; }
+        catch (System.Runtime.InteropServices.COMException) { return false; } // it was drawn anew meanwhile
+    }
+
+    static string Plain(string? name) => string.Concat((name ?? "").Where(c => c is not ('\u200e' or '\u200f' or (>= '\u202a' and <= '\u202e') or (>= '\u2066' and <= '\u2069')))).Trim();
+
+    void Expect(string text, string what, bool gone = false)
+    {
+        var ok = Retry.WhileFalse(() => Calendar is { } c && (gone ? Has(c, "‹") && !Has(c, text) : Has(c, text)), TimeSpan.FromSeconds(12), TimeSpan.FromMilliseconds(400)).Success;
+        Check(ok, what);
+        Settle(1200);
+    }
+
+    void Check(bool ok, string what)
+    {
+        Console.WriteLine($"{(ok ? "ok  " : "FAIL")} {what}");
+        if (ok) return;
+        problems.Add(what);
+        Stage("failed");
+    }
+
+    /// <summary>A mouse click on a text or button of a widget (a day, a month, an arrow).</summary>
+    void ClickText(AutomationElement? card, string text, ControlType? type = null)
+    {
+        var e = card?.FindAllDescendants(cf => type is { } t ? cf.ByName(text).And(cf.ByControlType(t)) : cf.ByName(text))
+            .LastOrDefault(x => x.BoundingRectangle.Width > 0)
+            ?? card?.FindFirstDescendant(cf => cf.ByName(text, PropertyConditionFlags.MatchSubstring));
+        if (e is null) { Check(false, $"no {text} to press"); return; }
+        var r = e.BoundingRectangle;
+        Console.WriteLine($"press {text} {r}");
+        Mouse.MoveTo(new Point(r.X + r.Width / 2, r.Y + r.Height / 2));
+        Settle(500);
+        Mouse.Click();
+        Settle(700);
+    }
+
+    void Picture(string name, AutomationElement? card)
+    {
+        if (card is null) { Check(false, $"no widget for the picture {name}"); return; }
+        Mouse.MoveTo(new Point(1500, 900));
+        Settle(700);
+        Capture.Rectangle(card.BoundingRectangle).ToFile(Path.Combine(output, $"widget-{name}.png"));
+    }
 
     static void Press(AutomationElement e, string what)
     {
@@ -119,7 +416,8 @@ sealed class Board(string output) : IDisposable
             if (depth > 40 || lines.Count > 4000) return;
             try { lines.Add($"{new string(' ', depth * 2)}{e.Properties.ControlType.ValueOrDefault} id='{e.Properties.AutomationId.ValueOrDefault}' name='{e.Properties.Name.ValueOrDefault}' class='{e.Properties.ClassName.ValueOrDefault}' {e.Properties.BoundingRectangle.ValueOrDefault}"); }
             catch (Exception x) { lines.Add(x.Message); return; }
-            foreach (var c in e.FindAllChildren()) Walk(c, depth + 1);
+            var walker = automation.TreeWalkerFactory.GetRawViewWalker();
+            for (var c = walker.GetFirstChild(e); c is not null; c = walker.GetNextSibling(c)) Walk(c, depth + 1);
         }
         try { Walk(Desktop, 0); } catch (Exception e) { lines.Add(e.Message); }
         File.WriteAllLines(file + ".txt", lines);
@@ -128,6 +426,48 @@ sealed class Board(string output) : IDisposable
     static void Settle(int ms) => Thread.Sleep(ms);
 
     public void Dispose() => automation.Dispose();
+}
+
+/// <summary>Films the screen with ffmpeg; the captions' times are kept beside it for qa/caption_video.py.</summary>
+sealed class Film : IDisposable
+{
+    readonly Process ffmpeg;
+    readonly Stopwatch clock = Stopwatch.StartNew();
+    readonly string path;
+    readonly List<object> steps = [];
+
+    public Film(string path)
+    {
+        this.path = path;
+        ffmpeg = Process.Start(new ProcessStartInfo("ffmpeg",
+            $"-hide_banner -loglevel error -y -f gdigrab -framerate 15 -draw_mouse 1 -i desktop -vf crop=trunc(iw/2)*2:trunc(ih/2)*2 -c:v libx264 -preset veryfast -pix_fmt yuv420p -crf 25 \"{path}\"")
+        { RedirectStandardInput = true, UseShellExecute = false })!;
+    }
+
+    public void Step(string text) => steps.Add(new { t = Math.Round(clock.Elapsed.TotalSeconds, 2), text });
+
+    public void Dispose()
+    {
+        ffmpeg.StandardInput.Write('q');
+        ffmpeg.StandardInput.Flush();
+        if (!ffmpeg.WaitForExit(20000)) ffmpeg.Kill();
+        File.WriteAllText(Path.ChangeExtension(path, ".steps.json"), System.Text.Json.JsonSerializer.Serialize(steps));
+    }
+}
+
+/// <summary>Windows' light or dark mode, told to every window as Settings does.</summary>
+static class Theme
+{
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern IntPtr SendMessageTimeoutW(IntPtr window, uint message, IntPtr w, string l, uint flags, uint timeout, out IntPtr result);
+
+    public static void Set(bool dark)
+    {
+        using (var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"))
+            foreach (var name in new[] { "AppsUseLightTheme", "SystemUsesLightTheme" }) k.SetValue(name, dark ? 0 : 1, Microsoft.Win32.RegistryValueKind.DWord);
+        SendMessageTimeoutW(0xFFFF, 0x1A /* WM_SETTINGCHANGE */, 0, "ImmersiveColorSet", 2, 3000, out _);
+        Thread.Sleep(3000);
+    }
 }
 
 /// <summary>The runner's screen is 1024×768, too low for a large widget: the largest mode up to 1920×1200.</summary>
