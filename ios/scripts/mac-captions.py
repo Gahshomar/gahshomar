@@ -39,7 +39,8 @@ TESTS = {
 SHOT_WORDS = {'fa': 'Persian', 'en': 'English', 'main': 'main window', 'wide': 'wide window (3 panes)',
               'editor': 'event editor', 'export': 'Add to My Calendar', 'months': 'month picker',
               'menubar': 'menu bar panel', 'widgets': 'widgets', 'layout': 'layout',
-              'years': 'list of years', 'before': 'before quitting', 'reopened': 'everything kept after reopening', 'pins': 'pinned dates'}
+              'years': 'list of years', 'before': 'before quitting', 'reopened': 'everything kept after reopening', 'pins': 'pinned dates',
+              'howto': 'how-to step', 'switched': 'the other calendar', 'pinned': 'a pinned day', 'saved': 'the event is saved'}
 
 NAMES = {
     'newEventSide': 'New Yearly Event', 'newEvent': 'New Yearly Event', 'save': 'Save', 'cancel': 'Cancel',

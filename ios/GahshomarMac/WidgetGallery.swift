@@ -31,6 +31,7 @@ struct WidgetGallery: View {
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(LinearGradient(colors: [.indigo.opacity(0.7), .purple.opacity(0.45)], startPoint: .top, endPoint: .bottom))
+        .accessibilityElement(children: .contain) // or the days inside lose their own names
         .accessibilityIdentifier("widgetGallery")
         .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: RunLoop.main)) { _ in
             changes += 1
