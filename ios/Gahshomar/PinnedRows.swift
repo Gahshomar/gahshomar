@@ -54,9 +54,17 @@ struct PinnedRows<Row: View, Header: View>: UIViewRepresentable {
         UIHostingConfiguration { row(r).environment(\.layoutDirection, direction) }
     }
 
-    func text(_ view: some View) -> some UIContentConfiguration {
+    /// Looks like the header of a List's section, as in the lists beside it.
+    func headerText() -> some UIContentConfiguration {
+        var font = Font.footnote, letters: Text.Case? = .uppercase
+        if #available(iOS 26, *) { font = .headline; letters = nil }
+        return text(header().environment(model).textCase(letters), font)
+    }
+
+    func text(_ view: some View, _ font: Font) -> some UIContentConfiguration {
         UIHostingConfiguration {
-            view.font(.footnote).foregroundStyle(.secondary)
+            // Not `.secondary`: a header is in that colour already, and it would be made paler twice.
+            view.font(font).foregroundStyle(Color(.secondaryLabel))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .environment(\.layoutDirection, direction)
         }
@@ -98,7 +106,7 @@ final class PinnedRowsSource<Row: View, Header: View>: NSObject, UITableViewData
         // The days from the row before, names and columns, without a reload, which would end a drag. By
         // date, as a row being dragged past others is not at its place in `rows`.
         table.visibleCells.forEach(fill)
-        table.headerView(forSection: 0)?.contentConfiguration = view.text(view.header().environment(view.model))
+        table.headerView(forSection: 0)?.contentConfiguration = view.headerText()
     }
 
     private func fill(_ cell: UITableViewCell) {
@@ -135,14 +143,14 @@ final class PinnedRowsSource<Row: View, Header: View>: NSObject, UITableViewData
     func tableView(_ table: UITableView, viewForHeaderInSection section: Int) -> UIView? {
         guard section == 0 else { return nil }
         let header = table.dequeueReusableHeaderFooterView(withIdentifier: "text")
-        header?.contentConfiguration = view.text(view.header().environment(view.model))
+        header?.contentConfiguration = view.headerText()
         return header
     }
 
     func tableView(_ table: UITableView, viewForFooterInSection section: Int) -> UIView? {
         guard section == 0, let hint = view.clearAll?.hint else { return nil }
         let footer = table.dequeueReusableHeaderFooterView(withIdentifier: "text")
-        footer?.contentConfiguration = view.text(Text(hint))
+        footer?.contentConfiguration = view.text(Text(hint), .footnote)
         return footer
     }
 

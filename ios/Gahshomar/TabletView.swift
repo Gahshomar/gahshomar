@@ -311,6 +311,8 @@ struct PinnedTable: View {
                     // A new table after a language change: reused rows otherwise keep the old
                     // direction and draw mirrored text.
                     .id(model.prefs.lang)
+                    // The rows run on to the screen's edge.
+                    .ignoresSafeArea(.container, edges: .bottom)
                 }
             }
         }
