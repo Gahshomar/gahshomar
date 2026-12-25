@@ -649,15 +649,23 @@ final class GahshomarUITests: XCTestCase {
         }
         /// Whether it is among the results. What was just put into the index can come late (on iOS 27 after
         /// half a minute), and results on screen are not renewed: the last letter is typed again.
-        func shows(_ result: XCUIElement) -> Bool {
+        func shows(_ result: XCUIElement, for words: String) -> Bool {
             for i in 1...6 {
                 if result.waitForExistence(timeout: 15) { print("Search: found on try \(i)"); return true }
                 scroll(to: result)
                 if result.exists { print("Search: found further down, try \(i)"); return true }
                 let field = spotlight.textFields.firstMatch.exists ? spotlight.textFields.firstMatch : spotlight.searchFields.firstMatch
-                guard let last = (field.value as? String)?.last else { return false }
                 if !spotlight.keyboards.firstMatch.exists { field.tap() }
-                field.typeText(XCUIKeyboardKey.delete.rawValue + String(last))
+                // What was typed can get lost (iOS 26, 2026-12-25): then all of it again, not only the last letter.
+                let typed = (field.value as? String) ?? ""
+                if typed.localizedCaseInsensitiveContains(words) {
+                    field.typeText(XCUIKeyboardKey.delete.rawValue + String(words.suffix(1)))
+                } else {
+                    print("Search: the field has \(typed), typing again")
+                    let clear = spotlight.buttons["Clear text"].firstMatch
+                    if clear.exists { clear.tap() }
+                    field.typeText(words)
+                }
             }
             return false
         }
@@ -671,7 +679,7 @@ final class GahshomarUITests: XCTestCase {
         tap("today")
 
         let event = search("Violin exam")
-        let found = shows(event)
+        let found = shows(event, for: "Violin exam")
         snap("search-event")
         XCTAssertTrue(found, spotlight.debugDescription)
         step("Open it", "باز کردن آن")
@@ -686,7 +694,7 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertTrue(el("eventTitle").waitForExistence(timeout: 3))
         el("eventTitle").typeText("Half written")
         let again = search("Violin exam")
-        XCTAssertTrue(shows(again), spotlight.debugDescription)
+        XCTAssertTrue(shows(again, for: "Violin exam"), spotlight.debugDescription)
         again.tap()
         sleep(3)
         snap("search-editor-stays")
@@ -707,7 +715,7 @@ final class GahshomarUITests: XCTestCase {
 
         app.activate()
         let yalda = search("Yalda night")
-        XCTAssertTrue(shows(yalda), spotlight.debugDescription)
+        XCTAssertTrue(shows(yalda, for: "Yalda night"), spotlight.debugDescription)
         snap("search-occasion")
         XCUIDevice.shared.press(.home)
     }
@@ -740,6 +748,18 @@ final class GahshomarUITests: XCTestCase {
         try find("Persian Date Today", shortcuts.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Persian Date Today'")).firstMatch).tap()
         sleep(4)
         snap("shortcuts-3-answer")
+        // The answer stays on top of whatever comes next, and took the tap of testWidgets.
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let done = [shortcuts, springboard].map { $0.buttons["Done"].firstMatch }.first { $0.exists }
+        if let done {
+            done.tap()
+        } else {
+            // Whichever part of iOS draws it: the button's place on the picture above.
+            print("Shortcuts: no Done button found, tapping its place")
+            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.19)).tap()
+        }
+        sleep(1)
+        snap("shortcuts-4-closed")
     }
 
     func testSelectingADayConverts() {
