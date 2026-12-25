@@ -316,7 +316,7 @@ struct PinnedTable: View {
                 }
             }
         }
-        .background(Color(.secondarySystemBackground))
+        .background(Color(.systemGroupedBackground))
         // A container, so its id does not replace the rows' own ids.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("pinnedTable")

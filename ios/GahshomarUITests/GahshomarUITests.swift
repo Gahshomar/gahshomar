@@ -613,12 +613,18 @@ final class GahshomarUITests: XCTestCase {
         func search(_ words: String) -> XCUIElement {
             XCUIDevice.shared.press(.home) // leaving the app writes the index
             sleep(4)
-            XCUIDevice.shared.press(.home)
-            sleep(1)
-            system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
-                .press(forDuration: 0.05, thenDragTo: system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)))
+            var field = spotlight.textFields.firstMatch
+            // The simulator's search can open without its field (iPhone SE, 2026-12-25): close it, open it again.
+            for i in 1...3 {
+                XCUIDevice.shared.press(.home)
+                sleep(1)
+                system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+                    .press(forDuration: 0.05, thenDragTo: system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)))
+                field = spotlight.textFields.firstMatch.waitForExistence(timeout: 5) ? spotlight.textFields.firstMatch : spotlight.searchFields.firstMatch
+                if field.exists { break }
+                print("Search: opened without a field, try \(i)")
+            }
             step("Search the iPhone: \(words)", "جستجو در آیفون: \(words)")
-            let field = spotlight.textFields.firstMatch.waitForExistence(timeout: 5) ? spotlight.textFields.firstMatch : spotlight.searchFields.firstMatch
             XCTAssertTrue(field.waitForExistence(timeout: 5), spotlight.debugDescription)
             field.typeText(words)
             sleep(3)
@@ -1114,6 +1120,8 @@ final class GahshomarUITests: XCTestCase {
                                     ("under the rows", "Let go under the rows", "رها کردن زیر ردیف‌ها", 0.3)] {
             step(en, fa)
             for i in 1...3 {
+                // A drag past the end scrolls a list that is longer than its place (iPhone SE).
+                if pinRow(order[0]).minY < pinList().minY + 10 { app.tables.firstMatch.swipeDown(); sleep(1) }
                 let first = pinRow(order[0]), second = pinRow(order[1])
                 let y = way == "under the rows" ? min(second.maxY + 30, pinList().maxY - 10) : second.midY + second.height * 0.3
                 point(first.maxX - 28, first.midY).press(forDuration: rest, thenDragTo: point(first.maxX - 28, y),
