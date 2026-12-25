@@ -4,8 +4,9 @@
   right app for the desktop (the Plasma app on KDE).
 - `gahshomar`: the command line, the panel text for bars, the tray icon and the
   D-Bus service that the GNOME Shell extension and the Plasma applet read.
-- `panels/`: the Xfce and MATE panel applets, in C with GTK 3. They share the date and the
-  month popup; everything in it comes from the D-Bus service.
+- `panels/`: the Xfce, MATE and Budgie panel applets, in C with GTK 3, which share the date and
+  the month popup, and the LXQt one, in C++ with Qt. Everything in them comes from the D-Bus service.
+- `cosmic/`: the COSMIC panel applet, in Rust with COSMIC's own toolkit, from the same service.
 - `cinnamon/`: the Cinnamon panel applet, from the same service.
 - `walker/`: search results for the Walker launcher, from `gahshomar search`.
 - `gnome-shell/`: the GNOME top-bar extension. It works on its own (date, month,
@@ -64,7 +65,7 @@ what is coming up. To start it with the desktop, copy
 by itself on Xfce, LXQt, Cinnamon, MATE and Budgie; KDE has the Gahshomar widget
 instead), or run
 `gahshomar tray &` from your session's startup file. While Gahshomar's own applet is on an Xfce,
-MATE or Cinnamon panel, the tray icon hides itself.
+MATE, Cinnamon, Budgie, LXQt or COSMIC panel, the tray icon hides itself.
 
 ## Bars
 
@@ -98,6 +99,18 @@ clicking it opens the app; the tooltip is the same as Waybar's.
 Calendar*. It is the same date and month as on Xfce; *Preferences* in its menu opens the app's settings.
 It is built from `panels/` too, where MATE's panel library is installed.
 
+**Budgie** (10.10 or newer): in *Budgie Desktop Settings*, *Panels*, add the applet *Gahshomar Persian
+Calendar*. It is the same date and month again; its settings there have a button for the app's. Built
+from `panels/` where Budgie's development files are installed.
+
+**LXQt** (2.0 or newer): right-click the panel, *Manage Widgets*, *Add*, and pick *Gahshomar Persian
+Calendar*. Clicking the date opens the month; *Configure* in its menu opens the app's settings. Built from
+`panels/` where LXQt's development files are installed.
+
+**COSMIC**: in *Settings*, *Desktop*, *Panel*, *Configure panel applets*, add *Gahshomar Persian Calendar*.
+Clicking the date opens the month. To build it, `cargo build --release --manifest-path linux/cosmic/Cargo.toml
+--target-dir target`; `linux/install.sh` then installs it with the rest.
+
 **Cinnamon** (6.0 or newer): right-click the panel, *Applets*, and add *Gahshomar Persian Calendar*.
 Its icon is today's Persian day, coloured like the panel's other icons; the tooltip has the date and
 clicking it opens the month with your events. *Settings* in its right-click menu opens the app's. The
@@ -129,7 +142,7 @@ interval=60
 are the older XEmbed kind; to see `gahshomar tray` there, run a bridge such as
 `snixembed` first.
 
-**i3status-rust, swaybar, dwm, LXQt Custom Command, eww...**: any bar that runs a
+**i3status-rust, swaybar, dwm, eww...**: any bar that runs a
 command can use `gahshomar panel` (once) or `gahshomar panel --watch` (a line per day).
 
 Styles: `--style date` (27 Azar 1405, the default), `weekday` (Friday 27 Azar 1405),

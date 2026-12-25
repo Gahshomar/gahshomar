@@ -1,5 +1,5 @@
 # The Linux desktops the films run on (linux/tests/desktops/*.sh): GNOME Shell, Xfce, MATE, Cinnamon,
-# Sway with Waybar and Walker, i3 with Polybar and i3blocks, on virtual screens.
+# Budgie, LXQt, COSMIC's panel, Sway with Waybar and Walker, i3 with Polybar and i3blocks, on virtual screens.
 #   docker build -t gahshomar-desktops linux/tests/desktops
 # Target "try" adds Plasma, Gahshomar itself and a screen that opens in a browser, to use the
 # desktops by hand (linux/try). .devcontainer builds it from the repository's root:
@@ -11,8 +11,11 @@ RUN echo '%_install_langs all' > /etc/rpm/macros.image-language-conf \
       gnome-shell gjs dbus-daemon dbus-x11 glib2 gtk4 libadwaita adwaita-icon-theme adwaita-sans-fonts \
       xorg-x11-server-Xvfb xsetroot xdotool ImageMagick ffmpeg-free python3 python3-pillow \
       xfce4-panel xfwm4 xfdesktop xfce4-settings xfce4-genmon-plugin \
-      gcc meson json-glib-devel xfce4-panel-devel mate-panel-devel \
+      gcc gcc-c++ cmake meson json-glib-devel xfce4-panel-devel mate-panel-devel budgie-desktop-devel \
+      lxqt-panel-devel liblxqt-devel lxqt-build-tools \
       cinnamon gcr3 \
+      budgie-desktop lxqt-panel lxqt-themes lxqt-qtplugin lxqt-config breeze-icon-theme openbox labwc wlr-randr swaybg \
+      cosmic-panel cosmic-applets cosmic-settings cosmic-icon-theme \
       mate-panel marco caja mate-settings-daemon mate-themes mate-icon-theme \
       sway waybar grim wf-recorder i3 i3blocks polybar \
       google-noto-sans-fonts google-noto-sans-mono-fonts vazirmatn-fonts \
@@ -41,14 +44,15 @@ RUN dnf -y -q install gtk4-layer-shell poppler-glib librsvg2 && dnf -q clean all
  && curl -fsSLO $O/default/walker/themes/omarchy-default/layout.xml && rm -rf /tmp/w
 
 FROM fedora:latest AS build
-RUN dnf -y -q install cargo clang gcc-c++ lld gtk4-devel libadwaita-devel \
-      meson json-glib-devel xfce4-panel-devel mate-panel-devel \
+RUN dnf -y -q install cargo clang gcc-c++ git lld gtk4-devel libadwaita-devel libxkbcommon-devel \
+      cmake meson json-glib-devel xfce4-panel-devel mate-panel-devel budgie-desktop-devel lxqt-panel-devel liblxqt-devel lxqt-build-tools \
       qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtsvg-devel kf6-kirigami-devel \
  && dnf -q clean all
 COPY . /src
 WORKDIR /src
 # lld: Fedora's own linker stops at an indirect use of Qt D-Bus in the KDE app.
 RUN cargo build --release -p gahshomar-cli -p gahshomar-gtk \
+ && cargo build --release --manifest-path linux/cosmic/Cargo.toml --target-dir target \
  && cd kde && QMAKE=/usr/bin/qmake6 cargo rustc --release -p gahshomar-kde -- -C link-arg=-fuse-ld=lld \
  && cd .. && DESTDIR=/out PREFIX=/usr linux/install.sh && DESTDIR=/out PREFIX=/usr kde/install.sh \
  && meson setup /panels linux/panels --prefix=/usr && DESTDIR=/out meson install -C /panels
@@ -56,7 +60,7 @@ RUN cargo build --release -p gahshomar-cli -p gahshomar-gtk \
 FROM desktops AS try
 RUN dnf -y -q install git sudo procps-ng tigervnc-x11-server novnc python3-websockify \
       mutter-devkit setxkbmap pipewire wireplumber mesa-dri-drivers \
-      plasma-desktop plasma-workspace plasma-integration kf6-kirigami kf6-kirigami-addons qqc2-desktop-style labwc wlr-randr \
+      plasma-desktop plasma-workspace plasma-integration kf6-kirigami kf6-kirigami-addons qqc2-desktop-style \
  && dnf -q clean all
 COPY --from=build /out /
 COPY linux/try/gahshomar-try.xkb /usr/share/X11/xkb/symbols/gahshomar-try

@@ -26,6 +26,9 @@ void gahshomar_popup_open_app(GahshomarPopup *self, const char *what);
 /* Persian letters and digits in `label`, whatever the desktop's language. */
 void gahshomar_label_set_language(GtkLabel *label, gboolean persian);
 
+/* One of the service's words (Labels), "" before it has answered. */
+const char *gahshomar_popup_word(GahshomarPopup *self, const char *key);
+
 /* Whether the app's language is Persian. */
 gboolean gahshomar_popup_is_persian(GahshomarPopup *self);
 

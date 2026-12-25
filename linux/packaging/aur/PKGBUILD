@@ -3,18 +3,22 @@
 pkgname=gahshomar
 pkgver=6.0.0
 pkgrel=1
-pkgdesc="Gahshomar Persian Calendar: Persian and Gregorian dates, with your yearly events; app, top-bar extension, tray, panel text, Xfce, MATE, Cinnamon and Plasma panel applets"
+pkgdesc="Gahshomar Persian Calendar: Persian and Gregorian dates, with your yearly events; app, top-bar extension, tray, panel text, Xfce, MATE, Cinnamon, Budgie, LXQt, COSMIC and Plasma panel applets"
 arch=('x86_64' 'aarch64')
 url="https://gahshomar.org"
 license=('MIT' 'LicenseRef-Gahshomar-icon') # the icon: data/icons/LICENSE, installed as LICENSE.icon
 depends=('gtk4' 'libadwaita' 'fontconfig' 'dbus'
          'qt6-base' 'qt6-declarative' 'qt6-svg' 'kirigami' 'kirigami-addons' 'qqc2-desktop-style')
-makedepends=('cargo' 'clang' 'git' 'meson' 'json-glib' 'xfce4-panel' 'mate-panel')
+makedepends=('cargo' 'clang' 'git' 'meson' 'cmake' 'json-glib' 'xfce4-panel' 'mate-panel' 'budgie-desktop'
+             'lxqt-panel' 'liblxqt' 'lxqt-build-tools' 'libxkbcommon')
 optdepends=('gnome-shell: the top-bar extension and the Activities search'
             'plasma-workspace: the Plasma widget and KRunner search'
             'xfce4-panel: the Xfce panel plugin (with json-glib)'
             'mate-panel: the MATE panel applet (with json-glib)'
-            'json-glib: the Xfce and MATE panel applets'
+            'budgie-desktop: the Budgie panel applet (with json-glib)'
+            'json-glib: the Xfce, MATE and Budgie panel applets'
+            'lxqt-panel: the LXQt panel plugin'
+            'cosmic-panel: the COSMIC panel applet'
             'cinnamon: the Cinnamon panel applet'
             'elephant-menus: results in the Walker launcher')
 source=("$pkgname-$pkgver.tar.gz::https://github.com/Gahshomar/gahshomar/archive/refs/tags/linux-v$pkgver.tar.gz")
@@ -28,6 +32,7 @@ prepare() {
   export RUSTUP_TOOLCHAIN=stable
   cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
   (cd kde && cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')")
+  (cd linux/cosmic && cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')")
 }
 
 build() {
@@ -35,7 +40,8 @@ build() {
   export RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR=target
   cargo build --frozen --release -p gahshomar-cli -p gahshomar-gtk
   (cd kde && CARGO_TARGET_DIR=target cargo build --frozen --release -p gahshomar-kde)
-  arch-meson linux/panels build-panels -Dxfce=enabled -Dmate=enabled
+  cargo build --frozen --release --manifest-path linux/cosmic/Cargo.toml
+  arch-meson linux/panels build-panels -Dxfce=enabled -Dmate=enabled -Dbudgie=enabled -Dlxqt=enabled
   meson compile -C build-panels
 }
 

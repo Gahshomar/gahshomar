@@ -1,0 +1,29 @@
+# A workspace of its own: libcosmic is on GitHub only and brings some hundred crates that
+# nothing else here needs. Built by linux.yml, the AUR package and linux/tests/desktops/Dockerfile.
+[workspace]
+
+[package]
+name = "gahshomar-cosmic-applet"
+version = "6.0.0"
+description = "Today's Persian date in the COSMIC panel, with the month in a popup"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/Gahshomar/gahshomar"
+publish = false
+
+[dependencies]
+futures-util = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+zbus = { version = "5", default-features = false, features = ["tokio"] }
+tokio = { version = "1", features = ["macros", "process", "time"] }
+
+[dependencies.libcosmic]
+git = "https://github.com/pop-os/libcosmic"
+rev = "ea55b4848667f4ade977f81b302cf72e6a99e9b4"
+default-features = false
+features = ["a11y", "applet", "advanced-shaping"]
+
+[profile.release]
+lto = "thin"
+strip = true
