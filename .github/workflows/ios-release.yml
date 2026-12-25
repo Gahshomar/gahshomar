@@ -35,8 +35,9 @@ concurrency:
 
 env:
   CARGO_PROFILE_RELEASE_LTO: "false"
-  # App Store Connect takes only builds made with Xcode 26 or later; the runner's default is 16.4.
-  DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+  # From April 2027 App Store Connect takes only builds made with Xcode 27 or later. `newest-build`
+  # in ios.yml builds the tested app with the same one: change both together.
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
 
 jobs:
   # Asks Apple in seconds, on a cheap Linux machine, whether the key works: Xcode only finds out after
@@ -66,9 +67,8 @@ jobs:
           fi
   release:
     needs: key
-    # An Intel Mac: GitHub is short of Apple silicon ones and dropped this job before it started
-    # (December 2026). Nothing here runs a simulator, which is what would need Apple silicon.
-    runs-on: macos-15-intel
+    # Xcode 27 runs only on Apple silicon.
+    runs-on: xcode-27
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
