@@ -19,13 +19,15 @@ struct QuickControls: View {
                 monthsOpen = true
             } label: {
                 HStack(spacing: 4) {
-                    Text(f.monthName(m.calendar, Int(m.month))).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(f.monthName(m.calendar, Int(m.month))).lineLimit(1).minimumScaleFactor(0.6)
                     Image(systemName: "chevron.down").font(.caption.weight(.bold))
                 }
                 .font(.headline)
             }
             .buttonStyle(.bordered)
             .buttonBorderShape(.capsule)
+            // On a narrow phone with large text the year gives up some room (YearText) before the month's name is cut.
+            .layoutPriority(withToday ? 0 : 1)
             .accessibilityIdentifier("monthButton")
             .popover(isPresented: $monthsOpen, arrowEdge: .top) {
                 MonthPickerGrid(calendar: m.calendar, selected: Int(m.month)) { n in
@@ -40,7 +42,7 @@ struct QuickControls: View {
                 yearOpen = true
             } label: {
                 HStack(spacing: 4) {
-                    Text(f.digits(String(m.year))).lineLimit(1).minimumScaleFactor(0.7)
+                    YearText(text: f.digits(String(m.year)))
                     Image(systemName: "chevron.down").font(.caption.weight(.bold))
                 }
                 .font(.headline)
@@ -93,6 +95,17 @@ struct QuickControls: View {
     }
 }
 
+/// The year on its button. It may shrink next to a long month name, but keeps the width its four
+/// digits need at 0.75 of their size.
+private struct YearText: View {
+    @ScaledMetric(relativeTo: .headline) private var least: CGFloat = 30
+    let text: String
+
+    var body: some View {
+        Text(text).lineLimit(1).minimumScaleFactor(0.6).frame(minWidth: least)
+    }
+}
+
 /// The year as a wheel, centred on the year shown; turning it changes the year at once.
 struct YearWheel: View {
     @Environment(AppModel.self) private var model
@@ -137,16 +150,22 @@ struct MonthPickerGrid: View {
     private func sizes(_ names: [String]) -> Sizes {
         let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(textSize))
         let body = UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits)
-        let longest = (names.map { ($0 as NSString).size(withAttributes: [.font: body]).width }.max() ?? 0).rounded(.up) + 1
+        func width(_ font: UIFont) -> CGFloat {
+            (names.map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0).rounded(.up) + 1
+        }
+        let longest = width(body)
         let window = UIApplication.shared.connectedScenes
             .compactMap { ($0 as? UIWindowScene)?.keyWindow?.bounds.width }.min() ?? 375
-        // iOS keeps 10 points beside a popover; then the grid's own margins and gaps.
-        let room = ((window - 20 - 2 * Self.margin - 2 * Self.gap) / 3).rounded(.down)
+        // iOS keeps some points beside a popover (19 on iOS 18, 10 on iOS 26); then the grid's own margins and gaps.
+        let beside: CGFloat = if #available(iOS 26, *) { 10 } else { 19 }
+        let room = ((window - 2 * beside - 2 * Self.margin - 2 * Self.gap) / 3).rounded(.down)
         let button = min(max(longest + 24, 94), room)
         let inset = min(12, max(6, (button - longest) / 2))
         let label = button - 2 * inset
-        let font = longest > label ? Font.system(size: body.pointSize * label / longest) : .body
-        return Sizes(font: font, label: label, inset: inset)
+        // Step by step: iOS spaces the letters of smaller text wider, so the width is not in proportion.
+        var font = body
+        while font.pointSize > 11, width(font) > label { font = body.withSize(font.pointSize - 0.25) }
+        return Sizes(font: font == body ? .body : Font(font as CTFont), label: label, inset: inset)
     }
 
     private static let margin: CGFloat = 8, gap: CGFloat = 6
