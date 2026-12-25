@@ -122,6 +122,7 @@ struct ExportView: View {
                     choosing = nil
                     Task { await add(c, to: target) }
                 }
+                .inLanguage(model.prefs.lang)
             }
             .alert(title(t), isPresented: $told, presenting: outcome) { o in
                 if case .noAccess = o {

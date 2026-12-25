@@ -32,6 +32,7 @@ struct QuickControls: View {
                     monthsOpen = false
                 }
                 .presentationCompactAdaptation(.popover)
+                .inLanguage(model.prefs.lang)
             }
 
             Button {
@@ -49,6 +50,7 @@ struct QuickControls: View {
             .popover(isPresented: $yearOpen, arrowEdge: .top) {
                 YearWheel(year: Int(m.year)) { y in withAnimation { model.setYear(y) } }
                     .presentationCompactAdaptation(.popover)
+                    .inLanguage(model.prefs.lang)
             }
 
             Spacer(minLength: 0)

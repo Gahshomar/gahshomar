@@ -44,10 +44,9 @@ final class GahshomarUITests: XCTestCase {
         if let textSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize] }
         app.launchArguments += extra
         // Xcode sends the app's log through a slow terminal, XCTest's own lines about every element
-        // included; on iOS 27 a query waited for that until it timed out (testPins, 2026-12-25). The log is
-        // kept in the tests whose lines are read after the run: moved pinned dates, the search, the watch.
-        let read = ["Drags", "PinsInALongList", "KeptAfterReopening", "testSearch", "WatchSync"]
-        if !read.contains(where: name.contains) { app.launchEnvironment["OS_ACTIVITY_MODE"] = "disable" }
+        // included: up to 400,000 lines a test. On iOS 27 queries waited for that until they timed out
+        // (testPins, testTabletKeptAfterReopening, 2026-12-25). watch-sync-test.sh reads the app's own lines.
+        if !name.contains("WatchSync") { app.launchEnvironment["OS_ACTIVITY_MODE"] = "disable" }
         endClip() // the previous launch's clip ends before this app replaces it
         self.lang = lang
         app.launch()
@@ -650,15 +649,23 @@ final class GahshomarUITests: XCTestCase {
         }
         /// Whether it is among the results. What was just put into the index can come late (on iOS 27 after
         /// half a minute), and results on screen are not renewed: the last letter is typed again.
-        func shows(_ result: XCUIElement) -> Bool {
+        func shows(_ result: XCUIElement, for words: String) -> Bool {
             for i in 1...6 {
                 if result.waitForExistence(timeout: 15) { print("Search: found on try \(i)"); return true }
                 scroll(to: result)
                 if result.exists { print("Search: found further down, try \(i)"); return true }
                 let field = spotlight.textFields.firstMatch.exists ? spotlight.textFields.firstMatch : spotlight.searchFields.firstMatch
-                guard let last = (field.value as? String)?.last else { return false }
                 if !spotlight.keyboards.firstMatch.exists { field.tap() }
-                field.typeText(XCUIKeyboardKey.delete.rawValue + String(last))
+                // What was typed can get lost (iOS 26, 2026-12-25): then all of it again, not only the last letter.
+                let typed = (field.value as? String) ?? ""
+                if typed.localizedCaseInsensitiveContains(words) {
+                    field.typeText(XCUIKeyboardKey.delete.rawValue + String(words.suffix(1)))
+                } else {
+                    print("Search: the field has \(typed), typing again")
+                    let clear = spotlight.buttons["Clear text"].firstMatch
+                    if clear.exists { clear.tap() }
+                    field.typeText(words)
+                }
             }
             return false
         }
@@ -672,7 +679,7 @@ final class GahshomarUITests: XCTestCase {
         tap("today")
 
         let event = search("Violin exam")
-        let found = shows(event)
+        let found = shows(event, for: "Violin exam")
         snap("search-event")
         XCTAssertTrue(found, spotlight.debugDescription)
         step("Open it", "باز کردن آن")
@@ -687,7 +694,7 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertTrue(el("eventTitle").waitForExistence(timeout: 3))
         el("eventTitle").typeText("Half written")
         let again = search("Violin exam")
-        XCTAssertTrue(shows(again), spotlight.debugDescription)
+        XCTAssertTrue(shows(again, for: "Violin exam"), spotlight.debugDescription)
         again.tap()
         sleep(3)
         snap("search-editor-stays")
@@ -708,7 +715,7 @@ final class GahshomarUITests: XCTestCase {
 
         app.activate()
         let yalda = search("Yalda night")
-        XCTAssertTrue(shows(yalda), spotlight.debugDescription)
+        XCTAssertTrue(shows(yalda, for: "Yalda night"), spotlight.debugDescription)
         snap("search-occasion")
         XCUIDevice.shared.press(.home)
     }
@@ -739,8 +746,23 @@ final class GahshomarUITests: XCTestCase {
         }
         step("Today's Persian date", "تاریخ شمسی امروز")
         try find("Persian Date Today", shortcuts.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Persian Date Today'")).firstMatch).tap()
-        sleep(4)
+        // The answer stays on top of whatever comes next, and took the tap of testWidgets. It can take
+        // more than four seconds to come (iOS 26).
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let buttons = [shortcuts, springboard].map { $0.buttons["Done"].firstMatch }
+        var done: XCUIElement?
+        for _ in 1...5 where done == nil { done = buttons.first { $0.waitForExistence(timeout: 2) } }
         snap("shortcuts-3-answer")
+        if let done {
+            done.tap()
+        } else {
+            // Whichever part of iOS draws it: the button's place in the pictures (iPhone SE, others).
+            print("Shortcuts: no Done button found, tapping its place")
+            let y = springboard.frame.height < 700 ? 0.135 : 0.19
+            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y)).tap()
+        }
+        sleep(1)
+        snap("shortcuts-4-closed")
     }
 
     func testSelectingADayConverts() {
@@ -910,6 +932,7 @@ final class GahshomarUITests: XCTestCase {
         /// Adds all events to Gahshomar's own calendar, which then has their 60 dates.
         func addAll(_ t: Strings, _ tag: String, new: Bool = false) {
             tap("export")
+            checkStart(t.events, rightToLeft: t.app == AppLang.fa.strings.app)
             openCalendars()
             // The first in the list. A simulator used before has it already the first time.
             let own = app.buttons.matching(NSPredicate(format: "identifier == 'calendar-new' OR identifier == %@ OR identifier == %@",
@@ -959,6 +982,15 @@ final class GahshomarUITests: XCTestCase {
         print("Sara's birthday in Calendar at \(places)")
         let english = calendar.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '34 years'"))
         XCTAssertFalse(english.firstMatch.exists, "the birthday is there twice, once from each language")
+    }
+
+    /// A sheet's heading is at the side where the app's language begins, also after the language was
+    /// changed in the running app (2026-12-25: English was laid out from right to left).
+    func checkStart(_ heading: String, rightToLeft: Bool) {
+        let text = app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", heading)).firstMatch
+        XCTAssertTrue(text.waitForExistence(timeout: 5), "no heading \(heading)")
+        let screen = app.windows.firstMatch.frame
+        XCTAssertEqual(text.frame.midX > screen.midX, rightToLeft, "\(heading) is at \(text.frame) of \(screen)")
     }
 
     /// Picks an option in Settings and closes Settings again.
@@ -1023,8 +1055,17 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertTrue(el("done").waitForExistence(timeout: 3))
         settle()
         snap("settings-turned-persian")
+        checkStart(AppLang.fa.strings.show, rightToLeft: true)
         tap("done")
         sleep(1)
+        // So has the grid of months: the first one is on the right.
+        tap("monthButton")
+        XCTAssertTrue(el("month-3").waitForExistence(timeout: 3))
+        settle()
+        snap("month-picker-turned-persian")
+        XCTAssertGreaterThan(el("month-1").frame.midX, el("month-3").frame.midX)
+        tap("month-9") // Qaws, the month it was on
+        settle()
         change("language", to: "English")
         XCTAssertTrue(el("today").label.contains("Today"))
         change("monthNames", to: "Farvardin…")
