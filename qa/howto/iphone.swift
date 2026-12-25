@@ -163,6 +163,12 @@ extension GahshomarUITests {
     /// The app turned Persian, starting in English.
     func testHowToLanguage() {
         launch(.en)
+        openPinnedTab() // nothing pinned, as at the start of the video
+        scrollPins(to: el("clearAll"))
+        el("clearAll").tap()
+        openCalendarTab()
+        el("today").tap()
+        sleep(2)
         let turn = Walk(self, .en, "language")
         turn.take("e0")
         turn.tap("e-more", el("more"))

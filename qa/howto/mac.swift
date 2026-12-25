@@ -52,6 +52,7 @@ extension MacUITests {
         walk.mark("yalda-other", el("otherDate").frame)
         walk.click("before", el("today"))
 
+        // Pictures of the month picker that has one text size and equal buttons (#267).
         walk.click("months", el("monthButton"))
         walk.click("month", el(fa ? "month-1" : "month-3"))
         walk.click("years", el("yearButton"))
