@@ -18,7 +18,7 @@ concurrency:
 jobs:
   # As newest-build and newest in ios.yml: built with the Xcode of the TestFlight build on an Intel Mac,
   # run on a Mac that has the newest iOS.
-  build:
+  newest-build: # named as in ios.yml, whose cached Rust build it takes
     runs-on: macos-15-intel
     timeout-minutes: 45
     env:
@@ -51,7 +51,7 @@ jobs:
           retention-days: 3
 
   pictures:
-    needs: build
+    needs: newest-build
     runs-on: xcode-27
     timeout-minutes: 60
     env:

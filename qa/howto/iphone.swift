@@ -16,8 +16,8 @@ final class Walk {
     func take(_ state: String) { test.snap("\(name)-\(state)") }
 
     /// Where something is, by the middle and the size: a touch, or what the video lights up.
-    func mark(_ name: String, _ frame: CGRect) {
-        places[name] = [frame.midX, frame.midY, frame.width, frame.height].map { Double($0) }
+    func mark(_ what: String, _ frame: CGRect) {
+        places[what] = [frame.midX, frame.midY, frame.width, frame.height].map { Double($0) }
         guard let dir = ProcessInfo.processInfo.environment["SCREENSHOT_DIR"],
               let json = try? JSONSerialization.data(withJSONObject: places, options: [.sortedKeys]) else { return }
         try? json.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name)-taps.json"))
