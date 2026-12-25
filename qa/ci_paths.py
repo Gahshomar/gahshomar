@@ -73,7 +73,7 @@ WORKFLOWS = {
 RELEASES = {'ios-release.yml': ['ios/testflight-version.txt'],
             'mac-release.yml': ['ios/mac-testflight-version.txt'],
             # Pictures for the how-to videos, taken only when the walk through the app changes.
-            'ios-howto.yml': ['qa/howto/iphone.swift'],
+            'ios-howto.yml': ['qa/howto/iphone.swift', 'qa/howto/ipad.swift'],
             'mac-howto.yml': ['qa/howto/mac.swift']}
 
 WORKSPACES = ['.', 'kde']  # directories holding a Cargo workspace (Cargo.toml + Cargo.lock)
