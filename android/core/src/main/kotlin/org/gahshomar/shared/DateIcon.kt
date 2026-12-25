@@ -64,10 +64,15 @@ fun textGlyph(text: String, width: Int, height: Int, bold: Boolean, like: String
         line.bottom = maxOf(line.bottom, ink.bottom)
     }
     box()
-    p.textSize = 100f * minOf((width - 2f) / ink.width(), (height - 2f) / line.height())
+    p.textSize = 100f * minOf((width - 4f) / ink.width(), (height - 4f) / line.height())
     box()
-    val b = Bitmap.createBitmap(ink.width() + 2, line.height() + 2, Bitmap.Config.ARGB_8888)
-    Canvas(b).drawText(text, 1f - ink.left, 1f - line.top, p)
+    // The bounds are whole pixels, so they can come out larger than asked: smaller until it fits, with a clear pixel or two all round.
+    while (p.textSize > 1 && (ink.width() + 4 > width || line.height() + 4 > height)) {
+        p.textSize *= 0.98f
+        box()
+    }
+    val b = Bitmap.createBitmap(ink.width() + 4, line.height() + 4, Bitmap.Config.ARGB_8888)
+    Canvas(b).drawText(text, 2f - ink.left, 2f - line.top, p)
     return b
 }
 

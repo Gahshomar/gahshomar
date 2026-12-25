@@ -117,6 +117,100 @@ class WidgetLongNames {
         for (y in 0 until b.height) for (x in 0 until b.width) if (android.graphics.Color.alpha(b.getPixel(x, y)) > 0) union(android.graphics.Rect(x, y, x + 1, y + 1))
     }
 
+    /** The room the last widget's date takes, as parts of the widget's width and height. */
+    private fun fill(): Pair<Float, Float> {
+        val drawn = views.filterIsInstance<android.widget.ImageView>().filter { it.drawable is android.graphics.drawable.BitmapDrawable }
+        val all = android.graphics.Rect()
+        for (v in drawn) all.union(ink((v.drawable as android.graphics.drawable.BitmapDrawable).bitmap))
+        val b = (drawn[0].drawable as android.graphics.drawable.BitmapDrawable).bitmap
+        val k = minOf(drawn[0].width / b.width.toFloat(), drawn[0].height / b.height.toFloat())
+        val card = views.first { v -> v.contentDescription != null }
+        return all.width() * k / card.width to all.height() * k / card.height
+    }
+
+    /** The height in dp of the largest digit drawn in the last widget. */
+    private fun digit(): Float = views.filterIsInstance<android.widget.ImageView>().mapNotNull { v -> (v.drawable as? android.graphics.drawable.BitmapDrawable)?.let { v to it.bitmap } }.maxOf { (v, b) ->
+        val px = IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
+        var best = 0
+        for (start in px.indices) {
+            if (px[start] ushr 24 < 128) continue
+            var top = start / b.width
+            var bottom = top
+            val todo = ArrayDeque(listOf(start))
+            px[start] = 0
+            while (todo.isNotEmpty()) {
+                val i = todo.removeLast()
+                top = minOf(top, i / b.width)
+                bottom = maxOf(bottom, i / b.width)
+                for (n in listOf(i - 1, i + 1, i - b.width, i + b.width)) if (n in px.indices && px[n] ushr 24 >= 128) { px[n] = 0; todo += n }
+            }
+            best = maxOf(best, bottom - top + 1)
+        }
+        best * minOf(v.width / b.width.toFloat(), v.height / b.height.toFloat()) / v.resources.displayMetrics.density
+    }
+
+    /** The Today widget's date is as large as the widget lets it be, a one-digit day too (rule android-today-widget-fills). */
+    private fun fills(lang: Lang, folder: String = "fill") {
+        val bad = mutableListOf<String>()
+        for (day in listOf("2026-12-25", TODAY, LONG_DATE)) for ((w, h) in listOf(48 to 48, 64 to 64, 80 to 80, 110 to 110, 142 to 157, 170 to 170, 184 to 200, 250 to 110, 300 to 180, 360 to 380, 57 to 102, 110 to 170)) {
+            shot("$folder/today-${lang.name.lowercase()}-$day-${w}x$h", lang, TodayWidget(), DpSize(w.dp, h.dp), 1f, false, day)
+            val (x, y) = fill()
+            if (x < 0.66f && y < 0.66f) bad += "$day $w x $h: ${(x * 100).toInt()} % of the width, ${(y * 100).toInt()} % of the height"
+            // A wider or higher widget never has a smaller day number than the square one in it.
+            val has = digit()
+            if (w != h) shot("$folder/today-${lang.name.lowercase()}-$day-${minOf(w, h)}x${minOf(w, h)}", lang, TodayWidget(), DpSize(minOf(w, h).dp, minOf(w, h).dp), 1f, false, day)
+            if (w != h && minOf(w, h) >= 100 && has < digit() * 0.9f) bad += "$day $w x $h: the day is $has dp high, ${digit()} in the square"
+        }
+        org.junit.Assert.assertTrue(bad.joinToString("\n"), bad.isEmpty())
+    }
+    /** No width makes the day number much smaller than it is in the square widget of the same height. */
+    private fun wide(lang: Lang) {
+        val bad = mutableListOf<String>()
+        for (day in listOf("2026-12-25", TODAY, LONG_DATE)) for (h in listOf(100, 160, 220, 260)) {
+            fun at(w: Int): Float {
+                shot("wide/today-${lang.name.lowercase()}-$day-${w}x$h", lang, TodayWidget(), DpSize(w.dp, h.dp), 1f, false, day)
+                return digit()
+            }
+            val square = at(h)
+            for (k in listOf(1.1f, 1.2f, 1.3f, 1.4f, 1.5f, 1.7f, 2f)) (h * k).toInt().takeIf { it <= 370 }?.let { w ->
+                val has = at(w)
+                if (has < square * 0.9f) bad += "$day $w x $h: the day is $has dp high, $square in the square"
+            }
+        }
+        org.junit.Assert.assertTrue(bad.joinToString("\n"), bad.isEmpty())
+    }
+    @Test fun wideEn() = wide(Lang.EN)
+    @Test @Config(qualifiers = "+fa-rIR-ldrtl-night") fun wideFa() = wide(Lang.FA)
+
+    @Test fun fillsEn() = fills(Lang.EN)
+    @Test @Config(qualifiers = "+fa-rIR-ldrtl-night") fun fillsFa() = fills(Lang.FA)
+    /** The app in Persian on a phone in English. */
+    @Test @Config(qualifiers = "+night") fun fillsFaOnAnEnglishPhone() = fills(Lang.FA, "fill-english-phone")
+
+    /** Persian numbers in the Month widget look about as large as Latin ones, at every text size, unless they already take the whole row. */
+    @Test @Config(qualifiers = "w480dp-h800dp-xhdpi") fun persianNumbersInTheMonth() {
+        val bad = mutableListOf<String>()
+        var spare = 0f // of the row's height, in the last widget
+        fun day(lang: Lang, w: Int, h: Int, scale: Float): Float {
+            shot("numbers/month-${lang.name.lowercase()}-${w}x$h-${(scale * 100).toInt()}", lang, MonthWidget(), DpSize(w.dp, h.dp), scale)
+            val seven = if (lang == Lang.FA) "۷" else "7"
+            val v = views.filterIsInstance<android.widget.TextView>().first { it.text.toString() == seven }
+            val r = android.graphics.Rect().also { v.paint.getTextBounds(seven, 0, 1, it) }
+            val density = v.resources.displayMetrics.density
+            fun y(text: String) = views.filterIsInstance<android.widget.TextView>().first { it.text.toString() == text }.let { t -> IntArray(2).also(t::getLocationInWindow)[1] }
+            spare = ((if (lang == Lang.FA) y("۱۵") - y("۸") else y("15") - y("8")) - v.height) / density
+            return r.height() / density
+        }
+        for (scale in listOf(1f, 1.3f, 2f)) for ((w, h) in listOf(250 to 380, 320 to 380, 360 to 380, 360 to 500, 420 to 600)) {
+            val fa = day(Lang.FA, w, h, scale)
+            val left = spare
+            val en = day(Lang.EN, w, h, scale)
+            println("numbers $w x $h at $scale: fa $fa en $en, left $left")
+            if (fa < en * 0.75f && left > 9) bad += "$w x $h at $scale: $fa dp, Latin $en"
+        }
+        org.junit.Assert.assertTrue(bad.joinToString("\n"), bad.isEmpty())
+    }
+
     /** Every widget size a launcher may give, at normal, large and largest text. */
     private fun sweep(lang: Lang, day: String) {
         val l = lang.name.lowercase() + if (day == TODAY) "" else "-longdate"
@@ -225,6 +319,9 @@ private fun monthsOpen(day: String) = androidx.datastore.preferences.core.prefer
     androidx.datastore.preferences.core.stringPreferencesKey("on") to day,
 )
 
+/** The screen of the last rendered widget, closed before the next: a sweep draws hundreds. */
+private var screen: org.robolectric.android.controller.ActivityController<android.app.Activity>? = null
+
 /** Every view of the last rendered widget. */
 private var views: List<android.view.View> = emptyList()
 
@@ -243,7 +340,8 @@ fun renderWidget(path: String, lang: Lang, w: GlanceAppWidget, size: DpSize, eve
     testState(lang, events)
     val ctx = ApplicationProvider.getApplicationContext<Context>()
     val rv = runBlocking { w.compose(ctx, size = size, state = state) }
-    val activity = Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
+    runCatching { screen?.pause()?.stop()?.destroy() }
+    val activity = Robolectric.buildActivity(android.app.Activity::class.java).setup().also { screen = it }.get()
     val frame = FrameLayout(activity)
     val d = activity.resources.displayMetrics.density
     val pad = (16 * d).toInt()
@@ -256,5 +354,14 @@ fun renderWidget(path: String, lang: Lang, w: GlanceAppWidget, size: DpSize, eve
     org.robolectric.shadows.ShadowLooper.idleMainLooper()
     frame.captureRoboImage(path)
     views = all(frame)
+    // A drawn text that reaches its picture's edge is cut there.
+    for (b in views.filterIsInstance<android.widget.ImageView>().mapNotNull { (it.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap }) {
+        fun inked(x: Int, y: Int) = android.graphics.Color.alpha(b.getPixel(x, y)) > 0
+        val edges = listOf(
+            "top" to (0 until b.width).any { inked(it, 0) }, "bottom" to (0 until b.width).any { inked(it, b.height - 1) },
+            "left" to (0 until b.height).any { inked(0, it) }, "right" to (0 until b.height).any { inked(b.width - 1, it) },
+        ).filter { it.second }.map { it.first }
+        org.junit.Assert.assertTrue("Drawn text cut in $path at the $edges", edges.isEmpty())
+    }
     return texts(frame)
 }
