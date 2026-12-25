@@ -31,8 +31,8 @@ midnight for the complication, which a setting turns off (`Publish` in `source/A
   to master and for every watch weekly (`all-models` job).
 - Instinct 3 Solar (176 px with a sub-window, 32 KB for glances) is left out.
 
-The launcher icon (`resources/drawables/launcher_icon.png`, 80 px) and the store
-icon (`store/icon.png`, 500 px) are the Gahshomar app icon, written by
-`data/icons/build.mjs`; the launcher icon is round, like Garmin's own.
+The launcher icon (`resources/drawables/launcher_icon.png`, 80 px) is the
+Gahshomar app icon, written by `data/icons/build.mjs`, and round like Garmin's own.
+The store page's texts and pictures are not in this repository.
 The dates for watch faces have no icon: Connect IQ demands one, so theirs is an
 empty SVG (`resources/drawables/no_icon.svg`).

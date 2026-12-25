@@ -1,1 +1,0 @@
-Persian and Gregorian dates in one month grid, with yearly events and widgets

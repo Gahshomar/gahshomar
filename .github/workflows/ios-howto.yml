@@ -101,3 +101,4 @@ jobs:
         with:
           name: iphone-howto
           path: howto
+          retention-days: 14

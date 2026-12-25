@@ -276,7 +276,7 @@
       ]
     },
     "store-android": {
-      "from": "the phone and tablet pictures and feature graphics in fastlane/metadata/android, made by hand in the approved store design; check_sync.py only warns",
+      "from": "the Google Play pictures, which are not on GitHub, made by hand in the approved store design; check_sync.py only warns",
       "review": true,
       "workflow": "android.yml",
       "paths": [
@@ -287,7 +287,7 @@
       "shots": []
     },
     "store-garmin": {
-      "from": "garmin/store/hero.png and the screenshots uploaded to the Connect IQ store, made by hand in the approved store design; check_sync.py only warns",
+      "from": "the Connect IQ store pictures, which are not on GitHub, made by hand in the approved store design; check_sync.py only warns",
       "review": true,
       "workflow": "garmin.yml",
       "paths": [

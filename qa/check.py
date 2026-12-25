@@ -68,7 +68,7 @@ USER_TEXT = ['web/src/i18n.ts', 'web/src/tourSpec.ts', 'web/index.html', 'site/*
              'android/app/src/main/res/xml/*.xml', 'ios/**/Strings.swift', 'ios/**/*.strings', 'ios/**/*.xcstrings',
              'kde/model/src/strings.rs', 'linux/common/src/i18n.rs', 'linux/data/*.xml', 'linux/data/*.desktop',
              'windows/**/*.resw', 'windows/**/Strings*.cs', 'windows/**/Package.appxmanifest',
-             'garmin/resources*/strings/*.xml', 'garmin/store/*.txt', 'fastlane/metadata/**/*.txt', 'kde/**/*.desktop',
+             'garmin/resources*/strings/*.xml', 'kde/**/*.desktop',
              'kde/**/metadata.json', 'linux/**/metadata.json', 'README.md']
 
 
@@ -291,18 +291,23 @@ FULL_NAME = {
     'ios/GahshomarKit/Sources/GahshomarKit/Strings.swift': [f'fullName: "{FULL_EN}"', f'fullName: "{FULL_FA}"'],
     'ios/GahshomarMac/Commands.swift': ['.applicationName: t.fullName'],
     'windows/Gahshomar/Package.appxmanifest': [f'<DisplayName>{FULL_EN}</DisplayName>'],
-    'fastlane/metadata/android/fa-IR/title.txt': [FULL_FA],
     'linux/data/org.gahshomar.Gahshomar.metainfo.xml': ['<name>Gahshomar Persian Calendar</name>', '<name xml:lang="fa">گاه‌شمار، تقویم شمسی</name>'],
     'linux/common/src/i18n.rs': ['app_full: "Gahshomar Persian Calendar"', 'app_full: "گاه‌شمار، تقویم شمسی"'],
     'linux/gnome-shell/gahshomar@gahshomar.org/metadata.json': ['"name": "Gahshomar Persian Calendar"'],
-    'fastlane/metadata/windows/en-US/title.txt': [FULL_EN],
-    'fastlane/metadata/windows/fa-IR/title.txt': [FULL_FA],
 }
 
 
 def full_app_name(files):
     return [f'{p}: should name the app in full: {want}'
             for p, wants in FULL_NAME.items() if p in files for want in wants if want not in (text_of(p) or '')]
+
+
+STORE_MATERIALS = ['fastlane/**', '**/fastlane/**', 'garmin/store/**', 'windows/store/**', '**/*[Hh]ero.png', '**/featureGraphic.png',
+                   '**/*.mp4', '**/*.webm', '**/*.mov', '**/youtube*']
+
+
+def store_materials_not_on_github(files):
+    return [f'{p}: store texts, store art and promotional videos are kept outside this repository' for p in files if matches(p, STORE_MATERIALS)]
 
 
 def ci_runs_what_changed(files):
@@ -312,7 +317,8 @@ def ci_runs_what_changed(files):
 
 CHECKS = {f.__name__: f for f in [ci_runs_what_changed, icons_match_canonical, masked_icons_full_bleed, solar_hijri_only_secondary,
                                   no_private_words, manifests_mit, icon_licence, no_notification_permission,
-                                  coming_up_60_days, garmin_permissions, site_pictures_current, videos_have_captions, week_start_order, full_app_name]}
+                                  coming_up_60_days, garmin_permissions, site_pictures_current, videos_have_captions, week_start_order, full_app_name,
+                                  store_materials_not_on_github]}
 
 # Rules that need the full git history or a slow tool; CI runs them, `--quick` skips them.
 SLOW = {'site_pictures_current'}

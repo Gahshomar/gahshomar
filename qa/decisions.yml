@@ -569,6 +569,18 @@ rules:
     auto: videos_have_captions
     review: Watch each video. Is a readable caption visible throughout, and does it name what is happening on screen?
 
+  - id: store-materials-not-on-github
+    since: 2026-12-25
+    rule: >-
+      Promotional videos, store texts, hero pictures, icons for a store page and finished store
+      pictures are not kept on GitHub: not in the repository, a release or a pull request. Only what a
+      store or a build reads from here stays: the Linux app's metainfo, with the plain window captures
+      in linux/data/screenshots that Flathub loads from a public address. The website's own pictures
+      are not store materials. Workflows keep plain captures for a listing or a film 14 days at most.
+    applies: [all]
+    auto: store_materials_not_on_github
+    review: Does the change add a store text, store art, a promotional video or its texts to the repository, a release or a workflow's output?
+
   - id: howto-videos-no-captions
     since: 2026-12-24
     rule: >-

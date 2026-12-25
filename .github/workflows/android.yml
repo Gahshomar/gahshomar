@@ -110,13 +110,15 @@ jobs:
         with: { name: apks, path: out/ }
       - uses: actions/upload-artifact@v4
         with: { name: bundles, path: bundles/ }
-      # The store listing's screenshots (fastlane layout), taken with the screenshot tests above.
+      # Plain captures at the stores' sizes, taken with the screenshot tests above. The finished store
+      # pictures are not on GitHub (rule store-materials-not-on-github), and these go after a while.
       - uses: actions/upload-artifact@v4
         with:
           name: store-shots
           path: |
             android/app/build/store-shots/
             android/wear/build/store-shots/
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -493,8 +495,8 @@ jobs:
         if: failure()
         with: { name: reproducible, path: repro/*.apk }
 
-  # An android-v* tag goes to Google Play's closed test: phone and tablet bundle, Wear OS bundle,
-  # store listing (fastlane/metadata/android, watch screenshots from the build job). Needs the secret
+  # An android-v* tag goes to Google Play's closed test: phone and tablet bundle, Wear OS bundle. The
+  # listing's texts and pictures are entered in Play Console. Needs the secret
   # FIREBASE_TEST_LAB_KEY (the service account devices.yml also uses, invited in Play Console with
   # release rights); the app's first upload is made by hand in Play Console.
   play:
@@ -508,14 +510,9 @@ jobs:
       - name: Play access
         run: |
           if [ -z "$PLAY_JSON" ]; then echo "::warning::No FIREBASE_TEST_LAB_KEY secret: nothing uploaded to Google Play."; fi
-      - uses: actions/checkout@v4
-        if: env.PLAY_JSON != ''
       - uses: actions/download-artifact@v4
         if: env.PLAY_JSON != ''
         with: { name: bundles, path: bundles }
-      - uses: actions/download-artifact@v4
-        if: env.PLAY_JSON != ''
-        with: { name: store-shots, path: store-shots }
       - uses: ruby/setup-ruby@v1
         if: env.PLAY_JSON != ''
         with: { ruby-version: '3.4' }
@@ -523,14 +520,11 @@ jobs:
         if: env.PLAY_JSON != ''
         run: |
           gem install fastlane --no-document -v '~> 2.230' > /dev/null
-          # The watch screenshots join the texts, art, phone and tablet pictures committed in
-          # fastlane/metadata/android.
-          cp -r store-shots/wear/build/store-shots/. fastlane/metadata/android/
-          find fastlane/metadata/android -name '*.png' | sort
+          app_only=(--skip_upload_metadata true --skip_upload_images true --skip_upload_screenshots true --skip_upload_changelogs true)
           up() {
             # A Play app that was never published takes only draft releases; publish one by hand first.
-            fastlane supply --package_name org.gahshomar.gahshomar --json_key_data "$PLAY_JSON" "$@" --release_status completed \
-              || fastlane supply --package_name org.gahshomar.gahshomar --json_key_data "$PLAY_JSON" "$@" --release_status draft
+            fastlane supply --package_name org.gahshomar.gahshomar --json_key_data "$PLAY_JSON" "$@" "${app_only[@]}" --release_status completed \
+              || fastlane supply --package_name org.gahshomar.gahshomar --json_key_data "$PLAY_JSON" "$@" "${app_only[@]}" --release_status draft
           }
-          up --aab bundles/gahshomar-android.aab --track alpha --metadata_path fastlane/metadata/android --sync_image_upload true
-          up --aab bundles/gahshomar-wear-os.aab --track wear:alpha --skip_upload_metadata true --skip_upload_images true --skip_upload_screenshots true --skip_upload_changelogs true
+          up --aab bundles/gahshomar-android.aab --track alpha
+          up --aab bundles/gahshomar-wear-os.aab --track wear:alpha

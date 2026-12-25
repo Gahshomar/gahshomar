@@ -35,29 +35,29 @@ def letter_in_circle(path):
 
 
 def test_real_icons_pass():
-    files = [p for p in check.tracked() if p.startswith(('web/public/', 'ios/', 'fastlane/', 'android/'))]
+    files = [p for p in check.tracked() if p.startswith(('web/public/', 'ios/', 'android/'))]
     assert icons.check_same(ROOT, files) == []
 
 
 def test_made_up_icon_fails(tmp_path):
-    os.makedirs(tmp_path / 'garmin/store')
-    letter_in_circle(tmp_path / 'garmin/store/icon.png')
+    os.makedirs(tmp_path / 'garmin/resources/drawables')
+    letter_in_circle(tmp_path / 'garmin/resources/drawables/launcher_icon.png')
     os.makedirs(tmp_path / 'data/icons/hicolor/256x256/apps')
     os.makedirs(tmp_path / 'data/icons/hicolor/scalable/apps')
     shutil.copy(os.path.join(ROOT, icons.REF_PNG), tmp_path / icons.REF_PNG)
     shutil.copy(os.path.join(ROOT, icons.REF_SVG), tmp_path / icons.REF_SVG)
-    out = icons.check_same(str(tmp_path), ['garmin/store/icon.png'])
+    out = icons.check_same(str(tmp_path), ['garmin/resources/drawables/launcher_icon.png'])
     assert out and 'not the Gahshomar icon' in out[0]
 
 
 def test_icon_without_its_marks_fails(tmp_path):
-    for p in (icons.REF_PNG, icons.REF_SVG, 'garmin/store/icon.png'):
+    for p in (icons.REF_PNG, icons.REF_SVG, 'garmin/resources/drawables/launcher_icon.png'):
         os.makedirs(os.path.dirname(tmp_path / p), exist_ok=True)
     shutil.copy(os.path.join(ROOT, icons.REF_PNG), tmp_path / icons.REF_PNG)
     shutil.copy(os.path.join(ROOT, icons.REF_SVG), tmp_path / icons.REF_SVG)
-    grey = Image.open(os.path.join(ROOT, 'garmin/store/icon.png')).convert('LA').convert('RGBA')
-    grey.save(tmp_path / 'garmin/store/icon.png')
-    out = icons.check_same(str(tmp_path), ['garmin/store/icon.png'])
+    grey = Image.open(os.path.join(ROOT, 'garmin/resources/drawables/launcher_icon.png')).convert('LA').convert('RGBA')
+    grey.save(tmp_path / 'garmin/resources/drawables/launcher_icon.png')
+    out = icons.check_same(str(tmp_path), ['garmin/resources/drawables/launcher_icon.png'])
     assert out and 'New Year mark' in out[0]
 
 
@@ -420,3 +420,11 @@ def test_short_recheck_only_when_the_folder_alone_was_at_fault(review_repo):
                for x in review_folder.changed_since_review(folder, m, verdict))
     m = write(commit('web/a.txt', 'three'))
     assert not review_folder.short_recheck(folder, m, verdict)[0]
+
+
+def test_store_materials_stay_off_github():
+    bad = ['fastlane/metadata/android/en-US/title.txt', 'garmin/store/hero.png', 'site/promo.mp4', 'a/super_hero.png']
+    fine = ['linux/data/screenshots/1-calendar-en.png', 'garmin/source/Store.mc', 'site/shots/w/pc-fa-l.webp',
+            'windows/Gahshomar/Assets/StoreLogo.scale-100.png']
+    assert [m.split(':')[0] for m in check.store_materials_not_on_github(bad + fine)] == bad
+    assert check.store_materials_not_on_github(check.tracked()) == []

@@ -126,7 +126,7 @@ public class ScreenTests
         FlaUI.Core.Capturing.Capture.Rectangle(App.Frame(app.Window)).ToFile(Path.Combine(dir, $"win-{lang}.png"));
     }
 
-    /// <summary>The Store listing's pictures (its texts are in fastlane/metadata/windows). The Store
+    /// <summary>Plain captures for the Store listing (which is not on GitHub). The Store
     /// wants at least 1366x768.</summary>
     [Theory, InlineData("fa"), InlineData("en")]
     public void Store(string lang)
