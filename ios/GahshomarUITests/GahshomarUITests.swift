@@ -44,10 +44,9 @@ final class GahshomarUITests: XCTestCase {
         if let textSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize] }
         app.launchArguments += extra
         // Xcode sends the app's log through a slow terminal, XCTest's own lines about every element
-        // included; on iOS 27 a query waited for that until it timed out (testPins, 2026-12-25). The log is
-        // kept in the tests whose lines are read after the run: moved pinned dates, the search, the watch.
-        let read = ["Drags", "PinsInALongList", "KeptAfterReopening", "testSearch", "WatchSync"]
-        if !read.contains(where: name.contains) { app.launchEnvironment["OS_ACTIVITY_MODE"] = "disable" }
+        // included: up to 400,000 lines a test. On iOS 27 queries waited for that until they timed out
+        // (testPins, testTabletKeptAfterReopening, 2026-12-25). watch-sync-test.sh reads the app's own lines.
+        if !name.contains("WatchSync") { app.launchEnvironment["OS_ACTIVITY_MODE"] = "disable" }
         endClip() // the previous launch's clip ends before this app replaces it
         self.lang = lang
         app.launch()

@@ -302,9 +302,6 @@ jobs:
           # then try once more; a failed test is never run again.
           ok=0
           run || { ! grep -q "^Test Case .* started" test.log && echo "No test started: trying once more" && run; } || ok=1
-          # What the app logged itself: drops of pinned dates, what it gave to the search.
-          xcrun simctl spawn "$SIM" log show --last 60m --style compact \
-            --predicate 'subsystem == "org.gahshomar.Gahshomar"' | grep -v "^Filtering\|^Timestamp" || true
           exit $ok
       - uses: actions/upload-artifact@v4
         if: always()
