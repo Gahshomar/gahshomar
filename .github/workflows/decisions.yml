@@ -68,11 +68,16 @@ jobs:
         run: |
           gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}" -q .head_sha > sha.txt
           echo "sha=$(cat sha.txt)" >> "$GITHUB_OUTPUT"
-          names=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/artifacts?per_page=100" \
-            -q '.artifacts[] | select(.expired | not) | .name | select(test("video"; "i"))')
-          if [ -z "$names" ]; then echo "none=1" >> "$GITHUB_OUTPUT"; echo "No video artifacts."; exit 0; fi
+          # A restarted job leaves two artifacts of one name: only the newest counts.
+          found=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/artifacts?per_page=100" \
+            -q '[.artifacts[] | select(.expired | not) | select(.name | test("video"; "i"))] | group_by(.name)[] | max_by(.created_at) | "\(.id) \(.name)"')
+          if [ -z "$found" ]; then echo "none=1" >> "$GITHUB_OUTPUT"; echo "No video artifacts."; exit 0; fi
           mkdir -p videos
-          for n in $names; do gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n "$n" -D "videos/$n"; done
+          while read -r id name; do
+            gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts/$id/zip" > artifact.zip
+            unzip -q artifact.zip -d "videos/$name"
+          done <<< "$found"
+          rm artifact.zip
           find videos -type f | head -100
       - name: Tools
         if: steps.get.outputs.none != '1'
