@@ -237,7 +237,10 @@ sealed class Board(string output) : Driver(output)
             if (Plus is not null) { Wait(() => Cards().Any(Drawn)); return; }
             Console.WriteLine(DashboardWindow() is null ? "the board is not open" : $"the board is still loading after {clock.Elapsed.TotalSeconds:0} s");
             Stage("not-loaded");
-            if (DashboardWindow() is not null) { Keyboard.TypeSimultaneously(VirtualKeyShort.LWIN, VirtualKeyShort.KEY_W); Settle(2500); }
+            // A board that hangs hangs again when it is only opened again: its processes start afresh.
+            foreach (var part in new[] { "Widgets", "WidgetBoard", "WidgetService" }) if (Close(part)) Console.WriteLine($"closed {part}");
+            Wait(() => DashboardWindow() is null);
+            Settle(5000);
         }
     }
 
@@ -282,15 +285,22 @@ sealed class Board(string output) : Driver(output)
     {
         if (Plus is not { } plus) { Check(false, "no Add Widgets button"); return false; }
         Press(plus, "Add Widgets");
-        if (Wait(() => Dialog()?.FindFirstDescendant(cf => cf.ByName(Provider).And(cf.ByControlType(ControlType.ListItem))), 30) is not { } mine) { Check(false, "Gahshomar is not in the Add widget dialog"); return false; }
+        // Looked up anew each time: the dialog draws its list again while it loads.
+        AutomationElement? Mine() => Dialog()?.FindFirstDescendant(cf => cf.ByName(Provider).And(cf.ByControlType(ControlType.ListItem)));
+        bool Selected()
+        {
+            try { return Mine()?.Patterns.SelectionItem.PatternOrDefault?.IsSelected.ValueOrDefault == true; }
+            catch (COMException) { return false; }
+        }
+        if (Wait(Mine, 30) is null) { Check(false, "Gahshomar is not in the Add widget dialog"); return false; }
         // While the dialog still loads, a click can be lost.
-        for (var i = 0; i < 4 && mine.Patterns.SelectionItem.PatternOrDefault?.IsSelected.ValueOrDefault != true; i++)
+        for (var i = 0; i < 4 && !Selected(); i++)
         {
             Settle(1500);
-            Press(mine, Provider);
+            if (Mine() is { } mine) Press(mine, Provider);
             Settle(1500);
         }
-        if (mine.Patterns.SelectionItem.PatternOrDefault?.IsSelected.ValueOrDefault != true) { Check(false, "Gahshomar cannot be selected in the Add widget dialog"); return false; }
+        if (!Wait(Selected, 5)) { Check(false, "Gahshomar cannot be selected in the Add widget dialog"); return false; }
         Settle(3000);
         // Our widgets are pages in the dialog, in the order of the app's manifest.
         if (name == CalendarName)

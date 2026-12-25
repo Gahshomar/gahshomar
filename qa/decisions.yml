@@ -189,8 +189,8 @@ rules:
       garmin-converter, 2026-12-24). The Wear OS app has none either (rule wear-converter).
       The `gahshomar` terminal command (`gahshomar convert 1405-01-01`) takes a typed date: a
       terminal has no grid. Desktop search also converts a typed date (decided 2026-12-25):
-      KRunner, GNOME's Activities search and the Windows Command Palette. App windows, panels
-      and widgets have no date box.
+      KRunner, GNOME's Activities search, Omarchy's Walker and the Windows Command Palette.
+      App windows, panels and widgets have no date box.
     applies: [all]
     review: Is there a date text field, paste button or copy button for converting dates?
 
