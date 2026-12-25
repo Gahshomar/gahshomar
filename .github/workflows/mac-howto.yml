@@ -1,0 +1,114 @@
+# Sharp pictures of every step of the Mac's how-to video, on the newest macOS, in English and Persian, with
+# the places of the clicks (qa/howto/mac.swift). Not a test of the app (macos.yml is), so it runs only when
+# that file changes. Artifact `mac-howto`.
+name: Mac how-to pictures
+
+on:
+  push:
+    branches: [master]
+    paths: ['qa/howto/mac.swift']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-howto
+  cancel-in-progress: true
+
+jobs:
+  # As in macos.yml: built with the Xcode of the TestFlight build on an Intel Mac, run on the newest macOS.
+  build: # named as in macos.yml, whose cached Rust build it takes
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      CARGO_PROFILE_RELEASE_LTO: "false"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-apple-watchos,aarch64-apple-watchos-sim
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: macos-intel
+          save-if: false
+      - run: ios/scripts/build-core.sh release
+      - run: ios/scripts/mac-core-universal.sh
+      - run: ios/scripts/install-xcodegen.sh
+      - name: Build the app and the walk
+        run: |
+          cp qa/howto/mac.swift ios/GahshomarMacUITests/HowTo.swift
+          (cd ios && xcodegen generate --spec mac.yml)
+          xcodebuild build-for-testing -project ios/GahshomarMac.xcodeproj -scheme GahshomarMac \
+            -destination "generic/platform=macOS" -derivedDataPath ios/DerivedData -quiet ARCHS=arm64
+          # tar keeps the links and permissions inside the app bundles.
+          tar -czf products.tgz -C ios/DerivedData/Build Products
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-howto-build
+          path: products.tgz
+          retention-days: 3
+
+  pictures:
+    needs: build
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/howto
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: mac-howto-build
+      - name: A display with two pixels per point
+        run: |
+          mkdir -p howto
+          clang -fobjc-arc -framework Cocoa qa/howto/mac-retina.m -o "$RUNNER_TEMP/mac-retina"
+          nohup "$RUNNER_TEMP/mac-retina" > howto/display.log 2>&1 &
+          sleep 10
+          cat howto/display.log
+          # Without it the walk still gives pictures, with one pixel per point.
+          if ! pgrep -x mac-retina > /dev/null; then echo "::warning::no sharp display"; ios/scripts/mac-display.sh; fi
+          system_profiler SPDisplaysDataType | tee -a howto/display.log
+      - name: The app's day on the Mac's clock, a light desktop, and no Dock
+        run: |
+          sudo systemsetup -setusingnetworktime off > /dev/null || true
+          sudo date 121812002026
+          date
+          defaults write com.apple.finder CreateDesktop -bool false
+          killall Finder || true
+          defaults write com.apple.dock autohide -bool true
+          killall Dock || true
+          osascript -e 'tell application "System Events" to tell every desktop to set picture to "/System/Library/Desktop Pictures/Solid Colors/Silver.png"' || true
+          sleep 3
+      - name: Walk through the app
+        run: |
+          set -o pipefail
+          tar -xzf products.tgz
+          status=0
+          for lang in en fa; do
+            # The Save panel asks nothing when the file is not there yet.
+            find ~/Documents ~/Desktop ~/Downloads ~/Library/Containers/org.gahshomar.Gahshomar -name 'Gahshomar*.ics' -delete 2> /dev/null || true
+            for t in testHowToWalk testHowToMenuBar testHowToLanguage; do
+              if [ "$lang$t" = fatestHowToLanguage ]; then continue; fi
+              TEST_RUNNER_HOWTO_LANG=$lang xcodebuild test-without-building -xctestrun Products/*.xctestrun \
+                -destination "platform=macOS" \
+                -only-testing:"GahshomarMacUITests/MacUITests/$t" 2>&1 | tee "howto/$lang-$t.log" || status=1
+            done
+          done
+          ls howto
+          exit $status
+      - name: The right time again, for the upload
+        if: always()
+        run: |
+          sudo sntp -sS time.apple.com || true
+          sudo systemsetup -setusingnetworktime on > /dev/null || true
+          date
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-howto
+          path: howto
+          retention-days: 14
