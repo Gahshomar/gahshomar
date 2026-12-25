@@ -147,50 +147,58 @@ private fun DatePicture(context: Context, d: Data, words: DateWords, width: Floa
     }
 }
 
-/**
- * The date's words in the text colour and those in the accent colour (the weekday, or at icon size
- * the month), each in a clear picture of the same size. The day number is over or beside the rest.
- */
-private fun datePictures(words: DateWords, rtl: Boolean, width: Float, height: Float, monthInAccent: Boolean): Pair<Bitmap, Bitmap> {
-    val beside = width > height * 1.4f
-    val lines = listOfNotNull(words.above) + words.below
-    val gap = if (beside) height * 0.12f else minOf(height, width * 1.5f) * 0.07f
-    val room = if (beside) width * 0.55f else width
+/** The date's words, drawn and placed: the day number over or beside the rest. */
+private class DateLayout(val day: Bitmap, val lines: List<Bitmap>, val gap: Float, val beside: Boolean)
+
+/** The words as large as they get over each other, or [beside] each other, in [width] by [height] pixels. */
+private fun dateLayout(words: DateWords, rtl: Boolean, width: Float, height: Float, beside: Boolean): DateLayout {
+    // Beside the day there is height for a line each, and a narrow column leaves the day more room.
+    val lines = listOfNotNull(words.above) + if (beside) words.below.flatMap { it.split(' ') } else words.below
+    val gap = if (beside) minOf(height, width * 0.5f) * 0.1f else minOf(height, width * 1.5f) * 0.07f
+    val room = if (beside) width * 0.45f else width
     val line = when {
         beside && lines.size == 1 -> height * 0.5f
         beside -> (height - gap * (lines.size - 1)) / lines.size * 0.75f
-        lines.size == 1 -> height * 0.3f
-        else -> height * if (lines.size == 2) 0.15f else 0.12f
+        else -> height * when (lines.size) { 1 -> 0.3f; 2 -> 0.15f; else -> 0.12f }
     }
     val like = if (rtl) "آگ" else "Ag"
     // The same letter size on every line: the longest one sets it.
-    val size = lines.minOf { textGlyph(it, room.toInt(), line.toInt(), true, like).height.toFloat() }
-    val small = lines.map { textGlyph(it, room.toInt(), size.toInt(), true, like) }
+    val size = lines.minOf { textGlyph(it, room.toInt(), line.toInt(), true, like).height }
+    val small = lines.map { textGlyph(it, room.toInt(), size, true, like) }
     val day = textGlyph(
         words.day, (if (beside) width - small.maxOf { it.width } - 2 * gap else width).toInt(),
         (if (beside) height else height - small.sumOf { it.height } - gap * small.size).toInt(), false, if (rtl) "۲۸" else "28",
     )
+    return DateLayout(day, small, gap, beside)
+}
+
+/**
+ * The date's words in the text colour and those in the accent colour (the weekday, or at icon size
+ * the month), each in a clear picture of the same size.
+ */
+private fun datePictures(words: DateWords, rtl: Boolean, width: Float, height: Float, monthInAccent: Boolean): Pair<Bitmap, Bitmap> {
+    val l = dateLayout(words, rtl, width, height, beside = width > height * 1.4f)
     fun page() = Bitmap.createBitmap(width.toInt(), height.toInt(), Bitmap.Config.ARGB_8888)
     val main = page()
     val accent = page()
     fun put(b: Bitmap, x: Float, y: Float, inAccent: Boolean) = Canvas(if (inAccent) accent else main).drawBitmap(b, x, y, null)
     fun inAccent(n: Int) = monthInAccent || n == 0
-    if (beside) {
-        val wide = small.maxOf { it.width }
-        val left = (width - day.width - 2 * gap - wide) / 2
-        put(day, if (rtl) left + wide + 2 * gap else left, (height - day.height) / 2, false)
-        val linesX = if (rtl) left else left + day.width + 2 * gap
-        var y = (height - small.sumOf { it.height } - gap * (small.size - 1)) / 2
-        small.forEachIndexed { n, b ->
+    if (l.beside) {
+        val wide = l.lines.maxOf { it.width }
+        val left = (width - l.day.width - 2 * l.gap - wide) / 2
+        put(l.day, if (rtl) left + wide + 2 * l.gap else left, (height - l.day.height) / 2, false)
+        val linesX = if (rtl) left else left + l.day.width + 2 * l.gap
+        var y = (height - l.lines.sumOf { it.height } - l.gap * (l.lines.size - 1)) / 2
+        l.lines.forEachIndexed { n, b ->
             put(b, if (rtl) linesX + wide - b.width else linesX, y, inAccent(n))
-            y += b.height + gap
+            y += b.height + l.gap
         }
     } else {
-        val all = small.toMutableList().apply { add(if (words.above == null) 0 else 1, day) }
-        var y = (height - all.sumOf { it.height } - gap * (all.size - 1)) / 2
+        val all = l.lines.toMutableList().apply { add(if (words.above == null) 0 else 1, l.day) }
+        var y = (height - all.sumOf { it.height } - l.gap * (all.size - 1)) / 2
         for (b in all) {
-            put(b, (width - b.width) / 2, y, b !== day && inAccent(small.indexOf(b)))
-            y += b.height + gap
+            put(b, (width - b.width) / 2, y, b !== l.day && inAccent(l.lines.indexOf(b)))
+            y += b.height + l.gap
         }
     }
     return main to accent
@@ -391,7 +399,7 @@ class MonthWidget : GlanceAppWidget() {
 /** [sp] and smaller sizes, down to 9 dp letters at the user's text size. */
 private fun letterSizes(context: Context, sp: Float): List<Float> {
     val least = minOf(sp, 9 / context.resources.configuration.fontScale)
-    return listOf(1f, 0.92f, 0.85f, 0.78f, 0.7f, 0.62f, 0.55f, 0.48f, 0.42f).map { sp * it }.filter { it > least } + least
+    return generateSequence(sp) { it * 0.93f }.takeWhile { it > least }.toList() + least
 }
 
 /** The Month widget's measures, in dp, at text scale [k]. */
@@ -411,7 +419,8 @@ private fun monthSizes(context: Context, d: Data, width: Float, height: Float, d
     val f = d.f
     val scale = context.resources.configuration.fontScale
     val cell = if (months) (1..12).maxOf { measure(context, f.monthName(CalendarKind.PERSIAN, it), letterSizes(context, 13f).last()).height } + 6
-    else measure(context, f.num(30), letterSizes(context, 12f).last(), bold = true).height + 3
+    // Persian digits are drawn smaller than Latin ones: they need 12 dp letters to be read as easily.
+    else measure(context, f.num(30), letterSizes(context, 12f).last() * if (f.rtl) 12 / 9f else 1f, bold = true).height + 3
     fun at(k: Float, under: Boolean): MonthSizes {
         val q = (k * scale).coerceAtMost(1f) // buttons shrink only with text below its normal size
         val names = listOf(CalendarKind.PERSIAN, CalendarKind.GREGORIAN).map { measure(context, f.calName(it), 12 * k, bold = true) }
@@ -464,7 +473,8 @@ private fun MonthContent(context: Context, saved: Preferences) {
     val width = size.width.value - 24 - if (roomy.whole) MARGIN else 0f
 
     // "Coming up" under the grid, two items or one, when they fit whole and the grid stays easy to tap.
-    val good = z.weekday + z.rows * (if (months) 36 else 27)
+    val large = if (f.rtl) context.resources.configuration.fontScale.coerceIn(1f, 1.4f) else 1f
+    val good = z.weekday + z.rows * (if (months) 36f else 27 * large)
     val listHead = 4 + measure(context, f.t.widgetComingUp, 13f, bold = true).height
     val listRoom = z.room - listHead - good
     val list = up.take(2).map { chip(d, it, context, width) }.takeIf { l -> l.size == 2 && l.sumOf { it.height + CHIP_GAP.toDouble() } <= listRoom }
@@ -529,13 +539,13 @@ private fun MonthContent(context: Context, saved: Preferences) {
             }
         } else {
             val cellH = ((gridH - z.weekday) / weeks.size).coerceIn(12f, 60f)
-            // The number, its event dot and the round mark around them fit the cell both ways.
+            // The number and its event dot fit the cell. The round mark is behind them, and only as large as the
+            // number looks: a Persian line is about twice as high as its digits.
             val cell = minOf(cellH, width / 7 - 1)
             // Persian digits are drawn smaller than Latin ones at the same text size.
-            val daySp = letterSizes(context, (if (f.rtl) 18f else 14f) * (cell / 44).coerceAtLeast(1f)).let { l -> l.firstOrNull { sp -> measure(context, f.num(30), sp, bold = true).let { it.height + 3 <= cell && it.width <= cell - 2 } } ?: l.last() }
+            val daySp = letterSizes(context, (if (f.rtl) 18f else 14f) * (cell / 44).coerceAtLeast(1f)).let { l -> l.firstOrNull { sp -> measure(context, f.num(30), sp, bold = true).let { it.height + 3 <= cellH && it.width <= width / 7 - 5 } } ?: l.last() }
             val dayH = measure(context, f.num(30), daySp, bold = true).height
             val dots = dayH + 3 <= cellH
-            // The round mark: at most 30 dp, but never less than its number and event dot need.
             val mark = maxOf((cellH - 6).coerceAtMost(30f), dayH + if (dots) 3 else 0).coerceAtMost(cell)
             // Its own column: a Glance column keeps at most 10 children, and a 6-week month
             // with its header rows went past that, dropping the last week (30 Azar, Yalda).
@@ -558,8 +568,8 @@ private fun MonthContent(context: Context, saved: Preferences) {
                                         else -> ColorProvider(Color.Transparent)
                                     },
                                 ),
-                                contentAlignment = Alignment.Center,
-                            ) {
+                            ) {}
+                            Box(contentAlignment = Alignment.Center) {
                                 // The event mark is a small round box under the number, never a "·" beside it:
                                 // next to a Persian number a dot reads as the digit zero.
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
