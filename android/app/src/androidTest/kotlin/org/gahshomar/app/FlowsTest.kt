@@ -31,6 +31,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.LocalDate
 
 /**
  * The main things a person does, at a watchable pace, for the review videos: CI records the
@@ -72,9 +73,13 @@ class FlowsTest {
     private fun day(iso: String) = CalendarKind.entries.map { hasContentDescription(f.wday(iso) + " " + f.long(iso, it)) }.let { (a, b) -> node(a or b) }
 
     @Test fun mainFlows() {
-        clock = { "2026-12-19" }
+        // The app is already running when a test starts (GahshomarApplication opens the store), so
+        // its first start pinned the device's own day. Check that, then move the pin to the film's day.
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         val store = Store.get(ctx)
+        assertEquals("the first start pins only today", listOf(LocalDate.now().toString()), store.pins)
+        clock = { "2026-12-19" }
+        store.pins = listOf("2026-12-19")
         store.prefs = Prefs(lang, mainCalendar(lang), true, defaultWeek(lang), MonthNames.IRANIAN)
         store.tourSeen = false
         android.util.Log.i("GahshomarFlow", "start")
@@ -87,7 +92,7 @@ class FlowsTest {
         repeat(4) { tap(node(hasText(t.tourNext)), 1600) }
         tap(node(hasText(t.tourSkip)))
 
-        assertEquals("the first run pins only today", listOf("2026-12-19"), store.pins)
+        assertEquals("the tour changed the pinned dates", listOf("2026-12-19"), store.pins)
 
         // Pick a day in the grid and pin it: a plain one, as pinned dates are for one's own dates.
         step("Tap 20 December (29 Azar) in the grid, then Pin", "زدن روی ۲۹ آذر (۲۰ دسامبر) در جدول، سپس سنجاق")
