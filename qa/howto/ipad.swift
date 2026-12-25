@@ -33,6 +33,7 @@ extension GahshomarUITests {
         walk.mark("yalda-other", el("otherDate").frame)
         walk.tap("before", el("today"))
 
+        // Pictures of the month picker that has one text size and equal buttons (#267).
         walk.tap("months", el("monthButton"))
         walk.tap("month", el(fa ? "month-1" : "month-3"))
         walk.tap("years", el("yearButton"))
