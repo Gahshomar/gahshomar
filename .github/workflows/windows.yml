@@ -130,14 +130,22 @@ jobs:
           GAHSHOMAR_HOWTO: ${{ github.workspace }}/windows/howto
         run: |
           cd windows
-          # Windows' own clock is in one picture: the same day as in the app.
+          # Windows' own clock is in one picture: the same day as in the app. The next step puts it back.
+          "HOWTO_TIME=$([DateTime]::UtcNow.Ticks)" | Out-File -Append $env:GITHUB_ENV
+          "HOWTO_TICKS=$([Environment]::TickCount64)" | Out-File -Append $env:GITHUB_ENV
           $days = ((Get-Date).Date - [datetime]"2026-12-18").Days
           Set-Date (Get-Date).AddDays(-$days) | Out-Null
-          try { dotnet test --project Gahshomar.UITests --filter-class "*.HowtoTests" }
-          finally { Set-Date (Get-Date).AddDays($days) | Out-Null }
-          exit $LASTEXITCODE
+          dotnet test --project Gahshomar.UITests --filter-class "*.HowtoTests"
+      # From the saved time and the time since start-up, which a changed clock does not move.
+      - name: Put the clock back
+        if: always() && env.HOWTO_TIME != ''
+        shell: pwsh
+        run: |
+          $now = [DateTime]::new([long]$env:HOWTO_TIME, 'Utc').AddMilliseconds([Environment]::TickCount64 - [long]$env:HOWTO_TICKS)
+          Set-Date $now.ToLocalTime()
       - uses: actions/upload-artifact@v4
         if: success() || failure()
+        continue-on-error: true
         with:
           name: windows-howto
           path: windows/howto

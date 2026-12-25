@@ -100,8 +100,9 @@ public class HowtoTests
         var icon = ShellTests.TrayButton(bar, name);
         if (icon is null)
         {
-            var hidden = bar.FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
-                .First(b => b.Properties.AutomationId.ValueOrDefault == "SystemTrayIcon" || b.N().Contains("hidden icons", StringComparison.OrdinalIgnoreCase));
+            var hidden = Retry.WhileNull(() => bar.FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
+                    .FirstOrDefault(b => b.Properties.AutomationId.ValueOrDefault == "SystemTrayIcon" || b.N().Contains("hidden icons", StringComparison.OrdinalIgnoreCase)),
+                TimeSpan.FromSeconds(20), throwOnTimeout: true, timeoutMessage: "no Show hidden icons button").Result!;
             walk.Click("hidden", hidden, wait: 1000);
             icon = Retry.WhileNull(() => app.Automation.GetDesktop().FindAllChildren().Select(w => ShellTests.TrayButton(w, name)).FirstOrDefault(b => b is not null),
                 TimeSpan.FromSeconds(5), throwOnTimeout: true, timeoutMessage: "no tray icon").Result!;
