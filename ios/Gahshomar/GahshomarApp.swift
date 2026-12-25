@@ -55,13 +55,14 @@ struct GahshomarApp: App {
                 .preferredColorScheme(appearance)
                 .modifier(TestWidth(width: width))
         }
+        // iOS lists "Days Until Event" once for each event, by its name. Told at once, not when the app is
+        // left: a deleted event was still found then (iOS 27).
+        .onChange(of: model.events.map(model.fmt.title)) { _, _ in GahshomarShortcuts.updateAppShortcutParameters() }
         .onChange(of: phase) { _, p in
             if p == .active { model.refreshToday() }
             // The widgets show the events and settings too.
             if p == .background {
                 QuickAction.update(model)
-                // iOS lists "Days Until Event" only once it knows the names of the events.
-                GahshomarShortcuts.updateAppShortcutParameters()
                 // Time to finish: suspended half way, the search would find nothing.
                 let time = BackgroundTime()
                 time.begin()

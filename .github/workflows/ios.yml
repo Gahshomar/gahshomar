@@ -259,11 +259,12 @@ jobs:
     name: newest (${{ matrix.device }})
     needs: newest-build
     runs-on: xcode-27
-    timeout-minutes: 60
+    # The iPhone's tests took 57 minutes on 2026-12-25.
+    timeout-minutes: 80
     strategy:
       fail-fast: false
       matrix:
-        # Each on its own Mac: the iPhone's tests took 42 minutes there on 2026-12-24.
+        # Each on its own Mac.
         include:
           - { device: iphone, sim: newest, only: "" }
           - { device: ipad, sim: newest-ipad, only: "testTablet testTabletTour testTabletPinsInALongList testTabletPinDrags testTabletKeptAfterReopening" }
