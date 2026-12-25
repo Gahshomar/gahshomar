@@ -314,8 +314,8 @@
   "webDesign": {
     "about": "The canvas Web page the web app is built to. When these boards change, the web app (and the demo artifact) must follow before anything is reported.",
     "canvas": {
-      "Web-Desktop.dc.html": "45ae979a8f16a0a16e9acb01c13d82955ff093e05acc29b788ffd9921a881c7d",
-      "Web-Phone.dc.html": "abe9daac78b36d126a0bc7f938243968d3e7137b86b1a985d10538b5218458c6"
+      "Web-Desktop.dc.html": "ede99fa8aab06c8a65f57ad8c530438ef094b5dce88f8991ce238f0ae12b72de",
+      "Web-Phone.dc.html": "98d97e7699c74ed0c943cce60637df20ba721e515ae9fc0ac98c0f2afee01d95"
     },
     "built_in": "PR #77"
   }
