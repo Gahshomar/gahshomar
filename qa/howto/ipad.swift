@@ -33,7 +33,7 @@ extension GahshomarUITests {
         walk.mark("yalda-other", el("otherDate").frame)
         walk.tap("before", el("today"))
 
-        // Pictures of the month picker that has one text size and equal buttons (#267).
+        // Pictures of the month picker that has one text size and equal buttons (#267, #274).
         walk.tap("months", el("monthButton"))
         walk.tap("month", el(fa ? "month-1" : "month-3"))
         walk.tap("years", el("yearButton"))
@@ -56,6 +56,7 @@ extension GahshomarUITests {
         walk.mark("nowruz-other", el("otherDate").frame)
 
         // Three dates of one's own. In Persian all three lie in the month after this one.
+        // While only one is pinned, the app says what a second one is for (Strings.onePin).
         walk.tap("again", el("today"))
         if fa { walk.tap("next", el("nextMonth")) }
         walk.tap("first", el("day-2026-12-28"))

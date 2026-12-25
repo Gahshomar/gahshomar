@@ -62,6 +62,7 @@ extension MacUITests {
         walk.mark("nowruz-other", el("otherDate").frame)
 
         // Three dates of one's own. In Persian all three lie in the month after this one.
+        // While only one is pinned, the app says what a second one is for (Strings.onePin).
         walk.click("again", el("today"))
         if fa { walk.click("next", el("nextMonth")) }
         walk.click("first", el("day-2026-12-28"))

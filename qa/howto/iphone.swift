@@ -88,6 +88,7 @@ extension GahshomarUITests {
         walk.mark("nowruz-other", el("otherDate").frame)
 
         // Three dates of one's own. In Persian all three lie in the month after this one.
+        // While only one is pinned, the app says what a second one is for (Strings.onePin).
         walk.tap("again", el("today"))
         if fa { walk.tap("next", el("nextMonth")) }
         walk.tap("first", el("day-2026-12-28"))
