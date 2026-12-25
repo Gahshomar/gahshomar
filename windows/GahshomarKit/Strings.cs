@@ -84,6 +84,7 @@ public sealed class Strings
     public required string OpenApp, Quit, PinnedJump, Tasks, Every;
     // the PowerToys Command Palette page
     public required string OpenIn, SearchHint, NothingFound, DateLabel, KindLabel, YearlyEvent;
+    public required Func<string, string> DaysAgo;
 
     public static readonly Strings En = new()
     {
@@ -153,8 +154,8 @@ public sealed class Strings
         },
         PreviousMonth = "Previous month", NextMonth = "Next month", MonthPicker = "Month", YearPicker = "Year", Divider = "Column width",
         OpenApp = "Open Gahshomar", Quit = "Quit", PinnedJump = "Pinned dates", Tasks = "Tasks", Every = "every year on",
-        OpenIn = "Open in Gahshomar", SearchHint = "Search events and occasions", NothingFound = "Nothing found",
-        DateLabel = "Date", KindLabel = "Kind", YearlyEvent = "Yearly event",
+        OpenIn = "Open in Gahshomar", SearchHint = "Search events, occasions or a date", NothingFound = "Nothing found",
+        DateLabel = "Date", KindLabel = "Kind", YearlyEvent = "Yearly event", DaysAgo = s => $"{s} ago",
     };
 
     public static readonly Strings Fa = new()
@@ -225,7 +226,7 @@ public sealed class Strings
         },
         PreviousMonth = "ماه قبل", NextMonth = "ماه بعد", MonthPicker = "ماه", YearPicker = "سال", Divider = "پهنای ستون",
         OpenApp = "باز کردن گاه‌شمار", Quit = "خروج", PinnedJump = "تاریخ‌های سنجاق‌شده", Tasks = "کارها", Every = "هر سال در",
-        OpenIn = "باز کردن در گاه‌شمار", SearchHint = "جست‌وجوی رویدادها و مناسبت‌ها", NothingFound = "چیزی پیدا نشد",
-        DateLabel = "تاریخ", KindLabel = "نوع", YearlyEvent = "رویداد سالانه",
+        OpenIn = "باز کردن در گاه‌شمار", SearchHint = "جست‌وجوی رویداد، مناسبت یا تاریخ", NothingFound = "چیزی پیدا نشد",
+        DateLabel = "تاریخ", KindLabel = "نوع", YearlyEvent = "رویداد سالانه", DaysAgo = s => $"{s} پیش",
     };
 }

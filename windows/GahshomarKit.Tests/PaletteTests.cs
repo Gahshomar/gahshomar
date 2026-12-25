@@ -60,6 +60,17 @@ public class PaletteTests
     }
 
     [Fact]
+    public void ATypedDateInTheOtherCalendar()
+    {
+        var p = Palette.Find(Glance("en"), Friday, "1405/9/30")[0];
+        Assert.Equal(("Monday December 21, 2026", "30 Azar 1405", "in 3 days"), (p.Title, p.Subtitle, p.Tag));
+        var g = Palette.Find(Glance("fa"), Friday, "۲۰۲۷-۰۳-۲۱")[0];
+        Assert.Equal("یکشنبه ۱ فروردین ۱۴۰۶", g.Title);
+        Assert.Equal("272 days ago", Palette.Find(Glance("en"), Friday, "1405.1.1")[0].Tag);
+        Assert.Empty(Palette.Find(Glance("en"), Friday, "1405/13/1"));
+    }
+
+    [Fact]
     public void AmongEverythingElseOnlyWhatIsMeant()
     {
         var g = Glance("en");
@@ -68,8 +79,9 @@ public class PaletteTests
         // Not on two letters, and not on a piece inside a word: people look for their programs there.
         Assert.Null(Palette.Best(g, Friday, "to"));
         Assert.Null(Palette.Best(g, Friday, "lda"));
-        // Dates are converted by picking them in the app, not by typing them.
-        Assert.Null(Palette.Best(g, Friday, "2026/12/21"));
-        Assert.Empty(Palette.Find(g, Friday, "2026/12/21"));
+        Assert.Equal("2026-12-21", Palette.Best(g, Friday, "2026/12/21")!.Date);
+        // A version number or an address is no date.
+        Assert.Null(Palette.Best(g, Friday, "1.2.3"));
+        Assert.Null(Palette.Best(g, Friday, "10/2/5"));
     }
 }
