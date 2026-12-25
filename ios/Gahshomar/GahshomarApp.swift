@@ -34,7 +34,7 @@ struct GahshomarApp: App {
         width = args.width
         Self.turnBars(m.prefs.lang)
         PhoneWatchSync.shared.start()
-        GahshomarShortcuts.updateAppShortcutParameters()
+        GahshomarShortcuts.tellNames()
     }
 
     /// Navigation bars made from now on run in this language's direction. On their own they follow the
@@ -57,7 +57,7 @@ struct GahshomarApp: App {
         }
         // iOS lists "Days Until Event" once for each event, by its name. Told at once, not when the app is
         // left: a deleted event was still found then (iOS 27).
-        .onChange(of: model.events.map(model.fmt.title)) { _, _ in GahshomarShortcuts.updateAppShortcutParameters() }
+        .onChange(of: model.events.map(model.fmt.title)) { _, _ in GahshomarShortcuts.tellNames() }
         .onChange(of: phase) { _, p in
             if p == .active { model.refreshToday() }
             // The widgets show the events and settings too.
