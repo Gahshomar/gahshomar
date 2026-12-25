@@ -744,6 +744,14 @@ final class GahshomarUITests: XCTestCase {
         // Under the shortcuts of Apple's own apps, on a small screen further down.
         let ours = shortcuts.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Gahshomar'")).firstMatch
         for _ in 1...4 where !ours.waitForExistence(timeout: 3) { shortcuts.swipeUp() }
+        // On iOS 27 this list has only one's own shortcuts; the apps' are looked for one level up.
+        let back = shortcuts.buttons["BackButton"].firstMatch
+        if !ours.exists, back.exists {
+            back.tap()
+            sleep(2)
+            snap("shortcuts-1-library")
+            for _ in 1...4 where !ours.waitForExistence(timeout: 3) { shortcuts.swipeUp() }
+        }
         try find("Gahshomar", ours).tap()
         sleep(2)
         snap("shortcuts-2-actions")
@@ -976,10 +984,14 @@ final class GahshomarUITests: XCTestCase {
         let seconds = Calendar(identifier: .gregorian).date(from: day)!.timeIntervalSinceReferenceDate
         XCUIDevice.shared.system.open(URL(string: "calshow:\(Int(seconds))")!)
         step("Apple's Calendar has the event", "رویداد در تقویم اپل")
-        // Calendar opened for the first time greets, then asks for the location.
+        // Calendar opened for the first time greets, then asks for the contacts (iOS 27) and the location.
         let next = calendar.buttons["Continue"].firstMatch
         if next.waitForExistence(timeout: 5) { next.tap() }
-        let location = Self.springboard.alerts.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Don'")).firstMatch
+        // One lies over the other: each by its own name, the upper one first.
+        let contacts = Self.springboard.alerts["kTCCServiceAddressBook-staged-alert"].buttons.firstMatch
+        if contacts.waitForExistence(timeout: 5) { contacts.tap(); sleep(1) }
+        let location = Self.springboard.alerts.matching(NSPredicate(format: "label CONTAINS 'location'"))
+            .buttons.matching(NSPredicate(format: "label BEGINSWITH 'Don'")).firstMatch
         if location.waitForExistence(timeout: 5) { location.tap() }
         sleep(3)
         snap("calendar-apple")
