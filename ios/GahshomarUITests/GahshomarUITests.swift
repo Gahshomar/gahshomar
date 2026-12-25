@@ -680,7 +680,7 @@ final class GahshomarUITests: XCTestCase {
         snap("search-deleted")
         XCTAssertFalse(gone.exists, "a deleted event is still found")
 
-        launch(.en, demo: false)
+        app.activate()
         let yalda = search("Yalda night")
         XCTAssertTrue(yalda.waitForExistence(timeout: 20), spotlight.debugDescription)
         snap("search-occasion")
@@ -1198,9 +1198,14 @@ final class GahshomarUITests: XCTestCase {
             el("pinnedList").swipeDown()
             sleep(1)
         }
-        let moved = pinRow("2026-12-18")
-        XCTAssertGreaterThan(moved.midY, pinRow("2027-03-21").midY, "the order is lost")
+        XCTAssertGreaterThan(pinRow("2026-12-18").midY, pinRow("2027-03-21").midY, "the order is lost")
         snap("kept-after-reopening\(board ? "-ipad" : "")")
+        let table = pinList()
+        if pinRow("2026-12-18").maxY > table.maxY - 24 {
+            point(table.midX, table.maxY - 30).press(forDuration: 0.05, thenDragTo: point(table.midX, table.minY + 20))
+            sleep(1)
+        }
+        let moved = pinRow("2026-12-18")
         step("Remove a pinned date", "برداشتن یک تاریخ")
         point(moved.minX + 26, moved.midY).tap()
         let delete = app.buttons["Delete"].firstMatch

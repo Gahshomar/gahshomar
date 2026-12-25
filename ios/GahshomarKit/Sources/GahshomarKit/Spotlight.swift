@@ -7,8 +7,8 @@ import UniformTypeIdentifiers
 #endif
 
 /// The device's search finds your yearly events and, while they are switched on, the cultural
-/// occasions (search "Yalda"); choosing one opens Gahshomar on its next date. The index is written
-/// anew whenever the app is left, so changed and deleted events do not stay in it.
+/// occasions (search "Yalda"); choosing one opens Gahshomar on its next date. The index is brought up
+/// to date whenever the app is left, so changed and deleted events do not stay in it.
 public enum Spotlight {
     public struct Item: Equatable, Sendable {
         public let id: String
@@ -44,6 +44,7 @@ public enum Spotlight {
     #if canImport(CoreSpotlight)
     public static let activityType = CSSearchableItemActionType
     private static let domain = "org.gahshomar.events"
+    private static let recordKey = "search.items"
 
     /// `picture` draws a date as an item's image (PNG); without it the device shows the app's icon.
     /// `done` is called, on any thread, when the index is written.
@@ -60,11 +61,18 @@ public enum Spotlight {
             return CSSearchableItem(uniqueIdentifier: it.id, domainIdentifier: domain, attributeSet: attrs)
         }
         let index = CSSearchableIndex.default(), log = Logger(subsystem: "org.gahshomar.Gahshomar", category: "search")
-        index.deleteSearchableItems(withDomainIdentifiers: [domain]) { _ in
+        // What was in it before: only what is gone since is taken out, so that the rest can be found all
+        // the time. Without a record (the first time) all of the app's items make way.
+        let kept = UserDefaults.standard, before = kept.stringArray(forKey: recordKey), now = found.map(\.uniqueIdentifier)
+        let write: @Sendable ([String]) -> Void = { gone in
             index.indexSearchableItems(found) { error in
                 log.notice("search has \(found.count) items, error: \(String(describing: error), privacy: .public)")
-                done()
+                if gone.isEmpty { done() } else { index.deleteSearchableItems(withIdentifiers: gone) { _ in done() } }
             }
+        }
+        kept.set(now, forKey: recordKey)
+        if let before { write(before.filter { !now.contains($0) }) } else {
+            index.deleteSearchableItems(withDomainIdentifiers: [domain]) { _ in write([]) }
         }
     }
 

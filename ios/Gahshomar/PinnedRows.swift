@@ -13,6 +13,9 @@ struct PinnedRows<Row: View, Header: View>: UIViewRepresentable {
     /// Under the rows, with a button that removes them all; without it, only the rows.
     var clearAll: (hint: String, title: String)?
     var identifier: String?
+    /// Between the rows and the table's sides; without it, iOS's own. Beside another column iOS 27 left none
+    /// on that side.
+    var margin: CGFloat?
     let model: AppModel
     @ViewBuilder let row: (PinnedRow) -> Row
     @ViewBuilder let header: () -> Header
@@ -31,6 +34,14 @@ struct PinnedRows<Row: View, Header: View>: UIViewRepresentable {
         table.dataSource = context.coordinator
         table.delegate = context.coordinator
         table.isEditing = true
+        // ≡ moves with the finger at once: otherwise the table first waits whether the finger scrolls, and
+        // a quick drag is lost.
+        table.delaysContentTouches = false
+        if let margin {
+            table.preservesSuperviewLayoutMargins = false
+            table.insetsLayoutMarginsFromSafeArea = false
+            table.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 0, leading: margin, bottom: 0, trailing: margin)
+        }
         return table
     }
 
