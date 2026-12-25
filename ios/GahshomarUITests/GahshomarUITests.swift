@@ -1058,6 +1058,14 @@ final class GahshomarUITests: XCTestCase {
         checkStart(AppLang.fa.strings.show, rightToLeft: true)
         tap("done")
         sleep(1)
+        // So has the grid of months: the first one is on the right.
+        tap("monthButton")
+        XCTAssertTrue(el("month-3").waitForExistence(timeout: 3))
+        settle()
+        snap("month-picker-turned-persian")
+        XCTAssertGreaterThan(el("month-1").frame.midX, el("month-3").frame.midX)
+        tap("month-9") // Qaws, the month it was on
+        settle()
         change("language", to: "English")
         XCTAssertTrue(el("today").label.contains("Today"))
         change("monthNames", to: "Farvardin…")

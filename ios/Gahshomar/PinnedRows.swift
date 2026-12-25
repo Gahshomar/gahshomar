@@ -180,7 +180,7 @@ final class PinnedRowsSource<Row: View, Header: View>: NSObject, UITableViewData
     }
 
     func tableView(_ table: UITableView, moveRowAt from: IndexPath, to: IndexPath) {
-        // Read in the log of the UI tests (ios.yml): whether iOS reported a drop.
+        // Should a date jump back again: whether iOS reported a drop.
         Logger(subsystem: "org.gahshomar.Gahshomar", category: "pins").notice("row \(from.row) dropped at \(to.row)")
         guard from != to else { return }
         rows.insert(rows.remove(at: from.row), at: to.row)
