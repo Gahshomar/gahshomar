@@ -25,6 +25,8 @@ def want(n): return not only or any(n.startswith(o) for o in only)
 for L in ['fa','en']:
     for m in ['light','dark']:
         if want('web'): save(pixelbook(P(f'web-{L}-{m}'),1400),f'web-{L}-{m}')
+        if want('pins') and os.path.exists(CAP+f'pins-{L}-{m}.png'):  # the table alone, no frame (cards have a radius of 12 px)
+            im=Image.open(CAP+f'pins-{L}-{m}.png').convert('RGB'); rounded(im,round(im.width*12/380)).save(SH+f'w/pins-{L}-{m[0]}.webp',quality=88)
     if want('wtab'): save(android('pixel_tablet',P(f'wtab-{L}'),1300),f'wtab-{L}')
     if want('wphone'): save(android('pixel_9',SB(P(f'wphone-{L}')),560),f'wphone-{L}')
     if want('export'): save(android('pixel_9',SB(P(f'export-{L}')),560),f'export-{L}')
