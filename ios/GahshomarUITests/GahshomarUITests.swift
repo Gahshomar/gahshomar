@@ -473,13 +473,15 @@ final class GahshomarUITests: XCTestCase {
         launch(.fa)
         XCUIDevice.shared.press(.home)
         open()
-        // iOS decides when it draws a control again. The log says how long it took; the picture shows it.
-        let persian = item("label CONTAINS '\(Fmt(lang: .fa, names: .iranian).year(now, .persian))'")
+        // iOS decides when it draws a control again; the log says how long it took. The control's label is
+        // the weekday and its value the year.
+        let persian = item("label == '\(Fmt(lang: .fa, names: .iranian).weekday(now))'")
         let start = Date()
         let turned = persian.waitForExistence(timeout: 60)
         print("Control Center: \(turned ? "Persian" : "NOT Persian") after \(Int(Date().timeIntervalSince(start))) s")
         sleep(2)
         snap("control-center-8-persian")
+        XCTAssertTrue(turned, "Control Center is still in English")
         XCUIDevice.shared.press(.home)
     }
 
@@ -629,18 +631,24 @@ final class GahshomarUITests: XCTestCase {
             sleep(4)
             step("Search the iPhone: \(words)", "جستجو در آیفون: \(words)")
             var field = spotlight.textFields.firstMatch
-            // The simulator's search can open without its field (iPhone SE, 2026-12-25), three times in a row
-            // too: close it, open the app in between, and open it again.
+            // The simulator's search can open without its field, or lose it when XCTest brings the search to
+            // the front to type (iPhone SE and iOS 27, 2026-12-25). It stayed so six times when it was only
+            // closed: end it, open the app in between, and open it again.
             for i in 1...6 {
                 XCUIDevice.shared.press(.home)
                 sleep(1)
                 system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
                     .press(forDuration: 0.05, thenDragTo: system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)))
                 field = spotlight.textFields.firstMatch.waitForExistence(timeout: 5) ? spotlight.textFields.firstMatch : spotlight.searchFields.firstMatch
-                if field.exists { break }
+                if field.exists {
+                    field.tap()
+                    sleep(1)
+                    if field.exists { break }
+                }
                 print("Search: opened without a field, try \(i)")
                 if i == 6 { break } // the message of the check below shows the search as it is
                 XCUIDevice.shared.press(.home)
+                spotlight.terminate()
                 app.activate()
                 sleep(2)
             }
@@ -711,7 +719,9 @@ final class GahshomarUITests: XCTestCase {
         // An event being written stays open when a result is chosen.
         tap("newEvent")
         XCTAssertTrue(el("eventTitle").waitForExistence(timeout: 3))
-        el("eventTitle").typeText("Half written")
+        // Return puts the keyboard away. With it open the simulator's search came without its field, every
+        // time in two runs (2026-12-25).
+        el("eventTitle").typeText("Half written\n")
         let again = search("Violin exam")
         XCTAssertTrue(shows(again, for: "Violin exam"), spotlight.debugDescription)
         again.tap()
