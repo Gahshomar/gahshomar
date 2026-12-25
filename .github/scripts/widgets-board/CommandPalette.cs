@@ -8,7 +8,7 @@ using FlaUI.Core.WindowsAPI;
 using Application = FlaUI.Core.Application;
 
 /// <summary>Uses Gahshomar in the PowerToys Command Palette as a person would: a name typed on the
-/// palette's first page, then Gahshomar's own page (today, a search, nothing found) and
+/// palette's first page, then Gahshomar's own page (today, a search, a typed date, nothing found) and
 /// a result opened in the app, in both languages, light and dark, and with the app closed. The app is
 /// told it is 18 December 2026, the day of the mockups; the use in each language is filmed.</summary>
 sealed class CommandPalette(string output) : Driver(output)
@@ -17,17 +17,17 @@ sealed class CommandPalette(string output) : Driver(output)
 
     sealed record Words(string Lang, string App, string Today, string TodayDate, string[] Upcoming,
         string Yalda, string YaldaName, string YaldaDate, string YaldaTag, string[] YaldaDetails,
-        string Nothing, string NothingFound, string Opened, string OpenIn,
-        string CaptionFirst, string CaptionApp, string CaptionSearch, string CaptionOpen);
+        string Typed, string TypedName, string Nothing, string NothingFound, string Opened, string OpenIn,
+        string CaptionFirst, string CaptionApp, string CaptionSearch, string CaptionDate, string CaptionOpen);
 
     static readonly Words En = new("en", "Gahshomar", "Today", "Friday 27 Azar 1405", ["Sara’s birthday", "Tomorrow", "Yalda night", "in 3 days"],
         "yalda", "Yalda night", "Monday 30 Azar 1405", "in 3 days", ["Date", "Kind", "Occasion"],
-        "zzzz", "Nothing found", "December 21, 2026", "Open in Gahshomar",
-        "Type Gahshomar in the Command Palette", "Gahshomar’s page: today, and what is coming up", "Search events and occasions", "Enter opens the day in Gahshomar");
+        "1406/1/1", "Sunday March 21, 2027", "zzzz", "Nothing found", "December 21, 2026", "Open in Gahshomar",
+        "Type Gahshomar in the Command Palette", "Gahshomar’s page: today, and what is coming up", "Search events and occasions", "Type a date to see it in the other calendar", "Enter opens the day in Gahshomar");
     static readonly Words Fa = new("fa", "گاه‌شمار", "امروز", "جمعه ۲۷ آذر ۱۴۰۵", ["تولد سارا", "فردا", "شب یلدا", "۳ روز دیگر"],
         "یلدا", "شب یلدا", "دوشنبه ۳۰ آذر ۱۴۰۵", "۳ روز دیگر", ["تاریخ", "نوع", "مناسبت"],
-        "zzzz", "چیزی پیدا نشد", "۳۰ آذر ۱۴۰۵", "باز کردن در گاه‌شمار",
-        "«گاه‌شمار» را در پالت فرمان بنویسید", "صفحهٔ گاه‌شمار: امروز و آنچه در پیش است", "جست‌وجوی رویدادها و مناسبت‌ها", "با Enter همان روز در گاه‌شمار باز می‌شود");
+        "2027/3/21", "یکشنبه ۱ فروردین ۱۴۰۶", "zzzz", "چیزی پیدا نشد", "۳۰ آذر ۱۴۰۵", "باز کردن در گاه‌شمار",
+        "«گاه‌شمار» را در پالت فرمان بنویسید", "صفحهٔ گاه‌شمار: امروز و آنچه در پیش است", "جست‌وجوی رویدادها و مناسبت‌ها", "تاریخی بنویسید تا در تقویم دیگر ببینید", "با Enter همان روز در گاه‌شمار باز می‌شود");
 
     public bool Run()
     {
@@ -99,6 +99,11 @@ sealed class CommandPalette(string output) : Driver(output)
         Settle(2500);
         Picture($"search-{w.Lang}-{theme}");
 
+        film?.Step(w.CaptionDate);
+        Type(w.Typed);
+        Then(Wait(() => Row(w.TypedName) is not null), $"{w.Typed} is {w.TypedName}");
+        Settle(2500);
+        Picture($"date-{w.Lang}-{theme}");
         if (film is null)
         {
             Type(w.Nothing);

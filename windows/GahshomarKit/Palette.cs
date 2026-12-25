@@ -1,16 +1,18 @@
+using System.Globalization;
 using Gahshomar.Core;
 
 namespace Gahshomar.Kit;
 
 /// <summary>One result of the PowerToys Command Palette page; choosing it opens the app on its day.</summary>
-/// <param name="Kind">Null for today.</param>
+/// <param name="Kind">Null for a day itself: today, or a date that was typed.</param>
 /// <param name="Tag">"Tomorrow", "in 3 days"; empty when there is nothing to count.</param>
 /// <param name="Heading">The details beside the list: a small heading, one large line and rows under it.</param>
 public sealed record PaletteRow(string Date, ItemKind? Kind, string Title, string Subtitle, string Tag,
     string Heading, string Large, IReadOnlyList<(string Key, string Value)> Details);
 
 /// <summary>What the Command Palette page finds: with nothing typed (or "today"), today and what is
-/// coming up; otherwise the yearly events and occasions by name, in either language.</summary>
+/// coming up; otherwise the yearly events and occasions by name, in either language, and a typed date
+/// in the other calendar.</summary>
 public static class Palette
 {
     const int ComingUp = 5;
@@ -20,6 +22,7 @@ public static class Palette
         var q = Plain(query);
         if (q.Length == 0 || IsToday(q)) return [Today(g, today), .. g.UpcomingFrom(today, ComingUp).Select(u => Item(g, u, today, near: true))];
         if (q.Length < 2) return [];
+        if (Typed(q) is { } typed) return [Day(g, today, typed.Date, typed.Calendar)];
         return Everything(g, today)
             .Select(u => (Row: u, Score: Names(g, u).Max(n => Score(n, q))))
             .Where(x => x.Score > 0)
@@ -27,13 +30,14 @@ public static class Palette
             .Select(x => Item(g, x.Row, today, near: false)).ToList();
     }
 
-    /// <summary>The one result shown among everything else in the palette's first page: today, or a
+    /// <summary>The one result shown among everything else in the palette's first page: a date, or a
     /// name with a word that starts with what was typed.</summary>
     public static PaletteRow? Best(GlanceData g, string today, string query)
     {
         var q = Plain(query);
         if (q.Length < 3) return null;
         if (IsToday(q)) return Today(g, today);
+        if (Typed(q) is { } typed) return Day(g, today, typed.Date, typed.Calendar);
         return Everything(g, today).Where(u => Names(g, u).Any(n => Score(n, q) == 2))
             .Select(u => Item(g, u, today, near: false)).FirstOrDefault();
     }
@@ -62,6 +66,29 @@ public static class Palette
         var date = $"{f.Weekday(u.Date)} {g.PersianDate(u.Date)}";
         return new PaletteRow(u.Date, u.Kind, u.Title, near ? u.When : date, u.Countdown, u.Title, u.Countdown,
             [(t.DateLabel, date), (t.KindLabel, u.Kind == ItemKind.Event ? t.YearlyEvent : t.Occasion)]);
+    }
+
+    /// <summary>A typed date, in the other calendar.</summary>
+    static PaletteRow Day(GlanceData g, string today, string date, CalendarKind typed)
+    {
+        var f = g.Fmt; var t = f.T;
+        var n = GahshomarCore.DaysBetween(today, date);
+        var count = n == 0 ? t.TodayW : n == 1 ? t.Tomorrow : n > 0 ? t.InDays(f.Days(n)) : t.DaysAgo(f.Days(-n));
+        var other = f.Long(date, typed.Other());
+        return new PaletteRow(date, null, $"{f.Weekday(date)} {other}", f.Long(date, typed), count,
+            f.Weekday(date), other, [(f.CalName(typed), f.Long(date, typed))]);
+    }
+
+    /// <summary>"1405/9/30", "2026-12-21", "1405.09.30": years before 1700 are Persian. Four digits for the
+    /// year, so that a version number or an address is not taken for a date.</summary>
+    static (string Date, CalendarKind Calendar)? Typed(string q)
+    {
+        if (q.Split('-', '/', '.') is not [{ Length: 4 } ys, var ms, var ds]) return null;
+        if (!int.TryParse(ys, NumberStyles.None, CultureInfo.InvariantCulture, out var y)
+            || !byte.TryParse(ms, NumberStyles.None, CultureInfo.InvariantCulture, out var m)
+            || !byte.TryParse(ds, NumberStyles.None, CultureInfo.InvariantCulture, out var d)) return null;
+        var cal = y < 1700 ? CalendarKind.Persian : CalendarKind.Gregorian;
+        try { return (GahshomarCore.FromYmd(cal, y, m, d), cal); } catch (CoreException) { return null; }
     }
 
     static IEnumerable<string> Names(GlanceData g, GlanceData.Upcoming u) => AppLangs.All

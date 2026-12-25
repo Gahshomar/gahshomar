@@ -11,7 +11,7 @@ namespace Gahshomar.Glance;
 
 /// <summary>The PowerToys Command Palette extension: "Gahshomar" with today's Persian date in the
 /// palette, its page (today, what is coming up, search with the details beside it), and one result
-/// among everything else for a name typed on the palette's first page. The palette finds it
+/// among everything else for a name or a date typed on the palette's first page. The palette finds it
 /// by the manifest's com.microsoft.commandpalette entry and starts the app without a window; what is
 /// found and how it is worded is in <see cref="Palette"/>.</summary>
 public static class PaletteServer
