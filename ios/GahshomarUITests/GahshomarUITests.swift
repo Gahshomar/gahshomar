@@ -539,28 +539,33 @@ final class GahshomarUITests: XCTestCase {
 
     func testCalendarSwitchAndMonths() {
         let t = launch(.en)
+        // A slow simulator shows the month some seconds after the tap.
+        func shows(_ name: String, in control: String = "monthButton", line: UInt = #line) {
+            let there = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", control, name))
+            XCTAssertTrue(there.firstMatch.waitForExistence(timeout: 15), "\(name), not \(el(control).label)", line: line)
+        }
         step("Show the Persian calendar", "نمایش تقویم شمسی")
         app.segmentedControls["calendarSwitch"].buttons[t.persian].tap()
-        XCTAssertTrue(el("monthButton").label.contains("Azar"))
-        XCTAssertTrue(el("yearButton").label.contains("1405"))
+        shows("Azar")
+        shows("1405", in: "yearButton")
         tap("nextMonth")
-        XCTAssertTrue(el("monthButton").label.contains("Dey"))
+        shows("Dey")
         tap("previousMonth")
-        tap("previousMonth")
-        XCTAssertTrue(el("monthButton").label.contains("Aban"))
+        tap("previousMonth") // at once: neither tap may be lost
+        shows("Aban")
         // The month control opens all twelve months as a grid.
         tap("monthButton")
         for n in 1...12 { XCTAssertTrue(el("month-\(n)").waitForExistence(timeout: 5)) }
         tap("month-1")
-        XCTAssertTrue(el("monthButton").label.contains("Farvardin"))
+        shows("Farvardin")
         // Swipe in reading direction.
         el("grid").swipeLeft()
-        XCTAssertTrue(el("monthButton").label.contains("Ordibehesht"))
+        shows("Ordibehesht")
         // Tapping the other calendar's date switches the grid to it.
         tap("today")
         tap("otherDate")
         XCTAssertTrue(app.segmentedControls["calendarSwitch"].buttons[t.gregorian].isSelected)
-        XCTAssertTrue(el("monthButton").label.contains("December"))
+        shows("December")
     }
 
     /// Home Screen quick actions: New Yearly Event opens the editor. The menu of the icon has no
@@ -652,6 +657,21 @@ final class GahshomarUITests: XCTestCase {
                 from.press(forDuration: 0.05, thenDragTo: spotlight.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)))
             }
         }
+        /// Asks for the results anew.
+        func typeAgain(_ words: String) {
+            let field = spotlight.textFields.firstMatch.exists ? spotlight.textFields.firstMatch : spotlight.searchFields.firstMatch
+            if !spotlight.keyboards.firstMatch.exists { field.tap() }
+            // What was typed can get lost (iOS 26, 2026-12-25): then all of it again, not only the last letter.
+            let typed = (field.value as? String) ?? ""
+            if typed.localizedCaseInsensitiveContains(words) {
+                field.typeText(XCUIKeyboardKey.delete.rawValue + String(words.suffix(1)))
+            } else {
+                print("Search: the field has \(typed), typing again")
+                let clear = spotlight.buttons["Clear text"].firstMatch
+                if clear.exists { clear.tap() }
+                field.typeText(words)
+            }
+        }
         /// Whether it is among the results. What was just put into the index can come late (on iOS 27 after
         /// half a minute), and results on screen are not renewed: the last letter is typed again.
         func shows(_ result: XCUIElement, for words: String) -> Bool {
@@ -659,18 +679,7 @@ final class GahshomarUITests: XCTestCase {
                 if result.waitForExistence(timeout: 15) { print("Search: found on try \(i)"); return true }
                 scroll(to: result)
                 if result.exists { print("Search: found further down, try \(i)"); return true }
-                let field = spotlight.textFields.firstMatch.exists ? spotlight.textFields.firstMatch : spotlight.searchFields.firstMatch
-                if !spotlight.keyboards.firstMatch.exists { field.tap() }
-                // What was typed can get lost (iOS 26, 2026-12-25): then all of it again, not only the last letter.
-                let typed = (field.value as? String) ?? ""
-                if typed.localizedCaseInsensitiveContains(words) {
-                    field.typeText(XCUIKeyboardKey.delete.rawValue + String(words.suffix(1)))
-                } else {
-                    print("Search: the field has \(typed), typing again")
-                    let clear = spotlight.buttons["Clear text"].firstMatch
-                    if clear.exists { clear.tap() }
-                    field.typeText(words)
-                }
+                typeAgain(words)
             }
             return false
         }
@@ -712,11 +721,18 @@ final class GahshomarUITests: XCTestCase {
         tap("deleteEvent")
         sleep(1)
         let gone = search("Violin exam")
-        _ = gone.waitForNonExistence(timeout: 15) // iOS 27 shows it for some seconds more
+        // It can be there for some seconds more, and results on screen are not renewed: asked for anew.
+        for i in 1...4 where !gone.waitForNonExistence(timeout: 10) {
+            print("Search: the deleted event is still there, try \(i)")
+            typeAgain("Violin exam")
+            sleep(3)
+        }
         snap("search-deleted")
         scroll(to: gone)
         snap("search-deleted-further-down")
         XCTAssertFalse(gone.exists, "a deleted event is still found")
+        let asked = spotlight.textFields.firstMatch.exists ? spotlight.textFields.firstMatch : spotlight.searchFields.firstMatch
+        XCTAssertTrue((asked.value as? String ?? "").localizedCaseInsensitiveContains("Violin exam"), "nothing was searched for")
 
         app.activate()
         let yalda = search("Yalda night")
