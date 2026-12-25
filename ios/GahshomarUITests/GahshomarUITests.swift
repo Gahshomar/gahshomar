@@ -622,6 +622,12 @@ final class GahshomarUITests: XCTestCase {
             XCTAssertTrue(field.waitForExistence(timeout: 5), spotlight.debugDescription)
             field.typeText(words)
             sleep(3)
+            if (field.value as? String)?.localizedCaseInsensitiveContains(words) != true {
+                print("Search: the field has \(field.value ?? "nothing"), typing again")
+                field.tap()
+                field.typeText(words)
+                sleep(3)
+            }
             return spotlight.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '30 Azar 1405'")).firstMatch
         }
         launch(.en, demo: false)
@@ -634,8 +640,17 @@ final class GahshomarUITests: XCTestCase {
         tap("today")
 
         let event = search("Violin exam")
-        let found = event.waitForExistence(timeout: 20)
+        var found = event.waitForExistence(timeout: 20)
         snap("search-event")
+        if !found {
+            // Slow, or never? The results on screen are not always updated: type the last letter again.
+            for i in 1...6 where !found {
+                spotlight.typeText(XCUIKeyboardKey.delete.rawValue + "m")
+                found = event.waitForExistence(timeout: 15)
+                print("Search: \(found ? "found" : "nothing yet") on try \(i + 1)")
+            }
+            snap("search-event-later")
+        }
         XCTAssertTrue(found, spotlight.debugDescription)
         step("Open it", "باز کردن آن")
         event.tap()
@@ -1025,7 +1040,7 @@ final class GahshomarUITests: XCTestCase {
 
     /// The visible part of the list of pinned dates.
     func pinList() -> CGRect {
-        let list = app.collectionViews.containing(NSPredicate(format: "identifier BEGINSWITH 'pin-'")).firstMatch
+        let list = app.tables.containing(NSPredicate(format: "identifier BEGINSWITH 'pin-'")).firstMatch
         XCTAssertTrue(list.waitForExistence(timeout: 5), "no list of pinned dates")
         var seen = list.frame.intersection(app.windows.firstMatch.frame)
         // The iPhone's list runs on behind the tab bar.
@@ -1080,6 +1095,36 @@ final class GahshomarUITests: XCTestCase {
         }
     }
 
+    /// The first of two pinned dates dragged below the second, again and again: with ≡ at once, with ≡
+    /// after the finger rested on it, and let go under the rows. Every one has to land
+    /// (qa/decisions.yml pinned-dates-drag).
+    func testPinDrags() { checkPinDrags() }
+    func testTabletPinDrags() { checkPinDrags() }
+
+    func checkPinDrags() {
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .portrait }
+        launch(.en, demo: false)
+        if pinnedTab.exists { openPinnedTab() } // today and Nowruz are pinned
+        var order = ["2026-12-18", "2027-03-21"]
+        var lost: [String] = []
+        for (way, en, fa, rest) in [("at once", "Drag ≡ at once", "کشیدن ≡ بی‌درنگ", 0.05),
+                                    ("after a rest", "Rest on ≡, then drag it", "نگه داشتن ≡ و سپس کشیدن", 0.8),
+                                    ("under the rows", "Let go under the rows", "رها کردن زیر ردیف‌ها", 0.3)] {
+            step(en, fa)
+            for i in 1...4 {
+                let first = pinRow(order[0]), second = pinRow(order[1])
+                let y = way == "under the rows" ? min(second.maxY + 30, pinList().maxY - 10) : second.midY + second.height * 0.3
+                point(first.maxX - 28, first.midY).press(forDuration: rest, thenDragTo: point(first.maxX - 28, y),
+                                                         withVelocity: .slow, thenHoldForDuration: 0.5)
+                sleep(1)
+                let landed = pinRow(order[0]).midY > pinRow(order[1]).midY
+                print("Pinned dates: \(way), drag \(i) \(landed ? "landed" : "jumped back")")
+                if landed { order.reverse() } else { lost.append("\(way) \(i)"); snap("pin-jumped-back-\(way.replacingOccurrences(of: " ", with: "-"))-\(i)") }
+            }
+        }
+        XCTAssertEqual(lost, [], "these drags jumped back")
+    }
+
     func point(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y))
     }
@@ -1121,29 +1166,7 @@ final class GahshomarUITests: XCTestCase {
         point(first.maxX - 28, first.midY).press(forDuration: 0.8, thenDragTo: point(second.maxX - 28, second.midY + second.height * 0.3),
                                                 withVelocity: .slow, thenHoldForDuration: 0.5)
         sleep(1)
-        if pinRow("2026-12-18").midY < pinRow("2027-03-21").midY {
-            // On a big iPad (iOS 26 and 27) the short list scrolls by itself during that drag, and the
-            // date jumped back (2026-12-24); the film shows no frame between lifting and letting go.
-            // Now the list stands at its end: does a drag without scrolling work?
-            snap("pin-jumped-back")
-            let from = pinRow("2027-03-21"), to = pinRow("2026-12-21")
-            point(from.maxX - 28, from.midY).press(forDuration: 0.8, thenDragTo: point(to.maxX - 28, to.midY + to.height * 0.3),
-                                                  withVelocity: .slow, thenHoldForDuration: 0.5)
-            sleep(1)
-            snap("pin-second-drag")
-            let moved = pinRow("2027-03-21").midY > pinRow("2026-12-21").midY
-            // And one with scrolling again, by a finger that rests for some seconds before it lets go?
-            let table = pinList()
-            point(table.midX, table.minY + 60).press(forDuration: 0.05, thenDragTo: point(table.midX, table.maxY - 10))
-            sleep(1)
-            let top = pinRow("2026-12-18")
-            point(top.maxX - 28, top.midY).press(forDuration: 0.8, thenDragTo: point(top.maxX - 28, table.maxY - 24),
-                                                withVelocity: .slow, thenHoldForDuration: 3)
-            sleep(1)
-            snap("pin-third-drag")
-            let rested = pinRow("2026-12-18").midY > pinRow("2026-12-21").midY
-            XCTFail("the pinned date did not move; a drag without scrolling \(moved ? "works" : "fails too"), and one with scrolling and a resting finger \(rested ? "works" : "fails too")")
-        }
+        XCTAssertGreaterThan(pinRow("2026-12-18").midY, pinRow("2027-03-21").midY, "the pinned date did not move")
         closePins()
 
         // The side column of the board, made narrower.
