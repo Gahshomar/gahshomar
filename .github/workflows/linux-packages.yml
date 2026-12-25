@@ -6,7 +6,7 @@ name: Linux packages
 on:
   push:
     branches: [master]
-    paths: ['linux/packaging/**', 'linux/install.sh', 'linux/data/**', 'linux/dbus/**', 'linux/gnome-shell/**', 'linux/panels/**', 'linux/cinnamon/**', 'linux/walker/**', 'linux/LICENSE', 'kde/flatpak/**', 'kde/install.sh', 'kde/data/**', 'kde/plasmoid/**', 'data/icons/**', '**/Cargo.toml', 'Cargo.lock', 'kde/Cargo.lock', '.github/workflows/linux-packages.yml']
+    paths: ['linux/packaging/**', 'linux/install.sh', 'linux/data/**', 'linux/dbus/**', 'linux/gnome-shell/**', 'linux/panels/**', 'linux/cinnamon/**', 'linux/walker/**', 'linux/cosmic/**', 'linux/LICENSE', 'kde/flatpak/**', 'kde/install.sh', 'kde/data/**', 'kde/plasmoid/**', 'data/icons/**', '**/Cargo.toml', 'Cargo.lock', 'kde/Cargo.lock', '.github/workflows/linux-packages.yml']
   schedule:
     - cron: '17 5 * * 1'
 
@@ -28,7 +28,7 @@ jobs:
         run: >
           pacman -Syu --noconfirm -q --needed base-devel git cargo clang gtk4 libadwaita fontconfig dbus namcap
           qt6-base qt6-declarative qt6-svg kirigami kirigami-addons qqc2-desktop-style plasma-workspace
-          meson json-glib xfce4-panel mate-panel
+          meson cmake json-glib xfce4-panel mate-panel budgie-desktop lxqt-panel liblxqt lxqt-build-tools libxkbcommon
       - uses: actions/checkout@v4
       - name: Build the package from this commit
         run: |
@@ -50,6 +50,9 @@ jobs:
                    /usr/share/plasma/plasmoids/org.gahshomar.gahshomar.applet/metadata.json \
                    /usr/lib/xfce4/panel/plugins/libgahshomar.so /usr/share/xfce4/panel/plugins/gahshomar.desktop \
                    /usr/lib/mate-panel/libgahshomar-applet.so /usr/share/mate-panel/applets/org.gahshomar.Gahshomar.mate-panel-applet \
+                   /usr/lib/budgie-desktop/plugins/org.gahshomar.Gahshomar/libgahshomar-applet-budgie.so \
+                   /usr/lib/lxqt-panel/libgahshomar.so /usr/share/lxqt/lxqt-panel/gahshomar.desktop \
+                   /usr/bin/gahshomar-cosmic-applet /usr/share/applications/org.gahshomar.Gahshomar.CosmicApplet.desktop \
                    /usr/share/cinnamon/applets/gahshomar@gahshomar.org/applet.js \
                    /etc/xdg/elephant/menus/gahshomar.lua; do
             test -e "$f" || { echo "missing $f"; exit 1; }

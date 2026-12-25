@@ -5,7 +5,8 @@
 # comes from kde/install.sh.
 #   linux/install.sh [BIN_DIR]   with PREFIX (default /usr/local), DESTDIR,
 #   SYSCONFDIR (default /etc; "" skips the tray autostart and Walker's menu) and NO_EXTENSION=1 (Flatpak).
-# BIN_DIR holds the built gahshomar and gahshomar-gtk (default target/release).
+# BIN_DIR holds the built gahshomar and gahshomar-gtk (default target/release), and
+# gahshomar-cosmic-applet if COSMIC's panel applet is wanted (linux/cosmic).
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(dirname "$HERE")
@@ -18,6 +19,10 @@ install -Dm755 "$BIN/gahshomar" "$DEST/bin/gahshomar"
 install -Dm755 "$BIN/gahshomar-gtk" "$DEST/bin/gahshomar-gtk"
 install -Dm644 "$HERE/data/$ID.desktop" "$DEST/share/applications/$ID.desktop"
 install -Dm644 "$HERE/data/$ID.metainfo.xml" "$DEST/share/metainfo/$ID.metainfo.xml"
+if [ -e "$BIN/gahshomar-cosmic-applet" ]; then
+  install -Dm755 "$BIN/gahshomar-cosmic-applet" "$DEST/bin/gahshomar-cosmic-applet"
+  install -Dm644 "$HERE/cosmic/$ID.CosmicApplet.desktop" "$DEST/share/applications/$ID.CosmicApplet.desktop"
+fi
 mkdir -p "$DEST/share/dbus-1/services"
 sed "s|@BINDIR@|$PREFIX/bin|" "$HERE/data/$ID.Service.service.in" > "$DEST/share/dbus-1/services/$ID.Service.service"
 install -Dm644 "$HERE/data/$ID.search-provider.ini" "$DEST/share/gnome-shell/search-providers/$ID.search-provider.ini"

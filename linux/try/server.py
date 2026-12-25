@@ -17,7 +17,7 @@ from pathlib import Path
 from websockify.websocketproxy import ProxyRequestHandler, WebSocketProxy
 
 HERE = Path(__file__).resolve().parent
-DESKTOPS = ("gnome", "plasma", "xfce", "mate", "cinnamon", "sway", "i3")
+DESKTOPS = ("gnome", "plasma", "xfce", "mate", "cinnamon", "budgie", "lxqt", "cosmic", "sway", "i3")
 LOG = Path(os.environ.get("TRY_LOG", "/tmp/gahshomar-try.log"))
 MARK = "GAHSHOMAR_TRY_SESSION"
 

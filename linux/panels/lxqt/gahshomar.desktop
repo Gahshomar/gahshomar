@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Service
+ServiceTypes=LXQtPanel/Plugin
+Icon=org.gahshomar.Gahshomar
+Name=Gahshomar Persian Calendar
+Name[fa]=گاه‌شمار، تقویم شمسی
+Comment=Today's Persian date, with the month and your yearly events
+Comment[fa]=تاریخ شمسی امروز، با ماه و رویدادهای سالانهٔ شما

@@ -546,6 +546,10 @@ void gahshomar_popup_reset(GahshomarPopup *self) {
     reload(self);
 }
 
+const char *gahshomar_popup_word(GahshomarPopup *self, const char *key) {
+  return self->labels ? word(self, key) : "";
+}
+
 gboolean gahshomar_popup_is_persian(GahshomarPopup *self) {
   return self->persian;
 }

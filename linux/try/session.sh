@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One Linux desktop with Gahshomar on it, on a VNC screen for linux/try/server.py:
-#   linux/try/session.sh gnome|plasma|xfce|mate|cinnamon|sway|i3 fa|en light|dark WIDTH HEIGHT
+#   linux/try/session.sh gnome|plasma|xfce|mate|cinnamon|budgie|lxqt|cosmic|sway|i3 fa|en light|dark WIDTH HEIGHT
 # Runs until killed, as a normal user, in the image of linux/tests/desktops/Dockerfile (target
 # "try"). Prints "ready" once the desktop is up. Nothing of Gahshomar is set beforehand: the
 # first opening is the real first start. Each desktop and language keeps its own home.
@@ -162,6 +162,40 @@ RC
     cinnamon &
     sleep 4
     gahshomar tray & ;; # steps aside for the applet
+  budgie)
+    only_apps budgie
+    . "$FILMS/budgie-config.inc"
+    WLR_BACKENDS=x11 WLR_RENDERER=pixman labwc --config-dir "$C" &
+    WAYLAND_DISPLAY=$(wayland); export WAYLAND_DISPLAY
+    wlr-randr --output X11-1 --custom-mode "${W}x$H"
+    dbus-update-activation-environment --all
+    budgie-daemon & sleep 1
+    budgie-panel &
+    sleep 5
+    gahshomar tray & ;; # steps aside for the applet
+  lxqt)
+    only_apps lxqt
+    . "$FILMS/lxqt-config.inc"
+    openbox & sleep 1
+    xsetroot -solid "#3d4a5c"
+    lxqt-panel &
+    sleep 4
+    gahshomar tray & ;; # steps aside for the plugin
+  cosmic)
+    . "$FILMS/cosmic-config.inc"
+    WLR_BACKENDS=x11 WLR_RENDERER=pixman labwc &
+    WAYLAND_DISPLAY=$(wayland); export WAYLAND_DISPLAY
+    wlr-randr --output X11-1 --custom-mode "${W}x$H"
+    dbus-update-activation-environment --all
+    swaybg -c "#3d4a5c" &
+    # Outside COSMIC's compositor a click beside an open popup cuts the panel off, but leaves it
+    # running: started again then.
+    while :; do
+      cosmic-panel 2>&1 | grep -qm1 "Protocol error" || true
+      pkill -x cosmic-panel || true
+      sleep 0.3
+    done &
+    sleep 5 ;;
   sway)
     . "$FILMS/sway-config.inc"
     export XDG_CURRENT_DESKTOP=sway XDG_SESSION_TYPE=wayland

@@ -19,7 +19,7 @@ W=${SCREEN_W:-1280} H=${SCREEN_H:-800}
 
 PREFIX=/usr "$ROOT/linux/install.sh" "$BIN_DIR" >/dev/null
 # The panel plugins, on the desktops that have them (they need that desktop's headers).
-case $DESK in xfce|mate|firstrun)
+case $DESK in xfce|mate|budgie|lxqt|firstrun)
   B=$(mktemp -d)
   { meson setup "$B" "$ROOT/linux/panels" --prefix=/usr && meson install -C "$B"; } >"$B/log" 2>&1 || { cat "$B/log"; exit 1; } ;;
 esac
@@ -87,6 +87,20 @@ win_geom() {
   echo "$X $Y $WIDTH $HEIGHT"
 }
 
+# Waits for the compositor just started; pictures and films then come from it.
+on_wayland() {
+  for _ in $(seq 100); do
+    WAYLAND_DISPLAY=$(cd "$XDG_RUNTIME_DIR" && ls wayland-* 2>/dev/null | grep -v lock | head -1) && [ -n "$WAYLAND_DISPLAY" ] && break
+    sleep 0.1
+  done
+  export WAYLAND_DISPLAY
+  shot_root() { grim "$1"; }
+  film_x() {
+    wf-recorder -y -D -r 15 -c ffv1 -m matroska -f "$OUT/$NAME.raw.mkv" >>"$OUT/$NAME.log" 2>&1 & FILM=$!
+    T0=$(date +%s.%N)
+  }
+}
+
 # ---- Sway, in a window on the X screen ----
 # Headless Sway has no pointer that clients see (a virtual one only lives while
 # wlrctl runs), so Sway runs on the X screen instead, filling it, and xdotool's
@@ -97,22 +111,14 @@ start_sway() {
   # A copy: the packaged sway carries a file capability that containers refuse to run.
   local sway; sway=$(mktemp); cp "$(command -v sway)" "$sway"; chmod +x "$sway"
   "$sway" -c "$1" >>"$OUT/$NAME.log" 2>&1 & PIDS+=($!)
-  for _ in $(seq 100); do
-    WAYLAND_DISPLAY=$(cd "$XDG_RUNTIME_DIR" && ls wayland-* 2>/dev/null | grep -v lock | head -1) && [ -n "$WAYLAND_DISPLAY" ] && break
-    sleep 0.1
-  done
-  export WAYLAND_DISPLAY SWAYSOCK=$(ls "$XDG_RUNTIME_DIR"/sway-ipc.* | head -1)
-  shot_root() { grim "$1"; }
+  on_wayland
+  export SWAYSOCK=$(ls "$XDG_RUNTIME_DIR"/sway-ipc.* | head -1)
   win_geom() {
     for _ in $(seq 100); do
       swaymsg -t get_tree | grep -q "\"app_id\": \"[^\"]*$1" && { echo "0 0 $W $H"; return 0; }
       sleep 0.1
     done
     echo "no window $1" >&2; return 1
-  }
-  film_x() {
-    wf-recorder -y -D -r 15 -c ffv1 -m matroska -f "$OUT/$NAME.raw.mkv" >>"$OUT/$NAME.log" 2>&1 & FILM=$!
-    T0=$(date +%s.%N)
   }
 }
 

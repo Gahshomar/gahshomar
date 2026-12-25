@@ -93,7 +93,7 @@ static gboolean fill(MatePanelApplet *applet, const char *id, gpointer data) {
   GtkWidget *button = gtk_toggle_button_new();
   gtk_button_set_relief(GTK_BUTTON(button), GTK_RELIEF_NONE);
   gtk_widget_set_name(button, "gahshomar-applet-button");
-  gahshomar_date_init(&a->date, button);
+  gahshomar_date_init(&a->date, button, gahshomar_date_window_new());
   gtk_container_add(GTK_CONTAINER(applet), button);
   mate_panel_applet_set_flags(applet, MATE_PANEL_APPLET_EXPAND_MINOR);
   mate_panel_applet_set_background_widget(applet, GTK_WIDGET(applet));

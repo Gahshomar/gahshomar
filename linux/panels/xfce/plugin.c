@@ -37,7 +37,7 @@ static void free_data(XfcePanelPlugin *plugin, Applet *a) {
 static void construct(XfcePanelPlugin *plugin) {
   Applet *a = g_new0(Applet, 1);
   a->plugin = plugin;
-  gahshomar_date_init(&a->date, xfce_panel_create_toggle_button());
+  gahshomar_date_init(&a->date, xfce_panel_create_toggle_button(), gahshomar_date_window_new());
   gtk_container_add(GTK_CONTAINER(plugin), a->date.button);
   xfce_panel_plugin_add_action_widget(plugin, a->date.button);
 

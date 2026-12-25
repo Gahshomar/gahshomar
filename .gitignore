@@ -4,6 +4,7 @@ __pycache__
 gahshomar.sublime-workspace
 gahshomar.sublime-project
 /target
+/linux/cosmic/target
 /wasm/pkg
 node_modules/
 /windows/GahshomarKit/Core/gahshomar_ffi.cs
