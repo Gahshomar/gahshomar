@@ -22,8 +22,10 @@ RUN echo '%_install_langs all' > /etc/rpm/macros.image-language-conf \
       glibc-langpack-en glibc-langpack-fa \
  && dnf -q clean all
 
-# Walker with its data provider, and the look Omarchy 3 gives it.
+# Walker with its data provider, and the look Omarchy 3 gives it. curl tries again for about two
+# minutes when GitHub answers with an error of its own (503).
 RUN dnf -y -q install gtk4-layer-shell poppler-glib librsvg2 && dnf -q clean all \
+ && echo 'retry = 7' > ~/.curlrc \
  && mkdir -p /tmp/w /etc/xdg/elephant/providers /etc/xdg/walker/themes /usr/share/omarchy-walker && cd /tmp/w \
  && W=https://github.com/abenz1267/walker/releases/download/v2.17.2 E=https://github.com/abenz1267/elephant/releases/download/v2.22.1 \
  && curl -fsSLO $W/walker-v2.17.2-x86_64-unknown-linux-gnu.tar.gz && curl -fsSLO $E/elephant-linux-amd64.tar.gz \
