@@ -179,7 +179,7 @@ struct MonthPickerGrid: View {
                 }
             }
         }
-        .frame(width: 280)
+        .frame(width: 320) // "Ordibehesht" and "September" have room in the filled button too
         .padding(10)
         .environment(\.layoutDirection, model.prefs.lang.isRTL ? .rightToLeft : .leftToRight)
     }

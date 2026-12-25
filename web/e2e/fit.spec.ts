@@ -250,3 +250,68 @@ for (const lang of ['fa', 'en'] as const) {
     await expect(rows.first()).toHaveAttribute('data-go', pins[0]);
   });
 }
+
+// The month grid, in the main view and in the event editor: all names have one text size and room in
+// their buttons, and all buttons are equal, also with the longest name chosen, which is drawn bold
+// (Amir: "Ordibehesht" was smaller on the iPhone; here it ran into "Khordad" in a narrow editor).
+for (const prefs of [
+  { lang: 'en', cal: 'persian' }, { lang: 'en', cal: 'gregorian' }, { lang: 'en', cal: 'persian', names: 'afghan' },
+  { lang: 'fa', cal: 'persian' }, { lang: 'fa', cal: 'gregorian' }, { lang: 'fa', cal: 'persian', names: 'afghan' },
+]) {
+  const tag = Object.values(prefs).join('-');
+  test(`month names fit their buttons, ${tag}`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'the widths are set here, so one run is enough');
+    await page.clock.setFixedTime(TODAY);
+    await page.addInitScript(([k, p]) => {
+      localStorage.setItem(k, JSON.stringify({ v: 2, prefs: JSON.parse(p) }));
+      localStorage.setItem('gahshomar.webapp.tour', 'done');
+    }, [KEY, JSON.stringify(prefs)]);
+    await page.goto('./');
+    await expect(page.locator('#grid .day.today')).toHaveCount(1);
+    const bad: string[] = [];
+    const check = async (where: string) => {
+      const months = page.locator('.dpop [role=option]');
+      await expect(months).toHaveCount(12);
+      bad.push(...(await months.evaluateAll((all, where) => {
+        const out: string[] = [];
+        const b0 = all[0].getBoundingClientRect();
+        for (const b of all) {
+          const r = b.getBoundingClientRect(), text = document.createRange();
+          text.selectNodeContents(b);
+          const w = text.getBoundingClientRect().width;
+          if (w > r.width) out.push(`${where}: ${b.textContent} is ${w.toFixed(1)} px in a button of ${r.width.toFixed(1)}`);
+          if (Math.abs(r.width - b0.width) > 0.5 || Math.abs(r.height - b0.height) > 0.5) out.push(`${where}: the button ${b.textContent} has a size of its own`);
+          if (r.left < 0 || r.right > document.documentElement.clientWidth) out.push(`${where}: ${b.textContent} is outside the window`);
+          if (getComputedStyle(b).fontSize !== getComputedStyle(all[0]).fontSize) out.push(`${where}: ${b.textContent} has a text size of its own`);
+        }
+        return out;
+      }, where)));
+    };
+    const longest = prefs.cal === 'gregorian' ? 8 : 1; // September, Ordibehesht
+    for (const w of [320, 340, 360, 375, 430, 800, 1400]) {
+      await page.setViewportSize({ width: w, height: 1000 });
+      await page.locator('#mBtn').click();
+      await page.locator('.dpop [role=option]').nth(longest).click();
+      await page.locator('#mBtn').click();
+      await check(`${w} px`);
+      await page.keyboard.press('Escape');
+      await page.locator('#newBtn').click();
+      await page.locator('#eM').click();
+      await page.locator('.dpop [role=option]').nth(1).click();
+      await page.locator('#eM').click();
+      await check(`${w} px, event editor`);
+      // the month's own button in the date row: its name does not reach the arrow
+      const over = await page.locator('#eM').evaluate((b) => {
+        const text = document.createRange();
+        text.selectNodeContents(b.querySelector('span')!);
+        const t = text.getBoundingClientRect(), a = b.querySelector('svg')!.getBoundingClientRect();
+        return Math.min(t.right, a.right) - Math.max(t.left, a.left);
+      });
+      if (over > 0) bad.push(`${w} px, event editor: the month reaches ${over.toFixed(1)} px into its arrow`);
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      await expect(page.locator('dialog[open]')).toHaveCount(0);
+    }
+    expect(bad).toEqual([]);
+  });
+}

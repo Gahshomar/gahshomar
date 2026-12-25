@@ -1,5 +1,6 @@
 import GahshomarKit
 import SwiftUI
+import UIKit
 
 /// Month and year as two one-tap controls, then ‹ ›. The month control always opens the twelve
 /// months as a 3 × 4 grid; the year control is a menu.
@@ -120,21 +121,47 @@ struct YearWheel: View {
     }
 }
 
-/// The twelve months of a calendar as a 3 × 4 grid (also used in the event editor).
+/// The twelve months of a calendar as a 3 × 4 grid (also used in the event editor). All names have one
+/// text size and all buttons one width, that of the longest name.
 struct MonthPickerGrid: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var textSize
     let calendar: CalendarKind
     let selected: Int
     let pick: (Int) -> Void
 
+    private struct Sizes { let font: Font, label: CGFloat, inset: CGFloat }
+
+    /// The buttons' own space beside a name is 12 points; on a narrow screen, or with larger text, it
+    /// shrinks to 6, and only then does the text, of all the names alike.
+    private func sizes(_ names: [String]) -> Sizes {
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(textSize))
+        let body = UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits)
+        let longest = (names.map { ($0 as NSString).size(withAttributes: [.font: body]).width }.max() ?? 0).rounded(.up) + 1
+        let window = UIApplication.shared.connectedScenes
+            .compactMap { ($0 as? UIWindowScene)?.keyWindow?.bounds.width }.min() ?? 375
+        // iOS keeps 10 points beside a popover; then the grid's own margins and gaps.
+        let room = ((window - 20 - 2 * Self.margin - 2 * Self.gap) / 3).rounded(.down)
+        let button = min(max(longest + 24, 94), room)
+        let inset = min(12, max(6, (button - longest) / 2))
+        let label = button - 2 * inset
+        let font = longest > label ? Font.system(size: body.pointSize * label / longest) : .body
+        return Sizes(font: font, label: label, inset: inset)
+    }
+
+    private static let margin: CGFloat = 8, gap: CGFloat = 6
+
     var body: some View {
-        let f = model.fmt
-        Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+        let names = (1...12).map { model.fmt.monthName(calendar, $0) }
+        let s = sizes(names)
+        Grid(horizontalSpacing: Self.gap, verticalSpacing: 8) {
             ForEach(0..<4, id: \.self) { row in
                 GridRow {
                     ForEach(1...3, id: \.self) { col in
                         let n = row * 3 + col
-                        let label = Text(f.monthName(calendar, n)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
+                        let label = Text(names[n - 1]).font(s.font).lineLimit(1)
+                            .frame(width: s.label)
+                            .padding(.horizontal, s.inset - 12)
                         Group {
                             if n == selected {
                                 Button { pick(n) } label: { label }.buttonStyle(.borderedProminent)
@@ -147,8 +174,9 @@ struct MonthPickerGrid: View {
                 }
             }
         }
-        .frame(width: 300)
-        .padding(12)
+        .fixedSize()
+        .padding(.horizontal, Self.margin)
+        .padding(.vertical, 12)
     }
 }
 

@@ -301,6 +301,14 @@ rules:
     applies: [all]
     review: Does any month picker (main view, glance surfaces, event editor) show a list instead of a 3x4 grid?
 
+  - id: month-names-one-size
+    since: 2026-12-25
+    rule: >-
+      In the grid of months all names have one text size and all buttons one size. The grid is made
+      wider until the longest name ("Ordibehesht", "September") has room; no name is made smaller alone.
+    applies: [ios, mac, web]
+    review: Does any month's name or button differ in size from the others, with Persian, Afghan or Gregorian names?
+
   - id: week-start-order
     since: 2026-12-19
     rule: >-
