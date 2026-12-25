@@ -43,6 +43,11 @@ final class GahshomarUITests: XCTestCase {
         if let width { app.launchArguments += ["-GahshomarWidth", String(width)] }
         if let textSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize] }
         app.launchArguments += extra
+        // Xcode sends the app's log through a slow terminal, XCTest's own lines about every element
+        // included; on iOS 27 a query waited for that until it timed out (testPins, 2026-12-25). The log is
+        // kept in the tests whose lines are read after the run: moved pinned dates, the search, the watch.
+        let read = ["Drags", "PinsInALongList", "KeptAfterReopening", "testSearch", "WatchSync"]
+        if !read.contains(where: name.contains) { app.launchEnvironment["OS_ACTIVITY_MODE"] = "disable" }
         endClip() // the previous launch's clip ends before this app replaces it
         self.lang = lang
         app.launch()
@@ -636,13 +641,23 @@ final class GahshomarUITests: XCTestCase {
             }
             return spotlight.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '30 Azar 1405'")).firstMatch
         }
+        /// The app's results can be below those of the web, and are not there for the test until then.
+        func scroll(to result: XCUIElement) {
+            let from = spotlight.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)) // above the keyboard
+            for _ in 1...3 where !result.exists {
+                from.press(forDuration: 0.05, thenDragTo: spotlight.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)))
+            }
+        }
         /// Whether it is among the results. What was just put into the index can come late (on iOS 27 after
         /// half a minute), and results on screen are not renewed: the last letter is typed again.
         func shows(_ result: XCUIElement) -> Bool {
             for i in 1...6 {
                 if result.waitForExistence(timeout: 15) { print("Search: found on try \(i)"); return true }
+                scroll(to: result)
+                if result.exists { print("Search: found further down, try \(i)"); return true }
                 let field = spotlight.textFields.firstMatch.exists ? spotlight.textFields.firstMatch : spotlight.searchFields.firstMatch
                 guard let last = (field.value as? String)?.last else { return false }
+                if !spotlight.keyboards.firstMatch.exists { field.tap() }
                 field.typeText(XCUIKeyboardKey.delete.rawValue + String(last))
             }
             return false
@@ -686,6 +701,8 @@ final class GahshomarUITests: XCTestCase {
         sleep(1)
         let gone = search("Violin exam")
         snap("search-deleted")
+        scroll(to: gone)
+        snap("search-deleted-further-down")
         XCTAssertFalse(gone.exists, "a deleted event is still found")
 
         app.activate()
