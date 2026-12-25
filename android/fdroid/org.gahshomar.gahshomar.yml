@@ -1,7 +1,7 @@
 # The app's recipe for F-Droid (fdroiddata: metadata/org.gahshomar.gahshomar.yml). It goes to
 # F-Droid with a merge request; later releases are picked up from android-v* tags automatically.
 # F-Droid builds the foss flavour and publishes our signed APK when its build has the same bytes
-# (android.yml job reproducible checks that). Listing texts and art: fastlane/metadata/android.
+# (android.yml job reproducible checks that).
 Categories:
   - Time
 License: MIT

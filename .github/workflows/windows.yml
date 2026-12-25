@@ -149,6 +149,7 @@ jobs:
         with:
           name: windows-howto
           path: windows/howto
+          retention-days: 14
           if-no-files-found: ignore
       - name: Website tray picture (flyouts beside the widgets)
         shell: bash
@@ -206,11 +207,13 @@ jobs:
           "Overall: $($report.REPORT.OVERALL_RESULT)"
           $report.SelectNodes('//TEST') | ForEach-Object { "$($_.RESULT.InnerText)  $($_.NAME)" }
       # For Partner Center: the packages that were just tested (the Store signs them) and the
-      # listing's pictures. The listing's texts are in fastlane/metadata/windows.
+      # plain captures for the listing. The listing itself is not on GitHub (rule
+      # store-materials-not-on-github).
       - uses: actions/upload-artifact@v4
         with:
           name: windows-store-pictures
           path: windows/store/pictures
+          retention-days: 14
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:

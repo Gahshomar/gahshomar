@@ -9,6 +9,8 @@
 // renderer in use (Qt, GTK, browsers, Connect IQ) can show.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = new URL('../../', import.meta.url);
@@ -147,8 +149,15 @@ const layers = {
 for (const app of ['app', 'wear']) for (const [name, svg] of Object.entries(layers)) {
   write(`android/${app}/src/main/res/mipmap-xxxhdpi/ic_launcher_${name}.png`, await render(svg, 432, 432, name === 'background'));
 }
-const store = 'fastlane/metadata/android/en-US/images';
-write(`${store}/icon.png`, await render(full(FULL, 0.94), 512, 512, true));
+
+// ---- Store pages ------------------------------------------------------------------------
+// Not kept on GitHub (rule store-materials-not-on-github): STORE_ICONS=/some/folder writes them there.
+if (process.env.STORE_ICONS) {
+  const store = pathToFileURL(resolve(process.env.STORE_ICONS)).href;
+  write(`${store}/google-play-512.png`, await render(full(FULL, 0.94), 512, 512, true));
+  write(`${store}/garmin-500.png`, await render(tileAt(500), 500));
+  write(`${store}/windows-300.png`, await render(tileAt(300), 300));
+}
 
 // ---- Web --------------------------------------------------------------------------------
 write('web/public/icon.svg', icon);
@@ -163,13 +172,11 @@ write('web/public/favicon.ico', await ico([16, 32]));
 // ---- Garmin -----------------------------------------------------------------------------
 // Garmin's own launcher icons are round.
 write('garmin/resources/drawables/launcher_icon.png', await render(tile({ margin: 2.5, corner: 0.5 }), 80));
-write('garmin/store/icon.png', await render(tileAt(500), 500));
 
 // ---- Windows ----------------------------------------------------------------------------
 const assets = 'windows/Gahshomar/Assets';
 const scales = [100, 125, 150, 200, 400];
 write(`${assets}/AppIcon.ico`, await ico([16, 24, 32, 48, 256]));
-write('fastlane/metadata/windows/icon.png', await render(tileAt(300), 300));
 for (const s of [16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 256]) {
   const png = await render(tileAt(s), s);
   for (const plate of ['', '_altform-unplated', '_altform-lightunplated']) write(`${assets}/Square44x44Logo.targetsize-${s}${plate}.png`, png);

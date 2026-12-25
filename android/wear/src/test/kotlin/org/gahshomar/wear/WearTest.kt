@@ -280,7 +280,7 @@ class WearScreenshots {
     @Test fun siteDatesFa() = site("wear-dates-fa", Lang.FA, "convert/{date}")
     @Test fun siteDatesEn() = site("wear-dates-en", Lang.EN, "convert/{date}")
 
-    // The store listing's watch screenshots (fastlane layout; android.yml uploads them to Play).
+    // Plain captures for the store listing's watch pictures.
     private fun store(lang: Lang, n: Int, start: String) {
         val s = testStore(lang)
         rule.setContent { WearApp(s, TODAY, start = start) }

@@ -217,7 +217,7 @@ jobs:
 
   store:
     # What the Connect IQ Store upload needs: Gahshomar.iq and the private beta
-    # Gahshomar-beta.iq, signed with the permanent release key, the icon, descriptions and screenshots. Master
+    # Gahshomar-beta.iq, signed with the permanent release key. Master
     # pushes only, so pull requests (and forks) never see the key.
     name: Store package
     needs: devices
@@ -261,13 +261,6 @@ jobs:
           7z e -so store/Gahshomar.iq manifest.xml > store/iq-manifest.xml || true
           7z e -so store/Gahshomar-beta.iq manifest.xml > store/iq-beta-manifest.xml || true
           ls -la store
-      - name: Screenshots
-        if: steps.key.outputs.ok == 'true'
-        run: |
-          python3 -m pip install -q pillow
-          xvfb-run -a -s "-screen 0 1600x1200x24" garmin/tools/ci-shots.sh /tmp/key.der shots fenix847mm venu3s
-          python3 garmin/tools/store-shots.py shots store/screenshots fenix847mm venu3s
-          cp garmin/store/*.png garmin/store/*.txt store/
       - uses: actions/upload-artifact@v4
         if: steps.key.outputs.ok == 'true'
         with:

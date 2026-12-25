@@ -1,4 +1,0 @@
-A day in both calendars, pinned dates and what is coming up
-Pick any month from one grid
-Write your yearly events as one file for your own calendar app
-Dark, when Windows is dark

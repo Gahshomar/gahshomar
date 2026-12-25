@@ -17,11 +17,8 @@ This covers the drawing in build.mjs in this folder and every picture it writes:
 - data/icons/hicolor/ and data/icons/HighContrast/
 - ios/*/Assets.xcassets/AppIcon.appiconset/
 - android/*/src/main/res/mipmap-xxxhdpi/ic_launcher_*
-- fastlane/metadata/android/en-US/images/icon.png,
-  fastlane/metadata/windows/icon.png
 - web/public/icon*, web/public/apple-touch-icon.png, web/public/favicon.ico, site/icon.svg
-- garmin/resources/drawables/launcher_icon.png, garmin/store/icon.png
+- garmin/resources/drawables/launcher_icon.png
 - windows/Gahshomar/Assets/AppIcon.ico, Square*Logo*, StoreLogo* and Wide*Logo*
 
-and the icon wherever it shows in a picture of the apps or of a store page (featureGraphic.png, super_hero.png,
-garmin/store/hero.png).
+and the icon wherever it shows in a picture of the apps, of a store page or of a video.

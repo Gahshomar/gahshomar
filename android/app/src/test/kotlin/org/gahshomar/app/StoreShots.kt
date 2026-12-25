@@ -22,8 +22,8 @@ private fun storeEvents(lang: Lang) = PUBLIC_SAMPLES.replace("\"sample\":true", 
 }
 
 /**
- * The store listing's screenshots, into build/store-shots/<locale>/images/ in fastlane's layout.
- * The pictures in fastlane/metadata/android are made from them by hand, in the store design. Public
+ * Plain captures at the store's sizes, into build/store-shots/<locale>/images/. The listing's
+ * pictures are made from them by hand, in the store design, and are not on GitHub. Public
  * samples only. Phones: at most 2:1 (Play refuses taller pictures), so 411x820 dp.
  */
 private fun storePath(lang: Lang, kind: String, n: Int) =
