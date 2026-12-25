@@ -96,7 +96,10 @@ inner() { # LANG THEME, on a session bus and screen of its own
     for _ in $(seq 50); do [ -s "$GAHSHOMAR_HOME/opened" ] && break; sleep 0.1; done
     if [ "$(cat "$GAHSHOMAR_HOME/opened" 2>&1)" = "$3" ]; then echo "ok: $name: $1"; else echo "FAIL $name: $1: $(cat "$GAHSHOMAR_HOME/opened" 2>&1)"; FAILS=$((FAILS + 1)); fi
   }
-  opens "the app opens on the day" "$A.menu._getMenuItems().slice(-2)[0]" "open 2026-12-18"
+  press "a day" "$(day 2026-12-12)"
+  check "the day is picked" "$A._title.text === '$(w "Saturday 21 Azar 1405" "شنبه ۲۱ آذر ۱۴۰۵")'"
+  opens "the app opens on the picked day" "$A.menu._getMenuItems().slice(-2)[0]" "open 2026-12-12"
+  opens "opened again, on today" "$A.menu._getMenuItems().slice(-2)[0]" "open 2026-12-18"
   check "and the menu closes" "!$A.menu.isOpen"
   opens "a new event" "$A.menu._getMenuItems().slice(-1)[0]" "open --new"
   opens "its settings" "$A._settings" "open --settings"
