@@ -302,12 +302,18 @@ def full_app_name(files):
             for p, wants in FULL_NAME.items() if p in files for want in wants if want not in (text_of(p) or '')]
 
 
-STORE_MATERIALS = ['fastlane/**', '**/fastlane/**', 'garmin/store/**', 'windows/store/**', '**/*[Hh]ero.png', '**/featureGraphic.png',
-                   '**/*.mp4', '**/*.webm', '**/*.mov', '**/youtube*']
+# Folders and file names that store texts, store art and films have had, here and in the collection outside.
+STORE_FOLDERS = re.compile(r'(^|/)(fastlane|app-store|google-play|microsoft-store|garmin-store|store-pages|store-listing|youtube|garmin/store|windows/store|flathub/(en-US|fa-IR)|screenshots-(english|persian))/', re.I)
+STORE_FILES = re.compile(r'(^|/)((title|(full|short)[-_]?description|description-(en|fa)|tagline[^/]*|title-and-tagline|summary-(en|fa)|captions-(en|fa)'
+                         r'|screenshot_captions|search_terms|[^/]*promotional[-_]text|keywords|subtitle|whats_new|youtube[^/]*)\.txt'
+                         r'|([^/]*[-_])?hero([-_]?\d+x\d+)?\.(png|jpe?g|webp)|feature[-_]?graphic[^/]*|icon-\d+\.png|brand-colours\.txt|channel-picture[^/]*|[^/]*-thumbnail\.(png|jpe?g|webp))$', re.I)
+FILMS = re.compile(r'\.(mp4|m4v|mov|webm|mkv|avi)$', re.I)
 
 
 def store_materials_not_on_github(files):
-    return [f'{p}: store texts, store art and promotional videos are kept outside this repository' for p in files if matches(p, STORE_MATERIALS)]
+    """The website's own pictures (site/, web/) are no store materials; a film is one anywhere."""
+    return [f'{p}: store texts, store art and promotional videos are kept outside this repository' for p in files
+            if FILMS.search(p) or not p.startswith(('site/', 'web/')) and (STORE_FOLDERS.search(p) or STORE_FILES.search(p))]
 
 
 def ci_runs_what_changed(files):

@@ -423,8 +423,10 @@ def test_short_recheck_only_when_the_folder_alone_was_at_fault(review_repo):
 
 
 def test_store_materials_stay_off_github():
-    bad = ['fastlane/metadata/android/en-US/title.txt', 'garmin/store/hero.png', 'site/promo.mp4', 'a/super_hero.png']
+    bad = ['fastlane/metadata/android/en-US/title.txt', 'garmin/store/hero.png', 'site/promo.mp4', 'a/super_hero.png',
+           'microsoft-store/en-US/title.txt', 'app-store/mac/1-calendar.png', 'google-play/icon-512.png', 'store/hero-1440x720.png',
+           'art/feature-graphic.png', 'store/description-en.txt', 'x.m4v', 'x.MP4', 'flathub/fa-IR/2-dark.png', 'v/gahshomar-web-en-thumbnail.png']
     fine = ['linux/data/screenshots/1-calendar-en.png', 'garmin/source/Store.mc', 'site/shots/w/pc-fa-l.webp',
-            'windows/Gahshomar/Assets/StoreLogo.scale-100.png']
+            'windows/Gahshomar/Assets/StoreLogo.scale-100.png', 'site/hero.png']
     assert [m.split(':')[0] for m in check.store_materials_not_on_github(bad + fine)] == bad
     assert check.store_materials_not_on_github(check.tracked()) == []

@@ -576,7 +576,8 @@ rules:
       pictures are not kept on GitHub: not in the repository, a release or a pull request. Only what a
       store or a build reads from here stays: the Linux app's metainfo, with the plain window captures
       in linux/data/screenshots that Flathub loads from a public address. The website's own pictures
-      are not store materials. Workflows keep plain captures for a listing or a film 14 days at most.
+      are not store materials. F-Droid could read its texts and pictures from here; they are left out
+      all the same. A workflow output made only for a listing or a film is kept 14 days at most.
     applies: [all]
     auto: store_materials_not_on_github
     review: Does the change add a store text, store art, a promotional video or its texts to the repository, a release or a workflow's output?
