@@ -54,7 +54,7 @@ jobs:
           fi
   release:
     needs: key
-    # An Intel Mac, as in ios-release.yml: GitHub is short of Apple silicon ones and dropped this job
+    # An Intel Mac: GitHub is short of Apple silicon ones and dropped this job
     # before it started (December 2026). Nothing here runs the app.
     runs-on: macos-15-intel
     timeout-minutes: 90

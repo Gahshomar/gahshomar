@@ -20,7 +20,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # The Xcode the TestFlight build uses (ios-release.yml): the tests see the same iOS 26 controls.
+  # The jobs on iOS 26 and older build the app with Xcode 26. The TestFlight build's Xcode 27 has only
+  # iOS 27 simulators: `newest-build` and `newest` use it.
   DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
   # The release profile's LTO makes the smallest library but triples the build time; the
   # simulator build does not need it.
@@ -225,10 +226,12 @@ jobs:
   # The same tests on the newest iOS. iOS draws and handles its own controls differently from version
   # to version, and people's iPhones are ahead of the Xcode that builds the app: on iOS 27 the tour's
   # Next did nothing, while every test on iOS 26 passed. The build is made with the Xcode of the
-  # TestFlight build, on an Intel Mac (easy to get), and run on a Mac that has the newest iOS.
+  # TestFlight build (ios-release.yml): some of iOS 27's changes only reach an app built with its SDK.
   newest-build:
-    runs-on: macos-15-intel
+    runs-on: xcode-27
     timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -236,7 +239,7 @@ jobs:
           targets: aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-apple-watchos,aarch64-apple-watchos-sim
       - uses: Swatinem/rust-cache@v2
         with:
-          key: ios-intel
+          key: ios-xcode-27
           save-if: ${{ github.ref == 'refs/heads/master' }}
       - name: Build the core for iOS and watchOS (xcframework + Swift bindings)
         run: ios/scripts/build-core.sh release

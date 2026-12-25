@@ -17,13 +17,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # As newest-build and newest in ios.yml: built with the Xcode of the TestFlight build on an Intel Mac,
-  # run on a Mac that has the newest iOS.
+  # As newest-build and newest in ios.yml: built with the Xcode of the TestFlight build,
+  # run on the newest iOS.
   newest-build: # named as in ios.yml, whose cached Rust build it takes
-    runs-on: macos-15-intel
+    runs-on: xcode-27
     timeout-minutes: 45
     env:
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       CARGO_PROFILE_RELEASE_LTO: "false"
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
     outputs:
@@ -47,7 +47,7 @@ jobs:
           targets: aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-apple-watchos,aarch64-apple-watchos-sim
       - uses: Swatinem/rust-cache@v2
         with:
-          key: ios-intel
+          key: ios-xcode-27
           save-if: false
       - run: ios/scripts/build-core.sh release
       - run: ios/scripts/install-xcodegen.sh
