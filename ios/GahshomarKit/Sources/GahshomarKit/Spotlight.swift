@@ -62,17 +62,35 @@ public enum Spotlight {
         }
         let index = CSSearchableIndex.default(), log = Logger(subsystem: "org.gahshomar.Gahshomar", category: "search")
         // What was in it before: only what is gone since is taken out, so that the rest can be found all
-        // the time. Without a record (the first time) all of the app's items make way.
-        let kept = UserDefaults.standard, before = kept.stringArray(forKey: recordKey), now = found.map(\.uniqueIdentifier)
+        // the time. Without a record (the first time) all of the app's items make way. An item leaves the
+        // record only once it has left the index; if that fails or the app ends first, the next time does it.
+        let now = found.map(\.uniqueIdentifier)
         let write: @Sendable ([String]) -> Void = { gone in
             index.indexSearchableItems(found) { error in
                 log.notice("search has \(found.count) items, error: \(String(describing: error), privacy: .public)")
-                if gone.isEmpty { done() } else { index.deleteSearchableItems(withIdentifiers: gone) { _ in done() } }
+                if gone.isEmpty { done(); return }
+                index.deleteSearchableItems(withIdentifiers: gone) { error in
+                    DispatchQueue.main.async {
+                        if let error { log.error("search keeps deleted items: \(error, privacy: .public)") } else {
+                            let kept = UserDefaults.standard
+                            kept.set((kept.stringArray(forKey: recordKey) ?? []).filter { !gone.contains($0) }, forKey: recordKey)
+                        }
+                        done()
+                    }
+                }
             }
         }
-        kept.set(now, forKey: recordKey)
-        if let before { write(before.filter { !now.contains($0) }) } else {
-            index.deleteSearchableItems(withDomainIdentifiers: [domain]) { _ in write([]) }
+        if let before = UserDefaults.standard.stringArray(forKey: recordKey) {
+            let gone = before.filter { !now.contains($0) }
+            UserDefaults.standard.set(gone + now, forKey: recordKey)
+            write(gone)
+        } else {
+            index.deleteSearchableItems(withDomainIdentifiers: [domain]) { error in
+                DispatchQueue.main.async {
+                    if error == nil { UserDefaults.standard.set(now, forKey: recordKey) }
+                    write([])
+                }
+            }
         }
     }
 
