@@ -712,7 +712,7 @@ final class GahshomarUITests: XCTestCase {
             XCTAssertTrue(shortcuts.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch.exists, name)
         }
         step("Today's Persian date", "تاریخ شمسی امروز")
-        try find("Persian Date Today", shortcuts.buttons.matching(NSPredicate(format: "label CONTAINS 'Persian Date Today'")).firstMatch).tap()
+        try find("Persian Date Today", shortcuts.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Persian Date Today'")).firstMatch).tap()
         sleep(4)
         snap("shortcuts-3-answer")
     }
