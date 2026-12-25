@@ -70,6 +70,7 @@ class PinDrag(private val scope: CoroutineScope) {
         from = pins.indexOf(date)
         if (from < 0) return
         target = from
+        landing = false
         top = listTop + slot(from)
         lifted = date
         tick(Tick.Lift)
@@ -101,12 +102,16 @@ class PinDrag(private val scope: CoroutineScope) {
         }
     }
 
-    /** Ends at once: a landing row's order is saved, a row still held goes back. */
+    /**
+     * Ends at once: a landing row's order is saved, a row still held goes back. [landing] and the
+     * offsets stay until the next drag: the list may be drawn once more before its rows are in the
+     * new order, and the row must not show at its old place then.
+     */
     fun finish() {
         val date = lifted ?: return
         val done = landing
         job?.cancel(); job = null
-        lifted = null; landing = false
+        lifted = null
         if (!done || target == from) return
         // A date removed or added while the row was landing stays removed or added.
         val now = saved()
@@ -115,9 +120,8 @@ class PinDrag(private val scope: CoroutineScope) {
         if (pins != now) save(pins)
     }
 
-    /** How far row [i] is drawn from its place. */
+    /** How far row [i] is drawn from its place, while a row is lifted. */
     fun offset(i: Int): Float = when {
-        lifted == null -> 0f
         i == from -> shift
         i in (from + 1)..target -> -h(from)
         i in target until from -> h(from)
