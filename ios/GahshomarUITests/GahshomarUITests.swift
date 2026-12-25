@@ -82,15 +82,16 @@ final class GahshomarUITests: XCTestCase {
     /// The month grid with the other calendar's names, "Ordibehesht" the longest of them, also filled as the
     /// month shown.
     func testMonthNames() {
-        for lang in [AppLang.fa, .en] {
-            let t = launch(lang)
+        for (lang, size) in [(AppLang.fa, nil), (.en, nil), (.en, "UICTContentSizeCategoryXXXL")] {
+            let t = launch(lang, textSize: size)
+            let tag = lang.rawValue + (size == nil ? "" : "-xxxl")
             app.segmentedControls.buttons[lang == .fa ? t.gregorian : t.persian].firstMatch.tap()
             settle()
             for picture in ["month-names", "month-names-second"] {
                 tap("monthButton")
                 XCTAssertTrue(el("month-12").waitForExistence(timeout: 3))
                 settle()
-                snap("\(picture)-\(lang.rawValue)")
+                snap("\(picture)-\(tag)")
                 checkMonthButtons()
                 tap("month-2")
                 settle()

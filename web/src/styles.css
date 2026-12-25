@@ -203,9 +203,9 @@ ol.steps{margin:10px 0 0;padding-inline-start:20px;font-size:13px;color:var(--di
 main.narrow .ctrl .drop{position:static}main.narrow .ctrl .dpop{inset-inline:12px;width:auto;max-width:none;top:calc(100% - 2px)}
 /* In the event editor the months open across the date row, inside the dialog. */
 .drow{position:relative}.drow .drop{position:static}.drow .dpop{inset-inline:-12px;width:auto;max-width:none}
-/* The longest month names, also in bold for the chosen one, on the narrowest phones. */
-/* The date row leaves the month's button room for them too. */
+/* On narrow phones the date row leaves the month's button room for the longest name. */
 @media(max-width:399px){.drow{grid-template-columns:62px minmax(0,1fr) 72px}}
+/* On the narrowest the longest name has room in the grid too, also in bold as the chosen one. */
 @media(max-width:359px){.g34 button{font-size:13px}.drow .dpop{padding:8px}.drow{grid-template-columns:62px minmax(0,1fr) 60px}.drow .f .dbtn{font-size:14px;padding:0 6px}}
 
 /* Narrow phones: the weekday and the other calendar's date get a line each, so neither date is ever cut. */
