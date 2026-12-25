@@ -300,7 +300,8 @@ fun ExportScreen(s: AppState, fullScreen: Boolean) {
     var refused by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     var adding by remember { mutableStateOf(false) }
-    fun choose() = scope.launch {
+    // Main by name: under a test's dispatcher the screen would change on the calendar's background thread.
+    fun choose() = scope.launch(Dispatchers.Main) {
         val found = withContext(Dispatchers.IO) { runCatching { phone.writable() }.getOrDefault(emptyList()) }
         if (found.isEmpty()) problem = t.noCalendar else calendars = found
     }
@@ -309,7 +310,7 @@ fun ExportScreen(s: AppState, fullScreen: Boolean) {
     }
     fun addDates(to: PhoneCalendar) {
         adding = true
-        scope.launch {
+        scope.launch(Dispatchers.Main) {
             val done = withContext(Dispatchers.IO) { 
                 runCatching {
                     val gone = s.store.inCalendar - events.map { it.id }.toSet()
