@@ -454,10 +454,6 @@ rules:
       Widgets, tiles and watch surfaces are tested in the very build people install, minified and
       signed for release, not only in the test build; a widget that keeps loading fails. No Android build is
       handed over or published before that has passed (6.0.0-dev.190 went out with widgets that never loaded).
-    exceptions: >-
-      The watch tile's test (job watch in android.yml) has never run before and may fail without stopping
-      the build until it has passed once; from then on it stops it too. Until then the builder opens the
-      picture it makes of the released watch app's tile, and hands over no watch build if the tile is not right.
     applies: [android, wear]
     review: Does the evidence, or for CI-made evidence the pending list, include the widgets on a Home Screen from the released APK, new and as an update?
 

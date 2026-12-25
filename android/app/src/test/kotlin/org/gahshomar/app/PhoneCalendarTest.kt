@@ -8,9 +8,11 @@ import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
+import android.os.Looper
 import android.provider.CalendarContract.Calendars
 import android.provider.CalendarContract.Events
 import android.provider.CalendarContract.Reminders
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -187,7 +189,7 @@ fake.db.execSQL("INSERT INTO events (calendar_id, title, description, dtstart, a
         rule.waitForIdle()
         captureScreenRoboImage("build/screenshots/phone-export-which-${lang.name.lowercase()}.png")
         rule.onNodeWithTag("addNow").performClick()
-        rule.waitUntil(10_000) { !s.exporting }
+        rule.waitUntil(10_000) { rule.waitForIdle(); !s.exporting }
         rule.waitForIdle()
         captureScreenRoboImage("build/screenshots/phone-export-added-${lang.name.lowercase()}.png")
         assertEquals(5 * 20, held(2).size)
@@ -197,6 +199,28 @@ fake.db.execSQL("INSERT INTO events (calendar_id, title, description, dtstart, a
 
     @Test fun flowEn() = flow(Lang.EN, false)
     @Test fun flowFa() = flow(Lang.FA, true)
+
+    /** The calendar answers from a background thread; what it changes on screen must happen on the main one. A window closed
+     *  from another thread stops the app ("removeObserver must be called on the main thread", run 51752476364). */
+    @Test fun screenChangesOnTheMainThread() {
+        shadowOf(ApplicationProvider.getApplicationContext<android.app.Application>()).grantPermissions(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
+        val s = testState(Lang.EN)
+        s.store.tourSeen = true
+        s.exporting = true
+        rule.setContent { GahshomarTheme(rtl = false, dark = false) { GahshomarApp(s) } }
+        val elsewhere = java.util.concurrent.ConcurrentLinkedQueue<String>()
+        val watch = Snapshot.registerGlobalWriteObserver { if (Looper.myLooper() != Looper.getMainLooper()) elsewhere += "$it on ${Thread.currentThread().name}" }
+        try {
+            rule.onNodeWithTag("addDates").performClick()
+            rule.waitUntil(5_000) { rule.onAllNodes(androidx.compose.ui.test.hasText(s.fmt.t.whichCalendar)).fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithTag("addNow").performClick()
+            rule.waitUntil(10_000) { rule.waitForIdle(); !s.exporting }
+            rule.waitForIdle()
+        } finally {
+            watch.dispose()
+        }
+        assertEquals(emptyList<String>(), elsewhere.toList())
+    }
 
     /** Without calendar access the app says so, and offers the settings. */
     @Test fun refused() {

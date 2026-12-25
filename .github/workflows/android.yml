@@ -385,13 +385,11 @@ jobs:
         with: { name: released, path: released/ }
 
   # The released watch app's tile, and events from the phone app to the watch app through Wear OS's own
-  # Data Layer. New on 2026-12-24 and never run before: once both have passed, take
-  # continue-on-error away.
+  # Data Layer.
   watch:
     needs: [build, flow-apks]
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - name: KVM
@@ -422,7 +420,7 @@ jobs:
   # with both APKs, for sideloading test builds (Amir chose this, 2026-12-19).
   release:
     if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/android-v'))
-    needs: [build, emulator, oldest, released]
+    needs: [build, emulator, oldest, released, watch]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -501,7 +499,7 @@ jobs:
   # release rights); the app's first upload is made by hand in Play Console.
   play:
     if: startsWith(github.ref, 'refs/tags/android-v')
-    needs: [build, emulator, oldest, released, reproducible]
+    needs: [build, emulator, oldest, released, watch, reproducible]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
