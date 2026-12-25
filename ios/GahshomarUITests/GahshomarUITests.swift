@@ -473,7 +473,12 @@ final class GahshomarUITests: XCTestCase {
         launch(.fa)
         XCUIDevice.shared.press(.home)
         open()
-        sleep(4)
+        // iOS decides when it draws a control again. The log says how long it took; the picture shows it.
+        let persian = item("label CONTAINS '\(Fmt(lang: .fa, names: .iranian).year(now, .persian))'")
+        let start = Date()
+        let turned = persian.waitForExistence(timeout: 60)
+        print("Control Center: \(turned ? "Persian" : "NOT Persian") after \(Int(Date().timeIntervalSince(start))) s")
+        sleep(2)
         snap("control-center-8-persian")
         XCUIDevice.shared.press(.home)
     }
