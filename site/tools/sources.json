@@ -207,7 +207,7 @@
         "android/app/src/main",
         "android/core/src/main"
       ],
-      "commit": "358cd605f510ee662d9711474a9096cdd0cc2053",
+      "commit": "4bc1bdf9bf577c75c051d62dc995b37ad1cde016",
       "shots": [
         "w/and-coming-fa-l",
         "w/and-coming-fa-d",
@@ -261,7 +261,7 @@
         "android/app/src/main",
         "android/core/src/main"
       ],
-      "commit": "b0d8e35f0c8a72628628845da9470253772cc6e3",
+      "commit": "4bc1bdf9bf577c75c051d62dc995b37ad1cde016",
       "shots": []
     },
     "store-garmin": {
