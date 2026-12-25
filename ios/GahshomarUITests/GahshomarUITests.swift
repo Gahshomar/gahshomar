@@ -613,6 +613,7 @@ final class GahshomarUITests: XCTestCase {
         func search(_ words: String) -> XCUIElement {
             XCUIDevice.shared.press(.home) // leaving the app writes the index
             sleep(4)
+            step("Search the iPhone: \(words)", "جستجو در آیفون: \(words)")
             var field = spotlight.textFields.firstMatch
             // The simulator's search can open without its field (iPhone SE, 2026-12-25): close it, open it again.
             for i in 1...3 {
@@ -624,7 +625,6 @@ final class GahshomarUITests: XCTestCase {
                 if field.exists { break }
                 print("Search: opened without a field, try \(i)")
             }
-            step("Search the iPhone: \(words)", "جستجو در آیفون: \(words)")
             XCTAssertTrue(field.waitForExistence(timeout: 5), spotlight.debugDescription)
             field.typeText(words)
             sleep(3)
