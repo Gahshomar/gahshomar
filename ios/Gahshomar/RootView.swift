@@ -46,11 +46,14 @@ struct RootView: View {
         .accessibilityHidden(voiceOver && tour.step != nil)
         .overlay { TourOverlay(t: model.t) }
         .sheet(item: $sheet) { s in
-            switch s {
-            case .export: ExportView()
-            case .settings: SettingsView()
-            case let .editor(e, isNew): EventEditor(event: e, isNew: isNew)
+            Group {
+                switch s {
+                case .export: ExportView()
+                case .settings: SettingsView()
+                case let .editor(e, isNew): EventEditor(event: e, isNew: isNew)
+                }
             }
+            .inLanguage(model.prefs.lang)
         }
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
         .onReceive(NotificationCenter.default.publisher(for: QuickAction.notification)) { _ in runQuickAction() }
@@ -100,6 +103,7 @@ struct RootView: View {
             .tag(PhoneTab.calendar)
 
             PinnedView(sheet: $sheet, realTour: tour)
+                .modifier(TabBarBackground())
                 // The tour points at the Calendar tab's controls, not at the same ones here.
                 .environment(quietTour)
                 .tabItem { Label(t.pinned, systemImage: "pin") }
@@ -110,6 +114,14 @@ struct RootView: View {
         .onAppear { tour.inMenu = true }
         .onDisappear { tour.inMenu = false }
         .onChange(of: tour.step) { _, s in if let s { tab = s == .pins ? .pinned : .calendar } }
+    }
+}
+
+/// Before iOS 26 the tab bar shows its background only over SwiftUI's own lists; the pinned dates are a
+/// UIKit table, and would be read through the tabs.
+private struct TabBarBackground: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) { content } else { content.toolbarBackground(.visible, for: .tabBar) }
     }
 }
 

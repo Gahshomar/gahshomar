@@ -102,8 +102,6 @@ struct DayRowView: View {
 
     var body: some View {
         let r = row
-        // At the accessibility text sizes the count goes under the title, or its words would be split.
-        let stacked = textSize.isAccessibilitySize
         let count = Text(r.countdown)
             .font(.caption.weight(r.soon ? .semibold : .regular))
             .foregroundStyle(r.soon ? Color.accentColor : .secondary)
@@ -111,15 +109,20 @@ struct DayRowView: View {
             Circle()
                 .fill(r.kind == .event ? Color.orange : Color.purple)
                 .frame(width: 8, height: 8)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(r.title).foregroundStyle(.primary)
-                if !r.subtitle.isEmpty {
-                    Text(r.subtitle).font(.caption).foregroundStyle(.secondary)
+            DayRowLayout(countUnder: textSize.isAccessibilitySize) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(r.title).foregroundStyle(.primary)
+                    if !r.subtitle.isEmpty {
+                        Text(r.subtitle).font(.caption).foregroundStyle(.secondary)
+                    }
                 }
-                if stacked { count }
+                count
+                // Only measured: the title's words, one under the other.
+                VStack {
+                    ForEach(Array(r.title.split(separator: " ").enumerated()), id: \.offset) { Text($0.element).lineLimit(1) }
+                }
+                .hidden()
             }
-            Spacer(minLength: 6)
-            if !stacked { count.multilineTextAlignment(.trailing) }
         }
         if let id = r.eventId, let ev = model.event(id) {
             Button { edit(ev) } label: { content.contentShape(Rectangle()) }
@@ -143,6 +146,49 @@ struct SampleNote: View {
                 .buttonStyle(.borderless)
                 .accessibilityIdentifier("removeSample")
         }
+    }
+}
+
+/// Three subviews: a title with its dates, the count of days, and the title's words, which are not shown.
+/// The count is beside the title where the title's longest word has room, else under it: a narrow column
+/// split "Sepandarmazgan" (iPad, 2026-12-25). At the accessibility text sizes it is always under it.
+private struct DayRowLayout: Layout {
+    let countUnder: Bool
+    private let gap: CGFloat = 16
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        frames(proposal.width, subviews).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let f = frames(bounds.width, subviews)
+        for (view, r) in zip(subviews, f.rects) {
+            view.place(at: CGPoint(x: bounds.minX + r.minX, y: bounds.minY + r.minY), proposal: ProposedViewSize(r.size))
+        }
+        subviews.last?.place(at: bounds.origin, proposal: .unspecified)
+    }
+
+    private func frames(_ proposed: CGFloat?, _ s: Subviews) -> (size: CGSize, rects: [CGRect]) {
+        guard s.count == 3 else { return (.zero, []) }
+        let count = s[1].sizeThatFits(.unspecified)
+        let ideal = s[0].sizeThatFits(.unspecified)
+        var width = ideal.width + gap + count.width
+        if let proposed, proposed.isFinite { width = proposed }
+        let word = s[2].sizeThatFits(.unspecified).width
+        if !countUnder, word + gap + count.width <= width {
+            let text = s[0].sizeThatFits(ProposedViewSize(width: width - gap - count.width, height: nil))
+            let h = max(text.height, count.height)
+            return (CGSize(width: width, height: h), [
+                CGRect(x: 0, y: (h - text.height) / 2, width: width - gap - count.width, height: text.height),
+                CGRect(x: width - count.width, y: (h - count.height) / 2, width: count.width, height: count.height),
+            ])
+        }
+        let text = s[0].sizeThatFits(ProposedViewSize(width: width, height: nil))
+        let under = s[1].sizeThatFits(ProposedViewSize(width: width, height: nil))
+        return (CGSize(width: width, height: text.height + 1 + under.height), [
+            CGRect(x: 0, y: 0, width: width, height: text.height),
+            CGRect(x: 0, y: text.height + 1, width: under.width, height: under.height),
+        ])
     }
 }
 

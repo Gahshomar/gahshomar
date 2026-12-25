@@ -746,17 +746,20 @@ final class GahshomarUITests: XCTestCase {
         }
         step("Today's Persian date", "تاریخ شمسی امروز")
         try find("Persian Date Today", shortcuts.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Persian Date Today'")).firstMatch).tap()
-        sleep(4)
-        snap("shortcuts-3-answer")
-        // The answer stays on top of whatever comes next, and took the tap of testWidgets.
+        // The answer stays on top of whatever comes next, and took the tap of testWidgets. It can take
+        // more than four seconds to come (iOS 26).
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let done = [shortcuts, springboard].map { $0.buttons["Done"].firstMatch }.first { $0.exists }
+        let buttons = [shortcuts, springboard].map { $0.buttons["Done"].firstMatch }
+        var done: XCUIElement?
+        for _ in 1...5 where done == nil { done = buttons.first { $0.waitForExistence(timeout: 2) } }
+        snap("shortcuts-3-answer")
         if let done {
             done.tap()
         } else {
-            // Whichever part of iOS draws it: the button's place on the picture above.
+            // Whichever part of iOS draws it: the button's place in the pictures (iPhone SE, others).
             print("Shortcuts: no Done button found, tapping its place")
-            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.19)).tap()
+            let y = springboard.frame.height < 700 ? 0.135 : 0.19
+            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y)).tap()
         }
         sleep(1)
         snap("shortcuts-4-closed")
@@ -929,6 +932,7 @@ final class GahshomarUITests: XCTestCase {
         /// Adds all events to Gahshomar's own calendar, which then has their 60 dates.
         func addAll(_ t: Strings, _ tag: String, new: Bool = false) {
             tap("export")
+            checkStart(t.events, rightToLeft: t.app == AppLang.fa.strings.app)
             openCalendars()
             // The first in the list. A simulator used before has it already the first time.
             let own = app.buttons.matching(NSPredicate(format: "identifier == 'calendar-new' OR identifier == %@ OR identifier == %@",
@@ -978,6 +982,15 @@ final class GahshomarUITests: XCTestCase {
         print("Sara's birthday in Calendar at \(places)")
         let english = calendar.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '34 years'"))
         XCTAssertFalse(english.firstMatch.exists, "the birthday is there twice, once from each language")
+    }
+
+    /// A sheet's heading is at the side where the app's language begins, also after the language was
+    /// changed in the running app (2026-12-25: English was laid out from right to left).
+    func checkStart(_ heading: String, rightToLeft: Bool) {
+        let text = app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", heading)).firstMatch
+        XCTAssertTrue(text.waitForExistence(timeout: 5), "no heading \(heading)")
+        let screen = app.windows.firstMatch.frame
+        XCTAssertEqual(text.frame.midX > screen.midX, rightToLeft, "\(heading) is at \(text.frame) of \(screen)")
     }
 
     /// Picks an option in Settings and closes Settings again.
@@ -1042,6 +1055,7 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertTrue(el("done").waitForExistence(timeout: 3))
         settle()
         snap("settings-turned-persian")
+        checkStart(AppLang.fa.strings.show, rightToLeft: true)
         tap("done")
         sleep(1)
         change("language", to: "English")

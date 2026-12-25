@@ -43,6 +43,13 @@ struct GahshomarApp: App {
         UINavigationBar.appearance().semanticContentAttribute = lang.isRTL ? .forceRightToLeft : .forceLeftToRight
     }
 
+    /// The same for what iOS puts over the app, such as its alerts.
+    private static func turnScenes(_ lang: AppLang) {
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            scene.traitOverrides.layoutDirection = lang.isRTL ? .rightToLeft : .leftToRight
+        }
+    }
+
     var body: some Scene {
         WindowGroup {
             Group {
@@ -50,9 +57,9 @@ struct GahshomarApp: App {
             }
                 .environment(model)
                 .environment(tour)
-                .environment(\.layoutDirection, model.prefs.lang.isRTL ? .rightToLeft : .leftToRight)
-                .environment(\.locale, model.prefs.lang.locale)
+                .inLanguage(model.prefs.lang)
                 .preferredColorScheme(appearance)
+                .onChange(of: model.prefs.lang, initial: true) { _, l in Self.turnScenes(l) }
                 .modifier(TestWidth(width: width))
         }
         // iOS lists "Days Until Event" once for each event, by its name. Told at once, not when the app is
@@ -78,6 +85,15 @@ struct GahshomarApp: App {
             MidnightRefresh.schedule()
             MidnightRefresh.reload()
         }
+    }
+}
+
+extension View {
+    /// The language chosen in the app, with its direction. Sheets and popovers need it again: they start
+    /// with the direction of the language the app was opened in.
+    func inLanguage(_ lang: AppLang) -> some View {
+        environment(\.layoutDirection, lang.isRTL ? .rightToLeft : .leftToRight)
+            .environment(\.locale, lang.locale)
     }
 }
 

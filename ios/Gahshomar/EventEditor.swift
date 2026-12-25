@@ -87,6 +87,7 @@ struct EventEditor: View {
                                 monthsOpen = false
                             }
                             .presentationCompactAdaptation(.popover)
+                            .inLanguage(model.prefs.lang)
                         }
                     }
                     LabeledContent(t.yearLabel) {
