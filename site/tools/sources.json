@@ -133,7 +133,7 @@
         "win-tray-fa",
         "win-tray-en"
       ],
-      "commit": "320a8aae8ab22ed5d7b1f239ecd8d8f7c2205957"
+      "commit": "b1e655aa1a6bc7e582bb35ee3124de46bea850e2"
     },
     "linux-real": {
       "from": "real Linux desktops in the master run 51488337166 of linux.yml (artifacts gnome-shell-screenshots and desktop-films, cropped to the panel), xfce from run 51687617838 (b1e655a), and the GNOME app from linux/data/screenshots; a person or Claude session makes them and looks at the result, so check_sync.py only warns",
