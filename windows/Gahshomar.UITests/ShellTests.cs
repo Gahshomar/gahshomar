@@ -223,7 +223,7 @@ public class ShellTests
         }
     }
 
-    static AutomationElement? TrayButton(AutomationElement root, string name) =>
+    internal static AutomationElement? TrayButton(AutomationElement root, string name) =>
         root.FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
             .FirstOrDefault(b => b.N().StartsWith(name) && System.Text.RegularExpressions.Regex.IsMatch(b.N(), "[0-9۰-۹]{4}"));
 

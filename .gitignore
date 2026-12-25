@@ -16,6 +16,7 @@ node_modules/
 /windows/build-*
 /windows/**/TestResults
 /windows/screenshots
+/windows/howto
 /windows/videos
 /windows/website-shots
 /.github/scripts/widgets-board/bin
