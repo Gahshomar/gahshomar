@@ -104,7 +104,7 @@
         "garmin/source",
         "garmin/resources*"
       ],
-      "commit": "f4b70fd07f85d33d426ffcda9ceb8098853eb587",
+      "commit": "758b203a86088a35081a3350a7a88e76e8167bcb",
       "shots": [
         "garmin-fa",
         "garmin-en",
@@ -145,7 +145,7 @@
         "win-tray-fa",
         "win-tray-en"
       ],
-      "commit": "525c4c2f21ba1881ccdc274d938a60d8e6b75d90"
+      "commit": "cbe34bc1af84fa01fed7b7e8e6c4dc0f2d6146b9"
     },
     "linux-real": {
       "from": "real Linux desktops in the master run 51488337166 of linux.yml (artifacts gnome-shell-screenshots and desktop-films, cropped to the panel), xfce, cinnamon and mate from run 51701523303 (f7d29cf), budgie, lxqt and cosmic from run 51715817884 (ecbba69), and the GNOME app from linux/data/screenshots; a person or Claude session makes them and looks at the result, so check_sync.py only warns",
