@@ -1,0 +1,215 @@
+import GahshomarKit
+import XCTest
+
+/// The pictures for the how-to video of the iPhone app: one after every step of a walk through the app,
+/// and the place of each touch, in points (howto-<lang>-<part>-taps.json, next to the pictures). Not a check of
+/// the app: .github/workflows/ios-howto.yml puts this file beside ios/GahshomarUITests, on the newest iOS,
+/// only when this file changes. The Mac's clock is set to 18 Dec 2026 first, so the widgets agree.
+final class Walk {
+    let test: GahshomarUITests, name: String
+    private(set) var places: [String: [Double]] = [:]
+
+    init(_ test: GahshomarUITests, _ lang: AppLang, _ part: String = "walk") {
+        (self.test, name) = (test, "howto-\(lang.rawValue)-\(part)")
+    }
+
+    func take(_ state: String) { test.snap("\(name)-\(state)") }
+
+    /// Where something is, by the middle and the size: a touch, or what the video lights up.
+    func mark(_ name: String, _ frame: CGRect) {
+        places[name] = [frame.midX, frame.midY, frame.width, frame.height].map { Double($0) }
+        guard let dir = ProcessInfo.processInfo.environment["SCREENSHOT_DIR"],
+              let json = try? JSONSerialization.data(withJSONObject: places, options: [.sortedKeys]) else { return }
+        try? json.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name)-taps.json"))
+    }
+
+    /// Touches e, waits for the movement to end, and takes the picture of what it led to.
+    func tap(_ state: String, _ e: XCUIElement, wait: Double = 1.2) {
+        XCTAssertTrue(e.waitForExistence(timeout: 10), "\(name): nothing to touch for \(state)")
+        mark(state, e.frame)
+        e.tap()
+        Thread.sleep(forTimeInterval: wait)
+        take(state)
+    }
+
+    /// Touches a point of the screen.
+    func tap(_ state: String, at p: CGPoint, in app: XCUIApplication, wait: Double = 1.2) {
+        mark(state, CGRect(origin: p, size: .zero))
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: p.x, dy: p.y)).tap()
+        Thread.sleep(forTimeInterval: wait)
+        take(state)
+    }
+}
+
+extension GahshomarUITests {
+    private var howToLang: AppLang { ProcessInfo.processInfo.environment["HOWTO_LANG"] == "fa" ? .fa : .en }
+
+    private func containing(_ text: String, in app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+
+    /// Through the app: convert, jump, pin, switch, a birthday, and into the iPhone's calendar.
+    func testHowTo() {
+        let lang = howToLang, fa = lang == .fa
+        XCUIApplication().resetAuthorizationStatus(for: .calendar)
+        let t = launch(lang), walk = Walk(self, lang)
+        // Only today is pinned: the video pins Nowruz.
+        openPinnedTab()
+        scrollPins(to: el("clearAll"))
+        el("clearAll").tap()
+        openCalendarTab()
+        el("today").tap()
+        if el("pinButton").label == t.pin { el("pinButton").tap() }
+        sleep(2)
+        walk.take("start")
+
+        walk.tap("yalda", el("day-2026-12-21"))
+        walk.mark("yalda-date", el("selectedDay").frame)
+        walk.mark("yalda-other", el("otherDate").frame)
+        walk.tap("before", el("today"))
+
+        walk.tap("months", el("monthButton"))
+        walk.tap("month", el(fa ? "month-1" : "month-3"))
+        walk.tap("years", el("yearButton"))
+        // The year under this one: a touch turns the wheel to it.
+        let wheel = app.pickerWheels.firstMatch.frame, year = fa ? "۱۴۰۶" : "2027"
+        walk.mark("wheel", wheel)
+        walk.tap("year", at: CGPoint(x: wheel.midX, y: wheel.midY + 31), in: app, wait: 2)
+        if !el("yearButton").label.contains(year) {
+            print("How-to: the touch did not turn the wheel to \(year): \(el("yearButton").label)")
+            app.pickerWheels.firstMatch.adjust(toPickerWheelValue: year)
+            sleep(2)
+            walk.take("year")
+        }
+        // Beside the wheel, where nothing else is: it closes.
+        walk.tap("closed", at: CGPoint(x: app.frame.midX, y: app.frame.height * 0.8), in: app)
+        XCTAssertTrue(el("yearWheel").waitForNonExistence(timeout: 3), "the wheel is still open")
+        walk.tap("nowruz", el("day-2027-03-21"))
+        walk.mark("nowruz-date", el("selectedDay").frame)
+        walk.mark("nowruz-other", el("otherDate").frame)
+
+        XCTAssertEqual(el("pinButton").label, t.pin)
+        walk.tap("pinned", el("pinButton"))
+        walk.tap("table", pinnedTab)
+        XCTAssertTrue(el("pin-2027-03-21").label.contains(fa ? "۹۳" : "93"), el("pin-2027-03-21").label)
+        walk.mark("table-row", pinRow("2027-03-21"))
+        walk.tap("calendar", calendarTab)
+
+        walk.tap("today", el("today"))
+        walk.tap("other", app.buttons[fa ? t.gregorian : t.persian].firstMatch)
+        walk.tap("main", app.buttons[fa ? t.persian : t.gregorian].firstMatch)
+
+        walk.tap("day", el("day-2026-12-24"))
+        walk.tap("new", el("newEvent"), wait: 2)
+        for (i, part) in (fa ? ["تول", "د آ", "رش"] : ["Ara", "sh’s birt", "hday"]).enumerated() {
+            app.typeText(part)
+            usleep(700_000)
+            walk.take("type\(i + 1)")
+        }
+        walk.tap("saved", el("save"), wait: 2)
+        let row = containing(fa ? "تولد آرش" : "Arash’s birthday", in: app)
+        XCTAssertTrue(row.waitForExistence(timeout: 5), app.debugDescription)
+        walk.mark("saved-row", row.frame)
+
+        walk.tap("more", el("more"))
+        walk.tap("export", el("export"), wait: 2)
+        walk.tap("asked", el("toCalendar"), wait: 3)
+        let allow = Self.springboard.alerts.buttons.matching(NSPredicate(format: "label == 'Allow Full Access'")).firstMatch
+        walk.tap("calendars", allow, wait: 3)
+        walk.tap("added", el("calendar-new"), wait: 6)
+        XCTAssertTrue(app.alerts[t.added].waitForExistence(timeout: 20), app.debugDescription)
+        walk.mark("added-note", app.alerts[t.added].frame)
+        walk.take("added")
+        walk.tap("told", app.alerts.buttons[t.close].firstMatch)
+        walk.tap("done", el("close"))
+    }
+
+    /// The new birthday in Apple's Calendar, which testHowTo put there.
+    func testHowToCalendar() {
+        let lang = howToLang, walk = Walk(self, lang, "calendar")
+        let calendar = XCUIApplication(bundleIdentifier: "com.apple.mobilecal")
+        var day = DateComponents()
+        (day.year, day.month, day.day, day.hour) = (2026, 12, 24, 12)
+        let seconds = Calendar(identifier: .gregorian).date(from: day)!.timeIntervalSinceReferenceDate
+        for _ in 0..<2 { // the first time it greets and asks
+            calendar.terminate()
+            XCUIDevice.shared.system.open(URL(string: "calshow:\(Int(seconds))")!)
+            let next = calendar.buttons["Continue"].firstMatch
+            if next.waitForExistence(timeout: 5) { next.tap() }
+            let location = Self.springboard.alerts.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Don'")).firstMatch
+            if location.waitForExistence(timeout: 5) { location.tap() }
+            sleep(3)
+        }
+        walk.take("apple")
+        print("How-to calendar:\n\(calendar.debugDescription)")
+    }
+
+    /// The app turned Persian, starting in English.
+    func testHowToLanguage() {
+        launch(.en)
+        let turn = Walk(self, .en, "language")
+        turn.take("e0")
+        turn.tap("e-more", el("more"))
+        turn.tap("settings", el("settings"), wait: 2)
+        turn.tap("choose", el("language"))
+        turn.tap("persian", app.buttons["فارسی"].firstMatch, wait: 2)
+        turn.tap("e1", el("done"), wait: 2)
+    }
+
+    /// The widget put on the Home Screen the way a person does it. All of it is the system's own and changes
+    /// with iOS: what is not found ends the walk with a picture and the names of what is there.
+    func testHowToWidget() throws {
+        let lang = howToLang, walk = Walk(self, lang, "widget")
+        launch(lang)
+        sleep(2)
+        let home = Self.springboard
+        func stop(_ what: String) -> XCTSkip {
+            walk.take("stopped")
+            print("How-to widget: no \(what)\n\(home.debugDescription)")
+            return XCTSkip("no \(what)")
+        }
+        func button(_ format: String) -> XCUIElement {
+            home.buttons.matching(NSPredicate(format: format)).firstMatch
+        }
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        XCUIDevice.shared.press(.home) // the first page
+        sleep(2)
+        walk.take("home")
+        let empty = home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.62))
+        walk.mark("edit", CGRect(x: home.frame.width * 0.5, y: home.frame.height * 0.62, width: 0, height: 0))
+        empty.press(forDuration: 2)
+        sleep(2)
+        walk.take("edit")
+        let edit = button("label ==[c] 'Edit'")
+        guard edit.waitForExistence(timeout: 5) else { throw stop("Edit") }
+        walk.tap("menu", edit)
+        let add = button("label CONTAINS[c] 'Add Widget'")
+        guard add.waitForExistence(timeout: 5) else { throw stop("Add Widget") }
+        walk.tap("gallery", add, wait: 4)
+        let search = home.searchFields.firstMatch
+        guard search.waitForExistence(timeout: 5) else { throw stop("search field") }
+        walk.tap("search", search, wait: 2)
+        home.typeText("Gahshomar")
+        sleep(3)
+        walk.take("found")
+        // The app's own row in the results, not the icon behind them.
+        let result = home.cells.matching(NSPredicate(format: "label CONTAINS 'Gahshomar'")).firstMatch
+        let text = home.staticTexts.matching(NSPredicate(format: "label == 'Gahshomar'")).firstMatch
+        guard result.waitForExistence(timeout: 5) || text.exists else { throw stop("Gahshomar in the results") }
+        walk.tap("small", result.exists ? result : text, wait: 6)
+        print("How-to widget gallery:\n\(home.debugDescription)")
+        let place = home.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.45))
+        for size in ["medium", "large"] {
+            place.press(forDuration: 0.05, thenDragTo: home.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.45)))
+            sleep(4)
+            walk.take(size)
+        }
+        let put = button("label CONTAINS[c] 'Add Widget'")
+        guard put.waitForExistence(timeout: 5) else { throw stop("Add Widget under the widget") }
+        walk.tap("placed", put, wait: 5)
+        let done = button("label ==[c] 'Done'")
+        if done.waitForExistence(timeout: 5) { walk.tap("widget", done, wait: 4) } else { throw stop("Done") }
+        print("How-to widget, at the end:\n\(home.debugDescription)")
+    }
+}
