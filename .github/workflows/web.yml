@@ -61,7 +61,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: videos
+          name: web-recordings
           path: web/videos
           retention-days: 30
       # Pictures of every page, dialog, tour step and icon, to look at before merging.

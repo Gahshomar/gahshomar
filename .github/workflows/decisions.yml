@@ -4,8 +4,9 @@
 #   masked icons are full-bleed, no private name in files or website/store pictures, calendar naming,
 #   licence, no notification permission, website pictures current.
 # - `videos`: after any app workflow that records videos finishes, its video artifacts are checked
-#   for the caption band (qa/media.py). The result is set as the commit status
-#   "decisions / videos" on the commit that was built.
+#   for the caption band (qa/media.py). Every artifact with "video" in its name counts; plain
+#   films of a test run are named `*-recordings` (rule videos-captioned). The result is set as
+#   the commit status "decisions / videos" on the commit that was built.
 # Rules a script cannot see are answered by the reviewer (qa/review.md).
 name: Decisions
 
@@ -88,7 +89,9 @@ jobs:
       - name: Caption check
         id: check
         if: steps.get.outputs.none != '1'
-        run: python3 qa/media.py videos videos | tee result.txt
+        run: |
+          set -o pipefail # or tee hides a failure
+          python3 qa/media.py videos videos | tee result.txt
       - name: Commit status
         if: always() && steps.get.outputs.none != '1'
         run: |

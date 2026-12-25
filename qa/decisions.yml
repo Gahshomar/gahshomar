@@ -560,7 +560,9 @@ rules:
       Every release has interaction videos of the key flows. Every video carries a visible
       caption band naming the current step, in the video's language, for the whole video.
       Videos start on the app, not on a blank window or setup screen. Exception: rule
-      howto-videos-no-captions.
+      howto-videos-no-captions. CI artifacts named `*-recordings` are plain films of a test run,
+      not release videos, and are not checked: one that is to be shown to the maintainer or
+      used in a release (a web, GTK or GNOME Shell film, say) gets its caption band first.
     applies: [all]
     auto: videos_have_captions
     review: Watch each video. Is a readable caption visible throughout, and does it name what is happening on screen?
