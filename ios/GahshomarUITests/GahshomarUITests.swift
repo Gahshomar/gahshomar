@@ -700,6 +700,7 @@ final class GahshomarUITests: XCTestCase {
         tap("deleteEvent")
         sleep(1)
         let gone = search("Violin exam")
+        _ = gone.waitForNonExistence(timeout: 15) // iOS 27 shows it for some seconds more
         snap("search-deleted")
         scroll(to: gone)
         snap("search-deleted-further-down")
