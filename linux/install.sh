@@ -4,7 +4,7 @@
 # provider file, the tray's autostart file and the GNOME Shell extension. The Plasma app
 # comes from kde/install.sh.
 #   linux/install.sh [BIN_DIR]   with PREFIX (default /usr/local), DESTDIR,
-#   SYSCONFDIR (default /etc; "" skips the tray autostart) and NO_EXTENSION=1 (Flatpak).
+#   SYSCONFDIR (default /etc; "" skips the tray autostart and Walker's menu) and NO_EXTENSION=1 (Flatpak).
 # BIN_DIR holds the built gahshomar and gahshomar-gtk (default target/release).
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -32,6 +32,8 @@ install -Dm644 "$ROOT/data/icons/HighContrast/scalable/apps/$ID.svg" "$DEST/shar
 install -Dm644 "$ROOT/data/icons/LICENSE" "$DEST/share/licenses/gahshomar/LICENSE.icon"
 if [ -n "$SYSCONFDIR" ]; then
   install -Dm644 "$HERE/data/gahshomar-tray.desktop" "${DESTDIR:-}$SYSCONFDIR/xdg/autostart/gahshomar-tray.desktop"
+  # For the Walker launcher: read by Elephant, its data provider.
+  install -Dm644 "$HERE/walker/gahshomar.lua" "${DESTDIR:-}$SYSCONFDIR/xdg/elephant/menus/gahshomar.lua"
 fi
 if [ -z "${NO_EXTENSION:-}" ]; then
   EXT=$DEST/share/gnome-shell/extensions/gahshomar@gahshomar.org

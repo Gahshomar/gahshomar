@@ -119,6 +119,14 @@ static void look_cut(GtkWidget *w, gpointer data) {
       *(gboolean *) data = FALSE;
     }
   }
+  if (GTK_IS_POPOVER(w)) {
+    int x, y;
+    gtk_widget_translate_coordinates(w, window, 0, 0, &x, &y);
+    if (x < 0 || x + gtk_widget_get_allocated_width(w) > gtk_widget_get_allocated_width(window)) {
+      g_print("cut: a menu %d wide in %d\n", gtk_widget_get_allocated_width(w), gtk_widget_get_allocated_width(window));
+      *(gboolean *) data = FALSE;
+    }
+  }
   if (GTK_IS_CONTAINER(w))
     gtk_container_forall(GTK_CONTAINER(w), look_cut, data);
 }

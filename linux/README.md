@@ -4,9 +4,10 @@
   right app for the desktop (the Plasma app on KDE).
 - `gahshomar`: the command line, the panel text for bars, the tray icon and the
   D-Bus service that the GNOME Shell extension and the Plasma applet read.
-- `panels/`: the Xfce panel plugin, in C with GTK 3. Its month popup is one widget, made
-  to be shared with other GTK 3 panels; everything in it comes from the D-Bus service.
+- `panels/`: the Xfce and MATE panel applets, in C with GTK 3. They share the date and the
+  month popup; everything in it comes from the D-Bus service.
 - `cinnamon/`: the Cinnamon panel applet, from the same service.
+- `walker/`: search results for the Walker launcher, from `gahshomar search`.
 - `gnome-shell/`: the GNOME top-bar extension. It works on its own (date, month,
   occasions); with the app installed it also shows your events.
 
@@ -36,6 +37,21 @@ and a date in either calendar (`1405/9/30`, `2026-12-21`), shown in the other on
 opens the app on its day. The package installs it; turn it on or off in GNOME's Settings, Search
 (from Flathub it starts off, as every Flatpak's search does).
 
+## The Walker launcher (Omarchy 3 and others)
+
+Walker finds the same as GNOME's search. The package installs the menu for Elephant, Walker's data
+provider (its `elephant-menus` part is needed); by hand, copy `walker/gahshomar.lua` to
+`~/.config/elephant/menus/`. Then add it to what Walker searches, in `~/.config/walker/config.toml`:
+
+```toml
+[providers]
+default = ["desktopapplications", "menus:gahshomar", "websearch"]
+```
+
+and restart both (on Omarchy 3: `omarchy-restart-walker`). Without that line, Gahshomar is in Walker's list
+of providers (`/` on Omarchy 3). In a terminal, `gahshomar search yalda` prints the same results.
+Omarchy 4 has its own launcher in place of Walker.
+
 ## Tray icon (KDE, Xfce, LXQt, Cinnamon, MATE, Budgie, Waybar, GNOME with AppIndicator)
 
 ```sh
@@ -47,7 +63,8 @@ what is coming up. To start it with the desktop, copy
 `gahshomar-tray.desktop` from the package into `~/.config/autostart/` (it starts
 by itself on Xfce, LXQt, Cinnamon, MATE and Budgie; KDE has the Gahshomar widget
 instead), or run
-`gahshomar tray &` from your session's startup file.
+`gahshomar tray &` from your session's startup file. While Gahshomar's own applet is on an Xfce,
+MATE or Cinnamon panel, the tray icon hides itself.
 
 ## Bars
 
@@ -77,12 +94,15 @@ package has it). A Flatpak cannot add panel plugins. Without the plugin, add a *
 Monitor* with the command `gahshomar panel --format genmon` and a period of 60 seconds:
 clicking it opens the app; the tooltip is the same as Waybar's.
 
+**MATE** (1.24 or newer, on X11): right-click the panel, *Add to Panel…*, and add *Gahshomar Persian
+Calendar*. It is the same date and month as on Xfce; *Preferences* in its menu opens the app's settings.
+It is built from `panels/` too, where MATE's panel library is installed.
+
 **Cinnamon** (6.0 or newer): right-click the panel, *Applets*, and add *Gahshomar Persian Calendar*.
 Its icon is today's Persian day, coloured like the panel's other icons; the tooltip has the date and
 clicking it opens the month with your events. *Settings* in its right-click menu opens the app's. The
 package installs it; by hand, copy `cinnamon/gahshomar@gahshomar.org` to
-`~/.local/share/cinnamon/applets/` (it needs the `gahshomar` command and its D-Bus service). While the
-applet is on a panel, the tray icon hides itself, as the two look the same.
+`~/.local/share/cinnamon/applets/` (it needs the `gahshomar` command and its D-Bus service).
 
 **Polybar**:
 
@@ -117,5 +137,5 @@ Styles: `--style date` (27 Azar 1405, the default), `weekday` (Friday 27 Azar 14
 
 ## Other commands
 
-`gahshomar` (today in both calendars), `gahshomar month`, `gahshomar upcoming`,
+`gahshomar` (today in both calendars), `gahshomar month`, `gahshomar upcoming`, `gahshomar search`,
 `gahshomar convert 1405-09-27`, `gahshomar export > events.ics`. See `gahshomar --help`.

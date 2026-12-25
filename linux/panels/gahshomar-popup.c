@@ -5,6 +5,8 @@
 #define BUS_NAME "org.gahshomar.Gahshomar.Service"
 #define OBJECT_PATH "/org/gahshomar/Gahshomar/Service"
 #define INTERFACE "org.gahshomar.Gahshomar.Service1"
+/* Owned while a panel shows the date: the tray icon steps aside (linux/cli/src/tray.rs). */
+#define APPLET_NAME "org.gahshomar.Gahshomar.Applet"
 #define COMING_DAYS 60
 #define COMING_SHOWN 3
 
@@ -39,6 +41,9 @@ struct _GahshomarPopup {
 
 G_DEFINE_TYPE(GahshomarPopup, gahshomar_popup, GTK_TYPE_BOX)
 
+/* A panel may hold more than one; they share the process and the name. */
+static guint applets, applet_name;
+
 enum { TODAY, DONE, N_SIGNALS };
 static guint popup_signals[N_SIGNALS];
 
@@ -48,7 +53,7 @@ static const char CSS[] =
   ".gahshomar-title { font-size: 1.25em; font-weight: bold; }"
   ".gahshomar-small { font-size: 0.9em; }"
   ".gahshomar-heading { font-weight: bold; }"
-  ".gahshomar-cell { padding: 6px 4px; }"
+  ".gahshomar-cell { padding: 6px 2px; }"
   ".gahshomar-day { padding: 0; min-width: 34px; min-height: 34px; }"
   ".gahshomar-day.gahshomar-other { opacity: 0.5; }"
   ".gahshomar-day.gahshomar-today, .gahshomar-cell.gahshomar-on {"
@@ -673,6 +678,8 @@ static void gahshomar_popup_init(GahshomarPopup *self) {
                                                      G_DBUS_SIGNAL_FLAGS_NONE, on_signal, self, NULL);
   self->watch = g_bus_watch_name_on_connection(self->bus, BUS_NAME, G_BUS_NAME_WATCHER_FLAGS_AUTO_START,
                                                name_appeared, name_vanished, self, NULL);
+  if (applets++ == 0)
+    applet_name = g_bus_own_name_on_connection(self->bus, APPLET_NAME, G_BUS_NAME_OWNER_FLAGS_NONE, NULL, NULL, NULL, NULL);
 }
 
 static void gahshomar_popup_dispose(GObject *object) {
@@ -683,6 +690,8 @@ static void gahshomar_popup_dispose(GObject *object) {
       g_cancellable_cancel(*calls[i]);
     g_clear_object(calls[i]);
   }
+  if (self->bus && --applets == 0)
+    g_bus_unown_name(applet_name);
   if (self->watch)
     g_bus_unwatch_name(self->watch);
   if (self->signals)

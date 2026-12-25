@@ -251,8 +251,8 @@ pub fn run() -> i32 {
     }
 }
 
-/// Owned on the session bus by a panel applet that shows the same day-number icon
-/// (linux/cinnamon): while it is there, the tray icon steps aside.
+/// Owned on the session bus while a panel holds Gahshomar's own applet (linux/cinnamon,
+/// linux/panels): the tray icon steps aside, so the panel has one of them.
 const APPLET_NAME: &str = "org.gahshomar.Gahshomar.Applet";
 
 /// Whether the panel applet is there, and then each time that changes.
@@ -400,9 +400,24 @@ pub fn calendar_icon(font: &FontVec, text: &str, size: u32) -> ksni::Icon {
 /// on its panel: the band and the page are filled, and the day number is cut out of the page.
 /// An SVG of 16 units, the size symbolic icons are drawn at.
 pub fn symbolic_icon(font: &FontVec, text: &str) -> String {
+    let page = "M3.5 1h9A2.5 2.5 0 0 1 15 3.5V4.5H1V3.5A2.5 2.5 0 0 1 3.5 1zM1 5.5H15V12.5A2.5 2.5 0 0 1 12.5 15h-9A2.5 2.5 0 0 1 1 12.5z";
+    let day = digits_path(font, text, 12.0, 8.0, (8.0, 10.4));
+    format!(
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><path fill="#2e3436" fill-rule="evenodd" d="{page}{day}"/></svg>"##
+    )
+}
+
+/// The page of [`calendar_icon`] as an SVG, for launchers that take an icon from a file.
+pub fn page_icon(font: &FontVec, text: &str) -> String {
+    let day = digits_path(font, text, 35.0, 22.0, (24.0, 30.0));
+    format!(
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><rect x="2.5" y="4" width="43" height="41.5" rx="8" fill="#fafafa"/><path fill="#5e5c64" d="M2.5 15V12a8 8 0 0 1 8-8h27a8 8 0 0 1 8 8v3z"/><rect x="2.5" y="4" width="43" height="41.5" rx="8" fill="none" stroke="#5e5c64" stroke-width="2"/><path fill="#241f31" d="{day}"/></svg>"##
+    )
+}
+
+/// `text` as an SVG path, `width` wide and `height` high at most, around `middle`.
+fn digits_path(font: &FontVec, text: &str, width: f32, height: f32, middle: (f32, f32)) -> String {
     use std::fmt::Write;
-    // Digits as wide as `width` and as high as `height` at most, in the middle of the page.
-    let (width, height, middle) = (12.0f32, 8.0f32, (8.0f32, 10.4f32));
     let glyphs: Vec<_> = text.chars().map(|c| font.glyph_id(c)).collect();
     let eight = font.outline(font.glyph_id('8')).map(|o| o.bounds);
     let (top, bottom) = eight.map_or((700.0, 0.0), |b| (b.max.y.max(b.min.y), b.max.y.min(b.min.y)));
@@ -410,7 +425,7 @@ pub fn symbolic_icon(font: &FontVec, text: &str) -> String {
     let scale = (height / (top - bottom)).min(width / advance);
     let mut pen = middle.0 - advance * scale / 2.0;
     let baseline = middle.1 + (top + bottom) * scale / 2.0;
-    let mut d = String::from("M3.5 1h9A2.5 2.5 0 0 1 15 3.5V4.5H1V3.5A2.5 2.5 0 0 1 3.5 1zM1 5.5H15V12.5A2.5 2.5 0 0 1 12.5 15h-9A2.5 2.5 0 0 1 1 12.5z");
+    let mut d = String::new();
     for g in glyphs {
         let at = |p: ab_glyph::Point| format!("{:.3} {:.3}", pen + p.x * scale, baseline - p.y * scale);
         let mut last = None;
@@ -428,9 +443,7 @@ pub fn symbolic_icon(font: &FontVec, text: &str) -> String {
         }
         pen += font.h_advance_unscaled(g) * scale;
     }
-    format!(
-        r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><path fill="#2e3436" fill-rule="evenodd" d="{d}"/></svg>"##
-    )
+    d
 }
 
 fn mix(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {

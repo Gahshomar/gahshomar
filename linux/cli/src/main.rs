@@ -12,6 +12,8 @@ mod service;
 #[cfg(target_os = "linux")]
 mod tray;
 mod visual;
+#[cfg(target_os = "linux")]
+mod walker;
 
 use std::io::IsTerminal;
 #[cfg(not(windows))]
@@ -146,6 +148,15 @@ enum Cmd {
         /// Open the settings
         #[arg(long)]
         settings: bool,
+    },
+    /// Find an event or occasion by name, or a date in the other calendar
+    #[cfg(target_os = "linux")]
+    Search {
+        /// yalda, 1405/9/30, 2026-12-21, today; nothing lists today and what is coming up
+        query: Vec<String>,
+        /// The results for the Walker launcher, as linux/walker/gahshomar.lua reads them
+        #[arg(long)]
+        walker: bool,
     },
     /// Run the local MCP server on standard input and output, for AI assistants on this computer
     Mcp {
@@ -304,6 +315,18 @@ fn run(cmd: Cmd, ctx: &Ctx, lang: Option<Lang>, book: &gahshomar_core::EventBook
                         i.title
                     );
                 }
+            }
+            0
+        }
+        #[cfg(target_os = "linux")]
+        Cmd::Search { query, walker } => {
+            let query = query.join(" ");
+            if walker {
+                println!("{}", walker::results(ctx, book, today, &query));
+                return 0;
+            }
+            for h in walker::hits(ctx, book, today, &query) {
+                println!("{}{}{}", h.title, gahshomar_linux::i18n::strings(ctx.lang).sep(), h.short);
             }
             0
         }

@@ -1,1 +1,2 @@
 option('xfce', type: 'feature', value: 'auto', description: 'Xfce panel plugin')
+option('mate', type: 'feature', value: 'auto', description: 'MATE panel applet')

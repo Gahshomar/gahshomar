@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One Linux desktop with Gahshomar on it, on a VNC screen for linux/try/server.py:
-#   linux/try/session.sh gnome|plasma|xfce|cinnamon|sway|i3 fa|en light|dark WIDTH HEIGHT
+#   linux/try/session.sh gnome|plasma|xfce|mate|cinnamon|sway|i3 fa|en light|dark WIDTH HEIGHT
 # Runs until killed, as a normal user, in the image of linux/tests/desktops/Dockerfile (target
 # "try"). Prints "ready" once the desktop is up. Nothing of Gahshomar is set beforehand: the
 # first opening is the real first start. Each desktop and language keeps its own home.
@@ -145,7 +145,16 @@ RC
     export XDG_CURRENT_DESKTOP=XFCE XDG_SESSION_DESKTOP=xfce
     xfwm4 --compositor=off & xfdesktop & xfce4-panel &
     sleep 3
-    gahshomar tray & ;;
+    gahshomar tray & ;; # steps aside for the plugin
+  mate)
+    only_apps caja mate
+    . "$FILMS/mate-config.inc"
+    export XDG_CURRENT_DESKTOP=MATE XDG_SESSION_DESKTOP=mate
+    /usr/libexec/mate-settings-daemon & marco --no-composite & caja -n --force-desktop &
+    sleep 1
+    mate-panel &
+    sleep 3
+    gahshomar tray & ;; # steps aside for the applet
   cinnamon)
     only_apps nemo
     . "$FILMS/cinnamon-config.inc"

@@ -1,5 +1,5 @@
-# The Linux desktops the films run on (linux/tests/desktops/*.sh): GNOME Shell, Xfce, Cinnamon,
-# Sway with Waybar, i3 with Polybar and i3blocks, on virtual screens.
+# The Linux desktops the films run on (linux/tests/desktops/*.sh): GNOME Shell, Xfce, MATE, Cinnamon,
+# Sway with Waybar and Walker, i3 with Polybar and i3blocks, on virtual screens.
 #   docker build -t gahshomar-desktops linux/tests/desktops
 # Target "try" adds Plasma, Gahshomar itself and a screen that opens in a browser, to use the
 # desktops by hand (linux/try). .devcontainer builds it from the repository's root:
@@ -11,16 +11,38 @@ RUN echo '%_install_langs all' > /etc/rpm/macros.image-language-conf \
       gnome-shell gjs dbus-daemon dbus-x11 glib2 gtk4 libadwaita adwaita-icon-theme adwaita-sans-fonts \
       xorg-x11-server-Xvfb xsetroot xdotool ImageMagick ffmpeg-free python3 python3-pillow \
       xfce4-panel xfwm4 xfdesktop xfce4-settings xfce4-genmon-plugin \
-      gcc meson json-glib-devel xfce4-panel-devel \
+      gcc meson json-glib-devel xfce4-panel-devel mate-panel-devel \
       cinnamon gcr3 \
+      mate-panel marco caja mate-settings-daemon mate-themes mate-icon-theme \
       sway waybar grim wf-recorder i3 i3blocks polybar \
       google-noto-sans-fonts google-noto-sans-mono-fonts vazirmatn-fonts \
       glibc-langpack-en glibc-langpack-fa \
  && dnf -q clean all
 
+# Walker with its data provider, and the look Omarchy 3 gives it.
+RUN dnf -y -q install gtk4-layer-shell poppler-glib librsvg2 && dnf -q clean all \
+ && mkdir -p /tmp/w /etc/xdg/elephant/providers /etc/xdg/walker/themes /usr/share/omarchy-walker && cd /tmp/w \
+ && W=https://github.com/abenz1267/walker/releases/download/v2.17.2 E=https://github.com/abenz1267/elephant/releases/download/v2.22.1 \
+ && curl -fsSLO $W/walker-v2.17.2-x86_64-unknown-linux-gnu.tar.gz && curl -fsSLO $E/elephant-linux-amd64.tar.gz \
+ && curl -fsSLO $E/menus-linux-amd64.tar.gz && curl -fsSLO $E/desktopapplications-linux-amd64.tar.gz \
+ && curl -fsSL -o src.tar.gz https://github.com/abenz1267/walker/archive/refs/tags/v2.17.2.tar.gz \
+ && printf '%s\n' \
+      '57e68d1f9f14782f1ae0f1c704509749a545a92531b8788b76b16bc29fcc5c19  walker-v2.17.2-x86_64-unknown-linux-gnu.tar.gz' \
+      '53098cd67fbd0eb256d02594b06ef6817031ed93e93911126bea9904b33ad775  elephant-linux-amd64.tar.gz' \
+      '1c0542ca22a3bf580f5d0e39d8b964622f58b45bb4aeb8b1feb9a319490f15a6  menus-linux-amd64.tar.gz' \
+      'a185897cae065c036a2b2a5beac08201e0a233ad51587b9a553428434225c75a  desktopapplications-linux-amd64.tar.gz' | sha256sum -c \
+ && for f in *.tar.gz; do tar xf $f; done \
+ && install -m755 walker /usr/bin/walker && install -m755 elephant-linux-amd64 /usr/bin/elephant \
+ && install -m755 menus-linux-amd64.so desktopapplications-linux-amd64.so /etc/xdg/elephant/providers/ \
+ && cp -r walker-2.17.2/resources/config.toml walker-2.17.2/resources/themes /etc/xdg/walker/ \
+ && O=https://raw.githubusercontent.com/basecamp/omarchy/8fcc9d6048af4cb0e3af8512c78049857a3b53dd && cd /usr/share/omarchy-walker \
+ && curl -fsSLO $O/config/walker/config.toml \
+ && curl -fsSLO $O/default/walker/themes/omarchy-default/style.css \
+ && curl -fsSLO $O/default/walker/themes/omarchy-default/layout.xml && rm -rf /tmp/w
+
 FROM fedora:latest AS build
 RUN dnf -y -q install cargo clang gcc-c++ lld gtk4-devel libadwaita-devel \
-      meson json-glib-devel xfce4-panel-devel \
+      meson json-glib-devel xfce4-panel-devel mate-panel-devel \
       qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtsvg-devel kf6-kirigami-devel \
  && dnf -q clean all
 COPY . /src
