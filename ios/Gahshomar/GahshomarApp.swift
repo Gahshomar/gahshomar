@@ -37,16 +37,15 @@ struct GahshomarApp: App {
         GahshomarShortcuts.tellNames()
     }
 
-    /// Navigation bars and alerts made from now on run in this language's direction. On their own they
-    /// follow the language the app was started in, not the one chosen since.
+    /// Navigation bars made from now on run in this language's direction. On their own they follow the
+    /// language the app was started in, not the one chosen since.
     static func turnBars(_ lang: AppLang) {
         let direction: UISemanticContentAttribute = lang.isRTL ? .forceRightToLeft : .forceLeftToRight
         UINavigationBar.appearance().semanticContentAttribute = direction
-        UIView.appearance(whenContainedInInstancesOf: [UIAlertController.self]).semanticContentAttribute = direction
     }
 
     /// The same for the direction that UIKit hands on to what is put over the app. An alert's text does
-    /// not follow it (see turnBars).
+    /// not follow it: it keeps its side until the app is opened anew.
     private static func turnScenes(_ lang: AppLang) {
         for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
             scene.traitOverrides.layoutDirection = lang.isRTL ? .rightToLeft : .leftToRight
@@ -62,7 +61,12 @@ struct GahshomarApp: App {
                 .environment(tour)
                 .inLanguage(model.prefs.lang)
                 .preferredColorScheme(appearance)
-                .onChange(of: model.prefs.lang, initial: true) { _, l in Self.turnScenes(l) }
+                .onChange(of: model.prefs.lang, initial: true) { _, l in
+                    Self.turnScenes(l)
+                    // Told at once: told only when the app was left, Control Center could still be in the
+                    // old language ten seconds later (iOS 26 and 27).
+                    MidnightRefresh.reload()
+                }
                 .modifier(TestWidth(width: width))
         }
         // iOS lists "Days Until Event" once for each event, by its name. Told at once, not when the app is
