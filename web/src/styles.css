@@ -49,8 +49,8 @@ body.tourArrows #arrows #todayBtn{opacity:.25}
 #calSeg button[aria-pressed=true]{background:var(--segOn);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.15),0 0 0 .5px rgba(0,0,0,.04)}
 .drop{position:relative;display:inline-flex}
 .dbtn{height:36px;padding-inline:12px 10px;border-radius:18px;background:var(--accs);color:var(--acc);display:inline-flex;align-items:center;gap:6px;font-size:16px;font-weight:600;white-space:nowrap}.dbtn:hover,.dbtn[aria-expanded=true]{background:var(--pinTint)}
-.dpop{position:absolute;top:calc(100% + 6px);inset-inline-start:-6px;z-index:15;width:300px;max-width:calc(100vw - 24px);background:var(--pop);color:var(--fg);border-radius:14px;box-shadow:0 0 0 .5px var(--sep),0 10px 30px rgba(0,0,0,.22);padding:10px}
-.g34{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}.g34 button{height:40px;border-radius:10px;font-weight:500;font-size:15px}.g34 button:hover{background:var(--fill)}.g34 button[aria-selected=true]{background:var(--acc);color:#fff;font-weight:600}
+.dpop{position:absolute;top:calc(100% + 6px);inset-inline-start:-6px;z-index:15;width:336px;max-width:calc(100vw - 24px);background:var(--pop);color:var(--fg);border-radius:14px;box-shadow:0 0 0 .5px var(--sep),0 10px 30px rgba(0,0,0,.22);padding:10px}
+.g34{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}.g34 button{height:40px;padding:0;border-radius:10px;font-weight:500;font-size:15px}.g34 button:hover{background:var(--fill)}.g34 button[aria-selected=true]{background:var(--acc);color:#fff;font-weight:600}
 .ypick{display:flex;align-items:center;gap:4px;margin-bottom:8px}.ypick .ib{color:var(--acc)}.ypick input[aria-invalid]{box-shadow:inset 0 0 0 2px var(--red)}.ypick input{flex:1;min-width:0;height:36px;border:0;border-radius:10px;background:var(--fill);text-align:center;font-size:16px;font-weight:600}
 
 /* The month. Wide: boxes with lines between them and the day's titles inside, a little smaller than the
@@ -202,7 +202,11 @@ ol.steps{margin:10px 0 0;padding-inline-start:20px;font-size:13px;color:var(--di
 /* On phones a picker opens across the full width under the controls, so it never runs off the screen. */
 main.narrow .ctrl .drop{position:static}main.narrow .ctrl .dpop{inset-inline:12px;width:auto;max-width:none;top:calc(100% - 2px)}
 /* In the event editor the months open across the date row, inside the dialog. */
-.drow{position:relative}.drow .drop{position:static}.drow .dpop{inset-inline:0;width:auto;max-width:none}
+.drow{position:relative}.drow .drop{position:static}.drow .dpop{inset-inline:-12px;width:auto;max-width:none}
+/* The longest month names, also in bold for the chosen one, on the narrowest phones. */
+/* The date row leaves the month's button room for them too. */
+@media(max-width:399px){.drow{grid-template-columns:62px minmax(0,1fr) 72px}}
+@media(max-width:359px){.g34 button{font-size:13px}.drow .dpop{padding:8px}.drow{grid-template-columns:62px minmax(0,1fr) 60px}.drow .f .dbtn{font-size:14px;padding:0 6px}}
 
 /* Narrow phones: the weekday and the other calendar's date get a line each, so neither date is ever cut. */
 @media(max-width:399px){.plist tbody tr{min-height:94px;grid-template-columns:44px auto minmax(0,1fr) auto 36px;grid-template-rows:auto auto auto auto}.plist thead tr{grid-template-columns:44px minmax(0,1fr) auto 36px}

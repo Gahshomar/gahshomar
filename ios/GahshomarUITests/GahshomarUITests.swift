@@ -67,6 +67,37 @@ final class GahshomarUITests: XCTestCase {
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
+    /// The twelve buttons of the month grid are equal (Amir, 2026-12-25: "Ordibehesht" was smaller).
+    func checkMonthButtons() {
+        let first = el("month-1").frame.size
+        for n in 2...12 {
+            let size = el("month-\(n)").frame.size
+            XCTAssertEqual(size.width, first.width, accuracy: 0.5, "month \(n)")
+            XCTAssertEqual(size.height, first.height, accuracy: 0.5, "month \(n)")
+        }
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(el("month-3").frame), "the grid reaches past the screen")
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(el("month-1").frame), "the grid reaches past the screen")
+    }
+
+    /// The month grid with the other calendar's names, "Ordibehesht" the longest of them, also filled as the
+    /// month shown.
+    func testMonthNames() {
+        for lang in [AppLang.fa, .en] {
+            let t = launch(lang)
+            app.segmentedControls.buttons[lang == .fa ? t.gregorian : t.persian].firstMatch.tap()
+            settle()
+            for picture in ["month-names", "month-names-second"] {
+                tap("monthButton")
+                XCTAssertTrue(el("month-12").waitForExistence(timeout: 3))
+                settle()
+                snap("\(picture)-\(lang.rawValue)")
+                checkMonthButtons()
+                tap("month-2")
+                settle()
+            }
+        }
+    }
+
     /// The iPhone's tabs; a wide iPad has none.
     var pinnedTab: XCUIElement { app.tabBars.buttons[lang.strings.pinned].firstMatch }
     var calendarTab: XCUIElement { app.tabBars.buttons[lang.strings.calendarTab].firstMatch }
@@ -224,6 +255,7 @@ final class GahshomarUITests: XCTestCase {
             XCTAssertTrue(el("month-12").waitForExistence(timeout: 3))
             settle()
             snap("month-picker-\(tag)")
+            checkMonthButtons()
             tap("month-1")
             settle()
 
@@ -626,6 +658,25 @@ final class GahshomarUITests: XCTestCase {
     func testSearch() {
         let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let spotlight = XCUIApplication(bundleIdentifier: "com.apple.Spotlight")
+        func spotlightField() -> XCUIElement {
+            spotlight.textFields.firstMatch.exists ? spotlight.textFields.firstMatch : spotlight.searchFields.firstMatch
+        }
+        /// These words, once: with "Violin examViolin exam", from two searches, nothing is found and the
+        /// check of the deleted event proves nothing (iOS 26, 2026-12-25).
+        func holds(_ words: String) -> Bool {
+            let value = (spotlightField().value as? String ?? "").lowercased()
+            return value.components(separatedBy: words.lowercased()).count == 2
+        }
+        /// Empties the field, which can still have the last words, and types these.
+        func enter(_ words: String) {
+            let field = spotlightField()
+            if !spotlight.keyboards.firstMatch.exists { field.tap() }
+            let clear = spotlight.buttons["Clear text"].firstMatch
+            if clear.exists { clear.tap() }
+            field.typeText(words)
+            sleep(3)
+            if !holds(words) { print("Search: the field has \(field.value ?? "nothing") after typing \(words)") }
+        }
         func search(_ words: String) -> XCUIElement {
             XCUIDevice.shared.press(.home) // leaving the app writes the index
             sleep(4)
@@ -653,14 +704,9 @@ final class GahshomarUITests: XCTestCase {
                 sleep(2)
             }
             XCTAssertTrue(field.waitForExistence(timeout: 5), spotlight.debugDescription)
-            field.typeText(words)
-            sleep(3)
-            if (field.value as? String)?.localizedCaseInsensitiveContains(words) != true {
-                print("Search: the field has \(field.value ?? "nothing"), typing again")
-                field.tap()
-                field.typeText(words)
-                sleep(3)
-            }
+            enter(words)
+            if !holds(words) { enter(words) } // what was typed can get lost
+            XCTAssertTrue(holds(words), "the search field has \(spotlightField().value ?? "nothing")")
             return spotlight.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '30 Azar 1405'")).firstMatch
         }
         /// The app's results can be below those of the web, and are not there for the test until then.
@@ -672,18 +718,11 @@ final class GahshomarUITests: XCTestCase {
         }
         /// Asks for the results anew.
         func typeAgain(_ words: String) {
-            let field = spotlight.textFields.firstMatch.exists ? spotlight.textFields.firstMatch : spotlight.searchFields.firstMatch
-            if !spotlight.keyboards.firstMatch.exists { field.tap() }
             // What was typed can get lost (iOS 26, 2026-12-25): then all of it again, not only the last letter.
-            let typed = (field.value as? String) ?? ""
-            if typed.localizedCaseInsensitiveContains(words) {
-                field.typeText(XCUIKeyboardKey.delete.rawValue + String(words.suffix(1)))
-            } else {
-                print("Search: the field has \(typed), typing again")
-                let clear = spotlight.buttons["Clear text"].firstMatch
-                if clear.exists { clear.tap() }
-                field.typeText(words)
-            }
+            guard holds(words) else { return enter(words) }
+            let field = spotlightField()
+            if !spotlight.keyboards.firstMatch.exists { field.tap() }
+            field.typeText(XCUIKeyboardKey.delete.rawValue + String(words.suffix(1)))
         }
         /// Whether it is among the results. What was just put into the index can come late (on iOS 27 after
         /// half a minute), and results on screen are not renewed: the last letter is typed again.
@@ -746,8 +785,7 @@ final class GahshomarUITests: XCTestCase {
         scroll(to: gone)
         snap("search-deleted-further-down")
         XCTAssertFalse(gone.exists, "a deleted event is still found")
-        let asked = spotlight.textFields.firstMatch.exists ? spotlight.textFields.firstMatch : spotlight.searchFields.firstMatch
-        XCTAssertTrue((asked.value as? String ?? "").localizedCaseInsensitiveContains("Violin exam"), "nothing was searched for")
+        XCTAssertTrue(holds("Violin exam"), "the search was for \(spotlightField().value ?? "nothing")")
 
         app.activate()
         let yalda = search("Yalda night")
