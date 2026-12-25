@@ -169,7 +169,7 @@ public class FlowTests
     static Gahshomar.Kit.Strings T(string lang) => lang == "fa" ? Gahshomar.Kit.Strings.Fa : Gahshomar.Kit.Strings.En;
 
     /// <summary>The system's Save As dialog: a top-level window with the file name box (1001).</summary>
-    static AutomationElement? SaveAsDialog(App app)
+    internal static AutomationElement? SaveAsDialog(App app)
     {
         for (var i = 0; i < 60; i++)
         {
