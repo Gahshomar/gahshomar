@@ -619,8 +619,9 @@ final class GahshomarUITests: XCTestCase {
             sleep(4)
             step("Search the iPhone: \(words)", "جستجو در آیفون: \(words)")
             var field = spotlight.textFields.firstMatch
-            // The simulator's search can open without its field (iPhone SE, 2026-12-25): close it, open it again.
-            for i in 1...3 {
+            // The simulator's search can open without its field (iPhone SE, 2026-12-25), three times in a row
+            // too: close it, open the app in between, and open it again.
+            for i in 1...6 {
                 XCUIDevice.shared.press(.home)
                 sleep(1)
                 system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
@@ -628,6 +629,9 @@ final class GahshomarUITests: XCTestCase {
                 field = spotlight.textFields.firstMatch.waitForExistence(timeout: 5) ? spotlight.textFields.firstMatch : spotlight.searchFields.firstMatch
                 if field.exists { break }
                 print("Search: opened without a field, try \(i)")
+                XCUIDevice.shared.press(.home)
+                app.activate()
+                sleep(2)
             }
             XCTAssertTrue(field.waitForExistence(timeout: 5), spotlight.debugDescription)
             field.typeText(words)
@@ -736,8 +740,10 @@ final class GahshomarUITests: XCTestCase {
         if next.waitForExistence(timeout: 5) { next.tap() }
         sleep(2)
         snap("shortcuts-1")
-        try find("Gahshomar", shortcuts.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS 'Gahshomar'")).firstMatch).tap()
+        // Under the shortcuts of Apple's own apps, on a small screen further down.
+        let ours = shortcuts.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Gahshomar'")).firstMatch
+        for _ in 1...4 where !ours.waitForExistence(timeout: 3) { shortcuts.swipeUp() }
+        try find("Gahshomar", ours).tap()
         sleep(2)
         snap("shortcuts-2-actions")
         // "Days Until Event" is there once for each event, under the event's name.
@@ -932,7 +938,7 @@ final class GahshomarUITests: XCTestCase {
         /// Adds all events to Gahshomar's own calendar, which then has their 60 dates.
         func addAll(_ t: Strings, _ tag: String, new: Bool = false) {
             tap("export")
-            checkStart(t.events, rightToLeft: t.app == AppLang.fa.strings.app)
+            checkSide(app.switches[t.includeReminders].firstMatch, rightToLeft: t.app == AppLang.fa.strings.app)
             openCalendars()
             // The first in the list. A simulator used before has it already the first time.
             let own = app.buttons.matching(NSPredicate(format: "identifier == 'calendar-new' OR identifier == %@ OR identifier == %@",
@@ -984,13 +990,16 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertFalse(english.firstMatch.exists, "the birthday is there twice, once from each language")
     }
 
-    /// A sheet's heading is at the side where the app's language begins, also after the language was
-    /// changed in the running app (2026-12-25: English was laid out from right to left).
-    func checkStart(_ heading: String, rightToLeft: Bool) {
-        let text = app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", heading)).firstMatch
-        XCTAssertTrue(text.waitForExistence(timeout: 5), "no heading \(heading)")
-        let screen = app.windows.firstMatch.frame
-        XCTAssertEqual(text.frame.midX > screen.midX, rightToLeft, "\(heading) is at \(text.frame) of \(screen)")
+    /// In a sheet the switch is at the end of its row: on the left in Persian, on the right in English,
+    /// also after the language was changed in the running app (2026-12-25: English was laid out from right
+    /// to left). A heading's frame is as wide as its section and would tell nothing.
+    func checkSide(_ row: XCUIElement, rightToLeft: Bool) {
+        for _ in 1...3 where !row.exists { app.swipeUp() }
+        XCTAssertTrue(row.waitForExistence(timeout: 3), app.debugDescription)
+        let knob = row.switches.firstMatch
+        XCTAssertTrue(knob.exists, app.debugDescription)
+        XCTAssertLessThan(knob.frame.width, row.frame.width / 2)
+        XCTAssertEqual(knob.frame.midX < row.frame.midX, rightToLeft, "the switch is at \(knob.frame) of \(row.frame)")
     }
 
     /// Picks an option in Settings and closes Settings again.
@@ -1055,7 +1064,7 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertTrue(el("done").waitForExistence(timeout: 3))
         settle()
         snap("settings-turned-persian")
-        checkStart(AppLang.fa.strings.show, rightToLeft: true)
+        checkSide(app.switches["occasions"].firstMatch, rightToLeft: true)
         tap("done")
         sleep(1)
         // So has the grid of months: the first one is on the right.
