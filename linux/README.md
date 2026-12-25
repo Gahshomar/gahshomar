@@ -6,6 +6,7 @@
   D-Bus service that the GNOME Shell extension and the Plasma applet read.
 - `panels/`: the Xfce panel plugin, in C with GTK 3. Its month popup is one widget, made
   to be shared with other GTK 3 panels; everything in it comes from the D-Bus service.
+- `cinnamon/`: the Cinnamon panel applet, from the same service.
 - `gnome-shell/`: the GNOME top-bar extension. It works on its own (date, month,
   occasions); with the app installed it also shows your events.
 
@@ -75,6 +76,13 @@ with your events, and *Properties* in its menu opens the app's settings. It is b
 package has it). A Flatpak cannot add panel plugins. Without the plugin, add a *Generic
 Monitor* with the command `gahshomar panel --format genmon` and a period of 60 seconds:
 clicking it opens the app; the tooltip is the same as Waybar's.
+
+**Cinnamon** (6.0 or newer): right-click the panel, *Applets*, and add *Gahshomar Persian Calendar*.
+Its icon is today's Persian day, coloured like the panel's other icons; the tooltip has the date and
+clicking it opens the month with your events. *Settings* in its right-click menu opens the app's. The
+package installs it; by hand, copy `cinnamon/gahshomar@gahshomar.org` to
+`~/.local/share/cinnamon/applets/` (it needs the `gahshomar` command and its D-Bus service). While the
+applet is on a panel, the tray icon hides itself, as the two look the same.
 
 **Polybar**:
 

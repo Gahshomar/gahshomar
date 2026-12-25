@@ -1,0 +1,17 @@
+/* Sizes and spacing only: the colours come from the Cinnamon theme (its own calendar,
+ * buttons and menus), but for the two dots, the marks of events and occasions everywhere. */
+.gahshomar-box { width: 21em; padding: 8px 16px 4px 16px; spacing: 8px; }
+.gahshomar-caption { font-size: 0.9em; }
+.gahshomar-title { font-size: 1.25em; font-weight: bold; }
+.gahshomar-row { spacing: 6px; }
+.gahshomar-button { min-width: 0; min-height: 0; padding: 6px 8px; margin: 0; }
+.gahshomar-grid { spacing-rows: 1px; spacing-columns: 1px; }
+.gahshomar-dots { spacing: 2px; padding-bottom: 2px; }
+.gahshomar-dot { width: 5px; height: 5px; border-radius: 3px; }
+.gahshomar-large { width: 7px; height: 7px; border-radius: 4px; }
+.gahshomar-event { background-color: #e66100; }
+.gahshomar-occasion { background-color: #9141ac; }
+.gahshomar-heading { font-weight: bold; }
+.gahshomar-coming { spacing: 8px; }
+.gahshomar-coming-row { spacing: 8px; }
+.gahshomar-small { font-size: 0.9em; }

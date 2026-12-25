@@ -58,6 +58,6 @@ step "It opens on today, with the user's own event and the cultural occasions" "
 sleep 4
 key ctrl+q
 sleep 1
-step "Xfce: date in the panel, tray icon, and the app a click away" "Xfce: تاریخ در پنل، نماد سینی سیستم، و برنامه با یک کلیک"
+step "Xfce: the date in the panel, the month a click away, the tray icon and the app" "Xfce: تاریخ در پنل، ماه با یک کلیک، نماد سینی سیستم و برنامه"
 sleep 2.5
 stop_film

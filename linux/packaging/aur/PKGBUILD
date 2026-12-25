@@ -3,7 +3,7 @@
 pkgname=gahshomar
 pkgver=6.0.0
 pkgrel=1
-pkgdesc="Gahshomar Persian Calendar: Persian and Gregorian dates, with your yearly events; app, top-bar extension, tray, panel text, Xfce and Plasma panel applets"
+pkgdesc="Gahshomar Persian Calendar: Persian and Gregorian dates, with your yearly events; app, top-bar extension, tray, panel text, Xfce, Cinnamon and Plasma panel applets"
 arch=('x86_64' 'aarch64')
 url="https://gahshomar.org"
 license=('MIT' 'LicenseRef-Gahshomar-icon') # the icon: data/icons/LICENSE, installed as LICENSE.icon
@@ -13,7 +13,8 @@ makedepends=('cargo' 'clang' 'git' 'meson' 'json-glib' 'xfce4-panel')
 optdepends=('gnome-shell: the top-bar extension and the Activities search'
             'plasma-workspace: the Plasma widget and KRunner search'
             'xfce4-panel: the Xfce panel plugin (with json-glib)'
-            'json-glib: the Xfce panel plugin')
+            'json-glib: the Xfce panel plugin'
+            'cinnamon: the Cinnamon panel applet')
 source=("$pkgname-$pkgver.tar.gz::https://github.com/Gahshomar/gahshomar/archive/refs/tags/linux-v$pkgver.tar.gz")
 sha256sums=('SKIP')
 options=('!lto')

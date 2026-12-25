@@ -104,6 +104,18 @@ impl Service {
         json(&coming_up(&s.ctx(lang), &s.book, s.today, days.min(366), CalendarKind::Persian, s.today))
     }
 
+    /// An icon with today's Persian day number, for a panel applet: a symbolic SVG.
+    async fn day_icon(&self, lang: &str) -> fdo::Result<String> {
+        let (day, lang) = {
+            let s = self.state.lock().unwrap();
+            let ctx = s.ctx(lang);
+            (ctx.num(s.today.persian().day as i64), ctx.lang)
+        };
+        let font =
+            crate::tray::system_font(lang).ok_or_else(|| fdo::Error::Failed("no font for the day number".into()))?;
+        Ok(crate::tray::symbolic_icon(&font, &day))
+    }
+
     /// Opens the app, on a day when `iso` is a date.
     async fn open_app(&self, iso: &str) -> fdo::Result<()> {
         crate::tray::open(Day::parse_iso(iso).is_ok().then_some(iso)).map_err(|e| fdo::Error::Failed(e.to_string()))
