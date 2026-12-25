@@ -1,0 +1,20 @@
+# Temporary, only on this branch: makes a locked 20-minute App Store Connect token (asc-pass.py).
+name: App Store Connect pass
+on:
+  push:
+    branches: [claude/project-thread-69x72w]
+    paths: ['ios/scripts/asc-pass.txt']
+permissions:
+  contents: read
+jobs:
+  pass:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          P8: ${{ secrets.ASC_KEY_P8 }}
+        run: python3 ios/scripts/asc-pass.py
