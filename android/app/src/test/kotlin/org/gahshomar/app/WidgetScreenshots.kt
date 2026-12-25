@@ -149,7 +149,7 @@ class WidgetLongNames {
         best * minOf(v.width / b.width.toFloat(), v.height / b.height.toFloat()) / v.resources.displayMetrics.density
     }
 
-    /** The Today widget's date is as large as the widget lets it be, a one-digit day too (Amir, 2026-12-25: "it's too small"). */
+    /** The Today widget's date is as large as the widget lets it be, a one-digit day too (rule android-today-widget-fills). */
     private fun fills(lang: Lang, folder: String = "fill") {
         val bad = mutableListOf<String>()
         for (day in listOf("2026-12-25", TODAY, LONG_DATE)) for ((w, h) in listOf(48 to 48, 64 to 64, 80 to 80, 110 to 110, 142 to 157, 170 to 170, 184 to 200, 250 to 110, 300 to 180, 360 to 380, 57 to 102, 110 to 170)) {
@@ -184,7 +184,7 @@ class WidgetLongNames {
 
     @Test fun fillsEn() = fills(Lang.EN)
     @Test @Config(qualifiers = "+fa-rIR-ldrtl-night") fun fillsFa() = fills(Lang.FA)
-    /** The app in Persian on a phone in English, as on Amir's. */
+    /** The app in Persian on a phone in English. */
     @Test @Config(qualifiers = "+night") fun fillsFaOnAnEnglishPhone() = fills(Lang.FA, "fill-english-phone")
 
     /** Persian numbers in the Month widget look about as large as Latin ones, at every text size, unless they already take the whole row. */

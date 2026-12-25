@@ -471,7 +471,7 @@ rules:
     rule: >-
       The date in the Android Today widget grows with the widget, in Persian as in English, so that
       it fills the room at every size the launcher gives. Persian numbers in the widgets look
-      about as large as Latin ones, unless their line (about twice as high as the digits) already takes
+      about as large as Latin ones, unless their line (two to three times as high as the digits) already takes
       the whole row.
     applies: [android]
     review: In the pictures of the Today widget from 1 x 1 to 4 x 4, is the date large in the widget, with a one-digit day too, or is a part of the widget left empty?

@@ -547,7 +547,7 @@ private fun MonthContent(context: Context, saved: Preferences) {
         } else {
             val cellH = ((gridH - z.weekday) / weeks.size).coerceIn(12f, 60f)
             // The number and its event dot fit the cell. The round mark is behind them, and only as large as the
-            // number looks: a Persian line is about twice as high as its digits.
+            // number looks: a Persian line is two to three times as high as its digits.
             val cell = minOf(cellH, width / 7 - 1)
             // Persian digits are drawn smaller than Latin ones at the same text size.
             val daySp = letterSizes(context, (if (f.rtl) 18f else 14f) * (cell / 44).coerceAtLeast(1f)).let { l -> l.firstOrNull { sp -> measure(context, f.num(30), sp, bold = true).let { it.height + 3 <= cellH && it.width <= width / 7 - 5 } } ?: l.last() }
