@@ -101,7 +101,8 @@ extension GahshomarUITests {
 
         walk.tap("day", el("day-2026-12-24"))
         walk.tap("new", el("newEvent"), wait: 2)
-        for (i, part) in (fa ? ["تول", "د آ", "رش"] : ["Ara", "sh’s birt", "hday"]).enumerated() {
+        let parts: [String] = fa ? ["تول", "د آ", "رش"] : ["Ara", "sh’s birt", "hday"]
+        for (i, part) in parts.enumerated() {
             app.typeText(part)
             usleep(700_000)
             walk.take("type\(i + 1)")
