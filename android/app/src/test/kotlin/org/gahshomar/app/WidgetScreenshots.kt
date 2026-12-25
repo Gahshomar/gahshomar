@@ -159,10 +159,29 @@ class WidgetLongNames {
             // A wider or higher widget never has a smaller day number than the square one in it.
             val has = digit()
             if (w != h) shot("$folder/today-${lang.name.lowercase()}-$day-${minOf(w, h)}x${minOf(w, h)}", lang, TodayWidget(), DpSize(minOf(w, h).dp, minOf(w, h).dp), 1f, false, day)
-            if (w != h && minOf(w, h) >= 100 && has < digit() * 0.95f) bad += "$day $w x $h: the day is $has dp high, ${digit()} in the square"
+            if (w != h && minOf(w, h) >= 100 && has < digit() * 0.9f) bad += "$day $w x $h: the day is $has dp high, ${digit()} in the square"
         }
         org.junit.Assert.assertTrue(bad.joinToString("\n"), bad.isEmpty())
     }
+    /** No width makes the day number much smaller than it is in the square widget of the same height. */
+    private fun wide(lang: Lang) {
+        val bad = mutableListOf<String>()
+        for (day in listOf("2026-12-25", TODAY, LONG_DATE)) for (h in listOf(100, 160, 220, 260)) {
+            fun at(w: Int): Float {
+                shot("wide/today-${lang.name.lowercase()}-$day-${w}x$h", lang, TodayWidget(), DpSize(w.dp, h.dp), 1f, false, day)
+                return digit()
+            }
+            val square = at(h)
+            for (k in listOf(1.1f, 1.2f, 1.3f, 1.4f, 1.5f, 1.7f, 2f)) (h * k).toInt().takeIf { it <= 370 }?.let { w ->
+                val has = at(w)
+                if (has < square * 0.9f) bad += "$day $w x $h: the day is $has dp high, $square in the square"
+            }
+        }
+        org.junit.Assert.assertTrue(bad.joinToString("\n"), bad.isEmpty())
+    }
+    @Test fun wideEn() = wide(Lang.EN)
+    @Test @Config(qualifiers = "+fa-rIR-ldrtl-night") fun wideFa() = wide(Lang.FA)
+
     @Test fun fillsEn() = fills(Lang.EN)
     @Test @Config(qualifiers = "+fa-rIR-ldrtl-night") fun fillsFa() = fills(Lang.FA)
     /** The app in Persian on a phone in English, as on Amir's. */

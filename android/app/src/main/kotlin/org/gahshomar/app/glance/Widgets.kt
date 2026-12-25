@@ -133,13 +133,16 @@ private const val ICON_SIZE = 100
 /** What the date is made of: the day number with the weekday over it and the month (and year) under it. */
 private class DateWords(val day: String, val above: String?, val below: List<String>)
 
+/** The names of the days of the week, longest first. */
+private fun weekdays(f: Fmt) = (18..24).map { f.wday("2026-12-$it") }.sortedByDescending { it.length }
+
 /** The date as large as [width] by [height] dp allow, drawn: a font's own line height would leave much of the room empty. */
 @Composable
 private fun DatePicture(context: Context, d: Data, words: DateWords, width: Float, height: Float, modifier: GlanceModifier) {
     val screen = context.resources.displayMetrics
     // Sharp up to half the screen's width, larger ones are scaled: pictures of a widget may not take more memory than the launcher allows.
     val scale = minOf(screen.density, minOf(screen.widthPixels, screen.heightPixels) / 2f / maxOf(width, height))
-    val (day, rest) = datePictures(words, d.f.rtl, width * scale, height * scale, monthInAccent = words.above == null)
+    val (day, rest) = datePictures(words, weekdays(d.f).first(), d.f.rtl, width * scale, height * scale, monthInAccent = words.above == null)
     // Two pictures, one on the other: each in its colour, and both scale alike when the launcher gives less.
     Box(modifier, contentAlignment = Alignment.Center) {
         Image(ImageProvider(day), null, GlanceModifier.fillMaxSize(), ContentScale.Fit, ColorFilter.tint(GlanceTheme.colors.onSurface))
@@ -176,8 +179,12 @@ private fun dateLayout(words: DateWords, rtl: Boolean, width: Float, height: Flo
  * The date's words in the text colour and those in the accent colour (the weekday, or at icon size
  * the month), each in a clear picture of the same size.
  */
-private fun datePictures(words: DateWords, rtl: Boolean, width: Float, height: Float, monthInAccent: Boolean): Pair<Bitmap, Bitmap> {
-    val l = dateLayout(words, rtl, width, height, beside = width > height * 1.4f)
+private fun datePictures(words: DateWords, longWeekday: String, rtl: Boolean, width: Float, height: Float, monthInAccent: Boolean): Pair<Bitmap, Bitmap> {
+    // A wide widget has the words beside the day when that makes the day larger. Judged by a two-digit
+    // day and the longest weekday, so that it does not change from day to day.
+    val usual = DateWords(if (rtl) "۲۸" else "28", words.above?.let { longWeekday }, words.below)
+    val beside = width > height * 1.25f && dateLayout(usual, rtl, width, height, true).day.height > dateLayout(usual, rtl, width, height, false).day.height
+    val l = dateLayout(words, rtl, width, height, beside)
     fun page() = Bitmap.createBitmap(width.toInt(), height.toInt(), Bitmap.Config.ARGB_8888)
     val main = page()
     val accent = page()
