@@ -91,6 +91,18 @@ inner() { # LANG THEME, on a session bus and screen of its own
   sleep 0.5
   click $((W / 2)) $((H - 100))
   check "a click elsewhere closes it" shut
+  # Pointing at the date shows a tooltip: a small window of the panel's own.
+  tooltip() {
+    local X Y WIDTH HEIGHT WINDOW SCREEN w
+    for w in $(xdotool search --onlyvisible --class mate-panel); do
+      eval "$(xdotool getwindowgeometry --shell "$w")"
+      [ "$HEIGHT" -lt 60 ] && [ "$WIDTH" -lt 400 ] && [ "$Y" -ge 20 ] && [ "$Y" -lt 100 ] && return 0
+    done
+    return 1
+  }
+  xdotool mousemove $x 14 sleep 0.2 mousemove_relative 0 2
+  check "a tooltip" tooltip
+  shot tooltip
   click $x 14 3
   shot menu
   xdotool key Down Return

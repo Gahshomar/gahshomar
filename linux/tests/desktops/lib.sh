@@ -111,7 +111,7 @@ start_sway() {
     echo "no window $1" >&2; return 1
   }
   film_x() {
-    wf-recorder -y -r 15 -c ffv1 -m matroska -f "$OUT/$NAME.raw.mkv" >>"$OUT/$NAME.log" 2>&1 & FILM=$!
+    wf-recorder -y -D -r 15 -c ffv1 -m matroska -f "$OUT/$NAME.raw.mkv" >>"$OUT/$NAME.log" 2>&1 & FILM=$!
     T0=$(date +%s.%N)
   }
 }

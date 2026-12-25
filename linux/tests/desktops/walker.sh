@@ -42,7 +42,7 @@ sleep 3
 which_ui
 still app
 sleep 2.5
-key ctrl+q
+swaymsg -q kill # on a Persian keyboard, Ctrl+Q is another letter
 sleep 1
 step "Walker: events, occasions and dates as you type" "Walker: رویدادها، مناسبت‌ها و تاریخ‌ها هنگام نوشتن"
 sleep 2.5

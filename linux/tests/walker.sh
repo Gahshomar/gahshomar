@@ -32,7 +32,14 @@ check() { # NAME QUERY EXPECTED: the results' texts, joined with |, their lines 
   got=$(answers "$2" | python3 -c 'import json,sys; print("|".join(json.loads(l)["item"]["text"].replace("\n", "/") for l in sys.stdin))')
   if [ "$got" = "$3" ]; then echo "ok: $1"; else echo "FAIL $1: got [$got], want [$3]"; FAILS=$((FAILS + 1)); fi
 }
+# The same results in a terminal: a line each.
+terminal() { # NAME QUERY EXPECTED
+  local got; got=$(gahshomar search $2)
+  if [ "$got" = "$3" ]; then echo "ok: gahshomar search $2: $got"; else echo "FAIL $1: got [$got], want [$3]"; FAILS=$((FAILS + 1)); fi
+}
 echo '{"lang":"en"}' > "$GAHSHOMAR_HOME/prefs.json"
+terminal "an occasion in a terminal" yalda "Yalda night · 30 Azar · in 3 days"
+terminal "an event in a terminal" sara "Sara's birthday · 28 Azar · Tomorrow"
 check "an occasion" yalda "Yalda night · 30 Azar · in 3 days"
 check "in the other language" یلدا "Yalda night · 30 Azar · in 3 days"
 check "an event, whatever the case" "SARA's" "Sara's birthday · 28 Azar · Tomorrow"
@@ -52,6 +59,7 @@ elephant activate "menus:gahshomar;$id;menus:default;yalda;" >/dev/null 2>&1 || 
 for _ in $(seq 30); do [ -s "$T/opened" ] && break; sleep 0.1; done
 if [ "$(cat "$T/opened" 2>&1)" = "open 2026-12-21" ]; then echo "ok: it opens the app on the day"; else echo "FAIL: opened $(cat "$T/opened" 2>&1)"; FAILS=$((FAILS + 1)); fi
 echo '{"lang":"fa"}' > "$GAHSHOMAR_HOME/prefs.json"
+terminal "a date in a terminal, in Persian" 1405/9/30 "دوشنبه ۲۱ دسامبر ۲۰۲۶، ۳۰ آذر ۱۴۰۵، ۳ روز دیگر"
 check "in Persian" یلدا "شب یلدا، ۳۰ آذر، ۳ روز دیگر"
 check "a date in Persian digits" ۱۴۰۵/۹/۳۰ "دوشنبه ۲۱ دسامبر ۲۰۲۶/۳۰ آذر ۱۴۰۵، ۳ روز دیگر"
 if grep -E "ERROR.*gahshomar" "$T/elephant.log"; then echo "FAIL: errors in Elephant's log"; FAILS=$((FAILS + 1)); fi
