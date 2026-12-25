@@ -551,8 +551,7 @@ final class GahshomarUITests: XCTestCase {
         tap("nextMonth")
         shows("Dey")
         tap("previousMonth")
-        shows("Azar")
-        tap("previousMonth")
+        tap("previousMonth") // at once: neither tap may be lost
         shows("Aban")
         // The month control opens all twelve months as a grid.
         tap("monthButton")
@@ -732,6 +731,8 @@ final class GahshomarUITests: XCTestCase {
         scroll(to: gone)
         snap("search-deleted-further-down")
         XCTAssertFalse(gone.exists, "a deleted event is still found")
+        let asked = spotlight.textFields.firstMatch.exists ? spotlight.textFields.firstMatch : spotlight.searchFields.firstMatch
+        XCTAssertTrue((asked.value as? String ?? "").localizedCaseInsensitiveContains("Violin exam"), "nothing was searched for")
 
         app.activate()
         let yalda = search("Yalda night")
