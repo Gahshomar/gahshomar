@@ -95,6 +95,7 @@ static void set_name(GtkWidget *w, const char *name) {
 
 static void clear(GtkWidget *container) {
   gtk_container_foreach(GTK_CONTAINER(container), (GtkCallback) gtk_widget_destroy, NULL);
+  g_object_set_data(G_OBJECT(container), "on", NULL);
 }
 
 /* A number in the language's digits. */
@@ -212,10 +213,17 @@ static void fill_picker(GahshomarPopup *self, GtkWidget *grid, int i, const char
   GtkWidget *b = add_class(gtk_button_new_with_label(text), "gahshomar-cell");
   gtk_button_set_relief(GTK_BUTTON(b), GTK_RELIEF_NONE);
   if (on)
-    add_class(b, "gahshomar-on");
+    g_object_set_data(G_OBJECT(grid), "on", add_class(b, "gahshomar-on"));
   g_object_set_data(G_OBJECT(b), "n", GINT_TO_POINTER(n));
   g_signal_connect(b, "clicked", pick, self);
   gtk_grid_attach(GTK_GRID(grid), b, i % 3, i / 3, 1, 1);
+}
+
+/* A picker opens with the keyboard on its current cell; GTK alone takes the last one. */
+static void picker_shown(GtkWidget *popover, GtkWidget *grid) {
+  GtkWidget *on = g_object_get_data(G_OBJECT(grid), "on");
+  if (on)
+    gtk_widget_grab_focus(on);
 }
 
 static void month_picked(GtkButton *button, GahshomarPopup *self) {
@@ -253,6 +261,7 @@ static void year_open(GtkToggleButton *button, GahshomarPopup *self) {
     return;
   self->year_page = self->shown_year - 4;
   fill_years(self);
+  picker_shown(self->year_popover, self->year_grid);
 }
 
 static void show_month(GahshomarPopup *self, JsonObject *o) {
@@ -636,6 +645,7 @@ static void gahshomar_popup_init(GahshomarPopup *self) {
   self->month_grid = picker_grid();
   gtk_container_set_border_width(GTK_CONTAINER(self->month_popover), 6);
   gtk_container_add(GTK_CONTAINER(self->month_popover), self->month_grid);
+  g_signal_connect_after(self->month_popover, "show", G_CALLBACK(picker_shown), self->month_grid);
   GtkWidget *years = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
   self->year_grid = picker_grid();
   self->year_prev = arrow(self, "go-previous-symbolic", G_CALLBACK(year_page));

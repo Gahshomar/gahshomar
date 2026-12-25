@@ -63,6 +63,13 @@ static void result(const char *name, gboolean ok) {
 
 static void expect(const char *name, const char *text) { result(name, until(text, TRUE)); }
 
+/* The keyboard is on the button that shows `text`. */
+static void expect_focus(const char *name, const char *text) {
+  GtkWidget *w = gtk_window_get_focus(GTK_WINDOW(window));
+  GtkWidget *label = w && GTK_IS_BIN(w) ? gtk_bin_get_child(GTK_BIN(w)) : NULL;
+  result(name, label && GTK_IS_LABEL(label) && g_str_equal(gtk_label_get_text(GTK_LABEL(label)), text));
+}
+
 static void press(const char *text) {
   GtkWidget *w = until(text, TRUE) ? find(text) : NULL;
   while (w && !GTK_IS_BUTTON(w))
@@ -201,6 +208,7 @@ int main(int argc, char **argv) {
   expect("the month button opens the twelve months", W("Farvardin", "فروردین"));
   expect("to the last", W("Esfand", "اسفند"));
   expect_whole("month names whole");
+  expect_focus("with the keyboard on the current one", W("Azar", "آذر"));
   picture("months");
   press(W("Farvardin", "فروردین"));
   expect("a picked month keeps the day of the month", W("Friday 21 Farvardin 1405", "جمعه ۲۱ فروردین ۱۴۰۵"));
