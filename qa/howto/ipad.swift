@@ -79,12 +79,29 @@ extension GahshomarUITests {
         walk.mark("saved-row", row.frame)
         walk.mark("saved-day", el("day-2026-12-24").frame)
 
-        XCTAssertTrue(el("export").isHittable, "Add to My Calendar is not on the screen")
-        walk.tap("export", el("export"), wait: 2)
         let allow = Self.springboard.alerts.buttons.matching(NSPredicate(format: "label == 'Allow Full Access'")).firstMatch
-        walk.mark("asked", el("toCalendar").frame)
-        el("toCalendar").tap()
-        XCTAssertTrue(allow.waitForExistence(timeout: 40), "iPadOS did not ask about the calendars")
+        // The iPad's simulator sometimes does not show the question though the app asked (2026-12-25, as in
+        // GahshomarUITests.openCalendars): open the app again on the same events and ask again.
+        for attempt in 1...3 where !allow.exists {
+            if attempt > 1 {
+                print("How-to: iPadOS did not show its question, attempt \(attempt)")
+                app.terminate()
+                app.resetAuthorizationStatus(for: .calendar)
+                for flag in ["-GahshomarReset", "-GahshomarDemo"] { // the examples and the new birthday stay
+                    if let i = app.launchArguments.firstIndex(of: flag) { app.launchArguments[i + 1] = "NO" }
+                }
+                app.launch()
+                el("day-2026-12-24").tap()
+                sleep(2)
+                XCTAssertTrue(row.waitForExistence(timeout: 5), "the birthday was not kept")
+            }
+            XCTAssertTrue(el("export").isHittable, "Add to My Calendar is not on the screen")
+            walk.tap("export", el("export"), wait: 2)
+            walk.mark("asked", el("toCalendar").frame)
+            el("toCalendar").tap()
+            _ = allow.waitForExistence(timeout: 40)
+        }
+        XCTAssertTrue(allow.exists, "iPadOS did not ask about the calendars")
         sleep(2)
         walk.take("asked")
         walk.tap("calendars", allow, wait: 3)
@@ -105,7 +122,9 @@ extension GahshomarUITests {
         (day.year, day.month, day.day, day.hour) = (2026, 12, 24, 12)
         let seconds = Calendar(identifier: .gregorian).date(from: day)!.timeIntervalSinceReferenceDate
         for _ in 0..<2 { // the first time it greets and asks
-            calendar.terminate()
+            // Not terminate(): Calendar hangs after its greeting, and the test would end there.
+            XCUIDevice.shared.press(.home)
+            sleep(2)
             XCUIDevice.shared.system.open(URL(string: "calshow:\(Int(seconds))")!)
             let next = calendar.buttons["Continue"].firstMatch
             if next.waitForExistence(timeout: 5) { next.tap() }
@@ -147,6 +166,28 @@ extension GahshomarUITests {
         XCUIDevice.shared.press(.home) // the first page
         sleep(2)
         let edit = button("label ==[c] 'Edit'")
+        // The simulator's own widgets (News, Reminders, Calendar) stay white: they go before the first picture.
+        home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 2)
+        sleep(2)
+        for _ in 0..<3 {
+            let old = home.icons.matching(NSPredicate(format: "value BEGINSWITH 'Widget'")).firstMatch
+            guard edit.exists, old.exists else { break }
+            home.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: old.frame.minX + 8, dy: old.frame.minY + 8)).tap()
+            sleep(2)
+            let remove = home.alerts.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remove'")).firstMatch
+            guard remove.waitForExistence(timeout: 5) else {
+                walk.take("not-removed")
+                print("How-to widget: the old widget did not go\n\(home.debugDescription)")
+                break
+            }
+            remove.tap()
+            sleep(2)
+        }
+        XCUIDevice.shared.press(.home) // no longer editing
+        sleep(2)
+        XCUIDevice.shared.press(.home)
+        sleep(2)
         // An empty place: between the icons and the Dock, or else further up.
         for (x, y) in [(0.5, 0.72), (0.88, 0.72), (0.5, 0.5)] where !edit.exists {
             walk.take("home")
@@ -189,6 +230,8 @@ extension GahshomarUITests {
         walk.tap("placed", put, wait: 5)
         let done = button("label ==[c] 'Done'")
         if done.waitForExistence(timeout: 5) { walk.tap("widget", done, wait: 4) } else { throw stop("Done") }
+        let mine = home.icons.matching(NSPredicate(format: "value BEGINSWITH 'Widget'")).firstMatch
+        if mine.exists { walk.mark("widget-frame", mine.frame) }
         print("How-to widget, at the end:\n\(home.debugDescription)")
     }
 }
