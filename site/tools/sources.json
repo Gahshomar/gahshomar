@@ -42,7 +42,7 @@
         "ios/GahshomarWidgets",
         "ios/GahshomarKit/Sources"
       ],
-      "commit": "afb25ae7f5bec7cbbf39f9b73854901e9f6f22d2",
+      "commit": "ee007b128bf914840979f7f9e2f5fd963f03cd5f",
       "shots": [
         "ipad-en"
       ]
@@ -148,7 +148,7 @@
       "commit": "758b203a86088a35081a3350a7a88e76e8167bcb"
     },
     "linux-real": {
-      "from": "real Linux desktops in the master run 51488337166 of linux.yml (artifacts gnome-shell-screenshots and desktop-films, cropped to the panel), xfce, cinnamon and mate from run 51701523303 (f7d29cf), budgie, lxqt and cosmic from run 51715817884 (ecbba69), and the GNOME app from linux/data/screenshots; a person or Claude session makes them and looks at the result, so check_sync.py only warns",
+      "from": "real Linux desktops in the master run 51488337166 of linux.yml (artifacts gnome-shell-screenshots and desktop-films, cropped to the panel), xfce, cinnamon and mate from run 51701523303 (f7d29cf), budgie, lxqt and cosmic from run 51715817884 (ecbba69), omarchy from run 51761963596 (07c1674), and the GNOME app from linux/data/screenshots; a person or Claude session makes them and looks at the result, so check_sync.py only warns",
       "review": true,
       "workflow": "linux.yml",
       "paths": [
@@ -164,6 +164,8 @@
         "gshell-en",
         "waybar-fa",
         "waybar-en",
+        "omarchy-fa",
+        "omarchy-en",
         "xfce-fa",
         "xfce-en",
         "cinnamon-fa",
