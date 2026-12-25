@@ -466,6 +466,15 @@ rules:
     applies: [android]
     review: Do the pictures show the Today widget at icon size, in both languages, with the day and month whole and readable?
 
+  - id: android-today-widget-fills
+    since: 2026-12-25
+    rule: >-
+      The date in the Android Today widget grows with the widget, in Persian as in English, so that
+      it fills the room at every size the launcher gives. Persian numbers in the widgets look
+      about as large as Latin ones.
+    applies: [android]
+    review: In the pictures of the Today widget from 1 x 1 to 4 x 4, is the date large in the widget, with a one-digit day too, or is a part of the widget left empty?
+
   - id: events-on-the-watch
     since: 2026-12-24
     rule: >-

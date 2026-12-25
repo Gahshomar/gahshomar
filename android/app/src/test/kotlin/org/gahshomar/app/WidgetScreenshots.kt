@@ -117,6 +117,32 @@ class WidgetLongNames {
         for (y in 0 until b.height) for (x in 0 until b.width) if (android.graphics.Color.alpha(b.getPixel(x, y)) > 0) union(android.graphics.Rect(x, y, x + 1, y + 1))
     }
 
+    /** The room the last widget's date takes, as parts of the widget's width and height. */
+    private fun fill(): Pair<Float, Float> {
+        val drawn = views.filterIsInstance<android.widget.ImageView>().filter { it.drawable is android.graphics.drawable.BitmapDrawable }
+        val all = android.graphics.Rect()
+        for (v in drawn) all.union(ink((v.drawable as android.graphics.drawable.BitmapDrawable).bitmap))
+        val b = (drawn[0].drawable as android.graphics.drawable.BitmapDrawable).bitmap
+        val k = minOf(drawn[0].width / b.width.toFloat(), drawn[0].height / b.height.toFloat())
+        val card = views.first { v -> v.contentDescription != null }
+        return all.width() * k / card.width to all.height() * k / card.height
+    }
+
+    /** The Today widget's date is as large as the widget lets it be, a one-digit day too (Amir, 2026-12-25: "it's too small"). */
+    private fun fills(lang: Lang) {
+        val bad = mutableListOf<String>()
+        for (day in listOf("2026-12-25", TODAY, LONG_DATE)) for ((w, h) in listOf(48 to 48, 64 to 64, 80 to 80, 110 to 110, 142 to 157, 170 to 170, 184 to 200, 250 to 110, 300 to 180, 360 to 380, 57 to 102, 110 to 170)) {
+            shot("fill/today-${lang.name.lowercase()}-$day-${w}x$h", lang, TodayWidget(), DpSize(w.dp, h.dp), 1f, false, day)
+            val (x, y) = fill()
+            if (x < 0.69f && y < 0.69f) bad += "$day $w x $h: ${(x * 100).toInt()} % of the width, ${(y * 100).toInt()} % of the height"
+        }
+        org.junit.Assert.assertTrue(bad.joinToString("\n"), bad.isEmpty())
+    }
+    @Test fun fillsEn() = fills(Lang.EN)
+    @Test @Config(qualifiers = "+fa-rIR-ldrtl-night") fun fillsFa() = fills(Lang.FA)
+    /** The app in Persian on a phone in English, as on Amir's. */
+    @Test @Config(qualifiers = "+night") fun fillsFaOnAnEnglishPhone() = fills(Lang.FA)
+
     /** Every widget size a launcher may give, at normal, large and largest text. */
     private fun sweep(lang: Lang, day: String) {
         val l = lang.name.lowercase() + if (day == TODAY) "" else "-longdate"
