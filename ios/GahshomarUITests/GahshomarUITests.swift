@@ -629,6 +629,7 @@ final class GahshomarUITests: XCTestCase {
                 field = spotlight.textFields.firstMatch.waitForExistence(timeout: 5) ? spotlight.textFields.firstMatch : spotlight.searchFields.firstMatch
                 if field.exists { break }
                 print("Search: opened without a field, try \(i)")
+                if i == 6 { break } // the message of the check below shows the search as it is
                 XCUIDevice.shared.press(.home)
                 app.activate()
                 sleep(2)
