@@ -25,7 +25,7 @@ public class HowtoTests
         var t = lang == "fa" ? Kit.Strings.Fa : Kit.Strings.En;
         using var screen = new Sharp();
         foreach (var old in Exports()) File.Delete(old);
-        using (var app = new App(lang, height: Sharp.Height, pins: App.Today))
+        using (var app = new App(lang, height: Sharp.Height, pins: ""))
         {
             var walk = new Pictures(app, lang);
             walk.Take("start");
@@ -37,8 +37,18 @@ public class HowtoTests
             walk.Click("years", app.Find("YearBox"));
             walk.Click("year", Item(app, lang == "fa" ? "۱۴۰۶" : "2027"));
             walk.Click("nowruz", app.Find("day-2027-03-21"));
+            // Three dates of one's own. In Persian all three lie in the month after this one.
+            walk.Click("again", app.Find("TodayButton"));
+            if (lang == "fa") walk.Click("next", app.Find("NextMonth"));
+            walk.Click("first", app.Find("day-2026-12-28"));
+            walk.Click("pin1", app.Find("PinButton"));
+            if (lang == "en") walk.Click("next", app.Find("NextMonth"));
+            walk.Click("second", app.Find("day-2027-01-03"));
+            walk.Click("pin2", app.Find("PinButton"));
+            walk.Click("third", app.Find("day-2027-01-11"));
             walk.Click("pinned", app.Find("PinButton"));
-            Assert.NotNull(app.Find("pin-2027-03-21"));
+            var row = 0;
+            foreach (var day in new[] { "2026-12-28", "2027-01-03", "2027-01-11" }) walk.Mark($"row{++row}", app.Find("pin-" + day));
             walk.Click("today", app.Find("TodayButton"));
             walk.Click("other", app.Find(lang == "fa" ? "GregorianItem" : "PersianItem"));
             walk.Click("main", app.Find(lang == "fa" ? "PersianItem" : "GregorianItem"));
@@ -71,7 +81,7 @@ public class HowtoTests
     {
         if (Root is null) return;
         using var screen = new Sharp();
-        using var app = new App("en", height: Sharp.Height, demo: false, pins: App.Today);
+        using var app = new App("en", height: Sharp.Height, demo: false, pins: "");
         app.Mouse("RemoveSample");
         var walk = new Pictures(app, "lang");
         walk.Take("e0");
@@ -90,7 +100,7 @@ public class HowtoTests
     {
         if (Root is null) return;
         using var screen = new Sharp(taskbar: true);
-        using var app = new App(lang, pins: App.Today);
+        using var app = new App(lang, pins: "");
         app.Window.Patterns.Window.Pattern.SetWindowVisualState(WindowVisualState.Maximized);
         App.Settle(1500);
         var walk = new Pictures(app, lang, whole: true);
@@ -154,6 +164,13 @@ public class HowtoTests
             App.Settle(wait);
             Mouse.MoveTo(new Point(area.Left + area.Width / 2, area.Top + 8));
             Take(state);
+        }
+
+        /// <summary>The place of something that the film lights up.</summary>
+        public void Mark(string name, AutomationElement what)
+        {
+            var r = what.BoundingRectangle;
+            clicks[name] = [r.Left + r.Width / 2 - area.Left, r.Top + r.Height / 2 - area.Top, r.Width, r.Height];
         }
 
         public void Save(string name) => File.WriteAllText(Path.Combine(dir, name + ".json"),

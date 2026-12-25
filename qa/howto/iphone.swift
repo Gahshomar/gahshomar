@@ -48,18 +48,17 @@ extension GahshomarUITests {
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
-    /// Through the app: convert, jump, pin, switch, a birthday, and into the iPhone's calendar.
+    /// Through the app: convert, jump, pin three dates, switch, a birthday, and into the iPhone's calendar.
     func testHowTo() {
         let lang = howToLang, fa = lang == .fa
         XCUIApplication().resetAuthorizationStatus(for: .calendar)
         let t = launch(lang), walk = Walk(self, lang)
-        // Only today is pinned: the video pins Nowruz.
+        // Nothing is pinned: the video pins three dates.
         openPinnedTab()
         scrollPins(to: el("clearAll"))
         el("clearAll").tap()
         openCalendarTab()
         el("today").tap()
-        if el("pinButton").label == t.pin { el("pinButton").tap() }
         sleep(2)
         walk.take("start")
 
@@ -88,11 +87,23 @@ extension GahshomarUITests {
         walk.mark("nowruz-date", el("selectedDay").frame)
         walk.mark("nowruz-other", el("otherDate").frame)
 
-        XCTAssertEqual(el("pinButton").label, t.pin)
+        // Three dates of one's own. In Persian all three lie in the month after this one.
+        walk.tap("again", el("today"))
+        if fa { walk.tap("next", el("nextMonth")) }
+        walk.tap("first", el("day-2026-12-28"))
+        walk.tap("pin1", el("pinButton"))
+        if !fa { walk.tap("next", el("nextMonth")) }
+        walk.tap("second", el("day-2027-01-03"))
+        walk.tap("pin2", el("pinButton"))
+        walk.tap("third", el("day-2027-01-11"))
         walk.tap("pinned", el("pinButton"))
         walk.tap("table", pinnedTab)
-        XCTAssertTrue(el("pin-2027-03-21").label.contains(fa ? "۹۳" : "93"), el("pin-2027-03-21").label)
-        walk.mark("table-row", pinRow("2027-03-21"))
+        for (day, gap) in [("2027-01-03", fa ? "۶" : "6"), ("2027-01-11", fa ? "۸" : "8")] {
+            XCTAssertTrue(el("pin-\(day)").label.contains(gap), el("pin-\(day)").label)
+        }
+        walk.mark("row1", pinRow("2026-12-28"))
+        walk.mark("row2", pinRow("2027-01-03"))
+        walk.mark("row3", pinRow("2027-01-11"))
         walk.tap("calendar", calendarTab)
 
         walk.tap("today", el("today"))

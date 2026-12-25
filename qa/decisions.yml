@@ -319,6 +319,16 @@ rules:
     applies: [all]
     review: At every width shown (phone, tablet portrait and landscape, desktop), does each pinned row show both dates, and does a merged column's header name both calendars?
 
+  - id: pinned-dates-own
+    since: 2026-12-25
+    rule: >-
+      Pinned dates are for a person's own dates: to keep track of several, read each in both
+      calendars and see the days between them. Videos, pictures and texts that show the feature
+      use such dates, not the days until Nowruz or another occasion, which the app lists by
+      itself.
+    applies: [all]
+    review: Where a video, picture or text explains pinned dates, are they plain dates of one's own rather than a countdown to Nowruz or another occasion?
+
   - id: pinned-dates-drag
     since: 2026-12-24
     rule: >-
