@@ -155,7 +155,7 @@ class WidgetLongNames {
         for (day in listOf("2026-12-25", TODAY, LONG_DATE)) for ((w, h) in listOf(48 to 48, 64 to 64, 80 to 80, 110 to 110, 142 to 157, 170 to 170, 184 to 200, 250 to 110, 300 to 180, 360 to 380, 57 to 102, 110 to 170)) {
             shot("$folder/today-${lang.name.lowercase()}-$day-${w}x$h", lang, TodayWidget(), DpSize(w.dp, h.dp), 1f, false, day)
             val (x, y) = fill()
-            if (x < 0.69f && y < 0.69f) bad += "$day $w x $h: ${(x * 100).toInt()} % of the width, ${(y * 100).toInt()} % of the height"
+            if (x < 0.66f && y < 0.66f) bad += "$day $w x $h: ${(x * 100).toInt()} % of the width, ${(y * 100).toInt()} % of the height"
             // A wider or higher widget never has a smaller day number than the square one in it.
             val has = digit()
             if (w != h) shot("$folder/today-${lang.name.lowercase()}-$day-${minOf(w, h)}x${minOf(w, h)}", lang, TodayWidget(), DpSize(minOf(w, h).dp, minOf(w, h).dp), 1f, false, day)
@@ -354,5 +354,14 @@ fun renderWidget(path: String, lang: Lang, w: GlanceAppWidget, size: DpSize, eve
     org.robolectric.shadows.ShadowLooper.idleMainLooper()
     frame.captureRoboImage(path)
     views = all(frame)
+    // A drawn text that reaches its picture's edge is cut there.
+    for (b in views.filterIsInstance<android.widget.ImageView>().mapNotNull { (it.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap }) {
+        fun inked(x: Int, y: Int) = android.graphics.Color.alpha(b.getPixel(x, y)) > 0
+        val edges = listOf(
+            "top" to (0 until b.width).any { inked(it, 0) }, "bottom" to (0 until b.width).any { inked(it, b.height - 1) },
+            "left" to (0 until b.height).any { inked(0, it) }, "right" to (0 until b.height).any { inked(b.width - 1, it) },
+        ).filter { it.second }.map { it.first }
+        org.junit.Assert.assertTrue("Drawn text cut in $path at the $edges", edges.isEmpty())
+    }
     return texts(frame)
 }

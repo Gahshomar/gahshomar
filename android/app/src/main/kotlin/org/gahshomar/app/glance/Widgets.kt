@@ -188,7 +188,7 @@ private fun datePictures(words: DateWords, longWeekday: String, rtl: Boolean, wi
     fun page() = Bitmap.createBitmap(width.toInt(), height.toInt(), Bitmap.Config.ARGB_8888)
     val main = page()
     val accent = page()
-    fun put(b: Bitmap, x: Float, y: Float, inAccent: Boolean) = Canvas(if (inAccent) accent else main).drawBitmap(b, x, y, null)
+    fun put(b: Bitmap, x: Float, y: Float, inAccent: Boolean) = Canvas(if (inAccent) accent else main).drawBitmap(b, x.toInt().toFloat(), y.toInt().toFloat(), null)
     fun inAccent(n: Int) = monthInAccent || n == 0
     if (l.beside) {
         val wide = l.lines.maxOf { it.width }
