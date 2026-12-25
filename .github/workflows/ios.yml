@@ -213,11 +213,13 @@ jobs:
           path: ios/screenshots
           if-no-files-found: ignore
       - name: Upload test results
-        if: failure() && contains(fromJSON('["ui", "ipad"]'), matrix.suite)
+        if: failure() && contains(fromJSON('["ui", "ipad", "small"]'), matrix.suite)
         uses: actions/upload-artifact@v4
         with:
           name: ios-test-results-${{ matrix.suite }}
-          path: ios/TestResults.xcresult
+          path: |
+            ios/TestResults.xcresult
+            ios/SEResults.xcresult
           if-no-files-found: ignore
 
   # The same tests on the newest iOS. iOS draws and handles its own controls differently from version

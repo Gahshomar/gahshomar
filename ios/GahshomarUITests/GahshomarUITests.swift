@@ -874,7 +874,19 @@ final class GahshomarUITests: XCTestCase {
     /// From the export to the list of calendars, allowing them if iOS asks.
     func openCalendars() {
         tap("toCalendar")
-        if !el("cancelCalendar").waitForExistence(timeout: 4) { answerCalendars(true) }
+        if !el("cancelCalendar").waitForExistence(timeout: 4) {
+            // The iPad's simulator did not show the question once in 40 s, though the app had asked and iOS
+            // had started its page for it (2026-12-25): start again and ask again, once.
+            if UIDevice.current.userInterfaceIdiom == .pad, !Self.springboard.alerts.firstMatch.waitForExistence(timeout: 20) {
+                print("Calendars: iOS did not show its question, asking again")
+                app.terminate()
+                app.launch()
+                tap("export")
+                XCTAssertTrue(el("toCalendar").waitForExistence(timeout: 5))
+                tap("toCalendar")
+            }
+            answerCalendars(true)
+        }
         XCTAssertTrue(el("cancelCalendar").waitForExistence(timeout: 10), app.debugDescription)
         sleep(1)
     }

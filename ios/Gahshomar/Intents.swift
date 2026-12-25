@@ -127,6 +127,10 @@ struct DaysUntilEventIntent: AppIntent {
 }
 
 struct GahshomarShortcuts: AppShortcutsProvider {
+    /// Tells iOS and macOS the events' names, for "Days Until Event". Away from the main thread: Apple does
+    /// not say how long it takes, and the app did not answer after an event was deleted (2026-12-25).
+    static func tellNames() { Task.detached(priority: .utility) { updateAppShortcutParameters() } }
+
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: TodayPersianDateIntent(), phrases: [
             "What’s the Persian date in \(.applicationName)",
