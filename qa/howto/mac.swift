@@ -2,9 +2,10 @@ import GahshomarKit
 import XCTest
 
 /// The pictures for the how-to video of the Mac app: the whole screen after every step of a walk through
-/// the app, and the place of each click, in points (howto-<lang>-<part>-clicks.json, next to the pictures;
-/// "window" is the app's window). Not a check of the app: .github/workflows/mac-howto.yml puts this file
-/// beside ios/GahshomarMacUITests, only when this file changes.
+/// the app, and the place of each click, in points ("window" is the app's window). macOS does not let the
+/// tests write files: the workflow takes the pictures from the test results, and the places from the lines
+/// that begin with HOWTO-CLICKS (into howto-<lang>-<part>-clicks.json). Not a check of the app:
+/// .github/workflows/mac-howto.yml puts this file beside ios/GahshomarMacUITests, only when this file changes.
 final class MacWalk {
     let test: MacUITests, name: String
     private(set) var places: [String: [Double]] = [:]
@@ -18,9 +19,8 @@ final class MacWalk {
     /// Where something is, by the middle and the size: a click, or what the video lights up.
     func mark(_ what: String, _ frame: CGRect) {
         places[what] = [frame.midX, frame.midY, frame.width, frame.height].map { Double($0) }
-        guard let dir = ProcessInfo.processInfo.environment["SCREENSHOT_DIR"],
-              let json = try? JSONSerialization.data(withJSONObject: places, options: [.sortedKeys]) else { return }
-        try? json.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name)-clicks.json"))
+        guard let json = try? JSONSerialization.data(withJSONObject: places, options: [.sortedKeys]) else { return }
+        print("\nHOWTO-CLICKS \(name) \(String(decoding: json, as: UTF8.self))")
     }
 
     /// Clicks e, waits for the movement to end, and takes the picture of what it led to.
@@ -73,12 +73,16 @@ extension MacUITests {
         walk.click("day", el("day-2026-12-24"))
         walk.click("new", el("newEventSide"))
         walk.mark("title", el("eventTitle").frame)
+        // While Persian is typed a small dialog can appear at the cursor and go away by itself. Without this
+        // the test looks for a button in it and fails.
+        let bubble = addUIInterruptionMonitor(withDescription: "a small dialog at the cursor") { _ in true }
         let parts: [String] = fa ? ["تول", "د آ", "رش"] : ["Ara", "sh’s birt", "hday"]
         for (i, part) in parts.enumerated() {
             el("eventTitle").typeText(part)
             usleep(700_000)
             walk.take("type\(i + 1)")
         }
+        removeUIInterruptionMonitor(bubble)
         walk.click("saved", el("save"), wait: 2)
         let row = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", fa ? "تولد آرش" : "Arash’s birthday")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5))

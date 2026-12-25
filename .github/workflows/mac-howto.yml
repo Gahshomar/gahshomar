@@ -56,7 +56,6 @@ jobs:
     timeout-minutes: 30
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-      TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/howto
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -82,11 +81,16 @@ jobs:
           defaults write com.apple.dock autohide -bool true
           killall Dock || true
           osascript -e 'tell application "System Events" to tell every desktop to set picture to "/System/Library/Desktop Pictures/Solid Colors/Silver.png"' || true
+          # Nothing of macOS's own at the cursor while the walk types: corrections, predictions, the input language.
+          for key in NSAutomaticSpellingCorrectionEnabled NSAutomaticTextCompletionEnabled NSAutomaticInlinePredictionEnabled TSMLanguageIndicatorEnabled; do
+            defaults write -g "$key" -bool false
+          done
           sleep 3
       - name: Walk through the app
         run: |
           set -o pipefail
           tar -xzf products.tgz
+          mkdir -p results
           status=0
           for lang in en fa; do
             # The Save panel asks nothing when the file is not there yet.
@@ -94,10 +98,13 @@ jobs:
             for t in testHowToWalk testHowToMenuBar testHowToLanguage; do
               if [ "$lang$t" = fatestHowToLanguage ]; then continue; fi
               TEST_RUNNER_HOWTO_LANG=$lang xcodebuild test-without-building -xctestrun Products/*.xctestrun \
-                -destination "platform=macOS" \
+                -destination "platform=macOS" -resultBundlePath "results/$lang-$t.xcresult" \
                 -only-testing:"GahshomarMacUITests/MacUITests/$t" 2>&1 | tee "howto/$lang-$t.log" || status=1
+              ios/scripts/xcresult-shots.py "results/$lang-$t.xcresult" howto || status=1
             done
           done
+          # The last line of each walk has all its places.
+          sed -n 's/^HOWTO-CLICKS //p' howto/*.log | while read -r name places; do echo "$places" > "howto/$name-clicks.json"; done
           ls howto
           exit $status
       - name: The right time again, for the upload
