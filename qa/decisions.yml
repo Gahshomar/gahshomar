@@ -355,8 +355,8 @@ rules:
       lists those, and they do not name one use such as a trip. Example dates: December 28,
       2026, January 3 and January 11, 2027 (7, 13 and 21 Dey 1405; 6 and 8 days apart).
     exceptions: >-
-      Only until they are retaken: the pictures of the Android tablet, iPad, Mac, Windows, GNOME and
-      KDE apps on the website were captured before this decision, when these apps started with
+      Only until they are retaken: the pictures of the Android tablet, iPad, Mac, Windows and KDE
+      apps on the website were captured before this decision, when these apps started with
       Nowruz pinned. The store pages thread replaces each one when its app starts with only today
       pinned and has new captures, and then removes it from this list. No new picture may show it.
     applies: [all]
