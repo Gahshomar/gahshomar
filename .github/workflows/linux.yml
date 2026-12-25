@@ -150,7 +150,7 @@ jobs:
       - run: cargo build -p gahshomar-gtk
 
   # Films of every Linux desktop, in Persian and English, captioned and checked by
-  # qa/media.py: GNOME, Xfce, MATE, Cinnamon, Budgie, LXQt, COSMIC, Sway with Waybar, Walker, i3 with Polybar and i3blocks, and
+  # qa/media.py: GNOME, Xfce, MATE, Cinnamon, Budgie, LXQt, COSMIC, Omarchy 4, Sway with Waybar, Walker, i3 with Polybar and i3blocks, and
   # the first start (linux/tests/desktops). Artifact `desktop-films`.
   desktops:
     runs-on: ubuntu-24.04
@@ -199,6 +199,11 @@ jobs:
           wait $lxqt || ok=1
           t cosmic /src/target/release/gahshomar-cosmic-applet || ok=1
           exit $ok
+      - name: The plugin in Omarchy 4's shell
+        if: ${{ !cancelled() }}
+        run: >
+          docker run --rm -v "$PWD:/src:ro" -v "$RUNNER_TEMP/popup/omarchy4:/out" gahshomar-desktops
+          /src/linux/tests/omarchy4.sh /out /src/target/release/gahshomar
       - name: The Cinnamon applet
         if: ${{ !cancelled() }}
         run: >

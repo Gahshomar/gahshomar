@@ -9,6 +9,8 @@
 - `cosmic/`: the COSMIC panel applet, in Rust with COSMIC's own toolkit, from the same service.
 - `cinnamon/`: the Cinnamon panel applet, from the same service.
 - `walker/`: search results for the Walker launcher, from `gahshomar search`.
+- `omarchy/`: the plugin for Omarchy 4's bar, in QML, from the same service (through `gahshomar applet`,
+  as the shell cannot call D-Bus itself).
 - `gnome-shell/`: the GNOME top-bar extension. It works on its own (date, month,
   occasions); with the app installed it also shows your events.
 
@@ -51,7 +53,7 @@ default = ["desktopapplications", "menus:gahshomar", "websearch"]
 
 and restart both (on Omarchy 3: `omarchy-restart-walker`). Without that line, Gahshomar is in Walker's list
 of providers (`/` on Omarchy 3). In a terminal, `gahshomar search yalda` prints the same results.
-Omarchy 4 has its own launcher in place of Walker.
+Omarchy 4 has its own launcher in place of Walker, which plugins can't add results to; its bar can show the date (below).
 
 ## Tray icon (KDE, Xfce, LXQt, Cinnamon, MATE, Budgie, Waybar, GNOME with AppIndicator)
 
@@ -65,7 +67,7 @@ what is coming up. To start it with the desktop, copy
 by itself on Xfce, LXQt, Cinnamon, MATE and Budgie; KDE has the Gahshomar widget
 instead), or run
 `gahshomar tray &` from your session's startup file. While Gahshomar's own applet is on an Xfce,
-MATE, Cinnamon, Budgie, LXQt or COSMIC panel, the tray icon hides itself.
+MATE, Cinnamon, Budgie, LXQt, COSMIC or Omarchy 4 panel, the tray icon hides itself.
 
 ## Bars
 
@@ -110,6 +112,18 @@ Calendar*. Clicking the date opens the month; *Configure* in its menu opens the 
 **COSMIC**: in *Settings*, *Desktop*, *Panel*, *Configure panel applets*, add *Gahshomar Persian Calendar*.
 Clicking the date opens the month. To build it, `cargo build --release --manifest-path linux/cosmic/Cargo.toml
 --target-dir target`; `linux/install.sh` then installs it with the rest.
+
+**Omarchy 4**: the date goes on Omarchy's own bar, after the clock. With the package installed:
+
+```sh
+cp -r /usr/share/gahshomar/omarchy/org.gahshomar.Gahshomar ~/.config/omarchy/plugins/
+omarchy-shell shell rescanPlugins
+omarchy plugin enable org.gahshomar.Gahshomar --after omarchy.clock
+```
+
+(by hand, copy it from `linux/omarchy/`; after an update of the package, copy it again). Clicking the date opens the month. Keys: the arrows pick a day,
+`[` and `]` change the month, `{` and `}` the year, `t` is today, `c` changes the calendar, Enter opens the
+app on the day. Tested with Omarchy 4.6.3. To open it from a key: `omarchy-shell org.gahshomar.Gahshomar toggle`.
 
 **Cinnamon** (6.0 or newer): right-click the panel, *Applets*, and add *Gahshomar Persian Calendar*.
 Its icon is today's Persian day, coloured like the panel's other icons; the tooltip has the date and

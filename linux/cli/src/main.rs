@@ -6,6 +6,8 @@
 //! in the Mac or Windows app. The service and the tray icon are Linux only.
 
 #[cfg(target_os = "linux")]
+mod applet;
+#[cfg(target_os = "linux")]
 mod search_provider;
 #[cfg(target_os = "linux")]
 mod service;
@@ -167,6 +169,10 @@ enum Cmd {
     /// Run the D-Bus service (started on demand by D-Bus; not for direct use)
     #[cfg(target_os = "linux")]
     Service,
+    /// Answer a panel applet that can only start programs (Omarchy's shell; not for direct use)
+    #[cfg(target_os = "linux")]
+    #[command(hide = true)]
+    Applet,
     /// Show today's date in the system tray (KDE, Waybar, Xfce, LXQt, Cinnamon...)
     #[cfg(target_os = "linux")]
     Tray,
@@ -192,6 +198,8 @@ fn main() {
     let code = match cli.cmd.unwrap_or(Cmd::Today) {
         #[cfg(target_os = "linux")]
         Cmd::Service => service::run(),
+        #[cfg(target_os = "linux")]
+        Cmd::Applet => applet::run(),
         #[cfg(target_os = "linux")]
         Cmd::Tray => tray::run(),
         Cmd::Mcp { events } => {
@@ -409,7 +417,7 @@ fn run(cmd: Cmd, ctx: &Ctx, lang: Option<Lang>, book: &gahshomar_core::EventBook
             }
         }
         #[cfg(target_os = "linux")]
-        Cmd::Service | Cmd::Tray => unreachable!(),
+        Cmd::Service | Cmd::Applet | Cmd::Tray => unreachable!(),
         Cmd::Open { .. } | Cmd::Mcp { .. } => unreachable!(),
     }
 }

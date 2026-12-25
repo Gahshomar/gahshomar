@@ -23,10 +23,11 @@ JSON
 elephant > "$T/elephant.log" 2>&1 & P=$!
 trap 'kill $P 2>/dev/null || true' EXIT
 for _ in $(seq 50); do grep -q "gahshomar.lua" "$T/elephant.log" && break; sleep 0.1; done
-sleep 0.3
 FAILS=0
 # elephant prints one JSON object a line, and fails when there is nothing.
 answers() { { elephant query --json "menus:gahshomar;$1;20;false" 2>/dev/null || true; } | grep '^{' || true; }
+# On a busy machine it answers some time after it says that it read the menu.
+for _ in $(seq 50); do [ -n "$(answers yalda)" ] && break; sleep 0.2; done
 check() { # NAME QUERY EXPECTED: the results' texts, joined with |, their lines with /
   local got
   got=$(answers "$2" | python3 -c 'import json,sys; print("|".join(json.loads(l)["item"]["text"].replace("\n", "/") for l in sys.stdin))')

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installs the Linux parts of Gahshomar: `gahshomar` (command line, tray, D-Bus service),
 # the GTK app, the launcher, icons, app info, the D-Bus service file, GNOME's search
-# provider file, the tray's autostart file and the GNOME Shell extension. The Plasma app
+# provider file, the tray's autostart file, the GNOME Shell extension and Omarchy's plugin. The Plasma app
 # comes from kde/install.sh.
 #   linux/install.sh [BIN_DIR]   with PREFIX (default /usr/local), DESTDIR,
 #   SYSCONFDIR (default /etc; "" skips the tray autostart and Walker's menu) and NO_EXTENSION=1 (Flatpak).
@@ -51,5 +51,12 @@ if [ -z "${NO_EXTENSION:-}" ]; then
   rm -rf "$APPLET"
   mkdir -p "$APPLET"
   install -m644 "$HERE"/cinnamon/gahshomar@gahshomar.org/*.{js,json,css} "$APPLET/"
+fi
+# Omarchy copies its plugins into the user's own settings: this is where the README copies from.
+PLUGIN=$DEST/share/gahshomar/omarchy/$ID
+if [ -z "${NO_EXTENSION:-}" ]; then
+  rm -rf "$PLUGIN"
+  mkdir -p "$PLUGIN"
+  install -m644 "$HERE/omarchy/$ID"/*.{qml,json} "$PLUGIN/"
 fi
 echo "installed into $DEST"

@@ -42,6 +42,29 @@ M=$(search GetResultMetas "['event/2026-12-19/sara', 'gone']")
 expect "its text" "$M" "Sat 28 Azar 1405 · Tomorrow"
 expect "its icon" "$M" "'icon-data': <(48, 48, 192, true, 8, 4,"
 
+# The same over a pipe, for panels that cannot call D-Bus themselves: an answer for each line,
+# also to a wrong one, and a line when the settings change. It ends with its input.
+mkfifo "$GAHSHOMAR_HOME/ask"
+"$BIN" applet < "$GAHSHOMAR_HOME/ask" > "$GAHSHOMAR_HOME/answers" & APPLET=$!
+exec 7> "$GAHSHOMAR_HOME/ask"
+echo '{"id":1,"call":"Today","args":[""]}' >&7
+echo '{"id":2,"call":"Nonsense","args":[]}' >&7
+echo 'not json' >&7
+echo '{"id":3,"call":"ComingUp","args":[60,""]}' >&7
+answered() { for _ in $(seq 50); do grep -q "$1" "$GAHSHOMAR_HOME/answers" && { echo "ok: applet: $1"; return; }; sleep 0.1; done; echo "FAIL: applet: no $1 in"; cat "$GAHSHOMAR_HOME/answers"; exit 1; }
+answered 'Sara.*"id":3'
+answered '27 Azar 1405.*"id":1'
+answered '"error".*"id":2'
+before=$(grep -c '"changed"' "$GAHSHOMAR_HOME/answers" || true)
+echo '{"lang":"en","style":"short"}' > "$GAHSHOMAR_HOME/prefs.json"
+for _ in $(seq 60); do [ "$(grep -c '"changed"' "$GAHSHOMAR_HOME/answers" || true)" -gt "$before" ] && break; sleep 0.1; done
+[ "$(grep -c '"changed"' "$GAHSHOMAR_HOME/answers")" -gt "$before" ] || { echo "FAIL: applet: no word of the change"; exit 1; }
+echo ok: applet says that the settings changed
+exec 7>&-
+for _ in $(seq 30); do kill -0 $APPLET 2>/dev/null || break; sleep 0.1; done
+if kill -0 $APPLET 2>/dev/null; then echo "FAIL: applet outlives its input"; exit 1; fi
+echo ok: applet ends with its input
+
 # Signals: changing the settings file emits EventsChanged and Lang changes.
 timeout 8 gdbus monitor --session -d org.gahshomar.Gahshomar.Service > "$GAHSHOMAR_HOME/mon.txt" & MON=$!
 sleep 1

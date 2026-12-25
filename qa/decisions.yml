@@ -222,7 +222,7 @@ rules:
     rule: >-
       Nothing drawn on the mockups canvas waits for a "wave B": every surface there gets built,
       one after another. On Linux: GNOME's Activities search, panel applets for Xfce, Cinnamon,
-      MATE, Budgie, LXQt and COSMIC, and results in Omarchy's Walker launcher.
+      MATE, Budgie, LXQt and COSMIC, results in the Walker launcher (Omarchy 3), and a plugin for Omarchy 4's bar.
     applies: [all]
     review: Does any text or note say that a drawn surface is left out or comes in a later wave?
 

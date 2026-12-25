@@ -6,7 +6,7 @@ name: Linux packages
 on:
   push:
     branches: [master]
-    paths: ['linux/packaging/**', 'linux/install.sh', 'linux/data/**', 'linux/dbus/**', 'linux/gnome-shell/**', 'linux/panels/**', 'linux/cinnamon/**', 'linux/walker/**', 'linux/cosmic/**', 'linux/LICENSE', 'kde/flatpak/**', 'kde/install.sh', 'kde/data/**', 'kde/plasmoid/**', 'data/icons/**', '**/Cargo.toml', 'Cargo.lock', 'kde/Cargo.lock', '.github/workflows/linux-packages.yml']
+    paths: ['linux/packaging/**', 'linux/install.sh', 'linux/data/**', 'linux/dbus/**', 'linux/gnome-shell/**', 'linux/panels/**', 'linux/cinnamon/**', 'linux/walker/**', 'linux/omarchy/**', 'linux/cosmic/**', 'linux/LICENSE', 'kde/flatpak/**', 'kde/install.sh', 'kde/data/**', 'kde/plasmoid/**', 'data/icons/**', '**/Cargo.toml', 'Cargo.lock', 'kde/Cargo.lock', '.github/workflows/linux-packages.yml']
   schedule:
     - cron: '17 5 * * 1'
 
@@ -54,6 +54,7 @@ jobs:
                    /usr/lib/lxqt-panel/libgahshomar.so /usr/share/lxqt/lxqt-panel/gahshomar.desktop \
                    /usr/bin/gahshomar-cosmic-applet /usr/share/applications/org.gahshomar.Gahshomar.CosmicApplet.desktop \
                    /usr/share/cinnamon/applets/gahshomar@gahshomar.org/applet.js \
+                   /usr/share/gahshomar/omarchy/org.gahshomar.Gahshomar/manifest.json \
                    /etc/xdg/elephant/menus/gahshomar.lua; do
             test -e "$f" || { echo "missing $f"; exit 1; }
           done
