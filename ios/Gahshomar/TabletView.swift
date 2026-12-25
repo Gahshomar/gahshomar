@@ -292,7 +292,8 @@ struct PinnedTable: View {
                     let wide = geo.size.width >= 760
                     // Where columns would split words, as at the accessibility text sizes: the iPhone's rows.
                     let stacked = textSize.isAccessibilitySize || (!wide && splitsWords(geo.size.width))
-                    PinnedRows(rows: rows, direction: model.prefs.lang.isRTL ? .rightToLeft : .leftToRight, margin: 20, model: model) { r in
+                    PinnedRows(rows: rows, direction: model.prefs.lang.isRTL ? .rightToLeft : .leftToRight,
+                               footer: rows.count == 1 ? t.onePin : nil, margin: 20, model: model) { r in
                         if stacked {
                             PinnedRowView(row: r)
                         } else {

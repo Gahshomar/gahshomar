@@ -94,7 +94,7 @@ tr.shift{transition:transform .18s cubic-bezier(.2,.7,.3,1)}tr.lift{z-index:3;bo
 body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}tbody tr[data-go]:hover td{background:var(--selCell)}
 .count{font-size:12px;font-weight:600;padding:1px 7px;border-radius:9px;background:var(--fill)}
 .sw{display:inline-block;width:10px;height:10px;border-radius:5px;flex:none}
-.empty{color:var(--dim);font-size:15px;padding:16px}
+.empty,.one{color:var(--dim);font-size:15px;padding:16px}.one{padding-block:12px;border-top:.5px solid var(--sep)}
 /* As a list (phones, and a narrow month column), one column holds both dates, and its heading names both calendars:
    remove, the date, its weekday and the other calendar, the event; days from the previous row; the grip. */
 .plist .card{overflow:hidden}.plist table,.plist tbody,.plist thead{display:block;white-space:normal}

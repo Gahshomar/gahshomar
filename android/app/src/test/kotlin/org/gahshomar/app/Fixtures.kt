@@ -19,6 +19,9 @@ const val SAMPLES = """[{"id":"s1","title":"تولد سارا","titleEn":"Sara's
 /** The test events fit for public pictures (the website): without the family sample s5. */
 val PUBLIC_SAMPLES = SAMPLES.replace(Regex(""",\{"id":"s5"[^}]*\}"""), "")
 
+/** Pinned dates for public pictures: dates of one's own, 6 and 8 days apart (rule pinned-dates-own-dates). */
+val OWN_DATES = listOf("2026-12-28", "2027-01-03", "2027-01-11")
+
 /** A store with the test events (or none, for a first run) in `lang`, and app state on [TODAY]. */
 fun testState(lang: Lang, events: String? = SAMPLES, pins: List<String> = listOf(TODAY, "2026-12-21", "2027-03-21")): AppState {
     val ctx = ApplicationProvider.getApplicationContext<Context>()

@@ -37,7 +37,7 @@ class StorePhoneShots {
 
     private fun shot(lang: Lang, n: Int, dark: Boolean, setup: (AppState) -> Unit = {}) {
         // The Persian month first in both languages (what the app is for); the dark one Gregorian.
-        val s = testState(lang, storeEvents(lang)).also { it.setCalendar(if (dark) CalendarKind.GREGORIAN else CalendarKind.PERSIAN) }.also(setup)
+        val s = testState(lang, storeEvents(lang), OWN_DATES).also { it.setCalendar(if (dark) CalendarKind.GREGORIAN else CalendarKind.PERSIAN) }.also(setup)
         rule.setContent { GahshomarTheme(rtl = lang == Lang.FA, dark = dark) { GahshomarApp(s) } }
         rule.waitForIdle()
         rule.onRoot().captureRoboImage(storePath(lang, "phoneScreenshots", n))
@@ -61,7 +61,7 @@ class StoreTabletShots {
     @get:Rule val rule = createComposeRule()
 
     private fun shot(lang: Lang, n: Int, dark: Boolean) {
-        val s = testState(lang, storeEvents(lang)).also {
+        val s = testState(lang, storeEvents(lang), OWN_DATES).also {
             it.setCalendar(if (dark) CalendarKind.GREGORIAN else CalendarKind.PERSIAN)
             it.select("2026-12-21")
         }
@@ -96,7 +96,7 @@ class StoreWindowShots {
     @get:Rule val rule = createComposeRule()
 
     private fun shot(lang: Lang, kind: String, n: Int, dark: Boolean = false, setup: (AppState) -> Unit = {}) {
-        val s = testState(lang, storeEvents(lang)).also {
+        val s = testState(lang, storeEvents(lang), OWN_DATES).also {
             it.setCalendar(if (dark) CalendarKind.GREGORIAN else CalendarKind.PERSIAN)
             it.select("2026-12-21")
         }.also(setup)

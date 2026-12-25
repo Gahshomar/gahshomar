@@ -48,8 +48,8 @@ public class AppModelTests
         Assert.Equal(ItemKind.Event, first.Kind);
         Assert.Equal("Today", first.Countdown);
         Assert.True(first.Soon);
-        // Today and next Nowruz start pinned.
-        Assert.Equal(["2026-12-18", "2027-03-21"], m.Pins);
+        // Only today starts pinned.
+        Assert.Equal(["2026-12-18"], m.Pins);
     }
 
     [Fact]
@@ -306,7 +306,7 @@ public class AppModelTests
     public void UnreadablePinsAreCopied()
     {
         var store = new MemoryStore(new() { [AppModel.Keys.Pins] = "not json" });
-        Assert.Equal(["2026-12-18", "2027-03-21"], Model(store).Pins);
+        Assert.Equal(["2026-12-18"], Model(store).Pins);
         Assert.Equal("not json", store.Get(AppModel.Keys.Pins + ".unreadable"));
         // One bad date costs only itself.
         const string mixed = """["2026-12-21","2026-13-40",null,"2027-02-13"]""";

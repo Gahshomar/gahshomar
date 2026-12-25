@@ -66,16 +66,17 @@ async function problems(page: Page, cals: string[]) {
   }, [ROWS, cals] as const);
 }
 
-for (const [lang, cals] of [['fa', ['شمسی', 'میلادی']], ['en', ['Persian', 'Gregorian']]] as const) {
-  test(`everything fits at every width, ${lang}`, async ({ page }, info) => {
+// Two pinned dates, and the first visit's one, with its line about pinning another.
+for (const pins of [['2026-12-18', '2027-03-21'], ['2026-12-18']]) for (const [lang, cals] of [['fa', ['شمسی', 'میلادی']], ['en', ['Persian', 'Gregorian']]] as const) {
+  test(`everything fits at every width, ${lang}, ${pins.length} pinned`, async ({ page }, info) => {
     test.skip(info.project.name !== 'desktop', 'the widths are set here, so one run is enough');
     test.setTimeout(120_000);
     await page.clock.setFixedTime(TODAY);
     const prefs = lang === 'en' ? { lang: 'en', cal: 'gregorian', week: 1 } : { lang: 'fa' };
-    await page.addInitScript(([k, p]) => {
-      localStorage.setItem(k, JSON.stringify({ v: 2, prefs: JSON.parse(p), pins: ['2026-12-18', '2027-03-21'] }));
+    await page.addInitScript(([k, r]) => {
+      localStorage.setItem(k, r);
       localStorage.setItem('gahshomar.webapp.tour', 'done');
-    }, [KEY, JSON.stringify(prefs)]);
+    }, [KEY, JSON.stringify({ v: 2, prefs, pins })]);
     await page.setViewportSize({ width: 1600, height: 1000 });
     await page.goto('./');
     await expect(page.locator('#grid .day.today')).toHaveCount(1);

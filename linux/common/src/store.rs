@@ -143,7 +143,7 @@ impl Store {
     }
 
     /// The pinned dates, and whether they were saved before. An emptied table stays empty.
-    /// With nothing saved, the table starts with today and the next Nowruz, to show what it is for.
+    /// With nothing saved, the table starts with only today.
     fn load_pins(&self, today: Day) -> (Vec<Day>, bool) {
         match read_text(&self.pins_path) {
             Ok(Some(s)) => match pins_from_json(&s) {
@@ -153,8 +153,7 @@ impl Store {
             Ok(None) => {}
             Err(_) => copy_aside(&self.pins_path),
         }
-        let nowruz = Day::from_persian(today.persian().year + 1, 1, 1).ok();
-        (std::iter::once(today).chain(nowruz).collect(), false)
+        (vec![today], false)
     }
 
     /// Settings, events and pinned dates, as the app reads them at start.
@@ -303,9 +302,9 @@ mod tests {
         let s = Store::in_dir(dir.path());
         let d = |iso| Day::parse_iso(iso).unwrap();
         let today = d("2026-12-19");
-        // Nothing saved: today and the next Nowruz.
+        // Nothing saved: only today.
         let l = s.load(today);
-        assert_eq!((l.pins, l.pins_saved), (vec![today, d("2027-03-21")], false));
+        assert_eq!((l.pins, l.pins_saved), (vec![today], false));
         // The user's order, not sorted, also on another day.
         let mine = vec![d("2026-12-31"), d("2025-11-14"), d("2027-03-21")];
         s.save_pins(&mine).unwrap();
@@ -327,7 +326,7 @@ mod tests {
             fs::write(&s.pins_path, bytes).unwrap();
             fs::write(&s.events_path, bytes).unwrap();
             let l = s.load(Day::parse_iso("2026-12-19").unwrap());
-            assert!(l.pins.len() == 2 && !l.pins_saved && l.book.events().is_empty());
+            assert!(l.pins.len() == 1 && !l.pins_saved && l.book.events().is_empty());
             for name in ["pins.json.unreadable-", "events.json.unreadable-"] {
                 let copy = fs::read_dir(dir.path())
                     .unwrap()

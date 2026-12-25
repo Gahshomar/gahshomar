@@ -168,20 +168,7 @@ impl PinsView {
             list.remove(&c);
         }
         if st.pins.is_empty() {
-            let l = gtk::Label::builder()
-                .label(tt.none)
-                .wrap(true)
-                .xalign(0.0)
-                .margin_top(14)
-                .margin_bottom(14)
-                .margin_start(14)
-                .margin_end(14)
-                .build();
-            l.add_css_class("dim-label");
-            list.append(&l);
-            if let Some(r) = list.row_at_index(0) {
-                r.set_activatable(false);
-            }
+            add_note(list, tt.none);
             return;
         }
         let main = st.cal();
@@ -349,6 +336,9 @@ impl PinsView {
             Self::add_dnd(&self.ui, &r, i);
             list.append(&r);
         }
+        if st.pins.len() == 1 {
+            add_note(list, tt.one_pin);
+        }
     }
 
     /// Dragging a row onto another moves it there.
@@ -390,6 +380,22 @@ fn focus_row(list: &gtk::ListBox, d: Day) {
         }
         c = w.next_sibling();
     }
+}
+
+/// A line of quiet text as the list's last row.
+fn add_note(list: &gtk::ListBox, text: &str) {
+    let l = gtk::Label::builder()
+        .label(text)
+        .wrap(true)
+        .xalign(0.0)
+        .margin_top(14)
+        .margin_bottom(14)
+        .margin_start(14)
+        .margin_end(14)
+        .build();
+    l.add_css_class("dim-label");
+    let r = gtk::ListBoxRow::builder().child(&l).activatable(false).build();
+    list.append(&r);
 }
 
 /// The width the table needs: its widest row, measured even while it is hidden.

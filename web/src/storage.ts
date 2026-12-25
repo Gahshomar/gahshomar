@@ -26,13 +26,13 @@ function browserLangs(): readonly string[] {
 }
 
 // The pinned dates in a saved record, in the user's order (none is a choice too). Without a list,
-// today and the next Nowruz are pinned, to show what the table is for.
+// only today is pinned.
 export function readPins(raw: string | null, today: string): string[] {
   try {
     const saved: unknown = raw && JSON.parse(raw).pins;
     if (Array.isArray(saved)) return [...new Set(saved.filter(isDate))];
   } catch { /* unreadable: start again */ }
-  return [today, core.fromYmd('persian', core.ymdOf(today, 'persian').year + 1, 1, 1)];
+  return [today];
 }
 
 function isDate(iso: unknown): iso is string {

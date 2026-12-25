@@ -110,7 +110,7 @@ async function walkthrough(page: Page, lang: Lang, kind: 'phone' | 'tablet' | 'd
   await say(page, w.pin);
   // the walkthrough is also a test: each step must do what the caption says
   const pinRows = page.locator('#pins tbody tr');
-  const pinned = phone ? 2 : await pinRows.count();
+  const pinned = phone ? 1 : await pinRows.count();
   await tap(page, '#pinBtn');
   if (phone) await page.evaluate(() => scrollTo({ top: 0 }));
   await tap(page, page.locator('#grid .day:not(.out)').nth(5));

@@ -288,6 +288,8 @@ Item {
     function shots() {
         for (const lang of ["fa", "en"]) {
             seed(lang)
+            // Pictures show dates of one's own (rule pinned-dates-own-dates): 6 and 8 days apart.
+            then(() => { root.act("clearPins"); for (const p of ["2026-12-28", "2027-01-03", "2027-01-11"]) root.act("togglePin", p) })
             resize(1240, 720)
             grab(lang + "-main")
             press("monthBtn")
@@ -528,6 +530,18 @@ Item {
                 then(() => exportDialog.close(), 300)
             }
             then(() => { for (const e of JSON.parse(Backend.export_info()).events) if (e.title.length > 60) root.act("deleteEvent", e.id) }, 300)
+            // the first run's table: only today, and a line about pinning another date
+            then(() => { root.act("clearPins"); root.act("togglePin", "2026-12-18") })
+            for (const [w, h] of [[360, 740], [768, 1024], [1280, 800], [1600, 900]]) {
+                const at = lang + " " + w + "x" + h + " one pin"
+                resize(w, h)
+                then(() => { pinsScrolled = scrollToPins() }, 50)
+                then(() => { check(at); const l = find("onePin"); if (!l || !l.visible || l.height < 10) fail(at + ": no line under the only pinned date") }, 300)
+                then(() => grabNow("sweep-" + at.replace(/ /g, "-")), 50)
+                then(() => scrollBack(), 50)
+            }
+            then(() => root.act("togglePin", "2026-12-28"))
+            then(() => { const l = find("onePin"); if (l && l.visible) fail(lang + ": the line stays under two dates") })
             // the dialogs, at a phone and a desktop size
             for (const [w, h] of [[360, 740], [1280, 800]]) {
                 resize(w, h)
@@ -767,6 +781,9 @@ Item {
             // a first run, in English: change everything with the app's own controls, then close the window
             then(() => { expect(tour.running === false && !root.v.state.toured, "a first run"); tour.begin() })
             then(() => tour.end())
+            then(() => expect(root.v.pins.length === 1 && root.v.pins[0].iso === "2026-12-19" && find("onePin").visible, "only today is pinned, with a line about pinning another date"))
+            grab("restart-1-first-run")
+            press("clearPins")
             for (const iso of ["2026-12-25", "2027-03-21", "2027-01-23", "2026-12-21"]) pinDay(iso)
             press("unpin-2027-01-23")
             shellDrag()

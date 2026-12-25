@@ -394,10 +394,10 @@ fn check_layout(ui: &Ui, run: &Run, at: &str) {
 // ---- the sweep ----
 
 async fn sweep(ui: &Rc<Ui>, run: &Run) {
-    // A few more pins than the default two, so the table shows real rows.
+    // A few more pins than the first run's one, so the table shows real rows.
     ui.act(|st| {
         let t = st.today;
-        for n in [-400, 40, 95] {
+        for n in [92, -400, 40, 95] {
             st.pins.push(t.add_days(n));
         }
     });
@@ -523,6 +523,47 @@ async fn sweep(ui: &Rc<Ui>, run: &Run) {
     }
     set_dark(false);
     long_names(ui, run).await;
+    one_pin(ui, run).await;
+}
+
+/// The first run's table: only today, and a line about pinning another date.
+async fn one_pin(ui: &Rc<Ui>, run: &Run) {
+    let today = ui.st.borrow().today;
+    ui.act(|st| st.pins = vec![today]);
+    for (lang, ln) in [(Lang::Fa, "fa"), (Lang::En, "en")] {
+        ui.set_lang(lang);
+        for (name, w, h, dark) in [
+            ("phone", 360, 740, false),
+            ("phone", 360, 740, true),
+            ("tablet-portrait", 800, 1280, false),
+            ("tablet-landscape", 1280, 800, true),
+            ("desktop-3pane", 1600, 900, false),
+        ] {
+            set_dark(dark);
+            resize(ui, w, h).await;
+            let stack = ui.parts.borrow().as_ref().and_then(|p| p.stack.clone());
+            if let Some(s) = &stack {
+                s.set_visible_child_name("pinned");
+                wait(300).await;
+            }
+            let at = format!("one-pin-{name}-{ln}{}", if dark { "-dark" } else { "" });
+            let line = || {
+                let text = t(&ui.st.borrow()).one_pin;
+                find(&win(ui), |w| w.downcast_ref::<gtk::Label>().is_some_and(|l| l.label() == text) && showing(w))
+            };
+            run.check(line().is_some(), || format!("{at}: no line under the only pinned date"));
+            check_layout(ui, run, &at);
+            shot(ui, run, &format!("sweep-{at}"));
+            ui.act(|st| st.pins.push(today.add_days(10)));
+            wait(300).await;
+            run.check(line().is_none(), || format!("{at}: the line stays under two dates"));
+            ui.act(|st| st.pins.truncate(1));
+            if let Some(s) = &stack {
+                s.set_visible_child_name("calendar");
+            }
+        }
+    }
+    set_dark(false);
 }
 
 /// Two long event names on one pinned day, one of them in two languages: they wrap at
@@ -1025,16 +1066,16 @@ async fn restart_change(ui: &Rc<Ui>, run: &Run) {
     change_event(ui, run, "sara", Some(EDITED)).await;
     change_event(ui, run, "wed", None).await;
 
-    // Pins: add three, unpin the two the app starts with, then move the last one up.
+    // Pins: add three, unpin the one the app starts with, then move the last one up.
     for d in [today.add_days(-400), today.add_days(5), today.add_days(12)] {
         ui.select(d);
         act(ui, "pin");
     }
-    let starting: Vec<Day> = ui.st.borrow().pins.iter().copied().take(2).collect();
-    for d in starting {
-        ui.select(d);
-        act(ui, "pin");
-    }
+    run.check(ui.st.borrow().pins.first() == Some(&today) && ui.st.borrow().pins.len() == 4, || {
+        "the app does not start with only today pinned".into()
+    });
+    ui.select(today);
+    act(ui, "pin");
     ui.act(|st| gahshomar_core::pins::move_pin(&mut st.pins, 2, 0));
 
     // Settings: the language first (it brings its own calendar and week), then the rest.

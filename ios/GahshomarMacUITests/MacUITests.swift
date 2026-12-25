@@ -26,9 +26,14 @@ final class MacUITests: XCTestCase {
 
     // MARK: helpers
 
+    /// For the website's and the stores' pictures: dates of one's own, 6 and 8 days apart
+    /// (rule pinned-dates-own-dates).
+    static let ownDates = "2026-12-28,2027-01-03,2027-01-11"
+
     @discardableResult
     func launch(_ lang: AppLang, dark: Bool = false, demo: Bool = true, tour: Bool = false, widgets: Bool = false,
-                months: Bool = false, size: String = "1180x680", extra: [String] = []) -> Strings {
+                months: Bool = false, pins: String = "2026-12-18,2027-03-21", size: String = "1180x680",
+                extra: [String] = []) -> Strings {
         app = XCUIApplication()
         app.launchArguments = [
             "-GahshomarReset", "YES",
@@ -41,7 +46,8 @@ final class MacUITests: XCTestCase {
             "-ApplePersistenceIgnoreState", "YES",
         ]
         if demo { app.launchArguments += ["-GahshomarDemo", "YES"] }
-        if !tour { app.launchArguments += ["-GahshomarNoTour", "YES"] }
+        // The tour shows the first run as it is: only today is pinned.
+        if !tour { app.launchArguments += ["-GahshomarNoTour", "YES", "-GahshomarPins", pins] }
         if widgets { app.launchArguments += ["-GahshomarWidgets", "YES"] }
         if months { app.launchArguments += ["-GahshomarWidgetMonths", "YES"] }
         app.launchArguments += extra
@@ -134,14 +140,14 @@ final class MacUITests: XCTestCase {
     func testScreens() {
         for (lang, dark) in [(AppLang.fa, false), (.en, true), (.fa, true), (.en, false)] {
             let tag = "\(lang.rawValue)-\(dark ? "dark" : "light")"
-            launch(lang, dark: dark)
+            launch(lang, dark: dark, pins: Self.ownDates)
             // The mockup's selection: Yalda night.
             click("day-2026-12-21")
             settle()
             snap("main-\(tag)")
             checkToolbarText(lang.strings)
             app.terminate()
-            launch(lang, dark: dark, size: "1560x680")
+            launch(lang, dark: dark, pins: Self.ownDates, size: "1560x680")
             click("day-2026-12-21")
             settle()
             snap("wide-\(tag)")
@@ -199,6 +205,13 @@ final class MacUITests: XCTestCase {
                 click(step == steps.last ? "tourDone" : "tourNext")
                 XCTAssertTrue(title.waitForNonExistence(timeout: 5), "tour step \(i + 1) stayed open")
             }
+            // Only today is pinned, with a line about pinning another date, which goes with the second.
+            XCTAssertTrue(el("pin-2026-12-18").exists && el("onePin").exists, "no line under the only pinned date")
+            XCTAssertFalse(el("pin-2027-03-21").exists)
+            snap("first-run-\(tag)")
+            click("day-2026-12-21")
+            click("pinButton")
+            XCTAssertTrue(el("pin-2026-12-21").waitForExistence(timeout: 3) && el("onePin").waitForNonExistence(timeout: 3), "the line stays under two dates")
             // Again from Settings, with the keyboard: Return goes on, and Escape ends the last step.
             func again() {
                 app.typeKey(",", modifierFlags: .command)
@@ -567,7 +580,7 @@ final class MacUITests: XCTestCase {
         click("save")
         XCTAssertTrue(row("Violin").waitForExistence(timeout: 3))
 
-        // Today and Nowruz are pinned; pin a third, then today again, so it comes last.
+        // Today and Nowruz are pinned (see launch); pin a third, then today again, so it comes last.
         click("pinButton")
         click("day-2026-12-18")
         click("pinButton")

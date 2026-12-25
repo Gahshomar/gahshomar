@@ -222,6 +222,7 @@ export function Pins({ pins, setPins, itemsOn, select, narrow, pane }: Props) {
         ) : (
           <div className="empty">{narrow ? t.tapPin : t.none}</div>
         )}
+        {pins.length === 1 && <div className="one">{t.one}</div>}
       </div>
       {narrow && pins.length > 0 && (
         <div className="card acts"><button className="rowBtn clr" id="clrPins" onClick={() => setPins([])}>{t.clear}</button></div>

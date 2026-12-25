@@ -15,6 +15,11 @@ public class FlowTests
         using var app = new App(lang, video: $"pin-{lang}");
         app.Step("Today: 27 Azar 1405, December 18, 2026", "امروز: ۲۷ آذر ۱۴۰۵، ۱۸ دسامبر ۲۰۲۶");
         App.Settle(1200);
+        // The first run pins only today; a line under it says what a second date is for.
+        Assert.NotNull(app.Find("pin-" + App.Today));
+        var strings = lang == "fa" ? Gahshomar.Kit.Strings.Fa : Gahshomar.Kit.Strings.En;
+        Assert.Equal(strings.OnePin, app.Text("OnePin"));
+        app.Shot($"one-pin-{lang}");
         // Yalda: 30 Azar 1405 = 21 December 2026.
         app.Step("Pick a day: Yalda night, its other calendar's date", "روزی را برگزینید: شب یلدا و تاریخ میلادی‌اش");
         app.Mouse("day-2026-12-21");
@@ -24,6 +29,8 @@ public class FlowTests
         App.Settle(800);
         app.Step("Pin it to the pinned dates", "سنجاق کردن به تاریخ‌های سنجاق‌شده");
         app.Mouse("PinButton");
+        App.Settle(600);
+        Assert.Null(app.TryFind("OnePin"));
         app.Step("Two months on with the arrows, pin another day", "دو ماه جلوتر با پیکان‌ها و سنجاق روزی دیگر");
         app.Mouse("NextMonth");
         app.Mouse("NextMonth");

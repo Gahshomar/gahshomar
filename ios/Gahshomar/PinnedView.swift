@@ -50,7 +50,7 @@ struct PinnedView: View {
                     .accessibilityIdentifier("pinnedList")
                 } else {
                     PinnedRows(rows: rows, direction: model.prefs.lang.isRTL ? .rightToLeft : .leftToRight,
-                               clearAll: (hint: t.reorderHint, title: t.clearAll), identifier: "pinnedList", model: model) {
+                               footer: rows.count == 1 ? t.onePin : t.reorderHint, clearAll: t.clearAll, identifier: "pinnedList", model: model) {
                         PinnedRowView(row: $0)
                     } header: {
                         PinnedHeader()

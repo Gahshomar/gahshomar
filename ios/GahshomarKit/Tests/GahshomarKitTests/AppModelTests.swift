@@ -49,8 +49,8 @@ struct AppModelTests {
         m.select("2026-12-19")
         #expect(m.hasSamples && !m.listsSample)
         m.goToday()
-        // Today and next Nowruz start pinned.
-        #expect(m.pins == ["2026-12-18", "2027-03-21"])
+        // Only today starts pinned.
+        #expect(m.pins == ["2026-12-18"])
     }
 
     @Test func savedChoicesWin() {
@@ -223,6 +223,7 @@ struct AppModelTests {
     @Test func pinnedDatesAreKept() {
         let store = MemoryStore()
         let a = model(store)
+        a.select("2027-03-21"); a.togglePin()
         a.select("2026-12-21"); a.togglePin()
         a.select("2026-12-25"); a.togglePin()
         #expect(model(store).pins == ["2026-12-18", "2027-03-21", "2026-12-21", "2026-12-25"])
@@ -282,7 +283,7 @@ struct AppModelTests {
         #expect(m.prefs == Prefs(lang: .fa, calendar: "gregorian", occasions: true, week: 1, afghanNames: true))
         #expect(m.pins == ["2027-03-21", "2026-12-21"])
         let bad = MemoryStore([AppModel.Keys.pins: "{}"])
-        #expect(model(bad).pins == ["2026-12-18", "2027-03-21"])
+        #expect(model(bad).pins == ["2026-12-18"])
         #expect(bad.values[AppModel.Keys.pins + ".unreadable"] == "{}")
     }
 

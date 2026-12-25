@@ -21,6 +21,8 @@ public sealed class PinnedTable : UserControl
         IsItemClickEnabled = true,
     };
     readonly TextBlock empty = new() { TextWrapping = TextWrapping.WrapWholeWords, Margin = new Thickness(16, 12, 16, 16) };
+    /// <summary>Under a single date: how to go on.</summary>
+    readonly TextBlock one = new() { TextWrapping = TextWrapping.WrapWholeWords, Margin = new Thickness(16, 8, 16, 12) };
     List<PinnedRow> rows = [];
     string selected = "";
     CalendarKind cal;
@@ -51,6 +53,8 @@ public sealed class PinnedTable : UserControl
         list.DragItemsCompleted += (_, _) =>
             Reordered?.Invoke(list.Items.OfType<FrameworkElement>().Select(i => (string)i.Tag));
         list.ItemContainerStyle = ContainerStyle();
+        list.Footer = one;
+        AutomationProperties.SetAutomationId(one, "OnePin");
         AutomationProperties.SetAutomationId(list, "PinnedList");
         SizeChanged += (_, e) =>
         {
@@ -129,6 +133,9 @@ public sealed class PinnedTable : UserControl
         empty.Text = t.NoPins;
         empty.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         empty.Style = (Style)res["SecondaryBody"];
+        one.Text = t.OnePin;
+        one.Visibility = rows.Count == 1 ? Visibility.Visible : Visibility.Collapsed;
+        one.Style = (Style)res["SecondaryBody"];
         foreach (var r in rows) list.Items.Add(Row(r, f));
     }
 

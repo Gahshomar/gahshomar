@@ -146,7 +146,7 @@ for (const lang of ['fa', 'en'] as const) {
       await page.goto('./');
       await page.evaluate(() => document.fonts.ready);
       await page.locator('#pinsTab').click();
-      await expect(page.locator('#pins tbody tr')).toHaveCount(2);
+      await expect(page.locator('#pins tbody tr')).toHaveCount(1); // only today
       await shot(page, info, `pinned-${lang}-${scheme}`, false);
     });
   }

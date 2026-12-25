@@ -193,6 +193,21 @@ QQC2.Page {
                 clip: true
                 interactive: !tbl.embedded
                 model: pinRows
+                // With a single date: how to go on.
+                footer: Item {
+                    width: ListView.view.width
+                    visible: tbl.pins.length === 1
+                    height: visible ? oneHint.implicitHeight : 0
+                    QQC2.Label {
+                        id: oneHint
+                        objectName: "onePin"
+                        width: parent.width
+                        text: root.t("onePin")
+                        wrapMode: Text.Wrap
+                        color: Kirigami.Theme.disabledTextColor
+                        padding: Kirigami.Units.largeSpacing
+                    }
+                }
                 QQC2.ScrollBar.vertical: QQC2.ScrollBar { id: vbar }
                 readonly property real barW: vbar.visible && vbar.size < 1 ? vbar.width : 0
                 // The rows that make way slide, as in KDE's own lists.

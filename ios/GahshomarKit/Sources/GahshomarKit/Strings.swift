@@ -54,7 +54,7 @@ public struct Strings: Sendable {
     /// The iPhone's two tabs are `calendarTab` and `pinned`.
     public let calendarTab: String, more: String, tapToPin: String, showMonth: String
     public let pinned: String, pinnedTitle: String, done: String, clearAll: String
-    public let fromPrevious: String, noPins: String, reorderHint: String
+    public let fromPrevious: String, noPins: String, onePin: String, reorderHint: String
     public let weekdayColumn: String, comingUp: String
     public let todayW: String, thisDay: String, tomorrow: String
     public let inDays: @Sendable (String) -> String
@@ -114,6 +114,7 @@ extension Strings {
         pinned: "Pinned", pinnedTitle: "Pinned Dates", done: "Done", clearAll: "Clear All",
         fromPrevious: "From previous",
         noPins: "No pinned dates yet. Select a day and press “Pin” to compare dates and count the days between them.",
+        onePin: "Pin another date to see the days between them.",
         reorderHint: "Drag ≡ to reorder.",
         weekdayColumn: "Weekday", comingUp: "Coming up",
         todayW: "Today", thisDay: "This day", tomorrow: "Tomorrow",
@@ -188,6 +189,7 @@ extension Strings {
         pinned: "سنجاق‌شده", pinnedTitle: "تاریخ‌های سنجاق‌شده", done: "تمام", clearAll: "پاک کردن همه",
         fromPrevious: "از ردیف قبل",
         noPins: "هنوز تاریخی سنجاق نشده. روزی را برگزینید و «سنجاق» را بزنید تا تاریخ‌ها را کنار هم ببینید و روزهای میانشان را بشمارید.",
+        onePin: "تاریخ دیگری سنجاق کنید تا فاصلهٔ روزها را ببینید.",
         reorderHint: "برای جابه‌جایی، ≡ را بکشید.",
         weekdayColumn: "روز هفته", comingUp: "پیش رو",
         todayW: "امروز", thisDay: "همین روز", tomorrow: "فردا",

@@ -175,9 +175,7 @@ public final class AppModel {
             pins = saved
         } else {
             if let savedPins { store.set(savedPins, forKey: Keys.pins + ".unreadable") }
-            // Start with today and the next Nowruz pinned, to show what the table is for.
-            let y = (try? ymdOf(iso: today, calendar: .persian).year) ?? 1405
-            pins = [today] + [(try? fromYmd(calendar: .persian, year: y + 1, month: 1, dayOfMonth: 1))].compactMap { $0 }
+            pins = [today]
         }
         save()
     }

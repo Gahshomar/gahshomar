@@ -26,9 +26,14 @@ final class GahshomarUITests: XCTestCase {
 
     // MARK: helpers
 
+    /// For the website's and the stores' pictures: dates of one's own, 6 and 8 days apart
+    /// (rule pinned-dates-own-dates).
+    static let ownDates = "2026-12-28,2027-01-03,2027-01-11"
+
     @discardableResult
     func launch(_ lang: AppLang, dark: Bool = false, demo: Bool = true, tour: Bool = false, widgets: Bool = false,
-                width: Double? = nil, textSize: String? = nil, extra: [String] = []) -> Strings {
+                pins: String = "2026-12-18,2027-03-21", width: Double? = nil, textSize: String? = nil,
+                extra: [String] = []) -> Strings {
         app = XCUIApplication()
         app.launchArguments = [
             "-GahshomarReset", "YES",
@@ -38,7 +43,8 @@ final class GahshomarUITests: XCTestCase {
             "-GahshomarAppearance", dark ? "dark" : "light",
         ]
         if demo { app.launchArguments += ["-GahshomarDemo", "YES"] }
-        if !tour { app.launchArguments += ["-GahshomarNoTour", "YES"] }
+        // The tour shows the first run as it is: only today is pinned.
+        if !tour { app.launchArguments += ["-GahshomarNoTour", "YES", "-GahshomarPins", pins] }
         if widgets { app.launchArguments += ["-GahshomarWidgets", "YES"] }
         if let width { app.launchArguments += ["-GahshomarWidth", String(width)] }
         if let textSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize] }
@@ -242,7 +248,7 @@ final class GahshomarUITests: XCTestCase {
     /// other two combinations too.
     func testScreens() {
         for (lang, dark) in [(AppLang.fa, false), (.en, true)] {
-            let t = launch(lang, dark: dark)
+            let t = launch(lang, dark: dark, pins: Self.ownDates)
             let tag = lang.rawValue + (dark ? "-dark" : "-light")
             settle()
             snap("main-\(tag)")
@@ -274,7 +280,7 @@ final class GahshomarUITests: XCTestCase {
             settle()
             snap("pinned-\(tag)")
             // Five pins fold the month to one week; the handle opens it again.
-            for d in ["2026-12-08", "2026-12-15", "2026-12-20"] { tap("day-\(d)") }
+            for d in ["2026-12-08", "2026-12-20"] { tap("day-\(d)") }
             XCTAssertTrue(el("showMonth").waitForExistence(timeout: 3), "five pins did not fold the month")
             settle()
             XCTAssertTrue(el("day-2026-12-20").exists, "the week shown is not the selected day's")
@@ -522,7 +528,7 @@ final class GahshomarUITests: XCTestCase {
     func testTablet() {
         for (lang, dark) in [(AppLang.fa, false), (.en, true)] {
             XCUIDevice.shared.orientation = .landscapeLeft
-            launch(lang, dark: dark)
+            launch(lang, dark: dark, pins: Self.ownDates)
             settle()
             if !el("day-2026-12-21").waitForExistence(timeout: 5) {
                 snap("FAILED-ipad-\(lang.rawValue)")
@@ -530,9 +536,11 @@ final class GahshomarUITests: XCTestCase {
             }
             tap("day-2026-12-21")
             tap("pinButton")
+            XCTAssertTrue(el("pin-2026-12-21").waitForExistence(timeout: 3))
+            tap("pinButton") // unpinned again: the pictures show dates of one's own only
+            XCTAssertTrue(el("pin-2026-12-21").waitForNonExistence(timeout: 3))
             settle()
             snap("ipad-landscape-\(lang.rawValue)-\(dark ? "dark" : "light")")
-            XCTAssertTrue(el("pin-2026-12-21").exists)
             XCTAssertTrue(el("otherDate").label.contains(lang == .fa ? "۲۱" : "30 Azar 1405"))
             endClip() // simctl records portrait and landscape on the same portrait canvas
             XCUIDevice.shared.orientation = .portrait
@@ -544,7 +552,7 @@ final class GahshomarUITests: XCTestCase {
             // Portrait keeps the board from 800 points (11-inch and larger); an iPad mini (744)
             // gets the phone layout, with the pinned dates on their own tab.
             if app.windows.firstMatch.frame.width >= 800 {
-                XCTAssertTrue(el("pin-2026-12-21").waitForExistence(timeout: 3))
+                XCTAssertTrue(el("pin-2027-01-11").waitForExistence(timeout: 3))
             } else {
                 XCTAssertTrue(pinnedTab.waitForExistence(timeout: 3))
             }
@@ -1444,6 +1452,22 @@ final class GahshomarUITests: XCTestCase {
         ], tablet: true)
     }
 
+    /// The first run: only today is pinned, with a line about pinning another date, which goes with the second.
+    private func checkOnlyTodayPinned(_ t: Strings) {
+        let phone = pinnedTab.exists
+        if phone { openPinnedTab() }
+        let hint = app.staticTexts[t.onePin]
+        XCTAssertTrue(el("pin-2026-12-18").waitForExistence(timeout: 3) && hint.waitForExistence(timeout: 3), "no line under the only pinned date")
+        XCTAssertEqual(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'pin-20'")).count, 1)
+        settle()
+        snap("\(phone ? "" : "ipad-")first-run-pinned-\(lang.rawValue)")
+        tap("day-2026-12-21")
+        if !phone { tap("pinButton") }
+        XCTAssertTrue(el("pin-2026-12-21").waitForExistence(timeout: 3) && hint.waitForNonExistence(timeout: 3), "the line stays under two dates")
+        settle()
+        snap("\(phone ? "" : "ipad-")first-run-two-pinned-\(lang.rawValue)")
+    }
+
     /// `targets`: the id of each step's control; empty: the rows of the iPad's Coming up.
     private func checkTour(at targets: [TourStep: String], tablet: Bool = false) {
         // One misplaced card does not hide what the next steps look like.
@@ -1497,6 +1521,7 @@ final class GahshomarUITests: XCTestCase {
                 next.tap()
             }
             XCTAssertTrue(app.buttons[t.tourDone].waitForNonExistence(timeout: 3), "the tour does not end")
+            checkOnlyTodayPinned(t)
         }
         if tablet { XCUIDevice.shared.orientation = .portrait }
     }
