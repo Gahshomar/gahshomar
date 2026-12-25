@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One Linux desktop with Gahshomar on it, on a VNC screen for linux/try/server.py:
-#   linux/try/session.sh gnome|plasma|xfce|mate|cinnamon|budgie|lxqt|cosmic|sway|i3 fa|en light|dark WIDTH HEIGHT
+#   linux/try/session.sh gnome|plasma|xfce|mate|cinnamon|budgie|lxqt|cosmic|omarchy4|sway|i3 fa|en light|dark WIDTH HEIGHT
 # Runs until killed, as a normal user, in the image of linux/tests/desktops/Dockerfile (target
 # "try"). Prints "ready" once the desktop is up. Nothing of Gahshomar is set beforehand: the
 # first opening is the real first start. Each desktop and language keeps its own home.
@@ -196,6 +196,17 @@ RC
       sleep 0.3
     done &
     sleep 5 ;;
+  omarchy4)
+    . "$FILMS/omarchy4-config.inc"
+    WLR_BACKENDS=x11 WLR_RENDERER=pixman labwc &
+    WAYLAND_DISPLAY=$(wayland); export WAYLAND_DISPLAY
+    wlr-randr --output X11-1 --custom-mode "${W}x$H"
+    dbus-update-activation-environment --all
+    # Its bar is only text on the desktop, dark in the light theme.
+    swaybg -c "$([ "$THEME" = dark ] && echo "#2b3440" || echo "#c3cbd8")" &
+    omarchy4 &
+    sleep 5
+    gahshomar tray & ;; # steps aside for the plugin
   sway)
     . "$FILMS/sway-config.inc"
     export XDG_CURRENT_DESKTOP=sway XDG_SESSION_TYPE=wayland

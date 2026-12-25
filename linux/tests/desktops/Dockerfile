@@ -45,6 +45,21 @@ RUN dnf -y -q install gtk4-layer-shell poppler-glib librsvg2 && dnf -q clean all
  && curl -fsSLO $O/default/walker/themes/omarchy-default/style.css \
  && curl -fsSLO $O/default/walker/themes/omarchy-default/layout.xml && rm -rf /tmp/w
 
+# Omarchy 4's own shell (a bar for Quickshell), two of its themes, and its fonts. The pragma
+# asks for a load option that only Omarchy's build of Quickshell has.
+RUN dnf -y -q install quickshell qt6-qt5compat jq socat && dnf -q clean all \
+ && mkdir -p /tmp/o /usr/share/omarchy /usr/share/fonts/jetbrains-mono-nerd && cd /tmp/o \
+ && curl -fsSL -o o.tar.gz https://codeload.github.com/omacom/omarchy/tar.gz/refs/tags/v4.6.3 \
+ && curl -fsSLO https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/JetBrainsMono.tar.xz \
+ && echo 'ef552a3e638f25125c6ad4c51176a6adcdce295ab1d2ffacf0db060caf8c1582  JetBrainsMono.tar.xz' | sha256sum -c \
+ && tar xf o.tar.gz --strip-components=1 -C /usr/share/omarchy --wildcards '*/shell' '*/bin' '*/config' '*/default' '*/version' \
+      '*/themes/tokyo-night' '*/themes/catppuccin-latte' \
+ && tar xf JetBrainsMono.tar.xz -C /usr/share/fonts/jetbrains-mono-nerd JetBrainsMonoNerdFont-Regular.ttf JetBrainsMonoNerdFont-Bold.ttf \
+ && cp /usr/share/omarchy/default/fonts/omarchy/omarchy.ttf /usr/share/fonts/jetbrains-mono-nerd/ \
+ && sed -i '/pragma OmarchyLoadPatch/d' /usr/share/omarchy/shell/shell.qml \
+ && printf '%s\n' '<fontconfig><alias binding="strong"><family>monospace</family><prefer><family>JetBrainsMono Nerd Font</family></prefer></alias></fontconfig>' \
+      > /usr/share/omarchy/fonts.conf && rm -rf /tmp/o
+
 FROM fedora:latest AS build
 RUN dnf -y -q install cargo clang gcc-c++ git lld gtk4-devel libadwaita-devel libxkbcommon-devel \
       cmake meson json-glib-devel xfce4-panel-devel mate-panel-devel budgie-desktop-devel lxqt-panel-devel liblxqt-devel lxqt-build-tools \

@@ -253,7 +253,7 @@ pub fn run() -> i32 {
 
 /// Owned on the session bus while a panel holds Gahshomar's own applet (linux/cinnamon,
 /// linux/panels): the tray icon steps aside, so the panel has one of them.
-const APPLET_NAME: &str = "org.gahshomar.Gahshomar.Applet";
+pub const APPLET_NAME: &str = "org.gahshomar.Gahshomar.Applet";
 
 /// Whether the panel applet is there, and then each time that changes.
 fn watch_applet() -> (bool, Receiver<bool>) {

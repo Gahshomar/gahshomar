@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "org.gahshomar.Gahshomar",
+  "name": "Gahshomar Persian Calendar",
+  "version": "6.0.0",
+  "author": "Gahshomar",
+  "license": "MIT",
+  "description": "Today's Persian date, with the month and your yearly events a click away",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Gahshomar Persian Calendar",
+    "description": "Today's Persian date, with the month and your yearly events a click away",
+    "category": "Time",
+    "allowMultiple": false,
+    "defaultSection": "center"
+  }
+}
