@@ -97,7 +97,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: videos-gtk
+          name: gtk-recordings
           path: ${{ runner.temp }}/gtk/gtk-flows.webm
 
   # The GNOME Shell top-bar extension: its date logic under gjs, then the extension
@@ -133,7 +133,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: videos-gnome-shell
+          name: gnome-shell-recordings
           path: ${{ runner.temp }}/gnome-shell/gnome-shell.webm
 
   # The oldest libraries the app is built for: GTK 4.14 and libadwaita 1.5 (Ubuntu 24.04).
