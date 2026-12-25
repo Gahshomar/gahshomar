@@ -23,6 +23,18 @@ pub struct Hit {
     pub title: String,
     /// "Mon 30 Azar 1405 · in 3 days".
     pub sub: String,
+    /// "30 Azar · in 3 days", to go after the title where there is only one line.
+    pub short: String,
+}
+
+/// What a launcher lists before anything is typed: today, and what is coming up.
+pub fn suggestions(ctx: &Ctx, book: &EventBook, today: Day) -> Vec<String> {
+    let coming = book.upcoming(today, gahshomar_core::events::COMING_UP_DAYS, &ctx.filter());
+    let key = |it: &gahshomar_core::Item| {
+        let kind = if it.kind == ItemKind::Event { "event" } else { "occasion" };
+        format!("{kind}/{}/{}", it.date.to_iso(), it.id)
+    };
+    std::iter::once("today".to_string()).chain(coming.iter().map(key)).collect()
 }
 
 /// The keys of the results for `query`, best first.
@@ -74,11 +86,8 @@ pub fn hit(ctx: &Ctx, book: &EventBook, today: Day, key: &str) -> Option<Hit> {
     let t = strings(ctx.lang);
     let weekday_and = |day: Day, cal| format!("{} {}", ctx.weekday(day), ctx.long(day, cal));
     if key == "today" {
-        return Some(Hit {
-            day: today,
-            title: weekday_and(today, CalendarKind::Persian),
-            sub: ctx.long(today, CalendarKind::Gregorian),
-        });
+        let (title, sub) = (weekday_and(today, CalendarKind::Persian), ctx.long(today, CalendarKind::Gregorian));
+        return Some(Hit { day: today, title, short: sub.clone(), sub });
     }
     let (kind, rest) = key.split_once('/')?;
     let (iso, id) = rest.split_once('/')?;
@@ -94,23 +103,20 @@ pub fn hit(ctx: &Ctx, book: &EventBook, today: Day, key: &str) -> Option<Hit> {
             } else {
                 ctx.countdown(n, true)
             };
-            return Some(Hit { day, title: weekday_and(day, cal.other()), sub: format!("{typed}{}{away}", t.sep()) });
+            let (title, sub) = (weekday_and(day, cal.other()), format!("{typed}{}{away}", t.sep()));
+            return Some(Hit { day, title, short: sub.clone(), sub });
         }
         "event" => ItemKind::Event,
         "occasion" => ItemKind::Occasion,
         _ => return None,
     };
     let item = book.items_on(day, &ctx.filter()).into_iter().find(|i| i.kind == kind && i.id == id)?;
+    let (title, sep, away) = (ctx.item_title(&item, book), t.sep(), ctx.countdown(n, true));
     Some(Hit {
         day,
-        title: ctx.item_title(&item, book),
-        sub: format!(
-            "{} {}{}{}",
-            ctx.weekday_short(day),
-            ctx.long(day, CalendarKind::Persian),
-            t.sep(),
-            ctx.countdown(n, true)
-        ),
+        sub: format!("{} {}{sep}{away}", ctx.weekday_short(day), ctx.long(day, CalendarKind::Persian)),
+        short: format!("{}{sep}{away}", ctx.day_month(day, CalendarKind::Persian)),
+        title,
     })
 }
 
@@ -191,6 +197,27 @@ mod tests {
         assert_eq!(results(Lang::Fa, "امروز"), one("2026-12-18", "جمعه ۲۷ آذر ۱۴۰۵", "۱۸ دسامبر ۲۰۲۶"));
         assert!(results(Lang::En, "1405/13/1").is_empty());
         assert_eq!(hit(&ctx(Lang::En), &book(), today(), "nonsense"), None);
+    }
+
+    #[test]
+    fn short_for_launchers() {
+        let lines = |lang, q: &str| {
+            let (c, b) = (ctx(lang), book());
+            let keys = if q.is_empty() { suggestions(&c, &b, today()) } else { find(&c, &b, today(), q) };
+            keys.iter()
+                .map(|k| hit(&c, &b, today(), k).unwrap())
+                .map(|h| format!("{}|{}", h.title, h.short))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(lines(Lang::En, "yalda"), ["Yalda night|30 Azar · in 3 days"]);
+        assert_eq!(lines(Lang::Fa, "yalda"), ["شب یلدا|۳۰ آذر، ۳ روز دیگر"]);
+        assert_eq!(lines(Lang::En, "1405/9/30"), ["Monday December 21, 2026|30 Azar 1405 · in 3 days"]);
+        let first = [
+            "Friday 27 Azar 1405|December 18, 2026",
+            "Sara’s birthday|28 Azar · Tomorrow",
+            "Yalda night|30 Azar · in 3 days",
+        ];
+        assert_eq!(lines(Lang::En, "")[..3], first);
     }
 
     #[test]

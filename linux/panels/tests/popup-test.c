@@ -63,6 +63,13 @@ static void result(const char *name, gboolean ok) {
 
 static void expect(const char *name, const char *text) { result(name, until(text, TRUE)); }
 
+/* The keyboard is on the button that shows `text`. */
+static void expect_focus(const char *name, const char *text) {
+  GtkWidget *w = gtk_window_get_focus(GTK_WINDOW(window));
+  GtkWidget *label = w && GTK_IS_BIN(w) ? gtk_bin_get_child(GTK_BIN(w)) : NULL;
+  result(name, label && GTK_IS_LABEL(label) && g_str_equal(gtk_label_get_text(GTK_LABEL(label)), text));
+}
+
 static void press(const char *text) {
   GtkWidget *w = until(text, TRUE) ? find(text) : NULL;
   while (w && !GTK_IS_BUTTON(w))
@@ -116,6 +123,14 @@ static void look_cut(GtkWidget *w, gpointer data) {
     if (pango_layout_is_ellipsized(l) || lw > width || lh > gtk_widget_get_allocated_height(w) || x < 0
         || x + width > gtk_widget_get_allocated_width(window)) {
       g_print("cut: %s\n", gtk_label_get_text(GTK_LABEL(w)));
+      *(gboolean *) data = FALSE;
+    }
+  }
+  if (GTK_IS_POPOVER(w)) {
+    int x, y;
+    gtk_widget_translate_coordinates(w, window, 0, 0, &x, &y);
+    if (x < 0 || x + gtk_widget_get_allocated_width(w) > gtk_widget_get_allocated_width(window)) {
+      g_print("cut: a menu %d wide in %d\n", gtk_widget_get_allocated_width(w), gtk_widget_get_allocated_width(window));
       *(gboolean *) data = FALSE;
     }
   }
@@ -193,6 +208,7 @@ int main(int argc, char **argv) {
   expect("the month button opens the twelve months", W("Farvardin", "فروردین"));
   expect("to the last", W("Esfand", "اسفند"));
   expect_whole("month names whole");
+  expect_focus("with the keyboard on the current one", W("Azar", "آذر"));
   picture("months");
   press(W("Farvardin", "فروردین"));
   expect("a picked month keeps the day of the month", W("Friday 21 Farvardin 1405", "جمعه ۲۱ فروردین ۱۴۰۵"));

@@ -72,6 +72,12 @@ pub fn load_css() {
     css.load_from_string(include_str!("style.css"));
     if let Some(d) = gtk::gdk::Display::default() {
         gtk::style_context_add_provider_for_display(&d, &css, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
+        // Other desktops' icon themes may lack some of ours (MATE's has no pin and no grip) and
+        // would show "missing image": then all icons come from libadwaita's own theme.
+        let icons = gtk::IconTheme::for_display(&d);
+        if ["list-drag-handle-symbolic", "view-pin-symbolic"].iter().any(|i| !icons.has_icon(i)) {
+            gtk::Settings::for_display(&d).set_gtk_icon_theme_name(Some("Adwaita"));
+        }
     }
 }
 

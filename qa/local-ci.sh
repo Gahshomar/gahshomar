@@ -127,9 +127,12 @@ if runs linux.yml; then
         check "linux: GTK $t on Fedora, as in CI" docker run --rm -v "$PWD:/src:ro" -v "$OUT/fedora-$t:/out" -w /src \
           -e GAHSHOMAR_TEST_FAST=1 gahshomar-desktops linux/tests/gtk.sh "$t" /out
       done
-      mkdir -p "$OUT/panels" "$OUT/cinnamon" "$OUT/gnome-shell"
+      mkdir -p "$OUT/panels" "$OUT/mate" "$OUT/cinnamon" "$OUT/gnome-shell"
       check "linux: panels' month popup" docker run --rm -v "$PWD:/src:ro" -v "$OUT/panels:/out" gahshomar-desktops \
         /src/linux/tests/panels.sh /out /src/target/debug/gahshomar
+      check "linux: Walker results" docker run --rm -v "$PWD:/src:ro" gahshomar-desktops /src/linux/tests/walker.sh /src/target/debug/gahshomar
+      check "linux: MATE applet" docker run --rm -v "$PWD:/src:ro" -v "$OUT/mate:/out" gahshomar-desktops \
+        /src/linux/tests/mate.sh /out /src/target/debug/gahshomar
       check "linux: Cinnamon applet" docker run --rm -v "$PWD:/src:ro" -v "$OUT/cinnamon:/out" gahshomar-desktops \
         /src/linux/tests/cinnamon.sh /out /src/target/debug/gahshomar
       check "linux: extension date logic" docker run --rm -v "$PWD:/src:ro" -w /src gahshomar-desktops gjs -m linux/gnome-shell/tests/test-cal.js

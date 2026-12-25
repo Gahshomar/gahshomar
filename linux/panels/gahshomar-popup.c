@@ -5,6 +5,8 @@
 #define BUS_NAME "org.gahshomar.Gahshomar.Service"
 #define OBJECT_PATH "/org/gahshomar/Gahshomar/Service"
 #define INTERFACE "org.gahshomar.Gahshomar.Service1"
+/* Owned while a panel shows the date: the tray icon steps aside (linux/cli/src/tray.rs). */
+#define APPLET_NAME "org.gahshomar.Gahshomar.Applet"
 #define COMING_DAYS 60
 #define COMING_SHOWN 3
 
@@ -39,6 +41,9 @@ struct _GahshomarPopup {
 
 G_DEFINE_TYPE(GahshomarPopup, gahshomar_popup, GTK_TYPE_BOX)
 
+/* A panel may hold more than one; they share the process and the name. */
+static guint applets, applet_name;
+
 enum { TODAY, DONE, N_SIGNALS };
 static guint popup_signals[N_SIGNALS];
 
@@ -48,7 +53,7 @@ static const char CSS[] =
   ".gahshomar-title { font-size: 1.25em; font-weight: bold; }"
   ".gahshomar-small { font-size: 0.9em; }"
   ".gahshomar-heading { font-weight: bold; }"
-  ".gahshomar-cell { padding: 6px 4px; }"
+  ".gahshomar-cell { padding: 6px 2px; }"
   ".gahshomar-day { padding: 0; min-width: 34px; min-height: 34px; }"
   ".gahshomar-day.gahshomar-other { opacity: 0.5; }"
   ".gahshomar-day.gahshomar-today, .gahshomar-cell.gahshomar-on {"
@@ -90,6 +95,7 @@ static void set_name(GtkWidget *w, const char *name) {
 
 static void clear(GtkWidget *container) {
   gtk_container_foreach(GTK_CONTAINER(container), (GtkCallback) gtk_widget_destroy, NULL);
+  g_object_set_data(G_OBJECT(container), "on", NULL);
 }
 
 /* A number in the language's digits. */
@@ -207,10 +213,17 @@ static void fill_picker(GahshomarPopup *self, GtkWidget *grid, int i, const char
   GtkWidget *b = add_class(gtk_button_new_with_label(text), "gahshomar-cell");
   gtk_button_set_relief(GTK_BUTTON(b), GTK_RELIEF_NONE);
   if (on)
-    add_class(b, "gahshomar-on");
+    g_object_set_data(G_OBJECT(grid), "on", add_class(b, "gahshomar-on"));
   g_object_set_data(G_OBJECT(b), "n", GINT_TO_POINTER(n));
   g_signal_connect(b, "clicked", pick, self);
   gtk_grid_attach(GTK_GRID(grid), b, i % 3, i / 3, 1, 1);
+}
+
+/* A picker opens with the keyboard on its current cell; GTK alone takes the last one. */
+static void picker_shown(GtkWidget *popover, GtkWidget *grid) {
+  GtkWidget *on = g_object_get_data(G_OBJECT(grid), "on");
+  if (on)
+    gtk_widget_grab_focus(on);
 }
 
 static void month_picked(GtkButton *button, GahshomarPopup *self) {
@@ -248,6 +261,7 @@ static void year_open(GtkToggleButton *button, GahshomarPopup *self) {
     return;
   self->year_page = self->shown_year - 4;
   fill_years(self);
+  picker_shown(self->year_popover, self->year_grid);
 }
 
 static void show_month(GahshomarPopup *self, JsonObject *o) {
@@ -631,6 +645,7 @@ static void gahshomar_popup_init(GahshomarPopup *self) {
   self->month_grid = picker_grid();
   gtk_container_set_border_width(GTK_CONTAINER(self->month_popover), 6);
   gtk_container_add(GTK_CONTAINER(self->month_popover), self->month_grid);
+  g_signal_connect_after(self->month_popover, "show", G_CALLBACK(picker_shown), self->month_grid);
   GtkWidget *years = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
   self->year_grid = picker_grid();
   self->year_prev = arrow(self, "go-previous-symbolic", G_CALLBACK(year_page));
@@ -673,6 +688,8 @@ static void gahshomar_popup_init(GahshomarPopup *self) {
                                                      G_DBUS_SIGNAL_FLAGS_NONE, on_signal, self, NULL);
   self->watch = g_bus_watch_name_on_connection(self->bus, BUS_NAME, G_BUS_NAME_WATCHER_FLAGS_AUTO_START,
                                                name_appeared, name_vanished, self, NULL);
+  if (applets++ == 0)
+    applet_name = g_bus_own_name_on_connection(self->bus, APPLET_NAME, G_BUS_NAME_OWNER_FLAGS_NONE, NULL, NULL, NULL, NULL);
 }
 
 static void gahshomar_popup_dispose(GObject *object) {
@@ -683,6 +700,8 @@ static void gahshomar_popup_dispose(GObject *object) {
       g_cancellable_cancel(*calls[i]);
     g_clear_object(calls[i]);
   }
+  if (self->bus && --applets == 0)
+    g_bus_unown_name(applet_name);
   if (self->watch)
     g_bus_unwatch_name(self->watch);
   if (self->signals)

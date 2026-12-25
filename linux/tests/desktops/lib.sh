@@ -19,7 +19,7 @@ W=${SCREEN_W:-1280} H=${SCREEN_H:-800}
 
 PREFIX=/usr "$ROOT/linux/install.sh" "$BIN_DIR" >/dev/null
 # The panel plugins, on the desktops that have them (they need that desktop's headers).
-case $DESK in xfce|firstrun)
+case $DESK in xfce|mate|firstrun)
   B=$(mktemp -d)
   { meson setup "$B" "$ROOT/linux/panels" --prefix=/usr && meson install -C "$B"; } >"$B/log" 2>&1 || { cat "$B/log"; exit 1; } ;;
 esac
@@ -111,7 +111,7 @@ start_sway() {
     echo "no window $1" >&2; return 1
   }
   film_x() {
-    wf-recorder -y -r 15 -c ffv1 -m matroska -f "$OUT/$NAME.raw.mkv" >>"$OUT/$NAME.log" 2>&1 & FILM=$!
+    wf-recorder -y -D -r 15 -c ffv1 -m matroska -f "$OUT/$NAME.raw.mkv" >>"$OUT/$NAME.log" 2>&1 & FILM=$!
     T0=$(date +%s.%N)
   }
 }

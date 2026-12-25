@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The month popup of the Xfce, MATE and Budgie panels (linux/panels), under a virtual
-# X screen with the real D-Bus service: in Persian and English, light and dark, and
-# Persian on an English desktop too. Checks every step and saves pictures.
+# X screen with the real D-Bus service: in Persian and English, light and dark, in
+# MATE's theme, and Persian on an English desktop too. Checks every step and saves pictures.
 #   linux/tests/panels.sh OUT_DIR path/to/gahshomar
 # Needs a C compiler, meson, the GTK 3 and json-glib headers, dbus-run-session and Xvfb.
 set -euo pipefail
@@ -36,7 +36,7 @@ SH
 {"id":"long","title":"$long","cal":"persian","m":10,"d":3,"alarm":1,"note":""}]}
 JSON
   for _ in $(seq 50); do [ -e "/tmp/.X11-unix/X$4" ] && break; sleep 0.1; done
-  local theme=Adwaita; [ "$2" = dark ] && theme=Adwaita:dark
+  local theme=Adwaita; [ "$2" = mate ] && theme=TraditionalOk; [ "$2" = dark ] && theme=Adwaita:dark
   env DISPLAY=":$4" TEST_LANG="$1" LC_ALL="$3" GTK_THEME="$theme" NO_AT_BRIDGE=1 GAHSHOMAR_HOME="$h" GAHSHOMAR_TODAY=2026-12-18 \
     PATH="$h/bin:$PATH" XDG_DATA_DIRS="$h/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
     timeout 60 dbus-run-session -- "$T/build/popup-test" "$OUT" "$name" > "$OUT/$name.log" 2>&1 || ok=1
@@ -45,12 +45,13 @@ JSON
   grep -E "^(ok|FAIL|cut|[0-9]+ prob)|[a-zA-Z]-(WARNING|CRITICAL)" "$OUT/$name.log" || true
   return $ok
 }
-# All four at once; each has its own bus, screen and home.
+# All at once; each has its own bus, screen and home.
 one en light C.UTF-8 91 & P1=$!
 one en dark C.UTF-8 92 & P2=$!
 one fa light C.UTF-8 93 & P3=$!
 one fa dark fa_IR.UTF-8 94 & P4=$!
+one en mate C.UTF-8 95 & P5=$!
 FAILS=0
-for p in $P1 $P2 $P3 $P4; do wait "$p" || FAILS=$((FAILS + 1)); done
+for p in $P1 $P2 $P3 $P4 $P5; do wait "$p" || FAILS=$((FAILS + 1)); done
 echo "$FAILS run(s) with problems"
 [ "$FAILS" = 0 ]

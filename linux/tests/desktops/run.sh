@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # All the desktop films, in Persian and English, captioned and checked:
 #   linux/tests/desktops/run.sh OUT_DIR [BIN_DIR] [FILM...]
-# Films (default all): gnome xfce cinnamon sway i3 firstrun. Each runs in the
+# Films (default all): gnome xfce mate cinnamon sway walker i3 firstrun. Each runs in the
 # gahshomar-desktops image (built from the Dockerfile here when missing), with
 # BIN_DIR's gahshomar and gahshomar-gtk (default target/release; built on a
 # system no newer than Fedora's). Then qa/caption_video.py adds the captions
@@ -13,7 +13,7 @@ ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 OUT=$(realpath -m "${1:?output dir}")
 BIN=$(realpath "${2:-$ROOT/target/release}")
 shift $(( $# > 1 ? 2 : 1 ))
-FILMS=("${@:-gnome xfce cinnamon sway i3 firstrun}")
+FILMS=("${@:-gnome xfce mate cinnamon sway walker i3 firstrun}")
 read -r -a FILMS <<< "${FILMS[*]}"
 IMAGE=${DESKTOPS_IMAGE:-gahshomar-desktops}
 docker image inspect "$IMAGE" >/dev/null 2>&1 || docker build -t "$IMAGE" "$ROOT/linux/tests/desktops"
