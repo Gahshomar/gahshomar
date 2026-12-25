@@ -24,7 +24,7 @@
         "ios/GahshomarWidgets",
         "ios/GahshomarKit/Sources"
       ],
-      "commit": "ee5ac837da0aab9b06f92c3ac4309504c45649fb",
+      "commit": "ee007b128bf914840979f7f9e2f5fd963f03cd5f",
       "shots": [
         "iphone-fa",
         "iphone-en",
@@ -42,7 +42,7 @@
         "ios/GahshomarWidgets",
         "ios/GahshomarKit/Sources"
       ],
-      "commit": "ee007b128bf914840979f7f9e2f5fd963f03cd5f",
+      "commit": "ccdf2c48954385ee682dc67ca827c22d2d563fb5",
       "shots": [
         "ipad-en"
       ]
