@@ -198,8 +198,9 @@ impl Store {
         write_atomic(&self.prefs, Value::Object(all).to_string().as_bytes())
     }
 
-    pub fn load_state(&self) -> WindowState {
-        self.read_state().ok().flatten().unwrap_or_default()
+    /// `None` when nothing (readable) was saved yet.
+    pub fn load_state(&self) -> Option<WindowState> {
+        self.read_state().ok().flatten()
     }
 
     fn read_state(&self) -> Result<Option<WindowState>, ()> {
@@ -302,15 +303,15 @@ mod tests {
         assert_eq!((kept["panelFormat"].as_str(), kept["lang"].as_str()), (Some("%d %B"), Some("fa")));
         let st = WindowState { pins: vec!["2026-12-18".into()], side: 380.0, ..Default::default() };
         s.save_state(&st).unwrap();
-        assert_eq!(s.load_state(), st);
+        assert_eq!(s.load_state().as_ref(), Some(&st));
         // Pinned dates that do not read are kept beside the new ones, never saved over.
         for bad in [&b"{\"pins\":"[..], b"\xff\xfe"] {
             let _ = fs::remove_dir_all(&dir);
             fs::create_dir_all(&dir).unwrap();
             fs::write(&s.state, bad).unwrap();
-            assert_eq!(s.load_state(), WindowState::default());
+            assert_eq!(s.load_state(), None);
             s.save_state(&st).unwrap();
-            assert_eq!(s.load_state(), st);
+            assert_eq!(s.load_state().as_ref(), Some(&st));
             let kept = fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path());
             let kept: Vec<_> = kept.filter(|p| p.to_string_lossy().contains("kde.unreadable")).collect();
             assert_eq!(kept.len(), 1);

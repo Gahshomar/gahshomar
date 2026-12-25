@@ -51,7 +51,7 @@ public enum TourStep { Calendar, Today, Month, Grid, Day, Other, Events, New, Ex
 public sealed class Strings
 {
     public required string App, Calendar, Persian, Gregorian, Today, Pin, Unpin;
-    public required string PinnedTitle, ClearAll, FromPrevious, NoPins, WeekdayColumn, Events, ComingUp;
+    public required string PinnedTitle, ClearAll, FromPrevious, NoPins, OnePin, WeekdayColumn, Events, ComingUp;
     public required string TodayW, ThisDay, Tomorrow;
     public required Func<string, string> InDays;
     public required string Occasion, NoUpcoming;
@@ -92,6 +92,7 @@ public sealed class Strings
         Persian = "Persian", Gregorian = "Gregorian",
         Today = "Today", Pin = "Pin", Unpin = "Unpin",
         PinnedTitle = "Pinned dates", ClearAll = "Clear all", FromPrevious = "From previous",
+        OnePin = "Pin another date to see the days between them.",
         NoPins = "No pinned dates yet. Select a day and press “Pin” to compare dates and count the days between them.",
         WeekdayColumn = "Weekday", Events = "Events", ComingUp = "Coming up",
         TodayW = "Today", ThisDay = "This day", Tomorrow = "Tomorrow",
@@ -164,6 +165,7 @@ public sealed class Strings
         Persian = "شمسی", Gregorian = "میلادی",
         Today = "امروز", Pin = "سنجاق", Unpin = "برداشتن سنجاق",
         PinnedTitle = "تاریخ‌های سنجاق‌شده", ClearAll = "پاک کردن همه", FromPrevious = "از ردیف قبل",
+        OnePin = "تاریخ دیگری سنجاق کنید تا فاصلهٔ روزها را ببینید.",
         NoPins = "هنوز تاریخی سنجاق نشده. روزی را برگزینید و «سنجاق» را بزنید تا تاریخ‌ها را کنار هم ببینید و روزهای میانشان را بشمارید.",
         WeekdayColumn = "روز هفته", Events = "رویدادها", ComingUp = "پیش رو",
         TodayW = "امروز", ThisDay = "همین روز", Tomorrow = "فردا",

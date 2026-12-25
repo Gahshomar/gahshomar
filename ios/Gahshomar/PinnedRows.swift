@@ -10,8 +10,10 @@ import os
 struct PinnedRows<Row: View, Header: View>: UIViewRepresentable {
     let rows: [PinnedRow]
     let direction: LayoutDirection
-    /// Under the rows, with a button that removes them all; without it, only the rows.
-    var clearAll: (hint: String, title: String)?
+    /// Under the rows.
+    var footer: String?
+    /// The title of a button that removes them all; without it, only the rows.
+    var clearAll: String?
     var identifier: String?
     /// Between the rows and the table's sides; without it, iOS's own. Beside another column iOS 27 left none
     /// on that side.
@@ -98,6 +100,7 @@ final class PinnedRowsSource<Row: View, Header: View>: NSObject, UITableViewData
     }
 
     func update(_ new: PinnedRows<Row, Header>, _ table: UITableView) {
+        let footer = view.footer
         view = new
         // Days pinned or unpinned in the month above. A row moved or removed here is in `rows` already.
         let change = new.rows.map(\.date).difference(from: rows.map(\.date))
@@ -118,6 +121,8 @@ final class PinnedRowsSource<Row: View, Header: View>: NSObject, UITableViewData
         // date, as a row being dragged past others is not at its place in `rows`.
         table.visibleCells.forEach(fill)
         table.headerView(forSection: 0)?.contentConfiguration = view.headerText()
+        // Only when a second date comes or goes, never during a drag.
+        if footer != view.footer { table.reloadSections([0], with: .automatic) }
     }
 
     private func fill(_ cell: UITableViewCell) {
@@ -142,7 +147,7 @@ final class PinnedRowsSource<Row: View, Header: View>: NSObject, UITableViewData
         }
         let cell = table.dequeueReusableCell(withIdentifier: "clearAll", for: path)
         view.turned(cell)
-        let title = view.clearAll?.title ?? "", model = view.model
+        let title = view.clearAll ?? "", model = view.model
         cell.contentConfiguration = UIHostingConfiguration {
             Button(title, role: .destructive) { withAnimation { model.clearPins() } }
                 .frame(maxWidth: .infinity)
@@ -159,7 +164,7 @@ final class PinnedRowsSource<Row: View, Header: View>: NSObject, UITableViewData
     }
 
     func tableView(_ table: UITableView, viewForFooterInSection section: Int) -> UIView? {
-        guard section == 0, let hint = view.clearAll?.hint else { return nil }
+        guard section == 0, let hint = view.footer else { return nil }
         let footer = table.dequeueReusableHeaderFooterView(withIdentifier: "text")
         footer?.contentConfiguration = view.text(Text(hint), .footnote)
         return footer

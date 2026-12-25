@@ -116,7 +116,7 @@ public sealed class AppModel
         Prefs = Prefs.Load(store, Prefs.Defaults(languages), keepCopy: true);
         Selected = Today;
         Month = GahshomarCore.MonthOf(Prefs.Cal, Today);
-        Pins = LoadPins() ?? DefaultPins();
+        Pins = LoadPins() ?? [Today];
         Save();
     }
 
@@ -149,13 +149,6 @@ public sealed class AppModel
     {
         try { GahshomarCore.WeekdayOf(iso); return true; }
         catch (CoreException) { return false; }
-    }
-
-    /// <summary>Today and the next Nowruz, to show what the table is for.</summary>
-    List<string> DefaultPins()
-    {
-        var y = GahshomarCore.YmdOf(Today, CalendarKind.Persian).Year;
-        return [Today, GahshomarCore.FromYmd(CalendarKind.Persian, y + 1, 1, 1)];
     }
 
     /// <summary>Today in the PC's time zone, as ISO text.</summary>

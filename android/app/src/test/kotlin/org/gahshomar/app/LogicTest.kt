@@ -58,7 +58,7 @@ class FmtTest {
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class StoreTest {
-    @Test fun firstRunHasOneSampleTodayAndTwoPins() {
+    @Test fun firstRunHasOneSampleToday() {
         val s = testState(Lang.EN, events = null, pins = emptyList()).store
         assertTrue(s.firstRun)
         assertEquals(1, s.book.events().size)
@@ -84,11 +84,12 @@ class StoreTest {
         clock = { TODAY }
         try {
             val first = reopened(sp)
-            assertEquals(listOf(TODAY, "2027-03-21"), first.pins)
-            // Never touched, the first run's two pins are still the same dates the next day.
+            assertEquals(listOf(TODAY), first.pins)
+            // Never touched, the first run's pin is still the same date the next day.
             clock = { "2026-12-19" }
-            assertEquals(listOf(TODAY, "2027-03-21"), reopened(sp).pins)
+            assertEquals(listOf(TODAY), reopened(sp).pins)
             val s = reopened(sp)
+            s.togglePin("2027-03-21")
             s.togglePin("2027-01-05")
             s.togglePin("2026-12-25")
             s.togglePin(TODAY)

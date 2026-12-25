@@ -12,7 +12,6 @@ import org.gahshomar.core.Item
 import org.gahshomar.core.Month
 import org.gahshomar.core.MonthGrid
 import org.gahshomar.core.YearlyEvent
-import org.gahshomar.core.fromYmd
 import org.gahshomar.core.monthOf
 import org.gahshomar.core.nextMonth
 import org.gahshomar.core.prevMonth
@@ -136,6 +135,4 @@ class AppState(val store: Store, private val clock: () -> String = ::deviceToday
     fun edit(e: YearlyEvent) {
         editing = Editing(e, isNew = false)
     }
-
-    fun nowruzNext(): String = fromYmd(CalendarKind.PERSIAN, ymdOf(today, CalendarKind.PERSIAN).year + 1, 1u, 1u)
 }

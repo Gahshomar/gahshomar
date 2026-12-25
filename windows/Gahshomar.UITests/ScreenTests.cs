@@ -9,6 +9,10 @@ public class ScreenTests
     // Today, Yalda, Nowruz 1406 and Sara's birthday (28 Azar 1371): as on the canvas.
     public const string Pins = "2026-12-18,2026-12-21,2027-03-21,1992-12-19";
 
+    /// <summary>For the website's and the Store's pictures: dates of one's own, 6 and 8 days apart
+    /// (rule pinned-dates-own-dates).</summary>
+    public const string OwnDates = "2026-12-28,2027-01-03,2027-01-11";
+
     public static TheoryData<string, string> Looks => new() { { "fa", "light" }, { "en", "light" }, { "fa", "dark" }, { "en", "dark" } };
 
     [Theory, MemberData(nameof(Looks))]
@@ -112,14 +116,14 @@ public class ScreenTests
     }
 
     /// <summary>The website's Windows pictures (site/tools/sources.json, group windows): the
-    /// canvas's main board state, Yalda selected, at the board's size.</summary>
+    /// canvas's main board, Yalda selected, at the board's size.</summary>
     [Theory, InlineData("fa"), InlineData("en")]
     public void Website(string lang)
     {
         var dir = Environment.GetEnvironmentVariable("GAHSHOMAR_WEBSITE");
         if (dir is null) return;
         Directory.CreateDirectory(dir);
-        using var app = new App(lang, "light", 1400, 750, pins: "2026-12-18,2026-12-21,2027-03-21", extra: "--select=2026-12-21");
+        using var app = new App(lang, "light", 1400, 750, pins: OwnDates, extra: "--select=2026-12-21");
         // Persian opens on the Persian calendar, English on the Gregorian one.
         Assert.Contains(lang == "fa" ? "۳۰ آذر" : "December 21", app.Text("DayTitle"));
         App.Settle(600);
@@ -142,7 +146,7 @@ public class ScreenTests
             Assert.True(picture.Bitmap.Width >= 1366 && picture.Bitmap.Height >= 768, $"{name}: too small for the Store");
             picture.ToFile(Path.Combine(dir, name + ".png"));
         }
-        using (var app = new App(lang, "light", 1600, 900, pins: Pins, extra: "--select=2026-12-21"))
+        using (var app = new App(lang, "light", 1600, 900, pins: OwnDates, extra: "--select=2026-12-21"))
         {
             Shot(app, "1-calendar");
             Assert.Empty(LayoutSweep.Check(app));
@@ -155,7 +159,7 @@ public class ScreenTests
             app.Find("ExportDialog");
             Shot(app, "3-export");
         }
-        using (var app = new App(lang, "dark", 1600, 900, pins: Pins)) Shot(app, "4-dark");
+        using (var app = new App(lang, "dark", 1600, 900, pins: OwnDates)) Shot(app, "4-dark");
     }
 
     [Fact]

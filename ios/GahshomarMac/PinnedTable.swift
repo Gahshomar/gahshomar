@@ -44,6 +44,14 @@ struct PinnedTable: View {
                                     .listRowSeparator(.visible)
                             }
                             .onMove { model.movePins(from: $0, to: $1) }
+                            if rows.count == 1 {
+                                Text(t.onePin).foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .padding(.vertical, 4)
+                                    .listRowSeparator(.hidden)
+                                    .selectionDisabled()
+                                    .accessibilityIdentifier("onePin")
+                            }
                         }
                         .listStyle(.plain)
                         // A double click also goes back to the month of the row that is already

@@ -15,6 +15,11 @@ public class FlowTests
         using var app = new App(lang, video: $"pin-{lang}");
         app.Step("Today: 27 Azar 1405, December 18, 2026", "امروز: ۲۷ آذر ۱۴۰۵، ۱۸ دسامبر ۲۰۲۶");
         App.Settle(1200);
+        // The first run pins only today; a line under it says what a second date is for.
+        Assert.NotNull(app.Find("pin-" + App.Today));
+        var strings = lang == "fa" ? Gahshomar.Kit.Strings.Fa : Gahshomar.Kit.Strings.En;
+        Assert.Equal(strings.OnePin, app.Text("OnePin"));
+        app.Shot($"one-pin-{lang}");
         // Yalda: 30 Azar 1405 = 21 December 2026.
         app.Step("Pick a day: Yalda night, its other calendar's date", "روزی را برگزینید: شب یلدا و تاریخ میلادی‌اش");
         app.Mouse("day-2026-12-21");
@@ -22,15 +27,18 @@ public class FlowTests
         Assert.Contains(lang == "fa" ? "۳۰ آذر" : "December 21", app.Text("DayTitle"));
         Assert.Contains(lang == "fa" ? "۲۱ دسامبر" : "30 Azar", app.Find("OtherCalendar").N());
         App.Settle(800);
-        app.Step("Pin it to the pinned dates", "سنجاق کردن به تاریخ‌های سنجاق‌شده");
+        app.Step("Pick December 20 and pin it", "برگزیدن ۲۹ آذر و سنجاق کردنش");
+        app.Mouse("day-2026-12-20");
         app.Mouse("PinButton");
+        App.Settle(600);
+        Assert.Null(app.TryFind("OnePin"));
         app.Step("Two months on with the arrows, pin another day", "دو ماه جلوتر با پیکان‌ها و سنجاق روزی دیگر");
         app.Mouse("NextMonth");
         app.Mouse("NextMonth");
         app.Mouse("day-2027-02-13");
         app.Mouse("PinButton");
         App.Settle(800);
-        foreach (var d in new[] { "2026-12-21", "2027-02-13" })
+        foreach (var d in new[] { "2026-12-20", "2027-02-13" })
         {
             var row = app.Find("pin-" + d);
             var text = string.Join(" ", row.FindAllDescendants().Select(e => e.N()));
@@ -49,8 +57,8 @@ public class FlowTests
         app.Mouse("TodayButton");
         App.Settle(600);
         app.Step("Unpin one date, then clear all", "برداشتن یک سنجاق، سپس پاک کردن همه");
-        app.Mouse("unpin-2026-12-21");
-        Assert.Null(app.TryFind("pin-2026-12-21"));
+        app.Mouse("unpin-2026-12-20");
+        Assert.Null(app.TryFind("pin-2026-12-20"));
         app.Mouse("ClearAll");
         Assert.Null(app.TryFind("pin-2027-02-13"));
         App.Settle(800);

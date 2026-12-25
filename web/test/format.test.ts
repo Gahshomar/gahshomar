@@ -78,8 +78,8 @@ describe('saved pinned dates', () => {
     expect(read(['2027-03-21', '2026-12-21'])).toEqual(['2027-03-21', '2026-12-21']);
     expect(read([])).toEqual([]);
   });
-  it('starts with today and the next Nowruz when none were saved', () => {
-    for (const raw of [null, '{"v":2}', 'not json']) expect(readPins(raw, '2026-12-18')).toEqual(['2026-12-18', '2027-03-21']);
+  it('starts with only today when none were saved', () => {
+    for (const raw of [null, '{"v":2}', 'not json']) expect(readPins(raw, '2026-12-18')).toEqual(['2026-12-18']);
   });
   it('drops only what is not a date, and repeats', () => {
     expect(read(['2026-12-21', 'x', null, 5, '2026-13-40', '2026-12-21'])).toEqual(['2026-12-21']);

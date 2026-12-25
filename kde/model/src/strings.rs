@@ -22,6 +22,7 @@ const TABLE: &[(&str, &str, &str)] = &[
     ("gap", "From previous", "از ردیف قبل"),
     ("remove", "Remove", "برداشتن"),
     ("none", "No pinned dates", "تاریخی سنجاق نشده"),
+    ("onePin", "Pin another date to see the days between them.", "تاریخ دیگری سنجاق کنید تا فاصلهٔ روزها را ببینید."),
     ("grip", "Move row", "جابه‌جا کردن ردیف"),
     ("gripSpace", "Press Space to start moving this row.", "برای جابه‌جا کردن این ردیف، کلید فاصله را بزنید."),
     ("gripKeys", "Move with the Up and Down arrow keys", "با کلیدهای بالا و پایین جابه‌جا کنید"),

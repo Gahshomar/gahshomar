@@ -246,15 +246,23 @@ for (const l of LANGS) {
     test('pins dates and counts the days between them', async ({ page, isMobile }) => {
       const rows = page.locator('#pins tbody tr');
       await showPins(page, isMobile);
-      await expect(rows).toHaveCount(2); // today and next Nowruz
-      await expect(rows.nth(1)).toContainText(l.lang === 'fa' ? '۹۳ روز' : '93 days');
+      // only today at first, with a line about pinning another date, which goes with the second
+      await expect(rows).toHaveCount(1);
+      await expect(rows.first()).toHaveAttribute('data-go', '2026-12-18');
+      await expect(page.locator('#pins .one')).toHaveText(S[l.lang].one!);
+      await showCal(page, isMobile);
+      await pickDay(page, '2026-12-22');
+      await page.locator('#pinBtn').click();
+      await showPins(page, isMobile);
+      await expect(rows.nth(1)).toContainText(l.lang === 'fa' ? '۴ روز' : '4 days');
+      await expect(page.locator('#pins .one')).toHaveCount(0);
       await showCal(page, isMobile);
       await pickDay(page, '2026-12-25');
       await page.locator('#pinBtn').click();
       if (isMobile) await expect(page.locator('#pinsTab')).toHaveAttribute('aria-label', new RegExp(l.lang === 'fa' ? '۳' : '3'));
       await showPins(page, isMobile);
       await expect(rows).toHaveCount(3);
-      await expect(rows.nth(2)).toContainText(l.lang === 'fa' ? '۸۶ روز پیش‌تر' : '86 days earlier');
+      await expect(rows.nth(2)).toContainText(l.lang === 'fa' ? '۳ روز' : '3 days');
       await expect(page.locator('#pins .note:not(.hint)')).toHaveCount(0); // no first-to-last line
       if (!isMobile) {
         await rows.nth(2).focus();
@@ -272,14 +280,16 @@ for (const l of LANGS) {
     test('reorders pins by dragging', async ({ page, isMobile }) => {
       test.skip(isMobile, 'mouse drag');
       const rows = page.locator('#pins tbody tr');
+      await pickDay(page, '2026-12-22');
+      await page.locator('#pinBtn').click();
       await page.locator('#pins').scrollIntoViewIfNeeded();
       const box = (await rows.first().boundingBox())!;
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       await page.mouse.down();
       await page.mouse.move(box.x + box.width / 2, box.y + box.height * 1.8, { steps: 10 });
       await page.mouse.up();
-      await expect(rows.first()).toHaveAttribute('data-go', '2027-03-21');
-      await expect(rows.nth(1)).toContainText(l.lang === 'fa' ? '۹۳ روز پیش‌تر' : '93 days earlier');
+      await expect(rows.first()).toHaveAttribute('data-go', '2026-12-22');
+      await expect(rows.nth(1)).toContainText(l.lang === 'fa' ? '۴ روز پیش‌تر' : '4 days earlier');
       expect(await page.evaluate(() => String(getSelection())), 'dragging a row selects no text').toBe('');
     });
 
@@ -624,19 +634,21 @@ for (const l of LANGS) {
     };
     if (isMobile) {
       await showPins(page, isMobile);
-      await pickDay(page, '2026-12-21');
+      for (const d of ['2026-12-22', '2026-12-21']) await pickDay(page, d);
     } else {
-      await pickDay(page, '2026-12-21');
-      await page.locator('#pinBtn').click();
+      for (const d of ['2026-12-22', '2026-12-21']) {
+        await pickDay(page, d);
+        await page.locator('#pinBtn').click();
+      }
     }
     await page.locator('#pins tr[data-go="2026-12-18"] [data-rm]').click();
     await page.locator('#pins tr[data-go="2026-12-21"]').focus();
     await page.keyboard.press('Alt+ArrowUp');
-    await expect.poll(() => rows(page)).toEqual(['2026-12-21', '2027-03-21']);
+    await expect.poll(() => rows(page)).toEqual(['2026-12-21', '2026-12-22']);
 
     const second = await reopen(page, '2026-12-19');
-    await expect.poll(() => rows(second)).toEqual(['2026-12-21', '2027-03-21']);
-    for (const d of ['2026-12-21', '2027-03-21']) await second.locator(`#pins tr[data-go="${d}"] [data-rm]`).click();
+    await expect.poll(() => rows(second)).toEqual(['2026-12-21', '2026-12-22']);
+    for (const d of ['2026-12-21', '2026-12-22']) await second.locator(`#pins tr[data-go="${d}"] [data-rm]`).click();
     await expect.poll(() => rows(second)).toEqual([]);
 
     const third = await reopen(second, '2026-12-20');
@@ -655,18 +667,23 @@ for (const l of LANGS) {
     await expect(page.locator('#tabs')).toBeInViewport();
     await expect(page.locator('#pins')).toHaveCount(0); // not on the calendar view
     await expect(page.locator('#sideHandle')).toHaveCount(0);
-    await expect(page.locator('#pinsTab')).toHaveAttribute('aria-label', new RegExp(l.lang === 'fa' ? '۲' : '2'));
+    await expect(page.locator('#pinsTab')).toHaveAttribute('aria-label', new RegExp(l.lang === 'fa' ? '۱' : '1'));
     await page.locator('#pinsTab').click();
     await expect(page.locator('#pinsTab')).toHaveAttribute('aria-current', 'page');
     // the month stays on top: tap a day to pin it, tap it again to unpin it; pinned days are tinted
     await expect(page.locator('#grid .day.sel')).toHaveCount(0);
-    await expect(page.locator('#grid .day.pinned')).toHaveCount(1); // today (next Nowruz is in another month)
+    await expect(page.locator('#grid .day.pinned')).toHaveCount(1); // today
     await page.locator('#grid [data-d="2026-12-21"]').click();
     await expect(page.locator('#grid [data-d="2026-12-21"]')).toHaveClass(/pinned/);
-    await expect(page.locator('#pins tbody tr')).toHaveCount(3);
+    await expect(page.locator('#pins tbody tr')).toHaveCount(2);
     await page.locator('#grid [data-d="2026-12-21"]').click();
     await expect(page.locator('#grid [data-d="2026-12-21"]')).not.toHaveClass(/pinned/);
+    await expect(page.locator('#pins tbody tr')).toHaveCount(1);
+    // a date in another month
+    for (let i = 0; i < 4 && !(await page.locator('#grid [data-d="2027-03-21"]').count()); i++) await page.locator('#nextBtn').click();
+    await page.locator('#grid [data-d="2027-03-21"]').click();
     await expect(page.locator('#pins tbody tr')).toHaveCount(2);
+    await page.locator('#todayBtn').click();
     // with many pins the month folds to one week, and its handle opens it again
     for (const d of ['2026-12-01', '2026-12-02', '2026-12-03']) await page.locator(`#grid [data-d="${d}"]`).click();
     await expect(page.locator('#grid .day')).toHaveCount(7);

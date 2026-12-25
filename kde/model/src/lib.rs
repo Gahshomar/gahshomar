@@ -162,7 +162,12 @@ impl App {
     /// and the tour.
     pub fn open(store: Store, today: Day, locale: &str) -> App {
         let (prefs, _) = store.load_prefs(locale);
-        let state = store.load_state();
+        // With nothing saved, only today is pinned. Saved at once: tomorrow "today" is another day.
+        let state = store.load_state().unwrap_or_else(|| {
+            let s = WindowState { pins: vec![today.to_iso()], ..Default::default() };
+            let _ = store.save_state(&s);
+            s
+        });
         let book = match store.load_events() {
             Some(b) => b,
             None => {

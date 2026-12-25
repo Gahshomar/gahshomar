@@ -50,6 +50,9 @@ struct GahshomarMacApp: App {
         let store = DefaultsStore(Shared.defaults)
         let languages = Locale.preferredLanguages
         if args.demo { Demo.seed(store, lang: AppLang.detect(languages).lang) }
+        if args.reset, let pins = args.pins {
+            store.set("[" + pins.map { "\"\($0)\"" }.joined(separator: ",") + "]", forKey: AppModel.Keys.pins)
+        }
         let clock: () -> String = args.today.map { d in { d } } ?? AppModel.localToday
         let m = AppModel(store: store, languages: languages, clock: clock)
         if args.noTour { m.tourSeen = true }
@@ -172,6 +175,8 @@ struct LaunchOptions {
     let reset: Bool
     let demo: Bool
     let noTour: Bool
+    /// Days pinned from the start, "2026-12-28,2027-01-03" (with `-GahshomarReset`).
+    let pins: [String]?
     let today: String?
     let appearance: ColorScheme?
     let widgets: Bool
@@ -182,6 +187,7 @@ struct LaunchOptions {
         reset = d.bool(forKey: "GahshomarReset")
         demo = d.bool(forKey: "GahshomarDemo")
         noTour = d.bool(forKey: "GahshomarNoTour")
+        pins = d.string(forKey: "GahshomarPins")?.split(separator: ",").map(String.init)
         today = d.string(forKey: "GahshomarToday")
         widgets = d.bool(forKey: "GahshomarWidgets")
         switch d.string(forKey: "GahshomarAppearance") {

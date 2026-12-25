@@ -103,14 +103,15 @@ async function walkthrough(page: Page, lang: Lang, kind: 'phone' | 'tablet' | 'd
   await tap(page, '#todayBtn');
 
   await say(page, w.day);
-  await tap(page, page.locator('#grid .day:not(.out)').nth(20));
+  // A plain day, neither Yalda nor Nowruz: pinned dates are for one's own dates.
+  await tap(page, page.locator('#grid .day:not(.out)').nth(21));
   if (phone) await page.locator('#conv').scrollIntoViewIfNeeded();
   await page.waitForTimeout(PAUSE);
 
   await say(page, w.pin);
   // the walkthrough is also a test: each step must do what the caption says
   const pinRows = page.locator('#pins tbody tr');
-  const pinned = phone ? 2 : await pinRows.count();
+  const pinned = phone ? 1 : await pinRows.count();
   await tap(page, '#pinBtn');
   if (phone) await page.evaluate(() => scrollTo({ top: 0 }));
   await tap(page, page.locator('#grid .day:not(.out)').nth(5));

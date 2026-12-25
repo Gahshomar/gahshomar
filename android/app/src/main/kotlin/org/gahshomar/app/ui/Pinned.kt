@@ -169,6 +169,11 @@ fun PinnedList(s: AppState, table: Boolean, modifier: Modifier = Modifier, split
             }
         } }
         }
+        // With a single date: how to go on. In line with the dates, after the handle.
+        if (pins.size == 1) Text(
+            f.t.onePin, Modifier.padding(start = 48.dp, end = 16.dp, top = 8.dp, bottom = 16.dp).testTag("onePin"),
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

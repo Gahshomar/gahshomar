@@ -589,6 +589,16 @@ rules:
     review: Do both light and dark pictures exist for each surface, and is there a theme button in the main UI?
 
   # ---- First run -------------------------------------------------------------------------
+  - id: first-run-pins-only-today
+    since: 2026-12-25
+    rule: >-
+      On the first start only today is pinned, on every platform with pinned dates. While a
+      single date is pinned, a line under it says "Pin another date to see the days between
+      them." («تاریخ دیگری سنجاق کنید تا فاصلهٔ روزها را ببینید.»), in the same words
+      everywhere; it goes when a second date is pinned.
+    applies: [all]
+    review: Do the first-run pictures show only today in the pinned dates, with that line under it, and is the line gone in pictures with more dates?
+
   - id: tour-one-concept-per-step
     since: 2026-12-18
     rule: >-

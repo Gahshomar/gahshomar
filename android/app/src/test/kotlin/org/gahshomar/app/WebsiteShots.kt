@@ -32,7 +32,7 @@ class WebsitePhoneShots {
     @get:Rule val rule = createComposeRule()
 
     private fun shot(name: String, lang: Lang) {
-        val s = testState(lang, PUBLIC_SAMPLES)
+        val s = testState(lang, PUBLIC_SAMPLES, OWN_DATES)
         rule.setContent { GahshomarTheme(rtl = lang == Lang.FA, dark = false) { GahshomarApp(s) } }
         rule.waitForIdle()
         rule.onRoot().captureRoboImage("$DIR/$name.png")
@@ -49,7 +49,7 @@ class WebsiteTabletShots {
     @get:Rule val rule = createComposeRule()
 
     private fun shot(name: String, lang: Lang) {
-        val s = testState(lang, PUBLIC_SAMPLES).also { it.select("2026-12-21") }
+        val s = testState(lang, PUBLIC_SAMPLES, OWN_DATES).also { it.select("2026-12-21") }
         rule.setContent { GahshomarTheme(rtl = lang == Lang.FA, dark = false) { GahshomarApp(s) } }
         rule.waitForIdle()
         rule.onRoot().captureRoboImage("$DIR/$name.png")

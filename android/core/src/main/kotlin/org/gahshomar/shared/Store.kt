@@ -12,9 +12,7 @@ import org.gahshomar.core.Lang
 import org.gahshomar.core.MonthNames
 import org.gahshomar.core.Weekday
 import org.gahshomar.core.YearlyEvent
-import org.gahshomar.core.fromYmd
 import org.gahshomar.core.weekdayOf
-import org.gahshomar.core.ymdOf
 import java.time.LocalDate
 
 /** The user's choices. `week` is the first day of the week. */
@@ -84,8 +82,7 @@ class Store private constructor(private val sp: SharedPreferences, deviceTags: (
         val saved = sp.getString(K_PINS, null)
         if (saved == null) {
             // Saved at once: worked out again at every start, "today" would be another day tomorrow.
-            val t = today()
-            writePins(listOf(t, fromYmd(CalendarKind.PERSIAN, ymdOf(t, CalendarKind.PERSIAN).year + 1, 1u, 1u)))
+            writePins(listOf(today()))
         } else {
             // A saved pin that is not a date is dropped alone; if none can be read, all are copied.
             val days = saved.split(',').filter { it.isNotBlank() }
@@ -119,7 +116,7 @@ class Store private constructor(private val sp: SharedPreferences, deviceTags: (
             changed()
         }
 
-    /** Pinned dates in the user's order. A first run starts with today and the next Nowruz. */
+    /** Pinned dates in the user's order. A first run starts with only today. */
     var pins: List<String>
         get() = sp.getString(K_PINS, "")!!.split(',').filter { it.isNotBlank() }
         set(v) {

@@ -22,6 +22,13 @@ fn first_run_persian() {
     assert_eq!(v["sel"]["otherName"], "میلادی");
     // one example event, today, first in the list
     assert_eq!(v["hasSamples"], true);
+    // only today is pinned, and stays so the next day and after the table was emptied
+    let pins = |a: &App| a.view()["pins"].as_array().unwrap().iter().map(|p| p["iso"].clone()).collect::<Vec<_>>();
+    assert_eq!(pins(&a), ["2026-12-18"]);
+    let mut next = App::open(Store::at(&dir), day("2026-12-19"), "fa_IR.UTF-8");
+    assert_eq!(pins(&next), ["2026-12-18"]);
+    next.act("clearPins", &Value::Null);
+    assert!(pins(&App::open(Store::at(&dir), day("2026-12-19"), "fa_IR.UTF-8")).is_empty());
     assert_eq!(v["list"][0]["when"], "امروز");
     assert_eq!(v["list"][0]["event"], true);
     // week starts on Saturday; a whole number of weeks
@@ -95,7 +102,7 @@ fn occasions_switch_hides_them() {
 #[test]
 fn pins_table() {
     let (mut a, dir) = app("fa");
-    a.act("togglePin", &json!("2026-12-18"));
+    // after today, which the first run pins
     a.act("togglePin", &json!("2026-12-21"));
     a.act("togglePin", &json!("2027-03-21"));
     let v = a.view();
