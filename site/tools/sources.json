@@ -13,7 +13,11 @@
         "wphone-fa",
         "wphone-en",
         "export-fa",
-        "export-en"
+        "export-en",
+        "w/pins-fa-l",
+        "w/pins-fa-d",
+        "w/pins-en-l",
+        "w/pins-en-d"
       ]
     },
     "ios": {
@@ -224,7 +228,7 @@
       ]
     },
     "cutouts-android": {
-      "from": "android.yml artifacts screenshots and store-shots, cut out by cutouts.py; a person or Claude session runs it and looks at the result, so check_sync.py only warns",
+      "from": "android.yml artifact screenshots, cut out by cutouts.py; a person or Claude session runs it and looks at the result, so check_sync.py only warns",
       "review": true,
       "workflow": "android.yml",
       "paths": [
@@ -241,10 +245,6 @@
         "w/and-month-fa-d",
         "w/and-month-en-l",
         "w/and-month-en-d",
-        "w/pins-fa-l",
-        "w/pins-fa-d",
-        "w/pins-en-l",
-        "w/pins-en-d",
         "w/editor-en-l",
         "w/editor-fa-l",
         "w/editor-fa-d"

@@ -5,7 +5,7 @@
   APPLE_BEZELS=DIR python3 site/tools/cutouts.py RAW
 
 RAW holds the unpacked artifacts of green master runs: RAW/ios = ios-screenshots-ui, RAW/android =
-screenshots (android.yml), RAW/android-store = store-shots, RAW/mac = mac-screenshots-ui,
+screenshots (android.yml), RAW/mac = mac-screenshots-ui,
 RAW/windows = website-shots (windows.yml).
 
 Not run by CI: the pieces are found by their place on the screen, which moves when a layout changes, so
@@ -21,7 +21,6 @@ RAW = sys.argv[1].rstrip('/') + '/'
 OUT = SH + 'w/'
 os.makedirs(OUT, exist_ok=True)
 SCREENS = RAW + 'android/app/build/screenshots/'
-STORE = RAW + 'android-store/app/build/store-shots/%s/images/phoneScreenshots/%d.png'
 IPH = 'Bezel-iPhone-18/PNG/iPhone 18 Pro/iPhone 18 Pro - Black - Portrait.png'
 LANGS, SCHEMES = ('en', 'fa'), (('light', 'l'), ('dark', 'd'))
 
@@ -33,15 +32,6 @@ def write(im, name, width=None, quality=88):
         im = im.resize((width, round(im.height * width / im.width)), Image.LANCZOS)
     im.save(OUT + name + '.webp', quality=quality)
     print(name, im.size)
-
-def rounded(im, r, inset=0):
-    """im with round, smooth corners."""
-    k = 4
-    m = Image.new('L', (im.width * k, im.height * k), 0)
-    ImageDraw.Draw(m).rounded_rectangle((inset * k, inset * k, m.width - 1 - inset * k, m.height - 1 - inset * k), r * k, fill=255)
-    im = im.convert('RGBA')
-    im.putalpha(m.resize(im.size, Image.LANCZOS))
-    return im
 
 # ---- iPhone widgets ---------------------------------------------------------------------
 # The test screen has a coloured wallpaper that shines through the widgets.
@@ -120,15 +110,3 @@ write(apple(IPH, rgb(RAW + 'ios/editor-edit-en-dark.png'), 1240), 'editor-en-d',
 persian = on_pixel(rgb(SCREENS + 'phone-editor-fa-year-light.png'))
 for s in 'ld':  # the dark Persian capture is an empty form
     write(persian, f'editor-fa-{s}', 620)
-
-# ---- the pinned dates, large enough to read on a phone ----------------------------------
-for name, path, box in (
-    ('en-l', STORE % ('en-US', 2), (0, 1303, 1078, 1885)),
-    ('en-d', SCREENS + 'phone-pinned-en-dark.png', (0, 1350, 1236, 2020)),
-    ('fa-l', SCREENS + 'phone-pinned-fa-light.png', (0, 1350, 1236, 2100)),
-    ('fa-d', SCREENS + 'phone-land-pinned-fa-dark.png', (0, 340, 1170, 1085)),
-):
-    im = rgb(path).crop(box)
-    out = Image.new('RGB', (im.width, im.height + 30), im.getpixel((3, 3)))
-    out.paste(im, (0, 20))
-    write(rounded(out.resize((1000, round(out.height * 1000 / out.width)), Image.LANCZOS), 40), f'pins-{name}')
