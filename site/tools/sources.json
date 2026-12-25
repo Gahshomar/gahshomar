@@ -73,7 +73,7 @@
         "android/app/src/main",
         "android/core/src/main"
       ],
-      "commit": "0f1a69febf4d959d96726ab5555a18af67d28375",
+      "commit": "37883b51b1785042b2e9907eb3147457ca37e50c",
       "shots": [
         "and-phone-fa",
         "and-phone-en",
@@ -149,7 +149,7 @@
         "win-tray-fa",
         "win-tray-en"
       ],
-      "commit": "22044cbdae819d90f08a4b899ac323181b4e3d99"
+      "commit": "37883b51b1785042b2e9907eb3147457ca37e50c"
     },
     "linux-real": {
       "from": "real Linux desktops in the master run 51488337166 of linux.yml (artifacts gnome-shell-screenshots and desktop-films, cropped to the panel), xfce, cinnamon and mate from run 51701523303 (f7d29cf), budgie, lxqt and cosmic from run 51715817884 (ecbba69), omarchy from run 51761963596 (07c1674), and the GNOME app from linux/data/screenshots; a person or Claude session makes them and looks at the result, so check_sync.py only warns",
@@ -235,7 +235,7 @@
         "android/app/src/main",
         "android/core/src/main"
       ],
-      "commit": "4bc1bdf9bf577c75c051d62dc995b37ad1cde016",
+      "commit": "37883b51b1785042b2e9907eb3147457ca37e50c",
       "shots": [
         "w/and-coming-fa-l",
         "w/and-coming-fa-d",
@@ -271,7 +271,7 @@
         "windows/Gahshomar",
         "windows/GahshomarKit"
       ],
-      "commit": "7146c75ad56c047df716eeec27cef2599d05bce3",
+      "commit": "37883b51b1785042b2e9907eb3147457ca37e50c",
       "shots": [
         "w/pc-fa-l",
         "w/pc-en-l"
@@ -285,7 +285,7 @@
         "android/app/src/main",
         "android/core/src/main"
       ],
-      "commit": "4bc1bdf9bf577c75c051d62dc995b37ad1cde016",
+      "commit": "37883b51b1785042b2e9907eb3147457ca37e50c",
       "shots": []
     },
     "store-garmin": {
@@ -307,7 +307,7 @@
         "linux/gtk",
         "linux/common"
       ],
-      "commit": "b676aa5eeabc808a2ba3c49fc53317b684df4712",
+      "commit": "3e03ad38ce73810554ef7b227f4ae553ab54cdf8",
       "shots": []
     }
   },
