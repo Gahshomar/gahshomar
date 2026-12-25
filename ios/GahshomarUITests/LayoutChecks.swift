@@ -40,6 +40,11 @@ extension GahshomarUITests {
                     openCalendarTab()
                 } else {
                     checkPinsShowBothDates(lang, tag) // the tablet's pinned table
+                    // Its columns are too narrow for "December" here: both dates in one, not a split word.
+                    let one = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'Gregorian / Persian'"))
+                    if tag == "pad-portrait-xxxl-en", !one.firstMatch.exists {
+                        report("\(tag): the pinned dates are still in two columns")
+                    }
                 }
                 guard c.sheets else { continue }
                 tap("newEvent")

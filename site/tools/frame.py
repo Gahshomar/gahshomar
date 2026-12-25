@@ -109,3 +109,12 @@ def fin(can,out_w):
     return can.resize((out_w,round(can.height*s)),Image.LANCZOS)
 
 def save(im,name): im.save(OUT+name+'.webp','WEBP',quality=86,method=5); print(name,im.size)
+
+def rounded(im, r, inset=0):
+    """im with round, smooth corners."""
+    k = 4
+    m = Image.new('L', (im.width * k, im.height * k), 0)
+    ImageDraw.Draw(m).rounded_rectangle((inset * k, inset * k, m.width - 1 - inset * k, m.height - 1 - inset * k), r * k, fill=255)
+    im = im.convert('RGBA')
+    im.putalpha(m.resize(im.size, Image.LANCZOS))
+    return im

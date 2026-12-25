@@ -1,6 +1,6 @@
 // Captures the web app pictures used on the website from a running build of the web app:
 //   node site/tools/capture-web.mjs [base URL, default http://localhost:4173/]
-// Writes PNGs to $CAPTURE (default /tmp/shots); site/tools/run.py web wtab wphone export frames them.
+// Writes PNGs to $CAPTURE (default /tmp/shots); site/tools/run.py web wtab wphone export pins frames them.
 // Same content every time: the clock is fixed, four sample events (the public subset of the test samples),
 // and the device sizes the frames expect: laptop 1440x852, tablet 1280x800,
 // phone 412x924 less the 37 px its status bar takes (run.py adds that above the picture).
@@ -20,6 +20,9 @@ const SAMPLES = [
   { id: 's4', title: 'تولد مامان', titleEn: "Maman's birthday", cal: 'persian', m: 12, d: 5, y: 1338, alarm: 3, note: '' },
 ];
 
+// Pinned dates are a person's own dates (qa/decisions.yml, pinned-dates-own-dates): 7, 13 and 21 Dey 1405.
+const PINS = ['2026-12-28', '2027-01-03', '2027-01-11'];
+
 async function open(b, lang, scheme, opts) {
   const p = await b.newPage({ colorScheme: scheme, ...opts });
   await p.clock.setFixedTime(NOW);
@@ -28,17 +31,16 @@ async function open(b, lang, scheme, opts) {
   await p.addInitScript(([r]) => {
     localStorage.setItem('gahshomar.webapp.v1', r);
     localStorage.setItem('gahshomar.webapp.tour', 'done');
-  }, [JSON.stringify({ v: 2, events, prefs })]);
+  }, [JSON.stringify({ v: 2, events, prefs, pins: PINS })]);
   await p.goto(BASE);
   await p.waitForSelector('#grid .day.today');
   await p.evaluate(() => document.fonts.ready);
   return p;
 }
 
-// Wide windows: today and next Nowruz start pinned; pin Yalda too (three days later) and show it.
-async function pinTwo(p) {
+// Wide windows: show Yalda night, an occasion, beside the pinned dates.
+async function pickYalda(p) {
   await p.locator('#grid [data-d="2026-12-21"]').click();
-  await p.click('#pinBtn');
   await p.mouse.move(0, 0);
   await p.waitForTimeout(300);
 }
@@ -47,13 +49,19 @@ const b = await chromium.launch();
 for (const lang of ['fa', 'en']) {
   for (const scheme of ['light', 'dark']) {
     const p = await open(b, lang, scheme, { viewport: { width: 1440, height: 852 }, deviceScaleFactor: 2 });
-    await pinTwo(p);
+    await pickYalda(p);
     await p.screenshot({ path: `${OUT}web-${lang}-${scheme}.png` });
     await p.close();
+    // the pinned dates of the phone's Pinned tab alone, large enough to read on a phone
+    const pd = await open(b, lang, scheme, { ...devices['Pixel 7'], viewport: { width: 412, height: 887 } });
+    await pd.click('#pinsTab');
+    await pd.waitForTimeout(500);
+    await pd.locator('#pins .card.scroll').screenshot({ path: `${OUT}pins-${lang}-${scheme}.png` });
+    await pd.close();
   }
   // the tablet picture: Persian in light, English in dark
   const t = await open(b, lang, lang === 'fa' ? 'light' : 'dark', { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 });
-  await pinTwo(t);
+  await pickYalda(t);
   await t.screenshot({ path: `${OUT}wtab-${lang}.png` });
   await t.close();
   // the phone, and its "Add to my calendar" sheet
