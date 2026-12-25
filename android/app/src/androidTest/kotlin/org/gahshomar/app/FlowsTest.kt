@@ -89,29 +89,29 @@ class FlowsTest {
 
         assertEquals("the first run pins only today", listOf("2026-12-19"), store.pins)
 
-        // Pick Yalda in the grid and pin it.
-        step("Tap Yalda (30 Azar) in the grid, then Pin", "زدن روی یلدا (۳۰ آذر) در جدول، سپس سنجاق")
-        tap(day("2026-12-21"))
+        // Pick a day in the grid and pin it: a plain one, as pinned dates are for one's own dates.
+        step("Tap 20 December (29 Azar) in the grid, then Pin", "زدن روی ۲۹ آذر (۲۰ دسامبر) در جدول، سپس سنجاق")
+        tap(day("2026-12-20"))
         tap(node(hasTestTag("tour-Pin")))
 
         // Move month by month, then pick a month from the 3x4 grid and a year from the list.
         step("Next month x3, then the month menu (3x4 grid)", "سه بار ماه بعد، سپس فهرست ماه (جدول ۳×۴)")
         repeat(3) { tap(node(hasContentDescription(t.nextMonth)), 800) }
         tap(node(hasContentDescription(t.month + ":", substring = true)))
-        // Nowruz: Farvardin 1406 in Persian, March 2027 in English (each language's own calendar).
+        // Farvardin 1406 in Persian, March 2027 in English (each language's own calendar).
         val main = mainCalendar(lang)
         tap(node(hasText(f.monthName(main, if (main == CalendarKind.PERSIAN) 1 else 3))))
         step("Year menu: pick the next year", "فهرست سال: انتخاب سال بعد")
         tap(node(hasContentDescription(t.year + ":", substring = true)))
         tap(node(hasText(f.num(if (main == CalendarKind.PERSIAN) 1406 else 2027))))
-        step("Tap 21 March 2027 (1 Farvardin 1406): pin, unpin, then pin again", "زدن روی ۱ فروردین ۱۴۰۶ (۲۱ مارس ۲۰۲۷): سنجاق، برداشتن سنجاق، سپس دوباره سنجاق")
-        tap(day("2027-03-21"))
+        step("Tap 24 March 2027 (4 Farvardin 1406): pin, unpin, then pin again", "زدن روی ۴ فروردین ۱۴۰۶ (۲۴ مارس ۲۰۲۷): سنجاق، برداشتن سنجاق، سپس دوباره سنجاق")
+        tap(day("2027-03-24"))
         tap(node(hasTestTag("tour-Pin")))
-        assertTrue("21 March is not pinned", "2027-03-21" in store.pins)
+        assertTrue("24 March is not pinned", "2027-03-24" in store.pins)
         tap(node(hasTestTag("tour-Pin")))
-        assertTrue("21 March is still pinned", "2027-03-21" !in store.pins)
+        assertTrue("24 March is still pinned", "2027-03-24" !in store.pins)
         tap(node(hasTestTag("tour-Pin")))
-        assertTrue("21 March is not pinned again", "2027-03-21" in store.pins)
+        assertTrue("24 March is not pinned again", "2027-03-24" in store.pins)
 
         // Switch to the Gregorian month and back, then Today.
         step("Switch to Gregorian and back, then Today", "رفتن به میلادی و بازگشت، سپس امروز")

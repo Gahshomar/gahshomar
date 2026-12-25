@@ -1461,9 +1461,9 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertEqual(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'pin-20'")).count, 1)
         settle()
         snap("\(phone ? "" : "ipad-")first-run-pinned-\(lang.rawValue)")
-        tap("day-2026-12-21")
+        tap("day-2026-12-20")
         if !phone { tap("pinButton") }
-        XCTAssertTrue(el("pin-2026-12-21").waitForExistence(timeout: 3) && hint.waitForNonExistence(timeout: 3), "the line stays under two dates")
+        XCTAssertTrue(el("pin-2026-12-20").waitForExistence(timeout: 3) && hint.waitForNonExistence(timeout: 3), "the line stays under two dates")
         settle()
         snap("\(phone ? "" : "ipad-")first-run-two-pinned-\(lang.rawValue)")
     }

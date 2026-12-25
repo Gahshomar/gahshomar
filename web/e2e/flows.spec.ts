@@ -103,7 +103,8 @@ async function walkthrough(page: Page, lang: Lang, kind: 'phone' | 'tablet' | 'd
   await tap(page, '#todayBtn');
 
   await say(page, w.day);
-  await tap(page, page.locator('#grid .day:not(.out)').nth(20));
+  // A plain day, neither Yalda nor Nowruz: pinned dates are for one's own dates.
+  await tap(page, page.locator('#grid .day:not(.out)').nth(21));
   if (phone) await page.locator('#conv').scrollIntoViewIfNeeded();
   await page.waitForTimeout(PAUSE);
 

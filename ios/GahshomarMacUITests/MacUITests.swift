@@ -209,9 +209,9 @@ final class MacUITests: XCTestCase {
             XCTAssertTrue(el("pin-2026-12-18").exists && el("onePin").exists, "no line under the only pinned date")
             XCTAssertFalse(el("pin-2027-03-21").exists)
             snap("first-run-\(tag)")
-            click("day-2026-12-21")
+            click("day-2026-12-20")
             click("pinButton")
-            XCTAssertTrue(el("pin-2026-12-21").waitForExistence(timeout: 3) && el("onePin").waitForNonExistence(timeout: 3), "the line stays under two dates")
+            XCTAssertTrue(el("pin-2026-12-20").waitForExistence(timeout: 3) && el("onePin").waitForNonExistence(timeout: 3), "the line stays under two dates")
             // Again from Settings, with the keyboard: Return goes on, and Escape ends the last step.
             func again() {
                 app.typeKey(",", modifierFlags: .command)

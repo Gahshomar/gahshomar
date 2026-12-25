@@ -27,7 +27,8 @@ public class FlowTests
         Assert.Contains(lang == "fa" ? "۳۰ آذر" : "December 21", app.Text("DayTitle"));
         Assert.Contains(lang == "fa" ? "۲۱ دسامبر" : "30 Azar", app.Find("OtherCalendar").N());
         App.Settle(800);
-        app.Step("Pin it to the pinned dates", "سنجاق کردن به تاریخ‌های سنجاق‌شده");
+        app.Step("Pick December 20 and pin it", "برگزیدن ۲۹ آذر و سنجاق کردنش");
+        app.Mouse("day-2026-12-20");
         app.Mouse("PinButton");
         App.Settle(600);
         Assert.Null(app.TryFind("OnePin"));
@@ -37,7 +38,7 @@ public class FlowTests
         app.Mouse("day-2027-02-13");
         app.Mouse("PinButton");
         App.Settle(800);
-        foreach (var d in new[] { "2026-12-21", "2027-02-13" })
+        foreach (var d in new[] { "2026-12-20", "2027-02-13" })
         {
             var row = app.Find("pin-" + d);
             var text = string.Join(" ", row.FindAllDescendants().Select(e => e.N()));
@@ -56,8 +57,8 @@ public class FlowTests
         app.Mouse("TodayButton");
         App.Settle(600);
         app.Step("Unpin one date, then clear all", "برداشتن یک سنجاق، سپس پاک کردن همه");
-        app.Mouse("unpin-2026-12-21");
-        Assert.Null(app.TryFind("pin-2026-12-21"));
+        app.Mouse("unpin-2026-12-20");
+        Assert.Null(app.TryFind("pin-2026-12-20"));
         app.Mouse("ClearAll");
         Assert.Null(app.TryFind("pin-2027-02-13"));
         App.Settle(800);

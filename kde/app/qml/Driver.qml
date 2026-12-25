@@ -531,7 +531,7 @@ Item {
             }
             then(() => { for (const e of JSON.parse(Backend.export_info()).events) if (e.title.length > 60) root.act("deleteEvent", e.id) }, 300)
             // the first run's table: only today, and a line about pinning another date
-            then(() => { root.act("clearPins"); root.act("togglePin", "2026-12-18") })
+            then(() => { root.act("clearPins"); root.act("togglePin", "2026-12-19") })
             for (const [w, h] of [[360, 740], [768, 1024], [1280, 800], [1600, 900]]) {
                 const at = lang + " " + w + "x" + h + " one pin"
                 resize(w, h)
