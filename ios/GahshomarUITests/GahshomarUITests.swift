@@ -630,6 +630,17 @@ final class GahshomarUITests: XCTestCase {
             }
             return spotlight.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '30 Azar 1405'")).firstMatch
         }
+        /// Whether it is among the results. What was just put into the index can come late (on iOS 27 after
+        /// half a minute), and results on screen are not renewed: the last letter is typed again.
+        func shows(_ result: XCUIElement) -> Bool {
+            for i in 1...6 {
+                if result.waitForExistence(timeout: 15) { print("Search: found on try \(i)"); return true }
+                let field = spotlight.textFields.firstMatch.exists ? spotlight.textFields.firstMatch : spotlight.searchFields.firstMatch
+                guard let last = (field.value as? String)?.last else { return false }
+                field.typeText(XCUIKeyboardKey.delete.rawValue + String(last))
+            }
+            return false
+        }
         launch(.en, demo: false)
         tap("day-2026-12-21")
         tap("newEvent")
@@ -640,17 +651,8 @@ final class GahshomarUITests: XCTestCase {
         tap("today")
 
         let event = search("Violin exam")
-        var found = event.waitForExistence(timeout: 20)
+        let found = shows(event)
         snap("search-event")
-        if !found {
-            // Slow, or never? The results on screen are not always updated: type the last letter again.
-            for i in 1...6 where !found {
-                spotlight.typeText(XCUIKeyboardKey.delete.rawValue + "m")
-                found = event.waitForExistence(timeout: 15)
-                print("Search: \(found ? "found" : "nothing yet") on try \(i + 1)")
-            }
-            snap("search-event-later")
-        }
         XCTAssertTrue(found, spotlight.debugDescription)
         step("Open it", "باز کردن آن")
         event.tap()
@@ -664,7 +666,7 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertTrue(el("eventTitle").waitForExistence(timeout: 3))
         el("eventTitle").typeText("Half written")
         let again = search("Violin exam")
-        XCTAssertTrue(again.waitForExistence(timeout: 20), spotlight.debugDescription)
+        XCTAssertTrue(shows(again), spotlight.debugDescription)
         again.tap()
         sleep(3)
         snap("search-editor-stays")
@@ -680,9 +682,9 @@ final class GahshomarUITests: XCTestCase {
         snap("search-deleted")
         XCTAssertFalse(gone.exists, "a deleted event is still found")
 
-        launch(.en, demo: false)
+        app.activate()
         let yalda = search("Yalda night")
-        XCTAssertTrue(yalda.waitForExistence(timeout: 20), spotlight.debugDescription)
+        XCTAssertTrue(shows(yalda), spotlight.debugDescription)
         snap("search-occasion")
         XCUIDevice.shared.press(.home)
     }
@@ -712,7 +714,7 @@ final class GahshomarUITests: XCTestCase {
             XCTAssertTrue(shortcuts.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch.exists, name)
         }
         step("Today's Persian date", "تاریخ شمسی امروز")
-        try find("Persian Date Today", shortcuts.buttons.matching(NSPredicate(format: "label CONTAINS 'Persian Date Today'")).firstMatch).tap()
+        try find("Persian Date Today", shortcuts.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Persian Date Today'")).firstMatch).tap()
         sleep(4)
         snap("shortcuts-3-answer")
     }
@@ -1111,7 +1113,7 @@ final class GahshomarUITests: XCTestCase {
                                     ("after a rest", "Rest on ≡, then drag it", "نگه داشتن ≡ و سپس کشیدن", 0.8),
                                     ("under the rows", "Let go under the rows", "رها کردن زیر ردیف‌ها", 0.3)] {
             step(en, fa)
-            for i in 1...4 {
+            for i in 1...3 {
                 let first = pinRow(order[0]), second = pinRow(order[1])
                 let y = way == "under the rows" ? min(second.maxY + 30, pinList().maxY - 10) : second.midY + second.height * 0.3
                 point(first.maxX - 28, first.midY).press(forDuration: rest, thenDragTo: point(first.maxX - 28, y),
@@ -1198,9 +1200,14 @@ final class GahshomarUITests: XCTestCase {
             el("pinnedList").swipeDown()
             sleep(1)
         }
-        let moved = pinRow("2026-12-18")
-        XCTAssertGreaterThan(moved.midY, pinRow("2027-03-21").midY, "the order is lost")
+        XCTAssertGreaterThan(pinRow("2026-12-18").midY, pinRow("2027-03-21").midY, "the order is lost")
         snap("kept-after-reopening\(board ? "-ipad" : "")")
+        let table = pinList()
+        if pinRow("2026-12-18").maxY > table.maxY - 24 {
+            point(table.midX, table.maxY - 30).press(forDuration: 0.05, thenDragTo: point(table.midX, table.minY + 20))
+            sleep(1)
+        }
+        let moved = pinRow("2026-12-18")
         step("Remove a pinned date", "برداشتن یک تاریخ")
         point(moved.minX + 26, moved.midY).tap()
         let delete = app.buttons["Delete"].firstMatch

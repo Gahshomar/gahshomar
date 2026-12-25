@@ -13,6 +13,9 @@ struct PinnedRows<Row: View, Header: View>: UIViewRepresentable {
     /// Under the rows, with a button that removes them all; without it, only the rows.
     var clearAll: (hint: String, title: String)?
     var identifier: String?
+    /// Between the rows and the table's sides; without it, iOS's own. Beside another column iOS 27 left none
+    /// on that side.
+    var margin: CGFloat?
     let model: AppModel
     @ViewBuilder let row: (PinnedRow) -> Row
     @ViewBuilder let header: () -> Header
@@ -31,6 +34,14 @@ struct PinnedRows<Row: View, Header: View>: UIViewRepresentable {
         table.dataSource = context.coordinator
         table.delegate = context.coordinator
         table.isEditing = true
+        // ≡ moves with the finger at once: otherwise the table first waits whether the finger scrolls, and
+        // a quick drag is lost.
+        table.delaysContentTouches = false
+        if let margin {
+            table.preservesSuperviewLayoutMargins = false
+            table.insetsLayoutMarginsFromSafeArea = false
+            table.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 0, leading: margin, bottom: 0, trailing: margin)
+        }
         return table
     }
 
@@ -54,9 +65,17 @@ struct PinnedRows<Row: View, Header: View>: UIViewRepresentable {
         UIHostingConfiguration { row(r).environment(\.layoutDirection, direction) }
     }
 
-    func text(_ view: some View) -> some UIContentConfiguration {
+    /// Looks like the header of a List's section, as in the lists beside it.
+    func headerText() -> some UIContentConfiguration {
+        var font = Font.footnote, letters: Text.Case? = .uppercase
+        if #available(iOS 26, *) { font = .headline; letters = nil }
+        return text(header().environment(model).textCase(letters), font)
+    }
+
+    func text(_ view: some View, _ font: Font) -> some UIContentConfiguration {
         UIHostingConfiguration {
-            view.font(.footnote).foregroundStyle(.secondary)
+            // Not `.secondary`: a header is in that colour already, and it would be made paler twice.
+            view.font(font).foregroundStyle(Color(.secondaryLabel))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .environment(\.layoutDirection, direction)
         }
@@ -98,7 +117,7 @@ final class PinnedRowsSource<Row: View, Header: View>: NSObject, UITableViewData
         // The days from the row before, names and columns, without a reload, which would end a drag. By
         // date, as a row being dragged past others is not at its place in `rows`.
         table.visibleCells.forEach(fill)
-        table.headerView(forSection: 0)?.contentConfiguration = view.text(view.header().environment(view.model))
+        table.headerView(forSection: 0)?.contentConfiguration = view.headerText()
     }
 
     private func fill(_ cell: UITableViewCell) {
@@ -135,14 +154,14 @@ final class PinnedRowsSource<Row: View, Header: View>: NSObject, UITableViewData
     func tableView(_ table: UITableView, viewForHeaderInSection section: Int) -> UIView? {
         guard section == 0 else { return nil }
         let header = table.dequeueReusableHeaderFooterView(withIdentifier: "text")
-        header?.contentConfiguration = view.text(view.header().environment(view.model))
+        header?.contentConfiguration = view.headerText()
         return header
     }
 
     func tableView(_ table: UITableView, viewForFooterInSection section: Int) -> UIView? {
         guard section == 0, let hint = view.clearAll?.hint else { return nil }
         let footer = table.dequeueReusableHeaderFooterView(withIdentifier: "text")
-        footer?.contentConfiguration = view.text(Text(hint))
+        footer?.contentConfiguration = view.text(Text(hint), .footnote)
         return footer
     }
 
