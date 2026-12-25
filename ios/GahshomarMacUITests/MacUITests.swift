@@ -288,7 +288,7 @@ final class MacUITests: XCTestCase {
     /// The menu bar and Dock pictures in dark mode: CI turns the whole Mac dark for this test.
     func testSystemDark() {
         for lang in AppLang.allCases {
-            launch(lang, dark: true)
+            launch(lang, dark: true, pins: Self.ownDates)
             menuBarPictures("\(lang.rawValue)-dark")
             app.terminate()
         }
