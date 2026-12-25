@@ -31,7 +31,19 @@
         "ios-month-fa",
         "ios-export-fa",
         "ios-yalda-en",
-        "ios-year-en",
+        "ios-year-en"
+      ]
+    },
+    "ipad": {
+      "from": "ios.yml artifact website-shots",
+      "workflow": "ios.yml",
+      "paths": [
+        "ios/Gahshomar",
+        "ios/GahshomarWidgets",
+        "ios/GahshomarKit/Sources"
+      ],
+      "commit": "afb25ae7f5bec7cbbf39f9b73854901e9f6f22d2",
+      "shots": [
         "ipad-en"
       ]
     },
