@@ -81,8 +81,12 @@ final class GahshomarUITests: XCTestCase {
             XCTAssertEqual(size.width, first.width, accuracy: 0.5, "month \(n)")
             XCTAssertEqual(size.height, first.height, accuracy: 0.5, "month \(n)")
         }
-        XCTAssertTrue(app.windows.firstMatch.frame.contains(el("month-3").frame), "the grid reaches past the screen")
-        XCTAssertTrue(app.windows.firstMatch.frame.contains(el("month-1").frame), "the grid reaches past the screen")
+        // A popover is at most the screen less 19 points on each side (10 from iOS 26 on), and cuts what is wider.
+        let beside: CGFloat = if #available(iOS 26, *) { 10 } else { 19 }
+        let grid = el("month-1").frame.union(el("month-3").frame), margin: CGFloat = 8
+        XCTAssertLessThanOrEqual(grid.width, app.windows.firstMatch.frame.width - 2 * (beside + margin) + 0.5,
+                                 "the grid touches the popover's edges")
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(grid), "the grid reaches past the screen")
     }
 
     /// The month grid with the other calendar's names, "Ordibehesht" the longest of them, also filled as the
@@ -93,6 +97,7 @@ final class GahshomarUITests: XCTestCase {
             let tag = lang.rawValue + (size == nil ? "" : "-xxxl")
             app.segmentedControls.buttons[lang == .fa ? t.gregorian : t.persian].firstMatch.tap()
             settle()
+            let year = el("yearButton").frame.width
             for picture in ["month-names", "month-names-second"] {
                 tap("monthButton")
                 XCTAssertTrue(el("month-12").waitForExistence(timeout: 3))
@@ -102,6 +107,8 @@ final class GahshomarUITests: XCTestCase {
                 tap("month-2")
                 settle()
             }
+            // Beside "Ordibehesht" the year may shrink, not lose its digits.
+            XCTAssertGreaterThan(el("yearButton").frame.width, 0.8 * year, "no room for the year")
         }
     }
 
