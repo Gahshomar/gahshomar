@@ -7,9 +7,9 @@ mkdir -p "$XDG_CONFIG_HOME/fontconfig" "$XDG_CONFIG_HOME/omarchy/plugins"
 cp "$OMARCHY_PATH/fonts.conf" "$XDG_CONFIG_HOME/fontconfig/fonts.conf"
 cp -r "${OMARCHY_PLUGIN:-/usr/share/gahshomar/omarchy/org.gahshomar.Gahshomar}" "$XDG_CONFIG_HOME/omarchy/plugins/"
 # Without the parts that need a network, a battery or Hyprland.
-jq --arg edge "${OMARCHY_EDGE:-top}" '.bar.position = $edge | .bar.layout |= {
+jq --arg edge "${OMARCHY_EDGE:-top}" --arg clock "${OMARCHY_CLOCK:-}" '.bar.position = $edge | .bar.layout |= {
     left: [{id: "omarchy.menu"}], centerBegin: [], centerEnd: [], tray: [],
-    center: [(.center[] | select(.id == "omarchy.clock")), {id: "org.gahshomar.Gahshomar"}],
+    center: [(.center[] | select(.id == "omarchy.clock") | if $clock == "" then . else .format = $clock end), {id: "org.gahshomar.Gahshomar"}],
     right: [{id: "omarchy.tray"}, {id: "omarchy.audio"}, {id: "omarchy.power"}]}' \
   "$OMARCHY_PATH/config/omarchy/shell.json" > "$XDG_CONFIG_HOME/omarchy/shell.json"
 OMARCHY_THEME_HEADLESS=1 omarchy-theme-set "$([ "$THEME" = dark ] && echo tokyo-night || echo catppuccin-latte)"

@@ -78,6 +78,7 @@ impl Controls {
         let years = gtk::StringList::new(&[]);
         let year_dd = gtk::DropDown::builder().model(&years).enable_search(false).tooltip_text(tt.year).build();
         year_dd.add_css_class("gs-year-btn");
+        open_at_selected(&year_dd);
         let nav_box = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         nav_box.append(&month_btn);
         nav_box.append(&year_dd);
@@ -172,6 +173,46 @@ impl Controls {
         }
         self.year_dd.set_selected((v.year - first) as u32);
     }
+}
+
+/// The list opens with the selected row in view; GTK itself opens a long one at its first row.
+pub fn open_at_selected(dd: &gtk::DropDown) {
+    let Some(pop) = dd.last_child().and_downcast::<gtk::Popover>() else { return };
+    let dd = dd.downgrade();
+    pop.connect_map(move |pop| {
+        let (dd, pop) = (dd.clone(), pop.clone());
+        gtk::glib::idle_add_local_once(move || {
+            let (Some(dd), Some(list)) = (dd.upgrade(), list_view(pop.upcast_ref())) else { return };
+            let (at, rows) = (dd.selected(), dd.model().map_or(0, |m| m.n_items()));
+            if at >= rows {
+                return;
+            }
+            list.scroll_to(at, gtk::ListScrollFlags::FOCUS, None);
+            // Once the list has its size: that row in its middle. All rows are equally high.
+            list.add_tick_callback(move |list, _| {
+                let Some(adj) = list.vadjustment().filter(|a| a.page_size() > 0.0) else {
+                    return gtk::glib::ControlFlow::Continue;
+                };
+                adj.set_value((at as f64 + 0.5) * adj.upper() / rows as f64 - adj.page_size() / 2.0);
+                gtk::glib::ControlFlow::Break
+            });
+        });
+    });
+}
+
+/// The list inside a drop-down's popover.
+pub fn list_view(w: &gtk::Widget) -> Option<gtk::ListView> {
+    if let Some(list) = w.downcast_ref::<gtk::ListView>() {
+        return Some(list.clone());
+    }
+    let mut child = w.first_child();
+    while let Some(c) = child {
+        if let Some(list) = list_view(&c) {
+            return Some(list);
+        }
+        child = c.next_sibling();
+    }
+    None
 }
 
 /// What a click on a day does.

@@ -108,6 +108,7 @@ pub fn edit_event(ui: &Ui, ev: YearlyEvent, is_new: bool) {
     row.set_margin_end(10);
     let days = gtk::StringList::new(&[]);
     let day_dd = gtk::DropDown::builder().model(&days).build();
+    crate::grid::open_at_selected(&day_dd);
     day_dd.update_property(&[gtk::accessible::Property::Label("Day")]);
     let months: Vec<String> = (1..=12).map(|m| ctx.month_name(cal, m).to_string()).collect();
     let mrefs: Vec<&str> = months.iter().map(String::as_str).collect();

@@ -368,7 +368,7 @@ pub static FA: Strings = Strings {
     x_years: "چند سال آینده",
     x_al: "با یادآوری‌ها",
     x_none: "دست‌کم یک رویداد برگزینید.",
-    x_save: "ذخیرهٔ فایل \u{2066}.ics\u{2069}…",
+    x_save: "ذخیرهٔ فایل ICS…",
     x_saved: "ذخیره شد",
     x_fail: "فایل ذخیره نشد.",
     x_steps: [

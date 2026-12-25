@@ -624,6 +624,45 @@ fn dialog_button(ui: &Ui, run: &Run, label: &str) -> Option<gtk::Button> {
     b
 }
 
+/// Opens a drop-down twice, then in dark with room for few rows: the chosen row is in view each time.
+async fn opens_at_selected(ui: &Rc<Ui>, run: &Run, n: &mut u32, dd: &gtk::DropDown, name: &str, p: u64) {
+    let pop = dd.last_child().and_downcast::<gtk::Popover>().unwrap();
+    let filming = std::env::var("GAHSHOMAR_TEST_FILM").is_ok();
+    for time in ["first", "second", "low-dark"] {
+        let low = time == "low-dark";
+        // Not while filming: the film would flash dark.
+        if low && filming {
+            break;
+        }
+        let scroller = crate::grid::list_view(pop.upcast_ref())
+            .and_then(|list| list.ancestor(gtk::ScrolledWindow::static_type()))
+            .and_downcast::<gtk::ScrolledWindow>();
+        let height = scroller.as_ref().map_or(-1, |s| s.max_content_height());
+        if low {
+            set_dark(true);
+            scroller.iter().for_each(|s| s.set_max_content_height(110));
+        }
+        wait(200).await;
+        dd.emit_by_name::<()>("activate", &[]);
+        wait(400).await;
+        let text = dd.selected_item().and_downcast::<gtk::StringObject>().map(|s| s.string()).unwrap_or_default();
+        let seen = crate::grid::list_view(pop.upcast_ref()).is_some_and(|list| {
+            let port = list.parent().unwrap();
+            find(list.upcast_ref(), |w| w.downcast_ref::<gtk::Label>().is_some_and(|l| l.text() == text))
+                .and_then(|l| rect(&l, &port))
+                .is_some_and(|r| r.y() >= 0.0 && r.y() + r.height() <= port.height() as f32)
+        });
+        run.check(seen, || format!("{name}: the list does not show {text} when it opens ({time})"));
+        step(ui, run, n, &format!("{name}-{time}"), p).await;
+        pop.popdown();
+        wait(200).await;
+        if low {
+            scroller.iter().for_each(|s| s.set_max_content_height(height));
+            set_dark(false);
+        }
+    }
+}
+
 async fn flows(ui: &Rc<Ui>, run: &Run) {
     let mut n = 0;
     let today = ui.st.borrow().today;
@@ -675,6 +714,10 @@ async fn flows(ui: &Rc<Ui>, run: &Run) {
         wait(p.max(600)).await;
         screen_shot(ui, run, &format!("flow-{n:02}-{ln}-month-picked"));
 
+        // The list of years opens at the year on screen, also a second time.
+        let year_dd = ui.parts.borrow().as_ref().map(|p| p.controls[0].year_dd.clone()).unwrap();
+        opens_at_selected(ui, run, &mut n, &year_dd, &format!("{ln}-years"), p).await;
+
         // The other calendar and back.
         let own = ui.st.borrow().cal();
         let (there, back) = if own == CalendarKind::Gregorian { (&pers, &greg) } else { (&greg, &pers) };
@@ -701,6 +744,17 @@ async fn flows(ui: &Rc<Ui>, run: &Run) {
             None => run.fail("no title field in the editor".into()),
         }
         step(ui, run, &mut n, &format!("{ln}-new-event"), p).await;
+        // The list of its days opens at the day chosen, here a late one.
+        let day_dd = dialog(ui).and_then(|d| find(&d.upcast(), |w| w.is::<gtk::DropDown>() && w.is_mapped()));
+        match day_dd.and_downcast::<gtk::DropDown>() {
+            Some(dd) => {
+                let was = dd.selected();
+                dd.set_selected(24);
+                opens_at_selected(ui, run, &mut n, &dd, &format!("{ln}-event-days"), p).await;
+                dd.set_selected(was);
+            }
+            None => run.fail("no day list in the editor".into()),
+        }
         // Its month comes from a 3x4 grid too.
         let mb = dialog(ui).and_then(|d| find(&d.upcast(), |w| w.has_css_class("gs-edit-month")));
         let want = {
@@ -757,6 +811,13 @@ async fn flows(ui: &Rc<Ui>, run: &Run) {
         // Add to My Calendar (the export), then close it.
         act(ui, "export");
         step(ui, run, &mut n, &format!("{ln}-export"), p).await;
+        if std::env::var("GAHSHOMAR_TEST_FILM").is_err() {
+            set_dark(true);
+            wait(400).await;
+            step(ui, run, &mut n, &format!("{ln}-export-dark"), p).await;
+            set_dark(false);
+            wait(200).await;
+        }
         run.check(dialog(ui).is_some(), || "export did not open".into());
         if let Some(d) = dialog(ui) {
             d.close();

@@ -26,14 +26,16 @@ inner() { # LANG THEME PART, on a session bus and screen of its own
   wlr-randr --output X11-1 --custom-mode ${W}x$H
   local desk='#2b3440'; [ "$THEME" = dark ] || desk='#c3cbd8'
   swaybg -c "$desk" >/dev/null 2>&1 &
+  # Omarchy's clock shows the real time: without its weekday, which isn't the tests' date's.
+  OMARCHY_CLOCK=HH:mm
   start() { # EDGE: starts Omarchy's shell with its bar there
     OMARCHY_EDGE=$1
     . "$HERE/desktops/omarchy4-config.inc" >>"$OUT/$name-desktop.log" 2>&1
     omarchy4 >>"$OUT/$name.log" 2>&1 & shell=$!
   }
-  check() { # NAME COMMAND...: waits up to 5 s for it to succeed
+  check() { # NAME COMMAND...: waits up to 5 s for it to succeed (WAIT: in fifths of a second)
     local what=$1; shift
-    for _ in $(seq 25); do "$@" && { echo "ok: $name: $what"; return; }; sleep 0.2; done
+    for _ in $(seq ${WAIT:-25}); do "$@" && { echo "ok: $name: $what"; return; }; sleep 0.2; done
     echo "FAIL $name: $what"; FAILS=$((FAILS + 1))
   }
   # What is on the desktop beside the bar, as "x y width height": the month, when it's open.
@@ -76,7 +78,7 @@ PY
     for edge in left right bottom top; do
       [ -z "$shell" ] || { kill "$shell"; check "$edge: without the shell, its name is free" not_owned; }
       start $edge
-      check "$edge: the plugin is there" owned
+      WAIT=100 check "$edge: the plugin is there" owned
       sleep 2
       # The date is after the clock, in the middle of the bar.
       x=$((W / 2 + 50)) y=$((H / 2 + 40))
@@ -93,7 +95,7 @@ PY
     done ;;
   month)
     start top
-    check "the plugin is there" owned
+    WAIT=100 check "the plugin is there" owned
     sleep 2
     click $x $y
     check "it opens" open
@@ -146,15 +148,25 @@ PY
     xdotool mousemove $x $y sleep 0.2 mousemove_relative 2 0
     sleep 1.5
     shot tooltip ;;
-  setup)
-    # A day in Ordibehesht: the name is wider than a side bar.
+  long)
+    # Ordibehesht is wider than a side bar, and the date over the month takes two lines in English.
     for edge in left right; do
       [ -z "$shell" ] || { kill "$shell"; check "$edge: without the shell, its name is free" not_owned; }
       start $edge
-      check "$edge: the plugin is there" owned
+      WAIT=100 check "$edge: the plugin is there" owned
       sleep 2
+      away
+      shot "$edge-bar"
+      x=13 y=$((H / 2 + 60)); [ $edge = left ] || x=$((W - 13))
+      click $x $y
+      check "$edge: a click opens the month" open
+      read -r px py pw ph < <(month)
+      check "$edge: inside the screen" [ "$py" -ge 0 -a $((py + ph)) -le $H -a "$pw" = 408 ]
       shot "$edge"
-    done
+    done ;;
+  setup)
+    start top
+    WAIT=100 check "the plugin is there" owned
     trays() { gdbus call --session -d org.freedesktop.DBus -o / -m org.freedesktop.DBus.ListNames | grep -c "org.kde.StatusNotifierItem-$tray" || true; }
     tray_there() { [ "$(trays)" = 1 ]; }
     tray_gone() { [ "$(trays)" = 0 ]; }
@@ -201,7 +213,11 @@ one() { # LANG THEME LOCALE SCREEN DATE PART
     > "$h/share/dbus-1/services/org.gahshomar.Gahshomar.Service.service"
   echo "{\"lang\":\"$1\"}" > "$h/prefs.json"
   cat > "$h/events.json" <<'JSON'
-{"app":"gahshomar","v":2,"events":[{"id":"long","title":"Grandfather and grandmother's wedding anniversary, with the whole family","cal":"persian","m":10,"d":9,"alarm":1,"note":""}]}
+{"app":"gahshomar","v":2,"events":[{"id":"long","title":"Grandfather and grandmother's wedding anniversary, with the whole family","cal":"persian","m":10,"d":9,"alarm":1,"note":""},
+{"id":"a","title":"Baba Bozorg's memorial","cal":"persian","m":3,"d":1,"alarm":1,"note":""},
+{"id":"b","title":"Sara's birthday","cal":"persian","m":3,"d":9,"alarm":1,"note":""},
+{"id":"c","title":"Wedding anniversary","cal":"persian","m":4,"d":2,"alarm":1,"note":""},
+{"id":"d","title":"Kian's birthday","cal":"persian","m":4,"d":9,"alarm":1,"note":""}]}
 JSON
   for _ in $(seq 50); do [ -e "/tmp/.X11-unix/X$4" ] && break; sleep 0.1; done
   env HOME="$h" XDG_CONFIG_HOME="$h/.config" XDG_RUNTIME_DIR="$h/run" DISPLAY=":$4" LANG="$3" LC_ALL="$3" NO_AT_BRIDGE=1 \
@@ -210,13 +226,18 @@ JSON
   kill "$x"
   return $ok
 }
+FAILS=0
+wait_all() { for p in "${P[@]}"; do wait "$p" || FAILS=$((FAILS + 1)); done; P=(); }
 P=()
 one en dark en_US.UTF-8 71 2026-12-18 edges & P+=($!)
 one fa light fa_IR.UTF-8 72 2026-12-18 edges & P+=($!)
+one en dark en_US.UTF-8 75 2026-12-18 setup & P+=($!)
+wait_all # more at once are slower on four cores
 one en light en_US.UTF-8 73 2026-12-18 month & P+=($!)
 one fa dark fa_IR.UTF-8 74 2026-12-18 month & P+=($!)
-one en dark en_US.UTF-8 75 2027-04-22 setup & P+=($!)
-FAILS=0
-for p in "${P[@]}"; do wait "$p" || FAILS=$((FAILS + 1)); done
+# 27 Ordibehesht, with more coming up than the month shows.
+one en light en_US.UTF-8 76 2027-05-17 long & P+=($!)
+one fa dark fa_IR.UTF-8 77 2027-05-17 long & P+=($!)
+wait_all
 echo "$FAILS run(s) with problems"
 [ "$FAILS" = 0 ]
