@@ -80,8 +80,10 @@ jobs:
               xcrun simctl shutdown "$SIM"; xcrun simctl erase "$SIM"
               SIM=$(ios/scripts/simulator.sh newest)
             fi
-            # Each by itself, in this order: the calendar shows what the walk added.
-            for t in testHowTo testHowToCalendar testHowToLanguage testHowToWidget; do
+            # Each by itself, in this order. The widget first: iOS keeps the names in its widget gallery in
+            # the language that the app had before. The calendar last: it shows what the walk added, and
+            # leaves a question of its own on the screen.
+            for t in testHowToWidget testHowToLanguage testHowTo testHowToCalendar; do
               if [ "$lang$t" = fatestHowToLanguage ]; then continue; fi
               TEST_RUNNER_HOWTO_LANG=$lang xcodebuild test-without-building -xctestrun Products/*.xctestrun \
                 -destination "platform=iOS Simulator,id=$SIM" \

@@ -114,8 +114,12 @@ extension GahshomarUITests {
 
         walk.tap("more", el("more"))
         walk.tap("export", el("export"), wait: 2)
-        walk.tap("asked", el("toCalendar"), wait: 3)
         let allow = Self.springboard.alerts.buttons.matching(NSPredicate(format: "label == 'Allow Full Access'")).firstMatch
+        walk.mark("asked", el("toCalendar").frame)
+        el("toCalendar").tap()
+        XCTAssertTrue(allow.waitForExistence(timeout: 40), "iOS did not ask about the calendars")
+        sleep(2)
+        walk.take("asked")
         walk.tap("calendars", allow, wait: 3)
         walk.tap("added", el("calendar-new"), wait: 6)
         XCTAssertTrue(app.alerts[t.added].waitForExistence(timeout: 20), app.debugDescription)
