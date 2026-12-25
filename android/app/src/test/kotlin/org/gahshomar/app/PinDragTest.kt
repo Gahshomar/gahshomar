@@ -78,6 +78,23 @@ abstract class PinDragTests(private val tab: Tab, private val lang: Lang, privat
         rule.onRoot().captureRoboImage("build/screenshots/${javaClass.simpleName}-landed.png")
     }
 
+    /** Every row glides to its place: none is drawn at its old place again, not even for one frame. */
+    @Test fun noRowJumpsWhenTheDraggedOneLands() {
+        val s = open()
+        val h = row(A).height
+        down(handle(A)); follow(A, h * 1.2f, 20)
+        rule.onRoot().performTouchInput { up() }
+        val all = listOf(A, B, C)
+        var before = all.map { row(it).top }
+        repeat(90) { frame ->
+            rule.mainClock.advanceTimeByFrame()
+            val now = all.map { row(it).top }
+            all.indices.forEach { assertEquals("frame $frame after letting go: ${all[it]} jumps", before[it], now[it], h * 0.3f) }
+            before = now
+        }
+        assertEquals(listOf(B, A, C), s.pins)
+    }
+
     @Test fun quickDragUp() {
         val s = open()
         val dy = row(A).top - row(C).top

@@ -96,16 +96,18 @@ fun PinnedList(s: AppState, table: Boolean, modifier: Modifier = Modifier, split
                 .onSizeChanged { width = it.width.toFloat() }
                 .onGloballyPositioned { drag.listTop = it.positionInRoot().y },
         ) {
+        // Read here and not while drawing, so that the offsets go in the same frame as the new order comes.
+        val moving = drag.lifted != null
         pinRows(pins).forEachIndexed { i, r -> key(r.date) {
             val lifted = drag.lifted == r.date
             val held = lifted && !drag.landing
-            val aside by animateFloatAsState(if (lifted) 0f else drag.offset(i), if (drag.lifted == null) snap() else spring(stiffness = Spring.StiffnessMediumLow), label = "aside")
+            val aside by animateFloatAsState(if (lifted || !moving) 0f else drag.offset(i), if (!moving) snap() else spring(stiffness = Spring.StiffnessMediumLow), label = "aside")
             val raised by animateDpAsState(if (held) 6.dp else 0.dp, label = "raised")
             val items = s.itemsOn(r.date)
             Box(
                 Modifier.zIndex(if (lifted) 1f else 0f)
                     .onSizeChanged { drag.heights[r.date] = it.height.toFloat() }
-                    .graphicsLayer { translationY = if (drag.lifted == null) 0f else if (lifted) drag.offset(i) else aside }
+                    .graphicsLayer { translationY = if (!moving) 0f else if (lifted) drag.offset(i) else aside }
                     .then(if (lifted) Modifier.shadow(raised, RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(12.dp)) else Modifier)
                     .testTag("pin-" + r.date)
                     .semantics {
