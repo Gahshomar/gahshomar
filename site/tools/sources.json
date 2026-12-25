@@ -136,7 +136,7 @@
       "commit": "f7d29cfe87228a598f6dcfadc259de58c8136b3e"
     },
     "linux-real": {
-      "from": "real Linux desktops in the master run 51488337166 of linux.yml (artifacts gnome-shell-screenshots and desktop-films, cropped to the panel), xfce, cinnamon and mate from run 51701523303 (f7d29cf), and the GNOME app from linux/data/screenshots; a person or Claude session makes them and looks at the result, so check_sync.py only warns",
+      "from": "real Linux desktops in the master run 51488337166 of linux.yml (artifacts gnome-shell-screenshots and desktop-films, cropped to the panel), xfce, cinnamon and mate from run 51701523303 (f7d29cf), budgie, lxqt and cosmic from run 51715817884 (ecbba69), and the GNOME app from linux/data/screenshots; a person or Claude session makes them and looks at the result, so check_sync.py only warns",
       "review": true,
       "workflow": "linux.yml",
       "paths": [
@@ -157,7 +157,13 @@
         "cinnamon-fa",
         "cinnamon-en",
         "mate-fa",
-        "mate-en"
+        "mate-en",
+        "budgie-fa",
+        "budgie-en",
+        "lxqt-fa",
+        "lxqt-en",
+        "cosmic-fa",
+        "cosmic-en"
       ]
     },
     "kde": {
