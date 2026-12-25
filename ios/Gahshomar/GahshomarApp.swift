@@ -37,13 +37,16 @@ struct GahshomarApp: App {
         GahshomarShortcuts.tellNames()
     }
 
-    /// Navigation bars made from now on run in this language's direction. On their own they follow the
-    /// language the app was started in, not the one chosen since.
+    /// Navigation bars and alerts made from now on run in this language's direction. On their own they
+    /// follow the language the app was started in, not the one chosen since.
     static func turnBars(_ lang: AppLang) {
-        UINavigationBar.appearance().semanticContentAttribute = lang.isRTL ? .forceRightToLeft : .forceLeftToRight
+        let direction: UISemanticContentAttribute = lang.isRTL ? .forceRightToLeft : .forceLeftToRight
+        UINavigationBar.appearance().semanticContentAttribute = direction
+        UIView.appearance(whenContainedInInstancesOf: [UIAlertController.self]).semanticContentAttribute = direction
     }
 
-    /// The same for what iOS puts over the app, such as its alerts.
+    /// The same for the direction that UIKit hands on to what is put over the app. An alert's text does
+    /// not follow it (see turnBars).
     private static func turnScenes(_ lang: AppLang) {
         for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
             scene.traitOverrides.layoutDirection = lang.isRTL ? .rightToLeft : .leftToRight
