@@ -1,0 +1,103 @@
+# Sharp pictures of every step of the iPhone's how-to video, on the newest iOS, in English and Persian,
+# with the places of the touches (qa/howto/iphone.swift). Not a test of the app (ios.yml is), so it runs
+# only when that file changes. Artifact `iphone-howto`.
+name: iPhone how-to pictures
+
+on:
+  push:
+    branches: [master]
+    paths: ['qa/howto/iphone.swift']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-howto
+  cancel-in-progress: true
+
+jobs:
+  # As newest-build and newest in ios.yml: built with the Xcode of the TestFlight build on an Intel Mac,
+  # run on a Mac that has the newest iOS.
+  newest-build: # named as in ios.yml, whose cached Rust build it takes
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      CARGO_PROFILE_RELEASE_LTO: "false"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-apple-watchos,aarch64-apple-watchos-sim
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ios-intel
+          save-if: false
+      - run: ios/scripts/build-core.sh release
+      - run: ios/scripts/install-xcodegen.sh
+      - name: Build the app and the walk
+        run: |
+          cp qa/howto/iphone.swift ios/GahshomarUITests/HowTo.swift
+          (cd ios && xcodegen generate)
+          xcodebuild build-for-testing -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath ios/DerivedData -quiet ARCHS=arm64
+          # tar keeps the links and permissions inside the app bundles.
+          tar -czf products.tgz -C ios/DerivedData/Build Products
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-howto-build
+          path: products.tgz
+          retention-days: 3
+
+  pictures:
+    needs: newest-build
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/howto
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ios-howto-build
+      - name: The app's day on the Mac's clock, which the widgets show
+        run: |
+          sudo systemsetup -setusingnetworktime off > /dev/null || true
+          sudo date 121812002026
+          date
+      - name: Walk through the app
+        run: |
+          set -o pipefail
+          tar -xzf products.tgz
+          mkdir -p howto
+          SIM=$(ios/scripts/simulator.sh newest)
+          status=0
+          for lang in en fa; do
+            if [ "$lang" = fa ]; then
+              # A new iPhone: the calendar and the widget of the first walk are gone.
+              xcrun simctl shutdown "$SIM"; xcrun simctl erase "$SIM"
+              SIM=$(ios/scripts/simulator.sh newest)
+            fi
+            # Each by itself, in this order: the calendar shows what the walk added.
+            for t in testHowTo testHowToCalendar testHowToLanguage testHowToWidget; do
+              if [ "$lang$t" = fatestHowToLanguage ]; then continue; fi
+              TEST_RUNNER_HOWTO_LANG=$lang xcodebuild test-without-building -xctestrun Products/*.xctestrun \
+                -destination "platform=iOS Simulator,id=$SIM" \
+                -only-testing:"GahshomarUITests/GahshomarUITests/$t" 2>&1 | tee "howto/$lang-$t.log" || status=1
+            done
+          done
+          ls howto
+          exit $status
+      - name: The right time again, for the upload
+        if: always()
+        run: |
+          sudo sntp -sS time.apple.com || true
+          sudo systemsetup -setusingnetworktime on > /dev/null || true
+          date
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-howto
+          path: howto
