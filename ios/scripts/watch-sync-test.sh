@@ -61,6 +61,16 @@ on_phone() {
     -derivedDataPath "$DATA" -only-testing:GahshomarUITests/GahshomarUITests/testWatchSync
   # What the app says about the watch when it sends.
   log_of_phone 5m
+  # xcodebuild installs the iPhone app again for each test. The simulator then sometimes says for a while
+  # that the watch does not have the app, and nothing is sent until that is over.
+  local i
+  for i in $(seq 12); do
+    if ! log_of_phone 5m | grep "app on the watch" | tail -1 | grep -q "false"; then return 0; fi
+    echo "After $1 the iPhone thinks its watch does not have the app: opening it again, try $i"
+    xcrun simctl launch --terminate-running-process "$P" $phone_app -GahshomarNoTour YES > /dev/null || true
+    sleep 10
+  done
+  echo "The iPhone still thinks its watch does not have the app"
 }
 on_watch() {
   TEST_RUNNER_SYNC=$1 TEST_RUNNER_SCREENSHOT_DIR=$out xcodebuild test-without-building \
