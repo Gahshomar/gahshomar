@@ -17,15 +17,14 @@ extension GahshomarUITests {
         return t
     }
 
-    /// Through the app: convert, jump, pin, switch, a birthday, and into the iPad's calendar.
+    /// Through the app: convert, jump, pin three dates, switch, a birthday, and into the iPad's calendar.
     func testTabletHowTo() {
         let lang = padLang, fa = lang == .fa
         XCUIApplication().resetAuthorizationStatus(for: .calendar)
         let t = launchOnItsSide(lang), walk = Walk(self, lang, "ipad")
-        // Only today is pinned: the video pins Nowruz.
+        // Nothing is pinned: the video pins three dates.
         el("clearAll").tap()
         el("today").tap()
-        if el("pinButton").label == t.pin { el("pinButton").tap() }
         sleep(2)
         walk.take("start")
 
@@ -55,10 +54,22 @@ extension GahshomarUITests {
         walk.mark("nowruz-date", el("selectedDay").frame)
         walk.mark("nowruz-other", el("otherDate").frame)
 
-        XCTAssertEqual(el("pinButton").label, t.pin)
+        // Three dates of one's own. In Persian all three lie in the month after this one.
+        walk.tap("again", el("today"))
+        if fa { walk.tap("next", el("nextMonth")) }
+        walk.tap("first", el("day-2026-12-28"))
+        walk.tap("pin1", el("pinButton"))
+        if !fa { walk.tap("next", el("nextMonth")) }
+        walk.tap("second", el("day-2027-01-03"))
+        walk.tap("pin2", el("pinButton"))
+        walk.tap("third", el("day-2027-01-11"))
         walk.tap("pinned", el("pinButton"))
-        XCTAssertTrue(el("pin-2027-03-21").label.contains(fa ? "۹۳" : "93"), el("pin-2027-03-21").label)
-        walk.mark("pinned-row", pinRow("2027-03-21"))
+        for (day, gap) in [("2027-01-03", fa ? "۶" : "6"), ("2027-01-11", fa ? "۸" : "8")] {
+            XCTAssertTrue(el("pin-\(day)").label.contains(gap), el("pin-\(day)").label)
+        }
+        walk.mark("row1", pinRow("2026-12-28"))
+        walk.mark("row2", pinRow("2027-01-03"))
+        walk.mark("row3", pinRow("2027-01-11"))
         walk.mark("pinned-table", el("pinnedTable").frame)
 
         walk.tap("today", el("today"))
@@ -139,6 +150,9 @@ extension GahshomarUITests {
     /// The app turned Persian, starting in English.
     func testTabletHowToLanguage() {
         launchOnItsSide(.en)
+        el("clearAll").tap() // as in the scenes before
+        el("today").tap()
+        sleep(2)
         let turn = Walk(self, .en, "ipad-language")
         turn.take("e0")
         turn.tap("settings", el("settings"), wait: 2)

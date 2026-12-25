@@ -36,14 +36,13 @@ final class MacWalk {
 extension MacUITests {
     private var howToLang: AppLang { ProcessInfo.processInfo.environment["HOWTO_LANG"] == "fa" ? .fa : .en }
 
-    /// Through the app: convert, jump, pin, switch, a birthday, and the file for the calendar app.
+    /// Through the app: convert, jump, pin three dates, switch, a birthday, and the file for the calendar app.
     func testHowToWalk() {
         let lang = howToLang, fa = lang == .fa
         let t = launch(lang, size: "1180x760"), walk = MacWalk(self, lang, "walk")
-        // Only today is pinned: the video pins Nowruz.
+        // Nothing is pinned: the video pins three dates.
         click("clearAll")
         click("today")
-        click("pinButton")
         sleep(1)
         walk.mark("window", window.frame)
         walk.take("start")
@@ -60,10 +59,21 @@ extension MacUITests {
         walk.click("nowruz", el("day-2027-03-21"))
         walk.mark("nowruz-date", el("selectedDay").frame)
         walk.mark("nowruz-other", el("otherDate").frame)
+
+        // Three dates of one's own. In Persian all three lie in the month after this one.
+        walk.click("again", el("today"))
+        if fa { walk.click("next", el("nextMonth")) }
+        walk.click("first", el("day-2026-12-28"))
+        walk.click("pin1", el("pinButton"))
+        if !fa { walk.click("next", el("nextMonth")) }
+        walk.click("second", el("day-2027-01-03"))
+        walk.click("pin2", el("pinButton"))
+        walk.click("third", el("day-2027-01-11"))
         walk.click("pinned", el("pinButton"))
-        let pin = el("pin-2027-03-21")
-        XCTAssertTrue(pin.waitForExistence(timeout: 3))
-        walk.mark("pinned-row", pin.frame)
+        XCTAssertTrue(el("pin-2027-01-11").waitForExistence(timeout: 3))
+        walk.mark("row1", el("pin-2026-12-28").frame)
+        walk.mark("row2", el("pin-2027-01-03").frame)
+        walk.mark("row3", el("pin-2027-01-11").frame)
         walk.mark("table", el("pinnedTable").frame)
 
         walk.click("today", el("today"))
@@ -114,6 +124,9 @@ extension MacUITests {
     /// The app turned Persian, starting in English.
     func testHowToLanguage() {
         launch(.en, size: "1180x760")
+        click("clearAll") // as in the scenes before
+        click("today")
+        sleep(1)
         let turn = MacWalk(self, .en, "language")
         turn.mark("window", window.frame)
         turn.take("e0")
