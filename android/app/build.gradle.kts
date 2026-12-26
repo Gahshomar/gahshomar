@@ -13,6 +13,7 @@ android {
     namespace = "org.gahshomar.app"
     compileSdk = 37
     compileSdkMinor = 2
+    ndkVersion = libs.versions.ndk.get()
     defaultConfig {
         applicationId = "org.gahshomar.gahshomar"
         minSdk = 26
@@ -46,6 +47,8 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            // Function names of the Rust core, in the bundle only: Play shows them in crash reports.
+            ndk.debugSymbolLevel = "SYMBOL_TABLE"
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("test")
         }

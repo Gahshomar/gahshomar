@@ -12,7 +12,7 @@ val hostLib = File(cargoTarget, "release/libgahshomar_ffi.so")
 val bindingsDir = layout.buildDirectory.dir("generated/uniffi/kotlin")
 val jniDir = layout.buildDirectory.dir("rustJniLibs")
 // ABIs to build; CI or a quick local build can narrow it: -PrustAbis=x86_64
-val ndkVer = "29.0.14206865"
+val ndkVer = libs.versions.ndk.get()
 val abis = (findProperty("rustAbis") as String? ?: "arm64-v8a,armeabi-v7a,x86_64").split(",")
 
 // cargo from CARGO_HOME (rustup's place) when there is one: a build started without rustup's
