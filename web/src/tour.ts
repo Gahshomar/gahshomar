@@ -21,6 +21,8 @@ export function startTour(t: Strings, num: (n: number) => string) {
   const steps: DriveStep[] = stepsFor(narrow).map((s) => ({
     element: targetOf(s, narrow)!,
     popover: { title: t.tour[s.id][0], description: t.tour[s.id][1] },
+    // On phones the other calendar's date sits right under the day's own: a tight ring keeps off it.
+    onHighlightStarted: () => d.setConfig({ ...d.getConfig(), stagePadding: narrow && s.id === 'other' ? 3 : 6 }),
     // Wide windows put Today between the arrows: while the arrows are explained, Today steps back
     // so the step shows only what its text names.
     onHighlighted: () => document.body.classList.toggle('tourArrows', s.id === 'arrows'),
