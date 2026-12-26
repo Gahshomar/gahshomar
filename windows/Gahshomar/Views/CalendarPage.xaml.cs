@@ -303,8 +303,9 @@ public sealed partial class CalendarPage : UserControl
 
             DayWeekday.Text = f.Weekday(M.Selected);
             DayTitle.Text = f.Long(M.Selected, M.Cal);
-            OtherText.Text = f.Long(M.Selected, M.Cal.Other()) + f.Sep + f.CalName(M.Cal.Other());
-            AutomationProperties.SetName(OtherLink, OtherText.Text);
+            // Two dates together need no calendar name; a screen reader still says it.
+            OtherText.Text = f.Long(M.Selected, M.Cal.Other());
+            AutomationProperties.SetName(OtherLink, OtherText.Text + f.Sep + f.CalName(M.Cal.Other()));
             PinText.Text = M.IsPinned ? t.Unpin : t.Pin;
             PinIcon.Glyph = M.IsPinned ? "\uE77A" : "\uE718";
             ComingUpTitle.Text = t.ComingUp;

@@ -76,7 +76,7 @@ public static class Palette
         var count = n == 0 ? t.TodayW : n == 1 ? t.Tomorrow : n > 0 ? t.InDays(f.Days(n)) : t.DaysAgo(f.Days(-n));
         var other = f.Long(date, typed.Other());
         return new PaletteRow(date, null, $"{f.Weekday(date)} {other}", f.Long(date, typed), count,
-            f.Weekday(date), other, [(f.CalName(typed), f.Long(date, typed))]);
+            f.Weekday(date), other, [(t.DateLabel, f.Long(date, typed))]);
     }
 
     /// <summary>"1405/9/30", "2026-12-21", "1405.09.30": years before 1700 are Persian. Four digits for the

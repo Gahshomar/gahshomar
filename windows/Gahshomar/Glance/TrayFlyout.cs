@@ -90,7 +90,7 @@ public sealed class TrayFlyout : Window
         cal.SelectionChanged += (_, _) =>
         {
             if (refreshing) return;
-            state = state.SetCalendar(cal.SelectedItem == persian);
+            state = state.SetCalendar(cal.SelectedItem == persian, selected);
             Refresh();
         };
         today.Content = Icon("\uE8BF", "");

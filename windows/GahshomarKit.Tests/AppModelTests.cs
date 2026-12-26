@@ -525,7 +525,7 @@ public class AppModelTests
         Assert.True(w.Persian && w.Year == 1405 && w.Month == 9 && w.Mode == "days");
         w = w.Step(1); Assert.Equal(10, w.Month);
         w = w.Step(-1).Step(-1); Assert.Equal(8, w.Month);
-        w = w.SetCalendar(false); Assert.True(!w.Persian && w.Year == 2026 && w.Month == 10);
+        w = w.SetCalendar(false); Assert.True(!w.Persian && w.Year == 2026 && w.Month == 12);
         w = w.ShowMonths().Step(1); Assert.True(w.Mode == "months" && w.Year == 2027);
         w = w.Pick(3); Assert.True(w.Mode == "days" && w.Month == 3 && w.Year == 2027);
         w.Save(store);
@@ -534,5 +534,34 @@ public class AppModelTests
         Assert.Equal(9, WidgetMonth.Load(store, "2026-12-19").Month);
         w = w.GoToday("2026-12-18"); Assert.True(!w.Persian && w.Month == 12 && w.Year == 2026);
         w = w.SetCalendar(true).GoToday("2026-12-18"); Assert.True(w.Persian && w.Month == 9 && w.Year == 1405);
+    }
+
+    [Fact]
+    public void WidgetCalendarSwitchKeepsTheDay()
+    {
+        // 26 December 2026 is 5 Dey 1405; 1 December is in Azar.
+        const string today = "2026-12-26";
+        var w = WidgetMonth.Start(today).SetCalendar(false);
+        Assert.Equal((2026, 12), (w.Year, w.Month));
+        w = w.SetCalendar(true);
+        Assert.Equal((1405, 10), (w.Year, w.Month));
+        // Whatever month ‹ › had opened: they pick no day here.
+        w = w.Step(3).SetCalendar(false);
+        Assert.Equal((2026, 12), (w.Year, w.Month));
+        // A picked day leads to the same month as in the app's window.
+        foreach (var day in new[] { today, "2026-12-03", "2027-01-11", "2027-03-21" })
+        {
+            var m = Model();
+            m.Select(day);
+            foreach (var persian in new[] { false, true, false })
+            {
+                m.SetCalendar(persian ? CalendarKind.Persian : CalendarKind.Gregorian);
+                w = w.SetCalendar(!persian).SetCalendar(persian, day);
+                Assert.Equal(m.Month, w.Value);
+            }
+        }
+        // The twelve months stay open, in the year of the picked day.
+        w = WidgetMonth.Start(today).ShowMonths().SetCalendar(false, "2027-01-11");
+        Assert.Equal(("months", 2027), (w.Mode, w.Year));
     }
 }

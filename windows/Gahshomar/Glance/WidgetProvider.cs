@@ -59,8 +59,8 @@ public sealed class WidgetProvider : IWidgetProvider
             case "prev": m = m.Step(-1); break;
             case "next": m = m.Step(1); break;
             case "today": m = m.GoToday(today); picked.TryRemove(id, out _); break;
-            case "persian": m = m.SetCalendar(true); break;
-            case "gregorian": m = m.SetCalendar(false); break;
+            case "persian": m = m.SetCalendar(true, picked.GetValueOrDefault(id)); break;
+            case "gregorian": m = m.SetCalendar(false, picked.GetValueOrDefault(id)); break;
             case "months": m = m.ShowMonths(); break;
             case "pick": if (int.TryParse(WidgetCards.Arg(data, "month"), out var n)) m = m.Pick(n); break;
             case "day": if (WidgetCards.Arg(data, "date") is { } d) picked[id] = d; break;

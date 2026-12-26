@@ -118,13 +118,13 @@ public sealed record WidgetMonth
         return Persian ? s : s.With(GahshomarCore.MonthOf(CalendarKind.Gregorian, today)) with { Persian = false };
     }
 
-    /// <summary>Persian or Gregorian: shows the month that holds the first of the month shown now.</summary>
-    public WidgetMonth SetCalendar(bool persian)
+    /// <summary>Persian or Gregorian: shows the month that holds the picked day, or today when none
+    /// is picked, whatever month ‹ › had opened (rule calendar-switch-keeps-day).</summary>
+    public WidgetMonth SetCalendar(bool persian, string? picked = null)
     {
         if (persian == Persian) return this;
-        var first = Value.FirstDay;
         var next = this with { Persian = persian };
-        return next.With(GahshomarCore.MonthOf(next.Calendar, first));
+        return next.With(GahshomarCore.MonthOf(next.Calendar, picked ?? On));
     }
 
     public WidgetMonth ShowMonths() => this with { Mode = "months" };
