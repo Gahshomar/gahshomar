@@ -53,7 +53,7 @@ public sealed class Strings
     public required string App, Calendar, Persian, Gregorian, Today, Pin, Unpin;
     public required string PinnedTitle, ClearAll, FromPrevious, NoPins, OnePin, WeekdayColumn, Events, ComingUp;
     public required string TodayW, ThisDay, Tomorrow;
-    public required Func<string, string> InDays;
+    public required Func<string, string> InDays, More;
     public required string Occasion, NoUpcoming;
     public required string NewEvent, NewEventTitle, EditEvent, AddToCalendar, Settings;
     public required string Sample, RemoveSample;
@@ -96,7 +96,7 @@ public sealed class Strings
         NoPins = "No pinned dates yet. Select a day and press “Pin” to compare dates and count the days between them.",
         WeekdayColumn = "Weekday", Events = "Events", ComingUp = "Coming up",
         TodayW = "Today", ThisDay = "This day", Tomorrow = "Tomorrow",
-        InDays = s => $"in {s}",
+        InDays = s => $"in {s}", More = n => $"{n} more",
         Occasion = "Occasion", NoUpcoming = "Nothing coming up.",
         NewEvent = "New yearly event", NewEventTitle = "New yearly event", EditEvent = "Edit yearly event",
         AddToCalendar = "Add to my calendar…", Settings = "Settings",
@@ -169,7 +169,7 @@ public sealed class Strings
         NoPins = "هنوز تاریخی سنجاق نشده. روزی را برگزینید و «سنجاق» را بزنید تا تاریخ‌ها را کنار هم ببینید و روزهای میانشان را بشمارید.",
         WeekdayColumn = "روز هفته", Events = "رویدادها", ComingUp = "پیش رو",
         TodayW = "امروز", ThisDay = "همین روز", Tomorrow = "فردا",
-        InDays = s => $"{s} دیگر",
+        InDays = s => $"{s} دیگر", More = n => $"{n} رویداد دیگر",
         Occasion = "مناسبت", NoUpcoming = "چیزی در پیش نیست.",
         NewEvent = "رویداد سالانهٔ تازه", NewEventTitle = "رویداد سالانهٔ تازه", EditEvent = "ویرایش رویداد سالانه",
         AddToCalendar = "افزودن به تقویم خودم…", Settings = "تنظیمات",

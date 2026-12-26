@@ -577,7 +577,7 @@ rules:
       glance, Lock Screen and StandBy widgets, widgets below 2 x 2) shows only the Persian date,
       in both UI languages (English "27 Azar 1405"): no Gregorian date, event or countdown; the
       OS clock already shows the Gregorian date. What opens from it (popups, flyouts, tooltips)
-      and widgets from 2 x 2 (small-widget-coming-up) may list events with countdowns, and interactive ones carry the quick controls
+      and widgets from 2 x 2 or of Windows' small size (small-widget-coming-up) may list events with countdowns, and interactive ones carry the quick controls
       (switch, 3x4 month, year, arrows, Today); a tapped day shows its Persian date.
     applies: [ios, mac, watch, android, wear, windows, gnome, kde, linux, garmin]
     review: Does any always-visible glance text (bar label, tray label, tile, complication, Lock Screen widget, widget below 2 x 2) show a Gregorian date, an event or a countdown? (Popups, flyouts and widgets from 2 x 2 may show events.)
@@ -592,8 +592,13 @@ rules:
       and "3 more" («۳ رویداد دیگر»). A long name wraps and gets smaller; it is not cut with "…".
       Without events only the date is shown, and so it is in StandBy. In the Tinted and Clear
       appearances the blocks are see-through.
-    applies: [ios, mac]
-    review: In the pictures of the 2 x 2 widget with no, one, two, three and more events and with a long name, is the year there, is every event shown or counted, and is no text cut or overlapping?
+      The Windows widget in its small size (300 x 150) shows the same beside the date, for the next 60
+      days, with square corners and one text size, as the Widgets board has no others: up to two events;
+      with three or more, or a long name, only the next one under the grey line. A name that needs that
+      line's room too sends "3 more" under the date. When there is still no room, the event's date goes
+      and the days left stay; only a name of more than four lines then ends in "…".
+    applies: [ios, mac, windows]
+    review: In the pictures of the 2 x 2 widget (on Windows the small one) with no, one, two, three and more events and with a long name, is the year there, is every event shown or counted, and is no text cut or overlapping?
 
   - id: today-is-today
     since: 2026-12-19

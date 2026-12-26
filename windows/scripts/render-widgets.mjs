@@ -10,7 +10,7 @@ import path from 'node:path';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [cards, out, acJs, fonts] = process.argv.slice(2);
 fs.mkdirSync(out, { recursive: true });
-const size = { 'today-small': [300, 150], 'today-medium': [300, 304], month: [300, 468], months: [300, 468] };
+const size = { 'today-small': [300, 146], 'today-medium': [300, 304], month: [300, 468], months: [300, 468] };
 
 // Close to the Widgets board's host config: Segoe UI Variable, its text sizes, system accent.
 const host = (dark) => ({
@@ -26,7 +26,7 @@ const host = (dark) => ({
         default: { default: dark ? '#FFFFFF' : '#1A1A1A', subtle: dark ? '#C5C5C5' : '#5D5D5D' },
         accent: { default: dark ? '#60CDFF' : '#005FB8', subtle: dark ? '#60CDFF' : '#005FB8' },
         good: { default: '#0F7B0F' }, warning: { default: dark ? '#FCA35B' : '#C84B00' }, attention: { default: '#C42B1C' },
-        light: { default: dark ? '#C5C5C5' : '#757575' }, dark: { default: '#1A1A1A' },
+        light: { default: '#FFFFFF' }, dark: { default: '#1A1A1A' },
       },
     },
     emphasis: { backgroundColor: dark ? '#3A3A3A' : '#F0F0F0' },
@@ -43,12 +43,21 @@ await page.setContent(`<html><head><style>${font('vazirmatn-arabic-wght-normal.w
   .ac-pushButton{border-radius:4px;border:1px solid #8884;padding:6px 10px;font:inherit;background:transparent;color:inherit}
   .ac-pushButton.style-positive{background:#005FB8;color:#fff}</style></head><body><div id="w"></div></body></html>`);
 await page.addScriptTag({ path: acJs });
+// The board's renderer pads a container only for its style, this one for a background picture too
+// (StyledCollectionElement::ConfigPadding in Microsoft's shared model).
+await page.evaluate(() => {
+  const padding = AdaptiveCards.Container.prototype.getDefaultPadding;
+  AdaptiveCards.Container.prototype.getDefaultPadding = function () {
+    return this.style || !this.backgroundImage?.isValid() ? padding.call(this) : new AdaptiveCards.PaddingDefinition();
+  };
+});
 for (const f of fs.readdirSync(cards).filter((f) => f.endsWith('.json')).sort()) {
   const name = f.replace('.json', '');
   const kind = name.replace(/-(fa|en)$/, '');
-  const [w, h] = size[kind];
+  const [w, h] = size[kind] ?? size['today-small']; // small-<state>
+  const header = h === 146 ? 40 : 0; // the small widget's room is what the board's own header leaves
   for (const dark of [false, true]) {
-    await page.evaluate(({ json, cfg, w, h }) => {
+    await page.evaluate(({ json, cfg, w, h, header }) => {
       const card = new AdaptiveCards.AdaptiveCard();
       card.hostConfig = new AdaptiveCards.HostConfig(cfg);
       card.parse(JSON.parse(json));
@@ -58,10 +67,12 @@ for (const f of fs.readdirSync(cards).filter((f) => f.endsWith('.json')).sort())
       el.style.height = h + 'px';
       el.style.background = cfg.containerStyles.default.backgroundColor;
       el.style.color = cfg.containerStyles.default.foregroundColors.default.default;
-      el.appendChild(card.render());
+      const drawn = card.render();
+      if (header) { drawn.style.paddingTop = '0'; drawn.style.marginTop = header + 'px'; }
+      el.appendChild(drawn);
       // The board keeps the height of a line that holds only a space (a day without a dot).
       for (const t of el.querySelectorAll('.ac-textBlock')) if (!t.textContent.trim()) (t.querySelector('p') ?? t).textContent = '\u00a0';
-    }, { json: fs.readFileSync(path.join(cards, f), 'utf8'), cfg: host(dark), w, h });
+    }, { json: fs.readFileSync(path.join(cards, f), 'utf8'), cfg: host(dark), w, h, header });
     await page.locator('#w').screenshot({ path: path.join(out, `widget-${name}-${dark ? 'dark' : 'light'}.png`) });
   }
 }

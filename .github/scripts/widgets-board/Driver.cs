@@ -77,10 +77,13 @@ abstract class Driver(string output) : IDisposable
     protected static bool Wait(Func<bool> done, int seconds = 15) => Retry.WhileFalse(done, TimeSpan.FromSeconds(seconds), TimeSpan.FromMilliseconds(400)).Success;
 
     /// <summary>Whether the widget holds this text, whole (writing-direction marks aside).</summary>
-    protected static bool Has(AutomationElement? card, string text)
+    protected static bool Has(AutomationElement? card, string text) => Names(card).Contains(text);
+
+    /// <summary>The names of everything in the widget, in order.</summary>
+    protected static string[] Names(AutomationElement? card)
     {
-        try { return card?.FindAllDescendants().Any(e => Plain(e.Properties.Name.ValueOrDefault) == text) == true; }
-        catch (System.Runtime.InteropServices.COMException) { return false; } // it was drawn anew meanwhile
+        try { return card?.FindAllDescendants().Select(e => Plain(e.Properties.Name.ValueOrDefault)).ToArray() ?? []; }
+        catch (System.Runtime.InteropServices.COMException) { return []; } // it was drawn anew meanwhile
     }
 
     protected static string Plain(string? name) => string.Concat((name ?? "").Where(c => c is not ('\u200e' or '\u200f' or (>= '\u202a' and <= '\u202e') or (>= '\u2066' and <= '\u2069')))).Trim();
