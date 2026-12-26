@@ -66,12 +66,13 @@ struct DayList: View {
             Button {
                 withAnimation { model.setCalendar(cal.other) }
             } label: {
-                Text(f.calName(cal.other) + f.sep + f.long(sel, cal.other))
+                Text(f.long(sel, cal.other))
                     .font(.subheadline)
                     .lineLimit(oneLine ? 1 : nil)
                     .multilineTextAlignment(.leading)
             }
             .buttonStyle(.borderless)
+            .accessibilityLabel(f.calName(cal.other) + f.sep + f.long(sel, cal.other))
             .accessibilityIdentifier("otherDate")
             .tourTarget(.other, tour)
         }

@@ -389,12 +389,35 @@ rules:
     since: 2026-12-19
     rule: >-
       Phones have separate Calendar and Pinned tabs. The Pinned tab keeps the quick controls
-      and month grid on top; tapping a day there pins or unpins it.
+      and month grid on top; tapping a day there pins or unpins it. Pinned days are
+      not highlighted in the month (since 2026-12-26): it looks as on the Calendar tab, with only
+      today and the selected day marked.
     applies: [web, iphone, android-phone, gnome-phone]
     exceptions: >-
       On a short window (a phone on its side) the grid may fold to one week, with a button
       that shows the whole month, so that the table is on screen.
-    review: Does the phone Pinned tab show the month grid on top of the pinned table?
+    review: >-
+      Does the phone Pinned tab show the month grid on top of the pinned table, with no mark on
+      pinned days other than today and the selected day?
+
+  - id: second-date-without-calendar-name
+    since: 2026-12-26
+    rule: >-
+      Under the selected day its date in the other calendar stands alone, as "5 Dey 1405" («۵ دی
+      ۱۴۰۵»), without "Persian" or "Gregorian": with both dates on screen people know which is
+      which. A screen reader may still say the calendar. The switch and the headings of the
+      pinned dates keep the names.
+    applies: [web, iphone, ipad, mac]
+    review: Under the selected day, does the second date stand without the name of its calendar?
+
+  - id: calendar-switch-keeps-day
+    since: 2026-12-26
+    rule: >-
+      Switching between Persian and Gregorian, in an app, a widget or a month popup, shows the
+      month that holds the selected day (today, until another day is chosen): from December 2026 on 26
+      December to Dey, not to Azar.
+    applies: [all]
+    review: Where pictures or films show the switch, does the month after it hold the selected day or today?
 
   - id: no-overlap-any-width
     since: 2026-12-19

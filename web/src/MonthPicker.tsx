@@ -16,7 +16,7 @@ interface Props {
   top?: ReactNode;
   /** Wide layout: the titles shown inside each day box. */
   labels?(iso: string): { title: string; color: string }[];
-  /** The Pinned view on a phone: tapping a day pins or unpins it, and pinned days are tinted. */
+  /** The Pinned view on a phone: tapping a day also pins or unpins it. The month looks as in the Calendar view. */
   pins?: { list: string[]; toggle(iso: string): void };
 }
 
@@ -108,14 +108,13 @@ export function MonthPicker({ view, sel, grid: mg, setCal, setView, select, narr
   }
   const focusDay = days.some((d) => d.date === sel) ? sel : days.find((d) => d.inMonth)?.date;
   for (const day of days) {
-    const isSel = !pins && day.date === sel;
-    const pinned = !!pins && pins.list.includes(day.date);
-    const cls = ['day', !day.inMonth && 'out', day.isToday && 'today', isSel && 'sel', pinned && 'pinned'].filter(Boolean).join(' ');
+    const isSel = day.date === sel;
+    const cls = ['day', !day.inMonth && 'out', day.isToday && 'today', isSel && 'sel'].filter(Boolean).join(' ');
     const labs = labels && (day.hasEvents || day.hasOccasions) ? labels(day.date) : [];
     cells.push(
       <button
         key={day.date} className={cls} data-d={day.date} role="gridcell" tabIndex={day.date === focusDay ? 0 : -1}
-        aria-selected={pins ? pinned : isSel} aria-label={f.long(day.date, cal)}
+        aria-selected={isSel} aria-label={f.long(day.date, cal)}
       >
         <span className="n">{f.num(day.dayOfMonth)}</span>
         {labels ? (

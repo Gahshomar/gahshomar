@@ -122,9 +122,9 @@ async function walkthrough(page: Page, lang: Lang, kind: 'phone' | 'tablet' | 'd
     await tap(page, '#pinsTab');
     // In the Pinned tab the month stays on top: tapping a day pins it (and tapping it again unpins it).
     await say(page, w.tapPin);
-    const free = page.locator('#grid .day:not(.out):not(.pinned)');
+    const free = page.locator('#grid .day:not(.out)');
     await tap(page, free.nth(12));
-    await tap(page, free.nth(1)); // the month has folded to that day's week by now
+    await tap(page, free.nth(3)); // another day: the month has folded to that week by now
     extra = 2;
     await expect(pinRows).toHaveCount(pinned + 4);
     // six pins: the month folds to the week of the last tapped day; the handle pulls it open and shut

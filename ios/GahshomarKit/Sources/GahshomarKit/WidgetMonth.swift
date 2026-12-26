@@ -63,13 +63,12 @@ public struct WidgetMonth: Codable, Equatable {
     /// A tapped day, of this month or of the ones beside it: marked, with the month left as it is.
     public mutating func select(_ iso: String) { day = iso == on ? nil : iso }
 
-    /// Persian or Gregorian: shows the month that holds the tapped day (or, when that is not in the
-    /// month shown now, the first of that month).
+    /// Persian or Gregorian: shows the month of the tapped day or, without one, of today, as
+    /// AppModel.setCalendar does with the app's selected day.
     public mutating func setCalendar(persian p: Bool) {
-        guard p != persian, let m = value else { return }
-        let tapped = day.flatMap { d in (try? monthOf(calendar: m.calendar, iso: d)) == m ? d : nil }
+        guard p != persian else { return }
         persian = p
-        set(try? monthOf(calendar: calendar, iso: tapped ?? m.firstDay))
+        set(try? monthOf(calendar: calendar, iso: day ?? on))
     }
 
     public mutating func showMonths() { mode = .months }

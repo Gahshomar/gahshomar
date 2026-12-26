@@ -203,8 +203,8 @@ struct MonthPickerGrid: View {
 /// filled circle; dots under a day mark your events and cultural occasions. Swipe sideways (in
 /// reading direction) for the next or previous month.
 ///
-/// On the Pinned tab (`pinning`) a tap pins or unpins the day, and the pinned days are tinted
-/// circles; there it can also show only the selected day's week (`oneWeek`).
+/// On the Pinned tab it looks the same, but a tap also pins or unpins the day (`pinning`); there it
+/// can also show only the selected day's week (`oneWeek`).
 struct MonthGridView: View {
     var pinning = false
     var oneWeek = false
@@ -221,8 +221,8 @@ struct MonthGridView: View {
             WeekdayHeader(levels: [g.weekdays.map { f.weekdayName($0, short: true) }])
             LazyVGrid(columns: columns, spacing: 2) {
                 ForEach(days, id: \.date) { d in
-                    let on = pinning ? model.pins.contains(d.date) : d.date == model.selected
-                    DayCell(day: d, selected: on, text: f.num(Int(d.dayOfMonth)), pinning: pinning)
+                    let on = d.date == model.selected
+                    DayCell(day: d, selected: on, text: f.num(Int(d.dayOfMonth)))
                         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                         .onTapGesture {
                             withAnimation(.snappy(duration: 0.2)) {
@@ -253,10 +253,8 @@ struct MonthGridView: View {
 
 struct DayCell: View {
     let day: GridDay
-    /// Selected, or on the Pinned tab pinned.
     let selected: Bool
     let text: String
-    var pinning = false
 
     var body: some View {
         VStack(spacing: 2) {
@@ -268,10 +266,10 @@ struct DayCell: View {
                 .foregroundStyle(foreground)
                 .frame(width: 38, height: 38)
                 .background {
-                    if day.isToday, selected || !pinning {
+                    if day.isToday {
                         Circle().fill(Color.accentColor)
                     } else if selected {
-                        Circle().fill(pinning ? Color.accentColor.opacity(0.2) : Color.primary)
+                        Circle().fill(Color.primary)
                     }
                 }
             HStack(spacing: 3) {
@@ -287,9 +285,7 @@ struct DayCell: View {
     }
 
     private var foreground: Color {
-        if day.isToday, selected || !pinning { return .white }
-        // Today unpinned, or a pinned day on its tint.
-        if pinning, day.isToday || selected { return .accentColor }
+        if day.isToday { return .white }
         if selected { return Color(.systemBackground) }
         return .primary
     }

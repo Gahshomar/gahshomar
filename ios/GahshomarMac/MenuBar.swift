@@ -55,7 +55,7 @@ struct MenuBarPanel: View {
             Divider()
             if let m = panel.month {
                 Picker("", selection: Binding(get: { m.calendar }, set: { c in
-                    panel.month = try? monthOf(calendar: c, iso: m.firstDay)
+                    panel.month = try? monthOf(calendar: c, iso: panel.selected)
                 })) {
                     Text(t.persian).tag(CalendarKind.persian)
                     Text(t.gregorian).tag(CalendarKind.gregorian)

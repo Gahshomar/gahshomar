@@ -25,12 +25,13 @@ struct DayColumn: View {
                     Button {
                         withAnimation { model.setCalendar(cal.other) }
                     } label: {
-                        Text(f.calName(cal.other) + ": " + f.long(sel, cal.other))
+                        Text(f.long(sel, cal.other))
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .buttonStyle(.plain)
                     .help(f.calName(cal.other))
+                    .accessibilityLabel(f.calName(cal.other) + f.sep + f.long(sel, cal.other))
                     .accessibilityIdentifier("otherDate")
                     .tourTarget(.other, tour)
                     Button {

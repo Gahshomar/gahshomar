@@ -84,7 +84,8 @@ for (const l of LANGS) {
       await expect(page.locator('html')).toHaveAttribute('dir', l.dir);
       await expectTitle(page, l.month);
       await expect(page.locator('#big')).toContainText(l.big);
-      await expect(page.locator('.alt b')).toHaveText(l.alt);
+      // the date alone: the calendar's name is only read out
+      await expect(page.locator('.alt')).toHaveText(l.alt);
       await expect(page.locator('#grid .day.today')).toHaveCount(1);
       await expect(page.locator('#grid .day.sel')).toHaveAttribute('data-d', '2026-12-18');
     });
@@ -670,14 +671,13 @@ for (const l of LANGS) {
     await expect(page.locator('#pinsTab')).toHaveAttribute('aria-label', new RegExp(l.lang === 'fa' ? '۱' : '1'));
     await page.locator('#pinsTab').click();
     await expect(page.locator('#pinsTab')).toHaveAttribute('aria-current', 'page');
-    // the month stays on top: tap a day to pin it, tap it again to unpin it; pinned days are tinted
-    await expect(page.locator('#grid .day.sel')).toHaveCount(0);
-    await expect(page.locator('#grid .day.pinned')).toHaveCount(1); // today
+    // the month stays on top: tap a day to pin it, tap it again to unpin it
+    // it looks as in the Calendar view: pinned days are not marked, only the selected one
+    await expect(page.locator('#grid .day.sel')).toHaveAttribute('data-d', '2026-12-18');
     await page.locator('#grid [data-d="2026-12-21"]').click();
-    await expect(page.locator('#grid [data-d="2026-12-21"]')).toHaveClass(/pinned/);
+    await expect(page.locator('#grid .day.sel')).toHaveAttribute('data-d', '2026-12-21');
     await expect(page.locator('#pins tbody tr')).toHaveCount(2);
     await page.locator('#grid [data-d="2026-12-21"]').click();
-    await expect(page.locator('#grid [data-d="2026-12-21"]')).not.toHaveClass(/pinned/);
     await expect(page.locator('#pins tbody tr')).toHaveCount(1);
     // a date in another month
     for (let i = 0; i < 4 && !(await page.locator('#grid [data-d="2027-03-21"]').count()); i++) await page.locator('#nextBtn').click();
@@ -700,7 +700,7 @@ for (const l of LANGS) {
     // choosing a pinned date shows its month, and stays in the Pinned view (Amir)
     await rows.nth(1).locator('td.f').click();
     await expect(page.locator('#pinsTab')).toHaveAttribute('aria-current', 'page');
-    await expect(page.locator('#grid [data-d="2027-03-21"]')).toHaveClass(/pinned/);
+    await expect(page.locator('#grid .day.sel')).toHaveAttribute('data-d', '2027-03-21');
     // holding a row to drag it selects no text
     await expect(rows.first()).toHaveCSS('user-select', 'none');
     await page.locator('#calTab').click();

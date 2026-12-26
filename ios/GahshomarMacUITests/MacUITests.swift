@@ -360,6 +360,9 @@ final class MacUITests: XCTestCase {
             XCTAssertTrue(el("panelDay-2027-01-21").exists, "next month (Dey 1405) shown")
             click("panelToday")
             XCTAssertTrue(el("panelDay-2026-12-18").exists)
+            // The switch shows the selected day's month: December, not the November of 1 Azar.
+            el("panelCalendar").radioButtons.element(boundBy: 1).click()
+            XCTAssertTrue(el("panelDay-2026-12-31").waitForExistence(timeout: 3), "December 2026 not shown")
             // The main window did not move.
             XCTAssertEqual(text("selectedDay"), lang == .fa ? "۲۷ آذر ۱۴۰۵" : "December 18, 2026")
             click("panelOpen")
