@@ -16,6 +16,7 @@ import org.gahshomar.app.glance.MonthWidget
 import org.gahshomar.app.glance.TodayWidget
 import org.gahshomar.core.Lang
 import org.gahshomar.shared.clock
+import org.gahshomar.shared.comingUp
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -39,20 +40,9 @@ class WidgetScreenshots {
             }
         }
 
-    // Rule glance-persian-only: the small widget shows the Persian date and no event or countdown.
-    @Test fun todayFa() {
-        val t = shot("widget-today-fa", Lang.FA, TodayWidget(), DpSize(170.dp, 170.dp))
-        org.junit.Assert.assertTrue(t.toString(), t.none { "سارا" in it || "فردا" in it })
-    }
-
-    @Test @Config(qualifiers = "+night") fun todayFaDark() {
-        shot("widget-today-fa-dark", Lang.FA, TodayWidget(), DpSize(170.dp, 170.dp))
-    }
-
-    @Test fun todayEn() {
-        val t = shot("widget-today-en", Lang.EN, TodayWidget(), DpSize(170.dp, 170.dp))
-        org.junit.Assert.assertTrue(t.toString(), t.none { "Sara" in it || "Tomorrow" in it || "December" in it })
-    }
+    @Test fun todayFa() { shot("widget-today-fa", Lang.FA, TodayWidget(), DpSize(178.dp, 178.dp)) }
+    @Test @Config(qualifiers = "+night") fun todayFaDark() { shot("widget-today-fa-dark", Lang.FA, TodayWidget(), DpSize(178.dp, 178.dp)) }
+    @Test fun todayEn() { shot("widget-today-en", Lang.EN, TodayWidget(), DpSize(178.dp, 178.dp)) }
     @Test fun comingUpEn() { shot("widget-coming-en", Lang.EN, ComingUpWidget(), DpSize(360.dp, 170.dp)) }
     @Test fun comingUpFa() { shot("widget-coming-fa", Lang.FA, ComingUpWidget(), DpSize(360.dp, 170.dp)) }
     @Test @Config(qualifiers = "+night") fun comingUpFaDark() { shot("widget-coming-fa-dark", Lang.FA, ComingUpWidget(), DpSize(360.dp, 170.dp)) }
@@ -77,7 +67,7 @@ class WidgetScreenshots {
     @Test @Config(qualifiers = "+night") fun todayIconEnDark() { shot("widget-today-icon-en-dark", Lang.EN, TodayWidget(), DpSize(64.dp, 64.dp)) }
     @Test @Config(qualifiers = "+fa-rIR-ldrtl") fun todayIconFa() { shot("widget-today-icon-fa", Lang.FA, TodayWidget(), DpSize(64.dp, 64.dp)) }
     @Test @Config(qualifiers = "+fa-rIR-ldrtl-night") fun todayIconFaDark() { shot("widget-today-icon-fa-dark", Lang.FA, TodayWidget(), DpSize(64.dp, 64.dp)) }
-    @Test @Config(qualifiers = "+night") fun todayEnDark() { shot("widget-today-en-dark", Lang.EN, TodayWidget(), DpSize(170.dp, 170.dp)) }
+    @Test @Config(qualifiers = "+night") fun todayEnDark() { shot("widget-today-en-dark", Lang.EN, TodayWidget(), DpSize(178.dp, 178.dp)) }
 
     @Test fun monthTallEn() {
         val t = shot("widget-month-tall-en", Lang.EN, MonthWidget(), DpSize(360.dp, 500.dp))
@@ -149,10 +139,10 @@ class WidgetLongNames {
         best * minOf(v.width / b.width.toFloat(), v.height / b.height.toFloat()) / v.resources.displayMetrics.density
     }
 
-    /** The Today widget's date is as large as the widget lets it be, a one-digit day too (rule android-today-widget-fills). */
+    /** Below 2×2 the Today widget's date is as large as the widget lets it be, a one-digit day too (rule android-today-widget-fills). */
     private fun fills(lang: Lang, folder: String = "fill") {
         val bad = mutableListOf<String>()
-        for (day in listOf("2026-12-25", TODAY, LONG_DATE)) for ((w, h) in listOf(48 to 48, 64 to 64, 80 to 80, 110 to 110, 142 to 157, 170 to 170, 184 to 200, 250 to 110, 300 to 180, 360 to 380, 57 to 102, 110 to 170)) {
+        for (day in listOf("2026-12-25", TODAY, LONG_DATE)) for ((w, h) in listOf(48 to 48, 64 to 64, 80 to 80, 110 to 110, 128 to 128, 250 to 110, 360 to 120, 57 to 102, 110 to 170, 120 to 300)) {
             shot("$folder/today-${lang.name.lowercase()}-$day-${w}x$h", lang, TodayWidget(), DpSize(w.dp, h.dp), 1f, false, day)
             val (x, y) = fill()
             if (x < 0.66f && y < 0.66f) bad += "$day $w x $h: ${(x * 100).toInt()} % of the width, ${(y * 100).toInt()} % of the height"
@@ -166,7 +156,7 @@ class WidgetLongNames {
     /** No width makes the day number much smaller than it is in the square widget of the same height. */
     private fun wide(lang: Lang) {
         val bad = mutableListOf<String>()
-        for (day in listOf("2026-12-25", TODAY, LONG_DATE)) for (h in listOf(100, 160, 220, 260)) {
+        for (day in listOf("2026-12-25", TODAY, LONG_DATE)) for (h in listOf(100, 126)) {
             fun at(w: Int): Float {
                 shot("wide/today-${lang.name.lowercase()}-$day-${w}x$h", lang, TodayWidget(), DpSize(w.dp, h.dp), 1f, false, day)
                 return digit()
@@ -231,7 +221,7 @@ class WidgetLongNames {
                 val f = org.gahshomar.shared.Fmt(lang, org.gahshomar.core.MonthNames.IRANIAN)
                 if (said.none { f.persianLong(day) in it }) bad += "icon size $size says $said"
             }
-            for (size in listOf(130 to 102, 110 to 110, 110 to 170, 150 to 150, 170 to 170, 250 to 110)) check("today", TodayWidget(), size, scale)
+            for (size in listOf(130 to 102, 110 to 110, 110 to 170, 250 to 110)) check("today", TodayWidget(), size, scale)
             for (size in listOf(250 to 110, 250 to 170, 320 to 110, 320 to 170, 360 to 170, 360 to 250, 420 to 200)) check("coming", ComingUpWidget(), size, scale)
             for (size in listOf(250 to 250, 250 to 380, 250 to 450, 250 to 600, 300 to 600, 320 to 300, 320 to 380, 360 to 300, 360 to 380, 360 to 500, 420 to 600))
                 for (months in listOf(false, true)) check("month", MonthWidget(), size, scale, months)
@@ -247,7 +237,7 @@ class WidgetLongNames {
             shot("sweep/margin-$name-${lang.name.lowercase()}-${width}x$height$day" + if (months) "-months" else "", lang, w, DpSize((width + m).dp, (height + m).dp), 1f, months, day, DpSize(width.dp, height.dp))
         }.onFailure { bad += it.message!! }
         for (day in listOf(TODAY, LONG_DATE)) {
-            for ((w, h) in listOf(48 to 48, 57 to 90, 64 to 64, 127 to 51, 130 to 130, 170 to 170)) check("today", TodayWidget(), w, h, day = day)
+            for ((w, h) in listOf(48 to 48, 57 to 90, 64 to 64, 127 to 51, 100 to 100)) check("today", TodayWidget(), w, h, day = day)
             for ((w, h) in listOf(320 to 170, 360 to 190)) check("coming", ComingUpWidget(), w, h, day = day)
             for ((w, h) in listOf(320 to 380, 360 to 380, 373 to 409, 420 to 600)) for (months in listOf(false, true)) check("month", MonthWidget(), w, h, months, day)
         }
@@ -267,6 +257,84 @@ class WidgetLongNames {
     @Test @Config(qualifiers = "+fa-rIR-ldrtl-night") fun comingUpFaDark() = shot("widget-long-coming-fa-dark", Lang.FA, ComingUpWidget(), DpSize(360.dp, 170.dp))
     @Test @Config(qualifiers = "+night") fun monthEnDark() = shot("widget-long-month-en-dark", Lang.EN, MonthWidget(), DpSize(360.dp, 500.dp))
     @Test @Config(qualifiers = "+fa-rIR-ldrtl") fun monthFa() = shot("widget-long-month-fa", Lang.FA, MonthWidget(), DpSize(360.dp, 500.dp))
+}
+
+/** The Today widget from 2×2 up: the date and the next events (rule android-today-widget-events). */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = PHONE)
+class TodayWidgetEvents {
+    /** A person's event: title in both languages, day of Azar or of the later month. */
+    private fun event(n: Int, fa: String, en: String, m: Int, d: Int) =
+        """{"id":"x$n","title":"$fa","titleEn":"$en","cal":"persian","m":$m,"d":$d,"y":1371,"alarm":1,"note":"","sample":true}"""
+
+    private val sara = event(1, "تولد سارا", "Sara's birthday", 9, 28)
+    private val long = event(2, "سالگرد ازدواج مامان و بابا در اصفهان", "Mum and Dad's wedding anniversary", 9, 28)
+    private val longest = event(3, "سالگرد ازدواج عمو بهرام و خاله مهتاب در شیراز", "Wedding anniversary of Bahram and Mahtab in Shiraz", 9, 28)
+    private val kian = event(4, "تولد کیان", "Kian's birthday", 10, 2)
+    private val reza = event(5, "تولد رضا", "Reza's birthday", 10, 5)
+
+    private class Shown(val events: List<String>, val more: Int)
+
+    /** Renders [events] with or without the occasions; what the widget says, after checking that nothing is cut. */
+    private fun shot(name: String, lang: Lang, events: List<String>, occasions: Boolean, size: DpSize = DpSize(178.dp, 178.dp), day: String = TODAY, shown: DpSize = size, scale: Float = 1f): Shown {
+        org.robolectric.RuntimeEnvironment.setFontScale(scale)
+        renderWidget("build/screenshots/$name.png", lang, TodayWidget(), size, events.joinToString(",", "[", "]"), null, day, shown, occasions)
+        val f = org.gahshomar.shared.Fmt(lang, org.gahshomar.core.MonthNames.IRANIAN)
+        val said = views.mapNotNull { it.contentDescription?.toString() }
+        org.junit.Assert.assertTrue("$name says $said", said.any { f.persianLong(day) in it })
+        val clipped = views.filter { v -> v.width > 0 && v.height > 0 && android.graphics.Rect().let { r -> !v.getLocalVisibleRect(r) || r.width() < v.width || r.height() < v.height } }
+        org.junit.Assert.assertTrue("Clipped in $name: " + clipped.map { "${it.javaClass.simpleName} ${it.width}x${it.height}" }, clipped.isEmpty())
+        // A picture given less room than it was drawn for is shrunk.
+        val small = views.filterIsInstance<android.widget.ImageView>().filter { v -> (v.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap?.let { it.width > v.width + 2 || it.height > v.height + 2 } == true }
+        org.junit.Assert.assertTrue("Shrunk in $name: ${small.size}", small.isEmpty() || views.count { it.contentDescription != null } == 1)
+        if (lang == Lang.FA) org.junit.Assert.assertTrue("$name: $said", said.none { s -> s.any { it in '0'..'9' } || '·' in s })
+        val more = said.firstOrNull { it.endsWith(f.t.moreEvents("")) }?.filter { it.isDigit() }?.map { Character.getNumericValue(it) }?.joinToString("")?.toInt() ?: 0
+        return Shown(said.filter { f.sep in it && f.persianLong(day) !in it }, more)
+    }
+
+    /** The states of the approved drawing. */
+    private fun states(lang: Lang, night: String) {
+        val l = lang.name.lowercase() + night
+        fun check(name: String, events: List<String>, occasions: Boolean, shown: Int, more: Int, day: String = TODAY) {
+            val s = shot("today-events/$name-$l", lang, events, occasions, day = day)
+            org.junit.Assert.assertEquals("$name-$l: ${s.events}", shown to more, s.events.size to s.more)
+        }
+        check("none", emptyList(), false, 0, 0)
+        check("one", listOf(sara), false, 1, 0)
+        check("two", listOf(sara, kian), false, 2, 0)
+        check("three", listOf(sara), true, 3, 0)
+        check("more", listOf(sara, kian), true, 1, 3)
+        check("long", listOf(long, kian), true, 1, 3)
+        check("longest", listOf(longest, kian), true, 1, 3)
+        check("longdate", listOf(event(6, "تولد مامان", "Maman's birthday", 3, 2)), false, 1, 0, "2026-05-20")
+    }
+    @Test fun statesEn() = states(Lang.EN, "")
+    @Test @Config(qualifiers = "+night") fun statesEnDark() = states(Lang.EN, "-dark")
+    @Test @Config(qualifiers = "+fa-rIR-ldrtl") fun statesFa() = states(Lang.FA, "")
+    @Test @Config(qualifiers = "+fa-rIR-ldrtl-night") fun statesFaDark() = states(Lang.FA, "-dark")
+    /** The app in Persian on a phone in English, and the other way round. */
+    @Test fun statesFaOnAnEnglishPhone() = states(Lang.FA, "-english-phone")
+    @Test @Config(qualifiers = "+fa-rIR-ldrtl") fun statesEnOnAPersianPhone() = states(Lang.EN, "-persian-phone")
+
+    /** At every size from 2×2 up and every text size: nothing is cut, and what is not shown is counted. */
+    private fun sweep(lang: Lang) {
+        val bad = mutableListOf<String>()
+        val sets = mapOf("few" to (listOf(sara) to false), "many" to (listOf(sara, kian, reza) to true), "long" to (listOf(longest, long, kian) to true))
+        for ((w, h) in listOf(140 to 140, 142 to 157, 155 to 185, 170 to 170, 178 to 178, 184 to 200, 200 to 230, 160 to 320, 300 to 180, 360 to 170, 360 to 380)) for (scale in listOf(1f, 1.3f, 2f)) for ((set, what) in sets) for (less in listOf(0, 16)) {
+            val name = "${lang.name.lowercase()}-${w}x$h-${(scale * 100).toInt()}-$set" + if (less > 0) "-margin" else ""
+            runCatching {
+                val s = shot("today-events-sweep/$name", lang, what.first, what.second, DpSize(w.dp, h.dp), shown = DpSize((w - less).dp, (h - less).dp), scale = scale)
+                val all = org.gahshomar.shared.Store.get(ApplicationProvider.getApplicationContext()).book.let { b -> with(b) { comingUp(TODAY, what.second).size } }
+                val tooLong = set == "long" && minOf(w, h) < 178 // its name needs all the room there is
+                if (s.events.isEmpty() && !tooLong) bad += "$name shows no event"
+                if (s.more != all - s.events.size && !tooLong) bad += "$name shows ${s.events.size} of $all events and says ${s.more} more"
+            }.onFailure { bad += it.message!! }
+        }
+        org.junit.Assert.assertTrue(bad.joinToString("\n"), bad.isEmpty())
+    }
+    @Test @Config(qualifiers = "w480dp-h800dp-xhdpi") fun everySizeEn() = sweep(Lang.EN)
+    @Test @Config(qualifiers = "fa-rIR-ldrtl-w480dp-h800dp-xhdpi") fun everySizeFa() = sweep(Lang.FA)
 }
 
 /** The 12 months in the Month widget leave the "Coming up" list whole (a Glance column drops its 11th child). */
@@ -301,7 +369,7 @@ class WidgetMonthsMode {
 class WidgetPreviews {
     private fun all(lang: Lang) {
         val l = lang.name.lowercase()
-        renderWidget("build/screenshots/preview-today-$l.png", lang, TodayWidget(), DpSize(170.dp, 170.dp))
+        renderWidget("build/screenshots/preview-today-$l.png", lang, TodayWidget(), DpSize(178.dp, 178.dp))
         renderWidget("build/screenshots/preview-coming-$l.png", lang, ComingUpWidget(), DpSize(360.dp, 170.dp))
         renderWidget("build/screenshots/preview-month-$l.png", lang, MonthWidget(), DpSize(360.dp, 380.dp))
     }
@@ -335,9 +403,9 @@ private fun texts(v: android.view.View): List<String> =
 /** Renders a widget from its real RemoteViews on a wallpaper-like frame into [path]; returns its texts. */
 @OptIn(ExperimentalGlanceRemoteViewsApi::class)
 /** Draws [w] made for [size], in a view of size [shown]: what a launcher says and what it gives can differ. */
-fun renderWidget(path: String, lang: Lang, w: GlanceAppWidget, size: DpSize, events: String = SAMPLES, state: androidx.datastore.preferences.core.Preferences? = null, day: String = TODAY, shown: DpSize = size): List<String> {
+fun renderWidget(path: String, lang: Lang, w: GlanceAppWidget, size: DpSize, events: String = SAMPLES, state: androidx.datastore.preferences.core.Preferences? = null, day: String = TODAY, shown: DpSize = size, occasions: Boolean = true): List<String> {
     clock = { day }
-    testState(lang, events)
+    testState(lang, events, occasions = occasions)
     val ctx = ApplicationProvider.getApplicationContext<Context>()
     val rv = runBlocking { w.compose(ctx, size = size, state = state) }
     runCatching { screen?.pause()?.stop()?.destroy() }
@@ -361,7 +429,7 @@ fun renderWidget(path: String, lang: Lang, w: GlanceAppWidget, size: DpSize, eve
             "top" to (0 until b.width).any { inked(it, 0) }, "bottom" to (0 until b.width).any { inked(it, b.height - 1) },
             "left" to (0 until b.height).any { inked(0, it) }, "right" to (0 until b.height).any { inked(b.width - 1, it) },
         ).filter { it.second }.map { it.first }
-        org.junit.Assert.assertTrue("Drawn text cut in $path at the $edges", edges.isEmpty())
+        org.junit.Assert.assertTrue("Drawn text cut in $path at the $edges, ${b.width}x${b.height}", edges.isEmpty())
     }
     return texts(frame)
 }

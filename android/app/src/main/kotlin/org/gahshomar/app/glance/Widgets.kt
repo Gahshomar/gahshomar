@@ -4,11 +4,17 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.Rect
+import android.text.StaticLayout
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.glance.ColorFilter
@@ -18,18 +24,17 @@ import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
-import androidx.datastore.preferences.core.emptyPreferences
 import androidx.glance.LocalSize
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
-import androidx.glance.appwidget.components.CircleIconButton
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.appwidget.components.CircleIconButton
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.state.updateAppWidgetState
@@ -58,10 +63,12 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
+import kotlin.math.ceil
 import org.gahshomar.app.MainActivity
 import org.gahshomar.app.R
 import org.gahshomar.core.CalendarKind
 import org.gahshomar.core.Item
+import org.gahshomar.core.ItemKind
 import org.gahshomar.core.daysBetween
 import org.gahshomar.core.makeMonth
 import org.gahshomar.core.monthOf
@@ -71,14 +78,21 @@ import org.gahshomar.core.prevMonth
 import org.gahshomar.core.weekdayName
 import org.gahshomar.core.ymdOf
 import org.gahshomar.shared.Fmt
+import org.gahshomar.shared.INK
+import org.gahshomar.shared.PERSIAN
 import org.gahshomar.shared.Store
+import org.gahshomar.shared.breaksWord
 import org.gahshomar.shared.comingUp
+import org.gahshomar.shared.drawText
 import org.gahshomar.shared.itemColor
+import org.gahshomar.shared.layoutText
 import org.gahshomar.shared.measure
 import org.gahshomar.shared.textGlyph
+import org.gahshomar.shared.textWidth
 import org.gahshomar.shared.today
+import org.gahshomar.shared.weighted
 
-// Home-screen widgets. Glance surfaces show only the Persian date: the system already shows the
+// Home-screen widgets. Their dates are Persian only: the system already shows the
 // Gregorian one. Colours are the launcher's own (GlanceTheme follows dynamic colour).
 
 private fun openIntent(ctx: Context, action: String, day: String? = null) =
@@ -211,7 +225,20 @@ private fun datePictures(words: DateWords, longWeekday: String, rtl: Boolean, wi
     return main to accent
 }
 
-/** "Today": the Persian date only (rule glance-persian-only), 2×2 and down to the size of an app icon. Tap opens the app. */
+/** A widget of about 2×2 cells or more: from this many dp each way the Today widget has room for events. */
+private const val EVENTS_SIZE = 140
+
+/** The size (dp) the Today widget is drawn for; larger ones are the same, larger. */
+private const val TODAY_SIZE = 178f
+
+/** Orange dark enough for white text. */
+private const val EVENT_BLOCK = 0xFFC85000
+
+/**
+ * "Today": at about 2×2 cells the Persian date with the next events under it (rule
+ * android-today-widget-events). Down to the size of an app icon, and in one low row, it is the
+ * date alone, as large as it fits. Tap opens the app, on the event's day when an event is tapped.
+ */
 class TodayWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -228,20 +255,218 @@ private fun TodayUi(context: Context) {
     // Read inside the composition: an update of a running session recomposes it.
     val d = Data(context)
     val size = LocalSize.current
+    val plan = if (minOf(size.width, size.height) < EVENTS_SIZE.dp) null
+        else todayPlan(d, context, size.width.value - MARGIN, size.height.value - MARGIN)
+    GlanceTheme { if (plan != null) TodayEvents(context, d, plan) else TodayDate(context, d) }
+}
+
+/** The date alone, filling the widget. */
+@Composable
+private fun TodayDate(context: Context, d: Data) {
+    val size = LocalSize.current
     val icon = minOf(size.width, size.height) < ICON_SIZE.dp
     val pad = if (icon) 6 else if (minOf(size.width, size.height) < 150.dp) 10 else 14
     val p = ymdOf(d.today, CalendarKind.PERSIAN)
     val day = d.f.num(p.day.toInt())
     val month = d.f.monthName(CalendarKind.PERSIAN, p.month.toInt())
     val words = if (icon) DateWords(day, null, listOf(month)) else DateWords(day, d.f.wday(d.today), listOf(month + " " + d.f.num(p.year)))
-    GlanceTheme {
-        DatePicture(
-            context, d, words, size.width.value - 2 * pad, size.height.value - 2 * pad,
-            GlanceModifier.fillMaxSize().background(GlanceTheme.colors.widgetBackground).cornerRadius(if (icon) 16.dp else 24.dp).padding(pad.dp)
-                .clickable(actionStartActivity(openIntent(context, MainActivity.ACTION_TODAY)))
-                .semantics { contentDescription = d.f.wday(d.today) + " " + d.f.persianLong(d.today) },
+    DatePicture(
+        context, d, words, size.width.value - 2 * pad, size.height.value - 2 * pad,
+        GlanceModifier.fillMaxSize().background(GlanceTheme.colors.widgetBackground).cornerRadius(if (icon) 16.dp else 24.dp).padding(pad.dp)
+            .clickable(actionStartActivity(openIntent(context, MainActivity.ACTION_TODAY)))
+            .semantics { contentDescription = d.f.wday(d.today) + " " + d.f.persianLong(d.today) },
+    )
+}
+
+/** An event's block in dp at text scale [k]; [tight] when three or more share the widget. */
+private class Block(val item: Item, val name: StaticLayout, val under: StaticLayout, val tight: Boolean, val k: Float) {
+    val pad = if (tight) 2f else 4f
+    val nameLine = (if (tight) 14 else 16) * k
+    val underLine = (if (tight) 13 else 14) * k
+    val height = 2 * pad + name.lineCount * nameLine + underLine
+    val whole = under.lineCount == 1 && !breaksWord(name)
+}
+
+/** What the Today widget shows: the date's size, the event blocks and the line for the events left out. */
+private class TodayPlan(val date: Float, val width: Float, val top: Float, val bottom: Float, val blocks: List<Block>, val more: More?)
+
+/** "3 more" in one line, with a dot each for the first of them. */
+private class More(val text: StaticLayout, val dots: List<Item>, val k: Float)
+
+private const val SIDE = 10f
+private const val BLOCK_SIDE = 9f
+private const val BLOCK_GAP = 4f
+private const val TIGHT_GAP = 3f
+
+/**
+ * All the events when they fit under the date, else as many as fit whole and "3 more". The text
+ * has the user's size, or as near to it as lets the next event's whole name in; a name takes two
+ * lines, more only when nothing else helps. Null when not even the next event fits.
+ */
+private fun todayPlan(d: Data, context: Context, width: Float, height: Float): TodayPlan? {
+    val grow = minOf(width, height) / (TODAY_SIZE - MARGIN)
+    val date = grow.coerceIn(0.75f, 2f)
+    val small = date.coerceAtMost(1f)
+    val inner = width - 2 * SIDE
+    val scale = context.resources.configuration.fontScale * grow.coerceIn(1f, 1.3f)
+    val scales = generateSequence(scale) { it * 0.95f }.takeWhile { it > 0.85f }.toList() + 0.85f // 11 dp letters
+    fun block(item: Item, k: Float, tight: Boolean): Block {
+        val room = inner - 2 * BLOCK_SIDE
+        val under = d.f.dm(item.date, CalendarKind.PERSIAN) + d.f.sep + d.f.countdown(d.today, item.date, true).lowercase()
+        return Block(
+            item, layoutText(context, d.title(item), (if (tight) 12 else 13) * k, (if (tight) 14 else 16) * k, 600, room, d.f.rtl),
+            layoutText(context, under, 11 * k, 14 * k, 400, room, d.f.rtl), tight, k,
         )
     }
+    fun plan(count: Int, pill: Boolean, tight: Boolean, k: Float, lines: Int): TodayPlan? {
+        val blocks = d.up.take(count).map { block(it, k, tight) }
+        val top = if (tight) 10f else 13 * small
+        val bottom = if (tight) 7f else 10 * small
+        val rest = d.up.drop(count)
+        val more = if (!pill) null else (minOf(rest.size, 3) downTo 1).firstNotNullOfOrNull { n ->
+            val room = inner - 2 * BLOCK_SIDE - (11 + 7 * (n - 1)) * k - 7 - 2 * INK
+            More(layoutText(context, d.f.t.moreEvents(d.f.num(rest.size)), 12 * k, 14 * k, 600, room, d.f.rtl), rest.take(n), k).takeIf { it.text.lineCount == 1 }
+        } ?: return null
+        val pillRoom = if (pill) PILL * k + BLOCK_GAP else 0f
+        // Three small blocks, or a very long name, may take a little from the date, too.
+        val page = if (tight && k < 1 || lines > 2) date * 0.9f else date
+        val need = top + bottom + DATE_HEIGHT * page + blocks.sumOf { it.height + (if (tight) TIGHT_GAP else BLOCK_GAP).toDouble() }.toFloat() + pillRoom
+        return TodayPlan(page, inner, top, bottom, blocks, more)
+            .takeIf { need <= height && blocks.all { it.whole && it.name.lineCount <= lines } }
+    }
+    val all = d.up.size
+    if (all == 0) return TodayPlan(date, inner, 13 * small, 10 * small, emptyList(), null)
+    for (lines in listOf(2, 9)) {
+        for (k in scales) {
+            if (all <= MOST) {
+                plan(all, false, false, k, lines)?.let { return it }
+                if (all > 2) listOf(k, k * 0.96f, k * 0.92f).filter { it >= 0.92f }.forEach { t -> plan(all, false, true, t, lines)?.let { return it } }
+            }
+            for (n in minOf(all - 1, MOST) downTo 1) plan(n, true, false, k, lines)?.let { return it }
+        }
+    }
+    return scales.firstNotNullOfOrNull { plan(1, false, false, it, 9) }
+}
+
+/** No more blocks than this, in a widget of any height. */
+private const val MOST = 6
+private const val PILL = 24f
+
+/** The date's height at its normal size: the weekday's line and the day's. */
+private const val DATE_HEIGHT = 54f
+
+@Composable
+private fun TodayEvents(context: Context, d: Data, plan: TodayPlan) {
+    val density = context.resources.displayMetrics.density
+    val side = if (d.flip) Alignment.End else Alignment.Start
+    @Composable fun picture(b: Bitmap, tint: ColorProvider?) =
+        Image(ImageProvider(b), null, GlanceModifier.width((b.width / density).dp).height((b.height / density).dp), ContentScale.Fit, tint?.let { ColorFilter.tint(it) })
+    Column(
+        GlanceModifier.fillMaxSize().background(GlanceTheme.colors.widgetBackground).cornerRadius(24.dp)
+            .padding(start = SIDE.dp, end = SIDE.dp, top = plan.top.dp, bottom = plan.bottom.dp)
+            .clickable(actionStartActivity(openIntent(context, MainActivity.ACTION_TODAY))),
+        horizontalAlignment = side,
+    ) {
+        val (weekday, date) = datePage(d, plan.date * density, (plan.width - 12 + 2 * INK) * density, INK * density)
+        Box(
+            GlanceModifier.fillMaxWidth().padding(horizontal = (6 - INK).dp).semantics { contentDescription = d.f.wday(d.today) + " " + d.f.persianLong(d.today) },
+            contentAlignment = Alignment(side, Alignment.Top),
+        ) {
+            picture(weekday, dim)
+            picture(date, GlanceTheme.colors.onSurface)
+        }
+        Spacer(GlanceModifier.defaultWeight())
+        Column(GlanceModifier.fillMaxWidth()) {
+            plan.more?.let { more ->
+                val line = more.text
+                Column(GlanceModifier.fillMaxWidth().semantics { contentDescription = line.text.toString() }) {
+                    Line(
+                        d, GlanceModifier.fillMaxWidth().height((PILL * more.k).dp).cornerRadius((PILL * more.k / 2).dp).background(GlanceTheme.colors.surfaceVariant).padding(horizontal = BLOCK_SIDE.dp),
+                        { picture(dots(more.dots, 11 * more.k * density), null) },
+                        { Spacer(GlanceModifier.width((7 - INK).dp)) },
+                        {
+                            picture(page(textWidth(line, INK * density), PILL * more.k * density) { drawText(it, line, 0f, PILL * more.k * density, INK * density, d.f.rtl) }, GlanceTheme.colors.onSurface)
+                        },
+                    )
+                    Spacer(GlanceModifier.height(BLOCK_GAP.dp))
+                }
+            }
+            plan.blocks.forEachIndexed { n, b ->
+                val gap = if (n == plan.blocks.lastIndex) 0f else if (b.tight) TIGHT_GAP else BLOCK_GAP
+                Column(GlanceModifier.fillMaxWidth()) {
+                    Box(
+                        GlanceModifier.fillMaxWidth().height(b.height.dp).cornerRadius(if (b.tight) 8.dp else 9.dp)
+                            .background(Color(if (b.item.kind == ItemKind.EVENT) EVENT_BLOCK else itemColor(b.item.kind))).padding(horizontal = (BLOCK_SIDE - INK).dp)
+                            .clickable(actionStartActivity(openIntent(context, MainActivity.ACTION_DAY, b.item.date)))
+                            .semantics { contentDescription = b.name.text.toString() + d.f.sep + b.under.text },
+                        contentAlignment = Alignment(side, Alignment.CenterVertically),
+                    ) {
+                        picture(
+                            page(maxOf(textWidth(b.name, INK * density), textWidth(b.under, INK * density)), b.height * density) {
+                                drawText(it, b.name, b.pad * density, b.nameLine * density, INK * density, d.f.rtl)
+                                drawText(it, b.under, (b.pad + b.name.lineCount * b.nameLine) * density, b.underLine * density, INK * density, d.f.rtl)
+                            },
+                            ColorProvider(Color.White),
+                        )
+                    }
+                    if (gap > 0) Spacer(GlanceModifier.height(gap.dp))
+                }
+            }
+        }
+    }
+}
+
+/** A clear picture, [width] by [height] pixels, for [draw]. */
+private fun page(width: Float, height: Float, draw: (Canvas) -> Unit): Bitmap =
+    Bitmap.createBitmap(ceil(width).toInt(), height.toInt(), Bitmap.Config.ARGB_8888).also { draw(Canvas(it)) }
+
+/** The colours of the events that are left out, side by side, each over the one before; [size] pixels each. */
+private fun dots(items: List<Item>, size: Float): Bitmap {
+    val step = size * 7 / 11
+    val ring = size * 1.5f / 11
+    val clear = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) }
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    return page(size + step * (items.size - 1) + 4, size + 4) { c ->
+        items.forEachIndexed { n, it ->
+            val x = 2 + size / 2 + n * step
+            c.drawCircle(x, 2 + size / 2, size / 2 + if (n == 0) 0f else ring, clear)
+            c.drawCircle(x, 2 + size / 2, size / 2, paint.apply { color = (if (it.kind == ItemKind.EVENT) EVENT_BLOCK else itemColor(it.kind)).toInt() })
+        }
+    }
+}
+
+/**
+ * The weekday, and under it the day with the month over the year beside it: two pictures of one
+ * size, each in its own colour. [k] is pixels to the dp, less when [room] pixels are too few.
+ */
+private fun datePage(d: Data, k: Float, room: Float, ink: Float): Pair<Bitmap, Bitmap> {
+    val rtl = d.f.rtl
+    val p = ymdOf(d.today, CalendarKind.PERSIAN)
+    val day = d.f.num(p.day.toInt())
+    val lines = listOf(d.f.monthName(CalendarKind.PERSIAN, p.month.toInt()), d.f.num(p.year))
+    fun paint(size: Float, weight: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+        typeface = weighted(weight)
+        textSize = size
+    }
+    fun height(paint: Paint, text: String) = Rect().also { paint.getTextBounds(text, 0, text.length, it) }.height()
+    fun draw(k: Float): Pair<Bitmap, Bitmap>? {
+        // Persian digits are drawn smaller than Latin ones at the same text size: as high as those.
+        val big = paint(35 * k, 400).apply { if (rtl) textSize *= height(this, "28").toFloat() / height(this, "۲۸") }
+        val rest = if (rtl) PERSIAN else 1f
+        val small = paint(14 * k * rest, 600)
+        val name = paint(12 * k * rest, 500)
+        val beside = big.measureText(day) + 6 * k
+        val width = maxOf(beside + lines.maxOf(small::measureText), name.measureText(d.f.wday(d.today))) + 2 * ink
+        if (width > room) return null
+        fun Canvas.put(text: String, paint: Paint, x: Float, baseline: Float) = drawText(text, if (rtl) width - ink - x - paint.measureText(text) else ink + x, baseline * k, paint)
+        return page(width, DATE_HEIGHT * k) { it.put(d.f.wday(d.today), name, 0f, 12f) } to page(width, DATE_HEIGHT * k) {
+            it.put(day, big, 0f, 47.5f)
+            it.put(lines[0], small, beside, 32f)
+            it.put(lines[1], small, beside, 48f)
+        }
+    }
+    return generateSequence(k) { it * 0.97f }.firstNotNullOf(::draw)
 }
 
 /** Medium (4×2) "Coming up": the Persian date, the next items with countdowns, and "+" for a new event. */
