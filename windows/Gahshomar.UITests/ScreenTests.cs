@@ -1,4 +1,5 @@
 using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Tools;
 
 namespace Gahshomar.UITests;
 
@@ -105,6 +106,19 @@ public class ScreenTests
         app.Click("TrayMonthButton");
         App.ShotOf(flyout, $"tray-months-{lang}-{theme}");
         if (site is not null) TrayCorner(flyout, Path.Combine(site, $"tray-months-{lang}.png"));
+    }
+
+    /// <summary>27 Azar is 18 December: the switch stays at today, not at the first of the month shown.</summary>
+    [Fact]
+    public void TraySwitchKeepsToday()
+    {
+        using var app = new App("en", extra: "--tray");
+        app.Click("TrayGregorian");
+        Retry.WhileFalse(() => app.Text("TrayMonthButton") == "December", TimeSpan.FromSeconds(5));
+        Assert.Equal("December", app.Text("TrayMonthButton"));
+        app.Click("TrayPersian");
+        Retry.WhileFalse(() => app.Text("TrayMonthButton") == "Azar", TimeSpan.FromSeconds(5));
+        Assert.Equal("Azar", app.Text("TrayMonthButton"));
     }
 
     /// <summary>The flyout alone (the runner's desktop shows a build watermark), for the website's

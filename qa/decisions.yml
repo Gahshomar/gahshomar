@@ -153,6 +153,25 @@ rules:
     applies: [all]
     review: Does any screen offer or show a third calendar?
 
+  - id: calendar-switch-keeps-day
+    since: 2026-12-26
+    rule: >-
+      Switching between Persian and Gregorian opens the month that holds the selected day, never
+      the first day of the month shown (on 5 Dey, December 2026 leads to Dey, not Azar). In an
+      app's window ‹ › moves the selected day along. A widget or panel popup has no selected day
+      until one is tapped: there today counts as selected, whatever month ‹ › had opened.
+    applies: [all]
+    review: After a switch on a day late in the month, does the month shown hold the selected day or today?
+
+  - id: two-dates-unnamed
+    since: 2026-12-26
+    rule: >-
+      Where a day's two dates stand together, neither names its calendar ("5 Dey 1405", not
+      "Persian, 5 Dey 1405"); a screen reader may say it. The calendar switch and the headings
+      of the pinned dates keep the names.
+    applies: [all]
+    review: Does a date beside the same day's other date carry "Persian", "Gregorian", شمسی or میلادی?
+
   - id: no-holidays
     since: 2026-12-17
     rule: >-

@@ -64,6 +64,7 @@ public class PaletteTests
     {
         var p = Palette.Find(Glance("en"), Friday, "1405/9/30")[0];
         Assert.Equal(("Monday December 21, 2026", "30 Azar 1405", "in 3 days"), (p.Title, p.Subtitle, p.Tag));
+        Assert.Equal([("Date", "30 Azar 1405")], p.Details);
         var g = Palette.Find(Glance("fa"), Friday, "۲۰۲۷-۰۳-۲۱")[0];
         Assert.Equal("یکشنبه ۱ فروردین ۱۴۰۶", g.Title);
         Assert.Equal("272 days ago", Palette.Find(Glance("en"), Friday, "1405.1.1")[0].Tag);

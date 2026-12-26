@@ -25,7 +25,9 @@ public class FlowTests
         app.Mouse("day-2026-12-21");
         // Persian opens on the Persian calendar, English on the Gregorian one: the other is a link.
         Assert.Contains(lang == "fa" ? "۳۰ آذر" : "December 21", app.Text("DayTitle"));
-        Assert.Contains(lang == "fa" ? "۲۱ دسامبر" : "30 Azar", app.Find("OtherCalendar").N());
+        // Its calendar is named for a screen reader only.
+        Assert.Equal(lang == "fa" ? "۲۱ دسامبر ۲۰۲۶، میلادی" : "30 Azar 1405 · Persian", app.Find("OtherCalendar").N());
+        Assert.Equal(lang == "fa" ? "۲۱ دسامبر ۲۰۲۶" : "30 Azar 1405", app.Text("OtherText"));
         App.Settle(800);
         app.Step("Pick December 20 and pin it", "برگزیدن ۲۹ آذر و سنجاق کردنش");
         app.Mouse("day-2026-12-20");

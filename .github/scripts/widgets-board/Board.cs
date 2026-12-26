@@ -30,28 +30,16 @@ sealed class Board(string output) : Driver(output)
 
         string Num(int n) => Lang == "fa" ? string.Concat(n.ToString().Select(c => (char)('۰' + c - '0'))) : n.ToString();
         string GregorianTitle(DateTime d) => $"{GregorianMonths[d.Month - 1]} {Num(d.Year)} ⌄";
-        /// <summary>The Gregorian month in which the open Persian month starts: what the switch opens.</summary>
-        static DateTime Opened => Calendar.ToDateTime(Y, M, 1, 0, 0, 0, 0);
-
         public string Weekday => Weekdays[(int)Now.DayOfWeek];
         public string Day => Num(D);
         public string MonthYear => $"{PersianMonths[M - 1]} {Num(Y)}";
         public string Date => $"{Num(D)} {PersianMonths[M - 1]} {Num(Y)}";
         // The month's name ends in the ⌄ that opens the twelve months; the date above it has none.
         public string Title => $"{PersianMonths[M - 1]} {Num(Y)} ⌄";
-        public string GregorianOpened => GregorianTitle(Opened);
-        public string GregorianBefore => GregorianTitle(Opened.AddMonths(-1));
-        public string GregorianNext => GregorianTitle(Opened.AddMonths(1));
+        public string GregorianBefore => GregorianTitle(FirstOfMonth.AddMonths(-1));
+        public string GregorianNext => GregorianTitle(FirstOfMonth.AddMonths(1));
         public string GregorianToday => GregorianTitle(Now);
-        /// <summary>The Persian month in which this Gregorian month starts: where the switch leads back to.</summary>
-        public string Returned
-        {
-            get
-            {
-                var first = new DateTime(Now.Year, Now.Month, 1);
-                return $"{PersianMonths[Calendar.GetMonth(first) - 1]} {Num(Calendar.GetYear(first))} ⌄";
-            }
-        }
+        static DateTime FirstOfMonth => new(Now.Year, Now.Month, 1);
         public string Picked => PersianMonths[M == 1 ? 1 : 0];
         public string PickedTitle => $"{Picked} {Num(Y)} ⌄";
         public string Other => Num(D == 10 ? 11 : 10);
@@ -157,14 +145,14 @@ sealed class Board(string output) : Driver(output)
         Then(w.Title, "this month");
         film?.Step(w.CaptionGregorian);
         ClickText(Calendar, w.Gregorian, ControlType.Button);
-        Then(w.GregorianOpened, "the other calendar");
+        Then(w.GregorianToday, "the other calendar");
         if (film is not null) Picture($"calendar-gregorian-{w.Lang}", Calendar);
         film?.Step(w.CaptionNext);
         ClickText(Calendar, w.Next);
         Then(w.GregorianNext, "next month");
         film?.Step(w.CaptionPrevious);
         ClickText(Calendar, w.Previous);
-        Then(w.GregorianOpened, "previous month");
+        Then(w.GregorianToday, "previous month");
         ClickText(Calendar, w.Previous);
         Then(w.GregorianBefore, "a month before");
         film?.Step(w.CaptionToday);
@@ -172,7 +160,7 @@ sealed class Board(string output) : Driver(output)
         Then(w.GregorianToday, "today");
         film?.Step(w.CaptionPersian);
         ClickText(Calendar, w.Persian, ControlType.Button);
-        Then(w.Returned, "back to the Persian calendar");
+        Then(w.Title, "back to the Persian calendar");
         film?.Step(w.CaptionNext);
         ClickText(Calendar, w.Next);
         ClickText(Calendar, w.Next);
