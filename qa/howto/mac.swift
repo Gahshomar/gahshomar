@@ -59,6 +59,7 @@ extension MacUITests {
         walk.click("year", app.menuItems[fa ? "۱۴۰۶" : "2027"].firstMatch)
         walk.click("nowruz", el("day-2027-03-21"))
         walk.mark("nowruz-date", el("selectedDay").frame)
+        // The second date stands alone, without its calendar's name.
         walk.mark("nowruz-other", el("otherDate").frame)
 
         // Three dates of one's own. In Persian all three lie in the month after this one.

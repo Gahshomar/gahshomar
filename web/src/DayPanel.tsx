@@ -17,7 +17,7 @@ interface Props {
   newEvent(): void;
   exportIcs(): void;
   removeSamples(): void;
-  /** Phone layout: one line for the day, and new events come from the + at the top. */
+  /** Phone layout: a short header for the day, and new events come from the + at the top. */
   narrow: boolean;
   /** Wide layout: the buttons at the top of the side column (new event, settings). */
   top?: ReactNode;
@@ -77,13 +77,12 @@ export function DayPanel({ sel, pinned, list, hasSamples, togglePin, setCal, edi
     </p>
   );
   if (narrow) {
-    // One line under the month: the weekday and the other calendar's date, and Pin.
+    // Under the month: the weekday and date, the other calendar's date below it, and Pin.
     return (
       <section id="conv">
         <div className="lead">
           <span className="line">
-            <span id="big">{f.wday(sel)}<span className="vh">{f.sep}{f.long(sel, cal)}</span></span>
-            <span aria-hidden="true">{f.sep}</span>
+            <span id="big">{f.wday(sel)}{f.lang === 'fa' ? '، ' : ', '}{f.long(sel, cal)}</span>
             {alt}
           </span>
           {pin}

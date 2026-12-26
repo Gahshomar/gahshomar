@@ -91,6 +91,8 @@ jobs:
           cp wear/build/outputs/apk/release/wear-release.apk ../out/gahshomar-wear-os.apk
           cp app/build/outputs/bundle/playRelease/app-play-release.aab ../bundles/gahshomar-android.aab
           cp wear/build/outputs/bundle/release/wear-release.aab ../bundles/gahshomar-wear-os.aab
+          # Play needs the core's function names to make its crash reports readable.
+          for b in ../bundles/*.aab; do unzip -l "$b" > ../symbols.txt; grep -q 'debugsymbols/arm64-v8a/libgahshomar_ffi.so' ../symbols.txt; done
           # F-Droid pins this certificate (AllowedAPKSigningKeys).
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs ../out/gahshomar-android-foss.apk | grep SHA-256
       - name: The F-Droid build depends on no Google Play services

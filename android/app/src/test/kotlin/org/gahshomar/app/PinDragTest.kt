@@ -23,8 +23,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 private const val A = TODAY
-private const val B = "2026-12-21"
-private const val C = "2027-03-21"
+private const val B = "2027-01-03"
+private const val C = "2027-01-11"
+private const val NAMED = "2026-12-21" // an occasion, whose name makes the row taller on a phone
 
 /** Moving a pinned date: the row stays under the finger however slow, still or long the drag
  *  is, nothing hangs between two places, and the row lands where it was let go. */
@@ -215,11 +216,11 @@ abstract class PinDragTests(private val tab: Tab, private val lang: Lang, privat
     }
 
     @Test fun rowsOfDifferentHeights() {
-        val s = open(listOf(A, B, C, "2027-01-05"))
+        val s = open(listOf(A, NAMED, C, "2027-01-05"))
         val end = row("2027-01-05").bottom - row(A).bottom
         down(handle(A)); follow(A, end, 50); up()
-        assertEquals(listOf(B, C, "2027-01-05", A), s.pins)
-        atRest(B, C, "2027-01-05", A)
+        assertEquals(listOf(NAMED, C, "2027-01-05", A), s.pins)
+        atRest(NAMED, C, "2027-01-05", A)
     }
 }
 
