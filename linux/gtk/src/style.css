@@ -14,6 +14,8 @@
 .gs-dot.occasion { background: #9141ac; }
 .gs-dot.big { min-width: 9px; min-height: 9px; }
 .gs-side { background: @sidebar_bg_color; }
+/* The other calendar's date starts at the same edge as the date above it. */
+button.gs-alt { padding-left: 6px; padding-right: 6px; margin-left: -6px; margin-right: -6px; }
 .gs-count { background: alpha(currentColor, 0.1); border-radius: 9999px; padding: 0 7px; font-size: 0.85em; font-weight: bold; min-width: 8px; }
 .gs-colhead { font-size: 0.85em; font-weight: bold; }
 .gs-countdown.now { font-weight: bold; }

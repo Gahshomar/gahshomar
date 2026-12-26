@@ -483,6 +483,8 @@ async fn sweep(ui: &Rc<Ui>, run: &Run) {
                         };
                         run.check(fold().is_some() == ui.short.get(), || format!("{at}: wrong whole-month button"));
                         if let Some(b) = fold() {
+                            // As a click does.
+                            b.grab_focus();
                             b.emit_clicked();
                             wait(300).await;
                             let days = all(&win(ui)).iter().filter(|w| w.has_css_class("gs-day") && showing(w)).count();
@@ -502,6 +504,8 @@ async fn sweep(ui: &Rc<Ui>, run: &Run) {
                                 b.emit_clicked();
                             }
                             wait(200).await;
+                            let days = all(&win(ui)).iter().filter(|w| w.has_css_class("gs-day") && showing(w)).count();
+                            run.check(days == 7, || format!("{at}: {days} days after Show one week"));
                         }
                         s.set_visible_child_name("calendar");
                     }
@@ -755,6 +759,14 @@ async fn flows(ui: &Rc<Ui>, run: &Run) {
         wait(p.max(600)).await;
         screen_shot(ui, run, &format!("flow-{n:02}-{ln}-month-picked"));
 
+        // The selected day in the other calendar is the date alone, without the calendar's name.
+        let alt = find(&win(ui), |w| w.widget_name() == "altDate").map(|w| texts(&w));
+        let want = {
+            let st = ui.st.borrow();
+            st.ctx().long(st.sel, st.cal().other())
+        };
+        run.check(alt.as_ref() == Some(&want), || format!("{ln}: the other date reads {alt:?}, not {want}"));
+
         // The list of years opens at the year on screen, also a second time.
         let year_dd = ui.parts.borrow().as_ref().map(|p| p.controls[0].year_dd.clone()).unwrap();
         opens_at_selected(ui, run, &mut n, &year_dd, &format!("{ln}-years"), p).await;
@@ -931,7 +943,35 @@ async fn flows(ui: &Rc<Ui>, run: &Run) {
         click_day(ui, run, d);
         run.check(ui.st.borrow().pins.len() != pins0, || "tapping a day in Pinned did not pin it".into());
         step(ui, run, &mut n, "fa-phone-tap-to-pin", p).await;
-        s.set_visible_child_name("calendar");
+        // Pinned days are not marked: only today and the selected day are, as in Calendar.
+        let sel = ui.st.borrow().sel;
+        let marked: Vec<String> = all(s.visible_child().as_ref().unwrap())
+            .into_iter()
+            .filter(|w| w.has_css_class("gs-day"))
+            .filter(|w| find(w, |n| ["selected", "today-selected"].iter().any(|c| n.has_css_class(c))).is_some())
+            .map(|w| w.widget_name().to_string())
+            .collect();
+        run.check(d != sel && marked == [sel.to_iso()], || {
+            format!("days marked in Pinned: {marked:?}, not only the selected {}", sel.to_iso())
+        });
+        // Its pictures, drawn by the app itself. Not while filming: the film would flash dark.
+        if std::env::var("GAHSHOMAR_TEST_FILM").is_err() {
+            for (lang, ln) in [(Lang::Fa, "fa"), (Lang::En, "en")] {
+                ui.set_lang(lang);
+                if let Some(s) = ui.parts.borrow().as_ref().and_then(|p| p.stack.clone()) {
+                    s.set_visible_child_name("pinned");
+                }
+                for (dark, look) in [(false, "light"), (true, "dark")] {
+                    set_dark(dark);
+                    wait(400).await;
+                    shot(ui, run, &format!("phone-pinned-unmarked-{ln}-{look}"));
+                }
+                set_dark(false);
+            }
+        }
+        if let Some(s) = ui.parts.borrow().as_ref().and_then(|p| p.stack.clone()) {
+            s.set_visible_child_name("calendar");
+        }
     }
 }
 
@@ -957,6 +997,11 @@ async fn tour(ui: &Rc<Ui>, run: &Run) {
             let t = rect(&anchor, &win(ui));
             let on_screen = t.as_ref().is_some_and(|r| r.y() >= -1.0 && r.y() + r.height().min(40.0) <= wh + 1.0);
             run.check(on_screen, || format!("{ln}: tour step {id} points at a control scrolled out of sight"));
+            // The ring around a control: 4 px off it, 3 px wide. A whole pane may reach the edge.
+            let ring_whole = |r: &graphene::Rect| r.width() > ww * 0.5 || r.x() >= 5.5 && r.x() + r.width() <= ww - 5.5;
+            run.check(t.as_ref().is_some_and(ring_whole), || {
+                format!("{ln}: the window's edge cuts the ring of tour step {id}: {t:?}")
+            });
             let c = rect(&card.clone().upcast(), &win(ui));
             let inside = c
                 .as_ref()
