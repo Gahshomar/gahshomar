@@ -90,11 +90,12 @@ struct SmallView: View {
                 .textCase(data.lang == .en ? .uppercase : nil)
                 .foregroundStyle(Color.primary.opacity(0.62))
                 .frame(height: (tight ? 15 : 16) * s)
+            // fixedSize: the lines are lower than the system's, which would make the text smaller.
             HStack(spacing: 6 * s) {
-                Text(f.num(Int(p.day))).font(.system(size: 35 * s))
+                Text(f.num(Int(p.day))).font(.system(size: 35 * s)).fixedSize(horizontal: false, vertical: true)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(f.monthName(.persian, Int(p.month))).frame(height: 16 * s)
-                    Text(f.num(Int(p.year))).frame(height: 16 * s)
+                    Text(f.monthName(.persian, Int(p.month))).fixedSize(horizontal: false, vertical: true).frame(height: 16 * s)
+                    Text(f.num(Int(p.year))).fixedSize(horizontal: false, vertical: true).frame(height: 16 * s)
                 }
                 .font(.system(size: 14 * s, weight: .semibold))
             }
@@ -117,6 +118,7 @@ struct SmallView: View {
                 .font(.system(size: 11 * s))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(height: (tight ? 13 : 14) * s)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
