@@ -370,7 +370,7 @@ final class GahshomarUITests: XCTestCase {
     /// The widgets, at their sizes, in both languages and appearances (Persian date only).
     func testWidgets() {
         for (lang, dark) in [(AppLang.fa, false), (.en, true), (.fa, true), (.en, false)] {
-            launch(lang, dark: dark, widgets: true)
+            let t = launch(lang, dark: dark, widgets: true)
             XCTAssertTrue(app.staticTexts[lang == .fa ? "۲۷" : "27"].firstMatch.exists)
             // qa/decisions.yml glance-persian-only: the small and Lock Screen widgets show only the
             // Persian date; the medium one may list what is coming up (the demo's Sara's birthday).
@@ -401,6 +401,19 @@ final class GahshomarUITests: XCTestCase {
             XCTAssertTrue(app.windows.firstMatch.frame.contains(el("glanceRectangular").frame))
             settle()
             snap("widgets-\(lang.rawValue)-\(dark ? "dark" : "light")-lower")
+            // The switch of the 4 x 4 widget goes to today's month (27 Azar is in December; 1 Azar is not).
+            step("Switch the widget to Gregorian and back", "تقویم ابزارک: میلادی و دوباره شمسی")
+            let large = el("widgetLarge")
+            func shows(_ title: String) -> Bool {
+                large.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch.waitForExistence(timeout: 5)
+            }
+            XCTAssertTrue(shows(lang == .fa ? "آذر ۱۴۰۵" : "Azar 1405"))
+            large.buttons[t.gregorian].tap()
+            XCTAssertTrue(shows(lang == .fa ? "دسامبر ۲۰۲۶" : "December 2026"), "not the month of today")
+            settle()
+            snap("widgets-\(lang.rawValue)-\(dark ? "dark" : "light")-gregorian")
+            large.buttons[t.persian].tap()
+            XCTAssertTrue(shows(lang == .fa ? "آذر ۱۴۰۵" : "Azar 1405"), "not back to today's month")
             // A tapped day of the 4 x 4 widget shows its Persian date (qa/decisions.yml glance-persian-only).
             step("Tap a day in the 4 × 4 widget", "ضربه روی یک روز در ابزارک ۴ × ۴")
             let date = lang == .fa ? "دوشنبه ۳۰ آذر ۱۴۰۵" : "Monday 30 Azar 1405"
@@ -880,10 +893,11 @@ final class GahshomarUITests: XCTestCase {
         tap("pinButton")
         XCTAssertEqual(el("pinButton").label, t.unpin)
         openPinnedTab()
-        // The month is on top here too; the three pinned days (Nowruz is in another month) are marked.
+        // The month is on top here too and looks as on the Calendar tab: only the selected day is marked, not the pinned ones.
         XCTAssertTrue(el("monthButton").isHittable && el("grid").exists, "no month above the pinned dates")
-        XCTAssertTrue(el("day-2026-12-21").isSelected && el("day-2026-12-18").isSelected)
-        XCTAssertFalse(el("day-2026-12-20").isSelected)
+        XCTAssertTrue(el("day-2026-12-21").isSelected)
+        XCTAssertTrue(el("pin-2026-12-18").exists)
+        XCTAssertFalse(el("day-2026-12-18").isSelected, "a pinned day is marked in the month")
         let row = el("pin-2026-12-21")
         scrollPins(to: row)
         // New pins go to the end, so this one counts from Nowruz, the row before it.
@@ -891,10 +905,9 @@ final class GahshomarUITests: XCTestCase {
         step("Tap the day to unpin it", "زدن روز برای برداشتن سنجاق")
         el("day-2026-12-21").tap()
         XCTAssertTrue(row.waitForNonExistence(timeout: 3), "a tap did not unpin the day")
-        XCTAssertFalse(el("day-2026-12-21").isSelected)
         step("Tap a day to pin it", "زدن یک روز برای سنجاق کردن")
         el("day-2026-12-20").tap()
-        XCTAssertTrue(el("day-2026-12-20").isSelected, "a tap did not pin the day")
+        XCTAssertTrue(el("day-2026-12-20").isSelected && !el("day-2026-12-21").isSelected)
         scrollPins(to: el("pin-2026-12-20"))
         XCTAssertTrue(el("pin-2026-12-20").exists, "the pinned day is not in the list")
         scrollPins(to: el("clearAll"))

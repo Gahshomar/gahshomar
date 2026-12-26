@@ -67,7 +67,7 @@ struct AppModelTests {
         #expect(b.events.count == 1, "the example is not added twice")
     }
 
-    @Test func calendarSwitchKeepsTheDay() {
+    @MainActor @Test func calendarSwitchKeepsTheDay() {
         let m = model()
         m.setCalendar(.persian)
         #expect(m.month.calendar == .persian)
@@ -542,7 +542,7 @@ struct AppModelTests {
     #expect(w.persian && w.year == 1405 && w.month == 9 && w.mode == .days)
     w.step(1); #expect(w.month == 10)
     w.step(-1); w.step(-1); #expect(w.month == 8)
-    w.setCalendar(persian: false); #expect(!w.persian && w.year == 2026 && w.month == 10)
+    w.setCalendar(persian: false); #expect(!w.persian && w.year == 2026 && w.month == 12) // today's month
     w.showMonths(); w.step(1); #expect(w.mode == .months && w.year == 2027)
     w.pick(3); #expect(w.mode == .days && w.month == 3 && w.year == 2027)
     w.save(store)
@@ -557,6 +557,36 @@ struct AppModelTests {
     w.step(1); #expect(w.day == "2026-12-21" && w.month == 1)
     w.goToday("2026-12-18"); #expect(w.day == nil)
     w.select("2026-12-18"); #expect(w.day == nil)
+}
+
+/// The widget's switch goes to the month of today or of the tapped day, whatever month was shown, and
+/// so does the app's with its selected day.
+@MainActor @Test func calendarSwitchKeepsTheDay() {
+    var w = WidgetMonth.start("2026-12-26") // 5 Dey 1405; 1 December is in Azar
+    #expect(w.persian && w.month == 10)
+    w.setCalendar(persian: false); #expect(w.month == 12 && w.year == 2026)
+    w.setCalendar(persian: true); #expect(w.month == 10 && w.year == 1405)
+    // The other way: 5 December is in Azar, whose first day is in November.
+    w = .start("2026-12-05"); #expect(w.month == 9)
+    w.setCalendar(persian: false); #expect(w.month == 12 && w.year == 2026)
+    w.step(1); w.step(1); w.setCalendar(persian: true); #expect(w.month == 9 && w.year == 1405)
+    // Tapping today, also after another day, is the same as no tap.
+    w = .start("2026-12-26"); w.select("2026-12-26")
+    w.setCalendar(persian: false); #expect(w.month == 12 && w.year == 2026)
+    w.select("2026-12-10"); w.select("2026-12-26")
+    w.setCalendar(persian: true); #expect(w.month == 10 && w.year == 1405)
+    // A tapped day comes before today, also after a look at another month.
+    w = .start("2026-12-26"); w.setCalendar(persian: false); w.select("2026-12-10")
+    w.setCalendar(persian: true); #expect(w.month == 9)
+    w.step(3); w.setCalendar(persian: false); #expect(w.month == 12 && w.year == 2026)
+
+    let m = AppModel(store: MemoryStore(), languages: ["en"], clock: { "2026-12-26" })
+    m.setCalendar(.gregorian); #expect(m.month.month == 12)
+    m.setCalendar(.persian); #expect(m.month.month == 10)
+    m.select("2026-12-10"); m.setCalendar(.gregorian); #expect(m.month.month == 12 && m.month.year == 2026)
+    m.setCalendar(.persian); #expect(m.month.month == 9)
+    // In the app the selected day moves along to another month: 19 Azar, then 19 Dey, 9 January.
+    m.nextMonth(); m.setCalendar(.gregorian); #expect(m.month.month == 1 && m.month.year == 2027)
 }
 
     /// The Control Center symbols (ios/scripts/date-symbols) have a shape for every day of the year,

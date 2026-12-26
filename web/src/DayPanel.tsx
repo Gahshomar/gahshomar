@@ -40,7 +40,7 @@ export function DayPanel({ sel, pinned, list, hasSamples, togglePin, setCal, edi
   const pin = (
     <button className={narrow ? 'tint pill' : 'rowBtn'} id="pinBtn" onClick={togglePin}><IPin />{pinned ? t.unpin : t.pin}</button>
   );
-  const alt = <button className="alt" id="altDate" onClick={() => setCal(oc)}><small>{f.calName(oc)}</small><b>{f.long(sel, oc)}</b></button>;
+  const alt = <button className="alt" id="altDate" aria-label={f.calName(oc) + f.sep + f.long(sel, oc)} onClick={() => setCal(oc)}><b>{f.long(sel, oc)}</b></button>;
   const events = (
     <div className="card">
       <div id="evList" ref={box}>

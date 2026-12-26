@@ -391,8 +391,9 @@ struct SideColumn: View {
                 Button {
                     withAnimation { model.setCalendar(cal.other) }
                 } label: {
-                    LabeledContent(f.calName(cal.other), value: f.long(sel, cal.other))
+                    Text(f.long(sel, cal.other))
                 }
+                .accessibilityLabel(f.calName(cal.other) + f.sep + f.long(sel, cal.other))
                 .accessibilityIdentifier("otherDate")
                 .tourTarget(.other, tour)
                 Button {
