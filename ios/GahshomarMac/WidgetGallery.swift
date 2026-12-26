@@ -25,7 +25,10 @@ struct WidgetGallery: View {
                 tile(364, 382) { MonthView(entry: e).id(changes) }
             }
             VStack(spacing: 24) {
-                tile(170, 170) { TodayView(entry: e, family: .systemSmall) }
+                SmallView(entry: e).frame(width: 170, height: 170)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("widgetSmall")
             }
         }
         .padding(32)

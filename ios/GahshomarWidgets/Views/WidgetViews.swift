@@ -35,7 +35,7 @@ struct DayProvider: TimelineProvider {
 }
 
 
-// MARK: today and coming up (small, medium)
+// MARK: today and coming up (medium), and the date alone
 
 
 struct BigDate: View {
@@ -99,7 +99,7 @@ struct TodayView: View {
                     Spacer(minLength: 0)
                 }
             } else {
-                // Small = a glance: only today's Persian date (qa/decisions.yml glance-persian-only).
+                // The 2 x 2 size in StandBy and on the iPad's Lock Screen (HomeWidget); else it is SmallView.
                 BigDate(data: data, iso: entry.iso, size: 56)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             }
