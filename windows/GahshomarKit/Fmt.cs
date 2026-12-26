@@ -35,6 +35,9 @@ public sealed class Fmt(AppLang lang, MonthNames names)
     /// <summary>Digits in the language's script (Persian digits in the Persian interface).</summary>
     public string Digits(string s) => GahshomarCore.LocalizeDigits(s, L);
 
+    /// <summary>"Tomorrow" inside a line: "28 Azar · tomorrow".</summary>
+    public static string LowerFirst(string s) => s.Length == 0 ? s : char.ToLowerInvariant(s[0]) + s[1..];
+
     string Date(string iso, CalendarKind cal, DateStyle style)
     {
         try { return GahshomarCore.FormatDate(iso, cal, style, L, Names); } catch (CoreException) { return iso; }

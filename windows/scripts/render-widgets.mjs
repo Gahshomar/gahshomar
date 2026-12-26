@@ -46,7 +46,7 @@ await page.addScriptTag({ path: acJs });
 for (const f of fs.readdirSync(cards).filter((f) => f.endsWith('.json')).sort()) {
   const name = f.replace('.json', '');
   const kind = name.replace(/-(fa|en)$/, '');
-  const [w, h] = size[kind];
+  const [w, h] = size[kind] ?? size['today-small']; // small-<state>
   for (const dark of [false, true]) {
     await page.evaluate(({ json, cfg, w, h }) => {
       const card = new AdaptiveCards.AdaptiveCard();

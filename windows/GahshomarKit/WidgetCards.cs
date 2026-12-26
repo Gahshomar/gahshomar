@@ -74,8 +74,8 @@ public static class WidgetCards
         return a;
     }
 
-    /// <summary>"Today": small = the day number large with weekday and month; medium adds what is
-    /// coming up and New yearly event. A click opens the app.</summary>
+    /// <summary>"Today": small = the date and up to two coming events (see <see cref="Small"/>);
+    /// medium = the date, what is coming up and New yearly event. A click opens the app.</summary>
     public static string Today(GlanceData g, string today, bool small)
     {
         var f = g.Fmt; var t = f.T;
@@ -83,12 +83,7 @@ public static class WidgetCards
         var body = new JsonArray();
         if (small)
         {
-            body.Add(Columns(
-                Column([Text(f.Num(p.Day), size: "extraLarge", weight: "bolder")], "auto", "center"),
-                Column([
-                    Text(f.Weekday(today), size: "small", color: "accent", weight: "bolder"),
-                    Text(f.MonthName(CalendarKind.Persian, p.Month) + " " + f.Num(p.Year), size: "medium", spacing: "none"),
-                ], valign: "center")));
+            body.Add(Small(g, today, p));
             return Card(f, body, Execute("open")).ToJsonString();
         }
         body.Add(Text(f.Weekday(today), size: "small", color: "accent", weight: "bolder"));
@@ -97,6 +92,120 @@ public static class WidgetCards
         foreach (var r in Upcoming(g, today, 3)) body.Add(r!.DeepClone());
         body.Add(new JsonObject { ["type"] = "ActionSet", ["actions"] = new JsonArray(Execute("new", "+ " + t.NewEvent)) });
         return Card(f, body, Execute("open")).ToJsonString();
+    }
+
+    // One pixel high, so that the board, which keeps a picture's shape, never makes a block taller than its text.
+    const string EventFill = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAZAAAAABCAYAAADw8vieAAAAGklEQVR42mM8EcDwn2EUjIJRMApGwSggEQAAGbgCGSFu+g0AAAAASUVORK5CYII=";
+    const string OccasionFill = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAZAAAAABCAYAAADw8vieAAAAGklEQVR42mOc6LjmP8MoGAWjYBSMglFAIgAAlg0Cf4PKLN8AAAAASUVORK5CYII=";
+    /// <summary>A see-through grey, for the light and the dark board.</summary>
+    const string MoreFill = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAZAAAAABCAYAAADw8vieAAAAGUlEQVR42mMsK2vQYxgFo2AUjIJRMApIBAANmAGcOO+uLwAAAABJRU5ErkJggg==";
+    const string EventDot = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAABOklEQVR42q3VwUkDURDG8d+bzcUCxA5yEyzFi0SwhqSEHFKCqUFQbMSj4C0diAV4MbteZmEIUYzJwMLOvDd/5s3s+7a9XKvWYYsz3OEGl7jI9Xe84RkP+Cw5oCWwpT9ghhWmfrcNlniq+ZFOJOwejwnr8xkKZCjxae69z3igTfJlmwtzfGUs9lTVSjUjeJ7+At0ImxVY9wNs1yL3fmXuDNvIAaxq2f5utV0rnEVOc1qAh9oInOIu8tMYHG8Dbia4OvCYfhnWVeC8BI8Bwnk4sQU+Sg+O6R98BF4zcCxwwGvkRW8nOG3Dc6RqbDLQ/wPUZ+4GD5EStCzA4cCjjsAlPsf7+IQ1Jnm3+z9Wts2cdTK6SS50qRaKevR7FKYOb1Sk9ag06GOn7AVusx+xRyxaiW9y76K2q536F/ANfRJhLTEimS8AAAAASUVORK5CYII=";
+    const string OccasionDot = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAABTElEQVR42q3VS0rsUBAG4C+VTFyAXO4Geia4BSfuQBRcg70EB+5Ae+hYUHTkShqc9Q4uLsCJSe6kIkWjYttdcMhJPX7qkfrTXB89KdKixx7OcYID/En7P7zgEXd4KzEg8tnk6XGKJW5xjL/pF3k/TtsyffsSL/ISGHGDe8ww5BlLBWPRz9L3JvWBpstLn4YLvJeM1uUjkwJ8ke9ztFHKnMDaL8DWJdL3PWNP0UcO4Kqm7edS23WFvchpzgrgpjIBznAe+WmMtpcRJx0ONyzTN8M6DOwX5TaAsB92LIHX0oNt+gevkSs07gBwxDJy0ZsdVNvgMZI1VqkYfgE0ZOwKd5EUdFkAxw1LnQAv8Tbt4wMW6HK3hx9m1mfMIjHaLg1tsoXCHsMnDFOHNzHSYmIaDLGW9hxn2Y/4hCyaol+l77y2q1v7jqbyn3/7C/gPBIVh/7/YLRoAAAAASUVORK5CYII=";
+
+    // The board's small widget is 300 wide with margins of 16 and leaves 90 under its header.
+    const int SmallWidth = 268, SmallHeight = 90, Gap = 12, BlockGap = 4, BlockPadding = 8, Line = 16;
+
+    /// <summary>The small widget (Amir approved the drawing on 2026-12-26): the weekday, the day with the
+    /// month above the year, and beside them the next two events of Coming up as blocks in their colour.
+    /// When there are more, or a long name leaves no room, only the next one, under a line that counts the rest.</summary>
+    static JsonObject Small(GlanceData g, string today, Ymd p)
+    {
+        var f = g.Fmt;
+        var month = f.MonthName(CalendarKind.Persian, p.Month);
+        var date = Column([
+            Text(f.Weekday(today), size: "small", subtle: true),
+            Tight(
+                Column([Text(f.Num(p.Day), size: "extraLarge", weight: "bolder")], "auto", "center"),
+                Column([], "6px"),
+                Column([Text(month, size: "small", weight: "bolder"), Text(f.Num(p.Year), size: "small", weight: "bolder", spacing: "none")], "auto", "center")),
+        ], "auto");
+        var left = Math.Max(TextWidth(f.Weekday(today)), 36 + TextWidth(month));
+        var width = SmallWidth - left - Gap - 2 * BlockPadding;
+
+        var all = g.UpcomingFrom(today, int.MaxValue);
+        var blocks = all.Take(2).Select(u => Block(f, u, width)).ToList();
+        var items = new JsonArray();
+        if (all.Count > 2 || blocks.Sum(b => b.Height + BlockGap) - BlockGap > SmallHeight)
+        {
+            items.Add(More(f, all.Skip(1).ToList()));
+            blocks.RemoveRange(1, blocks.Count - 1);
+        }
+        foreach (var (card, _) in blocks)
+        {
+            card["spacing"] = items.Count == 0 ? "none" : "small";
+            items.Add(card);
+        }
+        var events = Column(items, valign: "bottom");
+        events["minHeight"] = $"{SmallHeight}px";
+        return Tight(date, Column([], $"{Gap}px"), events);
+    }
+
+    static (JsonObject Card, int Height) Block(Fmt f, GlanceData.Upcoming u, int width)
+    {
+        // The name takes the lines it needs; the date gives way when the second line gets too long.
+        var when = u.When + f.Sep + Fmt.LowerFirst(u.Countdown);
+        if (TextWidth(when) > width) when = u.Countdown;
+        var lines = (int)Math.Ceiling(TextWidth(u.Title) / (double)width);
+        if (lines > 1) lines = Wrapped(u.Title, width);
+        var height = (lines + 1) * Line + 6;
+        return (Filled(u.Kind == ItemKind.Event ? EventFill : OccasionFill, height,
+            Column([Text(u.Title, size: "small", weight: "bolder", color: "light", wrap: true),
+                Text(when, size: "small", color: "light", spacing: "none")])), height);
+    }
+
+    static JsonObject More(Fmt f, IReadOnlyList<GlanceData.Upcoming> rest)
+    {
+        var parts = rest.Take(3).Select(u => Column([new JsonObject
+        {
+            ["type"] = "Image", ["url"] = u.Kind == ItemKind.Event ? EventDot : OccasionDot, ["width"] = "10px", ["height"] = "10px", ["altText"] = "",
+        }], "12px", "center")).ToList();
+        parts.Add(Column([], "4px"));
+        parts.Add(Column([Text(f.T.More(f.Num(rest.Count)), size: "small", weight: "bolder")], valign: "center"));
+        return Filled(MoreFill, 24, [.. parts]);
+    }
+
+    /// <summary>A block in one colour. The board pads a container only for its own styles, whose colours
+    /// are not ours, so the margins are columns.</summary>
+    static JsonObject Filled(string fill, int height, params JsonObject[] columns) => new()
+    {
+        ["type"] = "Container", ["backgroundImage"] = new JsonObject { ["url"] = fill, ["fillMode"] = "cover" },
+        ["minHeight"] = $"{height}px", ["verticalContentAlignment"] = "center",
+        ["items"] = new JsonArray(Tight([Column([], $"{BlockPadding}px"), .. columns, Column([], $"{BlockPadding}px")])),
+    };
+
+    /// <summary>Columns with no space between them.</summary>
+    static JsonObject Tight(params JsonObject[] cols)
+    {
+        foreach (var c in cols) c["spacing"] = "none";
+        var set = Columns(cols);
+        set["spacing"] = "none";
+        return set;
+    }
+
+    /// <summary>About how wide the board draws small bold text, rather too wide than too narrow.</summary>
+    static int TextWidth(string s) => (int)Math.Ceiling(s.Sum(c => c switch
+    {
+        '\u200c' or (>= '\u064b' and <= '\u065f') => 0,
+        ' ' or 'i' or 'j' or 'l' or 'I' or '.' or ',' or '’' or '\'' or '·' or '،' or 'ا' or 'آ' => 3.6,
+        'f' or 'r' or 't' or 'ر' or 'ز' or 'د' or 'ذ' or 'و' or 'ل' => 5,
+        'm' or 'w' or 'M' or 'W' or 'س' or 'ش' or 'ص' or 'ض' => 10.5,
+        >= 'A' and <= 'Z' => 8.2,
+        _ => 7.0,
+    }));
+
+    /// <summary>The lines a name takes when it breaks between words.</summary>
+    static int Wrapped(string s, int width)
+    {
+        var lines = 1;
+        var x = 0;
+        foreach (var word in s.Split(' '))
+        {
+            var w = TextWidth(word);
+            if (x > 0 && x + 4 + w > width) { lines++; x = 0; }
+            x += (x > 0 ? 4 : 0) + w;
+            while (x > width) { lines++; x -= width; }
+        }
+        return lines;
     }
 
     /// <summary>"Month" (large): the tapped (or today's) Persian date, the calendar switch, ‹ ›

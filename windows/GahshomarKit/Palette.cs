@@ -57,7 +57,7 @@ public static class Palette
         var next = g.UpcomingFrom(today, 1).FirstOrDefault();
         return new PaletteRow(today, null, t.Today, $"{f.Weekday(today)} {g.PersianDate(today)}", "",
             f.Weekday(today), g.PersianDate(today),
-            next is null ? [] : [(t.Next, next.Title + f.Sep + LowerFirst(next.Countdown))]);
+            next is null ? [] : [(t.Next, next.Title + f.Sep + Fmt.LowerFirst(next.Countdown))]);
     }
 
     static PaletteRow Item(GlanceData g, GlanceData.Upcoming u, string today, bool near)
@@ -104,5 +104,4 @@ public static class Palette
             : n.Contains(q, StringComparison.Ordinal) ? 1 : 0;
     }
 
-    static string LowerFirst(string s) => s.Length == 0 ? s : char.ToLowerInvariant(s[0]) + s[1..];
 }
