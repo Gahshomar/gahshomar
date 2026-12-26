@@ -220,7 +220,8 @@ extension GahshomarUITests {
         let result = home.cells.matching(NSPredicate(format: "label CONTAINS 'Gahshomar'")).firstMatch
         let text = home.staticTexts.matching(NSPredicate(format: "label == 'Gahshomar'")).firstMatch
         guard result.waitForExistence(timeout: 5) || text.exists else { throw stop("Gahshomar in the results") }
-        walk.tap("small", result.exists ? result : text, wait: 6)
+        // iOS shows grey bars or an empty square until the widget has loaded.
+        walk.tap("small", result.exists ? result : text, wait: 20)
         print("How-to widget gallery:\n\(home.debugDescription)")
         let place = home.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.45))
         for size in ["medium", "large"] {
@@ -230,7 +231,7 @@ extension GahshomarUITests {
         }
         let put = button("label CONTAINS[c] 'Add Widget'")
         guard put.waitForExistence(timeout: 5) else { throw stop("Add Widget under the widget") }
-        walk.tap("placed", put, wait: 5)
+        walk.tap("placed", put, wait: 15)
         let done = button("label ==[c] 'Done'")
         if done.waitForExistence(timeout: 5) { walk.tap("widget", done, wait: 4) } else { throw stop("Done") }
         print("How-to widget, at the end:\n\(home.debugDescription)")
