@@ -527,7 +527,10 @@ private fun SideColumn(s: AppState, modifier: Modifier, threePanes: Boolean = fa
                 style = MaterialTheme.typography.headlineMedium,
             )
             TextButton(onClick = { s.setCalendar(oc) }, modifier = Modifier.padding(start = 8.dp).tourTarget(s, TourStep.Other)) {
-                Text(f.calName(oc) + f.sep + f.long(s.sel, oc), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    f.long(s.sel, oc), Modifier.semantics { contentDescription = f.calName(oc) + ": " + f.long(s.sel, oc) },
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             // Three panes: the day's own events first, then what comes after it.
             val onDay = if (threePanes) list.filter { it.date == s.sel } else emptyList()
