@@ -6,7 +6,7 @@
     <string name="shortcut_new">New yearly event</string>
     <string name="shortcut_today">Today</string>
     <string name="widget_today">Today</string>
-    <string name="widget_today_desc">Today’s Persian date. Shrink it to the size of an app icon for the day and month alone.</string>
+    <string name="widget_today_desc">Today’s Persian date and your next events. Shrink it to the size of an app icon for the day and month alone.</string>
     <string name="widget_coming">Coming up</string>
     <string name="widget_coming_desc">Today’s Persian date and your next events</string>
     <string name="widget_month">Month</string>

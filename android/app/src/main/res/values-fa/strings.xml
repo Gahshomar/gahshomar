@@ -4,7 +4,7 @@
     <string name="shortcut_new">رویداد سالانهٔ تازه</string>
     <string name="shortcut_today">امروز</string>
     <string name="widget_today">امروز</string>
-    <string name="widget_today_desc">تاریخ شمسی امروز. تا اندازهٔ نماد برنامه کوچک می‌شود و فقط روز و ماه را نشان می‌دهد.</string>
+    <string name="widget_today_desc">تاریخ شمسی امروز و رویدادهای پیش رو. تا اندازهٔ نماد برنامه کوچک می‌شود و فقط روز و ماه را نشان می‌دهد.</string>
     <string name="widget_coming">پیش رو</string>
     <string name="widget_coming_desc">تاریخ شمسی امروز و رویدادهای پیش رو</string>
     <string name="widget_month">ماه</string>

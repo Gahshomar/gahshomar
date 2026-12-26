@@ -23,12 +23,12 @@ val PUBLIC_SAMPLES = SAMPLES.replace(Regex(""",\{"id":"s5"[^}]*\}"""), "")
 val OWN_DATES = listOf("2026-12-28", "2027-01-03", "2027-01-11")
 
 /** A store with the test events (or none, for a first run) in `lang`, and app state on [TODAY]. */
-fun testState(lang: Lang, events: String? = SAMPLES, pins: List<String> = listOf(TODAY, "2026-12-21", "2027-03-21")): AppState {
+fun testState(lang: Lang, events: String? = SAMPLES, pins: List<String> = listOf(TODAY, "2026-12-21", "2027-03-21"), occasions: Boolean = true): AppState {
     val ctx = ApplicationProvider.getApplicationContext<Context>()
     val sp = ctx.getSharedPreferences("test-" + System.nanoTime(), Context.MODE_PRIVATE)
     sp.edit().apply { if (events != null) putString("events", events) }.commit()
     val store = Store.forTest(sp, listOf(if (lang == Lang.FA) "fa-IR" else "en-US"))
-    store.prefs = Prefs(lang, mainCalendar(lang), true, defaultWeek(lang), MonthNames.IRANIAN)
+    store.prefs = Prefs(lang, mainCalendar(lang), occasions, defaultWeek(lang), MonthNames.IRANIAN)
     store.pins = pins
     return AppState(store) { TODAY }.also { it.select(TODAY) }
 }

@@ -527,19 +527,29 @@ rules:
     rule: >-
       The Android Today widget can be made as small as an app icon (1 x 1). It then shows today's
       Persian day and month and nothing else, as large as they fit; from about 2 x 2 up it also has
-      the weekday and the year.
+      the weekday and the year (and the next events, rule android-today-widget-events).
     applies: [android]
     review: Do the pictures show the Today widget at icon size, in both languages, with the day and month whole and readable?
 
   - id: android-today-widget-fills
     since: 2026-12-25
     rule: >-
-      The date in the Android Today widget grows with the widget, in Persian as in English, so that
-      it fills the room at every size the launcher gives. Persian numbers in the widgets look
+      Where the Android Today widget is the date alone (smaller than 2 x 2, or one row high), the
+      date fills the room at every size the launcher gives, in Persian as in English. Persian numbers in the widgets look
       about as large as Latin ones, unless their line (two to three times as high as the digits) already takes
       the whole row.
     applies: [android]
-    review: In the pictures of the Today widget from 1 x 1 to 4 x 4, is the date large in the widget, with a one-digit day too, or is a part of the widget left empty?
+    review: In the pictures of the Today widget smaller than 2 x 2 or one row high, is the date large in the widget, with a one-digit day too, or is a part of the widget left empty?
+
+  - id: android-today-widget-events
+    since: 2026-12-26
+    rule: >-
+      From 2 x 2 up the Android Today widget looks as small-widget-coming-up says. It can have any
+      size, so it shows as many events as fit whole, with the grey line above them for the rest;
+      only when a very long name leaves no room does that line go, and in the smallest of these
+      widgets the event. Tapping an event opens its day.
+    applies: [android]
+    review: Do the pictures of the 2 x 2 Today widget match this in both languages, light and dark, with nothing cut and what is not shown counted?
 
   - id: events-on-the-watch
     since: 2026-12-24
