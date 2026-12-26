@@ -58,7 +58,13 @@ struct GahshomarApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if widgetGallery { WidgetGallery(today: model.today) } else { RootView() }
+                if widgetGallery, UserDefaults.standard.bool(forKey: "GahshomarWidgetStates") {
+                    SmallWidgetStates()
+                } else if widgetGallery {
+                    WidgetGallery(today: model.today)
+                } else {
+                    RootView()
+                }
             }
                 .environment(model)
                 .environment(tour)

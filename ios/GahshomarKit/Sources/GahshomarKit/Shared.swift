@@ -35,6 +35,14 @@ public struct GlanceData {
         public let when: String
         /// Days from today.
         public let days: Int
+
+        public init(id: String, kind: ItemKind, title: String, when: String, days: Int) {
+            self.id = id
+            self.kind = kind
+            self.title = title
+            self.when = when
+            self.days = days
+        }
     }
 
     /// The next `count` events and occasions from `today`, each once, within `days` days

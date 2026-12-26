@@ -300,6 +300,11 @@ final class MacUITests: XCTestCase {
             let tag = "\(lang.rawValue)-\(dark ? "dark" : "light")"
             launch(lang, dark: dark, widgets: true, size: "700x520")
             XCTAssertTrue(app.staticTexts[lang == .fa ? "۲۷" : "27"].firstMatch.exists)
+            // The 2 x 2 widget has the year, and counts the events that it has no room for.
+            for part in lang == .fa ? ["۱۴۰۵", "۳ رویداد دیگر"] : ["1405", "3 more"] {
+                XCTAssertTrue(el("widgetSmall").descendants(matching: .any)
+                    .matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", part, part)).firstMatch.exists, "no \(part)")
+            }
             snap("widgets-\(tag)", of: app.windows.firstMatch)
             // A clicked day of the month widget shows its Persian date.
             let shown = app.staticTexts[lang == .fa ? "دوشنبه ۳۰ آذر ۱۴۰۵" : "Monday 30 Azar 1405"]

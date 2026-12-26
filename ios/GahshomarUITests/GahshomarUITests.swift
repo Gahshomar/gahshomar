@@ -372,18 +372,24 @@ final class GahshomarUITests: XCTestCase {
         for (lang, dark) in [(AppLang.fa, false), (.en, true), (.fa, true), (.en, false)] {
             let t = launch(lang, dark: dark, widgets: true)
             XCTAssertTrue(app.staticTexts[lang == .fa ? "۲۷" : "27"].firstMatch.exists)
-            // qa/decisions.yml glance-persian-only: the small and Lock Screen widgets show only the
-            // Persian date; the medium one may list what is coming up (the demo's Sara's birthday).
+            // qa/decisions.yml glance-persian-only: the Lock Screen widgets show only the Persian date;
+            // those of the Home Screen list what is coming up (the demo's Sara's birthday).
             let event = lang == .fa ? "سارا" : "Sara"
             let medium = el("widgetMedium").staticTexts.allElementsBoundByIndex.map(\.label)
             XCTAssertTrue(medium.contains { $0.contains(event) }, "medium widget lists no event: \(medium)")
+            // The 2 x 2 widget has the year, and Sara's birthday, Yalda, the memorial and Sadeh are too many for it.
+            let small = el("widgetSmall")
+            for text in lang == .fa ? ["۱۴۰۵", "تولد سارا", "۳ رویداد دیگر"] : ["1405", "Sara’s birthday", "3 more"] {
+                XCTAssertTrue(small.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch.exists,
+                              "the small widget lacks \(text)")
+            }
             // The Control Center control's icon says the day and the month, for any day.
             let l = lang.rawValue
             for id in ["date-\(l)-iranian-09-27", "date-\(l)-iranian-02-28", "date-\(l)-afghan-06-31"] {
                 XCTAssertTrue(el(id).exists, "no Control Center symbol \(id)")
             }
             XCTAssertFalse(el("controlMissing").exists)
-            for id in ["glanceSmall", "glanceCircular", "glanceInline", "glanceRectangular"] {
+            for id in ["glanceCircular", "glanceInline", "glanceRectangular"] {
                 let texts = el(id).staticTexts.allElementsBoundByIndex.map(\.label)
                 XCTAssertFalse(texts.isEmpty, "\(id) shows nothing")
                 for t in texts {
@@ -423,6 +429,25 @@ final class GahshomarUITests: XCTestCase {
             XCTAssertTrue(shown.waitForExistence(timeout: 5), "the tapped day's date is not shown")
             settle()
             snap("widgets-\(lang.rawValue)-\(dark ? "dark" : "light")-day")
+        }
+    }
+
+    /// Every state of the 2 x 2 widget (qa/decisions.yml small-widget-coming-up), to be looked at.
+    func testSmallWidgetStates() {
+        for (lang, dark) in [(AppLang.fa, false), (.en, true), (.fa, true), (.en, false)] {
+            launch(lang, dark: dark, widgets: true, extra: ["-GahshomarWidgetStates", "YES"])
+            func says(_ id: String, _ text: String) -> Bool {
+                el("small-" + id).descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch.exists
+            }
+            let sadeh = lang == .fa ? "جشن سده" : "Sadeh"
+            XCTAssertTrue(says("three", sadeh), "three events do not fit")
+            XCTAssertFalse(says("more", sadeh))
+            XCTAssertTrue(says("more", lang == .fa ? "۳ رویداد دیگر" : "3 more"))
+            settle()
+            snap("widgets-small-\(lang.rawValue)-\(dark ? "dark" : "light")")
+            el("widgetGallery").swipeUp()
+            settle()
+            snap("widgets-small-\(lang.rawValue)-\(dark ? "dark" : "light")-lower")
         }
     }
 

@@ -15,11 +15,12 @@ struct GahshomarMacWidgets: WidgetBundle {
 struct TodayWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "org.gahshomar.today", provider: DayProvider()) { e in
-            FamilyReader { TodayView(entry: e, family: $0) }.containerBackground(.fill.tertiary, for: .widget)
+            HomeWidget(entry: e).containerBackground(.fill.tertiary, for: .widget)
         }
         .configurationDisplayName(widgetName("امروز", "Today"))
         .description(widgetName("تاریخ شمسی امروز و آنچه در پیش است.", "Today’s Persian date and what’s coming up."))
         .supportedFamilies([.systemSmall, .systemMedium])
+        .contentMarginsDisabled() // HomeWidget has them
     }
 }
 
@@ -32,13 +33,6 @@ struct MonthWidget: Widget {
         .description(widgetName("ماه شمسی جاری با امروز و آنچه در پیش است.", "This Persian month, with today and what’s coming up."))
         .supportedFamilies([.systemLarge])
     }
-}
-
-struct FamilyReader<Content: View>: View {
-    @Environment(\.widgetFamily) private var family
-    let content: (WidgetFamily) -> Content
-    init(@ViewBuilder _ content: @escaping (WidgetFamily) -> Content) { self.content = content }
-    var body: some View { content(family) }
 }
 
 func widgetName(_ fa: String, _ en: String) -> String {

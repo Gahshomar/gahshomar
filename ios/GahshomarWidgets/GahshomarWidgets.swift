@@ -2,9 +2,9 @@ import GahshomarKit
 import SwiftUI
 import WidgetKit
 
-/// Home Screen, Lock Screen and StandBy widgets. They show only the Persian date (the system already
-/// shows the Gregorian one); only the medium and large ones also list what is coming up
-/// (qa/decisions.yml glance-persian-only).
+/// Home Screen, Lock Screen and StandBy widgets. They show only Persian dates (the system already
+/// shows the Gregorian one); those on the Home Screen also list what is coming up
+/// (qa/decisions.yml glance-persian-only, small-widget-coming-up).
 @main
 struct GahshomarWidgetBundle: WidgetBundle {
     var body: some Widget {
@@ -14,16 +14,17 @@ struct GahshomarWidgetBundle: WidgetBundle {
     }
 }
 
-/// One widget at 2 x 2, 4 x 2 and 4 x 4, so that it can be resized in place: today's date, the date
-/// with what is coming up, and the month. (iOS 27 also has a 4 x 6 size, which it does not use.)
+/// One widget at 2 x 2, 4 x 2 and 4 x 4, so that it can be resized in place: the date over what is
+/// coming up, the two side by side, and the month. (iOS 27 also has a 4 x 6 size, which it does not use.)
 struct TodayWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "org.gahshomar.today", provider: DayProvider()) { e in
-            WidgetEnvironmentReader { HomeView(entry: e, family: $0) }.containerBackground(.fill.tertiary, for: .widget)
+            HomeWidget(entry: e).containerBackground(.fill.tertiary, for: .widget)
         }
         .configurationDisplayName(widgetName("امروز", "Today"))
         .description(widgetName("تاریخ شمسی امروز، آنچه در پیش است و ماه.", "Today’s Persian date, what’s coming up and the month."))
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .contentMarginsDisabled() // HomeWidget has them
     }
 }
 

@@ -419,25 +419,6 @@ rules:
       Does the phone Pinned tab show the month grid on top of the pinned table, with no mark on
       pinned days other than today and the selected day?
 
-  - id: second-date-without-calendar-name
-    since: 2026-12-26
-    rule: >-
-      Under the selected day its date in the other calendar stands alone, as "5 Dey 1405" («۵ دی
-      ۱۴۰۵»), without "Persian" or "Gregorian": with both dates on screen people know which is
-      which. A screen reader may still say the calendar. The switch and the headings of the
-      pinned dates keep the names.
-    applies: [web, iphone, ipad, mac]
-    review: Under the selected day, does the second date stand without the name of its calendar?
-
-  - id: calendar-switch-keeps-day
-    since: 2026-12-26
-    rule: >-
-      Switching between Persian and Gregorian, in an app, a widget or a month popup, shows the
-      month that holds the selected day (today, until another day is chosen): from December 2026 on 26
-      December to Dey, not to Azar.
-    applies: [all]
-    review: Where pictures or films show the switch, does the month after it hold the selected day or today?
-
   - id: no-overlap-any-width
     since: 2026-12-19
     rule: >-
@@ -454,13 +435,26 @@ rules:
     rule: >-
       The always-visible text of a glance surface (menu bar, top bar and panel labels, tray
       label, Waybar/i3/Polybar/Xfce text, `gahshomar panel`, QS tile, complications, Garmin
-      glance, small widgets) shows only the Persian date, in both UI languages (English
-      "27 Azar 1405"): no Gregorian date, event or countdown; the OS clock already shows the
-      Gregorian date. What opens from it (popups, flyouts, tooltips) and medium or large
-      widgets may list events with countdowns, and interactive ones carry the quick controls
+      glance, Lock Screen and StandBy widgets, widgets below 2 x 2) shows only the Persian date,
+      in both UI languages (English "27 Azar 1405"): no Gregorian date, event or countdown; the
+      OS clock already shows the Gregorian date. What opens from it (popups, flyouts, tooltips)
+      and widgets from 2 x 2 (small-widget-coming-up) may list events with countdowns, and interactive ones carry the quick controls
       (switch, 3x4 month, year, arrows, Today); a tapped day shows its Persian date.
     applies: [ios, mac, watch, android, wear, windows, gnome, kde, linux, garmin]
-    review: Does any always-visible glance text (bar label, tray label, tile, complication, small widget) show a Gregorian date, an event or a countdown? (Popups, flyouts and medium or large widgets may show events.)
+    review: Does any always-visible glance text (bar label, tray label, tile, complication, Lock Screen widget, widget below 2 x 2) show a Gregorian date, an event or a countdown? (Popups, flyouts and widgets from 2 x 2 may show events.)
+
+  - id: small-widget-coming-up
+    since: 2026-12-26
+    rule: >-
+      The 2 x 2 widget on iPhone, iPad and Mac shows the weekday, the Persian day with its month and
+      year, and the events of Coming up as blocks with white text, orange for one's own events and
+      purple for occasions, each with its Persian date and the days left. Three events get smaller
+      blocks. When not all fit, only the next one is shown, under a grey line with coloured dots
+      and "3 more" («۳ رویداد دیگر»). A long name wraps and gets smaller; it is not cut with "…".
+      Without events only the date is shown, and so it is in StandBy. In the Tinted and Clear
+      appearances the blocks are see-through.
+    applies: [ios, mac]
+    review: In the pictures of the 2 x 2 widget with no, one, two, three and more events and with a long name, is the year there, is every event shown or counted, and is no text cut or overlapping?
 
   - id: today-is-today
     since: 2026-12-19
