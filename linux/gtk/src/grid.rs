@@ -229,6 +229,8 @@ pub struct MonthGrid {
     narrow: bool,
     /// The weekday names are too wide for the columns: the short ones are shown.
     tight: Rc<Cell<bool>>,
+    /// On a short window: one week or the whole month.
+    fold: gtk::Button,
     ui: Weak<Ui>,
 }
 
@@ -266,7 +268,25 @@ impl MonthGrid {
             gtk::glib::Propagation::Stop
         });
         root.add_controller(keys);
-        MonthGrid { root, mode, narrow, tight: Rc::new(Cell::new(false)), ui: w }
+        let fold = gtk::Button::builder().halign(gtk::Align::Center).build();
+        fold.add_css_class("flat");
+        fold.set_widget_name("whole-month");
+        let fw = w.clone();
+        fold.connect_clicked(move |b| {
+            with_ui(&fw, |ui| {
+                ui.whole_month.set(!ui.whole_month.get());
+                ui.refresh();
+            });
+            // The month above it changed its height: scroll the button into view.
+            let b = b.downgrade();
+            gtk::glib::idle_add_local_once(move || {
+                let page = b.upgrade().and_then(|b| b.ancestor(gtk::Viewport::static_type()));
+                if let (Some(b), Some(page)) = (b.upgrade(), page.and_downcast::<gtk::Viewport>()) {
+                    page.scroll_to(&b, None);
+                }
+            });
+        });
+        MonthGrid { root, mode, narrow, tight: Rc::new(Cell::new(false)), fold, ui: w }
     }
 
     /// Moves keyboard focus to a day's button.
@@ -285,8 +305,13 @@ impl MonthGrid {
         let ctx = st.ctx();
         let v = month_view(&ctx, &st.book, st.view, st.today);
         let focused = self.root.focus_child().map(|f| f.widget_name().to_string());
-        while let Some(c) = self.root.first_child() {
-            self.root.remove(&c);
+        let mut c = self.root.first_child();
+        while let Some(w) = c {
+            c = w.next_sibling();
+            // The button stays: GTK can stumble over an icon that is dropped and loaded again at once.
+            if w != *self.fold.upcast_ref::<gtk::Widget>() {
+                self.root.remove(&w);
+            }
         }
         for (i, w) in v.weekdays.iter().enumerate() {
             let short = self.narrow || self.tight.get();
@@ -310,14 +335,11 @@ impl MonthGrid {
             let num = gtk::Label::new(Some(&c.label));
             num.add_css_class("gs-num");
             num.set_halign(gtk::Align::Center);
-            let pinned = st.pins.contains(&d);
             if c.today {
                 num.add_css_class("today");
             }
-            let selected = match self.mode {
-                GridMode::Select => d == st.sel,
-                GridMode::Pin => pinned,
-            };
+            // Pinned days look like any other day, in the Pinned view too.
+            let selected = d == st.sel;
             if selected && !c.today {
                 num.add_css_class("selected");
                 num.add_css_class("accent");
@@ -362,7 +384,7 @@ impl MonthGrid {
             b.update_property(&[gtk::accessible::Property::Label(&label)]);
             b.set_tooltip_text(Some(&ctx.long(d, other)));
             if self.mode == GridMode::Pin {
-                b.update_state(&[gtk::accessible::State::Pressed(if pinned {
+                b.update_state(&[gtk::accessible::State::Pressed(if st.pins.contains(&d) {
                     gtk::AccessibleTristate::True
                 } else {
                     gtk::AccessibleTristate::False
@@ -383,30 +405,16 @@ impl MonthGrid {
             let tt = gahshomar_linux::i18n::strings(ctx.lang);
             let (icon, text) =
                 if one_week { ("pan-down-symbolic", tt.whole_month) } else { ("pan-up-symbolic", tt.one_week) };
-            let b = gtk::Button::builder().icon_name(icon).tooltip_text(text).halign(gtk::Align::Center).build();
-            b.add_css_class("flat");
-            b.set_widget_name("whole-month");
-            b.update_property(&[gtk::accessible::Property::Label(text)]);
-            let w = self.ui.clone();
-            let root = self.root.downgrade();
-            b.connect_clicked(move |_| {
-                with_ui(&w, |ui| {
-                    ui.whole_month.set(one_week);
-                    ui.refresh();
-                });
-                // The refresh made a new button: focus it, which also scrolls it into view.
-                let Some(root) = root.upgrade() else { return };
-                gtk::glib::idle_add_local_once(move || {
-                    let mut c = root.first_child();
-                    while let Some(w) = c {
-                        if w.widget_name() == "whole-month" {
-                            w.grab_focus();
-                        }
-                        c = w.next_sibling();
-                    }
-                });
-            });
-            self.root.attach(&b, 0, 8, 7, 1);
+            if self.fold.icon_name().as_deref() != Some(icon) {
+                self.fold.set_icon_name(icon);
+            }
+            self.fold.set_tooltip_text(Some(text));
+            self.fold.update_property(&[gtk::accessible::Property::Label(text)]);
+            if self.fold.parent().is_none() {
+                self.root.attach(&self.fold, 0, 8, 7, 1);
+            }
+        } else if self.fold.parent().is_some() {
+            self.root.remove(&self.fold);
         }
         if !self.narrow {
             self.watch_width(v.weekdays.clone(), v.weekdays_narrow.clone());

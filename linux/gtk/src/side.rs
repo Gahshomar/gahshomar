@@ -16,7 +16,6 @@ pub struct SideView {
     weekday: gtk::Label,
     pub big: gtk::Label,
     pub other_btn: gtk::Button,
-    other_cal: gtk::Label,
     other_date: gtk::Label,
     pub pin_btn: gtk::Button,
     pin_label: gtk::Label,
@@ -44,14 +43,11 @@ impl SideView {
         let big = gtk::Label::builder().xalign(0.0).wrap(true).build();
         big.add_css_class(if narrow { "heading" } else { "title-2" });
         big.set_widget_name("big");
-        let other_cal = gtk::Label::new(None);
         let other_date = gtk::Label::new(None);
-        let ob = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-        ob.append(&other_cal);
-        ob.append(&other_date);
-        let other_btn = gtk::Button::builder().child(&ob).halign(gtk::Align::Start).build();
+        let other_btn = gtk::Button::builder().child(&other_date).halign(gtk::Align::Start).build();
         other_btn.add_css_class("flat");
         other_btn.add_css_class("dim-label");
+        other_btn.add_css_class("gs-alt");
         other_btn.set_widget_name("altDate");
         let ow = w.clone();
         other_btn.connect_clicked(move |_| {
@@ -165,7 +161,6 @@ impl SideView {
             weekday,
             big,
             other_btn,
-            other_cal,
             other_date,
             pin_btn,
             pin_label,
@@ -187,12 +182,11 @@ impl SideView {
         } else {
             self.big.set_label(&ctx.long(sel, cal));
         }
-        self.other_cal.set_label(&format!(
-            "{}{}",
-            ctx.cal_name(cal.other()),
-            if ctx.lang == gahshomar_core::Lang::Fa { "،" } else { "" }
-        ));
-        self.other_date.set_label(&ctx.long(sel, cal.other()));
+        // The calendar's name is only for screen readers: the date itself shows which it is.
+        let other = ctx.long(sel, cal.other());
+        self.other_date.set_label(&other);
+        self.other_btn
+            .update_property(&[gtk::accessible::Property::Label(&format!("{} {other}", ctx.cal_name(cal.other())))]);
         let pinned = st.pins.contains(&sel);
         let pin_text = if pinned { tt.unpin } else { tt.pin };
         self.pin_label.set_label(pin_text);
