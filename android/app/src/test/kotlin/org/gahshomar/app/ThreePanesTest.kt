@@ -1,7 +1,9 @@
 package org.gahshomar.app
 
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
@@ -13,6 +15,8 @@ import org.gahshomar.app.ui.GahshomarApp
 import org.gahshomar.app.ui.GahshomarTheme
 import org.gahshomar.core.CalendarKind
 import org.gahshomar.core.Lang
+import org.gahshomar.shared.other
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -46,6 +50,16 @@ class ThreePanesTest {
         rule.onNodeWithText(s.fmt.t.onThisDay).assertIsDisplayed()
         rule.onNodeWithText(s.fmt.t.editorNew).assertIsDisplayed()
     }
+
+    /** Two dates one under the other need no calendar names on screen; TalkBack still says which one the second is. */
+    private fun secondDateHasNoName(lang: Lang) {
+        val s = show(lang)
+        val name = s.fmt.calName(s.cal.other()); val date = s.fmt.long(s.sel, s.cal.other())
+        val second = rule.onNodeWithContentDescription("$name: $date", useUnmergedTree = true).assertIsDisplayed()
+        assertEquals(listOf(date), second.fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text })
+    }
+    @Test fun secondDateHasNoNameEn() = secondDateHasNoName(Lang.EN)
+    @Test fun secondDateHasNoNameFa() = secondDateHasNoName(Lang.FA)
 
     @Test fun handlesResizeAndAreRemembered() {
         val s = show(Lang.EN)

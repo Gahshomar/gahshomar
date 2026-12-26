@@ -12,6 +12,7 @@ android {
     namespace = "org.gahshomar.wear"
     compileSdk = 37
     compileSdkMinor = 2
+    ndkVersion = libs.versions.ndk.get()
     defaultConfig {
         // The same id and key as the phone app: the watch then gets the phone's events.
         applicationId = "org.gahshomar.gahshomar"
@@ -49,6 +50,8 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            // Function names of the Rust core, in the bundle only: Play shows them in crash reports.
+            ndk.debugSymbolLevel = "SYMBOL_TABLE"
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("test")
         }
