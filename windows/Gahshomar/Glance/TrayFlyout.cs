@@ -262,6 +262,8 @@ public sealed class TrayFlyout : Window
         // A click on the tray icon first takes focus from the flyout, which hides it: that click
         // meant "close", so don't open it again.
         if (Environment.TickCount64 - hiddenAt < 300) return;
+        // Opened in the seconds after midnight or a time-zone change, before the app's timer saw it.
+        host.Model.RefreshToday();
         state = WidgetMonth.Start(host.Model.Today);
         selected = host.Model.Today;
         Refresh();

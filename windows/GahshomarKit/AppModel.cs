@@ -151,8 +151,16 @@ public sealed class AppModel
         catch (CoreException) { return false; }
     }
 
-    /// <summary>Today in the PC's time zone, as ISO text.</summary>
-    public static string LocalToday() => DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+    /// <summary>Today in the PC's time zone, as ISO text. .NET reads the time zone once and keeps
+    /// it for as long as the app runs, and nothing tells it when Windows' zone changes. The tray
+    /// icon, the widgets and the Command Palette entry run for weeks: after a flight they would
+    /// show the old zone's day until the app was started again. So the kept zone is dropped before
+    /// each reading, and every surface that asks here gets the zone the PC is in now.</summary>
+    public static string LocalToday()
+    {
+        TimeZoneInfo.ClearCachedData();
+        return DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+    }
 
     // derived
 
