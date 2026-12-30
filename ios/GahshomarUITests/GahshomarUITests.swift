@@ -857,6 +857,9 @@ final class GahshomarUITests: XCTestCase {
                 if result.exists { print("Search: found further down, try \(i)"); return true }
                 typeAgain(words)
             }
+            // What was typed last gets a look too: once the event came five seconds after it, and nobody
+            // looked (iPhone SE on iOS 18, ios.yml run 52742943537, 2026-12-30).
+            if result.waitForExistence(timeout: 15) { print("Search: found after the last typing"); return true }
             return false
         }
         launch(.en, demo: false)
@@ -902,14 +905,29 @@ final class GahshomarUITests: XCTestCase {
         // A look counts once the search shows what it has for these words. Just after typing it can
         // still show its first page, which never has the event: the check found it gone four times
         // within five seconds, and then it came with the results (ios.yml run 52725719787, 2026-12-30).
-        // The results have a line with the word (from the web, or an app's) or, with none, the heading
-        // of the apps to search in (screenshots of iOS 18 and 26).
-        let answered = spotlight.descendants(matching: .any).matching(NSPredicate(
-            format: "(label CONTAINS[c] 'violin' AND elementType != %lu AND elementType != %lu) OR label == 'Search in Apps'",
-            XCUIElement.ElementType.textField.rawValue, XCUIElement.ElementType.searchField.rawValue)).firstMatch
+        // What it has is in its cells: a line with the word, from the web or from an app (on iOS 18
+        // the cells AppViewResultCell, PunchOutToWebSuggestionCell and ResultCell; the app's own
+        // result is a ResultCell on iOS 26 and 27 too). Only cells count. The field shows the typed
+        // words in a text of its own, on the first page as well (iOS 18, the search's elements in
+        // run 52742943537), so "any text with the word" was there at once and waited for nothing.
+        // With no line at all the results have the heading of the apps to search in.
+        let line = spotlight.cells.matching(NSPredicate(format: "label CONTAINS[c] 'violin'")).firstMatch
+        let heading = spotlight.descendants(matching: .any).matching(NSPredicate(format: "label == 'Search in Apps'")).firstMatch
+        func answered(within seconds: TimeInterval) -> Bool {
+            let end = Date().addingTimeInterval(seconds)
+            repeat {
+                if line.exists || heading.exists { return true }
+                usleep(500_000)
+            } while Date() < end
+            return false
+        }
         for i in 1...5 {
-            if !answered.waitForExistence(timeout: 15) {
-                // Then the look is by time alone: 20 seconds, and further down.
+            if !answered(within: 15) {
+                // Then the look is by time alone: 20 seconds, and further down. That proves less, so
+                // the run's page says it (GitHub shows a line of this form as a warning), and the log
+                // has the search's elements, to see what its results are made of on this iOS.
+                print("::warning title=The search's results were not seen::testSearch on \(UIDevice.current.name): no line with the word "
+                    + "and no heading \"Search in Apps\" in 15 seconds (try \(i)). The deleted event was looked for by time alone.")
                 print("Search: no results for the words were seen, try \(i)\n\(spotlight.debugDescription)")
             }
             snap("search-deleted")
