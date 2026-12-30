@@ -1,0 +1,48 @@
+# Queues a job again when GitHub had no Mac for it.
+#
+# GitHub sometimes has no Mac to give: the job waits 15 minutes or more, is cancelled without having
+# started ("The job was not acquired by Runner of type hosted even after multiple attempts"), and the run
+# is red though no test failed. On 2026-12-25 and 26 that happened to 53 of the 185 Mac jobs of ios.yml, in
+# 20 of its 25 runs and re-runs, also while few or none of this repository's other Mac jobs were running.
+# Nothing in a workflow can make GitHub find a Mac; what was done by hand, queueing the run again, is
+# done here.
+#
+# After a red run of the workflows named below, .github/scripts/requeue.py reads GitHub's note on every
+# job that did not pass. Only when each of them never got a machine are they queued again (with the jobs
+# that wait for them), three times at most, and not when a newer commit is being tested already. A job
+# that ran is never run again: a run in which a test failed, or which a person or a time limit stopped,
+# is left as it is (TESTING.md: a failed test is fixed, not tried again).
+name: Queue again
+
+on:
+  workflow_run:
+    workflows: ['iOS app']
+    types: [completed]
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: requeue-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  requeue:
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write # to queue the jobs again
+      checks: read # GitHub's note on a cancelled job says why
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts/requeue.py
+          sparse-checkout-cone-mode: false
+      - name: Queue the jobs again that never got a machine
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: python3 .github/scripts/requeue.py "$RUN_ID"
