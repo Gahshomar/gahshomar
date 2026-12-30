@@ -2,9 +2,9 @@ import GahshomarKit
 import SwiftUI
 import WidgetKit
 
-/// Watch face complications and the Smart Stack widget: only today's Persian date (qa/decisions.yml
-/// glance-persian-only: no event or countdown). Tapping any of them opens the app, which lists what
-/// is coming up.
+/// Watch face complications: only today's Persian date (qa/decisions.yml glance-persian-only: no event or
+/// countdown). The card in the Smart Stack also has the next event. Tapping any of them opens the app,
+/// which lists what is coming up.
 @main
 struct GahshomarComplications: WidgetBundle {
     var body: some Widget {
@@ -44,15 +44,22 @@ struct PersianDayComplication: Widget {
             ComplicationReader { DayComplicationView(iso: e.iso, family: $0) }.containerBackground(.clear, for: .widget)
         }
         .configurationDisplayName(name("تاریخ شمسی", "Persian date"))
-        .description(name("روز و ماه شمسی امروز.", "Today’s Persian day and month."))
+        .description(name("تاریخ شمسی امروز.", "Today’s Persian date."))
         .supportedFamilies([.accessoryCircular, .accessoryCorner, .accessoryInline])
     }
+}
+
+/// The Smart Stack draws a background behind its cards, a watch face does not.
+private struct DateCard: View {
+    let iso: String
+    @Environment(\.showsWidgetContainerBackground) private var inStack
+    var body: some View { NextView(iso: iso, inStack: inStack) }
 }
 
 struct NextComplication: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "org.gahshomar.watch.next", provider: WatchProvider()) { e in
-            NextView(iso: e.iso).containerBackground(.clear, for: .widget)
+            DateCard(iso: e.iso).containerBackground(.clear, for: .widget)
         }
         .configurationDisplayName(name("امروز", "Today"))
         .description(name("روز هفته و تاریخ شمسی امروز.", "Today’s weekday and Persian date."))

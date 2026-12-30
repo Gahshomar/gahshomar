@@ -76,7 +76,7 @@ private extension View {
     func glance(_ id: String) -> some View { accessibilityElement(children: .contain).accessibilityIdentifier(id) }
 }
 
-/// The 2 x 2 widget with no event, one, two, three and more, with a long name and one of 80 characters,
+/// The 2 x 2 widget with no event, one, two, three and more, with long names and one of 80 characters,
 /// on the day with the longest names, and without colours at the smallest size (`-GahshomarWidgetStates YES`).
 struct SmallWidgetStates: View {
     private struct Sample { let id: String, iso: String, items: [GlanceData.Upcoming], size: CGFloat, flat: Bool }
@@ -101,11 +101,12 @@ struct SmallWidgetStates: View {
             Sample(id: "one", iso: day, items: [yalda], size: 170, flat: false),
             Sample(id: "two", iso: day, items: [sara, yalda], size: 170, flat: false),
             Sample(id: "three", iso: day, items: [sara, yalda, sadeh], size: 170, flat: false),
+            Sample(id: "smaller", iso: day, items: [sara, baba, sadeh], size: 170, flat: false),
             Sample(id: "more", iso: day, items: [sara, yalda, baba, sadeh], size: 170, flat: false),
-            Sample(id: "long", iso: day, items: [long, yalda, baba, sadeh], size: 170, flat: false),
+            Sample(id: "long", iso: day, items: [long, yalda, sadeh], size: 170, flat: false),
             Sample(id: "longest", iso: day, items: [longest, yalda, baba, sadeh], size: 170, flat: false),
             Sample(id: "names", iso: "2026-05-20", items: [maman], size: 170, flat: false),
-            Sample(id: "flat", iso: day, items: [sara, yalda, sadeh], size: 141, flat: true),
+            Sample(id: "flat", iso: day, items: [sara, yalda, baba, sadeh], size: 141, flat: true),
         ]
     }
 

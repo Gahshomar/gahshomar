@@ -15,10 +15,10 @@ extension GahshomarUITests {
         if pad {
             cases.append(("pad-portrait", false, nil, nil, true))
             cases.append(("pad-landscape", true, nil, nil, false))
-            for w in [320.0, 375, 507, 590, 678, 744, 820] { cases.append(("split-\(Int(w))", false, w, nil, w == 375 || w == 678)) }
+            for w in [320.0, 375, 507, 590, 669, 720, 820] { cases.append(("split-\(Int(w))", false, w, nil, w == 375 || w == 669)) }
             cases.append(("split-981", true, 981, nil, false))
             cases.append(("pad-portrait-xxxl", false, nil, big, false))
-            cases.append(("split-678-xxxl", false, 678, big, false))
+            cases.append(("split-669-xxxl", false, 669, big, false))
             cases.append(("pad-portrait-ax", false, nil, huge, false))
         } else {
             cases.append(("phone", false, nil, nil, true))
@@ -83,6 +83,29 @@ extension GahshomarUITests {
             }
         }
         XCUIDevice.shared.orientation = .portrait
+        checkLongestDate()
+    }
+
+    /// 31 Ordibehesht 1405, the longest date, in every place that shows it: whole, in the texts and in the pictures.
+    func checkLongestDate() {
+        for lang in AppLang.allCases {
+            let date = lang == .fa ? "۳۱ اردیبهشت ۱۴۰۵" : "31 Ordibehesht 1405", tag = "longest-\(lang.rawValue)"
+            launch(lang, pins: "2026-05-21,2026-12-28", today: "2026-05-21")
+            settle()
+            checkLayout("layout-\(tag)", width: nil)
+            if pinnedTab.exists {
+                openPinnedTab()
+                settle()
+                checkLayout("layout-\(tag)-pinned", width: nil)
+            }
+            if !el("pin-2026-05-21").label.contains(date) { report("\(tag): \(date) is not whole in the pinned dates") }
+            launch(lang, widgets: true, today: "2026-05-21")
+            settle()
+            snap("layout-\(tag)-widgets")
+            el("widgetGallery").swipeUp()
+            settle()
+            snap("layout-\(tag)-widgets-lower")
+        }
     }
 
     /// Every pinned date shows both calendars, whatever the width (today and Nowruz are pinned).

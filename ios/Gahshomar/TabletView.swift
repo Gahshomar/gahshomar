@@ -7,7 +7,7 @@ import UIKit
 /// coming up, New Yearly Event and Add to My Calendar. Drag the divider to resize the side column;
 /// the width is remembered.
 ///
-/// From 1280 points wide (a 13-inch iPad in landscape, or a wide Stage Manager window) the pinned
+/// From 1360 points wide (a 13-inch iPad in landscape, or a wide Stage Manager window) the pinned
 /// dates get a pane of their own, full height, between the calendar and the side column: three
 /// panes, each divider draggable and remembered (calendar at least 420 points, pinned dates 540,
 /// side column 300). The month keeps the row height it has in two panes.
@@ -21,7 +21,7 @@ struct TabletView: View {
     @State private var dragStart: Double?
     @Environment(\.layoutDirection) private var direction
 
-    static let threePaneMinWidth: CGFloat = 1280
+    static let threePaneMinWidth: CGFloat = 1360
     private static let rowHeight: CGFloat = 66
 
     var body: some View {
@@ -134,8 +134,8 @@ struct TabletView: View {
     }
 
     private func clampedWidth(_ total: CGFloat) -> CGFloat {
-        // The month and the pinned table keep at least 60% of the width.
-        min(max(CGFloat(sideWidth), 260), max(260, total * 0.4))
+        // The month and the pinned table keep at least 60% of the width (a little less from 720 to 750 points).
+        min(max(CGFloat(sideWidth), 300), max(300, total * 0.4))
     }
 
     private func divider(total: CGFloat) -> some View {
@@ -153,7 +153,7 @@ struct TabletView: View {
                         if dragStart == nil { dragStart = Double(clampedWidth(total)) }
                         // The side column is on the trailing side: dragging towards the leading side widens it.
                         let dx = direction == .leftToRight ? -v.translation.width : v.translation.width
-                        sideWidth = min(max(dragStart! + Double(dx), 260), Double(total) * 0.4)
+                        sideWidth = min(max(dragStart! + Double(dx), 300), max(300, Double(total) * 0.4))
                     }
                     .onEnded { _ in dragStart = nil }
             )

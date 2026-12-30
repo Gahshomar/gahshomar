@@ -4,7 +4,7 @@ import SwiftUI
 
 enum Layout {
     /// From this width the pinned dates get a pane of their own, between the month and the day.
-    static let threePanes: CGFloat = 1280
+    static let threePanes: CGFloat = 1360
     static let calendarMin: CGFloat = 500
     static let pinnedMin: CGFloat = 480
     static let dayMin: CGFloat = 280

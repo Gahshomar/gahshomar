@@ -12,34 +12,25 @@ private typealias PlatformFont = NSFont
 
 /// The Home Screen and desktop widget at the size the system asks for, with its margins. The widget
 /// switches the system's own margins off, as the 2 x 2 size has narrower ones.
+/// StandBy and the iPad's Lock Screen take the 2 x 2 size too, without its background.
 struct HomeWidget: View {
     let entry: DayEntry
     @Environment(\.widgetFamily) private var family
     @Environment(\.widgetContentMargins) private var margins
     @Environment(\.widgetRenderingMode) private var rendering
-    @Environment(\.showsWidgetContainerBackground) private var hasBackground
 
     var body: some View {
-        if family == .systemSmall, !dateOnly {
+        if family == .systemSmall {
             SmallView(entry: entry, flat: rendering != .fullColor)
         } else {
             HomeView(entry: entry, family: family).padding(margins)
         }
     }
-
-    /// StandBy and the iPad's Lock Screen take the same size without a background: there only the date.
-    private var dateOnly: Bool {
-        #if os(iOS)
-        return !hasBackground && rendering != .accented
-        #else
-        return false
-        #endif
-    }
 }
 
 /// The 2 x 2 widget (qa/decisions.yml small-widget-coming-up): the weekday, the day with its month and
-/// year, and under them the events of Coming up as coloured blocks. When not all of them fit, only
-/// the next one, under a line that counts the others.
+/// year, and under them the events of Coming up as coloured blocks: as many as fit whole, under a line
+/// that counts the others (SmallPlan).
 struct SmallView: View {
     let data: GlanceData
     let iso: String
@@ -64,25 +55,26 @@ struct SmallView: View {
         GeometryReader { geo in
             // Drawn for 170 points; the widget is 141 to 170 points wide, depending on the device.
             let s = min(geo.size.width, geo.size.height) / 170
-            let plan = SmallPlan(items, scale: s)
+            let plan = SmallPlan(items) { nameLines($0, $1, scale: s) }
+            let k = plan.style
             VStack(alignment: .leading, spacing: 0) {
-                date(s, tight: plan.tight).padding(.horizontal, 6 * s)
+                date(s, k).padding(.horizontal, 6 * s)
                 Spacer(minLength: 0)
-                VStack(spacing: (plan.tight ? 3 : 4) * s) {
+                VStack(spacing: k.gap * s) {
                     if !plan.others.isEmpty { others(plan.others, s) }
-                    ForEach(plan.blocks) { block($0, s, tight: plan.tight) }
+                    ForEach(plan.blocks) { block($0, s, k) }
                 }
             }
             .padding(.horizontal, 10 * s)
-            .padding(.top, (plan.tight ? 10 : 13) * s)
-            .padding(.bottom, (plan.tight ? 8 : 10) * s)
+            .padding(.top, k.top * s)
+            .padding(.bottom, k.bottom * s)
             // Without events the date alone is narrower than the widget: it stays at the edge.
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
         }
         .environment(\.layoutDirection, data.lang.isRTL ? .rightToLeft : .leftToRight)
     }
 
-    private func date(_ s: CGFloat, tight: Bool) -> some View {
+    private func date(_ s: CGFloat, _ k: SmallPlan.Style) -> some View {
         let f = data.fmt
         let p = (try? ymdOf(iso: iso, calendar: .persian)) ?? Ymd(year: 1405, month: 1, day: 1)
         return VStack(alignment: .leading, spacing: 0) {
@@ -90,7 +82,7 @@ struct SmallView: View {
                 .font(.system(size: 12 * s, weight: .medium))
                 .textCase(data.lang == .en ? .uppercase : nil)
                 .foregroundStyle(Color.primary.opacity(0.62))
-                .frame(height: (tight ? 15 : 16) * s)
+                .frame(height: k.weekday * s)
             // fixedSize: the lines are lower than the system's, which would make the text smaller.
             HStack(spacing: 6 * s) {
                 Text(f.num(Int(p.day))).font(.system(size: 35 * s)).fixedSize(horizontal: false, vertical: true)
@@ -100,14 +92,14 @@ struct SmallView: View {
                 }
                 .font(.system(size: 14 * s, weight: .semibold))
             }
-            .frame(height: (tight ? 35 : 38) * s)
+            .frame(height: k.date * s)
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)
         .accessibilityElement(children: .combine)
     }
 
-    private func block(_ b: SmallPlan.Block, _ s: CGFloat, tight: Bool) -> some View {
+    private func block(_ b: SmallPlan.Block, _ s: CGFloat, _ k: SmallPlan.Style) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(b.item.title)
                 .font(.system(size: b.size * s, weight: .semibold))
@@ -116,45 +108,45 @@ struct SmallView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(height: b.titleHeight * s)
             Text(b.item.when)
-                .font(.system(size: 11 * s))
+                .font(.system(size: k.when * s))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(height: (tight ? 13 : 14) * s)
+                .frame(height: k.whenLine * s)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 9 * s)
-        .padding(.vertical, (tight ? 2 : 4) * s)
+        .padding(.vertical, k.padding * s)
         .foregroundStyle(flat ? Color.primary : Color.white)
         .background {
-            RoundedRectangle(cornerRadius: (tight ? 8 : 9) * s, style: .continuous)
+            RoundedRectangle(cornerRadius: k.corner * s, style: .continuous)
                 .fill(flat ? Color.primary.opacity(0.2) : color(b.item))
                 .widgetAccentable()
         }
         .accessibilityElement(children: .combine)
     }
 
-    /// "3 more", with a dot in the colour of each (five at most).
+    /// "2 more", with a dot in the colour of each (five at most).
     private func others(_ list: [GlanceData.Upcoming], _ s: CGFloat) -> some View {
-        HStack(spacing: 7 * s) {
-            HStack(spacing: -4 * s) {
+        HStack(spacing: 6 * s) {
+            HStack(spacing: -3 * s) {
                 ForEach(list.prefix(5)) { u in
                     Circle()
                         .fill(flat ? Color.primary.opacity(0.7) : color(u))
-                        .frame(width: 11 * s, height: 11 * s)
-                        .padding(1.5 * s)
+                        .frame(width: 9 * s, height: 9 * s)
+                        .padding(s)
                         .background(Circle().fill(ring))
-                        .padding(-1.5 * s)
+                        .padding(-s)
                 }
             }
             Text(data.lang.strings.moreEvents(data.fmt.num(list.count)))
-                .font(.system(size: 12 * s, weight: .semibold))
+                .font(.system(size: 11 * s, weight: .semibold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 9 * s)
-        .frame(height: 24 * s)
+        .frame(height: SmallPlan.othersHeight * s)
         .background(Capsule().fill(flat ? Color.primary.opacity(0.12) : ring))
         .accessibilityElement(children: .combine)
     }
@@ -173,71 +165,20 @@ struct SmallView: View {
     }
 }
 
-/// Which events the 2 x 2 widget shows, and how large their names are. Heights are for a widget of
-/// 170 points; the names are measured in the size they are drawn in, as iOS spaces small letters wider.
-private struct SmallPlan {
-    struct Block: Identifiable {
-        let item: GlanceData.Upcoming
-        let size: CGFloat
-        let lines: Int
-        var id: String { item.id }
-        var titleHeight: CGFloat { CGFloat(lines) * (size < 11 ? size + 3 : size < 13 ? 14 : 16) }
+/// How many lines a name takes in a block of the 2 x 2 widget, or nil when a word is wider than a line:
+/// measured in the size it is drawn in, as iOS spaces small letters wider.
+private func nameLines(_ name: String, _ size: Double, scale: CGFloat) -> Int? {
+    // The block's inside, less a point for rounding.
+    let width = 132 * scale - 1
+    let font = PlatformFont.systemFont(ofSize: CGFloat(size) * scale, weight: .semibold)
+    func box(_ text: String, _ width: CGFloat) -> CGRect {
+        NSAttributedString(string: text, attributes: [.font: font]).boundingRect(
+            with: CGSize(width: width, height: .greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
     }
-
-    private(set) var tight = false
-    private(set) var blocks: [Block] = []
-    private(set) var others: [GlanceData.Upcoming] = []
-
-    init(_ items: [GlanceData.Upcoming], scale: CGFloat) {
-        guard let next = items.first else { return }
-        if items.count <= 2 {
-            let all = items.map { Self.fit($0, scale) }
-            // 170 less the date (54), the margins (23) and what is between two blocks.
-            if all.reduce(0, { $0 + $1.titleHeight + 22 }) + CGFloat(all.count - 1) * 4 <= 93 {
-                blocks = all
-                return
-            }
-        }
-        if items.count == 3 {
-            let all = items.compactMap { item in
-                Self.size(item.title, [12, 11.5, 11], lines: 1, scale).map { Block(item: item, size: $0, lines: 1) }
-            }
-            if all.count == 3 {
-                blocks = all
-                tight = true
-                return
-            }
-        }
-        blocks = [Self.fit(next, scale)]
-        tight = blocks[0].lines > 3 // the room for its fourth line
-        others = Array(items.dropFirst())
-    }
-
-    /// One line, or two, smaller if needed; three or four only for a name that is still longer. A name
-    /// has at most 80 characters; if they are wide, minimumScaleFactor makes them smaller still.
-    private static func fit(_ item: GlanceData.Upcoming, _ scale: CGFloat) -> Block {
-        if size(item.title, [13], lines: 1, scale) != nil { return Block(item: item, size: 13, lines: 1) }
-        if let s = size(item.title, [13, 12, 11, 10], lines: 2, scale) { return Block(item: item, size: s, lines: 2) }
-        if let s = size(item.title, [11, 10, 9], lines: 3, scale) { return Block(item: item, size: s, lines: 3) }
-        return Block(item: item, size: 9, lines: 4)
-    }
-
-    /// The first of the sizes at which the name fits in the lines without breaking a word.
-    private static func size(_ name: String, _ sizes: [CGFloat], lines: Int, _ scale: CGFloat) -> CGFloat? {
-        // The block's inside, less a point for rounding.
-        let width = 132 * scale - 1
-        return sizes.first { size in
-            let font = PlatformFont.systemFont(ofSize: size * scale, weight: .semibold)
-            func box(_ text: String, _ width: CGFloat) -> CGRect {
-                NSAttributedString(string: text, attributes: [.font: font]).boundingRect(
-                    with: CGSize(width: width, height: .greatestFiniteMagnitude),
-                    options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
-            }
-            let far = CGFloat(100_000)
-            guard name.split(separator: " ").allSatisfy({ box(String($0), far).width <= width }) else { return false }
-            let one = box(name, far)
-            if lines == 1 { return one.width <= width }
-            return (box(name, width).height / max(one.height, 1)).rounded() <= CGFloat(lines)
-        }
-    }
+    let far = CGFloat(100_000)
+    guard name.split(separator: " ").allSatisfy({ box(String($0), far).width <= width }) else { return nil }
+    let one = box(name, far)
+    if one.width <= width { return 1 }
+    return max(2, Int((box(name, width).height / max(one.height, 1)).rounded()))
 }

@@ -539,7 +539,9 @@ rules:
       Big screens use the board layout: the same month grid, slightly smaller; pinned dates
       under the grid; today, selected day and events in a side column whose width the user
       can drag and which is remembered. Very wide windows add a third pane. Portrait tablets
-      count as big screens (web from 760 px, iPad regular width, Android from 720 dp).
+      count as big screens (web from 760 px, iPad and Android from 720 points, whatever the size
+      class). On iPad and Mac the third pane comes from 1360 points. Below 720 an iPad window has the
+      phone layout, in a centred column of at most 640 points.
     applies: [web, ipad, mac, android-tablet, windows, gnome, kde]
     review: On tablet and desktop pictures, are pinned dates under the grid and the day/events in a side column, with a visible divider?
 
@@ -589,13 +591,15 @@ rules:
     rule: >-
       The always-visible text of a glance surface (menu bar, top bar and panel labels, tray
       label, Waybar/i3/Polybar/Xfce text, `gahshomar panel`, QS tile, complications, Garmin
-      glance, Lock Screen and StandBy widgets, widgets below 2 x 2) shows only the Persian date,
+      glance, Lock Screen widgets except the iPad's 2 x 2 one, widgets below 2 x 2) shows only the Persian date,
       in both UI languages (English "27 Azar 1405"): no Gregorian date, event or countdown; the
-      OS clock already shows the Gregorian date. What opens from it (popups, flyouts, tooltips)
+      OS clock already shows the Gregorian date. On the iPhone's Lock Screen the line above the clock starts
+      with "| ", after the system's own short date. The Apple Watch's card in the Smart Stack, which is no
+      watch face, also has the next event, and its round complication only the day. What opens from it (popups, flyouts, tooltips)
       and widgets from 2 x 2 or of Windows' small size (small-widget-coming-up) may list events with countdowns, and interactive ones carry the quick controls
       (switch, 3x4 month, year, arrows, Today); where a day can be tapped, see selected-day-both-calendars.
     applies: [ios, mac, watch, android, wear, windows, gnome, kde, linux, garmin]
-    review: Does any always-visible glance text (bar label, tray label, tile, complication, Lock Screen widget, widget below 2 x 2) show a Gregorian date, an event or a countdown? (Popups, flyouts and widgets from 2 x 2 may show events.)
+    review: Does any always-visible glance text (bar label, tray label, tile, complication, Lock Screen widget, widget below 2 x 2) show a Gregorian date, an event or a countdown? (Popups, flyouts, widgets from 2 x 2, also on the iPad's Lock Screen, and the Apple Watch's Smart Stack card may show events.)
 
   - id: selected-day-both-calendars
     since: 2026-12-30
@@ -614,11 +618,12 @@ rules:
     rule: >-
       The 2 x 2 widget on iPhone, iPad and Mac shows the weekday, the Persian day with its month and
       year, and the events of Coming up as blocks with white text, orange for one's own events and
-      purple for occasions, each with its Persian date and the days left. Three events get smaller
-      blocks. When not all fit, only the next one is shown, under a grey line with coloured dots
-      and "3 more" («۳ رویداد دیگر»). A long name wraps and gets smaller; it is not cut with "…".
-      Without events only the date is shown, and so it is in StandBy. In the Tinted and Clear
-      appearances the blocks are see-through.
+      purple for occasions, each with its Persian date and the days left. It shows as
+      many events as fit whole, three at most, and counts the others in a grey line with coloured dots
+      above them, "2 more" («۲ رویداد دیگر»): of four events two are shown. Three events get smaller
+      blocks, and smaller type when a name is long. A name that is longer still wraps and costs an
+      event; it is never cut with "…". Without events only the date is shown. StandBy and the iPad's
+      Lock Screen show the same widget. In the Tinted and Clear appearances the blocks are see-through.
       The Windows widget in its small size (300 x 150) shows the same beside the date, for the next 60
       days, with square corners and one text size, as the Widgets board has no others: up to two events;
       with three or more, or a long name, only the next one under the grey line. A name that needs that
