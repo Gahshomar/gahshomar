@@ -159,6 +159,115 @@ for (const l of LANGS) {
       await expect(page.locator('.dpop')).toHaveCount(0);
     });
 
+    // Both calendars are shown for every day, so the app goes as far as the core has both:
+    // 1 Farvardin 1178 (21 March 1799) to the last day of Esfand 3000 (20 March 3622).
+    test('stops at the first and the last month it covers', async ({ page }) => {
+      const fa = l.lang === 'fa';
+      const typeYear = async (y: string) => { await page.locator('#yBtn').click(); await page.getByLabel('Type a year').pressSequentially(y); };
+      const months = page.locator('.dpop [role=option]');
+      const pickMonth = async (i: number) => { await page.locator('#mBtn').click(); await months.nth(i).click(); };
+      // A sideways two-finger swipe on a trackpad, and a finger's swipe: towards the earlier (-1) or the later month (1).
+      // After a month the trackpad's scroll rests for a moment, so the fixed clock is moved on.
+      let later = 0;
+      const wheel = async (to: number) => {
+        await page.locator('#grid').dispatchEvent('wheel', { deltaX: (fa ? -200 : 200) * to, deltaY: 0, bubbles: true, cancelable: true });
+        await page.clock.setFixedTime(new Date(TODAY.getTime() + (later += 1000)));
+      };
+      const swipe = (to: number) => page.locator('#grid').evaluate((g, dx) => {
+        const at = (type: string, x: number) => g.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: 'touch', clientX: x, clientY: 300, bubbles: true }));
+        at('pointerdown', 200); at('pointermove', 200 + dx / 2); at('pointermove', 200 + dx); at('pointerup', 200 + dx);
+      }, (fa ? 120 : -120) * to);
+      const prev = page.getByLabel('Previous month'), next = page.getByLabel('Next month');
+      const sel = page.locator('#grid .day.sel');
+
+      // the first month
+      if (fa) {
+        await typeYear('۱۱۷۸');
+        await pickMonth(0);
+      } else {
+        // 1799 starts in March here: from January the year opens on its first month, and the two before it cannot be picked
+        await pickMonth(0);
+        await typeYear('1799');
+        await expectTitle(page, 'March 1799');
+        await page.locator('#mBtn').click();
+        await expect(months.nth(1)).toBeDisabled();
+        await expect(months.nth(2)).toBeEnabled();
+        await page.keyboard.press('Escape');
+      }
+      const first = fa ? 'فروردین ۱۱۷۸' : 'March 1799', second = fa ? 'اردیبهشت ۱۱۷۸' : 'April 1799';
+      await expectTitle(page, first);
+      await expect(prev).toBeDisabled();
+      await expect(next).toBeEnabled();
+      // a swipe and a trackpad's scroll move by a month, and stay on the first one
+      for (const move of [swipe, wheel]) {
+        await move(1);
+        await expectTitle(page, second);
+        await move(-1);
+        await expectTitle(page, first);
+        await move(-1);
+        await expectTitle(page, first);
+      }
+      // the day before the first one is not in the grid; the arrow keys stop at the first day
+      await expect(page.locator('#grid [data-d="1799-03-20"]')).toHaveCount(0);
+      await pickDay(page, '1799-03-21');
+      await expect(page.locator('.alt b')).toHaveText(fa ? '۲۱ مارس ۱۷۹۹' : '1 Farvardin 1178');
+      await page.keyboard.press('ArrowUp');
+      await page.keyboard.press(fa ? 'ArrowRight' : 'ArrowLeft');
+      await expect(sel).toHaveAttribute('data-d', '1799-03-21');
+      // a yearly event has a month of every year: in its editor all twelve can be picked, here too
+      await page.locator('#newBtn').click();
+      await page.locator('#eM').click();
+      await expect(page.locator('dialog .dpop [role=option]:enabled')).toHaveCount(12);
+      await page.locator('dialog .dpop [role=option]').nth(11).click();
+      await expect(page.locator('#eM')).toHaveText(fa ? 'اسفند' : 'Esfand');
+      await page.locator('dialog').getByRole('button', { name: fa ? 'انصراف' : 'Cancel' }).click();
+      await expect(page.locator('dialog')).toHaveCount(0);
+      // the years before it cannot be picked or typed
+      await page.locator('#yBtn').click();
+      await expect(page.getByLabel('Earlier years')).toBeDisabled();
+      await expect(page.locator('.dpop [role=option]').first()).toBeDisabled();
+      await page.getByLabel('Type a year').pressSequentially(fa ? '۱۱۷۷' : '1798');
+      await expect(page.getByLabel('Type a year')).toHaveAttribute('aria-invalid', 'true');
+      await page.keyboard.press('Escape');
+      // the other calendar's first month is the one with the same day
+      await page.locator('.alt').click();
+      await expectTitle(page, fa ? 'مارس ۱۷۹۹' : 'Farvardin 1178');
+      await expect(prev).toBeDisabled();
+      await expect(sel).toHaveAttribute('data-d', '1799-03-21');
+      await page.locator('.alt').click();
+
+      // the last month
+      await typeYear(fa ? '۳۰۰۰' : '3622');
+      if (fa) await pickMonth(11);
+      const last = fa ? 'اسفند ۳۰۰۰' : 'March 3622';
+      await expectTitle(page, last);
+      await expect(next).toBeDisabled();
+      await expect(prev).toBeEnabled();
+      await wheel(1);
+      await swipe(1);
+      await expectTitle(page, last);
+      await expect(page.locator('#grid [data-d="3622-03-21"]')).toHaveCount(0);
+      await pickDay(page, '3622-03-20');
+      await expect(page.locator('.alt b')).toHaveText(fa ? '۲۰ مارس ۳۶۲۲' : '30 Esfand 3000');
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press(fa ? 'ArrowLeft' : 'ArrowRight');
+      await expect(sel).toHaveAttribute('data-d', '3622-03-20');
+      await page.locator('#yBtn').click();
+      await expect(page.getByLabel('Later years')).toBeDisabled();
+      await expect(page.locator('.dpop [role=option]').last()).toBeDisabled();
+      await page.keyboard.press('Escape');
+      if (!fa) {
+        await page.locator('#mBtn').click();
+        await expect(months.nth(2)).toBeEnabled();
+        await expect(months.nth(3)).toBeDisabled();
+        await page.keyboard.press('Escape');
+      }
+      // back among the months in between, both arrows work again
+      await prev.click();
+      await expectTitle(page, fa ? 'بهمن ۳۰۰۰' : 'February 3622');
+      await expect(next).toBeEnabled();
+    });
+
     test('keyboard moves the selected day', async ({ page, isMobile }) => {
       test.skip(isMobile, 'keyboard only');
       await page.locator('#grid .day.sel').focus();
@@ -418,6 +527,28 @@ test('keeps a copy of saved data it cannot read, instead of overwriting it', asy
   await expect(page.locator('h1')).toBeVisible();
   const kept = await page.evaluate((k) => Object.keys(localStorage).filter((x) => x.startsWith(k + '.unreadable.')).map((x) => localStorage.getItem(x)), KEY);
   expect(kept).toEqual(['{"v":2,"events":']);
+});
+
+test('leaves out a pinned date it does not cover, and keeps a copy of the saved data', async ({ page }, info) => {
+  logicOnly(info);
+  // 1 January 1500 could be pinned before the app stopped at the days it has in both calendars
+  const raw = JSON.stringify({ v: 2, events: [], prefs: { lang: 'en' }, pins: ['1500-01-01', '2026-12-21'] });
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.clock.setFixedTime(TODAY);
+  await page.addInitScript(([k, r]) => {
+    if (!sessionStorage.getItem('seeded')) { localStorage.setItem(k, r); sessionStorage.setItem('seeded', '1'); }
+  }, [KEY, raw]);
+  await page.goto('./');
+  await expect(page.locator('#pins tbody tr')).toHaveCount(1);
+  await expect(page.locator('#pins tbody tr')).toContainText('30 Azar 1405');
+  const kept = await page.evaluate((k) => Object.keys(localStorage).filter((x) => x.startsWith(k + '.unreadable.')).map((x) => localStorage.getItem(x)), KEY);
+  expect(kept).toEqual([raw]);
+  // once is enough: the next start finds nothing left out
+  await page.reload();
+  await expect(page.locator('#pins tbody tr')).toHaveCount(1);
+  expect(await page.evaluate((k) => Object.keys(localStorage).filter((x) => x.startsWith(k + '.unreadable.')).length, KEY)).toBe(1);
+  expect(errors).toEqual([]);
 });
 
 test('edits an event on a Gregorian date from a backup in its own calendar', async ({ page }) => {

@@ -3,6 +3,7 @@
 import { core, type Cal, type EventBook, type MonthNames } from './core';
 import { detectLang, LANGS } from './i18n';
 import type { Lang } from './core';
+import { hasBoth } from './range';
 
 // `side`: the width of the side column on wide screens, in CSS pixels (the user can drag it).
 // `month`, `side3`: the widths of the month and the side column when the window is wide enough for three panes.
@@ -26,7 +27,8 @@ function browserLangs(): readonly string[] {
 }
 
 // The pinned dates in a saved record, in the user's order (none is a choice too). Without a list,
-// only today is pinned.
+// only today is pinned. A pinned date is shown in both calendars, so one that the core does not
+// have in both (range.ts) is left out: the table could not draw its row.
 export function readPins(raw: string | null, today: string): string[] {
   try {
     const saved: unknown = raw && JSON.parse(raw).pins;
@@ -36,8 +38,24 @@ export function readPins(raw: string | null, today: string): string[] {
 }
 
 function isDate(iso: unknown): iso is string {
-  if (typeof iso !== 'string') return false;
-  try { core.weekdayOf(iso); return true; } catch { return false; }
+  return typeof iso === 'string' && hasBoth(iso);
+}
+
+// Whether the saved record pins a date that readPins leaves out: one pinned before the app stopped
+// at the days it has in both calendars. Anything written like a date counts, so the answer does
+// not hang on what the core makes of a day it does not cover.
+function pinsLeftOut(raw: string): boolean {
+  try {
+    const saved: unknown = JSON.parse(raw).pins;
+    return Array.isArray(saved) && saved.some((p) => typeof p === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p) && !hasBoth(p));
+  } catch {
+    return false;
+  }
+}
+
+// Never lose what the app could not read or can no longer show: keep a copy before it saves over it.
+function keepCopy(raw: string) {
+  try { localStorage.setItem(KEY + '.unreadable.' + Date.now(), raw); } catch { /* full */ }
 }
 
 export function loadSaved(today: string): { prefs: Prefs; book: EventBook; pins: string[]; first: boolean } {
@@ -53,8 +71,7 @@ export function loadSaved(today: string): { prefs: Prefs; book: EventBook; pins:
     try {
       book = core.EventBook.fromJson(raw);
     } catch {
-      // Never lose what we could not read: keep a copy before the app saves over it.
-      try { localStorage.setItem(KEY + '.unreadable.' + Date.now(), raw); } catch { /* full */ }
+      keepCopy(raw);
       book = new core.EventBook();
     }
   }
@@ -71,6 +88,7 @@ export function loadSaved(today: string): { prefs: Prefs; book: EventBook; pins:
     if (typeof sp.side3 === 'number' && sp.side3 >= SIDE3.min && sp.side3 <= SIDE3.max) prefs.side3 = Math.round(sp.side3);
     if (typeof sp.month === 'number' && sp.month >= MONTH3.min && sp.month <= MONTH3.max) prefs.month = Math.round(sp.month);
   } catch { /* keep defaults */ }
+  if (raw && pinsLeftOut(raw)) keepCopy(raw);
   return { prefs, book, pins: readPins(raw, today), first: !raw };
 }
 

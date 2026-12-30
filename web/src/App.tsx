@@ -10,6 +10,7 @@ import { LANGS } from './i18n';
 import { ICal, IMore, IPin, IPlus } from './icons';
 import { SideHandle, THREE, threeWidths, useMedia, useNarrow, useWinWidth } from './layout';
 import { MonthPicker } from './MonthPicker';
+import { hasBoth } from './range';
 import { Pins } from './Pins';
 import { Settings } from './Settings';
 import { loadSaved, MONTH3, saveState, SIDE3, type Prefs } from './storage';
@@ -83,15 +84,22 @@ export function App() {
     const seen = new Set<string>();
     return book.upcoming(sel, core.comingUpDays(), filter).filter((it) => {
       const k = it.kind + ':' + it.id;
-      if (seen.has(k)) return false;
+      // each is listed with both dates: in the last weeks the app covers, what falls after them is left out
+      if (seen.has(k) || !hasBoth(it.date)) return false;
       seen.add(k);
       return true;
     });
   }, [book, rev, sel, filter]);
   const itemsOn = useCallback((iso: string) => book.itemsOn(iso, filter), [book, rev, filter]);
 
-  const select = (iso: string) => { setSel(iso); setView(core.monthOf(cal, iso)); };
-  const setCal = (c: Cal) => { setPrefs({ ...prefs, cal: c }); setView(core.monthOf(c, sel)); };
+  // Only a day that the core has in both calendars is selected (range.ts), so the selected day
+  // can always be shown in either one, and the switch between them cannot fail.
+  const select = (iso: string) => {
+    if (!hasBoth(iso)) return false;
+    setSel(iso); setView(core.monthOf(cal, iso));
+    return true;
+  };
+  const setCal = (c: Cal) => { const m = core.monthOf(c, sel); setPrefs({ ...prefs, cal: c }); setView(m); };
   const newEvent = () => {
     const p = core.ymdOf(sel, 'persian');
     setEditing({ isNew: true, ev: { id: 'e' + Date.now().toString(36), title: '', cal: 'persian', m: p.month, d: p.day, alarm: 1, note: '' } });

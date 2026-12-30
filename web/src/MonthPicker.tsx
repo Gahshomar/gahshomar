@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { core, type Cal, type Month, type MonthGrid } from './core';
 import { useApp, EVENT_COLOR, OCCASION_COLOR } from './ctx';
 import { INext, IPrev } from './icons';
 import { MonthDrop, YearDrop } from './Picks';
+import { hasBoth, monthIn, monthInYear, neighbours } from './range';
 
 interface Props {
   view: Month;
@@ -10,7 +11,8 @@ interface Props {
   grid: MonthGrid;
   setCal(c: Cal): void;
   setView(m: Month): void;
-  select(iso: string): void;
+  /** Selects a day and opens its month; false for a day the app does not cover. */
+  select(iso: string): boolean;
   /** Phone layout: the calendar switch shares its row with `top` (Today, new event, settings). */
   narrow: boolean;
   top?: ReactNode;
@@ -41,8 +43,11 @@ export function MonthPicker({ view, sel, grid: mg, setCal, setView, select, narr
   const collapsible = !!pins && pins.list.length >= COLLAPSE_AT;
   const collapsed = collapsible && !open;
 
-  const stepMonth = (n: number) => setView(n < 0 ? core.prevMonth(view) : core.nextMonth(view));
-  const jumpYear = (y: number) => { try { setView(core.monthWithYear(view, y)); return true; } catch { return false; /* outside the supported range */ } };
+  // The months on either side, undefined at the first and the last month the app covers (see range.ts):
+  // there the arrow is disabled, and a swipe or a trackpad's sideways scroll stays on the month.
+  const { prev, next } = useMemo(() => neighbours(view), [view]);
+  const stepMonth = (n: number) => { const m = n < 0 ? prev : next; if (m) setView(m); };
+  const jumpYear = (y: number) => { const m = monthInYear(view, y); if (m) setView(m); return !!m; };
 
   // Swipe the grid sideways to change month (towards the reading direction = next month),
   // and a horizontal two-finger swipe on a trackpad does the same.
@@ -100,6 +105,8 @@ export function MonthPicker({ view, sel, grid: mg, setCal, setView, select, narr
   });
   // In the Pinned view, one week when collapsed: the one with the selected day, else the last pinned day, else today.
   let days = mg.days;
+  // In the first and the last month, the days past the edge have one calendar only: their boxes stay empty.
+  const atEdge = useMemo(() => !hasBoth(mg.days[0].date) || !hasBoth(mg.days[mg.days.length - 1].date), [mg]);
   if (collapsed) {
     const at = (iso: string) => days.findIndex((d) => d.date === iso && d.inMonth);
     const pinIn = [...pins!.list].reverse().map(at).find((i) => i >= 0);
@@ -108,6 +115,10 @@ export function MonthPicker({ view, sel, grid: mg, setCal, setView, select, narr
   }
   const focusDay = days.some((d) => d.date === sel) ? sel : days.find((d) => d.inMonth)?.date;
   for (const day of days) {
+    if (atEdge && !hasBoth(day.date)) {
+      cells.push(<span key={day.date} className="day none" aria-hidden="true" />);
+      continue;
+    }
     const isSel = day.date === sel;
     const cls = ['day', !day.inMonth && 'out', day.isToday && 'today', isSel && 'sel'].filter(Boolean).join(' ');
     const labs = labels && (day.hasEvents || day.hasOccasions) ? labels(day.date) : [];
@@ -143,16 +154,19 @@ export function MonthPicker({ view, sel, grid: mg, setCal, setView, select, narr
   );
   const mNav = (
     <div id="mNav">
-      <MonthDrop id="mBtn" cal={cal} month={view.month} pick={(m) => setView(core.monthsOfYear(cal, view.year)[m - 1])} />
-      <YearDrop id="yBtn" year={view.year} pick={jumpYear} />
+      <MonthDrop
+        id="mBtn" cal={cal} month={view.month} can={(m) => !!monthIn(cal, view.year, m)}
+        pick={(m) => { const to = monthIn(cal, view.year, m); if (to) setView(to); }}
+      />
+      <YearDrop id="yBtn" year={view.year} pick={jumpYear} can={(y) => !!monthInYear(view, y)} />
     </div>
   );
   // Wide windows put Today between the arrows, as a tablet's calendar does.
   const arrows = (
     <div id="arrows">
-      <button className="rb" id="prevBtn" aria-label="Previous month" onClick={() => stepMonth(-1)}><IPrev /></button>
+      <button className="rb" id="prevBtn" aria-label="Previous month" disabled={!prev} onClick={() => stepMonth(-1)}><IPrev /></button>
       {!narrow && <button className="tint" id="todayBtn" onClick={() => select(today)}>{t.today}</button>}
-      <button className="rb" id="nextBtn" aria-label="Next month" onClick={() => stepMonth(1)}><INext /></button>
+      <button className="rb" id="nextBtn" aria-label="Next month" disabled={!next} onClick={() => stepMonth(1)}><INext /></button>
     </div>
   );
 
@@ -184,10 +198,12 @@ export function MonthPicker({ view, sel, grid: mg, setCal, setView, select, narr
           const m = ({ ArrowLeft: rtl ? 1 : -1, ArrowRight: rtl ? -1 : 1, ArrowUp: -7, ArrowDown: 7 } as Record<string, number>)[e.key];
           if (!m) return;
           e.preventDefault();
-          kbd.current = true;
           // from the day that has the focus (the selected day, or the first day of the month on screen)
           const from = (e.target as Element).closest<HTMLElement>('[data-d]')?.dataset.d ?? sel;
-          select(core.addDays(from, m));
+          // At the first and the last day the app covers, the key does nothing.
+          let to: string | undefined;
+          try { to = core.addDays(from, m); } catch { /* not a day the core can count from */ }
+          if (to && select(to)) kbd.current = true;
         }}
       >
         {cells}
