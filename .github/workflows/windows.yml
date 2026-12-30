@@ -51,6 +51,9 @@ jobs:
         run: dotnet test --project GahshomarKit.Tests
         env:
           GAHSHOMAR_CARDS: ${{ runner.temp }}/cards
+          # LocalTodayTests may change the runner's time zone (and puts it back): Windows has one
+          # zone for the whole PC, so on a developer's PC those tests are skipped.
+          GAHSHOMAR_CHANGE_TIME_ZONE: "1"
       # The Widgets board is missing on Windows Server: draw the widget cards the tests wrote
       # with the Adaptive Cards renderer, for the visual review.
       - name: Widget pictures
