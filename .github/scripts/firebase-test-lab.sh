@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the Android flow tests on real phones and a tablet in Firebase Test Lab and downloads each
-# device's video. Usage: firebase-test-lab.sh <out dir>   (run from the repository root, after
+# device's video, test report and log. Usage: firebase-test-lab.sh <out dir>   (run from the repository root, after
 # gcloud is signed in with the Test Lab service account and the debug APKs are in android/).
 # Free plan: 5 physical runs a day, so 5 devices: the newest Android each of Samsung, Xiaomi,
 # Google and Motorola phones, and one tablet.
@@ -45,9 +45,13 @@ for lang in ${LANGS:-fa}; do
   bucket=$(grep -oE 'storage/browser/test-lab-[a-z0-9-]+' "$out/run-$lang.log" | head -1 | sed 's#storage/browser/#gs://#')
   if [ -n "$bucket" ]; then
     bucket="$bucket/"
-    for v in $(gcloud storage ls "${bucket}$dir/$lang/**/video.mp4" 2> /dev/null); do
+    for v in $(gcloud storage ls "${bucket}$dir/$lang/**" 2> /dev/null); do
       name=$(echo "$v" | sed -E "s#.*/$lang/([^/]+)/.*#\1#")
-      gcloud storage cp -q "$v" "$out/$name-$lang.mp4"
+      case "$v" in
+        */video.mp4) gcloud storage cp -q "$v" "$out/$name-$lang.mp4" ;;
+        */test_result*.xml) gcloud storage cp -q "$v" "$out/$name-$lang-$(basename "$v")" ;;
+        */logcat) gcloud storage cp -q "$v" "$out/$name-$lang-logcat.txt" ;;
+      esac
     done
   fi
 done

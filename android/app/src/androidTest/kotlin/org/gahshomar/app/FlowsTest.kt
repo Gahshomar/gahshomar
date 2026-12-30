@@ -9,9 +9,12 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -139,8 +142,7 @@ class FlowsTest {
         beat(800)
         tap(node(hasTestTag("save")), 1800)
 
-        // Below Android 10 a test cannot make the calendar this needs.
-        if (android.os.Build.VERSION.SDK_INT >= 29) intoTheCalendar()
+        intoTheCalendar()
 
         settings(store)
     }
@@ -192,21 +194,27 @@ class FlowsTest {
         assertEquals("the date did not land last", before.drop(1) + before.first(), store.pins)
     }
 
-    /** Your events into a calendar on the phone: Android asks for access, then the app asks which calendar. */
+    /** Your events into a calendar on the phone: Android asks for access, then the app asks which calendar.
+     *  Firebase Test Lab gives an app every permission when it installs it, so there Android does not ask. */
     private fun intoTheCalendar() {
         val name = if (lang == Lang.FA) "شخصی" else "Personal"
         LocalCalendar.create(name)
-        step("Add your events to a calendar on the phone: Android asks first", "افزودن رویدادها به تقویم گوشی: نخست اندروید اجازه می‌خواهد")
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val asks = ctx.checkSelfPermission(android.Manifest.permission.WRITE_CALENDAR) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (asks) step("Add your events to a calendar on the phone: Android asks first", "افزودن رویدادها به تقویم گوشی: نخست اندروید اجازه می‌خواهد")
+        else step("Add your events to a calendar on the phone", "افزودن رویدادها به تقویم گوشی")
         // The message that the event was saved covers the button on a tablet for a few seconds.
         rule.waitUntil(15_000) { !exists(hasText(t.saved)) }
         // Big screens have it as a button, phones in the menu.
         if (!exists(hasText(t.addToCalendar))) tap(node(hasContentDescription(t.more)))
         tap(node(hasText(t.addToCalendar)), 1500)
         rule.onAllNodes(hasTestTag("addDates")).onLast().performClick()
-        val allow = device.wait(androidx.test.uiautomator.Until.findObject(androidx.test.uiautomator.By.res(java.util.regex.Pattern.compile(".*:id/permission_allow_button"))), 10_000)
-        assertTrue("Android did not ask for calendar access", allow != null)
-        Thread.sleep(1500)
-        allow!!.click()
+        if (asks) {
+            val allow = device.wait(androidx.test.uiautomator.Until.findObject(androidx.test.uiautomator.By.res(java.util.regex.Pattern.compile(".*:id/permission_allow_button"))), 10_000)
+            assertTrue("Android did not ask for calendar access", allow != null)
+            Thread.sleep(1500)
+            allow!!.click()
+        }
         step("Pick the calendar, then Add", "انتخاب تقویم، سپس افزودن")
         rule.waitUntil(15_000) { runCatching { exists(hasText(name)) }.getOrDefault(false) }
         beat(1500)
@@ -214,13 +222,19 @@ class FlowsTest {
         node(hasTestTag("addNow")).performClick()
         rule.waitUntil(30_000) { !exists(hasTestTag("addDates")) }
         beat(2500)
-        val phone = PhoneCalendars(InstrumentationRegistry.getInstrumentation().targetContext.contentResolver)
+        val phone = PhoneCalendars(ctx.contentResolver)
         assertTrue("$name is not on the phone", phone.writable().any { it.name == name })
         LocalCalendar.delete(name)
     }
 
     private fun count(m: androidx.compose.ui.test.SemanticsMatcher) =
         rule.onAllNodes(m, useUnmergedTree = true).fetchSemanticsNodes().size
+
+    /** Small phones: what is coming up starts below the fold, where the list has not made it yet. */
+    private fun scrollTo(text: String) = calendarList()?.performScrollToNode(hasText(text, substring = true))
+    private fun scrollUp() = calendarList()?.performScrollToIndex(0)
+    /** The phone's scrolling calendar; big screens show the month and what is coming up side by side. */
+    private fun calendarList() = rule.onAllNodes(hasTestTag("calendar"), useUnmergedTree = true).let { if (it.fetchSemanticsNodes().isEmpty()) null else it.onFirst() }
 
     private fun openSettings() = tap(node(hasTestTag("tour-Settings")), 1800)
     private fun closeSettings() = tap(node(hasContentDescription(t.back)), 1800)
@@ -236,6 +250,7 @@ class FlowsTest {
 
         // Cultural occasions off: Yalda leaves the day, the list and the grid; then on again.
         step("Settings: cultural occasions off, Yalda disappears; then on", "تنظیمات: خاموش کردن مناسبت‌ها، یلدا پنهان می‌شود؛ سپس روشن")
+        scrollTo(yalda)
         val before = count(hasText(yalda, substring = true))
         assertTrue("Yalda is not on screen", before > 0)
         openSettings()
@@ -246,7 +261,9 @@ class FlowsTest {
         openSettings()
         tap(node(hasText(t.occasions)), 1500)
         closeSettings()
+        scrollTo(yalda)
         assertEquals(before, count(hasText(yalda, substring = true)))
+        scrollUp()
 
         // Afghan month names: Azar becomes Qaws in the month title; then back to Iranian names.
         step("Settings: Afghan month names (Azar becomes Qaws); then back", "تنظیمات: نام ماه‌های افغانستان (آذر می‌شود قوس)؛ سپس بازگشت")
