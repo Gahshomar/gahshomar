@@ -42,35 +42,38 @@ struct PinnedView: View {
             .padding(.horizontal, 12)
             .padding(.bottom, foldable ? 0 : 8)
             .background(Color(.systemBackground))
-            // Like the controls over the month, no larger than xxxLarge: with the largest text an iPhone SE
-            // would have a third of its room for the rows left.
-            PinnedTitleBar(font: .headline)
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                .padding(.horizontal, 20)
-                .padding(.top, 10)
-                .padding(.bottom, 2)
-            Group {
-                if rows.isEmpty {
-                    List {
-                        Text(t.tapToPin).foregroundStyle(.secondary).accessibilityIdentifier("noPins")
+            // The tour lights the title together with its rows.
+            VStack(spacing: 0) {
+                // Like the controls over the month, no larger than xxxLarge: with the largest text an iPhone SE
+                // would have a third of its room for the rows left.
+                PinnedTitleBar(font: .headline)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 10)
+                    .padding(.bottom, 2)
+                Group {
+                    if rows.isEmpty {
+                        List {
+                            Text(t.tapToPin).foregroundStyle(.secondary).accessibilityIdentifier("noPins")
+                        }
+                        .listStyle(.insetGrouped)
+                        .contentMargins(.top, 8, for: .scrollContent)
+                        .accessibilityIdentifier("pinnedList")
+                    } else {
+                        PinnedRows(rows: rows, direction: model.prefs.lang.isRTL ? .rightToLeft : .leftToRight,
+                                   footer: rows.count == 1 ? t.onePin : t.reorderHint, identifier: "pinnedList", model: model) {
+                            PinnedRowView(row: $0)
+                        } header: {
+                            PinnedHeader()
+                        }
+                        // The rows run on behind the tab bar.
+                        .ignoresSafeArea(.container, edges: .bottom)
                     }
-                    .listStyle(.insetGrouped)
-                    .contentMargins(.top, 8, for: .scrollContent)
-                    .accessibilityIdentifier("pinnedList")
-                } else {
-                    PinnedRows(rows: rows, direction: model.prefs.lang.isRTL ? .rightToLeft : .leftToRight,
-                               footer: rows.count == 1 ? t.onePin : t.reorderHint, identifier: "pinnedList", model: model) {
-                        PinnedRowView(row: $0)
-                    } header: {
-                        PinnedHeader()
-                    }
-                    // The rows run on behind the tab bar.
-                    .ignoresSafeArea(.container, edges: .bottom)
                 }
+                // A new list after a language change: reused rows otherwise keep the old
+                // direction and draw mirrored text.
+                .id(model.prefs.lang)
             }
-            // A new list after a language change: reused rows otherwise keep the old
-            // direction and draw mirrored text.
-            .id(model.prefs.lang)
             .tourTarget(.pins, realTour)
         }
         .background(Color(.systemGroupedBackground))

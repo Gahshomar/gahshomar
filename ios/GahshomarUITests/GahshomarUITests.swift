@@ -1737,6 +1737,8 @@ final class GahshomarUITests: XCTestCase {
                     control = app.descendants(matching: .any).matching(parts)
                         .allElementsBoundByIndex.map(\.frame).reduce(control) { $0.union($1) }
                 }
+                // The pinned dates' title belongs to them: the outline once went through it (2026-12-30).
+                if step == .pins { control = control.union(el("pinnedTitle").frame) }
                 let screen = app.windows.firstMatch.frame
                 XCTAssertTrue(screen.contains(card), "\(lang) step \(step): the card leaves the screen")
                 let up = max(card.minY - control.maxY, control.minY - card.maxY)
