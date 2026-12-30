@@ -153,10 +153,13 @@ struct MonthView: View {
                     .buttonStyle(.plain).foregroundStyle(Color.accentColor)
                 }
                 HStack(spacing: 8) {
-                    // The tapped day, or today.
+                    // The tapped day, or today, in both calendars (qa/decisions.yml selected-day-both-calendars).
                     let shown = state.day ?? entry.iso
-                    Text(f.weekday(shown) + " " + f.long(shown, .persian))
-                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(f.weekday(shown) + " " + f.long(shown, .persian)).fontWeight(.semibold)
+                        Text(f.long(shown, .gregorian)).foregroundStyle(.secondary)
+                    }
+                    .font(.caption).lineLimit(1).minimumScaleFactor(0.7)
                     Spacer(minLength: 4)
                     HStack(spacing: 2) {
                         calButton(t.persian, persian: true, on: state.persian)
@@ -168,7 +171,7 @@ struct MonthView: View {
                 Group {
                     if state.mode == .days { days(data, m, tapped: state.day) } else { months(data, m) }
                 }
-                .frame(height: 160, alignment: .top)
+                .frame(height: 146, alignment: .top)
                 Divider()
                 UpcomingList(items: data.upcoming(from: entry.iso, count: 3), compact: true)
                 Spacer(minLength: 0)
@@ -209,7 +212,7 @@ struct MonthView: View {
                 ForEach(0..<(g.days.count / 7), id: \.self) { r in
                     GridRow {
                         ForEach(g.days[(r * 7)..<(r * 7 + 7)], id: \.date) { d in
-                            // A tap shows the day's Persian date above; the whole cell takes it.
+                            // A tap shows the day's two dates above; the whole cell takes it.
                             Button(intent: WidgetDayIntent(d.date)) {
                                 ZStack(alignment: .bottom) {
                                     Text(f.num(Int(d.dayOfMonth)))
@@ -253,7 +256,7 @@ struct MonthView: View {
                         Button(intent: WidgetPickMonthIntent(n)) {
                             Text(f.monthName(m.calendar, n)).font(.system(size: 13, weight: n == Int(m.month) ? .semibold : .regular))
                                 .lineLimit(1).minimumScaleFactor(0.7)
-                                .frame(maxWidth: .infinity).frame(height: 34)
+                                .frame(maxWidth: .infinity).frame(height: 31)
                                 .background(Capsule().fill(n == Int(m.month) ? Color.accentColor : Color.secondary.opacity(0.15)))
                                 .foregroundStyle(n == Int(m.month) ? Color.white : Color.primary)
                         }

@@ -38,7 +38,7 @@ final class PanelState {
     }
 }
 
-/// The menu bar extra's panel: the tapped day's Persian date, the quick controls (Persian |
+/// The menu bar extra's panel: the tapped day in both calendars, the quick controls (Persian |
 /// Gregorian, month, year, ‹ Today ›), a small month, what is coming up, New Yearly Event and
 /// Open Gahshomar.
 struct MenuBarPanel: View {
@@ -51,9 +51,14 @@ struct MenuBarPanel: View {
     var body: some View {
         let t = model.t, f = model.fmt
         VStack(alignment: .leading, spacing: 10) {
-            Text(f.weekday(panel.selected) + " " + f.long(panel.selected, .persian))
-                .font(.headline)
-                .accessibilityIdentifier("panelDate")
+            VStack(alignment: .leading, spacing: 1) {
+                Text(f.weekday(panel.selected) + " " + f.long(panel.selected, .persian))
+                    .font(.headline)
+                    .accessibilityIdentifier("panelDate")
+                Text(f.long(panel.selected, .gregorian))
+                    .font(.callout).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("panelOtherDate")
+            }
             Divider()
             if let m = panel.month {
                 Picker("", selection: Binding(get: { m.calendar }, set: { c in

@@ -484,13 +484,15 @@ final class GahshomarUITests: XCTestCase {
             snap("widgets-\(lang.rawValue)-\(dark ? "dark" : "light")-gregorian")
             large.buttons[t.persian].tap()
             XCTAssertTrue(shows(lang == .fa ? "آذر ۱۴۰۵" : "Azar 1405"), "not back to today's month")
-            // A tapped day of the 4 x 4 widget shows its Persian date (qa/decisions.yml glance-persian-only).
+            // The 4 x 4 widget shows today, then the tapped day, in both calendars (qa/decisions.yml selected-day-both-calendars).
             step("Tap a day in the 4 × 4 widget", "ضربه روی یک روز در ابزارک ۴ × ۴")
             let date = lang == .fa ? "دوشنبه ۳۰ آذر ۱۴۰۵" : "Monday 30 Azar 1405"
-            let shown = el("widgetLarge").staticTexts[date]
+            let shown = large.staticTexts[date]
             XCTAssertFalse(shown.exists)
+            XCTAssertTrue(large.staticTexts[lang == .fa ? "۱۸ دسامبر ۲۰۲۶" : "December 18, 2026"].exists, "today's Gregorian date is not shown")
             el("widgetDay-2026-12-21").tap()
             XCTAssertTrue(shown.waitForExistence(timeout: 5), "the tapped day's date is not shown")
+            XCTAssertTrue(large.staticTexts[lang == .fa ? "۲۱ دسامبر ۲۰۲۶" : "December 21, 2026"].exists, "the tapped day's Gregorian date is not shown")
             settle()
             snap("widgets-\(lang.rawValue)-\(dark ? "dark" : "light")-day")
         }
@@ -888,8 +890,19 @@ final class GahshomarUITests: XCTestCase {
         sleep(1)
         tap("today")
 
-        let event = search("Violin exam")
-        let found = shows(event, for: "Violin exam")
+        var event = search("Violin exam")
+        var found = shows(event, for: "Violin exam")
+        if !found {
+            // Once iOS 27 had not put it among its results after three and a half minutes, though its
+            // field had the words (ios.yml run 52809953857, 2026-12-30). The app writes the index each
+            // time it is left: it is opened and left once more, and the run's page says so.
+            print("::warning title=The search found an event late::testSearch on \(UIDevice.current.name): the new event was not found "
+                + "until the app was opened and left a second time, or not at all.")
+            app.activate()
+            sleep(3)
+            event = search("Violin exam")
+            found = shows(event, for: "Violin exam")
+        }
         snap("search-event")
         XCTAssertTrue(found, spotlight.debugDescription)
         step("Open it", "باز کردن آن")
@@ -1186,19 +1199,25 @@ final class GahshomarUITests: XCTestCase {
         button.tap()
     }
 
+    /// After "Add to Calendar": waits for iOS's question. On a busy Mac it can come late: 15 seconds after
+    /// the tap on an iPhone and more than 16 on another (ios.yml run 52809953857, 2026-12-30). The iPad's
+    /// simulator did not show it once in 40 s, though the app had asked and iOS had started its page for
+    /// it (2026-12-25): there the app is opened again and asks again, once.
+    func waitForQuestion() {
+        if Self.springboard.alerts.firstMatch.waitForExistence(timeout: 40) { return }
+        guard UIDevice.current.userInterfaceIdiom == .pad else { return } // answerCalendars fails and shows what is there
+        print("Calendars: iOS did not show its question, asking again")
+        openApp(app) // closes the one that runs
+        tap("export")
+        XCTAssertTrue(el("toCalendar").waitForExistence(timeout: 5))
+        tap("toCalendar")
+    }
+
     /// From the export to the list of calendars, allowing them if iOS asks.
     func openCalendars() {
         tap("toCalendar")
         if !el("cancelCalendar").waitForExistence(timeout: 4) {
-            // The iPad's simulator did not show the question once in 40 s, though the app had asked and iOS
-            // had started its page for it (2026-12-25): start again and ask again, once.
-            if UIDevice.current.userInterfaceIdiom == .pad, !Self.springboard.alerts.firstMatch.waitForExistence(timeout: 20) {
-                print("Calendars: iOS did not show its question, asking again")
-                openApp(app) // closes the one that runs
-                tap("export")
-                XCTAssertTrue(el("toCalendar").waitForExistence(timeout: 5))
-                tap("toCalendar")
-            }
+            waitForQuestion()
             answerCalendars(true)
         }
         XCTAssertTrue(el("cancelCalendar").waitForExistence(timeout: 10), app.debugDescription)
@@ -1215,6 +1234,7 @@ final class GahshomarUITests: XCTestCase {
         sleep(1)
         snap("export-to-calendar-fa")
         tap("toCalendar")
+        waitForQuestion()
         answerCalendars(false)
         XCTAssertTrue(app.alerts[no.noAccess].waitForExistence(timeout: 10))
         snap("calendar-no-access")

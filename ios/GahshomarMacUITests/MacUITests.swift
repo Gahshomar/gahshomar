@@ -306,11 +306,16 @@ final class MacUITests: XCTestCase {
                     .matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", part, part)).firstMatch.exists, "no \(part)")
             }
             snap("widgets-\(tag)", of: app.windows.firstMatch)
-            // A clicked day of the month widget shows its Persian date.
+            // A clicked day of the month widget shows both its dates; before that, today's.
+            func gregorian(_ day: Int) -> XCUIElement {
+                app.staticTexts[lang == .fa ? "\(day == 18 ? "۱۸" : "۲۱") دسامبر ۲۰۲۶" : "December \(day), 2026"].firstMatch
+            }
+            XCTAssertTrue(gregorian(18).exists, "today's Gregorian date is not shown")
             let shown = app.staticTexts[lang == .fa ? "دوشنبه ۳۰ آذر ۱۴۰۵" : "Monday 30 Azar 1405"]
             XCTAssertFalse(shown.exists)
             click("widgetDay-2026-12-21")
             XCTAssertTrue(shown.waitForExistence(timeout: 5), "the clicked day's date is not shown")
+            XCTAssertTrue(gregorian(21).exists, "the clicked day's Gregorian date is not shown")
             settle()
             snap("widgets-day-\(tag)", of: app.windows.firstMatch)
             app.terminate()
@@ -348,7 +353,8 @@ final class MacUITests: XCTestCase {
         }
     }
 
-    /// The menu bar item and its panel show only the Persian date; the panel browses on its own.
+    /// The menu bar item shows only the Persian date, its panel the selected day in both calendars; the
+    /// panel browses on its own.
     func testMenuBar() {
         for lang in AppLang.allCases {
             launch(lang)
@@ -359,8 +365,10 @@ final class MacUITests: XCTestCase {
                           "menu bar item: \(item.title) / \(item.label)")
             openMenuBarPanel()
             XCTAssertEqual(text("panelDate"), lang == .fa ? "جمعه ۲۷ آذر ۱۴۰۵" : "Friday 27 Azar 1405")
+            XCTAssertEqual(text("panelOtherDate"), lang == .fa ? "۱۸ دسامبر ۲۰۲۶" : "December 18, 2026")
             click("panelDay-2026-12-21")
             XCTAssertEqual(text("panelDate"), lang == .fa ? "دوشنبه ۳۰ آذر ۱۴۰۵" : "Monday 30 Azar 1405")
+            XCTAssertEqual(text("panelOtherDate"), lang == .fa ? "۲۱ دسامبر ۲۰۲۶" : "December 21, 2026")
             click("panelNext")
             XCTAssertTrue(el("panelDay-2027-01-21").exists, "next month (Dey 1405) shown")
             click("panelToday")
