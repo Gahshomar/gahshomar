@@ -273,7 +273,8 @@ struct AppModelTests {
     }
 
     /// What another version of the app saved: a setting it did not have, or has in another form,
-    /// falls back alone; a pin that is not a date goes alone.
+    /// falls back alone; a pin that is not a date, or is a day the app no longer has (pinned
+    /// before it stopped at 21 March 1799), goes alone, and a copy of the saved list is kept.
     @Test func otherVersionsDataIsKept() {
         let store = MemoryStore([
             AppModel.Keys.prefs: #"{"lang":"fa","calendar":"gregorian","week":"sunday","afghanNames":true,"new":1}"#,
@@ -282,6 +283,16 @@ struct AppModelTests {
         let m = model(store)
         #expect(m.prefs == Prefs(lang: .fa, calendar: "gregorian", occasions: true, week: 1, afghanNames: true))
         #expect(m.pins == ["2027-03-21", "2026-12-21"])
+        #expect(store.values[AppModel.Keys.pins + ".unreadable"] == #"["2027-03-21","someday","2026-12-21"]"#)
+        let old = #"["1789-07-14","2026-12-21","3622-03-21"]"#
+        let early = MemoryStore([AppModel.Keys.pins: old])
+        #expect(model(early).pins == ["2026-12-21"])
+        #expect(early.values[AppModel.Keys.pins] == #"["2026-12-21"]"#)
+        #expect(early.values[AppModel.Keys.pins + ".unreadable"] == old)
+        // Nothing left out: no copy.
+        let whole = MemoryStore([AppModel.Keys.pins: #"["1799-03-21","3622-03-20"]"#])
+        #expect(model(whole).pins == ["1799-03-21", "3622-03-20"])
+        #expect(whole.values[AppModel.Keys.pins + ".unreadable"] == nil)
         let bad = MemoryStore([AppModel.Keys.pins: "{}"])
         #expect(model(bad).pins == ["2026-12-18"])
         #expect(bad.values[AppModel.Keys.pins + ".unreadable"] == "{}")

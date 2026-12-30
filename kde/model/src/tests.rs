@@ -292,3 +292,37 @@ fn the_months_of_1290_to_1303() {
     assert_eq!(a.view()["sel"]["note"], "");
     std::fs::remove_dir_all(dir).ok();
 }
+
+/// A day pinned before the app stopped at 21 March 1799 is left out, and the saved file is copied
+/// once before the app saves over it.
+#[test]
+fn pins_left_out_are_copied() {
+    let (_, dir) = app("en_US.UTF-8");
+    let store = Store::at(&dir);
+    let copies = || {
+        let all = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path());
+        all.filter(|p| p.file_name().unwrap().to_string_lossy().starts_with("kde.unreadable.")).collect::<Vec<_>>()
+    };
+    let pins = |a: &App| a.view()["pins"].as_array().unwrap().iter().map(|p| p["iso"].clone()).collect::<Vec<_>>();
+    // The first and the last day the app has: nothing is left out, nothing is copied.
+    let ends = WindowState { pins: vec!["1799-03-21".into(), "3622-03-20".into()], ..Default::default() };
+    store.save_state(&ends).unwrap();
+    assert_eq!(pins(&App::open(Store::at(&dir), day("2026-12-18"), "en_US.UTF-8")), ["1799-03-21", "3622-03-20"]);
+    assert!(copies().is_empty());
+    let old = WindowState {
+        pins: vec!["1789-07-14".into(), "2026-12-25".into(), "3622-03-21".into(), "soon".into()],
+        side: 380.0,
+        ..Default::default()
+    };
+    store.save_state(&old).unwrap();
+    let saved = std::fs::read(dir.join("kde.json")).unwrap();
+    for _ in 0..2 {
+        assert_eq!(pins(&App::open(Store::at(&dir), day("2026-12-18"), "en_US.UTF-8")), ["2026-12-25"]);
+    }
+    let kept = copies();
+    assert_eq!(kept.len(), 1);
+    assert_eq!(std::fs::read(&kept[0]).unwrap(), saved);
+    let now = store.load_state().unwrap();
+    assert_eq!((now.pins, now.side), (vec!["2026-12-25".to_string()], 380.0));
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -102,15 +102,27 @@ class StoreTest {
         }
     }
 
-    @Test fun unreadablePinsAreDroppedAloneOrCopied() {
-        val sp = prefsFile()
-        sp.edit().putString("pins", "2026-12-25,nonsense,2027-01-05").commit()
-        assertEquals(listOf("2026-12-25", "2027-01-05"), reopened(sp).pins)
-        assertTrue(sp.all.keys.none { it.startsWith("pins.unreadable") })
-        sp.edit().putString("pins", "{broken}").commit()
-        assertEquals(emptyList<String>(), reopened(sp).pins)
-        reopened(sp)
-        assertEquals(listOf("{broken}"), sp.all.filterKeys { it.startsWith("pins.unreadable") }.values.toList())
+    @Test fun pinsLeftOutAreCopiedOnce() {
+        fun copies(sp: android.content.SharedPreferences) = sp.all.filterKeys { it.startsWith("pins.unreadable") }.values.toList()
+        // The first and the last day the app has: nothing is left out, nothing is copied.
+        val whole = prefsFile()
+        whole.edit().putString("pins", "1799-03-21,3622-03-20").commit()
+        assertEquals(listOf("1799-03-21", "3622-03-20"), reopened(whole).pins)
+        assertEquals(emptyList<Any?>(), copies(whole))
+        // A day pinned before the app stopped at 21 March 1799, and a day after its last one.
+        val old = "1789-07-14,2026-12-25,3622-03-21"
+        val early = prefsFile()
+        early.edit().putString("pins", old).commit()
+        assertEquals(listOf("2026-12-25"), reopened(early).pins)
+        reopened(early)
+        assertEquals(listOf(old), copies(early))
+        for (saved in listOf("2026-12-25,nonsense,2027-01-05", "{broken}")) {
+            val sp = prefsFile()
+            sp.edit().putString("pins", saved).commit()
+            assertEquals(saved.split(',').filter { it.startsWith("202") }, reopened(sp).pins)
+            reopened(sp)
+            assertEquals(listOf(saved), copies(sp))
+        }
     }
 
     @Test fun eventsAndSettingsAreKept() {

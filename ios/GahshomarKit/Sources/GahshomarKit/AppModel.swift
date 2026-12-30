@@ -171,12 +171,11 @@ public final class AppModel {
         month = (try? monthOf(calendar: p.cal, iso: today)) ?? (try! makeMonth(calendar: .persian, year: 1405, month: 1))
 
         let savedPins = store.string(forKey: Keys.pins)
-        if let saved = Self.readPins(savedPins) {
-            pins = saved
-        } else {
-            if let savedPins { store.set(savedPins, forKey: Keys.pins + ".unreadable") }
-            pins = [today]
-        }
+        let saved = Self.readPins(savedPins)
+        // Never lose a pin the app leaves out (one pinned before it stopped at the days it has in
+        // both calendars, say): keep a copy of the saved list before the app saves over it.
+        if let savedPins, saved?.all != true { store.set(savedPins, forKey: Keys.pins + ".unreadable") }
+        pins = saved?.pins ?? [today]
         save()
     }
 
@@ -434,11 +433,12 @@ public final class AppModel {
         save()
     }
 
-    /// The saved pinned dates in their order, without any that is not a date; nil when there are none
-    /// saved or they cannot be read.
-    private static func readPins(_ json: String?) -> [String]? {
+    /// The saved pinned dates in their order, without any that is not a date the app has, and
+    /// whether that is all of them; nil when there are none saved or they cannot be read.
+    private static func readPins(_ json: String?) -> (pins: [String], all: Bool)? {
         guard let d = json?.data(using: .utf8), let saved = try? JSONDecoder().decode([String].self, from: d) else { return nil }
-        return saved.filter { (try? weekdayOf(iso: $0)) != nil }
+        let pins = saved.filter { (try? weekdayOf(iso: $0)) != nil }
+        return (pins, pins.count == saved.count)
     }
 
     private func save() {
