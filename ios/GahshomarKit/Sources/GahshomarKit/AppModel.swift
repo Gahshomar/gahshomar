@@ -257,7 +257,7 @@ public final class AppModel {
         let calendarChanged = saved.cal != prefs.cal
         prefs = saved
         if calendarChanged, let m = try? monthOf(calendar: saved.cal, iso: selected) { month = m }
-        pins = Self.readPins(store.string(forKey: Keys.pins)) ?? pins
+        pins = Self.readPins(store.string(forKey: Keys.pins))?.pins ?? pins
         revision += 1
     }
 

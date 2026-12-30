@@ -4,7 +4,7 @@ import XCTest
 /// The pictures for the how-to video of the iPad app: a picture after every step and the places of the touches,
 /// as in qa/howto/iphone.swift, whose `Walk` this uses. On an iPad Pro 13 on its side, where the app shows the
 /// calendar, the pinned dates and the day beside each other. Not a check of the app:
-/// .github/workflows/ios-howto.yml runs it only when this file changes.
+/// .github/workflows/ios-howto.yml runs it only when this file changes (last: with the app of 30 December 2026).
 extension GahshomarUITests {
     private var padLang: AppLang { ProcessInfo.processInfo.environment["HOWTO_LANG"] == "fa" ? .fa : .en }
 

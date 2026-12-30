@@ -4,7 +4,7 @@ import XCTest
 /// The pictures for the how-to video of the iPhone app: one after every step of a walk through the app,
 /// and the place of each touch, in points (howto-<lang>-<part>-taps.json, next to the pictures). Not a check of
 /// the app: .github/workflows/ios-howto.yml puts this file beside ios/GahshomarUITests, on the newest iOS,
-/// only when this file changes. The Mac's clock is set to 18 Dec 2026 first, so the widgets agree.
+/// only when this file changes (last: "Clear All" beside the title of the pinned dates). The Mac's clock is set to 18 Dec 2026 first, so the widgets agree.
 final class Walk {
     let test: GahshomarUITests, name: String
     private(set) var places: [String: [Double]] = [:]
