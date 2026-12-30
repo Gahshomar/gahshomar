@@ -1,0 +1,22 @@
+{
+  "iphone": [
+    {"name": "1-calendar", "headline": ["Two calendars,", "one tap apart"], "screenshot": "main-en-light"},
+    {"name": "2-birthdays", "headline": ["Birthdays stay on", "their Persian date"], "screenshot": "editor-edit-en-dark"},
+    {"name": "3-widgets", "headline": ["Today,", "at a glance"], "screenshot": "widgets-en-light", "layout": "widgets", "other-language": "widgets-fa-light"},
+    {"name": "4-pinned", "headline": ["Pin dates and count", "the days between"], "screenshot": "pinned-en-dark"},
+    {"name": "5-persian", "headline": ["Everything in", "Persian too"], "screenshot": "main-fa-light"},
+    {"name": "6-export", "headline": ["Add your events to", "your own calendar"], "screenshot": "export-en-dark"}
+  ],
+  "ipad": [
+    {"name": "1-board", "headline": ["Month, pinned dates and events together"], "screenshot": "ipad-landscape-en-dark"},
+    {"name": "2-persian", "headline": ["Everything in Persian too"], "screenshot": "ipad-landscape-fa-light"},
+    {"name": "3-portrait", "headline": ["A bigger month", "when you turn it"], "screenshot": "ipad-portrait-en-dark", "layout": "beside"}
+  ],
+  "apple-watch": [
+    {"name": "1-today-english", "screenshot": "watch-today-en"},
+    {"name": "2-coming-english", "screenshot": "watch-coming-en"},
+    {"name": "3-converter-english", "screenshot": "watch-convert-en"},
+    {"name": "4-today-persian", "screenshot": "watch-today-fa"},
+    {"name": "5-converter-persian", "screenshot": "watch-convert-fa"}
+  ]
+}
