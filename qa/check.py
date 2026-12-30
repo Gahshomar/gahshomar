@@ -313,11 +313,12 @@ FILMS = re.compile(r'\.(mp4|m4v|mov|webm|mkv|avi)$', re.I)
 
 # What a store reads from here (decided 2026-12-30): ios-submit.yml sends the App Store page of the iPhone
 # app from ios/appstore/, with ios/scripts/asc-submit.py and ios/scripts/appstore-pictures.py. These are all
-# the files they read there: the settings, the file that names the version to hand in, and for each language
-# of the listing its texts and the headlines of the store pictures. The pictures themselves are made in the
-# workflow and are not kept, so nothing else belongs in that folder: no picture, and no other app's texts.
+# the files they read there, and the page that explains them: the settings, the file that names the version
+# to hand in, and the English texts and the headlines of the store pictures. English only: Apple has no
+# Persian listing, and the rule names no other language. The pictures themselves are made in the workflow
+# and are not kept, so nothing else belongs in that folder: no picture, and no other app's texts.
 APP_STORE_LISTING = re.compile(r'ios/appstore/(README\.md|settings\.json|submit\.txt'
-                               r'|[a-z]{2,3}(-[A-Za-z]{2,4})?/((subtitle|keywords|promotional_text|description|whats_new)\.txt|pictures\.json))')
+                               r'|en-US/((subtitle|keywords|promotional_text|description|whats_new)\.txt|pictures\.json))')
 
 
 def store_materials_not_on_github(files):
@@ -326,8 +327,8 @@ def store_materials_not_on_github(files):
     for p in files:
         if p.startswith('ios/appstore/') and not FILMS.search(p):
             if not APP_STORE_LISTING.fullmatch(p):
-                bad.append(f'{p}: ios/appstore holds only what ios-submit.yml reads for the App Store page (settings.json, submit.txt and '
-                           "a language's texts and pictures.json); other store texts and all store pictures are kept outside this repository")
+                bad.append(f'{p}: ios/appstore holds only what ios-submit.yml reads for the App Store page (settings.json, submit.txt, and in '
+                           'en-US the texts and pictures.json) and its README.md; other store texts and all store pictures are kept outside this repository')
         elif FILMS.search(p) or not p.startswith(('site/', 'web/')) and (STORE_FOLDERS.search(p) or STORE_FILES.search(p)):
             bad.append(f'{p}: store texts, store art and promotional videos are kept outside this repository')
     return bad
