@@ -899,14 +899,29 @@ final class GahshomarUITests: XCTestCase {
         tap("deleteEvent")
         sleep(1)
         let gone = search("Violin exam")
-        // It can be there for some seconds more, and results on screen are not renewed: asked for anew.
-        for i in 1...4 where !gone.waitForNonExistence(timeout: 10) {
+        // A look counts once the search shows what it has for these words. Just after typing it can
+        // still show its first page, which never has the event: the check found it gone four times
+        // within five seconds, and then it came with the results (ios.yml run 52725719787, 2026-12-30).
+        // The results have a line with the word (from the web, or an app's) or, with none, the heading
+        // of the apps to search in (screenshots of iOS 18 and 26).
+        let answered = spotlight.descendants(matching: .any).matching(NSPredicate(
+            format: "(label CONTAINS[c] 'violin' AND elementType != %lu AND elementType != %lu) OR label == 'Search in Apps'",
+            XCUIElement.ElementType.textField.rawValue, XCUIElement.ElementType.searchField.rawValue)).firstMatch
+        for i in 1...5 {
+            if !answered.waitForExistence(timeout: 15) {
+                // Then the look is by time alone: 20 seconds, and further down.
+                print("Search: no results for the words were seen, try \(i)\n\(spotlight.debugDescription)")
+            }
+            snap("search-deleted")
+            // The app's results can come after the web's, and below them.
+            if !gone.waitForExistence(timeout: 5) { scroll(to: gone) }
+            if !gone.exists || i == 5 { break }
+            // It can be there for some seconds more, and results on screen are not renewed: asked for anew.
             print("Search: the deleted event is still there, try \(i)")
+            sleep(10)
             typeAgain("Violin exam")
             sleep(3)
         }
-        snap("search-deleted")
-        scroll(to: gone)
         snap("search-deleted-further-down")
         XCTAssertFalse(gone.exists, "a deleted event is still found")
         XCTAssertTrue(holds("Violin exam"), "the search was for \(spotlightField().value ?? "nothing")")

@@ -351,6 +351,35 @@ struct AppModelTests {
         }
     }
 
+    /// The app's record of what it has put in the device's search: what it no longer has leaves the
+    /// search, and the record only once the search has confirmed it.
+    @Test func searchRecord() {
+        let exam = "e:exam@2026-12-21", yalda = "o:yalda@2026-12-21", sadeh = "o:sadeh@2027-01-30"
+        // Nothing changed: nothing leaves.
+        #expect(Spotlight.gone(from: [exam, yalda, sadeh], now: [exam, yalda, sadeh]).isEmpty)
+        // The event is deleted. Until the search confirms it, it stays in the record, so the next time
+        // the app is left asks again.
+        var out = Spotlight.gone(from: [exam, yalda, sadeh], now: [yalda, sadeh])
+        #expect(out == [exam])
+        var record = out + [yalda, sadeh]
+        #expect(Spotlight.gone(from: record, now: [yalda, sadeh]) == [exam])
+        #expect(Spotlight.record(record, without: out, newest: [yalda, sadeh]) == [yalda, sadeh])
+        // Its date passes: the item of next year's date is another one, and the old one leaves.
+        #expect(Spotlight.gone(from: [exam], now: ["e:exam@2027-12-21"]) == [exam])
+
+        // The occasions are switched off, and on again before the search has confirmed that they left.
+        out = Spotlight.gone(from: [exam, yalda, sadeh], now: [exam])
+        #expect(out == [yalda, sadeh])
+        record = out + [exam]
+        let back = [exam, yalda, sadeh]
+        #expect(Spotlight.gone(from: record, now: back).isEmpty)
+        // They are in the search again, so the late answer does not take them from the record,
+        record = Spotlight.record(back, without: out, newest: back)
+        #expect(record == back)
+        // and switching them off for good still takes them out of the search.
+        #expect(Spotlight.gone(from: record, now: [exam]) == [yalda, sadeh])
+    }
+
     /// Every name and phrase of the Shortcuts actions is in Persian too.
     @Test func shortcutsInPersian() throws {
         let ios = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../..").standardized
