@@ -84,9 +84,9 @@ public enum Spotlight {
         // `done` waits for both the write and the deletion.
         let both = DispatchGroup()
         both.enter()
-        let write: @Sendable () -> Void = {
+        let write: @Sendable (String) -> Void = { when in
             index.indexSearchableItems(found) { error in
-                log.notice("search has \(found.count) items, error: \(String(describing: error), privacy: .public)")
+                log.notice("search has \(found.count) items (\(when, privacy: .public)), error: \(String(describing: error), privacy: .public)")
                 both.leave()
             }
         }
@@ -110,24 +110,32 @@ public enum Spotlight {
                     }
                 }
             }
-            write()
+            write("asked with the deletion")
         } else {
-            // The same the first time: the write is asked for straight after the deletion, not in the
-            // deletion's answer. The app is left by then, and if that answer came after iOS had taken the
-            // app's time back, nothing was written until the app was opened again: a first event was not
-            // found in the search in 3.6 minutes (iOS 27, ios.yml run 52809953857, 2026-12-30; the cause
-            // is likely, not proven, and the lines below tell it the next time). The search takes one
-            // app's requests in the order they were asked.
+            // The same the first time: the write is asked for straight after the deletion, not only in
+            // the deletion's answer. The app is left by then, and if that answer came after iOS had taken
+            // the app's time back, nothing was written until the app was opened again: a first event was
+            // not found in the search in 3.6 minutes (iOS 27, ios.yml run 52809953857, 2026-12-30; the
+            // cause is likely, not proven, and the lines below tell it the next time).
+            // Here the deletion and the write are of the same items, and nothing says that the search
+            // does them in the order they were asked. So the items are written once more in the
+            // deletion's answer (same ids: it writes over them): had the deletion come second and taken
+            // them out, they are back. Not if a later call has written other items since: that call
+            // writes its own again, and these could hold an event deleted in between.
             log.notice("search: first time, all of the app's items make way for \(found.count)")
             both.enter()
             index.deleteSearchableItems(withDomainIdentifiers: [domain]) { error in
                 log.notice("search: the old items made way, error: \(String(describing: error), privacy: .public)")
-                DispatchQueue.main.async {
-                    if error == nil { UserDefaults.standard.set(now, forKey: recordKey) }
+                Task { @MainActor in
+                    if error == nil, newest == now {
+                        UserDefaults.standard.set(now, forKey: recordKey)
+                        both.enter()
+                        write("again, after the old items made way")
+                    }
                     both.leave()
                 }
             }
-            write()
+            write("asked with the deletion")
         }
         both.notify(queue: .main) { done() }
     }
