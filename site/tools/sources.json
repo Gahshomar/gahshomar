@@ -204,22 +204,14 @@
       "workflow": "ios.yml",
       "paths": [
         "ios/GahshomarWidgets",
-        "ios/Gahshomar/EventEditor.swift"
+        "ios/Gahshomar"
       ],
-      "commit": "ee007b128bf914840979f7f9e2f5fd963f03cd5f",
+      "commit": "42e5e7ec7c7bd3aadcce84f885a9bdea83d48746",
       "shots": [
-        "w/ios-small-fa-l",
-        "w/ios-small-fa-d",
-        "w/ios-small-en-l",
-        "w/ios-small-en-d",
-        "w/ios-medium-fa-l",
-        "w/ios-medium-fa-d",
-        "w/ios-medium-en-l",
-        "w/ios-medium-en-d",
-        "w/ios-large-fa-l",
-        "w/ios-large-fa-d",
-        "w/ios-large-en-l",
-        "w/ios-large-en-d",
+        "w/lineup-iphone-fa-l",
+        "w/lineup-iphone-fa-d",
+        "w/lineup-iphone-en-l",
+        "w/lineup-iphone-en-d",
         "w/widgets-fa-l",
         "w/widgets-fa-d",
         "w/widgets-en-l",
@@ -235,46 +227,15 @@
         "android/app/src/main",
         "android/core/src/main"
       ],
-      "commit": "37883b51b1785042b2e9907eb3147457ca37e50c",
+      "commit": "f15e8d184c72406bda032cbcef1265c901ac61ac",
       "shots": [
-        "w/and-coming-fa-l",
-        "w/and-coming-fa-d",
-        "w/and-coming-en-l",
-        "w/and-coming-en-d",
-        "w/and-month-fa-l",
-        "w/and-month-fa-d",
-        "w/and-month-en-l",
-        "w/and-month-en-d",
+        "w/lineup-android-fa-l",
+        "w/lineup-android-fa-d",
+        "w/lineup-android-en-l",
+        "w/lineup-android-en-d",
         "w/editor-en-l",
         "w/editor-fa-l",
         "w/editor-fa-d"
-      ]
-    },
-    "cutouts-mac": {
-      "from": "macos.yml artifact mac-screenshots-ui, cut out by cutouts.py; a person or Claude session runs it and looks at the result, so check_sync.py only warns",
-      "review": true,
-      "workflow": "macos.yml",
-      "paths": [
-        "ios/GahshomarMac"
-      ],
-      "commit": "358cd605f510ee662d9711474a9096cdd0cc2053",
-      "shots": [
-        "w/pc-fa-d",
-        "w/pc-en-d"
-      ]
-    },
-    "cutouts-windows": {
-      "from": "windows.yml artifact website-shots, cut out by cutouts.py; a person or Claude session runs it and looks at the result, so check_sync.py only warns",
-      "review": true,
-      "workflow": "windows.yml",
-      "paths": [
-        "windows/Gahshomar",
-        "windows/GahshomarKit"
-      ],
-      "commit": "37883b51b1785042b2e9907eb3147457ca37e50c",
-      "shots": [
-        "w/pc-fa-l",
-        "w/pc-en-l"
       ]
     },
     "store-android": {

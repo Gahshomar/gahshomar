@@ -187,7 +187,7 @@ for (const lang of LANGS) {
       await expect(line(page)).not.toHaveAttribute('data-core');
       await expect(line(page)).toHaveText('');
       await expect(page.locator('#occ span')).toHaveCount(0);
-      const top = () => page.locator('.glances').evaluate((el) => el.getBoundingClientRect().top);
+      const top = () => page.locator('.lineup').evaluate((el) => el.getBoundingClientRect().top);
       return { errors, release, top };
     }
 
