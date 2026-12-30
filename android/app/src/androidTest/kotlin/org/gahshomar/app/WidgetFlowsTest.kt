@@ -6,6 +6,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import org.gahshomar.app.glance.MonthWidgetReceiver
@@ -41,9 +42,10 @@ class WidgetFlowsTest {
     /** Each step is written on the video as a caption (scripts/record-flows.sh). */
     private fun step(en: String, fa: String) = android.util.Log.i("GahshomarFlow", "step: " + if (lang == Lang.FA) fa else en)
 
-    private fun click(text: String, ms: Long = 1800) {
-        val o = device.wait(Until.findObject(By.text(text)), 8_000)
-        assertNotNull("No \"$text\" on screen", o)
+    private fun click(text: String, ms: Long = 1800) = click(By.text(text), ms)
+    private fun click(what: BySelector, ms: Long = 1800) {
+        val o = device.wait(Until.findObject(what), 8_000)
+        assertNotNull("No $what on screen", o)
         o.click()
         beat(ms)
     }
@@ -82,10 +84,7 @@ class WidgetFlowsTest {
 
         // The month widget: next month, the 12 months, pick one, Gregorian, back to Today.
         step("Month widget: next month x2", "ابزارک ماه: دو بار ماه بعد")
-        // On this English phone a Persian widget runs right to left, so its "next" points left.
-        val next = if (lang == Lang.FA && ctx.resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_LTR) "‹" else "›"
-        click(next)
-        click(next)
+        repeat(2) { click(By.desc(f.t.nextMonth)) }
         val title = f.monthTitle(monthOf(CalendarKind.PERSIAN, today()))
         val head = device.wait(Until.findObject(By.textContains("▾")), 8_000)
         assertNotNull("No month title on the widget ($title)", head)
@@ -103,6 +102,11 @@ class WidgetFlowsTest {
         step("Switch to Gregorian and back, then Today", "رفتن به میلادی و بازگشت، سپس امروز")
         click(f.calName(CalendarKind.GREGORIAN), 2200)
         click(f.calName(CalendarKind.PERSIAN))
+        click(f.t.today, 2500)
+        step("Tap the 15th: both its dates show", "زدن روی روز ۱۵: هر دو تاریخ آن")
+        click(f.num(15))
+        val other = f.long(java.time.LocalDate.parse(monthOf(CalendarKind.PERSIAN, today()).firstDay).plusDays(14).toString(), CalendarKind.GREGORIAN)
+        assertNotNull("No $other on the widget", device.wait(Until.findObject(By.textContains(other)), 8_000))
         click(f.t.today, 2500)
 
         // The Quick Settings tile: added, then seen in the opened shade.

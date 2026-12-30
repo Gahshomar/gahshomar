@@ -143,7 +143,7 @@ class ReleasedWidgetsTest {
         val before = main { title() }
         assertTrue("No month title: " + main { said(month) }, before.isNotEmpty())
         main {
-            val next: View = tree(month).first { (it as? TextView)?.text?.toString() == "›" }
+            val next: View = tree(month).first { it.contentDescription?.toString() in setOf("Next month", "ماه بعد") }
             generateSequence(next) { it.parent as? View }.first { it.hasOnClickListeners() }.performClick()
         }
         assertTrue("The next month button does nothing: $before", waitFor(30_000) { title().let { it.isNotEmpty() && it != before } })

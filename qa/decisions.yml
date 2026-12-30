@@ -53,7 +53,11 @@ rules:
       dragging, for example), the app uses it instead of a hand-written one, if possible.
     exceptions: >-
       A small addition around the component is fine where it falls short, such as putting a
-      quickly dropped row where the pointer let go in the KDE app.
+      quickly dropped row where the pointer let go in the KDE app. The Month widget on Android
+      uses Glance's own buttons for its arrows, and for the month and Today where they fit
+      (decided 2026-12-30). On small widgets and with large text the month and Today keep a drawn
+      shape, because Glance's FilledButton has one text size and one padding; so does the
+      calendar switch, because Glance has no segmented buttons.
     applies: [ios, mac, watch, android, wear, windows, linux, gnome, kde]
     review: Does the diff add a hand-written control or gesture where the platform has its own?
 
@@ -275,8 +279,10 @@ rules:
       The Apple Watch converter names the calendar of its result on the line above it, before the
       weekday ("Gregorian · Friday"; decided 2026-12-30): the wheels are in one calendar and the
       result in the other, and nothing else on the watch says which calendar the result is in.
+      The Wear OS converter names the calendar over each of its two rows: they are the labels of
+      two inputs, either of which can be set.
     applies: [all]
-    review: Does a date beside the same day's other date carry "Persian", "Gregorian", شمسی or میلادی? (The line above the Apple Watch converter's result may.)
+    review: Does a date beside the same day's other date carry "Persian", "Gregorian", شمسی or میلادی? (The line above the Apple Watch converter's result and the labels of the Wear OS converter's two rows may.)
 
   - id: no-holidays
     since: 2026-12-17
@@ -600,7 +606,7 @@ rules:
       calendars' names (two-dates-unnamed). A tap changes both. Surfaces without days to tap stay
       Persian only (glance-persian-only). The other apps follow one at a time and are added to
       `applies` then.
-    applies: [ios, mac]
+    applies: [ios, mac, android]
     review: In the pictures of the large month widget and the Mac's menu bar panel, before and after a tap on a day, does the selected day stand in both calendars, whole, and do both dates belong to the same day?
 
   - id: small-widget-coming-up
