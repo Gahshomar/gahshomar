@@ -532,6 +532,7 @@ private fun SideColumn(s: AppState, modifier: Modifier, threePanes: Boolean = fa
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            DateNote(s, Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp))
             // Three panes: the day's own events first, then what comes after it.
             val onDay = if (threePanes) list.filter { it.date == s.sel } else emptyList()
             val later = if (threePanes) list.filter { it.date != s.sel } else list

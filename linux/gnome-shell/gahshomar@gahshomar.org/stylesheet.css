@@ -4,6 +4,8 @@
 .gahshomar-box { spacing: 6px; min-width: 300px; padding: 6px 12px; }
 .gahshomar-caption { font-size: 0.9em; color: -st-accent-color; font-weight: bold; }
 .gahshomar-title { font-size: 1.25em; font-weight: bold; }
+/* As wide as the month under it at most, so the sentence wraps and the menu keeps its width. */
+.gahshomar-note { font-size: 0.9em; color: rgba(127, 127, 127, 1); max-width: 300px; }
 .gahshomar-card { spacing: 6px; padding: 6px; border-radius: 12px; background-color: rgba(127, 127, 127, 0.12); }
 .gahshomar-row { spacing: 6px; }
 .gahshomar-segmented { spacing: 2px; padding: 2px; border-radius: 99px; background-color: rgba(127, 127, 127, 0.15); }

@@ -62,8 +62,13 @@ function gridKeys(e: React.KeyboardEvent, rtl: boolean) {
   cells[j].focus();
 }
 
-/** The month button: one tap opens the twelve months of the calendar `cal`. */
-export function MonthDrop({ id, cal, month, pick, className }: { id: string; cal: 'persian' | 'gregorian'; month: number; pick(m: number): void; className?: string }) {
+/**
+ * The month button: one tap opens the twelve months of the calendar `cal`. `can` says which of them
+ * can be opened (all, when it is left out): in the first and the last year the app covers, some cannot.
+ */
+export function MonthDrop({ id, cal, month, pick, can, className }: {
+  id: string; cal: 'persian' | 'gregorian'; month: number; pick(m: number): void; can?(m: number): boolean; className?: string;
+}) {
   const { f, rtl } = useApp();
   const [open, setOpen] = useState(false);
   return (
@@ -71,6 +76,7 @@ export function MonthDrop({ id, cal, month, pick, className }: { id: string; cal
       <div className="g34" role="listbox" aria-label="Month" onKeyDown={(e) => gridKeys(e, rtl)}>
         {Array.from({ length: 12 }, (_, i) => (
           <button type="button" key={i} role="option" aria-selected={i + 1 === month} tabIndex={i + 1 === month ? 0 : -1}
+            disabled={open && can ? !can(i + 1) : false}
             onClick={() => { pick(i + 1); setOpen(false); document.getElementById(id)?.focus(); }}>
             {f.monthName(cal, i + 1)}
           </button>
@@ -87,8 +93,11 @@ function typedYear(text: string): number {
   return parseInt(t, 10);
 }
 
-/** The year button: twelve years at a time, arrows for earlier and later ones, and a field to type any year. */
-export function YearDrop({ id, year, pick }: { id: string; year: number; pick(y: number): boolean }) {
+/**
+ * The year button: twelve years at a time, arrows for earlier and later ones, and a field to type any year.
+ * `can` says whether a year can be opened; the others, and an arrow that leads only to such years, are disabled.
+ */
+export function YearDrop({ id, year, pick, can }: { id: string; year: number; pick(y: number): boolean; can(y: number): boolean }) {
   const { f, rtl } = useApp();
   const [open, setOpen] = useState(false);
   const [start, setStart] = useState(year - 4);
@@ -103,11 +112,15 @@ export function YearDrop({ id, year, pick }: { id: string; year: number; pick(y:
     return true;
   };
 
-  const years = Array.from({ length: 12 }, (_, i) => start + i).filter((y) => y > 0 && y < 10000);
+  const page = (from: number) => Array.from({ length: 12 }, (_, i) => from + i).filter((y) => y > 0 && y < 10000);
+  const years = page(start);
+  // Asked only while the popover is open: each answer is a few calls into the core.
+  const ok = new Set(open ? years.filter(can) : years);
+  const earlier = open && page(start - 12).some(can), later = open && page(start + 12).some(can);
   return (
     <Drop id={id} label={f.num(year)} aria="Year" open={open} setOpen={toggle}>
       <div className="ypick">
-        <button type="button" className="ib" aria-label="Earlier years" onClick={() => setStart(start - 12)}><IPrev /></button>
+        <button type="button" className="ib" aria-label="Earlier years" disabled={!earlier} onClick={() => setStart(start - 12)}><IPrev /></button>
         <input
           type="text" inputMode="numeric" aria-label="Type a year" placeholder={f.num(year)}
           maxLength={4} autoComplete="off" value={text ?? ''} aria-invalid={bad || undefined}
@@ -125,12 +138,12 @@ export function YearDrop({ id, year, pick }: { id: string; year: number; pick(y:
             setBad(!(y > 0 && done(y)));
           }}
         />
-        <button type="button" className="ib" aria-label="Later years" onClick={() => setStart(start + 12)}><INext /></button>
+        <button type="button" className="ib" aria-label="Later years" disabled={!later} onClick={() => setStart(start + 12)}><INext /></button>
       </div>
       <div className="g34" role="listbox" aria-label="Year" onKeyDown={(e) => gridKeys(e, rtl)}>
         {years.map((y, i) => (
           // The year shown is the one to tab to; on a page without it, the first year is.
-          <button type="button" key={y} role="option" aria-selected={y === year} tabIndex={y === year || (!years.includes(year) && i === 0) ? 0 : -1} onClick={() => done(y)}>
+          <button type="button" key={y} role="option" aria-selected={y === year} tabIndex={y === year || (!years.includes(year) && i === 0) ? 0 : -1} disabled={!ok.has(y)} onClick={() => done(y)}>
             {f.num(y)}
           </button>
         ))}

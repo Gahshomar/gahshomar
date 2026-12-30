@@ -287,6 +287,7 @@ FULL_NAME = {
     'site/index.html': [f'<title>{FULL_EN}</title>', f"en: '{FULL_EN}', fa: '{FULL_FA}'",
                         '.replace(T[lang].name, FULL[lang])'],  # the platform pages' titles
     'site/privacy/index.html': [f'| {FULL_EN}</title>'],
+    'site/support/index.html': [f'| {FULL_EN}</title>'],
     'site/code-signing/index.html': [f'| {FULL_EN}</title>'],
     'ios/GahshomarKit/Sources/GahshomarKit/Strings.swift': [f'fullName: "{FULL_EN}"', f'fullName: "{FULL_FA}"'],
     'ios/GahshomarMac/Commands.swift': ['.applicationName: t.fullName'],
@@ -334,6 +335,292 @@ def store_materials_not_on_github(files):
     return bad
 
 
+# The occasions and their dates are the core's (core/src/occasions.rs). Two surfaces cannot call
+# the core and carry a copy: the Garmin app and the GNOME extension (tables written from the core by
+# its generators). Each copy must say what the core says. The website's countdown asks the core
+# (site_date_from_core).
+OCCASIONS_RS = 'core/src/occasions.rs'
+OCC_DEF = re.compile(r'Def\s*\{\s*key:\s*"([a-z-]+)",\s*en:\s*"([^"]+)",.*?rule:\s*Rule::(?:Fixed\((\d+),\s*(\d+)\)|(EveOfLastWednesday))', re.S)
+# Decided dates that a wrong "correction" in the core must not move (Mehregan: 10 Mehr, 2026-12-30).
+OCC_DECIDED = {'nowruz': (1, 1), 'sizdah-bedar': (1, 13), 'mehregan': (7, 10), 'yalda': (9, 30)}
+GARMIN_TABLES = 'garmin/source/CoreTables.mc'
+GNOME_TABLES = 'linux/gnome-shell/gahshomar@gahshomar.org/tables.js'
+
+
+def core_occasions():
+    """key -> (English name, month, day); month and day 0 for the one that has no fixed date."""
+    return {k: (en, int(m or 0), int(d or 0)) for k, en, m, d, _ in OCC_DEF.findall(text_of(OCCASIONS_RS) or '')}
+
+
+def int_list(text, name):
+    m = re.search(name + r'\s*=\s*\[([^\]]*)\]', text)
+    return [int(x) for x in re.findall(r'-?\d+', m.group(1))] if m else None
+
+
+def occasion_dates_match_the_core(files):
+    if OCCASIONS_RS not in files:
+        return []
+    core = core_occasions()
+    bad = [f'{OCCASIONS_RS}: {k} is decided to be on {m}/{d} (month/day); the core has {core.get(k, ("", "?", "?"))[1:]}'
+           for k, (m, d) in OCC_DECIDED.items() if core.get(k, ('', 0, 0))[1:] != (m, d)]
+    if 'chaharshanbe-suri' not in core or core['chaharshanbe-suri'][1:] != (0, 0):
+        bad.append(f'{OCCASIONS_RS}: Chaharshanbe Suri is the eve of the last Wednesday of the year, not a fixed date')
+    dates = [(m, d) for _, m, d in core.values()]
+    if GARMIN_TABLES in files:
+        t = text_of(GARMIN_TABLES) or ''
+        months, days = int_list(t, 'OCC_MONTH'), int_list(t, 'OCC_DAY')
+        if months is None or days is None or list(zip(months, days)) != dates:
+            bad.append(f'{GARMIN_TABLES}: the occasions\' dates are not the core\'s; write it again with '
+                       '`cargo run -p gahshomar-core --example garmin_table`')
+    if GNOME_TABLES in files:
+        t = text_of(GNOME_TABLES) or ''
+        # {"d": 10, "key": "mehregan", "m": 7}, with the keys in any order
+        got = {}
+        for block in re.findall(r'\{[^{}]*"key"\s*:\s*"[a-z-]+"[^{}]*\}', t):
+            key = re.search(r'"key"\s*:\s*"([a-z-]+)"', block).group(1)
+            m, d = re.search(r'"m"\s*:\s*(\d+)', block), re.search(r'"d"\s*:\s*(\d+)', block)
+            if m and d:
+                got[key] = (int(m.group(1)), int(d.group(1)))
+        if got != {k: (m, d) for k, (_, m, d) in core.items()}:
+            bad.append(f'{GNOME_TABLES}: the occasions\' dates are not the core\'s; write it again with '
+                       '`cargo run -p gahshomar-linux --example gnome_tables`')
+    return bad
+
+
+# A date typed into a search or given to an assistant is read by the core (core/src/typed.rs), so the
+# same text is the same day everywhere. These are the surfaces that take one, and what each must call.
+TYPED_READER = 'core/src/typed.rs'
+TYPED_SURFACES = {
+    'linux/common/src/search.rs': 'typed::typed_day',
+    'kde/model/src/search.rs': 'typed::typed_day',
+    'linux/cli/src/main.rs': 'typed::read_typed_date',
+    'mcp/src/server.rs': 'read_typed_date',
+    'windows/GahshomarKit/Palette.cs': 'GahshomarCore.ReadTypedDate',
+}
+# A guess of the calendar from the year, written again outside the core: "y < 1700 ? Persian : Gregorian".
+OWN_GUESS = re.compile(r'(?:<=?|>=?)\s*1[6-9]\d\d\b[^\n;]{0,40}\b(?:Persian|Gregorian|PERSIAN|GREGORIAN)\b')
+
+
+def typed_dates_read_by_the_core(files):
+    bad = []
+    # 1799 is the year of the first Gregorian day of the range (rule dates-only-in-range).
+    if TYPED_READER in files and not re.search(r'FIRST_GREGORIAN_GUESS: i32 = 1799;', text_of(TYPED_READER) or ''):
+        bad.append(f'{TYPED_READER}: a typed year before 1799 is read as Persian, 1799 and later as Gregorian (FIRST_GREGORIAN_GUESS)')
+    for p, call in TYPED_SURFACES.items():
+        if p not in files:
+            continue
+        t = text_of(p) or ''
+        if p.endswith('.rs') and '#[cfg(test)]' in t:
+            t = t[:t.index('#[cfg(test)]')]
+        if call not in t:
+            bad.append(f'{p}: reads a typed date without the core\'s reader ({call})')
+        for m in OWN_GUESS.finditer(t):
+            line = t.count('\n', 0, m.start()) + 1
+            bad.append(f'{p}:{line}: guesses the calendar from the year itself; the core\'s reader does that (core/src/typed.rs)')
+    return bad
+
+
+# How far the dates are known, wherever Gahshomar says it: the same four facts, and not more than is known.
+DATE_CLAIMS = ['core/README.md', 'core/src/day.rs', 'mcp/README.md', 'mcp/src/server.rs']
+CLAIM_FACTS = [(r'1206 to 1498', 'the years that match the Calendar Center\'s table (1206 to 1498)'),
+               (r'1502\b[^\n]{0,12}\(2123\)', 'the last year set by astronomy, 1502 (2123)'),
+               (r'[Pp]rojections?', 'that later years are projections'),
+               (r'1304\b[^\n]{0,12}\(1925\)', 'that dates before 1304 (1925) may differ by a day from documents of the time'),
+               (r'1290 to 1303', 'that 1290 to 1303 use the months of the time')]
+OVERCLAIM = re.compile(r'official\s+(astronomical\s+)?calendar\s+from\s+1178\s+to\s+3000|(exact|accurate|correct)\w*\s+(from\s+1178\s+)?(up\s+)?to\s+3000', re.I)
+DAY_RS = 'core/src/day.rs'
+RANGE_CONSTS = [r'MIN_PERSIAN_YEAR: i32 = 1178;', r'MAX_PERSIAN_YEAR: i32 = 3000;', r'MIN_UNIX_DAYS: i32 = -62_377;', r'MAX_UNIX_DAYS: i32 = 603_459;']
+
+
+def dates_claimed_as_known(files):
+    bad = []
+    for p in DATE_CLAIMS:
+        if p not in files:
+            continue
+        t = re.sub(r'\s*\n\s*(//[/!]?|\\)?\s*', ' ', text_of(p) or '')  # sentences run over lines of prose, comments and strings
+        bad += [f'{p}: where it says how far the dates are known, it must say {what}' for rx, what in CLAIM_FACTS if not re.search(rx, t)]
+    for p in files:
+        if p.startswith('qa/') or not p.endswith(('.md', '.rs', '.html', '.txt', '.ts', '.tsx', '.swift', '.kt', '.cs', '.xml', '.json', '.mc', '.js')):
+            continue
+        t = text_of(p)
+        if t and '3000' in t:
+            flat = re.sub(r'\s*\n\s*(//[/!]?|\\)?\s*', ' ', t)
+            if OVERCLAIM.search(flat):
+                bad.append(f'{p}: claims more than is known about the dates up to 3000; years from 1503 (2124) on are projections')
+    if DAY_RS in files:
+        t = text_of(DAY_RS) or ''
+        bad += [f'{DAY_RS}: the range is 1 Farvardin 1178 (1799-03-21) to the last day of 3000 (3622-03-20); expected `{c}`'
+                for c in RANGE_CONSTS if c not in t]
+    return bad
+
+
+# 1290 to 1303: one table of month lengths, the same in the core and in the two copies the
+# core's generators write. A digit is a month's length less 29, twelve to a year.
+OLD_MONTHS = ('123222210101' '222232110101' '222322111011' '122322111011' '123222210101' '222232110101' '222322111011'
+              '122322111011' '123222210011' '222232110101' '222322111011' '122322111011' '123222201011' '123231210101')
+OLD_COPIES = [('garmin/source/CoreTables.mc', r'const OLD_FIRST_YEAR = 1290;\s*const OLD_LAST_YEAR = 1303;\s*const OLD_MONTHS = "(\d+)";'),
+              ('linux/gnome-shell/gahshomar@gahshomar.org/tables.js', r'"oldFirstYear": 1290,\s*"oldLastYear": 1303,\s*"oldMonths": "(\d+)"')]
+DOCUMENTS = 'core/tests/data/dated_documents.txt'
+# Pairs the documents file must keep, and days the golden test must name.
+OLD_PAIRS = ['1921-02-21 1299-12-03 G', '1921-02-26 1299-12-08 G', 'Tue 1304-01-11 w']
+OLD_GOLDEN = ['persian(1298, 8, 4).unwrap(), "1919-10-28"', 'persian(1299, 12, 3).unwrap(), "1921-02-21"', 'persian(1302, 3, 32).unwrap(), "1923-06-22"',
+              'persian(1303, 12, 30).unwrap(), "1925-03-20"', 'persian(1304, 1, 11).unwrap(), "1925-03-31"', 'dated_documents.txt']
+OLD_SAID = [('core/README.md', r'4 Aban 1298'), ('core/README.md', r'differs? by (one|a) day'), ('core/src/format.rs', r'may differ by a day'),
+            ('mcp/src/server.rs', r'differ by a day'), ('linux/cli/src/main.rs', r'date_note')]
+# Where each app shows the core's sentence with a date before 1304: the selected day's panel, and
+# the assistants' answers. The watches have none (the rule's exception).
+OLD_SHOWN = [('web/src/DayPanel.tsx', r'f\.note\(sel\)'), ('kde/app/qml/DayColumn.qml', r'sel\.note'), ('kde/model/src/lib.rs', r'date_note\('),
+             ('linux/gtk/src/side.rs', r'date_note\(sel'), ('windows/Gahshomar/Views/CalendarPage.xaml.cs', r'f\.DateNote\(M\.Selected\)'),
+             ('android/app/src/main/kotlin/org/gahshomar/app/ui/CalendarParts.kt', r'\bDateNote\(s,'), ('android/app/src/main/kotlin/org/gahshomar/app/ui/Layouts.kt', r'\bDateNote\(s,'),
+             ('android/app/src/main/kotlin/org/gahshomar/app/assistant/AssistantFunctions.kt', r'f\.note\(iso\)'),
+             ('ios/Gahshomar/DayList.swift', r'model\.dateNote'), ('ios/Gahshomar/TabletView.swift', r'model\.dateNote'), ('ios/GahshomarMac/DayColumn.swift', r'model\.dateNote'),
+             ('ios/Gahshomar/Intents.swift', r'f\.dateNote\(day\)'), ('linux/gnome-shell/gahshomar@gahshomar.org/extension.js', r'C\.dateNote\(u, lang\)'),
+             ('linux/gnome-shell/gahshomar@gahshomar.org/tables.js', r'"oldDate": "[^"]*may differ by a day')]
+
+
+def months_of_1290_to_1303_one_table(files):
+    bad = []
+    if DAY_RS in files:
+        t = text_of(DAY_RS) or ''
+        m = re.search(r'FIRST_RECONSTRUCTED_YEAR: i32 = 1290;.*?LAST_RECONSTRUCTED_YEAR: i32 = 1303;.*?RECONSTRUCTED_MONTHS: \[\[u8; 12\]; 14\] = \[(.*?)\n\];', t, re.S)
+        rows = re.findall(r'\[([\d, ]+)\]', m.group(1)) if m else []
+        table = ''.join(str(int(n) - 29) if 29 <= int(n) <= 32 else '?' for r in rows for n in r.split(','))
+        if not m:
+            bad.append(f'{DAY_RS}: no table of the months of 1290 to 1303 (RECONSTRUCTED_MONTHS, FIRST_RECONSTRUCTED_YEAR 1290, LAST_RECONSTRUCTED_YEAR 1303)')
+        elif table != OLD_MONTHS:
+            years = [1290 + i for i in range(14) if table[12 * i:12 * i + 12] != OLD_MONTHS[12 * i:12 * i + 12]]
+            bad.append(f'{DAY_RS}: the months of {", ".join(map(str, years))} are not the decided ones (rule dates-1290-1303-as-written); '
+                       'a change to the table is a new decision')
+    for p, rx in OLD_COPIES:
+        if p in files:
+            m = re.search(rx, text_of(p) or '')
+            if not m or m.group(1) != OLD_MONTHS:
+                bad.append(f'{p}: its months of 1290 to 1303 are not the core\'s; run the generator (core/examples/garmin_table.rs, linux/common/examples/gnome_tables.rs)')
+    if DAY_RS in files and DOCUMENTS not in files:
+        bad.append(f'{DOCUMENTS}: the dated documents the table is tested against are missing')
+    if DOCUMENTS in files:
+        t = text_of(DOCUMENTS) or ''
+        bad += [f'{DOCUMENTS}: the pair "{p}" is gone' for p in OLD_PAIRS if not re.search('^' + re.escape(p) + r'\b', t, re.M)]
+        if DOCUMENTS.replace('.txt', '_not_matched.txt') not in files:
+            bad.append(f'{DOCUMENTS}: the list of the pairs the core does not give (dated_documents_not_matched.txt) is missing')
+    golden = 'core/tests/golden.rs'
+    if golden in files:
+        t = text_of(golden) or ''
+        bad += [f'{golden}: no longer tests `{g}`' for g in OLD_GOLDEN if g not in t]
+    for p, rx in OLD_SAID:
+        if p in files and not re.search(rx, re.sub(r'\s*\n\s*(//[/!]?|\\)?\s*', ' ', text_of(p) or '')):
+            bad.append(f'{p}: must say that a date of 1290 to 1303 may differ by a day (expected /{rx}/)')
+    for p, rx in OLD_SHOWN:
+        if p in files and not re.search(rx, text_of(p) or ''):
+            bad.append(f'{p}: must show the core\'s sentence with a date before 1304, that a document of the time may differ by a day (expected /{rx}/)')
+    return bad
+
+
+# The website's front page asks the core for the date; it works nothing out itself.
+SITE_OWN_DATES = [
+    (re.compile(r'\bIntl\.|toLocale\w*String|-u-ca-|ca-persian'), "asks the browser for a date or a calendar; the date comes from the core (app/site-core.js)"),
+    (re.compile(r'\bOCC\b|\bocc\s*:'), 'has a list of occasions of its own; their names and dates come from the core'),
+]
+
+
+def site_date_from_core(files):
+    bad = []
+    page = text_of('site/index.html') or ''
+    for rx, what in SITE_OWN_DATES:
+        for m in rx.finditer(page):
+            bad.append(f'site/index.html:{page.count(chr(10), 0, m.start()) + 1}: {what}')
+    if 'app/site-core.js' not in page:
+        bad.append('site/index.html: does not load the core (app/site-core.js)')
+    # The web app's build writes that file, under that name, from src/site.ts.
+    build = text_of('web/vite.config.ts') or ''
+    for want in ("'site-core.js'", "'src/site.ts'"):
+        if want not in build:
+            bad.append(f'web/vite.config.ts: should write the front page\'s part of the core: {want}')
+    if 'web/src/site.ts' not in files:
+        bad.append('web/src/site.ts is missing: the front page takes its date from it')
+    return bad
+
+
+SUPPORT_URL = 'https://gahshomar.org/support/'
+# An email address, a mail or phone link, or a phone number (eight digits or more, with the usual signs between them).
+CONTACT = re.compile(r'[\w.+-]+@[\w-]+\.[\w.-]+|mailto:|tel:|\+?[0-9۰-۹][0-9۰-۹ ().-]{6,}[0-9۰-۹]')
+
+
+def support_page(files):
+    p = 'site/support/index.html'
+    page = text_of(p) if p in files else None
+    if page is None:
+        return [f'{p} is missing']
+    bad = []
+    # Only what a visitor reads or follows: the style sheet's code points and sizes are no phone numbers.
+    body = re.sub(r'(?s)<style>.*?</style>', '', page)
+    for m in CONTACT.finditer(body):
+        bad.append(f'{p}: "{m.group(0)}": the Support page gives no email address and no phone number')
+    for lang in ('en', 'fa'):
+        m = re.search(rf'(?s)<section lang="{lang}"[^>]*>(.*?)</section>', body)
+        if not m:
+            bad.append(f'{p}: no part in {"English" if lang == "en" else "Persian"} (<section lang="{lang}">)')
+            continue
+        for href, what in (('https://github.com/Gahshomar/gahshomar/issues', 'where a problem is reported'), ('../privacy/', 'the privacy page')):
+            if f'href="{href}"' not in m.group(1):
+                bad.append(f'{p}: the {"English" if lang == "en" else "Persian"} part does not link to {what} ({href})')
+    if "'support'" not in (text_of('site/tools/build_site.py') or ''):
+        bad.append('site/tools/build_site.py: does not copy the Support page into the built site')
+    if 'href="support/"' not in (text_of('site/index.html') or ''):
+        bad.append('site/index.html: the footer does not lead to the Support page')
+    try:
+        url = json.loads(text_of('ios/appstore/settings.json') or '{}').get('supportUrl')
+    except ValueError:
+        url = None
+    if url != SUPPORT_URL:
+        bad.append(f'ios/appstore/settings.json: supportUrl is {url}, should be {SUPPORT_URL}')
+    return bad
+
+
+# "Clear All" of the pinned dates is beside their title and is no row of the list (decided 2026-12-30).
+# What the code has to say for that, and what the UI tests have to look at. Whether it is so on screen
+# is the tests' to see (checkClearAllBesideTitle, in ios.yml).
+PINNED_ROWS = 'ios/Gahshomar/PinnedRows.swift'
+PINNED_TAB = 'ios/Gahshomar/PinnedView.swift'
+PINNED_BOARD = 'ios/Gahshomar/TabletView.swift'
+PINNED_MAC = 'ios/GahshomarMac/PinnedTable.swift'
+PINNED_TESTS = ['ios/GahshomarUITests/GahshomarUITests.swift', 'ios/GahshomarUITests/LayoutChecks.swift']
+PINNED_WALKS = ['qa/howto/iphone.swift']
+
+
+def clear_all_beside_title(files):
+    if PINNED_TAB not in files:
+        return []
+    bad = []
+    src = {p: text_of(p) or '' for p in [PINNED_ROWS, PINNED_TAB, PINNED_BOARD, PINNED_MAC, *PINNED_TESTS, *PINNED_WALKS] if p in files}
+    if 'clearAll' in src.get(PINNED_ROWS, ''):
+        bad.append(f'{PINNED_ROWS}: "Clear All" is among the rows of the pinned dates; it is beside their title (PinnedTitleBar)')
+    tab = src[PINNED_TAB]
+    bar = re.search(r'struct PinnedTitleBar: View \{.*?\n\}\n', tab, re.S)
+    if not bar or not re.search(r'Text\(t\.pinnedTitle\).*Button\(t\.clearAll\).*accessibilityIdentifier\("clearAll"\)', bar.group(0), re.S):
+        bad.append(f'{PINNED_TAB}: no PinnedTitleBar with the title of the pinned dates and, after it, the button clearAll')
+    phone = re.search(r'struct PinnedView: View \{.*?\n\}\n', tab, re.S)
+    if not phone or not re.search(r'PinnedTitleBar\(.*\bPinnedRows\(', phone.group(0), re.S):
+        bad.append(f'{PINNED_TAB}: the iPhone\'s Pinned tab does not have PinnedTitleBar over its rows')
+    if PINNED_BOARD in src and 'PinnedTitleBar(' not in src[PINNED_BOARD]:
+        bad.append(f'{PINNED_BOARD}: the iPad\'s pinned dates do not have PinnedTitleBar over their rows')
+    if PINNED_MAC in src and not re.search(r'Text\(t\.pinnedTitle\).*?Spacer\(\)\s*Button\(t\.clearAll\)', src[PINNED_MAC], re.S):
+        bad.append(f'{PINNED_MAC}: "Clear All" is not beside the title of the Mac\'s pinned dates')
+    tests = ''.join(src.get(p, '') for p in PINNED_TESTS)
+    if 'func checkClearAllBesideTitle(' not in tests:
+        bad.append(f'{PINNED_TESTS[1]}: no checkClearAllBesideTitle, which looks where "Clear All" is with the list at rest')
+    for test, call in (('testLayouts', 'checkClearAllBesideTitle("layout-'), ('testPins', 'checkClearAllBesideTitle("pins")'),
+                       ('checkPinsInALongList', 'checkClearAllBesideTitle("pins-long")')):
+        body = re.search(r'\n    func ' + test + r'\(.*?\n    \}\n', tests, re.S)
+        if not body or call not in body.group(0):
+            bad.append(f'{test}: does not look where "Clear All" is ({call}...)')
+    for p in [*PINNED_TESTS, *PINNED_WALKS]:
+        for i, line in enumerate(src.get(p, '').splitlines(), 1):
+            if re.search(r'scrollPins\(to: el\("clearAll"\)\)', line):
+                bad.append(f'{p}:{i}: scrolls the pinned dates to reach "Clear All", which is not among them')
+    return bad
+
+
 def ci_runs_what_changed(files):
     import ci_paths
     return ci_paths.missing()
@@ -342,7 +629,9 @@ def ci_runs_what_changed(files):
 CHECKS = {f.__name__: f for f in [ci_runs_what_changed, icons_match_canonical, masked_icons_full_bleed, solar_hijri_only_secondary,
                                   no_private_words, manifests_mit, icon_licence, no_notification_permission,
                                   coming_up_60_days, garmin_permissions, site_pictures_current, videos_have_captions, week_start_order, full_app_name,
-                                  store_materials_not_on_github]}
+                                  store_materials_not_on_github, site_date_from_core, support_page,
+                                  occasion_dates_match_the_core, typed_dates_read_by_the_core, dates_claimed_as_known,
+                                  months_of_1290_to_1303_one_table, clear_all_beside_title]}
 
 # Rules that need the full git history or a slow tool; CI runs them, `--quick` skips them.
 SLOW = {'site_pictures_current'}

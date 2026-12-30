@@ -147,7 +147,16 @@ impl Store {
     fn load_pins(&self, today: Day) -> (Vec<Day>, bool) {
         match read_text(&self.pins_path) {
             Ok(Some(s)) => match pins_from_json(&s) {
-                Some(pins) => return (pins, true),
+                Some((pins, all)) => {
+                    // Never lose a pin the app leaves out (one pinned before it stopped at the
+                    // days it has in both calendars, say): keep the file, then save the rest, so
+                    // the next start finds nothing to copy.
+                    if !all {
+                        copy_aside(&self.pins_path);
+                        let _ = self.save_pins(&pins);
+                    }
+                    return (pins, true);
+                }
                 None => copy_aside(&self.pins_path),
             },
             Ok(None) => {}
@@ -219,16 +228,20 @@ pub fn pins_to_json(pins: &[Day]) -> String {
     serde_json::json!({ "v": 1, "pins": isos }).to_string()
 }
 
-/// Reads stored pinned dates, each once; an entry that is no date is left out.
-fn pins_from_json(json: &str) -> Option<Vec<Day>> {
+/// Reads stored pinned dates, each once; an entry that is no date the app has is left out.
+/// Also says whether every entry was a date.
+fn pins_from_json(json: &str) -> Option<(Vec<Day>, bool)> {
     let v: serde_json::Value = serde_json::from_str(json).ok()?;
+    let saved = v.get("pins")?.as_array()?;
+    let days: Vec<Day> = saved.iter().filter_map(|x| Day::parse_iso(x.as_str()?).ok()).collect();
+    let all = days.len() == saved.len();
     let mut pins = Vec::new();
-    for d in v.get("pins")?.as_array()?.iter().filter_map(|x| Day::parse_iso(x.as_str()?).ok()) {
+    for d in days {
         if !pins.contains(&d) {
             pins.push(d);
         }
     }
-    Some(pins)
+    Some((pins, all))
 }
 
 fn unix_now() -> u64 {
@@ -316,6 +329,35 @@ mod tests {
         // A wrong entry or a repeated date costs only itself.
         fs::write(&s.pins_path, r#"{"v":1,"pins":["2026-12-31","soon",7,"2026-12-31","2025-11-14"]}"#).unwrap();
         assert_eq!(s.load(today).pins, vec![d("2026-12-31"), d("2025-11-14")]);
+    }
+
+    /// A day pinned before the app stopped at 21 March 1799 is left out, and the saved file is
+    /// copied before the app saves over it.
+    #[test]
+    fn pins_left_out_are_copied() {
+        let d = |iso| Day::parse_iso(iso).unwrap();
+        let copies = |dir: &Path| -> Vec<PathBuf> {
+            let all = fs::read_dir(dir).unwrap().map(|e| e.unwrap().path());
+            all.filter(|p| p.file_name().unwrap().to_string_lossy().starts_with("pins.json.unreadable-")).collect()
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let s = Store::in_dir(dir.path());
+        // The first and the last day the app has, and one pinned twice: nothing to keep.
+        fs::write(&s.pins_path, r#"{"v":1,"pins":["1799-03-21","3622-03-20","1799-03-21"]}"#).unwrap();
+        assert_eq!(s.load(d("2026-12-19")).pins, vec![d("1799-03-21"), d("3622-03-20")]);
+        assert!(copies(dir.path()).is_empty());
+        let old = r#"{"v":1,"pins":["1789-07-14","2026-12-31","3622-03-21"]}"#;
+        fs::write(&s.pins_path, old).unwrap();
+        let l = s.load(d("2026-12-19"));
+        assert_eq!((l.pins, l.pins_saved), (vec![d("2026-12-31")], true));
+        let kept = copies(dir.path());
+        assert_eq!(kept.len(), 1);
+        assert_eq!(fs::read_to_string(&kept[0]).unwrap(), old);
+        // The file now holds only what the app shows: a later start copies nothing more.
+        assert_eq!(fs::read_to_string(&s.pins_path).unwrap(), pins_to_json(&[d("2026-12-31")]));
+        fs::remove_file(&kept[0]).unwrap();
+        assert_eq!(s.load(d("2026-12-19")).pins, vec![d("2026-12-31")]);
+        assert!(copies(dir.path()).is_empty());
     }
 
     #[test]

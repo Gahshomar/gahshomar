@@ -159,6 +159,198 @@ for (const l of LANGS) {
       await expect(page.locator('.dpop')).toHaveCount(0);
     });
 
+    // Both calendars are shown for every day, so the app goes as far as the core has both, and
+    // stops there. Where that is, and which months the core has a page for at either end, is not
+    // written down here: the test walks to the first and the last month as a person would, and
+    // checks them against the core in the page. It holds for a core that lays out the month cut
+    // by the end of its range (the days past the end are empty boxes) and for one without that page.
+    // 1290 to 1303: a Persian date is the day as written then, when months had 29 to 32 days.
+    test('a month of 32 days has all its days, and a date before 1304 says a document may differ', async ({ page }) => {
+      const fa = l.lang === 'fa';
+      await expect(page.locator('#dateNote')).toHaveCount(0);
+      if (!fa) await page.locator('#altDate').click(); // the Persian calendar
+      await page.locator('#yBtn').click();
+      await page.getByLabel('Type a year').pressSequentially('1302');
+      await expect(page.locator('.dpop')).toHaveCount(0);
+      await page.locator('#mBtn').click();
+      await page.locator('.dpop [role=option]').nth(2).click();
+      await expectTitle(page, fa ? 'خرداد ۱۳۰۲' : 'Khordad 1302');
+      // Khordad 1302 had 32 days, and the 32nd can be picked: 22 June 1923.
+      const days = page.locator('#grid .day[data-d]:not(.out)');
+      await expect(days).toHaveCount(32);
+      await expect(days.last()).toContainText(fa ? '۳۲' : '32');
+      await pickDay(page, '1923-06-22');
+      await expect(page.locator('#big')).toContainText(fa ? '۳۲ خرداد ۱۳۰۲' : '32 Khordad 1302');
+      await expect(page.locator('.alt')).toHaveText(fa ? '۲۲ ژوئن ۱۹۲۳' : 'June 22, 1923');
+      const note = page.locator('#dateNote');
+      await expect(note).toBeVisible();
+      await expect(note).toContainText(fa ? 'یک روز فرق کند' : 'may differ by a day');
+      // the note is inside the page, whole
+      const box = (await note.boundingBox())!, width = page.viewportSize()!.width;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      // A new event from that day is on a day a yearly event can have: 31 Khordad.
+      await page.locator('#newBtn').click();
+      await expect(page.getByLabel('Day', { exact: true })).toHaveValue('31');
+      await page.locator('dialog').getByRole('button', { name: fa ? 'انصراف' : 'Cancel' }).click();
+      // The next month begins the day after, and a date from 1304 on has no note.
+      await page.getByLabel('Next month').click();
+      await expect(page.locator('#grid .day[data-d]:not(.out)').first()).toHaveAttribute('data-d', '1923-06-23');
+      await page.locator('#yBtn').click();
+      await page.getByLabel('Type a year').pressSequentially('1304');
+      await page.locator('#grid .day[data-d]:not(.out)').first().click();
+      await expect(page.locator('#dateNote')).toHaveCount(0);
+    });
+
+    test('stops at the first and the last month it covers', async ({ page }) => {
+      const fa = l.lang === 'fa';
+      const prev = page.getByLabel('Previous month'), next = page.getByLabel('Next month');
+      const typed = page.getByLabel('Type a year');
+      // the twelve months, or the twelve years, of the list that is open
+      const options = page.locator('.dpop [role=option]');
+      const title = async () => (await page.locator('#mBtn').innerText()) + ' ' + (await page.locator('#yBtn').innerText());
+      const shownYear = async () => +(await page.locator('#yBtn').innerText()).replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
+      // A sideways two-finger swipe on a trackpad, and a finger's swipe: towards the earlier (-1) or the later month (1).
+      // After a month the trackpad's scroll rests for a moment, so the fixed clock is moved on.
+      let later = 0;
+      const wheel = async (to: number) => {
+        await page.locator('#grid').dispatchEvent('wheel', { deltaX: (fa ? -200 : 200) * to, deltaY: 0, bubbles: true, cancelable: true });
+        await page.clock.setFixedTime(new Date(TODAY.getTime() + (later += 1000)));
+      };
+      const swipe = (to: number) => page.locator('#grid').evaluate((g, dx) => {
+        const at = (type: string, x: number) => g.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: 'touch', clientX: x, clientY: 300, bubbles: true }));
+        at('pointerdown', 200); at('pointermove', 200 + dx / 2); at('pointermove', 200 + dx); at('pointerup', 200 + dx);
+      }, (fa ? 120 : -120) * to);
+
+      // The core in the page, as this build has it (the file the website's front page loads too).
+      // What it says of the month on screen, in the calendar `cal`:
+      const asked = (cal: 'persian' | 'gregorian') => page.evaluate(async (cal) => {
+        const { core } = await import(new URL('site-core.js', document.baseURI).href);
+        const both = (iso: string) => { try { core.monthOf('persian', iso); core.monthOf('gregorian', iso); return true; } catch { return false; } };
+        const plus = (iso: string, n: number) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 86_400_000).toISOString().slice(0, 10);
+        // whether the core has nothing to show there: no such month, or one without a day in both calendars
+        const nothing = (make: () => { firstDay: string; length: number }) => {
+          try { const m = make(); return !Array.from({ length: m.length }, (_, i) => plus(m.firstDay, i)).some(both); } catch { return true; }
+        };
+        const days = [...document.querySelectorAll<HTMLElement>('#grid .day')];
+        const inMonth = days.find((d) => d.dataset.d && !d.classList.contains('out'))!.dataset.d!;
+        const month = core.monthOf(cal, inMonth);
+        return {
+          // the days that can be picked although the core has not both calendars for them: there should be none
+          notCovered: days.filter((d) => d.dataset.d && !both(d.dataset.d)).map((d) => d.dataset.d),
+          boxes: days.length, picked: days.filter((d) => d.dataset.d).length,
+          tabStops: days.filter((d) => d.tabIndex === 0).length,
+          nothingBefore: nothing(() => core.prevMonth(month)), nothingAfter: nothing(() => core.nextMonth(month)),
+          year: month.year as number,
+        };
+      }, cal);
+      // The first (-1) or the last (1) year of a calendar: the year of the last day, going that way, that has both calendars.
+      const endYear = (cal: 'persian' | 'gregorian', to: number) => page.evaluate(async ([cal, to]) => {
+        const { core } = await import(new URL('site-core.js', document.baseURI).href);
+        const both = (iso: string) => { try { core.monthOf('persian', iso); core.monthOf('gregorian', iso); return true; } catch { return false; } };
+        const day = (t: number) => new Date(t).toISOString().slice(0, 10);
+        let ok = Date.parse(core.todayLocal() + 'T00:00:00Z'), out = Date.parse(to < 0 ? '0001-01-01T00:00:00Z' : '9999-12-31T00:00:00Z');
+        while (Math.abs(out - ok) > 86_400_000) {
+          const mid = ok + Math.trunc((out - ok) / 2 / 86_400_000) * 86_400_000;
+          if (both(day(mid))) ok = mid; else out = mid;
+        }
+        return core.ymdOf(day(ok), cal as 'persian' | 'gregorian').year as number;
+      }, [cal, to] as const);
+
+      const cal = fa ? 'persian' : 'gregorian', other = fa ? 'gregorian' : 'persian';
+      for (const to of [-1, 1]) {
+        const [back, on] = to < 0 ? [prev, next] : [next, prev]; // `back` leads out of the calendar, `on` into it
+        // Type the year at that end, then follow the arrow until it leads nowhere.
+        const year = await endYear(cal, to);
+        await page.locator('#yBtn').click();
+        await typed.pressSequentially(String(year));
+        await expect(page.locator('.dpop')).toHaveCount(0);
+        expect(await shownYear()).toBe(year);
+        for (let i = 0; i < 12 && await back.isEnabled(); i++) {
+          const was = await title();
+          await back.click();
+          await expect.poll(title).not.toBe(was);
+        }
+        await expect(back).toBeDisabled();
+        await expect(on).toBeEnabled();
+        const end = await title();
+        // It is the end: the core has nothing to show past it, every day in the grid has both
+        // calendars, and the grid can be reached with Tab although the selected day is elsewhere.
+        let now = await asked(cal);
+        expect(to < 0 ? now.nothingBefore : now.nothingAfter).toBe(true);
+        expect(now.year).toBe(year);
+        expect(now.notCovered).toEqual([]);
+        expect(now.boxes % 7).toBe(0);
+        expect(now.picked).toBeGreaterThan(0);
+        expect(now.tabStops).toBe(1);
+        // a swipe and a trackpad's scroll move by a month, and stay on the month at the end
+        for (const move of [swipe, wheel]) {
+          await move(to);
+          await expect.poll(title).toBe(end);
+          await move(-to);
+          await expect.poll(title).not.toBe(end);
+          await expect(back).toBeEnabled();
+          await move(to);
+          await expect.poll(title).toBe(end);
+          await move(to);
+          await expect.poll(title).toBe(end);
+        }
+        // the arrow keys, from the day nearest the end: whatever day they reach, the month stays and nothing breaks
+        const nearest = page.locator('#grid [data-d]');
+        await (to < 0 ? nearest.first() : nearest.last()).click();
+        await expect.poll(title).toBe(end);
+        await page.keyboard.press(to < 0 ? 'ArrowUp' : 'ArrowDown');
+        await page.keyboard.press(fa === (to < 0) ? 'ArrowRight' : 'ArrowLeft');
+        await expect.poll(title).toBe(end);
+        await expect(back).toBeDisabled();
+        expect((await asked(cal)).notCovered).toEqual([]);
+        await expect(page.locator('#big')).not.toBeEmpty();
+        await expect(page.locator('.alt b')).not.toBeEmpty();
+        // the months of that year past the end cannot be picked, the others can
+        await page.locator('#mBtn').click();
+        await expect(options).toHaveCount(12);
+        const at = await options.evaluateAll((els) => els.findIndex((e) => e.getAttribute('aria-selected') === 'true'));
+        const disabled = await options.evaluateAll((els) => els.map((e) => (e as HTMLButtonElement).disabled));
+        expect(disabled).toEqual(disabled.map((_, i) => (to < 0 ? i < at : i > at)));
+        await page.keyboard.press('Escape');
+        // nor can the years past it, by the list, its arrow or the field
+        await page.locator('#yBtn').click();
+        await expect(page.getByLabel(to < 0 ? 'Earlier years' : 'Later years')).toBeDisabled();
+        await expect(to < 0 ? options.first() : options.last()).toBeDisabled();
+        await expect(page.locator('.dpop [role=option][aria-selected=true]')).toBeEnabled();
+        await typed.pressSequentially(String(year + to));
+        await expect(typed).toHaveAttribute('aria-invalid', 'true');
+        await page.keyboard.press('Escape');
+        await expect.poll(title).toBe(end);
+        if (to < 0) {
+          // a yearly event has a month of every year: in its editor all twelve can be picked, here too
+          await page.locator('#newBtn').click();
+          await page.locator('#eM').click();
+          await expect(page.locator('dialog .dpop [role=option]:enabled')).toHaveCount(12);
+          await page.locator('dialog .dpop [role=option]').nth(11).click();
+          await expect(page.locator('#eM')).toHaveText(fa ? 'اسفند' : 'Esfand');
+          await page.locator('dialog').getByRole('button', { name: fa ? 'انصراف' : 'Cancel' }).click();
+          await expect(page.locator('dialog')).toHaveCount(0);
+        }
+        // The other calendar opens on the selected day's month there, which is at its own end or
+        // next to it; and back again is the month it came from.
+        await page.locator('.alt').click();
+        await expect.poll(title).not.toBe(end);
+        now = await asked(other);
+        expect(now.notCovered).toEqual([]);
+        expect(now.tabStops).toBe(1);
+        if (to < 0 ? now.nothingBefore : now.nothingAfter) await expect(back).toBeDisabled();
+        else await expect(back).toBeEnabled();
+        await page.locator('.alt').click();
+        await expect.poll(title).toBe(end);
+        // back among the months in between, both arrows work again
+        await on.click();
+        await expect.poll(title).not.toBe(end);
+        await expect(back).toBeEnabled();
+        await expect(on).toBeEnabled();
+      }
+    });
+
     test('keyboard moves the selected day', async ({ page, isMobile }) => {
       test.skip(isMobile, 'keyboard only');
       await page.locator('#grid .day.sel').focus();
@@ -418,6 +610,28 @@ test('keeps a copy of saved data it cannot read, instead of overwriting it', asy
   await expect(page.locator('h1')).toBeVisible();
   const kept = await page.evaluate((k) => Object.keys(localStorage).filter((x) => x.startsWith(k + '.unreadable.')).map((x) => localStorage.getItem(x)), KEY);
   expect(kept).toEqual(['{"v":2,"events":']);
+});
+
+test('leaves out a pinned date it does not cover, and keeps a copy of the saved data', async ({ page }, info) => {
+  logicOnly(info);
+  // 1 January 1500 could be pinned before the app stopped at the days it has in both calendars
+  const raw = JSON.stringify({ v: 2, events: [], prefs: { lang: 'en' }, pins: ['1500-01-01', '2026-12-21'] });
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.clock.setFixedTime(TODAY);
+  await page.addInitScript(([k, r]) => {
+    if (!sessionStorage.getItem('seeded')) { localStorage.setItem(k, r); sessionStorage.setItem('seeded', '1'); }
+  }, [KEY, raw]);
+  await page.goto('./');
+  await expect(page.locator('#pins tbody tr')).toHaveCount(1);
+  await expect(page.locator('#pins tbody tr')).toContainText('30 Azar 1405');
+  const kept = await page.evaluate((k) => Object.keys(localStorage).filter((x) => x.startsWith(k + '.unreadable.')).map((x) => localStorage.getItem(x)), KEY);
+  expect(kept).toEqual([raw]);
+  // once is enough: the next start finds nothing left out
+  await page.reload();
+  await expect(page.locator('#pins tbody tr')).toHaveCount(1);
+  expect(await page.evaluate((k) => Object.keys(localStorage).filter((x) => x.startsWith(k + '.unreadable.')).length, KEY)).toBe(1);
+  expect(errors).toEqual([]);
 });
 
 test('edits an event on a Gregorian date from a backup in its own calendar', async ({ page }) => {

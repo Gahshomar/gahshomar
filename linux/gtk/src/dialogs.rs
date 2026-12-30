@@ -40,7 +40,8 @@ pub fn new_event(ui: &Ui) {
         title_en: None,
         calendar: CalendarKind::Persian,
         month: p.month,
-        day: p.day,
+        // A yearly event is on a day of today's calendar: 32 Khordad 1302 starts one on 31 Khordad.
+        day: p.day.min(max_month_length(CalendarKind::Persian, p.month)),
         year: None,
         alarm: 1,
         note: String::new(),
@@ -275,7 +276,7 @@ pub fn edit_event(ui: &Ui, ev: YearlyEvent, is_new: bool) {
                 preview.append(&l);
                 return;
             }
-            let occ = e.occurrences(today, today.add_days(365 * 5));
+            let occ = e.occurrences(today, today.add_days_clamped(365 * 5));
             let c = gahshomar_linux::view::Ctx {
                 lang,
                 names,

@@ -8,8 +8,9 @@
 use std::path::{Path, PathBuf};
 
 use gahshomar_core::day::{MAX_PERSIAN_YEAR, MIN_PERSIAN_YEAR};
-use gahshomar_core::format::{format_date, month_name, weekday_name};
+use gahshomar_core::format::{date_note, format_date, month_name, weekday_name};
 use gahshomar_core::occasions::{occasion_name, occasions_between};
+use gahshomar_core::typed::read_typed_date;
 use gahshomar_core::{
     export_ics, CalendarKind, DateStyle, Day, EventBook, EventProblem, Filter, IcsOptions, ItemKind, Lang, MonthNames,
     YearlyEvent,
@@ -36,16 +37,22 @@ pub(crate) fn serve(events: Option<Events>, month_names: MonthNames) -> Result<(
 const INSTRUCTIONS: &str = "\
 Gahshomar: the Persian (Solar Hijri, شمسی) and Gregorian calendars, offline.
 Dates are written year-month-day (1405-09-28, 2026-12-19; Persian digits and / work too). \
-Give `calendar` (persian or gregorian) when you know it; without it a year before 1800 is read \
-as Persian and a later one as Gregorian, and the answer says which was used. \
+Give `calendar` (persian or gregorian) when you know it; without it a year before 1799 is read \
+as Persian, 1799 and later as Gregorian, and the answer says which was used. \
 Every answer gives the day in both calendars, in English and Persian. \
+Dates run from 1 Farvardin 1178 (21 March 1799) to the end of 3000 (20 March 3622); a date outside is an error. \
+How sure the Persian dates are: 1206 to 1498 match the official table of the University of Tehran's Calendar Center; \
+years up to 1502 (2123) are set by astronomy; later years are projections that may move by one day; \
+dates before 1304 (1925) can differ by a day from documents of the time, and such an answer carries a `note` that says so: pass it on. \
+In 1290 to 1303 (1911 to 1925) a Persian date is the day as written then, when months had 29 to 32 days \
+(3 Esfand 1299 is 21 February 1921; 32 Khordad 1302 is a day); those months are reconstructed, and other converters, \
+which count back with today's months, differ by a day on about half the days of those years. \
+Before 1290 the dates are counted back with today's month lengths. The month names are today's in every year. \
 Gahshomar has no public holidays, only cultural occasions (Nowruz, Yalda...). \
-Yearly dates repeat on the same day of their own calendar; 30 Esfand falls on 29 Esfand in common years. \
+Yearly dates repeat on the same day of their own calendar; 30 Esfand falls on 29 Esfand in common years, \
+and in 1290 to 1303 a day that year's month lacks falls on the month's last day. \
 To put yearly Persian dates into the user's calendar app, use export_ics and have them import the file.";
 
-/// Years up to this are read as Persian when no calendar is given: Gregorian
-/// answers start in 1799 (1178 AP), and 1799 AP is 2420 AD.
-const PERSIAN_YEAR_GUESS_MAX: i32 = 1799;
 /// Longest range a list tool covers, in days.
 const MAX_RANGE_DAYS: i32 = 366 * 5;
 /// Most occurrences `next_occurrence` returns.
@@ -120,7 +127,7 @@ pub enum Language {
 pub struct ConvertParams {
     /// The date, year-month-day, such as "1405-09-28" or "2026-12-19".
     pub date: String,
-    /// The calendar `date` is in. Optional: a year before 1800 is read as Persian, a later one as Gregorian.
+    /// The calendar `date` is in. Optional: a year before 1799 is read as Persian, 1799 and later as Gregorian.
     pub calendar: Option<Cal>,
 }
 
@@ -170,7 +177,7 @@ pub struct NextOccurrenceParams {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct OccasionsParams {
-    /// List the occasions of this Persian year (Chaharshanbe Suri of a year falls just before its Nowruz).
+    /// List the occasions that fall in this Persian year, from Nowruz to Chaharshanbe Suri in its last week.
     /// Leave out to use from/to.
     pub persian_year: Option<i32>,
     /// First day, year-month-day. Today when left out.
@@ -239,7 +246,8 @@ pub struct CalDate {
     pub year: i32,
     #[schemars(range(min = 1, max = 12))]
     pub month: u8,
-    #[schemars(range(min = 1, max = 31))]
+    /// 1 to 31; a Persian month of 1290 to 1303 can have 32 days.
+    #[schemars(range(min = 1, max = 32))]
     pub day: u8,
     /// The month's name in English, such as "Azar" or "December".
     pub month_name: String,
@@ -262,6 +270,13 @@ pub struct DateInfo {
     pub weekday_fa: String,
     pub persian: CalDate,
     pub gregorian: CalDate,
+    /// Only for a day before Nowruz 1304 (21 March 1925): how the Persian date was worked out,
+    /// and that a document of the time may differ by a day. Tell the user.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+    /// The same note in Persian.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note_fa: Option<String>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -309,7 +324,7 @@ pub struct OccasionOut {
     pub key: String,
     pub name: String,
     pub name_fa: String,
-    /// The Persian year it belongs to.
+    /// The Persian year it falls in.
     pub persian_year: i32,
     pub date: DateInfo,
     /// Days from today (negative in the past).
@@ -381,46 +396,35 @@ fn info(day: Day, names: MonthNames) -> DateInfo {
         weekday_fa: weekday_name(wd, Lang::Fa, false).to_string(),
         persian: cal_date(day, CalendarKind::Persian, names),
         gregorian: cal_date(day, CalendarKind::Gregorian, names),
+        note: date_note(day, Lang::En).map(str::to_string),
+        note_fa: date_note(day, Lang::Fa).map(str::to_string),
     }
 }
 
-/// Reads "1405-09-28", "1405/9/28", "۱۴۰۵/۰۹/۲۸" or "2026.12.19".
+/// What a date outside the core's range is answered with.
+fn out_of_range(what: &str) -> String {
+    format!(
+        "{what} is outside the days Gahshomar supports: {} to {} ({MIN_PERSIAN_YEAR} to {MAX_PERSIAN_YEAR} in the Persian calendar)",
+        Day::MIN,
+        Day::MAX
+    )
+}
+
+/// Reads "1405-09-28", "1405/9/28", "۱۴۰۵/۰۹/۲۸" or "2026.12.19", as the core reads a
+/// typed date for every search: the same text is the same day everywhere.
 fn parse_date(text: &str, calendar: Option<Cal>) -> Result<(Day, CalendarKind), String> {
-    let norm = gahshomar_core::format::normalize_digits(text.trim());
-    let parts: Vec<&str> = norm.split(['-', '/', '.']).map(str::trim).collect();
-    let bad = || format!("`{text}` is not a date: write year-month-day, such as 1405-09-28 or 2026-12-19");
-    if parts.len() != 3 || parts.iter().any(|p| p.is_empty() || !p.bytes().all(|b| b.is_ascii_digit()) || p.len() > 4) {
-        return Err(bad());
-    }
-    let year: i32 = parts[0].parse().map_err(|_| bad())?;
-    let month: u8 = parts[1].parse().map_err(|_| bad())?;
-    let day: u8 = parts[2].parse().map_err(|_| bad())?;
-    let cal = match calendar {
-        Some(c) => c.into(),
-        None if year <= PERSIAN_YEAR_GUESS_MAX => CalendarKind::Persian,
-        None => CalendarKind::Gregorian,
-    };
-    let unsupported = || {
-        format!(
-            "{text} is outside the years Gahshomar supports ({MIN_PERSIAN_YEAR} to {MAX_PERSIAN_YEAR} in the Persian calendar)"
-        )
-    };
-    let d = Day::from_ymd(cal, year, month, day).map_err(|e| match e {
-        gahshomar_core::Error::OutOfRange => {
-            format!("{year} is outside the years Gahshomar supports in the {} calendar", cal_name(cal))
+    let typed = read_typed_date(text, calendar.map(Into::into))
+        .ok_or_else(|| format!("`{text}` is not a date: write year-month-day, such as 1405-09-28 or 2026-12-19"))?;
+    let cal = typed.calendar;
+    match typed.day() {
+        Ok(day) => Ok((day, cal)),
+        // The calendar is named because a year read in the other calendar than the one meant
+        // is the usual reason: the model can then ask again with `calendar`.
+        Err(gahshomar_core::Error::OutOfRange) => {
+            Err(out_of_range(&format!("{text}, read as a {} date,", cal_name(cal))))
         }
-        _ => format!("{text} does not exist in the {} calendar", cal_name(cal)),
-    })?;
-    if !supported(d) {
-        return Err(unsupported());
+        Err(_) => Err(format!("{text} does not exist in the {} calendar", cal_name(cal))),
     }
-    Ok((d, cal))
-}
-
-/// Whether the day is in the Persian years the core supports, which is where
-/// both calendars give answers.
-fn supported(day: Day) -> bool {
-    (MIN_PERSIAN_YEAR..=MAX_PERSIAN_YEAR).contains(&day.persian().year)
 }
 
 fn cal_name(c: CalendarKind) -> &'static str {
@@ -560,7 +564,7 @@ impl Gahshomar {
     }
 
     #[tool(
-        description = "Convert a date between the Persian (Solar Hijri, شمسی) and Gregorian calendars. Returns the day in both calendars, its weekday and its written form in English and Persian.",
+        description = "Convert a date between the Persian (Solar Hijri, شمسی) and Gregorian calendars. Returns the day in both calendars, its weekday and its written form in English and Persian. A day before 1304 (1925) comes with a note: it can differ by a day from documents of the time.",
         annotations(read_only_hint = true, open_world_hint = false)
     )]
     pub fn convert_date(&self, Parameters(p): Parameters<ConvertParams>) -> Result<Json<Converted>, String> {
@@ -590,14 +594,8 @@ impl Gahshomar {
     )]
     pub fn add_days(&self, Parameters(p): Parameters<AddDaysParams>) -> Result<Json<DateInfo>, String> {
         let start = self.date_or_today(p.date.as_deref(), p.calendar)?;
-        let n = p.days;
-        if n.unsigned_abs() > 3_000_000 {
-            return Err("days is too large".into());
-        }
-        let day = start.add_days(n);
-        if !supported(day) {
-            return Err("the result is outside the supported years".into());
-        }
+        // The core refuses a day past either end of its range, whatever the number.
+        let day = start.add_days(p.days).map_err(|_| out_of_range("the result"))?;
         Ok(Json(info(day, self.names)))
     }
 
@@ -625,9 +623,8 @@ impl Gahshomar {
         event.validate(today.max(from)).map_err(|e| problem_text(e).to_string())?;
         let count = p.count.unwrap_or(1).clamp(1, MAX_COUNT);
         let mut returns = Vec::new();
-        // the first return is in the start year: look from there when `from` is earlier
-        let first = p.start_year.and_then(|y| Day::from_ymd(calendar, y, 1, 1).ok());
-        let mut at = first.map_or(from, |f| f.max(from));
+        // An event whose start year is after `from` first returns in that year (the core's rule).
+        let mut at = from;
         while returns.len() < count as usize {
             let Some(o) = event.next_occurrence(at) else { break };
             returns.push(Return {
@@ -637,20 +634,22 @@ impl Gahshomar {
                 moved_to_month_end: o.clamped,
                 days_from_today: today.days_until(o.date),
             });
-            at = o.date.add_days(1);
+            // the list ends with the core's last day
+            let Ok(next) = o.date.add_days(1) else { break };
+            at = next;
         }
         Ok(Json(Returns { repeats: gahshomar_core::format::every_text(&event, Lang::En, self.names), returns }))
     }
 
     #[tool(
-        description = "The Persian cultural occasions (Nowruz, Sizdah Bedar, Chaharshanbe Suri, Yalda, Mehregan, Tirgan, Sadeh, poets' days...) in a Persian year or between two dates; the next 12 months when nothing is given. Gahshomar lists no public holidays.",
+        description = "The Persian cultural occasions (Nowruz, Sizdah Bedar, Tirgan, Mehregan, Yalda, Sadeh, Chaharshanbe Suri, poets' days...) that fall in a Persian year or between two dates; the next 12 months when nothing is given. Each carries the Persian year it falls in. Gahshomar lists no public holidays.",
         annotations(read_only_hint = true, open_world_hint = false)
     )]
     pub fn occasions(&self, Parameters(p): Parameters<OccasionsParams>) -> Result<Json<Occasions>, String> {
         let today = self.today();
         let list = if let Some(y) = p.persian_year {
             if Day::from_persian(y, 1, 1).is_err() {
-                return Err(format!("{y} is outside the supported Persian years"));
+                return Err(out_of_range(&format!("the Persian year {y}")));
             }
             let mut l = gahshomar_core::occasions::occasions_in_year(y);
             l.sort_by_key(|o| o.date);
@@ -659,7 +658,8 @@ impl Gahshomar {
             let from = self.date_or_today(p.from.as_deref(), p.from_calendar)?;
             let to = match p.to.as_deref() {
                 Some(t) if !t.trim().is_empty() => parse_date(t, p.to_calendar)?.0,
-                _ => from.add_days(365),
+                // a year on, or up to the core's last day
+                _ => from.add_days_clamped(365),
             };
             if to < from {
                 return Err("`to` is before `from`".into());
@@ -823,6 +823,156 @@ mod tests {
         assert!(parse_date("1700-01-01", Some(Cal::Gregorian)).unwrap_err().contains("outside"));
         assert!(parse_date("0001-01-01", Some(Cal::Gregorian)).unwrap_err().contains("outside"));
         assert!(parse_date("1800-01-01", None).is_ok());
+        // A year before 1799, where the Gregorian days begin, is read as Persian; 1799 and later
+        // as Gregorian, so the first day of the range is the same day typed back.
+        assert_eq!(parse_date("1798-01-01", None).unwrap().1, CalendarKind::Persian);
+        assert_eq!(parse_date("1799-03-21", None).unwrap(), (Day::MIN, CalendarKind::Gregorian));
+        assert_eq!(parse_date("1800-01-01", None).unwrap().1, CalendarKind::Gregorian);
+        // Before 21 March, 1799 has no day. The error names the calendar the date was read in,
+        // and the Persian year 1799 is there for the asking.
+        let early = parse_date("1799-01-01", None).unwrap_err();
+        assert!(early.starts_with("1799-01-01, read as a Gregorian date, is outside"), "{early}");
+        assert!(parse_date("1177-12-29", None).unwrap_err().starts_with("1177-12-29, read as a Persian date, is"));
+        assert_eq!(parse_date("1799-01-01", Some(Cal::Persian)).unwrap().0, Day::parse_iso("2420-03-20").unwrap());
+    }
+
+    /// 1290 to 1303: a Persian date is the day as written then, every answer for a day before
+    /// 1304 says that a document may differ by a day, and later days carry no note.
+    #[test]
+    fn dates_before_1304_carry_a_note() {
+        let s = server();
+        let convert = |date: &str, calendar| s.convert_date(Parameters(ConvertParams { date: date.into(), calendar }));
+        let Json(coup) = convert("1299-12-03", None).unwrap();
+        assert_eq!((coup.date.iso.as_str(), coup.date.weekday.as_str()), ("1921-02-21", "Monday"));
+        assert_eq!(coup.date.persian.text, "3 Esfand 1299");
+        let note = coup.date.note.as_deref().unwrap();
+        assert!(note.contains("1290 to 1303") && note.contains("may differ by a day"), "{note}");
+        assert!(coup.date.note_fa.as_deref().unwrap().contains("۱۲۹۰"));
+        let Json(back) = convert("1921-02-21", Some(Cal::Gregorian)).unwrap();
+        assert_eq!((back.date.persian.year, back.date.persian.month, back.date.persian.day), (1299, 12, 3));
+        // Days that only the months of the time had.
+        let Json(long) = convert("1302-03-32", None).unwrap();
+        assert_eq!((long.date.iso.as_str(), long.date.persian.day), ("1923-06-22", 32));
+        assert_eq!(convert("1303-12-30", None).unwrap().0.date.iso, "1925-03-20");
+        assert!(convert("1290-01-31", None).err().unwrap().contains("does not exist"));
+        assert_eq!(convert("1298-08-04", None).unwrap().0.date.iso, "1919-10-28");
+        // Before 1290: counted back, and said so.
+        let Json(old) = convert("1285-05-14", None).unwrap();
+        assert!(old.date.note.as_deref().unwrap().contains("counted back"));
+        // From Nowruz 1304 on: no note, and none in the JSON.
+        let Json(law) = convert("1304-01-11", None).unwrap();
+        assert_eq!(
+            (law.date.iso.as_str(), law.date.note.is_none(), law.date.note_fa.is_none()),
+            ("1925-03-31", true, true)
+        );
+        let json = serde_json::to_value(&law).unwrap();
+        assert!(json.get("note").is_none() && json.get("note_fa").is_none());
+        assert!(serde_json::to_value(&coup).unwrap().get("note").is_some());
+        assert!(s.today_date().0.note.is_none());
+        // The instructions say it too, and the schema lets day 32 through.
+        assert!(INSTRUCTIONS.contains("1290 to 1303") && INSTRUCTIONS.contains("`note`"));
+        // A yearly date in those years keeps its month and day number.
+        let Json(r) = s
+            .next_occurrence(Parameters(NextOccurrenceParams {
+                month: 12,
+                day: 3,
+                calendar: None,
+                start_year: None,
+                from: Some("1299-01-01".into()),
+                from_calendar: None,
+                count: None,
+            }))
+            .unwrap();
+        assert_eq!(r.returns[0].date.iso, "1921-02-21");
+        assert!(r.returns[0].date.note.is_some());
+    }
+
+    /// The first and last day of the core's range answer; one day past either end is a
+    /// tool error that names the range, by every tool that takes or makes a date.
+    #[test]
+    fn the_range_is_the_cores() {
+        let s = server();
+        let convert = |date: &str, calendar| s.convert_date(Parameters(ConvertParams { date: date.into(), calendar }));
+        let Json(first) = convert("1178-01-01", None).unwrap();
+        assert_eq!((first.date.iso.as_str(), first.date.weekday.as_str()), ("1799-03-21", "Thursday"));
+        let Json(first_g) = convert("1799-03-21", Some(Cal::Gregorian)).unwrap();
+        assert_eq!(first_g.date.persian.text, "1 Farvardin 1178");
+        let Json(last) = convert("3622-03-20", None).unwrap();
+        assert_eq!(last.date.persian.text, "30 Esfand 3000");
+        let Json(last_p) = convert("3000-12-30", Some(Cal::Persian)).unwrap();
+        assert_eq!(last_p.date.iso, "3622-03-20");
+        for (date, cal) in [
+            ("1177-12-29", None),
+            ("1799-03-20", Some(Cal::Gregorian)),
+            ("3622-03-21", None),
+            ("3001-01-01", Some(Cal::Persian)),
+            ("9999-12-31", None),
+        ] {
+            let e = convert(date, cal).err().unwrap();
+            assert!(e.contains("outside") && e.contains("1799-03-21 to 3622-03-20"), "{date}: {e}");
+        }
+
+        let add =
+            |date: &str, days| s.add_days(Parameters(AddDaysParams { date: Some(date.into()), calendar: None, days }));
+        assert_eq!(add("3622-03-19", 1).unwrap().0.iso, "3622-03-20");
+        assert_eq!(add("1178-01-02", -1).unwrap().0.iso, "1799-03-21");
+        for (date, days) in [("3622-03-20", 1), ("1178-01-01", -1), ("2026-12-19", i32::MAX), ("2026-12-19", i32::MIN)]
+        {
+            assert!(add(date, days).err().unwrap().contains("outside"), "{date} {days}");
+        }
+        let Json(span) = s
+            .days_between(Parameters(DaysBetweenParams {
+                from: Some("1178-01-01".into()),
+                from_calendar: None,
+                to: Some("3622-03-20".into()),
+                to_calendar: None,
+            }))
+            .unwrap();
+        assert_eq!(span.days, 665_836);
+
+        // The last returns there are: the list ends with the range, short of the count.
+        let Json(r) = s
+            .next_occurrence(Parameters(NextOccurrenceParams {
+                month: 12,
+                day: 30,
+                calendar: None,
+                start_year: None,
+                from: Some("3621-01-01".into()),
+                from_calendar: None,
+                count: Some(100),
+            }))
+            .unwrap();
+        let isos: Vec<&str> = r.returns.iter().map(|x| x.date.iso.as_str()).collect();
+        assert_eq!(isos, ["3621-03-19", "3622-03-20"]);
+
+        let year = |y| {
+            s.occasions(Parameters(OccasionsParams {
+                persian_year: Some(y),
+                from: None,
+                from_calendar: None,
+                to: None,
+                to_calendar: None,
+            }))
+        };
+        for y in [1178, 3000] {
+            let Json(o) = year(y).unwrap();
+            assert_eq!(o.occasions.len(), 13, "{y}");
+            assert!(o.occasions.iter().all(|x| x.persian_year == y && x.date.persian.year == y));
+        }
+        assert!(year(1177).err().unwrap().contains("outside"));
+        assert!(year(3001).err().unwrap().contains("outside"));
+        // "a year from" the last days of the range stops at its last day
+        let Json(end) = s
+            .occasions(Parameters(OccasionsParams {
+                persian_year: None,
+                from: Some("3622-03-01".into()),
+                from_calendar: None,
+                to: None,
+                to_calendar: None,
+            }))
+            .unwrap();
+        let keys: Vec<&str> = end.occasions.iter().map(|x| x.key.as_str()).collect();
+        assert_eq!(keys, ["chaharshanbe-suri"]);
     }
 
     #[test]
@@ -962,10 +1112,28 @@ mod tests {
             }))
             .unwrap();
         assert_eq!(y.occasions.len(), 13);
-        // sorted: Chaharshanbe Suri of 1406 comes first, in the last days of 1405
-        assert_eq!(y.occasions[0].key, "chaharshanbe-suri");
-        assert_eq!(y.occasions[0].date.iso, "2027-03-16");
-        assert_eq!(y.occasions[1].key, "nowruz");
+        // by date, all in 1406: from Nowruz to Chaharshanbe Suri in the year's last week
+        assert_eq!((y.occasions[0].key.as_str(), y.occasions[0].date.iso.as_str()), ("nowruz", "2027-03-21"));
+        assert_eq!(
+            (y.occasions[12].key.as_str(), y.occasions[12].date.iso.as_str()),
+            ("chaharshanbe-suri", "2028-03-14")
+        );
+        assert!(y.occasions.iter().all(|o| o.persian_year == 1406 && o.date.persian.year == 1406));
+        let mehregan = y.occasions.iter().find(|o| o.key == "mehregan").unwrap();
+        assert_eq!(mehregan.date.persian.text, "10 Mehr 1406");
+
+        // The one in Esfand 1405 is the Chaharshanbe Suri of 1405.
+        let Json(m) = s
+            .occasions(Parameters(OccasionsParams {
+                persian_year: None,
+                from: Some("2027-03-01".into()),
+                from_calendar: None,
+                to: Some("2027-03-21".into()),
+                to_calendar: None,
+            }))
+            .unwrap();
+        let got: Vec<_> = m.occasions.iter().map(|o| (o.key.as_str(), o.date.iso.as_str(), o.persian_year)).collect();
+        assert_eq!(got, [("chaharshanbe-suri", "2027-03-16", 1405), ("nowruz", "2027-03-21", 1406)]);
     }
 
     #[test]

@@ -273,15 +273,9 @@ struct PinnedTable: View {
         let rows = model.pinnedRows
         let first = model.cal, second = model.cal.other
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text(t.pinnedTitle).font(.title3.weight(.semibold))
-                Spacer()
-                Button(t.clearAll) { withAnimation { model.clearPins() } }
-                    .disabled(rows.isEmpty)
-                    .accessibilityIdentifier("clearAll")
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
+            PinnedTitleBar()
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
             if rows.isEmpty {
                 Text(t.noPins).font(.subheadline).foregroundStyle(.secondary).padding(.horizontal, 16)
                 Spacer(minLength: 0)
@@ -405,6 +399,10 @@ struct SideColumn: View {
                 .tourTarget(.pin, tour)
             } header: {
                 Text(f.weekday(sel)).textCase(nil)
+            } footer: {
+                if let note = model.dateNote {
+                    Text(note).accessibilityIdentifier("dateNote")
+                }
             }
             Section {
                 let rows = model.dayRows

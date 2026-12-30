@@ -8,7 +8,7 @@ a folder for them would be read as a language of this page.
 
 | File | What it is |
 | --- | --- |
-| `settings.json` | The name, category, URLs, age rating answers, price and availability. |
+| `settings.json` | The name, category, URLs, age rating answers, price and availability. The support URL is the website's Support page (`site/support/`, rule `support-page`), not a person's address. |
 | `en-US/subtitle.txt`, `keywords.txt`, `promotional_text.txt`, `description.txt` | The English texts of the page. Apple takes 30 characters for the subtitle, 100 bytes of keywords, 170 characters of promotional text and 4000 of description; a longer text stops the run before anything is sent. |
 | `en-US/whats_new.txt` | "What's New in This Version". Apple takes none for an app's first version and asks for one from the second on, so the file is added with the second version. |
 | `en-US/pictures.json` | The store pictures: which there are, in which order, each one's headline and the screenshot it shows. See below. |
@@ -138,7 +138,7 @@ From `iphone` come the pictures of the 6.9-inch (1320 x 2868) and the 6.3-inch i
 
 `4-pinned` shows the Pinned tab with five dates, where the month is folded to a week
 (`pinned-week-en-dark`). With three dates the month stays open, and on the tests' iPhone the table
-then ends under the tab bar, with "Clear All" half hidden.
+then ends under the tab bar.
 
 The watch's pictures show the time at which the tests ran: a watch simulator's clock cannot be set
 (`simctl status_bar` answers that it is not supported there). So they are new pictures with every

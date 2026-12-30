@@ -1,5 +1,10 @@
 """.github/scripts/requeue.py: which finished runs get their jobs queued again. The jobs below are
-shaped like GitHub's own answers for master runs of ios.yml on 2026-12-25 and 26."""
+shaped like GitHub's own answers for master runs of ios.yml on 2026-12-25 and 26.
+
+The jobs have the names that ios.yml gives them since 2026-12-30: the phone's tests in two jobs on each
+iOS (`ui` and `ui-system`, `newest (iphone)` and `newest (iphone-system)`), no job that builds for the
+ones on the newest iOS, and one `videos` job for each job's recordings.
+"""
 import importlib.util
 import pathlib
 
@@ -10,6 +15,7 @@ spec.loader.exec_module(requeue)
 
 NO_MAC = 'The job was not acquired by Runner of type hosted even after multiple attempts'
 STEPS = [{'name': 'Set up job'}]
+VIDEOS = ['ui', 'ui-system', 'ipad', 'small', 'watch', 'newest-iphone', 'newest-iphone-system', 'newest-ipad']
 
 
 def ok(name):
@@ -22,17 +28,33 @@ def no_mac(name):
 
 def test_jobs_without_a_machine_are_queued_again():
     # Run 51920699566: every test passed, the two jobs on the newest iOS waited 49 minutes for a Mac.
-    jobs = [ok('ui'), ok('ipad'), ok('layout'), ok('small'), ok('watch'), ok('newest-build'),
-            no_mac('newest (iphone)'), no_mac('newest (ipad)'), ok('website-shots'), ok('videos')]
+    # A `videos` job whose recordings did not come passes without clips, so it does not stand in the way.
+    jobs = [ok('ui'), ok('ui-system'), ok('ipad'), ok('layout'), ok('small'), ok('watch'),
+            no_mac('newest (iphone)'), no_mac('newest (iphone-system)'), ok('newest (ipad)'), ok('website-shots'),
+            *[ok(f'videos ({r})') for r in VIDEOS], ok('ios-videos')]
     again, why = requeue.decide(1, jobs, newer=False)
     assert again
-    assert 'newest (iphone), newest (ipad)' in why
+    assert 'newest (iphone), newest (iphone-system)' in why
 
 
 def test_jobs_that_wait_for_a_lost_one_do_not_stand_in_the_way():
-    # Run 51824251886: no Mac for the build, so the jobs that needed it were skipped.
-    jobs = [ok('ui'), no_mac('newest-build'), {'name': 'newest (iphone)', 'conclusion': 'skipped', 'runner_id': 0, 'steps': []}]
-    assert requeue.decide(1, jobs, newer=False)[0]
+    # No Mac for `ui-system`: GitHub then skips what waits for all of those jobs, the pictures and the clips.
+    skipped = [{'name': name, 'conclusion': 'skipped', 'runner_id': 0, 'steps': []}
+               for name in ['website-shots', *[f'videos ({r})' for r in VIDEOS], 'ios-videos']]
+    jobs = [ok('ui'), no_mac('ui-system'), ok('newest (iphone)'), *skipped]
+    again, why = requeue.decide(1, jobs, newer=False)
+    assert again and 'No machine for ui-system (' in why
+
+
+def test_the_names_here_are_the_jobs_of_the_workflow():
+    import yaml
+    jobs = yaml.safe_load((pathlib.Path(__file__).parent.parent / '.github/workflows/ios.yml').read_text(encoding='utf-8'))['jobs']
+    assert sorted(jobs) == ['ios', 'ios-videos', 'newest', 'videos', 'website-shots']
+    assert jobs['ios']['name'] == '${{ matrix.suite }}' and 'ui-system' in jobs['ios']['strategy']['matrix']['suite']
+    assert jobs['newest']['name'] == 'newest (${{ matrix.device }})'
+    assert [leg['device'] for leg in jobs['newest']['strategy']['matrix']['include']] == ['iphone', 'iphone-system', 'ipad']
+    assert jobs['videos']['name'] == 'videos (${{ matrix.recordings }})'
+    assert jobs['videos']['strategy']['matrix']['recordings'] == VIDEOS
 
 
 def test_a_failed_test_is_never_run_again():

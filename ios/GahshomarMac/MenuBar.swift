@@ -32,7 +32,9 @@ final class PanelState {
 
     func step(_ d: Int) {
         guard let m = month else { return }
-        month = d > 0 ? try? nextMonth(month: m) : try? prevMonth(month: m)
+        // The core has no month past either end of its range and throws there: the month stays.
+        // Without one the panel would lose its controls, Today among them.
+        if let next = (d > 0 ? try? nextMonth(month: m) : try? prevMonth(month: m)) { month = next }
     }
 }
 
@@ -117,7 +119,8 @@ struct MenuBarPanel: View {
             .accessibilityIdentifier("panelMonth")
             .popover(isPresented: $monthsOpen, arrowEdge: .bottom) {
                 MonthPickerGrid(calendar: m.calendar, selected: Int(m.month)) { n in
-                    panel.month = try? makeMonth(calendar: m.calendar, year: m.year, month: UInt8(n))
+                    // A month that the first or the last year of the range does not have: the month stays.
+                    if let picked = try? makeMonth(calendar: m.calendar, year: m.year, month: UInt8(n)) { panel.month = picked }
                     monthsOpen = false
                 }
                 .environment(model)

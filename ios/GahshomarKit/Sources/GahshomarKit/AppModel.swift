@@ -171,12 +171,11 @@ public final class AppModel {
         month = (try? monthOf(calendar: p.cal, iso: today)) ?? (try! makeMonth(calendar: .persian, year: 1405, month: 1))
 
         let savedPins = store.string(forKey: Keys.pins)
-        if let saved = Self.readPins(savedPins) {
-            pins = saved
-        } else {
-            if let savedPins { store.set(savedPins, forKey: Keys.pins + ".unreadable") }
-            pins = [today]
-        }
+        let saved = Self.readPins(savedPins)
+        // Never lose a pin the app leaves out (one pinned before it stopped at the days it has in
+        // both calendars, say): keep a copy of the saved list before the app saves over it.
+        if let savedPins, saved?.all != true { store.set(savedPins, forKey: Keys.pins + ".unreadable") }
+        pins = saved?.pins ?? [today]
         save()
     }
 
@@ -200,6 +199,9 @@ public final class AppModel {
     }
 
     public var isPinned: Bool { pins.contains(selected) }
+    /// The core's sentence for a selected day before 1304, that a document of the time may differ
+    /// by a day; nil from 1304 on. Shown under the day's two dates.
+    public var dateNote: String? { fmt.dateNote(selected) }
     public var hasSamples: Bool { _ = revision; return book.hasSamples() }
     /// The first-run example is in the selected day's list, so the note about it belongs under it.
     public var listsSample: Bool { dayRows.contains { $0.eventId.flatMap(event)?.sample == true } }
@@ -325,8 +327,10 @@ public final class AppModel {
     /// A new event on the selected day's Persian date.
     public func draftEvent() -> YearlyEvent {
         let p = (try? ymdOf(iso: selected, calendar: .persian)) ?? Ymd(year: 1405, month: 1, day: 1)
+        // A yearly event is on a day of today's calendar: 32 Khordad 1302 starts one on 31 Khordad.
+        let day = min(p.day, maxMonthLength(calendar: .persian, month: p.month))
         return YearlyEvent(id: "e" + String(Int(Date().timeIntervalSince1970 * 1000), radix: 36), title: "", titleEn: nil,
-                           calendar: .persian, month: p.month, day: p.day, year: nil, alarm: 1, note: "", sample: false)
+                           calendar: .persian, month: p.month, day: day, year: nil, alarm: 1, note: "", sample: false)
     }
 
     /// Saves an event (new or changed). Returns the core's objection, or nil when saved.
@@ -432,11 +436,12 @@ public final class AppModel {
         save()
     }
 
-    /// The saved pinned dates in their order, without any that is not a date; nil when there are none
-    /// saved or they cannot be read.
-    private static func readPins(_ json: String?) -> [String]? {
+    /// The saved pinned dates in their order, without any that is not a date the app has, and
+    /// whether that is all of them; nil when there are none saved or they cannot be read.
+    private static func readPins(_ json: String?) -> (pins: [String], all: Bool)? {
         guard let d = json?.data(using: .utf8), let saved = try? JSONDecoder().decode([String].self, from: d) else { return nil }
-        return saved.filter { (try? weekdayOf(iso: $0)) != nil }
+        let pins = saved.filter { (try? weekdayOf(iso: $0)) != nil }
+        return (pins, pins.count == saved.count)
     }
 
     private func save() {

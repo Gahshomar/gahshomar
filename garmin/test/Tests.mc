@@ -64,6 +64,46 @@ module Tests {
         return ok;
     }
 
+    //! 1290 to 1303: the months of the time, 29 to 32 days, as the core has them.
+    (:test)
+    function oldMonths(logger as Logger) as Boolean {
+        // The coup of 3 Esfand 1299 was on 21 February 1921.
+        var ok = eq(logger, "3 Esfand 1299", Cal.toGregorian(Cal.fromPersian(1299, 12, 3)), [1921, 2, 21]);
+        ok = eq(logger, "21 February 1921", Cal.toPersian(Cal.fromGregorian(1921, 2, 21)), [1299, 12, 3]) && ok;
+        ok = eq(logger, "32 Khordad 1302", Cal.toPersian(Cal.fromGregorian(1923, 6, 22)), [1302, 3, 32]) && ok;
+        ok = eq(logger, "Khordad 1302", Cal.persianMonthLength(1302, 3), 32) && ok;
+        ok = eq(logger, "Farvardin 1290", Cal.persianMonthLength(1290, 1), 30) && ok;
+        ok = eq(logger, "30 Esfand 1303", Cal.toPersian(Cal.fromGregorian(1925, 3, 20)), [1303, 12, 30]) && ok;
+        ok = eq(logger, "Nowruz 1304", Cal.toPersian(Cal.fromGregorian(1925, 3, 21)), [1304, 1, 1]) && ok;
+        ok = eq(logger, "Esfand 1289", Cal.toPersian(Cal.fromGregorian(1911, 3, 21)), [1289, 12, 29]) && ok;
+        ok = eq(logger, "Nowruz 1290", Cal.toPersian(Cal.fromGregorian(1911, 3, 22)), [1290, 1, 1]) && ok;
+        // Every year of the table: its months fill it, day after day.
+        for (var y = CoreTables.OLD_FIRST_YEAR; y <= CoreTables.OLD_LAST_YEAR; y++) {
+            var z = Cal.nowruz(y);
+            for (var m = 1; m <= 12; m++) {
+                var len = Cal.persianMonthLength(y, m);
+                if (len < 29 || len > 32 || Cal.fromPersian(y, m, 1) != z) {
+                    logger.error("month " + y + "/" + m);
+                    ok = false;
+                }
+                z += len;
+            }
+            ok = eq(logger, "year " + y, z, Cal.nowruz(y + 1)) && ok;
+        }
+        // The converter's day goes round a month of 32 days, and 32 becomes 31 a month on.
+        var c = at(1302, 3, 31, 0);
+        c.turn(1);
+        ok = eq(logger, "day 32", persian(c), [1302, 3, 32]) && ok;
+        c.turn(1);
+        ok = eq(logger, "32 to 1", persian(c), [1302, 3, 1]) && ok;
+        c = at(1302, 3, 32, 1);
+        c.turn(1);
+        ok = eq(logger, "32 to 31", persian(c), [1302, 4, 31]) && ok;
+        // Yalda, 30 Azar, in a year whose Azar had 29 days.
+        ok = eq(logger, "Yalda 1299", Cal.toPersian(Occasions.day(9, 1299)), [1299, 9, 29]) && ok;
+        return ok;
+    }
+
     //! Days since 1970 of a Persian date, and the converter opened on it.
     function at(y as Number, m as Number, d as Number, part as Number) as Converter {
         var c = new Converter(Cal.fromPersian(y, m, d));

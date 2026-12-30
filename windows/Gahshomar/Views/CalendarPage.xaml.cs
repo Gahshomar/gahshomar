@@ -306,6 +306,9 @@ public sealed partial class CalendarPage : UserControl
             // Two dates together need no calendar name; a screen reader still says it.
             OtherText.Text = f.Long(M.Selected, M.Cal.Other());
             AutomationProperties.SetName(OtherLink, OtherText.Text + f.Sep + f.CalName(M.Cal.Other()));
+            var note = f.DateNote(M.Selected);
+            DateNote.Text = note ?? "";
+            DateNote.Visibility = note is null ? Visibility.Collapsed : Visibility.Visible;
             PinText.Text = M.IsPinned ? t.Unpin : t.Pin;
             PinIcon.Glyph = M.IsPinned ? "\uE77A" : "\uE718";
             ComingUpTitle.Text = t.ComingUp;
@@ -338,7 +341,10 @@ public sealed partial class CalendarPage : UserControl
             YearBox.ItemsSource = yearsShown.Select(y => f.Num(y)).ToList();
             YearBox.Tag = f.Lang.Code();
         }
-        YearBox.SelectedIndex = M.Month.Year - first;
+        // The list holds the years that have all twelve months. The first and the last year of the
+        // range, reached with the arrows, are not on it: then no year is chosen (-1), and never an
+        // index past the end of the list.
+        YearBox.SelectedIndex = Array.IndexOf(yearsShown, M.Month.Year);
         AutomationProperties.SetName(YearBox, M.T.YearPicker);
     }
 

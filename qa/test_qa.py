@@ -2,6 +2,7 @@
 import json
 import os
 import shutil
+import re
 import subprocess
 import sys
 
@@ -101,6 +102,210 @@ def test_short_name_in_a_page_title_fails(tmp_path, monkeypatch):
     assert len(check.full_app_name(['web/index.html'])) == 1
     page.write_text('<title>گاه‌شمار، تقویم شمسی</title>', encoding='utf-8')
     assert check.full_app_name(['web/index.html']) == []
+
+
+def test_occasion_copies_must_say_what_the_core_says(tmp_path, monkeypatch):
+    real = check.text_of(check.OCCASIONS_RS)
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    for p in (check.OCCASIONS_RS, check.GARMIN_TABLES, check.GNOME_TABLES):
+        os.makedirs(os.path.dirname(tmp_path / p), exist_ok=True)
+    (tmp_path / check.OCCASIONS_RS).write_text(real)
+    core = check.core_occasions()
+    assert core['mehregan'] == ('Mehregan', 7, 10) and core['chaharshanbe-suri'][1:] == (0, 0) and len(core) == 13
+    months, days = [m for _, m, _ in core.values()], [d for _, _, d in core.values()]
+    garmin = f'const OCC_MONTH = {months};\nconst OCC_DAY = {days};\n'
+    gnome = json.dumps({'occasions': [{'key': k, 'm': m, 'd': d} for k, (_, m, d) in core.items()]}, indent=2, sort_keys=True)
+    files = [check.OCCASIONS_RS, check.GARMIN_TABLES, check.GNOME_TABLES]
+
+    def problems(g=garmin, n=gnome, c=real):
+        for p, t in ((check.OCCASIONS_RS, c), (check.GARMIN_TABLES, g), (check.GNOME_TABLES, n)):
+            (tmp_path / p).write_text(t)
+        return check.occasion_dates_match_the_core(files)
+
+    assert problems() == []
+    # Mehregan left on 16 Mehr in one copy: that copy fails, and only it.
+    bad = problems(g=garmin.replace('10, 20, 30', '16, 20, 30'))
+    assert len(bad) == 1 and bad[0].startswith(check.GARMIN_TABLES), bad
+    bad = problems(n=gnome.replace('"d": 10,\n      "key": "mehregan"', '"d": 16,\n      "key": "mehregan"'))
+    assert len(bad) == 1 and bad[0].startswith(check.GNOME_TABLES), bad
+    # The core itself moved back to 16 Mehr: the decision fails, and so does every copy.
+    bad = problems(c=real.replace('Rule::Fixed(7, 10)', 'Rule::Fixed(7, 16)'))
+    assert any('mehregan is decided to be on 7/10' in b for b in bad) and len(bad) == 3, bad
+
+
+def test_a_surface_that_guesses_the_calendar_itself_fails(tmp_path, monkeypatch):
+    assert check.typed_dates_read_by_the_core(check.tracked()) == []
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    p = 'kde/model/src/search.rs'
+    os.makedirs(os.path.dirname(tmp_path / p))
+    (tmp_path / p).write_text('fn parse_date(q: &str) {\n    let cal = if y < 1700 { CalendarKind::Persian } else { CalendarKind::Gregorian };\n}\n')
+    bad = check.typed_dates_read_by_the_core([p])
+    assert len(bad) == 2 and "without the core's reader" in bad[0] and f'{p}:2: guesses the calendar' in bad[1], bad
+    # The core's reader, and a year in a test, pass.
+    (tmp_path / p).write_text('fn parse_date(q: &str) { gahshomar_core::typed::typed_day(q, None) }\n'
+                              '#[cfg(test)]\nmod tests { fn t() { assert!(y < 1799, "Persian"); } }\n')
+    assert check.typed_dates_read_by_the_core([p]) == []
+    cs = 'windows/GahshomarKit/Palette.cs'
+    os.makedirs(os.path.dirname(tmp_path / cs))
+    (tmp_path / cs).write_text('var cal = y < 1700 ? CalendarKind.Persian : CalendarKind.Gregorian;\n')
+    assert len(check.typed_dates_read_by_the_core([cs])) == 2
+    core = check.TYPED_READER
+    os.makedirs(os.path.dirname(tmp_path / core))
+    # Any other border than the year the Gregorian days begin in: the one the searches had, and
+    # the one that sent the first day of the range, typed back, to the Persian year 1799.
+    for year in (1700, 1800):
+        (tmp_path / core).write_text(f'pub const FIRST_GREGORIAN_GUESS: i32 = {year};\n')
+        assert len(check.typed_dates_read_by_the_core([core])) == 1
+    (tmp_path / core).write_text('pub const FIRST_GREGORIAN_GUESS: i32 = 1799;\n')
+    assert check.typed_dates_read_by_the_core([core]) == []
+
+
+def test_what_is_said_about_the_dates_is_what_is_known(tmp_path, monkeypatch):
+    assert check.dates_claimed_as_known(check.tracked()) == []
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    readme, day = 'core/README.md', check.DAY_RS
+    os.makedirs(tmp_path / 'core/src')
+    # The sentence the README had: more than is known, and none of the four facts.
+    (tmp_path / readme).write_text("Calendar arithmetic is ICU4X's, whose Persian calendar follows\nthe official astronomical calendar from 1178 to 3000 AP.\n")
+    bad = check.dates_claimed_as_known([readme])
+    assert len(bad) == 6 and any('claims more than is known' in b for b in bad), bad
+    (tmp_path / readme).write_text('The years 1206 to 1498 match the table. Years up to 1502 AP\n(2123) are set by astronomy; later years are\n'
+                                   'projections. Dates before 1304\n(1925) may differ by a day; 1290 to 1303 use the months of the time.\n')
+    assert check.dates_claimed_as_known([readme]) == []
+    # The same in a doc comment and in a string that runs over lines.
+    (tmp_path / day).write_text('//! 1206 to 1498 match. Through 1502 AP\n//! (2123) astronomy; then projections. Before 1304 AP\n//! (1925) a day may differ; 1290 to\n//! 1303 as written.\n'
+                                + '\n'.join(c for c in check.RANGE_CONSTS) + '\n')
+    assert check.dates_claimed_as_known([day]) == []
+    (tmp_path / day).write_text((tmp_path / day).read_text().replace('-62_377', '-100_000'))
+    bad = check.dates_claimed_as_known([day])
+    assert len(bad) == 1 and 'MIN_UNIX_DAYS' in bad[0], bad
+
+
+def test_the_months_of_1290_to_1303_are_one_table(tmp_path, monkeypatch):
+    """Rule dates-1290-1303-as-written: the core's table is the decided one, the Garmin app and the
+    GNOME extension carry the same, the documents it is tested against stay, and the texts say it."""
+    assert check.months_of_1290_to_1303_one_table(check.tracked()) == []
+    assert len(check.OLD_MONTHS) == 14 * 12
+    # Every year is as long as the time from its Nowruz to the next: 366 days in 1292, 1296 and 1300.
+    lengths = [sum(int(c) + 29 for c in check.OLD_MONTHS[12 * i:12 * i + 12]) for i in range(14)]
+    assert lengths == [366 if 1290 + i in (1292, 1296, 1300) else 365 for i in range(14)]
+    real = {p: check.text_of(p) for p in [check.DAY_RS, check.DOCUMENTS, 'core/tests/golden.rs', 'core/README.md'] + [p for p, _ in check.OLD_COPIES]}
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    for p, t in real.items():
+        os.makedirs(os.path.dirname(tmp_path / p), exist_ok=True)
+        (tmp_path / p).write_text(t)
+    files = list(real) + [check.DOCUMENTS.replace('.txt', '_not_matched.txt')]
+    assert check.months_of_1290_to_1303_one_table(files) == []
+    day = tmp_path / check.DAY_RS
+    # One month of 1299 a day longer, as if today's months were put back: a new decision, not an edit.
+    row = '[31, 31, 31, 31, 32, 31, 30, 30, 29, 30, 29, 30], // 1299'
+    assert row in real[check.DAY_RS]
+    day.write_text(real[check.DAY_RS].replace(row, '[31, 31, 31, 31, 31, 31, 30, 30, 30, 30, 30, 29], // 1299'))
+    bad = check.months_of_1290_to_1303_one_table(files)
+    assert len(bad) == 1 and 'the months of 1299 are not the decided ones' in bad[0], bad
+    day.write_text(real[check.DAY_RS].replace('RECONSTRUCTED_MONTHS: [[u8; 12]; 14]', 'MONTHS: [[u8; 12]; 14]'))
+    assert ['no table of the months' in b for b in check.months_of_1290_to_1303_one_table(files)] == [True]
+    day.write_text(real[check.DAY_RS])
+    # A copy that was not written again by its generator.
+    for p, _ in check.OLD_COPIES:
+        (tmp_path / p).write_text(real[p].replace(check.OLD_MONTHS, check.OLD_MONTHS[:-1] + '2'))
+        bad = check.months_of_1290_to_1303_one_table(files)
+        assert len(bad) == 1 and bad[0].startswith(p) and 'run the generator' in bad[0], bad
+        (tmp_path / p).write_text(real[p])
+    # The coup's date leaves the documents; the golden test stops asking for 4 Aban 1298; the README stops saying it.
+    (tmp_path / check.DOCUMENTS).write_text(real[check.DOCUMENTS].replace('1921-02-21 1299-12-03 G', '1921-02-22 1299-12-03 G'))
+    assert ['"1921-02-21 1299-12-03 G" is gone' in b for b in check.months_of_1290_to_1303_one_table(files)] == [True]
+    (tmp_path / check.DOCUMENTS).write_text(real[check.DOCUMENTS])
+    assert any('not give' in b for b in check.months_of_1290_to_1303_one_table(list(real)))
+    assert any('are missing' in b for b in check.months_of_1290_to_1303_one_table([check.DAY_RS]))
+    (tmp_path / 'core/tests/golden.rs').write_text(real['core/tests/golden.rs'].replace('"1919-10-28"', '"1919-10-27"'))
+    assert ['1919-10-28' in b for b in check.months_of_1290_to_1303_one_table(files)] == [True]
+    (tmp_path / 'core/tests/golden.rs').write_text(real['core/tests/golden.rs'])
+    (tmp_path / 'core/README.md').write_text(real['core/README.md'].replace('4 Aban 1298', '4 Aban'))
+    assert ['core/README.md: must say' in b for b in check.months_of_1290_to_1303_one_table(files)] == [True]
+
+
+def test_every_app_shows_the_note_of_old_dates(tmp_path, monkeypatch):
+    """Rule dates-1290-1303-as-written: the day panel of every app, and each assistant's answer, has the
+    core's sentence for a date before 1304. It was once in the web and KDE apps only."""
+    shown = [p for p, _ in check.OLD_SHOWN]
+    assert set(shown) <= set(check.tracked())
+    # Every app with a day panel is on the list; the watches are not.
+    for app in ('web/', 'kde/', 'linux/gtk/', 'windows/', 'android/app/', 'ios/Gahshomar/', 'ios/GahshomarMac/', 'linux/gnome-shell/'):
+        assert any(p.startswith(app) for p in shown), app
+    assert not any('Watch' in p or 'wear' in p or p.startswith('garmin/') for p in shown)
+    real = {p: check.text_of(p) for p in shown}
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    for p, text in real.items():
+        os.makedirs(os.path.dirname(tmp_path / p), exist_ok=True)
+        (tmp_path / p).write_text(text)
+    assert check.months_of_1290_to_1303_one_table(shown) == []
+    for p, rx in check.OLD_SHOWN:
+        (tmp_path / p).write_text(re.sub(rx, 'gone', real[p]))
+        bad = check.months_of_1290_to_1303_one_table(shown)
+        assert len(bad) == 1 and bad[0].startswith(p + ': must show'), (p, bad)
+        (tmp_path / p).write_text(real[p])
+
+
+def test_front_page_with_its_own_dates_fails(tmp_path, monkeypatch):
+    """The front page once worked the date out with the browser's calendar and knew five occasions."""
+    assert check.site_date_from_core(check.tracked()) == []
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    for d in ('site', 'web/src'):
+        os.makedirs(tmp_path / d)
+    (tmp_path / 'web/src/site.ts').write_text('export {};\n')
+    (tmp_path / 'web/vite.config.ts').write_text("input: { 'site-core': 'src/site.ts' }, entryFileNames: () => 'site-core.js'\n")
+    files = ['site/index.html', 'web/vite.config.ts', 'web/src/site.ts']
+    page = tmp_path / 'site/index.html'
+    page.write_text("<script>\nconst m = await import(new URL('app/site-core.js', document.baseURI).href);\n</script>\n")
+    assert check.site_date_from_core(files) == []
+    for own, what in (("new Intl.DateTimeFormat('en-u-ca-persian-nu-latn')", 'asks the browser'), ("now.toLocaleDateString('fa-IR')", 'asks the browser'),
+                      ('const OCC = [[9, 30, 0], [1, 1, 2]];', 'occasions of its own'), ("occ: ['Yalda night', 'Nowruz'],", 'occasions of its own')):
+        page.write_text("<script>\nimport('app/site-core.js');\n" + own + '\n</script>\n')
+        bad = check.site_date_from_core(files)
+        assert bad and all(b.startswith('site/index.html:3: ') and what in b for b in bad), (own, bad)
+    page.write_text('<script>render(lang);</script>\n')
+    assert ['does not load the core' in b for b in check.site_date_from_core(files)] == [True]
+    # The build must write the file the page asks for, under that name.
+    page.write_text("<script>import('app/site-core.js');</script>\n")
+    (tmp_path / 'web/vite.config.ts').write_text("build: { target: 'es2022' },\n")
+    assert len(check.site_date_from_core(files)) == 2
+    assert any('web/src/site.ts is missing' in b for b in check.site_date_from_core(files[:2]))
+
+
+def test_support_page_is_checked(tmp_path, monkeypatch):
+    assert check.support_page(check.tracked()) == []
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    for d in ('site/support', 'site/tools', 'ios/appstore'):
+        os.makedirs(tmp_path / d)
+    files = ['site/support/index.html', 'site/index.html', 'site/tools/build_site.py', 'ios/appstore/settings.json']
+    assert check.support_page(files[1:]) == ['site/support/index.html is missing']
+    part = '<section lang="{}"><a href="https://github.com/Gahshomar/gahshomar/issues">x</a> <a href="../privacy/">y</a> {}</section>'
+    # the fonts' code points and sizes in the style sheet are no phone numbers
+    style = '<style>@font-face{unicode-range:U+0600-06FF,U+0750-077F,U+1EE00-1EE03}h1{font:800 32px/1.25 x}</style>'
+
+    def write(en='Last updated 30 December 2026.', fa='آخرین به‌روزرسانی: ۹ دی ۱۴۰۵.', build="for d in ('privacy', 'support', 'code-signing'):",
+              foot='<a href="support/">Support</a>', url=check.SUPPORT_URL):
+        (tmp_path / files[0]).write_text(style + part.format('en', en) + part.format('fa', fa), encoding='utf-8')
+        (tmp_path / files[1]).write_text(foot)
+        (tmp_path / files[2]).write_text(build)
+        (tmp_path / files[3]).write_text(json.dumps({'supportUrl': url}))
+        return check.support_page(files)
+
+    assert write() == []
+    for contact in ('Write to help@example.org.', '<a href="mailto:x">Mail</a>', 'Call +41 44 123 45 67.', '<a href="tel:1">Call</a>', 'Call 021-5550-1234'):
+        assert any('no email address and no phone number' in b for b in write(en=contact)), contact
+    assert any('no email address and no phone number' in b for b in write(fa='تلفن ۰۲۱-۵۵۵۰-۱۲۳۴'))
+    assert any('does not copy the Support page' in b for b in write(build="for d in ('privacy', 'code-signing'):"))
+    assert any('footer' in b for b in write(foot='<a href="privacy/">Privacy</a>'))
+    bad = write(url='https://github.com/Gahshomar/gahshomar/issues')
+    assert len(bad) == 1 and 'supportUrl' in bad[0] and check.SUPPORT_URL in bad[0]
+    # one language alone, or a part without the way to report a problem
+    assert write() == []
+    (tmp_path / files[0]).write_text(part.format('en', ''), encoding='utf-8')
+    assert any('no part in Persian' in b for b in check.support_page(files))
+    (tmp_path / files[0]).write_text(part.format('en', '') + '<section lang="fa" dir="rtl"><a href="../privacy/">y</a></section>', encoding='utf-8')
+    assert ['Persian part does not link to where a problem is reported' in b for b in check.support_page(files)] == [True]
 
 
 def test_week_start_order_is_checked(tmp_path, monkeypatch):
@@ -270,6 +475,133 @@ def test_automatic_branch_ci_only_runs_on_master():
                 if event == 'push' and trigger.get('tags') and 'branches' not in trigger:
                     continue
                 assert trigger.get('branches') == ['master'], workflow
+
+
+def test_clear_all_is_beside_the_title_of_the_pinned_dates(tmp_path, monkeypatch):
+    """Rule clear-all-beside-title: the button is over the rows on the iPhone, as on the iPad and the Mac,
+    and the UI tests look where it is before anything is scrolled."""
+    files = [check.PINNED_ROWS, check.PINNED_TAB, check.PINNED_BOARD, check.PINNED_MAC, *check.PINNED_TESTS, *check.PINNED_WALKS]
+    assert check.clear_all_beside_title(check.tracked()) == []
+    for f in files:
+        (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(os.path.join(ROOT, f), tmp_path / f)
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    assert check.clear_all_beside_title(files) == []
+    assert check.clear_all_beside_title(['web/index.html']) == []  # a tree without the app has nothing to say
+
+    def broken(f, old, new):
+        """The check's words about the tree with `old` in `f` turned into `new`."""
+        path = tmp_path / f
+        text = path.read_text(encoding='utf-8')
+        assert old in text, f'{f} no longer has {old!r}: this test must follow the code'
+        path.write_text(text.replace(old, new), encoding='utf-8')
+        said = check.clear_all_beside_title(files)
+        path.write_text(text, encoding='utf-8')
+        return said
+
+    # As it was until 2026-12-30: the button as the last row of the iPhone's list.
+    said = broken(check.PINNED_ROWS, 'var identifier: String?', 'var clearAll: String?\n    var identifier: String?')
+    assert len(said) == 1 and 'among the rows' in said[0], said
+    said = broken(check.PINNED_TAB, 'PinnedTitleBar(font: .headline)', 'Spacer()')
+    assert len(said) == 1 and "the iPhone's Pinned tab does not have PinnedTitleBar" in said[0], said
+    said = broken(check.PINNED_TAB, '.accessibilityIdentifier("clearAll")', '')
+    assert len(said) == 1 and 'no PinnedTitleBar with the title' in said[0], said
+    said = broken(check.PINNED_BOARD, 'PinnedTitleBar()', 'Spacer()')
+    assert len(said) == 1 and said[0].startswith(check.PINNED_BOARD), said
+    said = broken(check.PINNED_MAC, 'Button(t.clearAll)', 'Button(t.done)')
+    assert len(said) == 1 and said[0].startswith(check.PINNED_MAC), said
+    # A test that no longer looks, and one that scrolls the rows for the button as before.
+    said = broken(check.PINNED_TESTS[0], 'checkClearAllBesideTitle("pins")', 'settle()')
+    assert said == ['testPins: does not look where "Clear All" is (checkClearAllBesideTitle("pins")...)'], said
+    said = broken(check.PINNED_TESTS[1], 'checkClearAllBesideTitle("layout-', 'print("layout-')
+    assert len(said) == 1 and said[0].startswith('testLayouts:'), said
+    said = broken(check.PINNED_WALKS[0], '        el("clearAll").tap()\n        openCalendarTab()\n        el("today").tap()\n        sleep(2)\n        walk.take("start")',
+                  '        scrollPins(to: el("clearAll"))\n        el("clearAll").tap()')
+    assert len(said) == 1 and said[0].startswith('qa/howto/iphone.swift:') and 'scrolls the pinned dates' in said[0], said
+
+
+def test_ios_jobs_share_the_phone_tests_without_losing_one():
+    """ios.yml runs the phone's UI tests in two jobs on each iOS: SYSTEM_TESTS in a job of their own, the
+    rest in the job that the website's and the App Store's pictures come from. Every test still runs
+    once on each device, every recording is captioned, and each job builds the app for itself."""
+    import re
+    import yaml
+    wf = yaml.safe_load(open(os.path.join(ROOT, '.github/workflows/ios.yml'), encoding='utf-8'))
+    jobs = wf['jobs']
+    system = wf['env']['SYSTEM_TESTS'].split()
+    swift = open(os.path.join(ROOT, 'ios/GahshomarUITests/GahshomarUITests.swift'), encoding='utf-8').read()
+    tests = re.findall(r'^    func (test\w+)\(', swift, re.M)
+    assert system == ['testSearch', 'testControlCenter', 'testQuickActions', 'testShortcuts', 'testAddToCalendar',
+                      'testSettings', 'testKeptAfterReopening']
+    assert set(system) <= set(tests), 'SYSTEM_TESTS names a test that the UI tests do not have'
+
+    def picked(run):
+        """What a job's test step does with SYSTEM_TESTS: 'skip', 'only' or 'all'."""
+        how = {m for m in ('skip', 'only') if f'for t in $SYSTEM_TESTS; do {m}+=("-{m}-testing:GahshomarUITests/GahshomarUITests/$t")' in run}
+        assert len(how) <= 1 and ('SYSTEM_TESTS' in run) == bool(how), run
+        if how:
+            assert f'"${{{min(how)}[@]}}"' in run.split('xcodebuild test-without-building')[1], 'the list is made but not given to xcodebuild'
+        return min(how) if how else 'all'
+
+    # The jobs on iOS 26 and older: one simulator and one test step each.
+    ios = jobs['ios']
+    assert ios['strategy']['matrix']['suite'] == ['ui', 'ui-system', 'ipad', 'layout', 'small', 'watch']
+    step = {}
+    for s in ios['steps']:
+        suites = re.findall(r"matrix\.suite == '([a-z-]+)'", str(s.get('if', '')))
+        if len(suites) == 1 and 'xcodebuild test-without-building' in s.get('run', '') and 'testWatchSync' not in s['run']:
+            step.setdefault(suites[0], s['run'])
+    sim = {suite: re.search(r'SIM=\$\(ios/scripts/simulator\.sh ?([\w-]*)\)', step[suite]).group(1) for suite in ('ui', 'ui-system', 'small')}
+    assert sim == {'ui': '', 'ui-system': '', 'small': 'small-oldest'}  # the same iPhone for both halves
+    assert [picked(step[suite]) for suite in ('ui', 'ui-system', 'small')] == ['skip', 'only', 'all']
+    assert '-only-testing' not in step['ui'] and '-skip-testing' not in step['ui-system']
+    # The job with the tests that `ui` leaves out must be green too before a run's pictures go to the App Store.
+    gate = open(os.path.join(ROOT, 'ios/scripts/appstore-pictures.py'), encoding='utf-8').read()
+    assert "\nALSO_TESTED = ('ui-system',)\n" in gate and 'job in green or job not in there for job in ALSO_TESTED' in gate
+    assert '-skip-testing:GahshomarUITests/GahshomarUITests/testLayouts' in step['small'] and '-only-testing' not in step['small']
+    # Both halves are filmed and keep their results; the logic tests and the website's pictures stay in `ui`.
+    for suite, film in (('ui', 'iphone-ui-tests'), ('ui-system', 'iphone-system-ui-tests')):
+        assert f'record.sh start "$SIM" ios/videos/{film}.mp4' in step[suite]
+    kept = next(s for s in ios['steps'] if s.get('name') == 'Upload test results')['if']
+    assert '"ui", "ui-system", "ipad", "small"' in kept
+
+    # The newest iOS: the same halves on the same simulator, and the iPad. No job waits for another's build.
+    assert 'newest-build' not in jobs and 'needs' not in jobs['newest'] and 'needs' not in ios
+    legs = {leg['device']: leg for leg in jobs['newest']['strategy']['matrix']['include']}
+    assert {d: (leg['sim'], leg['system']) for d, leg in legs.items()} == {
+        'iphone': ('newest', 'skip'), 'iphone-system': ('newest', 'only'), 'ipad': ('newest-ipad', '')}
+    assert legs['iphone']['only'] == legs['iphone-system']['only'] == ''
+    assert sorted(legs['ipad']['only'].split()) == sorted(t for t in tests if t.startswith('testTablet'))
+    runs = '\n'.join(s.get('run', '') for s in jobs['newest']['steps'])
+    assert 'xcodebuild build-for-testing' in runs and 'download-artifact' not in str(jobs['newest']['steps'])
+    for how in ('skip', 'only'):
+        assert f'if [ "$SYSTEM" = {how} ]; then pick+=("-{how}-testing:GahshomarUITests/GahshomarUITests/$t"); fi' in runs
+    assert '"${pick[@]}"' in runs
+
+    # No picture that the website or the App Store page takes comes from a test that left `ui`.
+    wanted = set(re.findall(r'^[a-z-]+ ([a-z-]+-(?:fa|en)-(?:light|dark))$', '\n'.join(s.get('run', '') for s in ios['steps']), re.M))
+    assert 'main-fa-light' in wanted and len(wanted) == 8, wanted
+    listing = json.load(open(os.path.join(ROOT, 'ios/appstore/en-US/pictures.json'), encoding='utf-8'))
+    for picture in listing['iphone']:
+        wanted |= {picture['screenshot']} | ({picture['other-language']} if 'other-language' in picture else set())
+    wanted |= {'editor-edit-en-dark'} | {f'widgets-{lang}-{mode}' for lang in ('en', 'fa') for mode in ('light', 'dark')}  # site/tools/cutouts.py
+    bodies = dict(zip(tests, re.split(r'^    func test\w+\(', swift, flags=re.M)[1:]))
+    for name in sorted(wanted):
+        takers = {t for t, body in bodies.items() for snap in re.findall(r'snap\("([a-z-]+-)\\\(', body) if name.startswith(snap)
+                  and re.fullmatch(r'(en|fa)-(light|dark)', name[len(snap):])}
+        assert takers and not takers & set(system), f'{name}.png is taken by {takers}: not in the job `ui` whose artifact is read'
+
+    # Every job that films has its recordings cut and captioned, and the clips end in the one artifact.
+    filming = {suite for suite in ios['strategy']['matrix']['suite']
+               if any('record.sh start' in s.get('run', '') and f"matrix.suite == '{suite}'" in str(s.get('if', '')) for s in ios['steps'])}
+    assert filming == {'ui', 'ui-system', 'ipad', 'small', 'watch'}
+    assert set(jobs['videos']['strategy']['matrix']['recordings']) == filming | {f'newest-{d}' for d in legs}
+    assert jobs['videos']['timeout-minutes'] <= 20
+    merge = jobs['ios-videos']['steps'][0]
+    assert merge['uses'].startswith('actions/upload-artifact/merge@') and merge['with']['name'] == 'ios-videos'
+    assert merge['with']['pattern'] == 'ios-videos-*' and jobs['ios-videos']['needs'] == 'videos'
+    # A `videos` job at its time limit ends as cancelled: the others' clips are merged all the same.
+    assert jobs['ios-videos']['if'] == "${{ !cancelled() && needs.videos.result != 'skipped' }}"
 
 
 def test_persian_caption_retries_at_original_size(monkeypatch):

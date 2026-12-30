@@ -100,6 +100,13 @@ ev "$X._grid.get_children()[0].emit('clicked', 1); 'ok'" >/dev/null
 check "picking one changes nothing" "$X._y === $NY && $X._mode === 'years'"
 ev "$X._yearBtn.emit('clicked', 1); 'ok'" >/dev/null
 check "back to the month" "$X._mode === 'days' && $X._grid.get_n_children() > 30"
+# 32 Khordad 1302 (22 June 1923): a date before 1304 says that a document may differ by a day.
+ev "$X._pick(-16995); 'ok'" >/dev/null
+check "a date of 1302 has the note" "$X._title.text === 'Friday 32 Khordad 1302' && $X._note.visible && $X._note.text.includes('may differ by a day')"
+check "the note wraps inside the menu" "$X._note.clutter_text.get_layout().get_line_count() > 1 && $X._note.width <= $X._box.width"
+shot en-old-date
+ev "$X._todayBtn.emit('clicked', 1); 'ok'" >/dev/null
+check "today has no note" "$X._title.text === '$LONG' && !$X._note.visible"
 ev "$X.menu.close(); 'ok'" >/dev/null
 
 # Persian, through the app's settings file.

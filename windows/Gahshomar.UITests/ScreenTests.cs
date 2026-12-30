@@ -88,6 +88,29 @@ public class ScreenTests
         }
     }
 
+    /// <summary>A day before 1304 has the core's sentence under its two dates, that a document of the
+    /// time may differ by a day, in a wide and in a narrow window; today has none.</summary>
+    [Theory, InlineData("fa"), InlineData("en")]
+    public void OldDateNote(string lang)
+    {
+        var words = lang == "fa" ? "یک روز فرق کند" : "may differ by a day";
+        foreach (var (name, w, h) in new[] { ("main", 1240, 760), ("narrow", 420, 860) })
+        {
+            // The coup of 3 Esfand 1299, Monday 21 February 1921.
+            using var app = new App(lang, width: w, height: h, extra: "--select=1921-02-21");
+            Assert.Contains(lang == "fa" ? "۱۲۹۹" : "1921", app.Text("DayTitle"));
+            Assert.Contains(words, app.Text("DateNote"));
+            Assert.Contains(lang == "fa" ? "۱۲۹۰ تا ۱۳۰۳" : "1290 to 1303", app.Text("DateNote"));
+            var (note, other) = (app.Rect("DateNote"), app.Rect("OtherCalendar"));
+            Assert.True(note.Top >= other.Bottom - 1, "the note comes under the other calendar's date");
+            Assert.Empty(LayoutSweep.Check(app));
+            app.Shot($"old-date-{name}-{lang}");
+            app.Click("TodayButton");
+            App.Settle(600);
+            Assert.Null(app.TryFind("DateNote"));
+        }
+    }
+
     [Theory, MemberData(nameof(Looks))]
     public void Tray(string lang, string theme)
     {

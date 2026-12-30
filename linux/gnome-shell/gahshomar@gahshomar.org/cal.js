@@ -40,27 +40,50 @@ function yearIndex(u) {
     return lo;
 }
 
+/// Whether the year has 366 days.
 export function isLeap(y) {
     return T.leaps[y - T.firstYear] === '1';
 }
 
+// The months of 1290 to 1303 had 29 to 32 days (a month began as the sun entered its
+// sign): the core's table has a character a month, '0' for 29 days to '3' for 32. Every
+// other year has today's months.
+function oldMonths(y) {
+    if (y < T.oldFirstYear || y > T.oldLastYear)
+        return null;
+    const at = (y - T.oldFirstYear) * 12;
+    return Array.from(T.oldMonths.slice(at, at + 12), c => Number(c) + 29);
+}
+
 export function monthLength(cal, y, m) {
     if (cal === PERSIAN)
-        return m <= 6 ? 31 : m < 12 ? 30 : isLeap(y) ? 30 : 29;
+        return oldMonths(y)?.[m - 1] ?? (m <= 6 ? 31 : m < 12 ? 30 : isLeap(y) ? 30 : 29);
     return new Date(Date.UTC(y, m, 0)).getUTCDate();
 }
 
 /// {y, m, d} of day u in the Persian calendar.
 export function persian(u) {
     const i = yearIndex(u);
-    const doy = u - STARTS[i];
+    const y = T.firstYear + i;
+    let doy = u - STARTS[i];
+    const old = oldMonths(y);
+    if (old) {
+        let m = 0;
+        while (m < 11 && doy >= old[m])
+            doy -= old[m++];
+        return {y, m: m + 1, d: doy + 1};
+    }
     const m = doy < 186 ? Math.floor(doy / 31) + 1 : Math.floor((doy - 186) / 30) + 7;
     const d = doy < 186 ? doy % 31 + 1 : (doy - 186) % 30 + 1;
-    return {y: T.firstYear + i, m, d};
+    return {y, m, d};
 }
 
 export function fromPersian(y, m, d) {
-    return STARTS[y - T.firstYear] + (m <= 7 ? (m - 1) * 31 : 186 + (m - 7) * 30) + d - 1;
+    const old = oldMonths(y);
+    const before = old
+        ? old.slice(0, m - 1).reduce((a, b) => a + b, 0)
+        : m <= 7 ? (m - 1) * 31 : 186 + (m - 7) * 30;
+    return STARTS[y - T.firstYear] + before + d - 1;
 }
 
 export function gregorian(u) {
@@ -115,6 +138,12 @@ export function str(lang, key) {
     return L(lang).s[key];
 }
 
+/// The core's sentence for a day of 1300 to 1303, that a document of the time may differ by a
+/// day; '' from 1304 on. (The tables start at 1300.)
+export function dateNote(u, lang) {
+    return inRange(u) && persian(u).y <= T.oldLastYear ? L(lang).oldDate : '';
+}
+
 /// "27 Azar 1405", "December 18, 2026", "۲۷ آذر ۱۴۰۵".
 export function longDate(u, cal, lang, names) {
     const p = ymd(u, cal);
@@ -161,15 +190,18 @@ export function countdown(n, lang) {
 
 // ---- occasions ----
 
-/// The occasions of Persian year y: [{key, u}].
+/// The occasions that fall in Persian year y, as the core lists them: [{key, u}].
 export function occasionsInYear(y) {
-    if (y < T.firstYear || y >= T.lastYear)
+    if (y < T.firstYear || y > T.lastYear)
         return [];
     return T.occasions.map(o => {
+        // A day the year's month lacks (Azar had 29 days in some of 1290 to 1303) is the
+        // month's last day, as in the core.
         if (o.m)
-            return {key: o.key, u: fromPersian(y, o.m, o.d)};
-        // The evening (Tuesday) before the last Wednesday before Nowruz.
-        const nowruz = fromPersian(y, 1, 1);
+            return {key: o.key, u: fromPersian(y, o.m, Math.min(o.d, monthLength(PERSIAN, y, o.m)))};
+        // The evening (Tuesday) before the last Wednesday of the year: it is in the
+        // year's own last week, before the Nowruz of the next year.
+        const nowruz = STARTS[y - T.firstYear + 1];
         const back = (weekday(nowruz) - 3 + 7) % 7;
         return {key: o.key, u: nowruz - (back === 0 ? 7 : back) - 1};
     });
@@ -177,7 +209,7 @@ export function occasionsInYear(y) {
 
 export function occasionsBetween(from, to) {
     const out = [];
-    for (let y = persian(from).y; y <= persian(to).y + 1; y++) {
+    for (let y = persian(from).y; y <= persian(to).y; y++) {
         for (const o of occasionsInYear(y)) {
             if (o.u >= from && o.u <= to)
                 out.push(o);

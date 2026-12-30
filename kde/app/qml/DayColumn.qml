@@ -172,6 +172,17 @@ QQC2.Page {
             QQC2.Label { text: root.t("sample"); Layout.fillWidth: true; wrapMode: Text.Wrap; color: Kirigami.Theme.disabledTextColor; font: Kirigami.Theme.smallFont }
             QQC2.ToolButton { objectName: "rmSample"; text: root.t("rmSample"); Layout.leftMargin: -Kirigami.Units.smallSpacing; onClicked: root.act("removeSamples") }
         }
+
+        // Before 1304 a document of the time may differ by a day: the core's note for the selected day.
+        QQC2.Label {
+            objectName: "dateNote"
+            Layout.fillWidth: true
+            visible: text.length > 0
+            text: col.v.sel.note || ""
+            wrapMode: Text.Wrap
+            color: Kirigami.Theme.disabledTextColor
+            font: Kirigami.Theme.smallFont
+        }
     }
 
     footer: Item {

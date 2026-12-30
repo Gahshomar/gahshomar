@@ -92,6 +92,32 @@ rules:
     applies: [site]
     review: Do the website and store pictures use only the neutral ground, ink controls and Estedad, with real screens in cleanly cut real devices, in light and dark?
 
+  - id: site-date-from-core
+    since: 2026-12-30
+    rule: >-
+      The website's front page takes today's date in both calendars, the countdown to the next
+      occasion and the names of the occasions from the Rust core, as the web app has it
+      (app/site-core.js, built from web/src/site.ts), so that it says what the apps say. The page
+      has no calendar rules, no occasion dates and no list of occasions of its own, and it does not
+      ask the browser's own calendar. The core is loaded after the first paint. Until it is there,
+      and when it cannot be loaded, the page shows no date: none is better than a wrong one. The
+      date changes at local midnight without a reload.
+    applies: [site, web]
+    auto: site_date_from_core
+    review: On the front page, are the date, the next occasion and its days those the apps show on the same day, in Persian and English, and is every occasion of the apps listed?
+
+  - id: support-page
+    since: 2026-12-30
+    rule: >-
+      gahshomar.org/support/ says, in English and in Persian, how to get help: where a problem is
+      reported (the list of issues on GitHub), what to write there, that the app has no account
+      and keeps its data on the device, and where the privacy page is. It names no person and
+      gives no phone number or email address. The website's footer leads to it, and it is the
+      support address of the App Store page (ios/appstore/settings.json).
+    applies: [site, ios]
+    auto: support_page
+    review: Does the Support page say the same in both languages, and does it name a person, a phone number or an email address anywhere?
+
   - id: web-platform-look
     since: 2026-12-19
     rule: >-
@@ -160,8 +186,75 @@ rules:
       the first day of the month shown (on 5 Dey, December 2026 leads to Dey, not Azar). In an
       app's window ‹ › moves the selected day along. A widget or panel popup has no selected day
       until one is tapped: there today counts as selected, whatever month ‹ › had opened.
+    exceptions: >-
+      A day in the first or the last month of the range (rule dates-only-in-range, 2026-12-30) has
+      no month page of its own: there the switch opens the page next to that month.
     applies: [all]
     review: After a switch on a day late in the month, does the month shown hold the selected day or today?
+
+  - id: dates-only-in-range
+    since: 2026-12-30
+    rule: >-
+      Gahshomar gives a date only where it has one: from 1 Farvardin 1178 (21 March 1799) to the
+      last day of 3000 (20 March 3622). Outside that range nothing converts, in either calendar: no
+      Persian date is made up for an earlier or a later day, no month page has a day outside it, and
+      adding or counting days past either end is an error, never a wrong date. The first and the
+      last month of the range have no page of their own (their first or last week would need days
+      outside it); their days still convert.
+      A pinned date saved by an earlier version that lies outside the range is left out of the
+      list, and the app keeps a copy of the saved list beside the new one.
+      Where Gahshomar says how far its Persian dates are known, it says this and no more: the years
+      1206 to 1498 match the table of the University of Tehran's Calendar Center; years up to 1502
+      (2123) are set by astronomy; from 1503 (2124) on they are projections that may move by one
+      day; dates before 1304 (1925) may differ by a day from documents of the time (rule
+      dates-1290-1303-as-written).
+    exceptions: >-
+      The Garmin app and the GNOME extension, which cannot call the core, carry a shorter table of
+      years and show nothing outside it.
+    applies: [all]
+    auto: dates_claimed_as_known
+    review: Does any screen, search or answer show a date before 21 March 1799 or after 20 March 3622, or say that the dates are exact up to 3000?
+
+  - id: dates-1290-1303-as-written
+    since: 2026-12-30
+    rule: >-
+      A Persian date of 1290 to 1303 (22 March 1911 to 20 March 1925) is the day that was written
+      at the time. Until the law of 11 Farvardin 1304 a month began when the sun entered its sign,
+      so months had 29 to 32 days and changed from year to year. The core has one fixed table of
+      those fourteen years (a month begins on the day the sun enters the sign when that is before
+      true noon in Tehran, else on the next day; 1 Ordibehesht 1303 is 20 April 1924 and 1 Khordad
+      1303 is 21 May 1924, as documents have them). So "3 Esfand 1299" is Monday 21 February 1921,
+      "4 Aban 1298" gives 1919-10-28, and 32 Khordad 1302 and 30 Esfand 1303 are days. Nowruz of
+      every year stays where it was, and nothing changes from 1 Farvardin 1304 on. In these
+      fourteen years Gahshomar differs by one day, on about half the days, from converters that
+      extend today's months backwards (which give 1919-10-27 for "4 Aban 1298"): that is meant.
+      The month names stay today's (or the Afghan ones, by the same setting); no zodiac names.
+      Years before 1290 keep the count with today's months. Every app says, with a date before
+      1304, that a document of the time may differ by a day: under the selected day's two dates
+      in the web, KDE, GTK, Windows, Android, iPhone, iPad and Mac apps and in the GNOME
+      extension's menu, and in the answers of `gahshomar convert`, the MCP server, Siri and
+      Android's assistant functions (`note`); the core's documentation and the MCP server's
+      instructions say it too. Before 1290 the date is counted back, and the table of 1290 to
+      1303 is a reconstruction whose months that began within about an hour of noon are
+      uncertain. The sentence is the core's (date_note); the GNOME extension, which has only
+      the years from 1300, carries the core's sentence in its generated tables. A day from
+      1 Farvardin 1304 on has no such line.
+      Every platform has the same table: the Garmin app and the GNOME extension carry a copy
+      written by the core's generators, and every other app asks the core how long a month is.
+      A yearly event or an occasion keeps its month and day number in those years, and falls on
+      the month's last day when the month is shorter (Yalda, 30 Azar, is on 29 Azar in 1290); a
+      32nd day, or a 31st in the second half of the year, is a day one can open, not a day a
+      yearly event can be set on (a new event started there starts on the 31st or 30th).
+    exceptions: >-
+      The watches (Apple Watch, Wear OS, Garmin) show the date without the sentence, as
+      decided. So do the places that show a date at a glance and have no day panel: widgets,
+      the menu bar and tray months, the desktop panels' month popups and the Plasma widget, the
+      desktop search results, and the rows of pinned dates. The pairs of dated documents the
+      table does not give are listed with their reasons in
+      core/tests/data/dated_documents_not_matched.txt.
+    applies: [all]
+    auto: months_of_1290_to_1303_one_table
+    review: Does any app, watch or answer give 22 February 1921 for 3 Esfand 1299, refuse 32 Khordad 1302, or draw Khordad 1302 with 31 days? Does any app's day panel (not a watch) show 3 Esfand 1299 without the sentence that a document of the time may differ by a day, or show that sentence under a date of 1304 or later?
 
   - id: two-dates-unnamed
     since: 2026-12-26
@@ -169,8 +262,12 @@ rules:
       Where a day's two dates stand together, neither names its calendar ("5 Dey 1405", not
       "Persian, 5 Dey 1405"); a screen reader may say it. The calendar switch and the headings
       of the pinned dates keep the names.
+    exceptions: >-
+      The Apple Watch converter names the calendar of its result on the line above it, before the
+      weekday ("Gregorian · Friday"; decided 2026-12-30): the wheels are in one calendar and the
+      result in the other, and nothing else on the watch says which calendar the result is in.
     applies: [all]
-    review: Does a date beside the same day's other date carry "Persian", "Gregorian", شمسی or میلادی?
+    review: Does a date beside the same day's other date carry "Persian", "Gregorian", شمسی or میلادی? (The line above the Apple Watch converter's result may.)
 
   - id: no-holidays
     since: 2026-12-17
@@ -180,6 +277,18 @@ rules:
       numbers are never red; events are only dots.
     applies: [all]
     review: Is any day marked as a holiday or day off, or any day number red?
+
+  - id: occasions-on-official-dates
+    since: 2026-12-30
+    rule: >-
+      A cultural occasion is on the day that Iran's official calendar of occasions gives it.
+      Mehregan is on 10 Mehr (not 16 Mehr, which is the same day counted in months of 30 days).
+      Chaharshanbe Suri is the evening before the last Wednesday of the year and belongs to the
+      Persian year it falls in: the one in Esfand 1405 is that of 1405. The dates are the core's;
+      the Garmin app and the GNOME extension, which cannot call the core, carry the same ones.
+    applies: [all]
+    auto: occasion_dates_match_the_core
+    review: Is Mehregan on 10 Mehr wherever it shows, and is Chaharshanbe Suri listed under the year it is in?
 
   - id: one-personal-calendar
     since: 2026-12-18
@@ -212,6 +321,21 @@ rules:
       App windows, panels and widgets have no date box.
     applies: [all]
     review: Is there a date text field, paste button or copy button for converting dates?
+
+  - id: typed-date-one-reading
+    since: 2026-12-30
+    rule: >-
+      Wherever a date can be typed (the places that rule pick-in-grid-only allows, and the MCP
+      server), the core reads it, so the same text is the same day everywhere: year, month, day,
+      with -, / or . between them, in Latin or Persian digits. When the calendar is not said, a
+      year before 1799 is Persian and 1799 or later is Gregorian: 1799 is the year the Gregorian
+      days of the range begin in, so its first day typed the Gregorian way (1799-03-21) is that
+      day. A day outside the range (rule dates-only-in-range) finds nothing in a search; the
+      terminal command and the MCP server say that it is outside, and in which calendar they read
+      it.
+    applies: [gnome, kde, windows, linux, mcp]
+    auto: typed_dates_read_by_the_core
+    review: Does the same typed date give the same day in every search, and does a date before 21 March 1799 or after 20 March 3622 give none?
 
   - id: mcp-local-read-only
     since: 2026-12-19
@@ -418,6 +542,21 @@ rules:
     review: >-
       Does the phone Pinned tab show the month grid on top of the pinned table, with no mark on
       pinned days other than today and the selected day?
+
+  - id: clear-all-beside-title
+    since: 2026-12-30
+    rule: >-
+      "Clear All" of the pinned dates is beside their title, over the rows, on the iPhone as on the
+      iPad and the Mac. It is not a row of the list. As the list's last row on the iPhone it rested
+      half under the tab bar whenever the rows were longer than their room (three dates under the
+      whole month on an iPhone 16). Over the rows it does not scroll, so it is in sight and above the
+      tab bar before anything is scrolled, at every size and text size. With no pinned dates it is
+      still there and cannot be pressed.
+    applies: [iphone, ipad, mac]
+    auto: clear_all_beside_title
+    review: >-
+      On every picture of the iPhone's Pinned tab, is "Clear All" beside the title "Pinned Dates"
+      above the rows, whole and clear of the tab bar, and is there no "Clear All" under the rows?
 
   - id: no-overlap-any-width
     since: 2026-12-19

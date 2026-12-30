@@ -11,7 +11,10 @@ pub fn today() -> Day {
         return d;
     }
     let now = Local::now().date_naive();
-    Day::from_gregorian(now.year(), now.month() as u8, now.day() as u8).unwrap_or_else(|_| Day::from_unix_days(0))
+    // A clock set centuries wrong, outside the days the core has, shows 1970-01-01 as a clock without a battery does.
+    Day::from_gregorian(now.year(), now.month() as u8, now.day() as u8)
+        .or_else(|_| Day::from_unix_days(0))
+        .unwrap_or(Day::MIN)
 }
 
 /// Seconds until the next local midnight (at least 1), to wake up when the date changes.

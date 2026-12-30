@@ -28,6 +28,11 @@ xcrun simctl list pairs
 # The watch app has to come the way it does for people: inside the iPhone app, which iOS then installs on
 # the watch. Put on the watch by simctl, the iPhone is told that its watch does not have the app
 # (isWatchAppInstalled) and sends nothing. So the copy of the earlier tests goes first.
+# The simulators' iOS does not bring the app over by itself: in all four runs looked at on 2026-12-30
+# (ios.yml 51920699566, 52725719787, 52742943537 and one before) it was still missing after six tries,
+# 4 to 5 minutes, and came only when it was put there by hand, with the iPhone's copy installed anew
+# after it. So that is done right after the first try, in the same order as before: the iPhone app
+# installed and opened once, then the watch app out of the iPhone app, then the iPhone app again.
 log_of_phone() {
   xcrun simctl spawn "$P" log show --last "$1" --style compact --predicate 'subsystem == "org.gahshomar.Gahshomar" AND category == "watch"' || true
 }
@@ -39,9 +44,10 @@ for i in $(seq 18); do
   xcrun simctl launch --terminate-running-process "$P" $phone_app -GahshomarNoTour YES > /dev/null || true
   sleep 10
   if log_of_phone 1m | grep -q "app on the watch true"; then known=1; break; fi
-  # Not brought over by itself after a minute: put there by hand, and the iPhone's copy anew after it.
-  if [ "$i" = 6 ] && ! xcrun simctl get_app_container "$W" $watch_app > /dev/null 2>&1; then
-    echo "iOS did not install the watch app: installing it, then the iPhone app again"
+  # Not brought over by itself: put there by hand, and the iPhone's copy anew after it. Once more at
+  # the sixth try, where it was done until 2026-12-30, should the iPhone still not know of it then.
+  if { [ "$i" = 1 ] && ! xcrun simctl get_app_container "$W" $watch_app > /dev/null 2>&1; } || [ "$i" = 6 ]; then
+    echo "iOS did not install the watch app (try $i): installing it, then the iPhone app again"
     xcrun simctl install "$W" "$products/Debug-iphonesimulator/Gahshomar.app/Watch/GahshomarWatch.app"
     xcrun simctl install "$P" "$products/Debug-iphonesimulator/Gahshomar.app"
   fi

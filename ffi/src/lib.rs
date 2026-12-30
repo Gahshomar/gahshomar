@@ -4,6 +4,9 @@
 //! - Dates are ISO 8601 strings (`"2026-12-18"`), always Gregorian.
 //! - The core never reads the clock: callers pass "today".
 //! - Errors are [`CoreError`], whose variants match the core's stable codes.
+//! - A date outside the core's range (1799-03-21 to 3622-03-20, the Persian
+//!   years 1178 to 3000) fails with `OutOfRange` wherever it is given: there is
+//!   no day the core takes and then converts unchecked.
 
 use std::sync::Mutex;
 
@@ -368,6 +371,13 @@ impl From<core::Item> for Item {
     }
 }
 
+/// A typed date: the day it names, and the calendar it was read in.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct TypedDate {
+    pub date: String,
+    pub calendar: CalendarKind,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct PinRow {
     pub date: String,
@@ -435,10 +445,21 @@ pub fn ymd_of(iso: &str, calendar: CalendarKind) -> R<Ymd> {
     Ok(day(iso)?.ymd(calendar.into()).into())
 }
 
-/// Fails with `InvalidDate` for a day that does not exist, `OutOfRange` outside the supported years.
+/// Fails with `InvalidDate` for a day that does not exist, `OutOfRange` outside the supported range.
 #[uniffi::export]
 pub fn from_ymd(calendar: CalendarKind, year: i32, month: u8, day_of_month: u8) -> R<String> {
     Ok(Day::from_ymd(calendar.into(), year, month, day_of_month)?.to_iso())
+}
+
+/// A date typed into a search ("1405/9/30", "2026-12-21", Persian digits too):
+/// the day it names and the calendar it was read in, a year before 1799 as
+/// Persian, 1799 and later as Gregorian. None when the text is not a date or
+/// the day is not one the core has. Every search reads typed dates through the
+/// core, so they all find the same days.
+#[uniffi::export]
+pub fn read_typed_date(text: &str) -> Option<TypedDate> {
+    core::typed::typed_day(text, None)
+        .map(|(day, calendar)| TypedDate { date: day.to_iso(), calendar: calendar.into() })
 }
 
 #[uniffi::export]
@@ -452,9 +473,11 @@ pub fn coming_up_days() -> u32 {
     gahshomar_core::events::COMING_UP_DAYS
 }
 
+/// The day `n` days later (earlier when negative). Fails with `OutOfRange` when
+/// that is past either end of the supported range.
 #[uniffi::export]
 pub fn add_days(iso: &str, n: i32) -> R<String> {
-    Ok(day(iso)?.add_days(n).to_iso())
+    Ok(day(iso)?.add_days(n)?.to_iso())
 }
 
 /// Days from `from` to `to`: positive when `to` is later.
@@ -463,12 +486,31 @@ pub fn days_between(from: &str, to: &str) -> R<i32> {
     Ok(day(from)?.days_until(day(to)?))
 }
 
+/// Whether the year has 366 days. It does not say how long Esfand is in 1290
+/// to 1303: ask `month_length`.
 #[uniffi::export]
 pub fn is_leap_year(calendar: CalendarKind, year: i32) -> bool {
     core::day::is_leap_year(calendar.into(), year)
 }
 
-/// The longest a month can be in any year: for day pickers (Esfand 30, February 29).
+/// The days of one month of one year, 28 to 32 (a Persian month of 1290 to
+/// 1303 can have 32). None when the year is outside the range or the month is
+/// not 1 to 12.
+#[uniffi::export]
+pub fn month_length(calendar: CalendarKind, year: i32, month: u8) -> Option<u8> {
+    core::day::month_length(calendar.into(), year, month)
+}
+
+/// What to say with the Persian date of a day before Nowruz 1304 (1925): how
+/// the date was worked out, and that a document of the time may differ by a
+/// day. None from 1304 on.
+#[uniffi::export]
+pub fn date_note(iso: &str, lang: Lang) -> R<Option<String>> {
+    Ok(core::format::date_note(day(iso)?, lang.into()).map(str::to_string))
+}
+
+/// The longest a month is in today's calendar: the days a yearly event can be
+/// on, for the event editor's day picker (Esfand 30, February 29).
 #[uniffi::export]
 pub fn max_month_length(calendar: CalendarKind, month: u8) -> u8 {
     core::day::max_month_length(calendar.into(), month)
@@ -517,7 +559,7 @@ pub fn clamp_day(month: &Month, day_of_month: u8) -> R<String> {
 /// A month grid without event markers. Use `EventBook.month_grid` for markers.
 #[uniffi::export]
 pub fn month_grid(month: &Month, week_start: Weekday, today: &str) -> R<MonthGrid> {
-    Ok(core::MonthGrid::new(month_in(month)?, week_start.into(), day(today)?, None).into())
+    Ok(core::MonthGrid::new(month_in(month)?, week_start.into(), day(today)?, None)?.into())
 }
 
 // ---------- occasions ----------
@@ -623,7 +665,8 @@ pub fn next_occurrence(event: &YearlyEvent, from: &str) -> R<Option<Occurrence>>
     Ok(core::YearlyEvent::from(event).next_occurrence(day(from)?).map(Into::into))
 }
 
-/// The last day an export of `years` years from `from` covers.
+/// The last day an export of `years` years from `from` covers (the last day of
+/// the supported range at the latest).
 #[uniffi::export]
 pub fn export_until(from: &str, years: u32) -> R<String> {
     Ok(core::ics::export_until(day(from)?, years).to_iso())
@@ -730,7 +773,7 @@ impl EventBook {
     pub fn month_grid(&self, month: &Month, week_start: Weekday, today: &str, occasions: bool) -> R<MonthGrid> {
         let f = core::Filter { occasions };
         let book = self.lock();
-        Ok(core::MonthGrid::new(month_in(month)?, week_start.into(), day(today)?, Some((&book, &f))).into())
+        Ok(core::MonthGrid::new(month_in(month)?, week_start.into(), day(today)?, Some((&book, &f)))?.into())
     }
 
     /// The dates `export_ics` would write, event by event.
@@ -771,6 +814,81 @@ mod tests {
         assert_eq!(from_ymd(CalendarKind::Persian, 1405, 7, 31), Err(CoreError::InvalidDate));
         assert_eq!(weekday_of("2026-12-18").unwrap(), Weekday::Friday);
         assert_eq!(days_between("2026-12-18", "2027-03-21").unwrap(), 93);
+    }
+
+    /// 1290 to 1303, as the apps meet them: the months of the time, and the note for the date.
+    #[test]
+    fn months_of_the_time() {
+        assert_eq!(from_ymd(CalendarKind::Persian, 1299, 12, 3).unwrap(), "1921-02-21");
+        assert_eq!(ymd_of("1923-06-22", CalendarKind::Persian).unwrap(), Ymd { year: 1302, month: 3, day: 32 });
+        let m = make_month(CalendarKind::Persian, 1302, 3).unwrap();
+        assert_eq!((m.length, clamp_day(&m, 40).unwrap().as_str()), (32, "1923-06-22"));
+        assert_eq!(next_month(&m).unwrap().first_day, "1923-06-23");
+        assert_eq!(month_length(CalendarKind::Persian, 1303, 12), Some(30));
+        assert_eq!(month_length(CalendarKind::Persian, 1405, 13), None);
+        assert!(is_leap_year(CalendarKind::Persian, 1300) && !is_leap_year(CalendarKind::Persian, 1303));
+        assert_eq!(max_month_length(CalendarKind::Persian, 3), 31);
+        assert!(date_note("1921-02-21", Lang::En).unwrap().unwrap().contains("may differ by a day"));
+        assert_eq!(date_note("1925-03-21", Lang::Fa).unwrap(), None);
+    }
+
+    /// The edges of the range, as the apps meet them: an error, never an unchecked date.
+    #[test]
+    fn outside_the_range_is_an_error() {
+        let (first, last) = ("1799-03-21", "3622-03-20");
+        assert_eq!(ymd_of(first, CalendarKind::Persian).unwrap(), Ymd { year: 1178, month: 1, day: 1 });
+        assert_eq!(ymd_of(last, CalendarKind::Persian).unwrap(), Ymd { year: 3000, month: 12, day: 30 });
+        for iso in ["1799-03-20", "3622-03-21", "1700-01-01", "0001-01-01", "9999-12-31"] {
+            assert_eq!(ymd_of(iso, CalendarKind::Persian), Err(CoreError::OutOfRange), "{iso}");
+            assert_eq!(ymd_of(iso, CalendarKind::Gregorian), Err(CoreError::OutOfRange), "{iso}");
+            assert_eq!(weekday_of(iso), Err(CoreError::OutOfRange), "{iso}");
+            assert_eq!(pin_rows(vec![first.into(), iso.into()]), Err(CoreError::OutOfRange), "{iso}");
+            assert!(format_date(iso, CalendarKind::Persian, DateStyle::Long, Lang::En, MonthNames::Iranian).is_err());
+            assert!(month_of(CalendarKind::Gregorian, iso).is_err());
+        }
+        assert_eq!(ymd_of("2026-02-30", CalendarKind::Persian), Err(CoreError::BadIsoDate));
+        assert_eq!(from_ymd(CalendarKind::Persian, 1177, 12, 29), Err(CoreError::OutOfRange));
+        assert_eq!(from_ymd(CalendarKind::Gregorian, 3622, 3, 21), Err(CoreError::OutOfRange));
+        assert_eq!(add_days(first, -1), Err(CoreError::OutOfRange));
+        assert_eq!(add_days(last, 1), Err(CoreError::OutOfRange));
+        assert_eq!(add_days("2026-12-18", i32::MAX), Err(CoreError::OutOfRange));
+        assert_eq!(add_days("2026-12-18", i32::MIN), Err(CoreError::OutOfRange));
+        assert_eq!(days_between(first, last).unwrap(), 665_836);
+        assert_eq!(export_until("2026-12-18", u32::MAX).unwrap(), last);
+        // Months: the first and last with a page, and no step past them.
+        let m = make_month(CalendarKind::Persian, 1178, 2).unwrap();
+        assert_eq!(prev_month(&m), Err(CoreError::OutOfRange));
+        assert!(month_grid(&m, Weekday::Saturday, first).unwrap().days.iter().all(|d| d.date.as_str() >= first));
+        assert_eq!(make_month(CalendarKind::Persian, 1178, 1), Err(CoreError::OutOfRange));
+        assert_eq!(next_month(&make_month(CalendarKind::Gregorian, 3622, 2).unwrap()), Err(CoreError::OutOfRange));
+        assert_eq!(month_with_year(&m, 1177), Err(CoreError::OutOfRange));
+        assert_eq!(months_of_year(CalendarKind::Persian, 1178), Err(CoreError::OutOfRange));
+        assert_eq!(months_of_year(CalendarKind::Persian, 1179).unwrap().len(), 12);
+        let b = EventBook::new();
+        assert!(b.upcoming(last, u32::MAX, true).unwrap().is_empty());
+        assert_eq!(b.items_on("1799-03-20", true), Err(CoreError::OutOfRange));
+    }
+
+    #[test]
+    fn typed_dates() {
+        let typed = |date: &str, calendar| Some(TypedDate { date: date.into(), calendar });
+        assert_eq!(read_typed_date("1405/9/30"), typed("2026-12-21", CalendarKind::Persian));
+        assert_eq!(read_typed_date("۲۰۲۷-۰۳-۲۱"), typed("2027-03-21", CalendarKind::Gregorian));
+        assert_eq!(read_typed_date("1178/1/1"), typed("1799-03-21", CalendarKind::Persian));
+        assert_eq!(read_typed_date("1799-03-21"), typed("1799-03-21", CalendarKind::Gregorian));
+        for text in ["1405/13/1", "1177/12/29", "1799-03-20", "3622-03-21", "1700", "6.0.0", "yalda"] {
+            assert_eq!(read_typed_date(text), None, "{text}");
+        }
+    }
+
+    /// An occasion's year is the Persian year it falls in, and Mehregan is on 10 Mehr.
+    #[test]
+    fn occasions() {
+        let l = occasions_between("2027-03-01", "2027-03-31").unwrap();
+        let got: Vec<_> = l.iter().map(|o| (o.key.as_str(), o.date.as_str(), o.persian_year)).collect();
+        assert_eq!(got, [("chaharshanbe-suri", "2027-03-16", 1405), ("nowruz", "2027-03-21", 1406)]);
+        let mehr = occasions_between("2026-10-01", "2026-10-09").unwrap();
+        assert_eq!((mehr.len(), mehr[0].key.as_str(), mehr[0].date.as_str()), (1, "mehregan", "2026-10-02"));
     }
 
     #[test]

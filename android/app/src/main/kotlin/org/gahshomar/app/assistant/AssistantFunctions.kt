@@ -35,6 +35,11 @@ data class Day(
     val gregorian: String,
     /** Days from today to this day: 0 today, negative in the past. */
     val daysFromToday: Int,
+    /**
+     * Only for a day before 1304 (21 March 1925): a sentence, in the app's language, that the
+     * Persian date may differ by a day from a document of the time. Say it with the date. Null otherwise.
+     */
+    val note: String?,
 )
 
 /** An event or cultural occasion and its next date. */
@@ -58,12 +63,13 @@ class Assistant(private val store: Store, private val clock: () -> String = { to
 
     fun day(iso: String): Day {
         val f = fmt
-        return Day(iso, f.wday(iso), f.long(iso, CalendarKind.PERSIAN), f.long(iso, CalendarKind.GREGORIAN), daysBetween(clock(), iso))
+        return Day(iso, f.wday(iso), f.long(iso, CalendarKind.PERSIAN), f.long(iso, CalendarKind.GREGORIAN), daysBetween(clock(), iso), f.note(iso))
     }
 
     fun iso(year: Int, month: Int, day: Int, calendar: String): String {
         val cal = calendarOf(calendar)
-        if (month !in 1..12 || day !in 1..31) throw AppFunctionInvalidArgumentException("Month must be 1 to 12 and day 1 to 31.")
+        // Up to 32: Khordad 1302 had 32 days. The core says whether the month has the day.
+        if (month !in 1..12 || day !in 1..32) throw AppFunctionInvalidArgumentException("Month must be 1 to 12 and day 1 to 32.")
         return try {
             fromYmd(cal, year, month.toUByte(), day.toUByte())
         } catch (e: CoreException) {

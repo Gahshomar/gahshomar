@@ -34,6 +34,13 @@ struct DayColumn: View {
                     .accessibilityLabel(f.calName(cal.other) + f.sep + f.long(sel, cal.other))
                     .accessibilityIdentifier("otherDate")
                     .tourTarget(.other, tour)
+                    if let note = model.dateNote {
+                        Text(note)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("dateNote")
+                    }
                     Button {
                         withAnimation { model.togglePin() }
                     } label: {

@@ -151,8 +151,16 @@ public sealed class AppModel
         catch (CoreException) { return false; }
     }
 
-    /// <summary>Today in the PC's time zone, as ISO text.</summary>
-    public static string LocalToday() => DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+    /// <summary>Today in the PC's time zone, as ISO text. .NET reads the time zone once and keeps
+    /// it for as long as the app runs, and nothing tells it when Windows' zone changes. The tray
+    /// icon, the widgets and the Command Palette entry run for weeks: after a flight they would
+    /// show the old zone's day until the app was started again. So the kept zone is dropped before
+    /// each reading, and every surface that asks here gets the zone the PC is in now.</summary>
+    public static string LocalToday()
+    {
+        TimeZoneInfo.ClearCachedData();
+        return DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+    }
 
     // derived
 
@@ -265,15 +273,28 @@ public sealed class AppModel
         Changed?.Invoke();
     }
 
-    public void NextMonth() => ShowMonth(GahshomarCore.NextMonth(Month));
-    public void PreviousMonth() => ShowMonth(GahshomarCore.PrevMonth(Month));
-    public void SetMonth(int number) => ShowMonth(GahshomarCore.MakeMonth(Month.Calendar, Month.Year, (byte)number));
-    public void SetYear(int year)
+    // The core has no month past either end of its range (1 Farvardin 1178 to the end of 3000),
+    // and the first and the last year of each calendar lack some months: there it throws, and
+    // the step or the choice changes nothing. These are called straight from buttons and keys,
+    // where an exception would close the app.
+    public void NextMonth() => ShowIfThere(() => GahshomarCore.NextMonth(Month));
+    public void PreviousMonth() => ShowIfThere(() => GahshomarCore.PrevMonth(Month));
+    public void SetMonth(int number)
     {
-        try { ShowMonth(GahshomarCore.MonthWithYear(Month, year)); } catch (CoreException) { }
+        if (number is >= 1 and <= 12) ShowIfThere(() => GahshomarCore.MakeMonth(Month.Calendar, Month.Year, (byte)number));
+    }
+    public void SetYear(int year) => ShowIfThere(() => GahshomarCore.MonthWithYear(Month, year));
+
+    void ShowIfThere(Func<Month> month)
+    {
+        Month m;
+        try { m = month(); } catch (CoreException) { return; }
+        ShowMonth(m);
     }
 
-    /// <summary>The years the year picker offers: the supported range of the shown calendar.</summary>
+    /// <summary>The years the year picker offers: years of the shown calendar in which every month has
+    /// a page, so that a year chosen there always opens. The first and the last year of the core's
+    /// range lack some months; the arrows reach them.</summary>
     public (int First, int Last) YearRange => Month.Calendar == CalendarKind.Persian ? (1179, 2999) : (1800, 3620);
 
     // pins
@@ -317,7 +338,9 @@ public sealed class AppModel
     public YearlyEvent DraftEvent()
     {
         var p = GahshomarCore.YmdOf(Selected, CalendarKind.Persian);
-        return new YearlyEvent(NewId(), "", null, CalendarKind.Persian, p.Month, p.Day, null, 1, "", false);
+        // A yearly event is on a day of today's calendar: 32 Khordad 1302 starts one on 31 Khordad.
+        var day = Math.Min(p.Day, GahshomarCore.MaxMonthLength(CalendarKind.Persian, p.Month));
+        return new YearlyEvent(NewId(), "", null, CalendarKind.Persian, p.Month, day, null, 1, "", false);
     }
 
     /// <summary>Saves an event (new or changed). Returns the core's objection, or null when saved.

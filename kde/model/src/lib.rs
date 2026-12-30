@@ -163,11 +163,18 @@ impl App {
     pub fn open(store: Store, today: Day, locale: &str) -> App {
         let (prefs, _) = store.load_prefs(locale);
         // With nothing saved, only today is pinned. Saved at once: tomorrow "today" is another day.
-        let state = store.load_state().unwrap_or_else(|| {
+        let mut state = store.load_state().unwrap_or_else(|| {
             let s = WindowState { pins: vec![today.to_iso()], ..Default::default() };
             let _ = store.save_state(&s);
             s
         });
+        // Never lose a pin the app leaves out (one pinned before it stopped at the days it has in
+        // both calendars, say): keep a copy of the file, then save the rest.
+        if state.pins.iter().any(|p| Day::parse_iso(p).is_err()) {
+            store.copy_state();
+            state.pins.retain(|p| Day::parse_iso(p).is_ok());
+            let _ = store.save_state(&state);
+        }
         let book = match store.load_events() {
             Some(b) => b,
             None => {
@@ -254,10 +261,12 @@ impl App {
         let oc = cal.other();
         let filter = self.filter();
         let pins = self.pins();
-        let grid = MonthGrid::new(self.view, self.prefs.week_start, self.today, Some((&self.book, &filter)));
+        // Every month the core makes has a grid of days inside its range, and `self.view` is
+        // always one of those. Should it ever not be, the month is shown without days.
+        let grid = MonthGrid::new(self.view, self.prefs.week_start, self.today, Some((&self.book, &filter))).ok();
         let days: Vec<Value> = grid
-            .days
             .iter()
+            .flat_map(|g| g.days.iter())
             .map(|g| {
                 let items = self.book.items_on(g.date, &filter);
                 let dot = if g.has_events {
@@ -282,8 +291,8 @@ impl App {
             })
             .collect();
         let weekdays: Vec<Value> = grid
-            .weekdays
             .iter()
+            .flat_map(|g| g.weekdays.iter())
             .map(|w| {
                 json!({
                     "narrow": narrow_weekday(*w, f.lang),
@@ -391,6 +400,8 @@ impl App {
                 "otherLong": f.long(self.sel, oc),
                 "pinned": pins.contains(&self.sel),
                 "isToday": relative,
+                // Before 1304 a document of the time may differ by a day: the core's words, else empty.
+                "note": format::date_note(self.sel, f.lang).unwrap_or(""),
             },
             "list": list,
             "pins": pin_rows,
@@ -573,7 +584,9 @@ impl App {
                         title_en: None,
                         calendar: CalendarKind::Persian,
                         month: p.month,
-                        day: p.day,
+                        // A yearly event is on a day of today's calendar: 32 Khordad 1302
+                        // starts one on 31 Khordad.
+                        day: p.day.min(gahshomar_core::day::max_month_length(CalendarKind::Persian, p.month)),
                         year: None,
                         alarm: 1,
                         note: String::new(),
@@ -654,7 +667,7 @@ impl App {
         if let Err(p) = ev.validate(self.today) {
             return json!({"problem": f.t(problem_key(p)), "badYear": p == EventProblem::BadYear});
         }
-        let occ = ev.occurrences(self.today, self.today.add_days(365 * 5));
+        let occ = ev.occurrences(self.today, self.today.add_days_clamped(365 * 5));
         let g = |d: Day| format!("{} {}", f.wshort(d), f.long(d, CalendarKind::Gregorian));
         let Some(first) = occ.first() else { return json!({"problem": ""}) };
         let age = f.years(first.ordinal);

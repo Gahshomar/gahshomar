@@ -61,7 +61,8 @@ private val LAST = clampDay(makeMonth(CalendarKind.PERSIAN, 1599, 12u), 31u)
 internal fun valueAndRange(iso: String, cal: CalendarKind, part: Part): Pair<Int, IntRange> {
     val d = ymdOf(iso, cal)
     return when (part) {
-        Part.DAY -> d.day.toInt() to 1..ymdOf(clampDay(makeMonth(cal, d.year, d.month), 31u), cal).day.toInt()
+        // As long as the month is: a Persian month of 1290 to 1303 can have 32 days.
+        Part.DAY -> d.day.toInt() to 1..makeMonth(cal, d.year, d.month).length.toInt()
         Part.MONTH -> d.month.toInt() to 1..12
         Part.YEAR -> d.year to ymdOf(FIRST, cal).year..ymdOf(LAST, cal).year
     }

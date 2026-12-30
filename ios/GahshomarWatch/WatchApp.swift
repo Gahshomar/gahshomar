@@ -154,6 +154,9 @@ struct ConvertPage: View {
             // Wider than the text, as the names need it: nothing here is near the round corners.
             wheels(f, c).padding(.horizontal, 3)
             VStack(spacing: 0) {
+                // The result's calendar is named, though its date stands with the wheels' date: the wheels
+                // are in the other calendar and nothing else says which one this is (qa/decisions.yml
+                // two-dates-unnamed, its exception).
                 Text(f.calName(c.from.other) + f.sep + f.weekday(c.iso)).font(.footnote).foregroundStyle(.secondary)
                     .accessibilityIdentifier("convertedWeekday")
                 Text(f.long(c.iso, c.from.other)).font(.headline)

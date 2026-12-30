@@ -12,6 +12,7 @@ import org.gahshomar.core.Item
 import org.gahshomar.core.Month
 import org.gahshomar.core.MonthGrid
 import org.gahshomar.core.YearlyEvent
+import org.gahshomar.core.maxMonthLength
 import org.gahshomar.core.monthOf
 import org.gahshomar.core.nextMonth
 import org.gahshomar.core.prevMonth
@@ -90,8 +91,10 @@ class AppState(val store: Store, private val clock: () -> String = ::deviceToday
         }
     }
 
-    fun next() = showMonth(nextMonth(view))
-    fun prev() = showMonth(prevMonth(view))
+    // The core has no month past either end of its range (1178 to 3000 in the Persian calendar)
+    // and throws there: the step then changes nothing.
+    fun next() { runCatching { nextMonth(view) }.onSuccess { showMonth(it) } }
+    fun prev() { runCatching { prevMonth(view) }.onSuccess { showMonth(it) } }
 
     fun setCalendar(c: CalendarKind) {
         if (c == cal) return
@@ -122,10 +125,12 @@ class AppState(val store: Store, private val clock: () -> String = ::deviceToday
 
     fun newEvent() {
         val p = ymdOf(sel, CalendarKind.PERSIAN)
+        // A yearly event is on a day of today's calendar: 32 Khordad 1302 starts one on 31 Khordad.
+        val day = minOf(p.day, maxMonthLength(CalendarKind.PERSIAN, p.month))
         editing = Editing(
             YearlyEvent(
                 id = "e" + java.lang.Long.toString(System.currentTimeMillis(), 36),
-                title = "", titleEn = null, calendar = CalendarKind.PERSIAN, month = p.month, day = p.day,
+                title = "", titleEn = null, calendar = CalendarKind.PERSIAN, month = p.month, day = day,
                 year = null, alarm = 1, note = "", sample = false,
             ),
             isNew = true,

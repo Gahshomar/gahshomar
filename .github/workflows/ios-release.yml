@@ -37,7 +37,7 @@ concurrency:
 
 env:
   CARGO_PROFILE_RELEASE_LTO: "false"
-  # From April 2027 App Store Connect takes only builds made with Xcode 27 or later. `newest-build`
+  # From April 2027 App Store Connect takes only builds made with Xcode 27 or later. `newest`
   # in ios.yml builds the tested app with the same one: change both together.
   DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
 

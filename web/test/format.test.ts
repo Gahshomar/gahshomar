@@ -34,6 +34,41 @@ describe('format', () => {
   });
 });
 
+// 1290 to 1303: the months of the time, which had 29 to 32 days (core/README.md).
+describe('dates before 1304', () => {
+  it('gives the day as written at the time', () => {
+    expect(core.fromYmd('persian', 1299, 12, 3)).toBe('1921-02-21');
+    expect(core.weekdayOf('1921-02-21')).toBe('monday');
+    expect(core.ymdOf('1923-06-22', 'persian')).toEqual({ year: 1302, month: 3, day: 32 });
+    expect(core.fromYmd('persian', 1303, 12, 30)).toBe('1925-03-20');
+    expect(core.fromYmd('persian', 1304, 1, 11)).toBe('1925-03-31');
+    expect(() => core.fromYmd('persian', 1290, 1, 31)).toThrow(/invalidDate/);
+  });
+  it('draws a month of 32 days', () => {
+    const m = core.makeMonth('persian', 1302, 3);
+    expect(m.length).toBe(32);
+    expect(core.monthLength('persian', 1302, 3)).toBe(32);
+    const grid = new core.EventBook().monthGrid(m, 'saturday', '2026-12-18', { occasions: true });
+    const inMonth = grid.days.filter((d) => d.inMonth);
+    expect(inMonth.map((d) => d.dayOfMonth)).toEqual(Array.from({ length: 32 }, (_, i) => i + 1));
+    expect(grid.days.length % 7).toBe(0);
+    expect(grid.days.length).toBeLessThanOrEqual(42);
+    // a yearly event's day list stays today's: 31 days in Khordad
+    expect(core.maxMonthLength('persian', 3)).toBe(31);
+  });
+  it('says that a document of the time may differ by a day, and nothing from 1304 on', () => {
+    const en = makeFmt('en', 'iranian'), fa = makeFmt('fa', 'iranian');
+    expect(en.long('1921-02-21', 'persian')).toBe('3 Esfand 1299');
+    expect(makeFmt('en', 'afghan').long('1921-02-21', 'persian')).toBe('3 Hut 1299');
+    expect(en.note('1921-02-21')).toContain('1290 to 1303');
+    expect(en.note('1921-02-21')).toContain('may differ by a day');
+    expect(fa.note('1921-02-21')).toContain('۱۲۹۰');
+    expect(en.note('1906-08-05')).toContain('counted back');
+    expect(en.note('1925-03-21')).toBeUndefined();
+    expect(fa.note('2026-12-18')).toBeUndefined();
+  });
+});
+
 describe('event book', () => {
   it('reads back what the app stores', () => {
     const book = core.EventBook.fromJson(SARA);
@@ -83,5 +118,20 @@ describe('saved pinned dates', () => {
   });
   it('drops only what is not a date, and repeats', () => {
     expect(read(['2026-12-21', 'x', null, 5, '2026-13-40', '2026-12-21'])).toEqual(['2026-12-21']);
+  });
+  it('drops a date the calendar does not have (before 1 Farvardin 1178 or after 3000)', () => {
+    expect(read(['1789-07-14', '1799-03-20', '1799-03-21', '3622-03-20', '3622-03-21'])).toEqual(['1799-03-21', '3622-03-20']);
+  });
+});
+
+describe('the ends of the calendar', () => {
+  it('has a month page for every day, in both calendars', () => {
+    for (const iso of ['1799-03-21', '1799-04-02', '2026-12-18', '3622-03-20']) {
+      for (const cal of ['persian', 'gregorian'] as const) {
+        const m = core.monthOf(cal, iso);
+        const days = new core.EventBook().monthGrid(m, 'saturday', iso, { occasions: true }).days;
+        expect(days.every((d) => d.date >= '1799-03-21' && d.date <= '3622-03-20')).toBe(true);
+      }
+    }
   });
 });

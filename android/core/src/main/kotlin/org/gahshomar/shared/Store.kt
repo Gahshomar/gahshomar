@@ -84,11 +84,12 @@ class Store private constructor(private val sp: SharedPreferences, deviceTags: (
             // Saved at once: worked out again at every start, "today" would be another day tomorrow.
             writePins(listOf(today()))
         } else {
-            // A saved pin that is not a date is dropped alone; if none can be read, all are copied.
+            // A saved pin that is not a date the app has (one pinned before it stopped at the days
+            // it has in both calendars, say) is left out alone, and the saved list is copied first.
             val days = saved.split(',').filter { it.isNotBlank() }
             val good = days.filter { d -> runCatching { weekdayOf(d) }.isSuccess }
             if (good.size < days.size) {
-                if (good.isEmpty()) sp.edit().putString(K_PINS + ".unreadable." + System.currentTimeMillis(), saved).apply()
+                sp.edit().putString(K_PINS + ".unreadable." + System.currentTimeMillis(), saved).apply()
                 writePins(good)
             }
         }

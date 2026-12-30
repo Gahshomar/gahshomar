@@ -71,6 +71,9 @@ export function DayPanel({ sel, pinned, list, hasSamples, togglePin, setCal, edi
       </div>
     </div>
   );
+  // Before 1304 a document of the time may differ by a day: the core says so, under the date.
+  const dateNote = f.note(sel);
+  const old = dateNote && <p className="note" id="dateNote">{dateNote}</p>;
   const sample = hasSamples && (
     <p className="note">
       {t.sample} <button className="link" style={{ padding: 4 }} onClick={removeSamples}>{t.rmSample}</button>
@@ -87,6 +90,7 @@ export function DayPanel({ sel, pinned, list, hasSamples, togglePin, setCal, edi
           </span>
           {pin}
         </div>
+        {old}
         {events}
         <div className="card acts">
           <button className="rowBtn" id="expBtn" onClick={exportIcs}><IAddCal />{t.exp}</button>
@@ -104,6 +108,7 @@ export function DayPanel({ sel, pinned, list, hasSamples, togglePin, setCal, edi
         {alt}
         {pin}
       </div>
+      {old}
       <div className="lbl">{t.coming}</div>
       {events}
       <span className="grow" />

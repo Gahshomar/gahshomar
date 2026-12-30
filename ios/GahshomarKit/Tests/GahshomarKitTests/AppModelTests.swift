@@ -53,6 +53,23 @@ struct AppModelTests {
         #expect(m.pins == ["2026-12-18"])
     }
 
+    /// A selected day before 1304 has the core's sentence that a document of the time may differ by a
+    /// day, in the app's language; a day from 1304 on has none.
+    @Test func aDayBefore1304HasTheNote() {
+        let m = model()
+        #expect(m.dateNote == nil)
+        m.select("1921-02-21") // 3 Esfand 1299, a Monday
+        #expect(m.fmt.long(m.selected, .persian) == "3 Esfand 1299" && m.fmt.weekday(m.selected) == "Monday")
+        #expect(m.dateNote?.contains("1290 to 1303") == true && m.dateNote?.contains("may differ by a day") == true)
+        m.select("1906-08-05")
+        #expect(m.dateNote?.contains("counted back") == true)
+        m.select("1925-03-21") // 1 Farvardin 1304
+        #expect(m.dateNote == nil)
+        let fa = model(langs: ["fa-IR"])
+        fa.select("1921-02-21")
+        #expect(fa.dateNote?.contains("یک روز فرق کند") == true)
+    }
+
     @Test func savedChoicesWin() {
         let store = MemoryStore()
         let a = model(store, langs: ["en"])
@@ -273,7 +290,8 @@ struct AppModelTests {
     }
 
     /// What another version of the app saved: a setting it did not have, or has in another form,
-    /// falls back alone; a pin that is not a date goes alone.
+    /// falls back alone; a pin that is not a date, or is a day the app no longer has (pinned
+    /// before it stopped at 21 March 1799), goes alone, and a copy of the saved list is kept.
     @Test func otherVersionsDataIsKept() {
         let store = MemoryStore([
             AppModel.Keys.prefs: #"{"lang":"fa","calendar":"gregorian","week":"sunday","afghanNames":true,"new":1}"#,
@@ -282,6 +300,16 @@ struct AppModelTests {
         let m = model(store)
         #expect(m.prefs == Prefs(lang: .fa, calendar: "gregorian", occasions: true, week: 1, afghanNames: true))
         #expect(m.pins == ["2027-03-21", "2026-12-21"])
+        #expect(store.values[AppModel.Keys.pins + ".unreadable"] == #"["2027-03-21","someday","2026-12-21"]"#)
+        let old = #"["1789-07-14","2026-12-21","3622-03-21"]"#
+        let early = MemoryStore([AppModel.Keys.pins: old])
+        #expect(model(early).pins == ["2026-12-21"])
+        #expect(early.values[AppModel.Keys.pins] == #"["2026-12-21"]"#)
+        #expect(early.values[AppModel.Keys.pins + ".unreadable"] == old)
+        // Nothing left out: no copy.
+        let whole = MemoryStore([AppModel.Keys.pins: #"["1799-03-21","3622-03-20"]"#])
+        #expect(model(whole).pins == ["1799-03-21", "3622-03-20"])
+        #expect(whole.values[AppModel.Keys.pins + ".unreadable"] == nil)
         let bad = MemoryStore([AppModel.Keys.pins: "{}"])
         #expect(model(bad).pins == ["2026-12-18"])
         #expect(bad.values[AppModel.Keys.pins + ".unreadable"] == "{}")
@@ -349,6 +377,35 @@ struct AppModelTests {
             found = Spotlight.items(m)
             #expect(!found.contains { $0.title == "Violin exam" })
         }
+    }
+
+    /// The app's record of what it has put in the device's search: what it no longer has leaves the
+    /// search, and the record only once the search has confirmed it.
+    @Test func searchRecord() {
+        let exam = "e:exam@2026-12-21", yalda = "o:yalda@2026-12-21", sadeh = "o:sadeh@2027-01-30"
+        // Nothing changed: nothing leaves.
+        #expect(Spotlight.gone(from: [exam, yalda, sadeh], now: [exam, yalda, sadeh]).isEmpty)
+        // The event is deleted. Until the search confirms it, it stays in the record, so the next time
+        // the app is left asks again.
+        var out = Spotlight.gone(from: [exam, yalda, sadeh], now: [yalda, sadeh])
+        #expect(out == [exam])
+        var record = out + [yalda, sadeh]
+        #expect(Spotlight.gone(from: record, now: [yalda, sadeh]) == [exam])
+        #expect(Spotlight.record(record, without: out, newest: [yalda, sadeh]) == [yalda, sadeh])
+        // Its date passes: the item of next year's date is another one, and the old one leaves.
+        #expect(Spotlight.gone(from: [exam], now: ["e:exam@2027-12-21"]) == [exam])
+
+        // The occasions are switched off, and on again before the search has confirmed that they left.
+        out = Spotlight.gone(from: [exam, yalda, sadeh], now: [exam])
+        #expect(out == [yalda, sadeh])
+        record = out + [exam]
+        let back = [exam, yalda, sadeh]
+        #expect(Spotlight.gone(from: record, now: back).isEmpty)
+        // They are in the search again, so the late answer does not take them from the record,
+        record = Spotlight.record(back, without: out, newest: back)
+        #expect(record == back)
+        // and switching them off for good still takes them out of the search.
+        #expect(Spotlight.gone(from: record, now: [exam]) == [yalda, sadeh])
     }
 
     /// Every name and phrase of the Shortcuts actions is in Persian too.
@@ -557,6 +614,14 @@ struct AppModelTests {
     w.step(1); #expect(w.day == "2026-12-21" && w.month == 1)
     w.goToday("2026-12-18"); #expect(w.day == nil)
     w.select("2026-12-18"); #expect(w.day == nil)
+    // The Gregorian days begin on 21 March 1799, so 1799 has April to December: a month it does
+    // not have is not opened, and the widget keeps a month to show.
+    w = WidgetMonth(persian: false, year: 1799, month: 4, mode: .months, day: nil, on: "2026-12-18")
+    w.pick(1); #expect(w.month == 4 && w.mode == .months && w.value != nil)
+    w.pick(13); #expect(w.month == 4 && w.mode == .months)
+    w.step(-1); #expect(w.year == 1799) // no April 1798
+    w.pick(12); #expect(w.month == 12 && w.mode == .days && w.value != nil)
+    w.step(-1); #expect(w.month == 11)
 }
 
 /// The widget's switch goes to the month of today or of the tapped day, whatever month was shown, and
@@ -632,6 +697,11 @@ struct AppModelTests {
     d.setMonth(6); d.setDay(31); #expect(d.iso == "2026-09-22")
     d.setMonth(7); #expect(d.day == 30 && d.month == 7 && d.year == 1405)
     d.setYear(1403); d.setMonth(12); #expect(d.daysInMonth == 30 && d.iso == "2025-03-20")
+    // 1290 to 1303 have the months of the time: Khordad 1302 had 32 days.
+    d.setYear(1302); d.setMonth(3); #expect(d.daysInMonth == 32)
+    d.setDay(32); #expect(d.iso == "1923-06-22" && d.day == 32)
+    d.setMonth(4); #expect(d.day == 31 && d.month == 4)
+    d.setYear(1403); d.setMonth(12); #expect(d.day == 30)
     d.setYear(1404); #expect(d.day == 29 && d.month == 12)
     // Every year on the wheels is a real one, also after swapping at either end.
     for c in [CalendarKind.persian, .gregorian] {

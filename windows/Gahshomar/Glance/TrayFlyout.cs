@@ -217,7 +217,9 @@ public sealed class TrayFlyout : Window
                 year.ItemsSource = Enumerable.Range(firstYear, last - firstYear + 1).Select(y => f.Num(y)).ToList();
                 year.Tag = $"{firstYear}{f.Lang}";
             }
-            year.SelectedIndex = mo.Year - firstYear;
+            // The first and the last year of the range, reached with the arrows, are not on the
+            // list: then no year is chosen, and never an index past the end of the list.
+            year.SelectedIndex = mo.Year >= firstYear && mo.Year <= last ? mo.Year - firstYear : -1;
             AutomationProperties.SetName(today, t.Today);
             AutomationProperties.SetName(prev, t.PreviousMonth);
             AutomationProperties.SetName(next, t.NextMonth);
@@ -260,6 +262,8 @@ public sealed class TrayFlyout : Window
         // A click on the tray icon first takes focus from the flyout, which hides it: that click
         // meant "close", so don't open it again.
         if (Environment.TickCount64 - hiddenAt < 300) return;
+        // Opened in the seconds after midnight or a time-zone change, before the app's timer saw it.
+        host.Model.RefreshToday();
         state = WidgetMonth.Start(host.Model.Today);
         selected = host.Model.Today;
         Refresh();

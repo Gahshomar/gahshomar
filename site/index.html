@@ -56,8 +56,12 @@ header .sugg{min-height:40px;padding:0 16px;font-size:15px}
 .hero .lede{margin:18px auto 0;font-size:18px;color:var(--dim);max-width:38em;text-wrap:pretty}
 .cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
 .hero .cta{justify-content:center}
-.today{margin:18px auto 0;display:flex;flex-wrap:wrap;gap:2px 12px;justify-content:center;font-size:16px;color:var(--dim)}
-.today .num{display:none}.today b{color:var(--fg)}.today .next{color:var(--fg)}
+/* Today's date comes from the core, a moment after the page (see the script). Its room is kept free, so that nothing under it moves when it arrives, on any day. How many of the three parts fit one line changes with the day and the name of the next occasion, so the lines are fixed instead: on a phone each part has its own, and from a tablet's width on, where the longest fit together, they share one. On the narrowest phones the text is smaller, so that the longest countdown still fits its line. The test of the website (web/e2e/site.spec.ts) tries every day of a year at each width. If the date cannot be had, the line goes. */
+.today{margin:18px auto 0;min-height:calc(3lh + 4px);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:16px;color:var(--dim)}
+@media(max-width:359px){.today{font-size:14px}}
+@media(min-width:768px){.today{min-height:1lh;flex-direction:row;justify-content:center;gap:12px}}
+.today[data-core=none]{display:none}
+.today b{color:var(--fg)}.today .next{color:var(--fg)}
 /* the app's own widgets, straight from each system, cut off by the next section */
 .glances{max-width:1240px;margin:clamp(28px,4vw,48px) auto 0;padding-inline:max(20px,4vw);display:grid;grid-template-columns:330fr 392fr 275fr 240fr;gap:0 26px;height:min(29vw,390px);text-align:center;-webkit-mask-image:linear-gradient(#000 calc(100% - 110px),transparent);mask-image:linear-gradient(#000 calc(100% - 110px),transparent)}
 .glances>div{display:flex;flex-direction:column;gap:18px}
@@ -212,7 +216,7 @@ footer .sp{flex:1}
       <a class="pill" href="#devices" data-t="get">Get it for your device</a>
     </div>
     <div class="today" aria-live="polite">
-      <div class="num" id="tNum"></div><b id="tFa"></b><span id="tGr"></span><span class="next" id="tNext"></span>
+      <b id="tFa"></b><span id="tGr"></span><span class="next" id="tNext"></span>
     </div>
   </div>
   <div class="glances">
@@ -319,6 +323,7 @@ footer .sp{flex:1}
   <div class="w">
     <span data-t="foot">Gahshomar Persian Calendar · MIT-licensed code, icon © Gahshomar · No account, and no server that receives your events.</span>
     <span class="sp"></span>
+    <a href="support/" data-t="help">Support</a>
     <a href="privacy/" data-t="priv">Privacy</a>
     <a href="code-signing/" data-t="sign">Code signing policy</a>
     <a href="https://flathub.org/apps/org.gahshomar.Gahshomar" data-t="v5">Looking for version 5?</a>
@@ -347,12 +352,12 @@ const T = {
     ip: 'The ibex in our icon comes from the painted cups of Susa, in the southwest of Iran, made about 6,000 years ago. Its great round horn is the Persian year, running clockwise from the red mark at the top: 1 Farvardin, Nowruz.',
     ip2: 'The ring inside is the Gregorian year. The blue mark is 1 January, at its place in the Persian year, 79 days before Nowruz.', altIcon: 'The Gahshomar icon: an ibex with a round horn',
     sh: 'Free and open source', sp: 'Gahshomar has been made in the open since 2014. The code of version 6 is MIT licensed. Translations, bug reports and code are welcome.',
-    gh: 'Source on GitHub', bug: 'Report a problem', foot: 'Gahshomar Persian Calendar · MIT-licensed code, icon © Gahshomar · No account, and no server that receives your events.', v5: 'Looking for version 5?', priv: 'Privacy', sign: 'Code signing policy',
+    gh: 'Source on GitHub', bug: 'Report a problem', foot: 'Gahshomar Persian Calendar · MIT-licensed code, icon © Gahshomar · No account, and no server that receives your events.', v5: 'Looking for version 5?', help: 'Support', priv: 'Privacy', sign: 'Code signing policy',
     altWeb: 'The Gahshomar web app: a December month grid, pinned dates and upcoming events', altPhone: 'Gahshomar on iPhone', altWatch: 'Today’s Persian date on a Wear OS watch',
     altTablet: 'Gahshomar on an Android tablet: month grid, pinned dates and coming-up list', altEditor: 'Editing a yearly event on its Persian date', altExport: 'Adding yearly events to Google, Apple or Outlook', altPinned: 'Pinned dates with days between them',
     altWidgets: 'Home screen widgets on iPhone', altTile: 'Today widget on Android', altGarmin: 'Date converter on a Garmin Forerunner watch', altAWatch: 'Today on Apple Watch',
     facts: [['offline', 'No account', 'Nothing to sign up for, no server'], ['lock', 'Private', 'Your events are kept on your device'], ['native', 'Native everywhere', 'Stock controls on each system'], ['lang', 'Persian and English', 'Afghan month names too'], ['code', 'Free', 'Open source, MIT licence']],
-    week: 'en', next: (n, d) => d === 0 ? n + ' is today' : d === 1 ? n + ' is tomorrow' : n + ' in ' + d + ' days',
+    comma: ', ', next: (n, d, count) => d === 0 ? n + ' is today' : d === 1 ? n + ' is tomorrow' : n + ' in ' + count + ' days',
     st: { ok: 'Ready', wip: 'Preview', test: 'In testing', design: 'In design', plan: 'Planned' },
     devs: [
       ['web', 'Web', 'ok', 'Any browser on any device. Add it to your home screen and it opens like an app.', 'Open the app', 'app/'],
@@ -364,7 +369,6 @@ const T = {
       ['linux', 'Linux', 'plan', 'GNOME top bar, KDE Plasma, Xfce, Cinnamon, MATE, Budgie, LXQt, COSMIC, Omarchy’s own bar, and Waybar.', 'Version 5 on Flathub', 'https://flathub.org/apps/org.gahshomar.Gahshomar'],
       ['ai', 'AI assistants', 'plan', 'Ask Siri, Gemini or any MCP assistant to convert a date or count the days to a yearly event.'],
     ],
-    occ: ['Yalda night', 'Chaharshanbe Suri', 'Nowruz', 'Sizdah Bedar', 'Sadeh', 'Mehregan'],
   },
   fa: {
     name: 'گاه‌شمار', navF: 'امکانات', navD: 'دستگاه‌ها', navS: 'متن‌باز', open: 'باز کردن برنامه', get: 'نصب روی دستگاه شما',
@@ -385,12 +389,12 @@ const T = {
     ip: 'بز کوهیِ نماد ما از جام‌های نقاشی‌شدهٔ شوش آمده است که حدود ۶۰۰۰ سال پیش ساخته شده‌اند. شاخ بزرگ و گرد آن سال شمسی است و از نشان سرخ بالا، یعنی ۱ فروردین و نوروز، در جهت عقربه‌های ساعت پیش می‌رود.',
     ip2: 'حلقهٔ درون شاخ سال میلادی است. نشان آبی ۱ ژانویه است، در جای خودش در سال شمسی، ۷۹ روز پیش از نوروز.', altIcon: 'نماد گاه‌شمار: بز کوهی با شاخی گرد',
     sh: 'رایگان و متن‌باز', sp: 'گاه‌شمار از سال ۲۰۱۴ آشکارا ساخته می‌شود. کد نسخهٔ ۶ با پروانهٔ MIT منتشر می‌شود. ترجمه، گزارش اشکال و کد شما خوشایند است.',
-    gh: 'کد در گیت‌هاب', bug: 'گزارش اشکال', foot: 'گاه‌شمار، تقویم شمسی. کد با پروانهٔ MIT، نماد برنامه © گاه‌شمار. بدون حساب کاربری و بدون سروری که رویدادهای شما را دریافت کند.', priv: 'حریم خصوصی', sign: 'سیاست امضای کد', v5: 'دنبال نسخهٔ ۵ می‌گردید؟',
+    gh: 'کد در گیت‌هاب', bug: 'گزارش اشکال', foot: 'گاه‌شمار، تقویم شمسی. کد با پروانهٔ MIT، نماد برنامه © گاه‌شمار. بدون حساب کاربری و بدون سروری که رویدادهای شما را دریافت کند.', help: 'پشتیبانی', priv: 'حریم خصوصی', sign: 'سیاست امضای کد', v5: 'دنبال نسخهٔ ۵ می‌گردید؟',
     altWeb: 'برنامهٔ وب گاه‌شمار: جدول ماه آذر، تاریخ‌های سنجاق‌شده و رویدادهای پیش رو', altPhone: 'گاه‌شمار روی آیفون', altWatch: 'تاریخ شمسی امروز روی ساعت Wear OS',
     altTablet: 'گاه‌شمار روی تبلت اندروید: جدول ماه، تاریخ‌های سنجاق‌شده و پیش رو', altEditor: 'ویرایش رویداد سالانه روی تاریخ شمسی', altExport: 'افزودن رویدادهای سالانه به تقویم گوگل، اپل یا اوتلوک', altPinned: 'تاریخ‌های سنجاق‌شده با فاصلهٔ روزها',
     altWidgets: 'ابزارک‌های صفحهٔ اصلی آیفون', altTile: 'ابزارک امروز در اندروید', altGarmin: 'تبدیل تاریخ روی ساعت گارمین Forerunner', altAWatch: 'امروز روی اپل واچ',
     facts: [['offline', 'بی‌حساب کاربری', 'نه ثبت‌نامی، نه سروری'], ['lock', 'خصوصی', 'رویدادها روی دستگاه خودتان نگه داشته می‌شوند'], ['native', 'هماهنگ با هر دستگاه', 'کنترل‌های خود هر سیستم'], ['lang', 'فارسی و انگلیسی', 'با نام ماه‌های افغانستان'], ['code', 'رایگان', 'متن‌باز با پروانهٔ MIT']],
-    week: 'fa', next: (n, d) => d === 0 ? n + ' امروز است' : d === 1 ? n + ' فرداست' : fa(d) + ' روز تا ' + n,
+    comma: '، ', next: (n, d, count) => d === 0 ? n + ' امروز است' : d === 1 ? n + ' فرداست' : count + ' روز تا ' + n,
     st: { ok: 'آماده', wip: 'پیش‌نمایش', test: 'در حال آزمایش', design: 'در حال طراحی', plan: 'برنامه‌ریزی‌شده' },
     devs: [
       ['web', 'وب', 'ok', 'در هر مرورگر و هر دستگاهی. آن را به صفحهٔ اصلی بیفزایید تا مثل یک برنامه باز شود.', 'باز کردن برنامه', 'app/'],
@@ -402,10 +406,8 @@ const T = {
       ['linux', 'لینوکس', 'plan', 'نوار بالای گنوم، KDE Plasma، Xfce، سینامون، MATE، Budgie، LXQt، COSMIC، نوار خود Omarchy و Waybar.', 'نسخهٔ ۵ در Flathub', 'https://flathub.org/apps/org.gahshomar.Gahshomar'],
       ['ai', 'دستیارهای هوش مصنوعی', 'plan', 'از Siri، Gemini یا هر دستیار MCP بخواهید تاریخی را تبدیل کند یا روزهای مانده تا رویدادی سالانه را بشمارد.'],
     ],
-    occ: ['شب یلدا', 'چهارشنبه‌سوری', 'نوروز', 'سیزده‌به‌در', 'جشن سده', 'مهرگان'],
   },
 };
-const fa = (n) => Number(n).toLocaleString('fa', { useGrouping: false });
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 const IC = {
   offline: '<circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
@@ -424,21 +426,44 @@ const IC = {
 };
 const svg = (k) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + IC[k] + '</svg>';
 
-// Today, in both calendars (the real site gets these from Gahshomar's own date engine).
-const OCC = [[9, 30, 0], [1, 1, 2], [1, 13, 3], [11, 10, 4], [7, 16, 5]];
-const pParts = (d) => Object.fromEntries(new Intl.DateTimeFormat('en-u-ca-persian-nu-latn', { year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(d).map((p) => [p.type, +p.value]));
-const MON = { en: ['Farvardin', 'Ordibehesht', 'Khordad', 'Tir', 'Mordad', 'Shahrivar', 'Mehr', 'Aban', 'Azar', 'Dey', 'Bahman', 'Esfand'], fa: ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'] };
+// Today's date, the next occasion with its countdown and the occasions' names come from Gahshomar's
+// own date engine: the Rust core, as the web app has it (app/site-core.js, built from web/src/site.ts
+// of the repository). The page has no date rules and no list of occasions of its own, so it cannot
+// say something else than the apps. The core is loaded after the first paint and the page does not
+// wait for it. Until it is there these places are empty, and they stay so if it cannot be loaded
+// (a browser without WebAssembly, or this file opened without the app beside it): no date is better
+// than one worked out by other rules.
+let engine = null;
 function today(lang) {
-  const t = T[lang], now = new Date(), p = pParts(now), n = lang === 'fa' ? fa : String;
-  const wd = now.toLocaleDateString(lang === 'fa' ? 'fa-IR' : 'en-US', { weekday: 'long' });
-  document.getElementById('tNum').innerHTML = esc(n(p.day)) + '<small>' + esc(MON[lang][p.month - 1]) + '</small>';
-  document.getElementById('tFa').textContent = lang === 'fa' ? wd + '، ' + fa(p.day) + ' ' + MON.fa[p.month - 1] + ' ' + fa(p.year) : wd + ', ' + p.day + ' ' + MON.en[p.month - 1] + ' ' + p.year;
-  document.getElementById('tGr').textContent = now.toLocaleDateString(lang === 'fa' ? 'fa-IR-u-ca-gregory' : 'en-US', { year: 'numeric', month: 'long', day: 'numeric' });
-  for (let i = 0; i < 400; i++) {
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i), q = pParts(d);
-    const o = OCC.find(([m, dd]) => m === q.month && dd === q.day);
-    if (o) { document.getElementById('tNext').textContent = t.next(t.occ[o[2]], i); break; }
+  const t = T[lang], line = document.querySelector('.today');
+  let d = null, names = [];
+  try {
+    if (engine) { d = engine.today(lang); names = engine.occasions(lang); }
+  } catch { d = null; names = []; /* a clock set to a year the calendar does not cover */ }
+  // The day that is shown: the clock is compared with it to see when the date has changed.
+  line.dataset.day = d ? d.iso : '';
+  document.getElementById('tFa').textContent = d ? d.weekday + t.comma + d.persian : '';
+  document.getElementById('tGr').textContent = d ? d.gregorian : '';
+  document.getElementById('tNext').textContent = d && d.next ? t.next(d.next.name, d.next.days, d.next.count) : '';
+  document.getElementById('occ').innerHTML = names.map((o) => '<span>' + esc(o) + '</span>').join('');
+}
+async function loadEngine() {
+  const line = document.querySelector('.today');
+  try {
+    const m = await import(new URL('app/site-core.js', document.baseURI).href);
+    await m.init();
+    engine = m;
+  } catch {
+    line.dataset.core = 'none';
+    return;
   }
+  line.dataset.core = 'ok';
+  today(lang);
+  // The date changes at local midnight without a reload. As in the web app, the clock is read every
+  // half minute; and again when the tab is looked at, because a hidden tab's timers run late or not at all.
+  const tick = () => { try { if (engine.core.todayLocal() !== line.dataset.day) today(lang); } catch { today(lang); } };
+  setInterval(tick, 30000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
 }
 
 // Device picture markup: kind is iphone, aphone, ipad, atab, fold, laptop, wall, wear, garmin, awatch (pre-framed in shots/f/), cut (a cut-out from shots/w/) or card.
@@ -617,7 +642,6 @@ function render(lang) {
   b.textContent = lang === 'fa' ? 'English' : 'فارسی'; b.lang = lang === 'fa' ? 'en' : 'fa';
   b.setAttribute('aria-label', lang === 'fa' ? 'Read this page in English' : 'این صفحه به فارسی');
   document.getElementById('facts').innerHTML = t.facts.map(([i, h, s]) => '<li>' + svg(i) + '<span><b>' + esc(h) + '</b>' + esc(s) + '</span></li>').join('');
-  document.getElementById('occ').innerHTML = t.occ.map((o) => '<span>' + esc(o) + '</span>').join('');
   document.getElementById('devs').innerHTML = t.devs.map(([i, h, s, p, btn, href, note]) =>
     '<div class="dev"><div class="top">' + svg(i) + '<h3><a href="' + link(ROUTE[i]) + '">' + esc(h) + '</a></h3><span class="st ' + stClass(s) + '">' + esc(t.st[s]) + '</span></div><p>' + esc(p) + '</p>' +
     (note ? '<span class="note">' + esc(note) + '</span>' : '') +
@@ -640,6 +664,8 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => shot
 const themeWatch = new MutationObserver(() => shots(lang));
 themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 render(lang);
+// After the first paint, so that the page is there before the core is asked for.
+requestAnimationFrame(() => setTimeout(loadEngine));
 }
 </script>
 </body>

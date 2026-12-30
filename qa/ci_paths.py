@@ -30,7 +30,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORKFLOWS = {
     'core.yml': {'crates': ['core', 'wasm', 'ffi', 'mcp', 'linux/cli'], 'reads': ['rustfmt.toml']},
     'ics.yml': {'crates': ['core'], 'reads': []},
-    'web.yml': {'crates': ['wasm'], 'reads': ['web/**']},
+    # Its Playwright suite also opens the website with the built app under /app/ (web/e2e/site.spec.ts):
+    # the front page takes its date from the app's build. The website's pictures are not part of that.
+    'web.yml': {'crates': ['wasm'], 'reads': ['web/**', 'site/index.html', 'site/icon.svg', 'site/fonts/**', 'site/privacy/**',
+                                             'site/support/**', 'site/code-signing/**', 'site/tools/build_site.py',
+                                             'site/tools/preview.py']},
     'ios.yml': {'crates': ['ffi'], 'reads': ['ios/Gahshomar/**', 'ios/GahshomarKit/**', 'ios/GahshomarWidgets/**',
                                             'ios/GahshomarWatch/**', 'ios/GahshomarWatchWidgets/**',
                                             'ios/GahshomarUITests/**', 'ios/GahshomarWatchUITests/**',

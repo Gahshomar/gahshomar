@@ -104,6 +104,61 @@ public class AppModelTests
         Assert.Equal(9, m.Month.Number);
     }
 
+    /// <summary>The core has no month past either end of its range (the first pages are April 1799 and
+    /// Ordibehesht 1178, the last February 3622 and Bahman 3000), and the first and the last year lack
+    /// some months. A step or a choice there changes nothing and does not throw: the arrows, PageUp and
+    /// PageDown and the month picker call these with nothing in between.</summary>
+    [Fact]
+    public void MonthStepsStopAtTheEndsOfTheRange()
+    {
+        var m = Model();
+        (int, int, string) Shown() => (m.Month.Year, m.Month.Number, m.Selected);
+        void Stays(Action step)
+        {
+            var before = Shown();
+            step();
+            Assert.Equal(before, Shown());
+        }
+        void Ends(CalendarKind cal, (int Year, int Month) first, (int Year, int Month) last, int[] missingFirst, int[] missingLast)
+        {
+            m.GoToday();
+            m.SetCalendar(cal);
+            var dayOfMonth = GahshomarCore.YmdOf(m.Selected, cal).Day;
+            // From the first year the year picker offers, the arrow reaches the first page and stops.
+            m.SetYear(m.YearRange.First);
+            m.SetMonth(1);
+            Assert.Equal((m.YearRange.First, 1), (m.Month.Year, m.Month.Number));
+            for (var i = 0; i < 12 - first.Month + 1; i++) m.PreviousMonth();
+            Assert.Equal(first, (m.Month.Year, m.Month.Number));
+            Assert.Equal(dayOfMonth, GahshomarCore.YmdOf(m.Selected, cal).Day); // the selected day came along
+            Stays(m.PreviousMonth);
+            foreach (var n in missingFirst) Stays(() => m.SetMonth(n));
+            Stays(() => m.SetYear(first.Year - 1));
+            m.SetMonth(12);
+            Assert.Equal((first.Year, 12), (m.Month.Year, m.Month.Number));
+
+            m.SetYear(m.YearRange.Last);
+            m.SetMonth(12);
+            while ((m.Month.Year, m.Month.Number) != last)
+            {
+                var before = Shown();
+                m.NextMonth();
+                Assert.NotEqual(before, Shown());
+            }
+            Stays(m.NextMonth);
+            foreach (var n in missingLast) Stays(() => m.SetMonth(n));
+            Stays(() => m.SetYear(last.Year + 1));
+            m.SetMonth(1);
+            Assert.Equal((last.Year, 1), (m.Month.Year, m.Month.Number));
+            // No month has such a number, in any year.
+            foreach (var n in new[] { 0, 13, -1, 257, int.MaxValue }) Stays(() => m.SetMonth(n));
+        }
+        Ends(CalendarKind.Gregorian, (1799, 4), (3622, 2), [1, 2, 3], [3, 4, 12]);
+        Ends(CalendarKind.Persian, (1178, 2), (3000, 11), [1], [12]);
+        m.GoToday();
+        Assert.Equal((1405, 9, "2026-12-18"), Shown());
+    }
+
     [Fact]
     public void GridMarksTodayAndEvents()
     {
@@ -173,6 +228,29 @@ public class AppModelTests
         Assert.Equal(["2026-12-21", "2026-12-18"], m.Pins);
         m.TogglePin(); // selected 2027-03-21 is not pinned any more: pins it again
         Assert.Equal("2027-03-21", m.Pins[^1]);
+    }
+
+    /// <summary>1290 to 1303: the months of the time. Khordad 1302 had 32 days.</summary>
+    [Fact]
+    public void AMonthOf32Days()
+    {
+        var m = Model();
+        m.Select("1923-06-22");
+        m.SetCalendar(CalendarKind.Persian);
+        Assert.Equal(new Ymd(1302, 3, 32), GahshomarCore.YmdOf(m.Selected, CalendarKind.Persian));
+        Assert.Equal((1302, (byte)3, (byte)32), (m.Month.Year, m.Month.Number, m.Month.Length));
+        // A yearly event is on a day of today's calendar: a new one from there starts on the 31st.
+        var e = m.DraftEvent();
+        Assert.Equal((3, 31), (e.Month, e.Day));
+        m.NextMonth();
+        Assert.Equal("1923-06-23", m.Month.FirstDay);
+        Assert.Equal("1921-02-21", GahshomarCore.FromYmd(CalendarKind.Persian, 1299, 12, 3));
+        Assert.Contains("may differ by a day", GahshomarCore.DateNote("1921-02-21", Lang.En));
+        Assert.Null(GahshomarCore.DateNote("1925-03-21", Lang.En));
+        // What the day's card shows under the two dates.
+        Assert.Contains("may differ by a day", m.Fmt.DateNote("1921-02-21"));
+        Assert.Contains("counted back", m.Fmt.DateNote("1906-08-05"));
+        Assert.Null(m.Fmt.DateNote(m.Today));
     }
 
     [Fact]
@@ -534,6 +612,17 @@ public class AppModelTests
         Assert.Equal(9, WidgetMonth.Load(store, "2026-12-19").Month);
         w = w.GoToday("2026-12-18"); Assert.True(!w.Persian && w.Month == 12 && w.Year == 2026);
         w = w.SetCalendar(true).GoToday("2026-12-18"); Assert.True(w.Persian && w.Month == 9 && w.Year == 1405);
+        // The Gregorian days begin on 21 March 1799, so 1799 has April to December: a month it does
+        // not have is not opened, and the widget and the tray always have a month to show.
+        w = new WidgetMonth { Persian = false, Year = 1799, Month = 4, Mode = "months", On = "2026-12-18" };
+        foreach (var n in new[] { 1, 3, 0, 13, 257 }) Assert.Equal(w, w.Pick(n));
+        Assert.Equal(w, w.Step(-1)); // no April 1798
+        w = w.Pick(12); Assert.True(w.Mode == "days" && w.Month == 12 && w.Value.Number == 12);
+        w = w.Step(-1); Assert.Equal(11, w.Month);
+        w = new WidgetMonth { Persian = true, Year = 3000, Month = 11, Mode = "days", On = "2026-12-18" };
+        Assert.Equal(w, w.Step(1)); // no Esfand 3000
+        Assert.Equal(w, w.Pick(12) with { Mode = "days" });
+        Assert.Equal(11, w.Value.Number);
     }
 
     [Fact]

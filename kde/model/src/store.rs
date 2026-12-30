@@ -219,6 +219,12 @@ impl Store {
         write_atomic(&self.state, serde_json::to_string(s).unwrap_or_default().as_bytes())
     }
 
+    /// Keeps a copy of the saved pinned dates and pane widths beside the file, before a pinned
+    /// date the app leaves out is saved away.
+    pub fn copy_state(&self) {
+        let _ = fs::copy(&self.state, self.state.with_extension(format!("unreadable.{}", now_secs())));
+    }
+
     /// When the shared files last changed, to notice edits made by the other Linux app.
     pub fn stamp(&self) -> (Option<SystemTime>, Option<SystemTime>) {
         let m = |p: &Path| fs::metadata(p).and_then(|m| m.modified()).ok();

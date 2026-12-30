@@ -10,6 +10,7 @@ import org.gahshomar.core.Month
 import org.gahshomar.core.MonthNames
 import org.gahshomar.core.YearlyEvent
 import org.gahshomar.core.calendarName
+import org.gahshomar.core.dateNote
 import org.gahshomar.core.comingUpDays
 import org.gahshomar.core.daysBetween
 import org.gahshomar.core.daysText
@@ -44,6 +45,9 @@ class Fmt(val lang: Lang, val names: MonthNames) {
     fun wday(iso: String) = weekdayName(weekdayOf(iso), lang, false)
     fun wshort(iso: String) = weekdayName(weekdayOf(iso), lang, true)
     fun calName(cal: CalendarKind) = calendarName(cal, lang)
+    /** The core's sentence for a day before 1304, that a document of the time may differ by a
+     *  day; null from 1304 on. */
+    fun note(iso: String): String? = dateNote(iso, lang)
     fun days(n: Int) = daysText(n, lang)
     fun every(e: YearlyEvent) = everyText(e, lang, names)
     /** "34 years" on an event's 34th return; empty without a start year. */

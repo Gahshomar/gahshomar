@@ -73,7 +73,12 @@ public struct WidgetMonth: Codable, Equatable {
 
     public mutating func showMonths() { mode = .months }
 
+    /// A month of the 12: its days. A month that the first or the last year of the core's range
+    /// does not have changes nothing: `value` would be nil, and the widget would have no month to
+    /// show or to step from.
     public mutating func pick(_ n: Int) {
+        guard (1...12).contains(n),
+              (try? makeMonth(calendar: calendar, year: Int32(year), month: UInt8(n))) != nil else { return }
         month = n
         mode = .days
     }

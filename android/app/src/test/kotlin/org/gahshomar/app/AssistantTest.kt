@@ -27,6 +27,18 @@ class AssistantTest {
         assertEquals("2027-03-21", a.iso(1406, 1, 1, "shamsi"))
     }
 
+    /** A day before 1304 comes with the core's sentence, a later one without. */
+    @Test fun aDayBefore1304HasTheNote() {
+        val coup = a.day(a.iso(1299, 12, 3, "persian"))
+        assertEquals("1921-02-21", coup.isoDate)
+        assertEquals("Monday", coup.weekday)
+        assertEquals(org.gahshomar.core.dateNote("1921-02-21", Lang.EN), coup.note)
+        assertTrue(coup.note!!.contains("may differ by a day") && coup.note!!.contains("1290 to 1303"))
+        assertTrue(a.day("1906-08-05").note!!.contains("counted back"))
+        assertEquals(null, a.day("1925-03-21").note)
+        assertEquals(null, a.day(TODAY).note)
+    }
+
     @Test fun rejectsBadInput() {
         for (bad in listOf({ a.iso(1405, 13, 1, "persian") }, { a.iso(1405, 1, 1, "lunar") }, { a.iso(1404, 12, 31, "persian") })) {
             try { bad(); throw AssertionError("accepted") } catch (_: AppFunctionInvalidArgumentException) {}

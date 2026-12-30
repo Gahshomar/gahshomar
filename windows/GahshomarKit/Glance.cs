@@ -128,5 +128,12 @@ public sealed record WidgetMonth
     }
 
     public WidgetMonth ShowMonths() => this with { Mode = "months" };
-    public WidgetMonth Pick(int n) => this with { Month = n, Mode = "days" };
+    /// <summary>A month of the 12: its days. A month that the first or the last year of the core's
+    /// range does not have changes nothing, so that <see cref="Value"/> is always a month there is.</summary>
+    public WidgetMonth Pick(int n)
+    {
+        if (n is < 1 or > 12) return this;
+        try { return With(GahshomarCore.MakeMonth(Calendar, Year, (byte)n)) with { Mode = "days" }; }
+        catch (CoreException) { return this; }
+    }
 }

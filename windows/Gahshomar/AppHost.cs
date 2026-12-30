@@ -46,8 +46,10 @@ public sealed class AppHost
         }
         Model.Changed += () => { if (!reloading) Changed?.Invoke(); };
 
-        // A new day (midnight, after sleep, a time-zone change): checked every 20 seconds, which
-        // costs nothing and needs no event for each case.
+        // A new day (midnight, after sleep, a changed clock or time zone): checked every 20 seconds,
+        // which costs nothing and needs no event for each case, and no timer set for midnight that
+        // a new zone would leave at the wrong hour. The clock reads the zone afresh each time
+        // (AppModel.LocalToday).
         timer = DispatcherQueue.GetForCurrentThread().CreateTimer();
         timer.Interval = TimeSpan.FromSeconds(20);
         timer.Tick += (_, _) => { if (Model.RefreshToday()) Changed?.Invoke(); };

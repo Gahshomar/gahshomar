@@ -9,6 +9,11 @@ module CoreTables {
     const FIRST_NOWRUZ = -54342;
     // "1" where the year (FIRST_YEAR + index) has 366 days.
     const LEAPS = "01000100001000100010001000100010001000100001000100010001000100010001000100001000100010001000100010001000100001000100010001000100010001000100001000100010001000100010001000100001000100010001000100010001000100001000100010001000100010001000100001000100010001000100010001000100001000100010001000100010001000010001000100010001000100010001000100001000100010001000100010001000100001000100010001000100010001000";
+    // The months of OLD_FIRST_YEAR to OLD_LAST_YEAR, which had 29 to 32 days: twelve
+    // characters a year, "0" for 29 days to "3" for 32. Every other year has today's months.
+    const OLD_FIRST_YEAR = 1290;
+    const OLD_LAST_YEAR = 1303;
+    const OLD_MONTHS = "123222210101222232110101222322111011122322111011123222210101222232110101222322111011122322111011123222210011222232110101222322111011122322111011123222201011123231210101";
     const MONTHS_FA = ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"];
     const MONTHS_EN = ["Farvardin", "Ordibehesht", "Khordad", "Tir", "Mordad", "Shahrivar", "Mehr", "Aban", "Azar", "Dey", "Bahman", "Esfand"];
     const MONTHS_AF_FA = ["حمل", "ثور", "جوزا", "سرطان", "اسد", "سنبله", "میزان", "عقرب", "قوس", "جدی", "دلو", "حوت"];
@@ -22,7 +27,7 @@ module CoreTables {
     const CAL_EN = ["Persian", "Gregorian"];
     // Persian month and day; 0, 0 = the evening before the last Wednesday of the year.
     const OCC_MONTH = [1, 1, 2, 2, 2, 4, 7, 7, 7, 9, 11, 11, 0];
-    const OCC_DAY = [1, 13, 1, 25, 28, 13, 8, 16, 20, 30, 10, 29, 0];
+    const OCC_DAY = [1, 13, 1, 25, 28, 13, 8, 10, 20, 30, 10, 29, 0];
     const OCC_FA = ["نوروز", "سیزده‌به‌در", "روز بزرگداشت سعدی", "روز بزرگداشت فردوسی", "روز بزرگداشت خیام", "جشن تیرگان", "روز بزرگداشت مولوی", "جشن مهرگان", "روز بزرگداشت حافظ", "شب یلدا", "جشن سده", "سپندارمذگان", "چهارشنبه‌سوری (شب)"];
     const OCC_EN = ["Nowruz", "Sizdah Bedar", "Saadi Day", "Ferdowsi Day", "Khayyam Day", "Tirgan", "Rumi Day", "Mehregan", "Hafez Day", "Yalda night", "Sadeh", "Sepandarmazgan", "Chaharshanbe Suri (evening)"];
 }

@@ -734,6 +734,11 @@ final class GahshomarUITests: XCTestCase {
             let t = launch(lang)
             let icon = homeScreenIcon()
             step("Hold the icon", "نگه داشتن نماد")
+            // On iOS 26 and 27 XCTest then waits a minute for the Home Screen to come to rest, which it
+            // does not do with the menu open ("App animations complete notification not received, will
+            // attempt to continue", twice a run in ios.yml runs 52725719787 and 52742943537; not on
+            // iOS 18). XCTest has no setting for that wait, and a way around it was not found without
+            // a Mac to try it on, so the two minutes are still spent here.
             icon.press(forDuration: 1.5)
             let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
             func entry(_ title: String) -> XCUIElement {
@@ -847,6 +852,16 @@ final class GahshomarUITests: XCTestCase {
             let field = spotlightField()
             if !spotlight.keyboards.firstMatch.exists { field.tap() }
             field.typeText(XCUIKeyboardKey.delete.rawValue + String(words.suffix(1)))
+            // The last letter typed again can leave other words in the field. On an iPhone SE with iOS 18
+            // every such typing was followed by all of the words typed anew (ios.yml run 52742943537,
+            // 2026-12-30: "m", then "Violin exam", three times over), so every second look was at the
+            // results of a search for something else. What the field then has is looked at here, at once,
+            // and said, and the words are put in again before anybody looks at the results.
+            sleep(1)
+            if !holds(words) {
+                print("Search: the field has \(spotlightField().value ?? "nothing") after the last letter of \(words) was typed again: typing all of it")
+                enter(words)
+            }
         }
         /// Whether it is among the results. What was just put into the index can come late (on iOS 27 after
         /// half a minute), and results on screen are not renewed: the last letter is typed again.
@@ -855,8 +870,13 @@ final class GahshomarUITests: XCTestCase {
                 if result.waitForExistence(timeout: 15) { print("Search: found on try \(i)"); return true }
                 scroll(to: result)
                 if result.exists { print("Search: found further down, try \(i)"); return true }
+                // So that a failure names what was searched for on each try.
+                print("Search: not found on try \(i); the field has \(spotlightField().value ?? "nothing")")
                 typeAgain(words)
             }
+            // What was typed last gets a look too: once the event came five seconds after it, and nobody
+            // looked (iPhone SE on iOS 18, ios.yml run 52742943537, 2026-12-30).
+            if result.waitForExistence(timeout: 15) { print("Search: found after the last typing"); return true }
             return false
         }
         launch(.en, demo: false)
@@ -899,14 +919,44 @@ final class GahshomarUITests: XCTestCase {
         tap("deleteEvent")
         sleep(1)
         let gone = search("Violin exam")
-        // It can be there for some seconds more, and results on screen are not renewed: asked for anew.
-        for i in 1...4 where !gone.waitForNonExistence(timeout: 10) {
-            print("Search: the deleted event is still there, try \(i)")
+        // A look counts once the search shows what it has for these words. Just after typing it can
+        // still show its first page, which never has the event: the check found it gone four times
+        // within five seconds, and then it came with the results (ios.yml run 52725719787, 2026-12-30).
+        // What it has is in its cells: a line with the word, from the web or from an app (on iOS 18
+        // the cells AppViewResultCell, PunchOutToWebSuggestionCell and ResultCell; the app's own
+        // result is a ResultCell on iOS 26 and 27 too). Only cells count. The field shows the typed
+        // words in a text of its own, on the first page as well (iOS 18, the search's elements in
+        // run 52742943537), so "any text with the word" was there at once and waited for nothing.
+        // With no line at all the results have the heading of the apps to search in.
+        let line = spotlight.cells.matching(NSPredicate(format: "label CONTAINS[c] 'violin'")).firstMatch
+        let heading = spotlight.descendants(matching: .any).matching(NSPredicate(format: "label == 'Search in Apps'")).firstMatch
+        func answered(within seconds: TimeInterval) -> Bool {
+            let end = Date().addingTimeInterval(seconds)
+            repeat {
+                if line.exists || heading.exists { return true }
+                usleep(500_000)
+            } while Date() < end
+            return false
+        }
+        for i in 1...5 {
+            if !answered(within: 15) {
+                // Then the look is by time alone: 20 seconds, and further down. That proves less, so
+                // the run's page says it (GitHub shows a line of this form as a warning), and the log
+                // has the search's elements, to see what its results are made of on this iOS.
+                print("::warning title=The search's results were not seen::testSearch on \(UIDevice.current.name): no line with the word "
+                    + "and no heading \"Search in Apps\" in 15 seconds (try \(i)). The deleted event was looked for by time alone.")
+                print("Search: no results for the words were seen, try \(i)\n\(spotlight.debugDescription)")
+            }
+            snap("search-deleted")
+            // The app's results can come after the web's, and below them.
+            if !gone.waitForExistence(timeout: 5) { scroll(to: gone) }
+            if !gone.exists || i == 5 { break }
+            // It can be there for some seconds more, and results on screen are not renewed: asked for anew.
+            print("Search: the deleted event is still there, try \(i); the field has \(spotlightField().value ?? "nothing")")
+            sleep(10)
             typeAgain("Violin exam")
             sleep(3)
         }
-        snap("search-deleted")
-        scroll(to: gone)
         snap("search-deleted-further-down")
         XCTAssertFalse(gone.exists, "a deleted event is still found")
         XCTAssertTrue(holds("Violin exam"), "the search was for \(spotlightField().value ?? "nothing")")
@@ -973,6 +1023,31 @@ final class GahshomarUITests: XCTestCase {
         snap("shortcuts-4-closed")
     }
 
+    // MARK: dates before 1304
+
+    /// A day before 1304 has the core's sentence under its two dates, that a document of the time may
+    /// differ by a day; today has none.
+    func testOldDateNote() { checkOldDateNote() }
+
+    func testTabletOldDateNote() { checkOldDateNote() }
+
+    func checkOldDateNote() {
+        for lang in [AppLang.en, .fa] {
+            // The coup of 3 Esfand 1299, Monday 21 February 1921.
+            launch(lang, extra: ["-GahshomarSelect", "1921-02-21"])
+            step("A day of 1299: the date may differ by a day from a document of the time",
+                 "روزی از ۱۲۹۹: شاید تاریخ با نوشته‌ای از آن زمان یک روز فرق کند")
+            let note = el("dateNote")
+            XCTAssertTrue(note.waitForExistence(timeout: 5), "no note under a date of 1299")
+            XCTAssertTrue(note.label.contains(lang == .fa ? "یک روز فرق کند" : "may differ by a day"), note.label)
+            XCTAssertTrue(el("selectedDay").label.contains(lang == .fa ? "۱۲۹۹" : "1921"), el("selectedDay").label)
+            XCTAssertGreaterThanOrEqual(note.frame.minY, el("otherDate").frame.maxY - 1, "the note is not under the two dates")
+            snap("old-date-\(lang.rawValue)")
+            tap("today")
+            XCTAssertTrue(note.waitForNonExistence(timeout: 5), "today has the note of old dates")
+        }
+    }
+
     func testSelectingADayConverts() {
         launch(.en)
         tap("day-2026-12-21")
@@ -993,10 +1068,19 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertTrue(el("day-2026-12-21").isSelected)
         XCTAssertTrue(el("pin-2026-12-18").exists)
         XCTAssertFalse(el("day-2026-12-18").isSelected, "a pinned day is marked in the month")
+        // Three dates under the whole month: the table is longer than its room on an iPhone 16. "Clear All"
+        // was its last row and rested half under the tab bar (pinned-en-dark of ios.yml run 51920699566).
+        // It is beside the title now, in sight before anything is scrolled.
+        checkClearAllBesideTitle("pins")
         let row = el("pin-2026-12-21")
         scrollPins(to: row)
         // New pins go to the end, so this one counts from Nowruz, the row before it.
         XCTAssertTrue(row.label.contains("90 days"), row.label)
+        // The table still rests with its end under the tab bar, as every list longer than its room.
+        // Dragged to its end, its last line has to come above the bar, on every iOS this test runs on.
+        step("To the end of the list: nothing stays under the tabs", "تا پایان فهرست: چیزی زیر زبانه‌ها نمی‌ماند")
+        checkTabBarHidesNothing("pins-end", list: "pinnedList")
+        XCTAssertTrue(row.exists, "the drag to the list's end removed the pinned dates")
         step("Tap the day to unpin it", "زدن روز برای برداشتن سنجاق")
         el("day-2026-12-21").tap()
         XCTAssertTrue(row.waitForNonExistence(timeout: 3), "a tap did not unpin the day")
@@ -1005,7 +1089,8 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertTrue(el("day-2026-12-20").isSelected && !el("day-2026-12-21").isSelected)
         scrollPins(to: el("pin-2026-12-20"))
         XCTAssertTrue(el("pin-2026-12-20").exists, "the pinned day is not in the list")
-        scrollPins(to: el("clearAll"))
+        // Wherever the list has been scrolled to: "Clear All" is not in it.
+        XCTAssertTrue(el("clearAll").isHittable, "Clear All is not in sight")
         tap("clearAll")
         XCTAssertTrue(app.staticTexts[t.tapToPin].waitForExistence(timeout: 3))
         openCalendarTab()
@@ -1353,7 +1438,10 @@ final class GahshomarUITests: XCTestCase {
             tap("day-2026-12-\(day)")
             tap("pinButton")
         }
-        if !board { openPinnedTab() }
+        if !board {
+            openPinnedTab()
+            checkClearAllBesideTitle("pins-long") // nine dates under the folded month
+        }
         /// The pinned dates on screen, from the top.
         func shown() -> [String] {
             let list = pinList()
@@ -1384,6 +1472,11 @@ final class GahshomarUITests: XCTestCase {
             let up = shown()
             print("Pinned dates: after the drag up \(up)")
             XCTAssertTrue((up.firstIndex(of: today) ?? 9) <= 1, "the date did not come back up: \(up)")
+        }
+        // Nine dates under the folded month: the end of a long list comes above the tab bar too.
+        if !board {
+            step("To the end of the list: nothing stays under the tabs", "تا پایان فهرست: چیزی زیر زبانه‌ها نمی‌ماند")
+            checkTabBarHidesNothing("pins-long-end", list: "pinnedList")
         }
     }
 
@@ -1512,8 +1605,7 @@ final class GahshomarUITests: XCTestCase {
         openPins()
         XCTAssertLessThan(pinRow("2027-03-21").midY, pinRow("2026-12-21").midY)
         XCTAssertFalse(el("pin-2026-12-18").exists, "the removed date is back")
-        if !board { scrollPins(to: el("clearAll")) }
-        tap("clearAll")
+        tap("clearAll") // beside the title, on the phone too: nothing to scroll to
         XCTAssertTrue(el("pin-2027-03-21").waitForNonExistence(timeout: 3))
         closePins()
         tap("day-2026-12-21")

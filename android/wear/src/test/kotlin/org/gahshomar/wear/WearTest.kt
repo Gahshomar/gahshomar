@@ -324,6 +324,11 @@ class PartTest {
         assertEquals(iso(1404, 12, 29), withPart(iso(1403, 12, 30), p, Part.YEAR, 1404))
         assertEquals(1..29, valueAndRange(iso(1404, 12, 1), p, Part.DAY).second)
         assertEquals(1..30, valueAndRange(iso(1403, 12, 1), p, Part.DAY).second)
+        // 1290 to 1303 have the months of the time: Khordad 1302 had 32 days, Azar 1303 had 29.
+        assertEquals(1..32, valueAndRange(iso(1302, 3, 1), p, Part.DAY).second)
+        assertEquals("1923-06-22", withPart(iso(1302, 3, 1), p, Part.DAY, 32))
+        assertEquals(iso(1302, 4, 31), withPart(iso(1302, 3, 32), p, Part.MONTH, 4))
+        assertEquals(1..29, valueAndRange(iso(1303, 9, 1), p, Part.DAY).second)
     }
 
     /** No part leads out of the years 1201 to 1599, and every date there is one both calendars' pickers can show. */
