@@ -328,6 +328,26 @@ test('a platform page finds the core and the Support page from its own folder', 
   expect(errors).toEqual([]);
 });
 
+// Google lets only members of the group into the test, so a page that offers the test without the
+// group, or before it, sends people to "app not available".
+test('Android is offered through the test on Google Play, the group first, in both languages', async ({ page }, info) => {
+  desktopOnly(info);
+  for (const lang of LANGS) {
+    const errors = await open(page, lang, tehran(DAYS[0].at));
+    await page.locator('#devs .dev', { hasText: 'Wear OS' }).locator('.pill').click();
+    await expect(page).toHaveURL(SITE + 'android/');
+    for (const part of ['.phero', '.pget']) {
+      const steps = page.locator(`#plat ${part} .cta .pill`);
+      await expect(steps).toHaveCount(2);
+      await expect(steps.nth(0)).toHaveAttribute('href', /^https:\/\/groups\.google\.com\/g\/[a-z0-9-]+$/);
+      await expect(steps.nth(1)).toHaveAttribute('href', 'https://play.google.com/apps/testing/org.gahshomar.gahshomar');
+    }
+    // not a file from GitHub any more
+    await expect(page.locator('a[href*="/releases"]')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  }
+});
+
 test.describe('Support page', () => {
   test('says in English and Persian where to get help, and names no person', async ({ page }, info) => {
     desktopOnly(info);
