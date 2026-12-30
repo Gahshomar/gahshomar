@@ -290,6 +290,7 @@ FULL_NAME = {
     'site/code-signing/index.html': [f'| {FULL_EN}</title>'],
     'ios/GahshomarKit/Sources/GahshomarKit/Strings.swift': [f'fullName: "{FULL_EN}"', f'fullName: "{FULL_FA}"'],
     'ios/GahshomarMac/Commands.swift': ['.applicationName: t.fullName'],
+    'ios/scripts/appstore-settings.json': [f'"name": "{FULL_EN}"'],  # the name on the App Store page
     'windows/Gahshomar/Package.appxmanifest': [f'<DisplayName>{FULL_EN}</DisplayName>'],
     'linux/data/org.gahshomar.Gahshomar.metainfo.xml': ['<name>Gahshomar Persian Calendar</name>', '<name xml:lang="fa">گاه‌شمار، تقویم شمسی</name>'],
     'linux/common/src/i18n.rs': ['app_full: "Gahshomar Persian Calendar"', 'app_full: "گاه‌شمار، تقویم شمسی"'],
