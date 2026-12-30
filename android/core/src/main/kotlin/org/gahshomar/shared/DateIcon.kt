@@ -76,5 +76,14 @@ fun textGlyph(text: String, width: Int, height: Int, bold: Boolean, like: String
     return b
 }
 
+/** A day number alone, as large as two digits fit a clear square of [size] pixels, white for the system to tint. */
+fun dayGlyph(size: Int, number: String): Bitmap {
+    val usual = if (number.any { it in '۰'..'۹' }) "۲۸" else "28"
+    val ink = textGlyph(number, size, textGlyph(usual, size, size, true).height, true, usual)
+    return Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).also {
+        Canvas(it).drawBitmap(ink, (size - ink.width) / 2f, (size - ink.height) / 2f, null)
+    }
+}
+
 /** Today's Persian day of the month, in the user's digits ("۲۸" or "28"). */
 fun persianDayNumber(fmt: Fmt, day: String = today()): String = fmt.num(ymdOf(day, CalendarKind.PERSIAN).day.toInt())

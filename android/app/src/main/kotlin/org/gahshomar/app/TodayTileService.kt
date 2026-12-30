@@ -7,26 +7,33 @@ import android.graphics.drawable.Icon
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import org.gahshomar.core.CalendarKind
+import org.gahshomar.core.ymdOf
 import org.gahshomar.shared.Fmt
 import org.gahshomar.shared.Store
-import org.gahshomar.shared.dateGlyph
+import org.gahshomar.shared.dayGlyph
 import org.gahshomar.shared.persianDayNumber
 import org.gahshomar.shared.today
 
-/** Quick Settings tile: "Gahshomar" with today's Persian date; a tap opens the app at today. */
+/**
+ * Quick Settings tile: today's Persian date and nothing else (rule quick-settings-date-only). The
+ * day is the icon and the month the label, which every phone shows with it; the weekday and year are
+ * the second line, which many leave out. A tap opens the app at today.
+ */
 class TodayTileService : TileService() {
     override fun onStartListening() {
         val tile = qsTile ?: return
         val p = Store.get(this).prefs
         val f = Fmt(p.lang, p.names)
-        tile.label = f.t.app
-        // The icon shows today's Persian day number; the tile is asked to redraw at midnight.
+        val day = today()
+        val date = ymdOf(day, CalendarKind.PERSIAN)
+        tile.label = f.monthName(CalendarKind.PERSIAN, date.month.toInt())
+        // The tile is asked to redraw at midnight.
         val px = (resources.displayMetrics.density * 48).toInt()
-        tile.icon = Icon.createWithBitmap(dateGlyph(px, persianDayNumber(f)))
+        tile.icon = Icon.createWithBitmap(dayGlyph(px, persianDayNumber(f, day)))
         tile.state = Tile.STATE_INACTIVE
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) tile.subtitle = f.persianLong(today())
-        else tile.label = f.persianLong(today())
-        tile.contentDescription = f.t.app + ", " + f.persianLong(today())
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) tile.subtitle = f.wday(day) + " " + f.num(date.year)
+        tile.contentDescription = f.wday(day) + " " + f.persianLong(day)
         tile.updateTile()
     }
 
