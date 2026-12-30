@@ -149,7 +149,7 @@
         "win-tray-fa",
         "win-tray-en"
       ],
-      "commit": "41f382e60c489207a3059e034f46b0cb7f231853"
+      "commit": "60c4ac8b534425cde66e01c725179e4e8ebf7359"
     },
     "linux-real": {
       "from": "real Linux desktops in the master run 51488337166 of linux.yml (artifacts gnome-shell-screenshots and desktop-films, cropped to the panel), xfce, cinnamon and mate from run 51701523303 (f7d29cf), budgie, lxqt and cosmic from run 51715817884 (ecbba69), omarchy from run 51761963596 (07c1674), and the GNOME app from linux/data/screenshots; a person or Claude session makes them and looks at the result, so check_sync.py only warns",
