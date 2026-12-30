@@ -103,19 +103,24 @@ export function MonthPicker({ view, sel, grid: mg, setCal, setView, select, narr
     const shown = narrow ? Array.from(core.weekdayName(w, f.lang, false))[0] : short;
     return <div key={w} className="wd" role="columnheader" title={short} aria-label={core.weekdayName(w, f.lang, false)}>{shown}</div>;
   });
-  // In the Pinned view, one week when collapsed: the one with the selected day, else the last pinned day, else today.
+  // In the Pinned view, one week when collapsed: the one with the selected day, else the last pinned day, else today,
+  // else the first week of the month that has a day to show.
   let days = mg.days;
   // In the first and the last month, the days past the edge have one calendar only: their boxes stay empty.
   const atEdge = useMemo(() => !hasBoth(mg.days[0].date) || !hasBoth(mg.days[mg.days.length - 1].date), [mg]);
+  const drawn = (d: { date: string }) => !atEdge || hasBoth(d.date);
   if (collapsed) {
     const at = (iso: string) => days.findIndex((d) => d.date === iso && d.inMonth);
     const pinIn = [...pins!.list].reverse().map(at).find((i) => i >= 0);
-    const i = [at(sel), pinIn ?? -1, at(today), days.findIndex((d) => d.inMonth)].find((x) => x >= 0)!;
+    const i = [at(sel), pinIn ?? -1, at(today), days.findIndex((d) => d.inMonth && drawn(d))].find((x) => x >= 0)!;
     days = days.slice(i - (i % 7), i - (i % 7) + 7);
   }
-  const focusDay = days.some((d) => d.date === sel) ? sel : days.find((d) => d.inMonth)?.date;
+  // The day Tab goes to: the selected one, else the first day of the month. It has to be a day
+  // that is drawn, or the grid could not be reached with the keyboard: where the month starts
+  // before the first day the app covers, it is the first one that has a box.
+  const focusDay = days.some((d) => d.date === sel && drawn(d)) ? sel : days.find((d) => d.inMonth && drawn(d))?.date;
   for (const day of days) {
-    if (atEdge && !hasBoth(day.date)) {
+    if (!drawn(day)) {
       cells.push(<span key={day.date} className="day none" aria-hidden="true" />);
       continue;
     }

@@ -1,10 +1,13 @@
-// How far the app goes (src/range.ts), against the real WebAssembly build. The app covers the days
-// that the core has in both calendars: 1 Farvardin 1178 (21 March 1799) to the last day of Esfand
-// 3000 (20 March 3622). These tests hold whether the core itself answers with a wrong Persian date
-// outside those years or refuses to, because range.ts asks for the month, which it always refused.
+// How far the app goes (src/range.ts), against the real WebAssembly build.
+//
+// No day or month of either end is written down here. Where the core's range ends is the core's
+// business, and so is which months it has a page for there: one core lays out the month that is
+// cut by the end of its range (the app then leaves the days past the end empty), another has no
+// page for that month at all. So each test finds the first and the last day and month by asking,
+// and checks what must hold there under either. A change of the core's range needs no change here.
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { core } from '../src/core';
+import { core, type Cal, type Month } from '../src/core';
 import { hasBoth, monthIn, monthInYear, neighbours, showable } from '../src/range';
 import { readPins } from '../src/storage';
 
@@ -12,17 +15,77 @@ beforeAll(() => {
   core.initSync({ module: readFileSync(new URL('../node_modules/gahshomar-wasm/gahshomar_wasm_bg.wasm', import.meta.url)) });
 });
 
-const FIRST = '1799-03-21', LAST = '3622-03-20';
+const CALS: Cal[] = ['persian', 'gregorian'];
+// A day well inside any range the core could have, and its year in each calendar.
+const NOW = '2026-12-18';
+const YEAR = { persian: 1405, gregorian: 2026 };
+// The earliest and the latest day that can be written as a date at all.
+const NEVER = { before: '0001-01-01', after: '9999-12-31' };
+
+// Day arithmetic without the core, which may refuse a day outside its range.
+const DAY = 86_400_000;
+const at = (iso: string) => Date.parse(iso + 'T00:00:00Z');
+const plus = (iso: string, n: number) => {
+  const d = new Date(at(iso) + n * DAY);
+  return `${String(d.getUTCFullYear()).padStart(4, '0')}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+};
+const daysOf = (m: Month) => Array.from({ length: m.length }, (_, i) => plus(m.firstDay, i));
+
+/** The last day with both calendars on the way from `inside` (which has them) to `outside` (which has not). */
+function lastCovered(inside: string, outside: string): string {
+  let n = Math.round((at(outside) - at(inside)) / DAY); // `inside` plus n days is not covered
+  let ok = 0; // `inside` plus ok days is
+  while (Math.abs(n - ok) > 1) {
+    const mid = Math.trunc((ok + n) / 2);
+    if (hasBoth(plus(inside, mid))) ok = mid; else n = mid;
+  }
+  return plus(inside, ok);
+}
+
+const step = (m: Month, to: -1 | 1) => (to < 0 ? neighbours(m).prev : neighbours(m).next);
+
+/**
+ * The first (-1) or the last (1) month the app opens in a calendar, found as a person would:
+ * year by year as far as the year picker goes, then arrow by arrow.
+ */
+function end(cal: Cal, to: -1 | 1): Month {
+  let m = core.monthOf(cal, NOW);
+  for (let y: Month | undefined; (y = monthInYear(m, m.year + to)); ) m = y;
+  for (let n: Month | undefined; (n = step(m, to)); ) m = n;
+  return m;
+}
+
+let firstDay: string, lastDay: string;
+let ends: Record<Cal, { first: Month; last: Month }>;
+beforeAll(() => {
+  firstDay = lastCovered(NOW, NEVER.before);
+  lastDay = lastCovered(NOW, NEVER.after);
+  ends = Object.fromEntries(CALS.map((cal) => [cal, { first: end(cal, -1), last: end(cal, 1) }])) as typeof ends;
+});
+
+/** Whether the core has nothing to show there: no such month, or a month without one day in both calendars. */
+function nothing(make: () => Month): boolean {
+  let m: Month;
+  try { m = make(); } catch { return true; }
+  return !daysOf(m).some(hasBoth);
+}
 
 describe('the days the app covers', () => {
   it('are those with both calendars', () => {
-    expect(hasBoth(FIRST)).toBe(true);
-    expect(hasBoth(LAST)).toBe(true);
-    expect(hasBoth('2026-12-18')).toBe(true);
-    expect(hasBoth('1799-03-20')).toBe(false);
-    expect(hasBoth('3622-03-21')).toBe(false);
-    expect(hasBoth('0001-01-01')).toBe(false);
-    expect(hasBoth('9999-12-31')).toBe(false);
+    expect(hasBoth(NOW)).toBe(true);
+    expect(hasBoth(NEVER.before)).toBe(false);
+    expect(hasBoth(NEVER.after)).toBe(false);
+    // they are one stretch of days, with an end on either side
+    expect(firstDay < NOW && NOW < lastDay).toBe(true);
+    for (const [day, past] of [[firstDay, -1], [lastDay, 1]] as const) {
+      expect(hasBoth(day)).toBe(true);
+      expect(hasBoth(plus(day, past))).toBe(false);
+      // and at each end both calendars name a real day
+      for (const cal of CALS) {
+        const { year, month, day: d } = core.ymdOf(day, cal);
+        expect(core.fromYmd(cal, year, month, d)).toBe(day);
+      }
+    }
   });
   it('are no day at all for a text that is not a date', () => {
     for (const s of ['', 'x', '2026-13-40', '10000-01-01', '0000-12-31']) expect(hasBoth(s)).toBe(false);
@@ -30,71 +93,105 @@ describe('the days the app covers', () => {
 });
 
 describe('the arrows', () => {
-  it('have no month before the first Persian month, nor after the last', () => {
-    const first = core.monthOf('persian', FIRST), last = core.monthOf('persian', LAST);
-    expect(neighbours(first).prev).toBeUndefined();
-    expect(neighbours(first).next).toMatchObject({ year: first.year, month: 2 });
-    expect(neighbours(last).next).toBeUndefined();
-    expect(neighbours(last).prev).toMatchObject({ year: last.year, month: 11 });
-  });
-  it('stop the Gregorian months where the Persian ones stop', () => {
-    const first = core.monthOf('gregorian', FIRST), last = core.monthOf('gregorian', LAST);
-    expect(first).toMatchObject({ year: 1799, month: 3 });
-    expect(neighbours(first).prev).toBeUndefined();
-    expect(neighbours(first).next).toMatchObject({ year: 1799, month: 4 });
-    expect(neighbours(last).next).toBeUndefined();
-    expect(neighbours(last).prev).toMatchObject({ year: 3622, month: 2 });
-  });
-  it('have both months everywhere in between', () => {
-    for (const cal of ['persian', 'gregorian'] as const) {
-      const n = neighbours(core.monthOf(cal, '2026-12-18'));
-      expect(n.prev && n.next).toBeTruthy();
-      // across a new year, in both directions
-      const jan = monthIn(cal, cal === 'persian' ? 1405 : 2026, 1)!;
-      expect(neighbours(jan).prev).toMatchObject({ month: 12 });
-      expect(neighbours(neighbours(jan).prev!).next).toEqual(jan);
+  it('stop at a first and a last month, in both calendars', () => {
+    for (const cal of CALS) {
+      const { first, last } = ends[cal];
+      expect(first.firstDay < last.firstDay).toBe(true);
+      const afterFirst = neighbours(first), beforeLast = neighbours(last);
+      expect(afterFirst.prev).toBeUndefined();
+      expect(beforeLast.next).toBeUndefined();
+      // the months next to them are the calendar's own neighbours, and lead back
+      expect(afterFirst.next).toEqual(core.nextMonth(first));
+      expect(beforeLast.prev).toEqual(core.prevMonth(last));
+      expect(neighbours(afterFirst.next!).prev).toEqual(first);
+      expect(neighbours(beforeLast.prev!).next).toEqual(last);
     }
   });
-  it('walk from the first month to its neighbour and back', () => {
-    for (const cal of ['persian', 'gregorian'] as const) {
-      const first = core.monthOf(cal, FIRST);
-      expect(neighbours(neighbours(first).next!).prev).toEqual(first);
+  it('stop only where the core has nothing more to show', () => {
+    for (const cal of CALS) {
+      const { first, last } = ends[cal];
+      // past either end: no month, or a month with no day in both calendars
+      expect(nothing(() => core.prevMonth(first))).toBe(true);
+      expect(nothing(() => core.nextMonth(last))).toBe(true);
+      // the two months themselves can be opened and laid out, and have such a day
+      for (const m of [first, last]) {
+        expect(showable(m)).toBe(true);
+        expect(daysOf(m).some(hasBoth)).toBe(true);
+        expect(core.monthGrid(m, 'saturday', NOW).days.some((d) => d.inMonth && hasBoth(d.date))).toBe(true);
+      }
+      // and they are at the ends of the covered days: within two months of the first and the last one
+      expect((at(first.firstDay) - at(firstDay)) / DAY).toBeLessThan(62);
+      expect((at(lastDay) - at(last.firstDay)) / DAY).toBeLessThan(62);
+    }
+  });
+  it('have both months everywhere in between', () => {
+    for (const cal of CALS) {
+      const n = neighbours(core.monthOf(cal, NOW));
+      expect(n.prev && n.next).toBeTruthy();
+      // across a new year, in both directions
+      const jan = monthIn(cal, YEAR[cal], 1)!;
+      expect(neighbours(jan).prev).toMatchObject({ year: YEAR[cal] - 1, month: 12 });
+      expect(neighbours(neighbours(jan).prev!).next).toEqual(jan);
     }
   });
 });
 
 describe('the month and year pickers', () => {
-  it('open only months that have a covered day', () => {
-    expect(monthIn('gregorian', 1799, 2)).toBeUndefined();
-    expect(monthIn('gregorian', 1799, 3)).toBeDefined();
-    expect(monthIn('gregorian', 3622, 3)).toBeDefined();
-    expect(monthIn('gregorian', 3622, 4)).toBeUndefined();
-    expect(monthIn('persian', core.monthOf('persian', FIRST).year - 1, 12)).toBeUndefined();
-    expect(monthIn('persian', core.monthOf('persian', LAST).year + 1, 1)).toBeUndefined();
-    expect(monthIn('persian', 1405, 13)).toBeUndefined();
-    expect(showable(core.monthOf('gregorian', FIRST))).toBe(true);
+  it('open the months the arrows reach, and no other', () => {
+    for (const cal of CALS) {
+      const { first, last } = ends[cal];
+      for (let month = 1; month <= 12; month++) {
+        // in the first year, from its first month on; in the last year, up to its last month
+        expect(!!monthIn(cal, first.year, month), `${cal} ${first.year}/${month}`).toBe(month >= first.month);
+        expect(!!monthIn(cal, last.year, month), `${cal} ${last.year}/${month}`).toBe(month <= last.month);
+        expect(monthIn(cal, YEAR[cal], month)).toEqual(core.makeMonth(cal, YEAR[cal], month));
+        expect(monthIn(cal, first.year - 1, month)).toBeUndefined();
+        expect(monthIn(cal, last.year + 1, month)).toBeUndefined();
+      }
+      expect(monthIn(cal, first.year, first.month)).toEqual(first);
+      expect(monthIn(cal, last.year, last.month)).toEqual(last);
+      for (const month of [0, 13]) expect(monthIn(cal, YEAR[cal], month)).toBeUndefined();
+    }
   });
   it('keep the month when the year changes', () => {
-    const azar = core.monthOf('persian', '2026-12-18');
-    expect(monthInYear(azar, 1300)).toMatchObject({ year: 1300, month: 9 });
-    expect(monthInYear(azar, core.monthOf('persian', FIRST).year)).toMatchObject({ month: 9 });
+    for (const cal of CALS) {
+      const m = core.monthOf(cal, NOW);
+      expect(monthInYear(m, YEAR[cal] - 100)).toMatchObject({ calendar: cal, year: YEAR[cal] - 100, month: m.month });
+      expect(monthInYear(m, YEAR[cal])).toEqual(m);
+    }
   });
   it('open the nearest month of a year that is only partly covered', () => {
-    expect(monthInYear(core.makeMonth('gregorian', 2026, 1), 1799)).toMatchObject({ year: 1799, month: 3 });
-    expect(monthInYear(core.makeMonth('gregorian', 2026, 12), 3622)).toMatchObject({ year: 3622, month: 3 });
-    expect(monthInYear(core.makeMonth('gregorian', 2026, 6), 1799)).toMatchObject({ year: 1799, month: 6 });
+    for (const cal of CALS) {
+      const { first, last } = ends[cal];
+      for (let month = 1; month <= 12; month++) {
+        const from = monthIn(cal, YEAR[cal], month)!;
+        expect(monthInYear(from, first.year)).toMatchObject({ year: first.year, month: Math.max(month, first.month) });
+        expect(monthInYear(from, last.year)).toMatchObject({ year: last.year, month: Math.min(month, last.month) });
+      }
+    }
   });
   it('have no month for a year that is not covered', () => {
-    const azar = core.monthOf('persian', '2026-12-18');
-    for (const y of [0, 1, 1000, core.monthOf('persian', FIRST).year - 1, core.monthOf('persian', LAST).year + 1, 9999]) expect(monthInYear(azar, y)).toBeUndefined();
-    const dec = core.makeMonth('gregorian', 2026, 12);
-    for (const y of [0, 1, 1798, 3623, 9999, 10000]) expect(monthInYear(dec, y)).toBeUndefined();
+    for (const cal of CALS) {
+      const m = core.monthOf(cal, NOW);
+      for (const y of [0, 1, ends[cal].first.year - 1, ends[cal].last.year + 1, 9999, 10000, -5]) expect(monthInYear(m, y), `${cal} ${y}`).toBeUndefined();
+    }
+  });
+  it('go as far as the arrows do', () => {
+    for (const cal of CALS) {
+      // from a few years inside, the arrows alone reach the month that the years led to
+      for (const [to, last] of [[-1, ends[cal].first], [1, ends[cal].last]] as const) {
+        let m = monthInYear(last, last.year - 3 * to)!;
+        for (let n: Month | undefined; (n = step(m, to)); ) m = n;
+        expect(m).toEqual(last);
+      }
+    }
   });
 });
 
 describe('saved pinned dates outside the days the app covers', () => {
   it('are left out, the others keep their order', () => {
-    const raw = JSON.stringify({ v: 2, pins: ['1500-01-01', LAST, '1799-03-20', FIRST, '3622-03-21', '2026-12-21'] });
-    expect(readPins(raw, '2026-12-18')).toEqual([LAST, FIRST, '2026-12-21']);
+    const before = plus(firstDay, -1), after = plus(lastDay, 1);
+    const raw = JSON.stringify({ v: 2, pins: ['1500-01-01', lastDay, before, firstDay, after, '2026-12-21', NEVER.after] });
+    expect(readPins(raw, NOW)).toEqual([lastDay, firstDay, '2026-12-21']);
   });
 });
