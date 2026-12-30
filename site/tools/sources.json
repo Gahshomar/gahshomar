@@ -73,7 +73,7 @@
         "android/app/src/main",
         "android/core/src/main"
       ],
-      "commit": "f15e8d184c72406bda032cbcef1265c901ac61ac",
+      "commit": "22586dc2d4d92ef9c7c247f6735eaec7da0d8c6e",
       "shots": [
         "and-phone-fa",
         "and-phone-en",
@@ -93,7 +93,7 @@
       "paths": [
         "android/wear/src/main"
       ],
-      "commit": "f15e8d184c72406bda032cbcef1265c901ac61ac",
+      "commit": "22586dc2d4d92ef9c7c247f6735eaec7da0d8c6e",
       "shots": [
         "wear-fa",
         "wear-en",
@@ -108,7 +108,7 @@
         "garmin/source",
         "garmin/resources*"
       ],
-      "commit": "758b203a86088a35081a3350a7a88e76e8167bcb",
+      "commit": "d4c9d093341f8dc09dbae1b03761eee3aa4689fa",
       "shots": [
         "garmin-fa",
         "garmin-en",
