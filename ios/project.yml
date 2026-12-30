@@ -191,6 +191,13 @@ schemes:
       targets:
         - GahshomarUITests
       gatherCoverageData: false
+      # Xcode films every UI test by itself to show a failure. CI films the simulator already
+      # (scripts/record.sh; the layout checks keep pictures of what they find), and with two films
+      # being packed at once a Mac with 7 GB ran out of memory: iOS 27 stood still for over a minute,
+      # and a test failed on opening or closing the app (2026-12-26). The pictures the tests take
+      # themselves are kept as before. Should an Xcode still take its own, then pictures, not a film.
+      captureScreenshotsAutomatically: false
+      preferredScreenCaptureFormat: screenshots
   GahshomarWatch:
     build:
       targets:
@@ -200,3 +207,6 @@ schemes:
       targets:
         - GahshomarWatchUITests
       gatherCoverageData: false
+      # As above: CI films the watch itself.
+      captureScreenshotsAutomatically: false
+      preferredScreenCaptureFormat: screenshots
