@@ -55,7 +55,6 @@ extension GahshomarUITests {
         let t = launch(lang), walk = Walk(self, lang)
         // Nothing is pinned: the video pins three dates.
         openPinnedTab()
-        scrollPins(to: el("clearAll"))
         el("clearAll").tap()
         openCalendarTab()
         el("today").tap()
@@ -165,7 +164,6 @@ extension GahshomarUITests {
     func testHowToLanguage() {
         launch(.en)
         openPinnedTab() // nothing pinned, as at the start of the video
-        scrollPins(to: el("clearAll"))
         el("clearAll").tap()
         openCalendarTab()
         el("today").tap()

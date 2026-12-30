@@ -1,9 +1,12 @@
 # Checks the iPhone app: builds the Rust core for iOS (UniFFI Swift bindings), runs the logic
 # tests of ios/GahshomarKit on the Mac, then the UI tests in the iOS Simulator in Persian and
 # English, light and dark, which also take the screenshots for the visual review (uploaded as the
-# `ios-screenshots-*` artifacts). Five jobs run side by side, each building the app: `ui` (phone
-# UI tests), `ipad` (iPad UI tests), `layout` (width and text-size sweep that fails on overlapping or clipped
-# controls), `small` (the UI tests on an iPhone SE) and `watch` (Apple Watch app). Simulator only: nothing is signed or uploaded to Apple. See TESTING.md.
+# `ios-screenshots-*` artifacts). Six jobs run side by side, each building the app: `ui` (phone
+# UI tests), `ui-system` (the phone UI tests that go through iOS's own screens: SYSTEM_TESTS below),
+# `ipad` (iPad UI tests), `layout` (width and text-size sweep that fails on overlapping or clipped
+# controls), `small` (the UI tests on an iPhone SE) and `watch` (Apple Watch app). Three more, `newest`,
+# run the phone's and the iPad's tests on the newest iOS. Simulator only: nothing is signed or uploaded
+# to Apple. See TESTING.md.
 name: iOS app
 
 on:
@@ -21,8 +24,18 @@ concurrency:
 
 env:
   # The jobs on iOS 26 and older build the app with Xcode 26. The TestFlight build's Xcode 27 has only
-  # iOS 27 simulators: `newest-build` and `newest` use it.
+  # iOS 27 simulators: `newest` uses it.
   DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+  # The phone's UI tests that spend their time in iOS's own screens (the search, Control Center, the
+  # Home Screen, Shortcuts, the Calendar's permission, Settings) or open the app many times over. They
+  # were 1060 of the 1974 seconds of `ui` and 1344 of the 2501 of `newest (iphone)` (run 52742943537,
+  # 2026-12-30), which made those two the longest jobs. They have a Mac of their own on both iOS
+  # versions (`ui-system`, `newest (iphone-system)`), with the same simulator, Xcode and build as the
+  # job they came from; that job skips exactly these, so a new test lands in it without a list to edit.
+  # `small` runs all of them in one job as before. None of them takes a picture that the website or
+  # the App Store page uses: those are testScreens' and testWidgets', which stay in `ui`
+  # (the tests of the qa folder check this list against the UI tests and the jobs).
+  SYSTEM_TESTS: testSearch testControlCenter testQuickActions testShortcuts testAddToCalendar testSettings testKeptAfterReopening
   # The release profile's LTO makes the smallest library but triples the build time; the
   # simulator build does not need it.
   CARGO_PROFILE_RELEASE_LTO: "false"
@@ -32,12 +45,12 @@ jobs:
   ios:
     name: ${{ matrix.suite }}
     runs-on: macos-15
-    # `ui` takes about 45 minutes on a slow Mac, so the iPad's tests have a Mac of their own.
+    # The longest of them took up to 45 minutes (`ui`, before SYSTEM_TESTS got a Mac of their own).
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        suite: [ui, ipad, layout, small, watch]
+        suite: [ui, ui-system, ipad, layout, small, watch]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -63,6 +76,16 @@ jobs:
           xcodebuild -version
           xcodebuild build-for-testing -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
             -destination "generic/platform=iOS Simulator" -derivedDataPath ios/DerivedData -quiet ARCHS=arm64
+      - name: Build (the Apple Watch app, and the iPhone app that carries it)
+        if: matrix.suite == 'watch'
+        run: |
+          # Both before any simulator runs. The iPhone app, built while a watch simulator was still
+          # running, took about 5 minutes (run 52742943537); alone it takes under 2 in the other jobs.
+          xcodebuild -version
+          xcodebuild build-for-testing -project ios/Gahshomar.xcodeproj -scheme GahshomarWatch \
+            -destination "generic/platform=watchOS Simulator" -derivedDataPath ios/DerivedData -quiet ARCHS=arm64
+          xcodebuild build-for-testing -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath ios/DerivedData -quiet ARCHS=arm64
       - name: UI tests and screenshots
         if: matrix.suite == 'ui'
         env:
@@ -72,9 +95,25 @@ jobs:
           SIM=$(ios/scripts/simulator.sh)
           ios/scripts/record.sh start "$SIM" ios/videos/iphone-ui-tests.mp4
           trap 'ios/scripts/record.sh stop' EXIT
+          # All but SYSTEM_TESTS, which `ui-system` runs.
+          skip=(); for t in $SYSTEM_TESTS; do skip+=("-skip-testing:GahshomarUITests/GahshomarUITests/$t"); done
           xcodebuild test-without-building -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
             -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath ios/DerivedData \
-            -resultBundlePath ios/TestResults.xcresult
+            "${skip[@]}" -resultBundlePath ios/TestResults.xcresult
+      - name: UI tests that go through iOS's own screens (SYSTEM_TESTS)
+        if: matrix.suite == 'ui-system'
+        env:
+          TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots
+          TEST_RUNNER_STEPS_FILE: ${{ github.workspace }}/ios/videos/iphone-system-ui-tests.steps.jsonl
+        run: |
+          # The same simulator as `ui` (ios/scripts/simulator.sh without a word: the iPhone 16).
+          SIM=$(ios/scripts/simulator.sh)
+          ios/scripts/record.sh start "$SIM" ios/videos/iphone-system-ui-tests.mp4
+          trap 'ios/scripts/record.sh stop' EXIT
+          only=(); for t in $SYSTEM_TESTS; do only+=("-only-testing:GahshomarUITests/GahshomarUITests/$t"); done
+          xcodebuild test-without-building -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
+            -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath ios/DerivedData \
+            "${only[@]}" -resultBundlePath ios/TestResults.xcresult
       - name: iPad UI tests and screenshots
         if: matrix.suite == 'ipad'
         env:
@@ -126,14 +165,12 @@ jobs:
       - name: Layout problems found
         if: matrix.suite == 'layout' && failure()
         run: cat ios/screenshots/layout/problems.txt || true
-      - name: Apple Watch app (build, screenshots, UI test)
+      - name: Apple Watch app (screenshots, UI test)
         if: matrix.suite == 'watch'
         env:
           TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots/watch
           TEST_RUNNER_STEPS_FILE: ${{ github.workspace }}/ios/videos/watch-ui-tests.steps.jsonl
         run: |
-          xcodebuild build-for-testing -project ios/Gahshomar.xcodeproj -scheme GahshomarWatch \
-            -destination "generic/platform=watchOS Simulator" -derivedDataPath ios/DerivedData -quiet ARCHS=arm64
           W=$(ios/scripts/simulator.sh watch)
           xcrun simctl install "$W" ios/DerivedData/Build/Products/Debug-watchsimulator/GahshomarWatch.app
           ios/scripts/watch-pages.sh "$W" ios/screenshots/watch
@@ -160,10 +197,7 @@ jobs:
             -resultBundlePath ios/WatchSmallResults.xcresult
       - name: Events from the iPhone to the Apple Watch (a pair of simulators)
         if: matrix.suite == 'watch' && (success() || failure())
-        run: |
-          xcodebuild build-for-testing -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
-            -destination "generic/platform=iOS Simulator" -derivedDataPath ios/DerivedData -quiet ARCHS=arm64
-          ios/scripts/watch-sync-test.sh ios/DerivedData ios/screenshots/watch
+        run: ios/scripts/watch-sync-test.sh ios/DerivedData ios/screenshots/watch
       - name: Website pictures (phone, widgets)
         if: matrix.suite == 'ui'
         run: |
@@ -215,7 +249,7 @@ jobs:
           path: ios/screenshots
           if-no-files-found: ignore
       - name: Upload test results
-        if: failure() && contains(fromJSON('["ui", "ipad", "small"]'), matrix.suite)
+        if: failure() && contains(fromJSON('["ui", "ui-system", "ipad", "small"]'), matrix.suite)
         uses: actions/upload-artifact@v4
         with:
           name: ios-test-results-${{ matrix.suite }}
@@ -228,9 +262,28 @@ jobs:
   # to version, and people's iPhones are ahead of the Xcode that builds the app: on iOS 27 the tour's
   # Next did nothing, while every test on iOS 26 passed. The build is made with the Xcode of the
   # TestFlight build (ios-release.yml): some of iOS 27's changes only reach an app built with its SDK.
-  newest-build:
+  #
+  # Each job builds the app for itself, as the jobs above do. Until 2026-12-30 one job built it for
+  # both: they started only when it had ended (a median of 9 minutes into the run), waited for a Mac a
+  # second time, and when GitHub had no Mac for the build neither ran.
+  newest:
+    name: newest (${{ matrix.device }})
     runs-on: xcode-27
-    timeout-minutes: 45
+    # The iPhone's tests took 57 minutes on 2026-12-25; in the runs after, the whole job took 39 to 46,
+    # with all of the phone's tests in one job and without the build.
+    # A job that GitHub shows as cancelled, with no step and no machine's name, did not reach this
+    # limit: GitHub had no Mac for it and gave up after 15 minutes or more ("The job was not acquired by
+    # Runner of type hosted even after multiple attempts").
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each on its own Mac. `system`: the phone's tests are in two jobs, as `ui` and `ui-system`
+        # above (SYSTEM_TESTS), on the same simulator.
+        include:
+          - { device: iphone, sim: newest, system: skip, only: "" }
+          - { device: iphone-system, sim: newest, system: only, only: "" }
+          - { device: ipad, sim: newest-ipad, system: "", only: "testTablet testTabletTour testTabletPinsInALongList testTabletPinDrags testTabletOldDateNote testTabletKeptAfterReopening" }
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
@@ -240,8 +293,9 @@ jobs:
           targets: aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-apple-watchos,aarch64-apple-watchos-sim
       - uses: Swatinem/rust-cache@v2
         with:
-          key: ios-xcode-27
-          save-if: ${{ github.ref == 'refs/heads/master' }}
+          # One cached Rust build for the three jobs and for ios-howto.yml, whatever the job is called.
+          shared-key: ios-xcode-27
+          save-if: ${{ github.ref == 'refs/heads/master' && matrix.device == 'iphone' }}
       - name: Build the core for iOS and watchOS (xcframework + Swift bindings)
         run: ios/scripts/build-core.sh release
       - name: XcodeGen
@@ -258,56 +312,33 @@ jobs:
           plutil -p ios/DerivedData/Build/Products/*.xctestrun > testrun.txt || true
           grep -i -e AttachmentLifetime -e ScreenCapture testrun.txt | sort | uniq -c || true
           grep -q keepNever testrun.txt || echo "::warning title=Xcode may film the tests again::The file the tests are started from does not say keepNever (ios/project.yml)"
-          # tar keeps the links and permissions inside the app bundles.
-          tar -czf products.tgz -C ios/DerivedData/Build Products
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ios-test-build
-          path: products.tgz
-          retention-days: 3
-
-  newest:
-    name: newest (${{ matrix.device }})
-    needs: newest-build
-    runs-on: xcode-27
-    # The iPhone's tests took 57 minutes on 2026-12-25; in the runs after, the whole job took 39 to 46.
-    # A job that GitHub shows as cancelled, with no step and no machine's name, did not reach this
-    # limit: GitHub had no Mac for it and gave up after 15 minutes or more ("The job was not acquired by
-    # Runner of type hosted even after multiple attempts").
-    timeout-minutes: 80
-    strategy:
-      fail-fast: false
-      matrix:
-        # Each on its own Mac.
-        include:
-          - { device: iphone, sim: newest, only: "" }
-          - { device: ipad, sim: newest-ipad, only: "testTablet testTabletTour testTabletPinsInALongList testTabletPinDrags testTabletOldDateNote testTabletKeptAfterReopening" }
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: ios-test-build
       - name: UI tests and screenshots on the newest iOS
         env:
           TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots/newest
           TEST_RUNNER_STEPS_FILE: ${{ github.workspace }}/ios/videos/${{ matrix.device }}-newest-ui-tests.steps.jsonl
           DEVICE: ${{ matrix.device }}
           KIND: ${{ matrix.sim }}
+          SYSTEM: ${{ matrix.system }}
           ONLY: ${{ matrix.only }}
         run: |
           set -o pipefail
-          tar -xzf products.tgz
           SIM=$(ios/scripts/simulator.sh "$KIND")
           xcrun simctl list devices | grep -B99 "$SIM" | grep -e "^--" -e "$SIM" | tail -2
           ios/scripts/record.sh start "$SIM" "ios/videos/$DEVICE-newest-ui-tests.mp4"
           trap 'ios/scripts/record.sh stop' EXIT
-          only=(); for t in $ONLY; do only+=("-only-testing:GahshomarUITests/GahshomarUITests/$t"); done
+          # Which tests: all but SYSTEM_TESTS, only those, or the iPad's.
+          pick=()
+          for t in $SYSTEM_TESTS; do
+            if [ "$SYSTEM" = skip ]; then pick+=("-skip-testing:GahshomarUITests/GahshomarUITests/$t"); fi
+            if [ "$SYSTEM" = only ]; then pick+=("-only-testing:GahshomarUITests/GahshomarUITests/$t"); fi
+          done
+          for t in $ONLY; do pick+=("-only-testing:GahshomarUITests/GahshomarUITests/$t"); done
+          if [ ${#pick[@]} = 0 ]; then echo "No tests were chosen for $DEVICE"; exit 1; fi
+          # Started from the file that the build wrote, as when the build came from another Mac.
           run() {
             rm -rf ios/NewestResults.xcresult
-            xcodebuild test-without-building -xctestrun Products/*.xctestrun \
-              -destination "platform=iOS Simulator,id=$SIM" ${only[@]+"${only[@]}"} \
+            xcodebuild test-without-building -xctestrun ios/DerivedData/Build/Products/*.xctestrun \
+              -destination "platform=iOS Simulator,id=$SIM" "${pick[@]}" \
               -resultBundlePath ios/NewestResults.xcresult 2>&1 | tee test.log
           }
           # A Mac that is still busy with a fresh simulator can time out before the first test. Only
@@ -350,30 +381,70 @@ jobs:
 
   videos:
     # One clip per test and language from the recordings, each with the caption band naming every
-    # step (qa/caption_video.py), checked by qa/media.py. Artifact `ios-videos`.
+    # step (qa/caption_video.py), checked by qa/media.py. One job for each job's recordings: as one
+    # job for all of them it took 10 to 20 minutes after the last test and ran into its 20-minute
+    # limit (run 52742943537). `ios-videos` below puts their clips into the one artifact `ios-videos`.
+    name: videos (${{ matrix.recordings }})
     needs: [ios, newest]
     if: always() && (needs.ios.result == 'success' || needs.ios.result == 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # The artifacts ios-recordings-<name> of the jobs above (`layout` records nothing).
+        recordings: [ui, ui-system, ipad, small, watch, newest-iphone, newest-iphone-system, newest-ipad]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          pattern: ios-recordings-*
+          # Exactly this one. When its job never got a Mac there is none, and that is no failure here.
+          pattern: ios-recordings-${{ matrix.recordings }}
           path: recordings
+      - name: Recordings with steps
+        id: found
+        env:
+          NAME: ${{ matrix.recordings }}
+        run: |
+          # As ios/scripts/caption_recordings.py takes them: a video with its start time and its steps.
+          n=0
+          for v in $(find recordings -name '*.mp4' 2> /dev/null); do
+            if [ -f "${v%.mp4}.start" ] && [ -f "${v%.mp4}.steps.jsonl" ]; then n=$((n + 1)); fi
+          done
+          echo "count=$n" >> "$GITHUB_OUTPUT"
+          if [ "$n" = 0 ]; then echo "::notice title=No recordings::ios-recordings-$NAME has no recording with steps (its job did not run, or stopped before its first step): no clips from it."; fi
       - name: Tools
+        if: steps.found.outputs.count != '0'
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q ffmpeg fonts-vazirmatn tesseract-ocr tesseract-ocr-fas libfribidi0
           pip install --quiet numpy pillow
           python3 -c "from PIL import features; assert features.check('raqm'), 'Pillow without raqm: Persian captions would not be shaped'"
       - name: Cut and caption
+        if: steps.found.outputs.count != '0'
         run: python3 ios/scripts/caption_recordings.py recordings videos
       - name: Check the captions
+        if: steps.found.outputs.count != '0'
         run: python3 qa/media.py videos videos
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ios-videos
+          name: ios-videos-${{ matrix.recordings }}
           path: videos
           if-no-files-found: ignore
+
+  ios-videos:
+    # One artifact, `ios-videos`, with every clip, as when one job made them all. The clips keep
+    # their names: each starts with the name of its recording, which no two jobs share.
+    # Also after a `videos` job ran into its time limit, which GitHub calls cancelled and not failed:
+    # the clips of the others are still put together. Not when the run itself was cancelled.
+    needs: videos
+    if: ${{ !cancelled() && needs.videos.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/upload-artifact/merge@v4
+        with:
+          name: ios-videos
+          pattern: ios-videos-*
+          delete-merged: true

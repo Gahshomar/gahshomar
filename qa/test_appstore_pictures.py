@@ -239,6 +239,11 @@ def test_the_screenshots_are_those_of_the_builds_app_when_they_can_be():
     assert not pictures.passed([dict(j, conclusion='failure') if j['name'] == 'watch' else j for j in jobs], kept)
     assert not pictures.passed(jobs, [dict(a, expired=True) if a['name'].endswith('ipad') else a for a in kept])
     assert not pictures.passed(jobs, kept[:2])
+    # The phone's UI tests are in two jobs since 2026-12-30: `ui-system` takes no picture, and must have passed too.
+    split = jobs + [{'name': 'ui-system', 'conclusion': 'success'}]
+    assert pictures.passed(split, kept)
+    for ended in ('failure', 'cancelled', 'skipped', None):
+        assert not pictures.passed(jobs + [{'name': 'ui-system', 'conclusion': ended}], kept), ended
     # ios-release.yml numbers a build after its run, and builds the commit named on the version file's second line.
     releases = [{'run_number': 12, 'head_sha': 'e' * 40, 'head_branch': 'master'}, {'run_number': 11, 'head_sha': 'f' * 40, 'head_branch': 'master'}]
     assert pictures.built_from(releases, '12', lambda sha: '6.0.0\n') == 'e' * 40
@@ -380,7 +385,8 @@ def test_the_pictures_of_the_repository_are_the_ones_decided():
     assert [p['name'] for p in listed['iphone']] == ['1-calendar', '2-birthdays', '3-widgets', '4-pinned', '5-persian', '6-export']
     assert [p['name'] for p in listed['ipad']] == ['1-board', '2-persian', '3-portrait']
     # The Pinned tab with five dates, where the month is folded to a week. With three the month stays open, and
-    # on the tests' iPhone the table then ends under the tab bar, "Clear All" half hidden (seen 2026-12-30).
+    # on the tests' iPhone the table then ends under the tab bar (seen 2026-12-30, when "Clear All" was its
+    # last row and half hidden; it is beside the title since).
     assert next(p for p in listed['iphone'] if p['name'] == '4-pinned')['screenshot'] == 'pinned-week-en-dark'
     assert [p['name'] for p in listed['apple-watch']] == ['1-today-english', '2-coming-english', '3-converter-english', '4-today-persian', '5-converter-persian']
     # The headline's font is the website's Estedad, from the repository (rule native-store-and-website-look).

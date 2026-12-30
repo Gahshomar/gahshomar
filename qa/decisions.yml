@@ -543,6 +543,21 @@ rules:
       Does the phone Pinned tab show the month grid on top of the pinned table, with no mark on
       pinned days other than today and the selected day?
 
+  - id: clear-all-beside-title
+    since: 2026-12-30
+    rule: >-
+      "Clear All" of the pinned dates is beside their title, over the rows, on the iPhone as on the
+      iPad and the Mac. It is not a row of the list. As the list's last row on the iPhone it rested
+      half under the tab bar whenever the rows were longer than their room (three dates under the
+      whole month on an iPhone 16). Over the rows it does not scroll, so it is in sight and above the
+      tab bar before anything is scrolled, at every size and text size. With no pinned dates it is
+      still there and cannot be pressed.
+    applies: [iphone, ipad, mac]
+    auto: clear_all_beside_title
+    review: >-
+      On every picture of the iPhone's Pinned tab, is "Clear All" beside the title "Pinned Dates"
+      above the rows, whole and clear of the tab bar, and is there no "Clear All" under the rows?
+
   - id: no-overlap-any-width
     since: 2026-12-19
     rule: >-

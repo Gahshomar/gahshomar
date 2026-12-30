@@ -734,6 +734,11 @@ final class GahshomarUITests: XCTestCase {
             let t = launch(lang)
             let icon = homeScreenIcon()
             step("Hold the icon", "نگه داشتن نماد")
+            // On iOS 26 and 27 XCTest then waits a minute for the Home Screen to come to rest, which it
+            // does not do with the menu open ("App animations complete notification not received, will
+            // attempt to continue", twice a run in ios.yml runs 52725719787 and 52742943537; not on
+            // iOS 18). XCTest has no setting for that wait, and a way around it was not found without
+            // a Mac to try it on, so the two minutes are still spent here.
             icon.press(forDuration: 1.5)
             let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
             func entry(_ title: String) -> XCUIElement {
@@ -847,6 +852,16 @@ final class GahshomarUITests: XCTestCase {
             let field = spotlightField()
             if !spotlight.keyboards.firstMatch.exists { field.tap() }
             field.typeText(XCUIKeyboardKey.delete.rawValue + String(words.suffix(1)))
+            // The last letter typed again can leave other words in the field. On an iPhone SE with iOS 18
+            // every such typing was followed by all of the words typed anew (ios.yml run 52742943537,
+            // 2026-12-30: "m", then "Violin exam", three times over), so every second look was at the
+            // results of a search for something else. What the field then has is looked at here, at once,
+            // and said, and the words are put in again before anybody looks at the results.
+            sleep(1)
+            if !holds(words) {
+                print("Search: the field has \(spotlightField().value ?? "nothing") after the last letter of \(words) was typed again: typing all of it")
+                enter(words)
+            }
         }
         /// Whether it is among the results. What was just put into the index can come late (on iOS 27 after
         /// half a minute), and results on screen are not renewed: the last letter is typed again.
@@ -855,6 +870,8 @@ final class GahshomarUITests: XCTestCase {
                 if result.waitForExistence(timeout: 15) { print("Search: found on try \(i)"); return true }
                 scroll(to: result)
                 if result.exists { print("Search: found further down, try \(i)"); return true }
+                // So that a failure names what was searched for on each try.
+                print("Search: not found on try \(i); the field has \(spotlightField().value ?? "nothing")")
                 typeAgain(words)
             }
             // What was typed last gets a look too: once the event came five seconds after it, and nobody
@@ -935,7 +952,7 @@ final class GahshomarUITests: XCTestCase {
             if !gone.waitForExistence(timeout: 5) { scroll(to: gone) }
             if !gone.exists || i == 5 { break }
             // It can be there for some seconds more, and results on screen are not renewed: asked for anew.
-            print("Search: the deleted event is still there, try \(i)")
+            print("Search: the deleted event is still there, try \(i); the field has \(spotlightField().value ?? "nothing")")
             sleep(10)
             typeAgain("Violin exam")
             sleep(3)
@@ -1051,13 +1068,16 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertTrue(el("day-2026-12-21").isSelected)
         XCTAssertTrue(el("pin-2026-12-18").exists)
         XCTAssertFalse(el("day-2026-12-18").isSelected, "a pinned day is marked in the month")
+        // Three dates under the whole month: the table is longer than its room on an iPhone 16. "Clear All"
+        // was its last row and rested half under the tab bar (pinned-en-dark of ios.yml run 51920699566).
+        // It is beside the title now, in sight before anything is scrolled.
+        checkClearAllBesideTitle("pins")
         let row = el("pin-2026-12-21")
         scrollPins(to: row)
         // New pins go to the end, so this one counts from Nowruz, the row before it.
         XCTAssertTrue(row.label.contains("90 days"), row.label)
-        // The whole month with three pinned dates is longer than its room on an iPhone 16, and "Clear
-        // All" rests half under the tab bar (pinned-en-dark of ios.yml run 51920699566). Dragged to
-        // its end, it has to come above the bar, on every iOS this test runs on.
+        // The table still rests with its end under the tab bar, as every list longer than its room.
+        // Dragged to its end, its last line has to come above the bar, on every iOS this test runs on.
         step("To the end of the list: nothing stays under the tabs", "تا پایان فهرست: چیزی زیر زبانه‌ها نمی‌ماند")
         checkTabBarHidesNothing("pins-end", list: "pinnedList")
         XCTAssertTrue(row.exists, "the drag to the list's end removed the pinned dates")
@@ -1069,7 +1089,8 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertTrue(el("day-2026-12-20").isSelected && !el("day-2026-12-21").isSelected)
         scrollPins(to: el("pin-2026-12-20"))
         XCTAssertTrue(el("pin-2026-12-20").exists, "the pinned day is not in the list")
-        scrollPins(to: el("clearAll"))
+        // Wherever the list has been scrolled to: "Clear All" is not in it.
+        XCTAssertTrue(el("clearAll").isHittable, "Clear All is not in sight")
         tap("clearAll")
         XCTAssertTrue(app.staticTexts[t.tapToPin].waitForExistence(timeout: 3))
         openCalendarTab()
@@ -1417,7 +1438,10 @@ final class GahshomarUITests: XCTestCase {
             tap("day-2026-12-\(day)")
             tap("pinButton")
         }
-        if !board { openPinnedTab() }
+        if !board {
+            openPinnedTab()
+            checkClearAllBesideTitle("pins-long") // nine dates under the folded month
+        }
         /// The pinned dates on screen, from the top.
         func shown() -> [String] {
             let list = pinList()
@@ -1581,8 +1605,7 @@ final class GahshomarUITests: XCTestCase {
         openPins()
         XCTAssertLessThan(pinRow("2027-03-21").midY, pinRow("2026-12-21").midY)
         XCTAssertFalse(el("pin-2026-12-18").exists, "the removed date is back")
-        if !board { scrollPins(to: el("clearAll")) }
-        tap("clearAll")
+        tap("clearAll") // beside the title, on the phone too: nothing to scroll to
         XCTAssertTrue(el("pin-2027-03-21").waitForNonExistence(timeout: 3))
         closePins()
         tap("day-2026-12-21")

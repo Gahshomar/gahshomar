@@ -3,7 +3,9 @@ import SwiftUI
 
 /// The iPhone's Pinned tab: the month grid, where a tap pins or unpins a day, and under it the pinned
 /// dates in both calendars, with the days from each one to the one before it. Rows can be reordered
-/// with ≡ or removed with ⊖.
+/// with ≡ or removed with ⊖. "Clear All" is beside the title over the rows, as on the iPad and the Mac,
+/// and not a row of its own: it does not scroll, so it never rests under the tab bar
+/// (qa/decisions.yml clear-all-beside-title).
 struct PinnedView: View {
     @Environment(AppModel.self) private var model
     @Binding var sheet: RootView.Sheet?
@@ -40,6 +42,13 @@ struct PinnedView: View {
             .padding(.horizontal, 12)
             .padding(.bottom, foldable ? 0 : 8)
             .background(Color(.systemBackground))
+            // Like the controls over the month, no larger than xxxLarge: with the largest text an iPhone SE
+            // would have a third of its room for the rows left.
+            PinnedTitleBar(font: .headline)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .padding(.horizontal, 20)
+                .padding(.top, 10)
+                .padding(.bottom, 2)
             Group {
                 if rows.isEmpty {
                     List {
@@ -50,7 +59,7 @@ struct PinnedView: View {
                     .accessibilityIdentifier("pinnedList")
                 } else {
                     PinnedRows(rows: rows, direction: model.prefs.lang.isRTL ? .rightToLeft : .leftToRight,
-                               footer: rows.count == 1 ? t.onePin : t.reorderHint, clearAll: t.clearAll, identifier: "pinnedList", model: model) {
+                               footer: rows.count == 1 ? t.onePin : t.reorderHint, identifier: "pinnedList", model: model) {
                         PinnedRowView(row: $0)
                     } header: {
                         PinnedHeader()
@@ -66,6 +75,25 @@ struct PinnedView: View {
         }
         .background(Color(.systemGroupedBackground))
         .onChange(of: foldable) { _, _ in open = false }
+    }
+}
+
+/// Over the pinned dates, on the iPhone and on the iPad's board: their title and, beside it, the button
+/// that removes them all. It is no part of the rows and does not scroll with them.
+struct PinnedTitleBar: View {
+    @Environment(AppModel.self) private var model
+    var font: Font = .title3.weight(.semibold)
+
+    var body: some View {
+        let t = model.t
+        HStack {
+            Text(t.pinnedTitle).font(font)
+                .accessibilityIdentifier("pinnedTitle")
+            Spacer()
+            Button(t.clearAll) { withAnimation { model.clearPins() } }
+                .disabled(model.pinnedRows.isEmpty)
+                .accessibilityIdentifier("clearAll")
+        }
     }
 }
 

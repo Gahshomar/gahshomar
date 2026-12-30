@@ -138,7 +138,7 @@ From `iphone` come the pictures of the 6.9-inch (1320 x 2868) and the 6.3-inch i
 
 `4-pinned` shows the Pinned tab with five dates, where the month is folded to a week
 (`pinned-week-en-dark`). With three dates the month stays open, and on the tests' iPhone the table
-then ends under the tab bar, with "Clear All" half hidden.
+then ends under the tab bar.
 
 The watch's pictures show the time at which the tests ran: a watch simulator's clock cannot be set
 (`simctl status_bar` answers that it is not supported there). So they are new pictures with every

@@ -37,9 +37,10 @@ extension GahshomarUITests {
                     openPinnedTab()
                     settle()
                     checkLayout("layout-\(tag)-pinned", width: c.width)
+                    checkClearAllBesideTitle("layout-\(tag)-pinned") // at rest, before the list is moved
                     checkPinsShowBothDates(lang, tag)
                     checkTabBarHidesNothing("layout-\(tag)-pinned-end", list: "pinnedList")
-                    // The drag starts near "Clear All": the list's end would look fine with no dates left.
+                    // The drags are on the rows: the list's end would look fine with no dates left.
                     if !el("pin-2026-12-18").exists, !el("pin-2027-03-21").exists {
                         report("\(tag): the drag to the list's end removed the pinned dates")
                     }
@@ -92,7 +93,7 @@ extension GahshomarUITests {
         for (date, texts) in want {
             var row = el("pin-\(date)")
             if !row.exists, el("pin-2026-12-18").exists { // at the largest text sizes the list scrolls
-                el("pin-2026-12-18").swipeUp()
+                scrollPinsUp()
                 row = el("pin-\(date)")
             }
             guard row.exists else { report("\(tag): pinned \(date) not shown"); continue }
@@ -100,6 +101,21 @@ extension GahshomarUITests {
                 report("\(tag): pinned \(date) does not show \(text) (\(row.label))")
             }
         }
+    }
+
+    /// Brings the next pinned dates up. On the phone the finger goes down in the part of the list that
+    /// is above the tab bar, as in `checkTabBarHidesNothing`: with the largest text on an iPhone SE the
+    /// middle of the first row is behind the bar, where a swipe on the row is a touch on the bar and
+    /// moves nothing (the title line over the rows took about 40 points from them, 2026-12-30).
+    func scrollPinsUp() {
+        let tabs = app.tabBars.firstMatch, list = el("pinnedList")
+        guard tabs.exists, list.exists else { return el("pin-2026-12-18").swipeUp() } // the tablet's table: no bar over it
+        let bar = tabs.frame, window = app.windows.firstMatch.frame, place = list.frame
+        let top = max(place.minY, window.minY)
+        guard bar.minY > window.midY, bar.minY - top > 60 else { return el("pin-2026-12-18").swipeUp() }
+        point(place.midX, bar.minY - 30).press(forDuration: 0.05, thenDragTo: point(place.midX, max(top + 10, bar.minY - 330)),
+                                               withVelocity: .fast, thenHoldForDuration: 0)
+        usleep(700_000)
     }
 
     /// Saves a screenshot and fails for every pair of controls or texts that overlap, and every one
@@ -160,7 +176,8 @@ extension GahshomarUITests {
     /// over them), so a list that is longer than its room rests with a row under the bar, and is
     /// scrolled to see the rest. Fails when something that does not scroll lies under the bar, and
     /// when the list, scrolled to its end, still has its last text or control under it: on the Pinned
-    /// tab that is "Clear All". Saves a screenshot of the list's end.
+    /// tab that is the line under the rows ("Clear All" was the last row there until 2026-12-30; it
+    /// is over the rows now, see `checkClearAllBesideTitle`). Saves a screenshot of the list's end.
     ///
     /// Called only where the phone's tabs are on screen. Where it cannot look (no bar, no list, a
     /// list that cannot be read) it fails and says so: a check that passes without having looked
@@ -240,6 +257,39 @@ extension GahshomarUITests {
         } else if end.frame.maxY > bar.minY + 1 {
             report("\(name): at the end of the list, \(end.label) \(end.frame) is under the tab bar \(bar)")
         }
+    }
+
+    /// "Clear All" is beside the title over the pinned dates, on the phone's Pinned tab as on the iPad
+    /// and the Mac, and is no row of the list (qa/decisions.yml clear-all-beside-title). As the last row
+    /// it rested half under the tab bar on an iPhone 16 with three dates under the whole month
+    /// (pinned-en-dark of ios.yml run 51920699566). Looked at with the list at rest, before anything is
+    /// scrolled: the title and the button are on screen side by side, above the list and so above the
+    /// tab bar, and the button can be touched. Where it cannot look it fails and says so.
+    func checkClearAllBesideTitle(_ name: String) {
+        let tabs = app.tabBars.firstMatch, list = el("pinnedList"), title = el("pinnedTitle"), clear = el("clearAll")
+        let needed = [("the tab bar", tabs), ("the list pinnedList", list), ("the title pinnedTitle", title), ("the button clearAll", clear)]
+        let missing = needed.filter { !$0.1.exists }.map { $0.0 }
+        guard missing.isEmpty else {
+            return report("\(name): there is no \(missing.joined(separator: ", ")), so the place of \"Clear All\" was not checked")
+        }
+        let bar = tabs.frame, top = list.frame.minY
+        for (what, e) in [("the title of the pinned dates", title), ("\"Clear All\"", clear)] {
+            let f = e.frame
+            if f.width <= 1 || f.height <= 1 {
+                report("\(name): \(what) has no size (\(f))")
+            } else if f.maxY > bar.minY + 1 {
+                report("\(name): \(what) \(f) is under the tab bar \(bar) with the list at rest")
+            } else if f.maxY > top + 1 {
+                report("\(name): \(what) \(f) is not above the list of pinned dates, which begins at \(top)")
+            }
+        }
+        if title.frame.maxY <= clear.frame.minY || clear.frame.maxY <= title.frame.minY {
+            report("\(name): \"Clear All\" \(clear.frame) is not beside the title \(title.frame)")
+        }
+        if list.descendants(matching: .any)["clearAll"].exists {
+            report("\(name): \"Clear All\" is inside the list of pinned dates, where it scrolls under the tab bar")
+        }
+        if !clear.isHittable { report("\(name): \"Clear All\" \(clear.frame) cannot be touched") }
     }
 
     /// Fails, and adds the message to problems.txt next to the screenshots, so CI can print every

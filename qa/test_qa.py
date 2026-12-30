@@ -477,6 +477,133 @@ def test_automatic_branch_ci_only_runs_on_master():
                 assert trigger.get('branches') == ['master'], workflow
 
 
+def test_clear_all_is_beside_the_title_of_the_pinned_dates(tmp_path, monkeypatch):
+    """Rule clear-all-beside-title: the button is over the rows on the iPhone, as on the iPad and the Mac,
+    and the UI tests look where it is before anything is scrolled."""
+    files = [check.PINNED_ROWS, check.PINNED_TAB, check.PINNED_BOARD, check.PINNED_MAC, *check.PINNED_TESTS, *check.PINNED_WALKS]
+    assert check.clear_all_beside_title(check.tracked()) == []
+    for f in files:
+        (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(os.path.join(ROOT, f), tmp_path / f)
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    assert check.clear_all_beside_title(files) == []
+    assert check.clear_all_beside_title(['web/index.html']) == []  # a tree without the app has nothing to say
+
+    def broken(f, old, new):
+        """The check's words about the tree with `old` in `f` turned into `new`."""
+        path = tmp_path / f
+        text = path.read_text(encoding='utf-8')
+        assert old in text, f'{f} no longer has {old!r}: this test must follow the code'
+        path.write_text(text.replace(old, new), encoding='utf-8')
+        said = check.clear_all_beside_title(files)
+        path.write_text(text, encoding='utf-8')
+        return said
+
+    # As it was until 2026-12-30: the button as the last row of the iPhone's list.
+    said = broken(check.PINNED_ROWS, 'var identifier: String?', 'var clearAll: String?\n    var identifier: String?')
+    assert len(said) == 1 and 'among the rows' in said[0], said
+    said = broken(check.PINNED_TAB, 'PinnedTitleBar(font: .headline)', 'Spacer()')
+    assert len(said) == 1 and "the iPhone's Pinned tab does not have PinnedTitleBar" in said[0], said
+    said = broken(check.PINNED_TAB, '.accessibilityIdentifier("clearAll")', '')
+    assert len(said) == 1 and 'no PinnedTitleBar with the title' in said[0], said
+    said = broken(check.PINNED_BOARD, 'PinnedTitleBar()', 'Spacer()')
+    assert len(said) == 1 and said[0].startswith(check.PINNED_BOARD), said
+    said = broken(check.PINNED_MAC, 'Button(t.clearAll)', 'Button(t.done)')
+    assert len(said) == 1 and said[0].startswith(check.PINNED_MAC), said
+    # A test that no longer looks, and one that scrolls the rows for the button as before.
+    said = broken(check.PINNED_TESTS[0], 'checkClearAllBesideTitle("pins")', 'settle()')
+    assert said == ['testPins: does not look where "Clear All" is (checkClearAllBesideTitle("pins")...)'], said
+    said = broken(check.PINNED_TESTS[1], 'checkClearAllBesideTitle("layout-', 'print("layout-')
+    assert len(said) == 1 and said[0].startswith('testLayouts:'), said
+    said = broken(check.PINNED_WALKS[0], '        el("clearAll").tap()\n        openCalendarTab()\n        el("today").tap()\n        sleep(2)\n        walk.take("start")',
+                  '        scrollPins(to: el("clearAll"))\n        el("clearAll").tap()')
+    assert len(said) == 1 and said[0].startswith('qa/howto/iphone.swift:') and 'scrolls the pinned dates' in said[0], said
+
+
+def test_ios_jobs_share_the_phone_tests_without_losing_one():
+    """ios.yml runs the phone's UI tests in two jobs on each iOS: SYSTEM_TESTS in a job of their own, the
+    rest in the job that the website's and the App Store's pictures come from. Every test still runs
+    once on each device, every recording is captioned, and each job builds the app for itself."""
+    import re
+    import yaml
+    wf = yaml.safe_load(open(os.path.join(ROOT, '.github/workflows/ios.yml'), encoding='utf-8'))
+    jobs = wf['jobs']
+    system = wf['env']['SYSTEM_TESTS'].split()
+    swift = open(os.path.join(ROOT, 'ios/GahshomarUITests/GahshomarUITests.swift'), encoding='utf-8').read()
+    tests = re.findall(r'^    func (test\w+)\(', swift, re.M)
+    assert system == ['testSearch', 'testControlCenter', 'testQuickActions', 'testShortcuts', 'testAddToCalendar',
+                      'testSettings', 'testKeptAfterReopening']
+    assert set(system) <= set(tests), 'SYSTEM_TESTS names a test that the UI tests do not have'
+
+    def picked(run):
+        """What a job's test step does with SYSTEM_TESTS: 'skip', 'only' or 'all'."""
+        how = {m for m in ('skip', 'only') if f'for t in $SYSTEM_TESTS; do {m}+=("-{m}-testing:GahshomarUITests/GahshomarUITests/$t")' in run}
+        assert len(how) <= 1 and ('SYSTEM_TESTS' in run) == bool(how), run
+        if how:
+            assert f'"${{{min(how)}[@]}}"' in run.split('xcodebuild test-without-building')[1], 'the list is made but not given to xcodebuild'
+        return min(how) if how else 'all'
+
+    # The jobs on iOS 26 and older: one simulator and one test step each.
+    ios = jobs['ios']
+    assert ios['strategy']['matrix']['suite'] == ['ui', 'ui-system', 'ipad', 'layout', 'small', 'watch']
+    step = {}
+    for s in ios['steps']:
+        suites = re.findall(r"matrix\.suite == '([a-z-]+)'", str(s.get('if', '')))
+        if len(suites) == 1 and 'xcodebuild test-without-building' in s.get('run', '') and 'testWatchSync' not in s['run']:
+            step.setdefault(suites[0], s['run'])
+    sim = {suite: re.search(r'SIM=\$\(ios/scripts/simulator\.sh ?([\w-]*)\)', step[suite]).group(1) for suite in ('ui', 'ui-system', 'small')}
+    assert sim == {'ui': '', 'ui-system': '', 'small': 'small-oldest'}  # the same iPhone for both halves
+    assert [picked(step[suite]) for suite in ('ui', 'ui-system', 'small')] == ['skip', 'only', 'all']
+    assert '-only-testing' not in step['ui'] and '-skip-testing' not in step['ui-system']
+    # The job with the tests that `ui` leaves out must be green too before a run's pictures go to the App Store.
+    gate = open(os.path.join(ROOT, 'ios/scripts/appstore-pictures.py'), encoding='utf-8').read()
+    assert "\nALSO_TESTED = ('ui-system',)\n" in gate and 'job in green or job not in there for job in ALSO_TESTED' in gate
+    assert '-skip-testing:GahshomarUITests/GahshomarUITests/testLayouts' in step['small'] and '-only-testing' not in step['small']
+    # Both halves are filmed and keep their results; the logic tests and the website's pictures stay in `ui`.
+    for suite, film in (('ui', 'iphone-ui-tests'), ('ui-system', 'iphone-system-ui-tests')):
+        assert f'record.sh start "$SIM" ios/videos/{film}.mp4' in step[suite]
+    kept = next(s for s in ios['steps'] if s.get('name') == 'Upload test results')['if']
+    assert '"ui", "ui-system", "ipad", "small"' in kept
+
+    # The newest iOS: the same halves on the same simulator, and the iPad. No job waits for another's build.
+    assert 'newest-build' not in jobs and 'needs' not in jobs['newest'] and 'needs' not in ios
+    legs = {leg['device']: leg for leg in jobs['newest']['strategy']['matrix']['include']}
+    assert {d: (leg['sim'], leg['system']) for d, leg in legs.items()} == {
+        'iphone': ('newest', 'skip'), 'iphone-system': ('newest', 'only'), 'ipad': ('newest-ipad', '')}
+    assert legs['iphone']['only'] == legs['iphone-system']['only'] == ''
+    assert sorted(legs['ipad']['only'].split()) == sorted(t for t in tests if t.startswith('testTablet'))
+    runs = '\n'.join(s.get('run', '') for s in jobs['newest']['steps'])
+    assert 'xcodebuild build-for-testing' in runs and 'download-artifact' not in str(jobs['newest']['steps'])
+    for how in ('skip', 'only'):
+        assert f'if [ "$SYSTEM" = {how} ]; then pick+=("-{how}-testing:GahshomarUITests/GahshomarUITests/$t"); fi' in runs
+    assert '"${pick[@]}"' in runs
+
+    # No picture that the website or the App Store page takes comes from a test that left `ui`.
+    wanted = set(re.findall(r'^[a-z-]+ ([a-z-]+-(?:fa|en)-(?:light|dark))$', '\n'.join(s.get('run', '') for s in ios['steps']), re.M))
+    assert 'main-fa-light' in wanted and len(wanted) == 8, wanted
+    listing = json.load(open(os.path.join(ROOT, 'ios/appstore/en-US/pictures.json'), encoding='utf-8'))
+    for picture in listing['iphone']:
+        wanted |= {picture['screenshot']} | ({picture['other-language']} if 'other-language' in picture else set())
+    wanted |= {'editor-edit-en-dark'} | {f'widgets-{lang}-{mode}' for lang in ('en', 'fa') for mode in ('light', 'dark')}  # site/tools/cutouts.py
+    bodies = dict(zip(tests, re.split(r'^    func test\w+\(', swift, flags=re.M)[1:]))
+    for name in sorted(wanted):
+        takers = {t for t, body in bodies.items() for snap in re.findall(r'snap\("([a-z-]+-)\\\(', body) if name.startswith(snap)
+                  and re.fullmatch(r'(en|fa)-(light|dark)', name[len(snap):])}
+        assert takers and not takers & set(system), f'{name}.png is taken by {takers}: not in the job `ui` whose artifact is read'
+
+    # Every job that films has its recordings cut and captioned, and the clips end in the one artifact.
+    filming = {suite for suite in ios['strategy']['matrix']['suite']
+               if any('record.sh start' in s.get('run', '') and f"matrix.suite == '{suite}'" in str(s.get('if', '')) for s in ios['steps'])}
+    assert filming == {'ui', 'ui-system', 'ipad', 'small', 'watch'}
+    assert set(jobs['videos']['strategy']['matrix']['recordings']) == filming | {f'newest-{d}' for d in legs}
+    assert jobs['videos']['timeout-minutes'] <= 20
+    merge = jobs['ios-videos']['steps'][0]
+    assert merge['uses'].startswith('actions/upload-artifact/merge@') and merge['with']['name'] == 'ios-videos'
+    assert merge['with']['pattern'] == 'ios-videos-*' and jobs['ios-videos']['needs'] == 'videos'
+    # A `videos` job at its time limit ends as cancelled: the others' clips are merged all the same.
+    assert jobs['ios-videos']['if'] == "${{ !cancelled() && needs.videos.result != 'skipped' }}"
+
+
 def test_persian_caption_retries_at_original_size(monkeypatch):
     def read(img, langs, psm):
         assert langs == 'fas+eng'

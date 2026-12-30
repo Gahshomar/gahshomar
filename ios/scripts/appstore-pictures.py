@@ -79,6 +79,9 @@ DEVICES = {
     'apple-watch': {'shots': 'watch', 'folders': {'apple-watch': None}},
 }
 SUITES = ('ui', 'ipad', 'watch')  # the jobs of ios.yml whose artifacts ios-screenshots-<job> hold the screenshots
+# Jobs of ios.yml that take no picture for the App Store and must have passed all the same: `ui-system`
+# runs the phone's UI tests that `ui` leaves out (SYSTEM_TESTS in ios.yml; one job with `ui` until 2026-12-30).
+ALSO_TESTED = ('ui-system',)
 
 
 class Problem(Exception):
@@ -455,10 +458,14 @@ def pick(runs, built, usable, differing):
 
 
 def passed(jobs, artifacts):
-    """Did the three UI test jobs pass, in the newest try of each, and does GitHub still have their screenshots?"""
+    """Did the iPhone, iPad and watch UI test jobs pass, in the newest try of each, and does GitHub still have
+    the screenshots of those that take the pictures? A run without a job of ALSO_TESTED is from before that
+    job was split from `ui`, which then ran its tests too; a run that has the job needs it green."""
     green = {j['name'] for j in jobs if j.get('conclusion') == 'success'}
+    there = {j['name'] for j in jobs}
     kept = {a['name'] for a in artifacts if not a.get('expired')}
-    return all(suite in green and f'ios-screenshots-{suite}' in kept for suite in SUITES)
+    return (all(suite in green and f'ios-screenshots-{suite}' in kept for suite in SUITES)
+            and all(job in green or job not in there for job in ALSO_TESTED))
 
 
 def built_from(release_runs, build, version_file):
