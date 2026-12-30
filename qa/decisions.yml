@@ -106,6 +106,18 @@ rules:
     auto: site_date_from_core
     review: On the front page, are the date, the next occasion and its days those the apps show on the same day, in Persian and English, and is every occasion of the apps listed?
 
+  - id: support-page
+    since: 2026-12-30
+    rule: >-
+      gahshomar.org/support/ says, in English and in Persian, how to get help: where a problem is
+      reported (the list of issues on GitHub), what to write there, that the app has no account
+      and keeps its data on the device, and where the privacy page is. It names no person and
+      gives no phone number or email address. The website's footer leads to it, and it is the
+      support address of the App Store page (ios/appstore/settings.json).
+    applies: [site, ios]
+    auto: support_page
+    review: Does the Support page say the same in both languages, and does it name a person, a phone number or an email address anywhere?
+
   - id: web-platform-look
     since: 2026-12-19
     rule: >-

@@ -1,4 +1,4 @@
-// The website around the web app: the front page of gahshomar.org.
+// The website around the web app: the front page of gahshomar.org and its Support page.
 //
 // The front page has no date rules of its own. After its first paint it loads the Rust core, as
 // this build of the web app has it (app/site-core.js), and takes from it today's date in both
@@ -237,10 +237,48 @@ for (const [what, glob] of [['its script', '**/app/site-core.js'], ['its WebAsse
   });
 }
 
-test('a platform page finds the core from its own folder', async ({ page }, info) => {
+test('a platform page finds the core and the Support page from its own folder', async ({ page }, info) => {
   desktopOnly(info);
   const errors = await open(page, 'en', tehran(DAYS[0].at), 'android/');
   await expect(page.locator('#plat h1')).toBeVisible();
   await loaded(page);
+  await page.locator('footer a', { hasText: 'Support' }).click();
+  await expect(page).toHaveURL(SITE + 'support/');
+  await expect(page.locator('section[lang=en] h1')).toHaveText('Support');
   expect(errors).toEqual([]);
+});
+
+test.describe('Support page', () => {
+  test('says in English and Persian where to get help, and names no person', async ({ page }, info) => {
+    desktopOnly(info);
+    const errors = await open(page, 'en', tehran(DAYS[0].at));
+    await page.locator('footer a', { hasText: 'Support' }).click();
+    await expect(page).toHaveURL(SITE + 'support/');
+    await expect(page).toHaveTitle('Support | Gahshomar Persian Calendar');
+    for (const [lang, dir, h1] of [['en', 'ltr', 'Support'], ['fa', 'rtl', 'پشتیبانی']]) {
+      const part = page.locator(`section[lang=${lang}]`);
+      await expect(part).toHaveAttribute('dir', dir);
+      await expect(part.locator('h1')).toHaveText(h1);
+      // where to report a problem, and the privacy page
+      await expect(part.locator('a[href="https://github.com/Gahshomar/gahshomar/issues"]')).toHaveCount(1);
+      await expect(part.locator('a[href="../privacy/"]')).toHaveCount(1);
+      await expect(part.locator('li')).toHaveCount(5);
+    }
+    // no way to reach a person directly: no email address, no phone number, no mail or phone link
+    const text = await page.locator('body').innerText();
+    expect(text).not.toMatch(/@|\+?\d[\d\s().-]{7,}\d/);
+    await expect(page.locator('a[href^="mailto:"], a[href^="tel:"]')).toHaveCount(0);
+    await page.locator('section[lang=en] a[href="../privacy/"]').click();
+    await expect(page).toHaveTitle('Privacy | Gahshomar Persian Calendar');
+    expect(errors).toEqual([]);
+  });
+
+  test('fits every width', async ({ page }) => {
+    const errors = await open(page, 'en', tehran(DAYS[0].at), 'support/');
+    for (const width of [320, 390, 768, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `at ${width}px`).toBeLessThanOrEqual(1);
+    }
+    expect(errors).toEqual([]);
+  });
 });

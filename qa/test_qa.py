@@ -129,6 +129,41 @@ def test_front_page_with_its_own_dates_fails(tmp_path, monkeypatch):
     assert any('web/src/site.ts is missing' in b for b in check.site_date_from_core(files[:2]))
 
 
+def test_support_page_is_checked(tmp_path, monkeypatch):
+    assert check.support_page(check.tracked()) == []
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    for d in ('site/support', 'site/tools', 'ios/appstore'):
+        os.makedirs(tmp_path / d)
+    files = ['site/support/index.html', 'site/index.html', 'site/tools/build_site.py', 'ios/appstore/settings.json']
+    assert check.support_page(files[1:]) == ['site/support/index.html is missing']
+    part = '<section lang="{}"><a href="https://github.com/Gahshomar/gahshomar/issues">x</a> <a href="../privacy/">y</a> {}</section>'
+    # the fonts' code points and sizes in the style sheet are no phone numbers
+    style = '<style>@font-face{unicode-range:U+0600-06FF,U+0750-077F,U+1EE00-1EE03}h1{font:800 32px/1.25 x}</style>'
+
+    def write(en='Last updated 30 December 2026.', fa='آخرین به‌روزرسانی: ۹ دی ۱۴۰۵.', build="for d in ('privacy', 'support', 'code-signing'):",
+              foot='<a href="support/">Support</a>', url=check.SUPPORT_URL):
+        (tmp_path / files[0]).write_text(style + part.format('en', en) + part.format('fa', fa), encoding='utf-8')
+        (tmp_path / files[1]).write_text(foot)
+        (tmp_path / files[2]).write_text(build)
+        (tmp_path / files[3]).write_text(json.dumps({'supportUrl': url}))
+        return check.support_page(files)
+
+    assert write() == []
+    for contact in ('Write to help@example.org.', '<a href="mailto:x">Mail</a>', 'Call +41 44 123 45 67.', '<a href="tel:1">Call</a>', 'Call 021-5550-1234'):
+        assert any('no email address and no phone number' in b for b in write(en=contact)), contact
+    assert any('no email address and no phone number' in b for b in write(fa='تلفن ۰۲۱-۵۵۵۰-۱۲۳۴'))
+    assert any('does not copy the Support page' in b for b in write(build="for d in ('privacy', 'code-signing'):"))
+    assert any('footer' in b for b in write(foot='<a href="privacy/">Privacy</a>'))
+    bad = write(url='https://github.com/Gahshomar/gahshomar/issues')
+    assert len(bad) == 1 and 'supportUrl' in bad[0] and check.SUPPORT_URL in bad[0]
+    # one language alone, or a part without the way to report a problem
+    assert write() == []
+    (tmp_path / files[0]).write_text(part.format('en', ''), encoding='utf-8')
+    assert any('no part in Persian' in b for b in check.support_page(files))
+    (tmp_path / files[0]).write_text(part.format('en', '') + '<section lang="fa" dir="rtl"><a href="../privacy/">y</a></section>', encoding='utf-8')
+    assert ['Persian part does not link to where a problem is reported' in b for b in check.support_page(files)] == [True]
+
+
 def test_week_start_order_is_checked(tmp_path, monkeypatch):
     monkeypatch.setattr(check, 'ROOT', str(tmp_path))
     (tmp_path / 'web').mkdir()

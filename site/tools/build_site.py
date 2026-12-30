@@ -33,9 +33,9 @@ for r in routes:
 (out / '404.html').write_text(with_base(page, '/'))
 
 shutil.copy(SITE / 'icon.svg', out / 'icon.svg')
-for d in ('privacy', 'code-signing'):
+for d in ('privacy', 'support', 'code-signing'):
     shutil.copytree(SITE / d, out / d, dirs_exist_ok=True)
 # Inter and Vazirmatn are only here for windows/scripts/render-widgets.mjs
 shutil.copytree(SITE / 'fonts', out / 'fonts', dirs_exist_ok=True, ignore=shutil.ignore_patterns('inter-*', 'vazirmatn-*', 'Inter-*', 'Vazirmatn-*'))
 shutil.copytree(SITE / 'shots', out / 'shots', dirs_exist_ok=True)
-print('built', out, 'pages:', ['/'] + ['/' + r + '/' for r in routes] + ['/privacy/', '/code-signing/'])
+print('built', out, 'pages:', ['/'] + ['/' + r + '/' for r in routes] + ['/privacy/', '/support/', '/code-signing/'])

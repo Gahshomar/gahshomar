@@ -287,6 +287,7 @@ FULL_NAME = {
     'site/index.html': [f'<title>{FULL_EN}</title>', f"en: '{FULL_EN}', fa: '{FULL_FA}'",
                         '.replace(T[lang].name, FULL[lang])'],  # the platform pages' titles
     'site/privacy/index.html': [f'| {FULL_EN}</title>'],
+    'site/support/index.html': [f'| {FULL_EN}</title>'],
     'site/code-signing/index.html': [f'| {FULL_EN}</title>'],
     'ios/GahshomarKit/Sources/GahshomarKit/Strings.swift': [f'fullName: "{FULL_EN}"', f'fullName: "{FULL_FA}"'],
     'ios/GahshomarMac/Commands.swift': ['.applicationName: t.fullName'],
@@ -359,6 +360,42 @@ def site_date_from_core(files):
     return bad
 
 
+SUPPORT_URL = 'https://gahshomar.org/support/'
+# An email address, a mail or phone link, or a phone number (eight digits or more, with the usual signs between them).
+CONTACT = re.compile(r'[\w.+-]+@[\w-]+\.[\w.-]+|mailto:|tel:|\+?[0-9۰-۹][0-9۰-۹ ().-]{6,}[0-9۰-۹]')
+
+
+def support_page(files):
+    p = 'site/support/index.html'
+    page = text_of(p) if p in files else None
+    if page is None:
+        return [f'{p} is missing']
+    bad = []
+    # Only what a visitor reads or follows: the style sheet's code points and sizes are no phone numbers.
+    body = re.sub(r'(?s)<style>.*?</style>', '', page)
+    for m in CONTACT.finditer(body):
+        bad.append(f'{p}: "{m.group(0)}": the Support page gives no email address and no phone number')
+    for lang in ('en', 'fa'):
+        m = re.search(rf'(?s)<section lang="{lang}"[^>]*>(.*?)</section>', body)
+        if not m:
+            bad.append(f'{p}: no part in {"English" if lang == "en" else "Persian"} (<section lang="{lang}">)')
+            continue
+        for href, what in (('https://github.com/Gahshomar/gahshomar/issues', 'where a problem is reported'), ('../privacy/', 'the privacy page')):
+            if f'href="{href}"' not in m.group(1):
+                bad.append(f'{p}: the {"English" if lang == "en" else "Persian"} part does not link to {what} ({href})')
+    if "'support'" not in (text_of('site/tools/build_site.py') or ''):
+        bad.append('site/tools/build_site.py: does not copy the Support page into the built site')
+    if 'href="support/"' not in (text_of('site/index.html') or ''):
+        bad.append('site/index.html: the footer does not lead to the Support page')
+    try:
+        url = json.loads(text_of('ios/appstore/settings.json') or '{}').get('supportUrl')
+    except ValueError:
+        url = None
+    if url != SUPPORT_URL:
+        bad.append(f'ios/appstore/settings.json: supportUrl is {url}, should be {SUPPORT_URL}')
+    return bad
+
+
 def ci_runs_what_changed(files):
     import ci_paths
     return ci_paths.missing()
@@ -367,7 +404,7 @@ def ci_runs_what_changed(files):
 CHECKS = {f.__name__: f for f in [ci_runs_what_changed, icons_match_canonical, masked_icons_full_bleed, solar_hijri_only_secondary,
                                   no_private_words, manifests_mit, icon_licence, no_notification_permission,
                                   coming_up_60_days, garmin_permissions, site_pictures_current, videos_have_captions, week_start_order, full_app_name,
-                                  store_materials_not_on_github, site_date_from_core]}
+                                  store_materials_not_on_github, site_date_from_core, support_page]}
 
 # Rules that need the full git history or a slow tool; CI runs them, `--quick` skips them.
 SLOW = {'site_pictures_current'}
