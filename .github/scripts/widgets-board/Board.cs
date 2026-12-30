@@ -32,7 +32,8 @@ sealed class Board(string output) : Driver(output)
         string GregorianTitle(DateTime d) => $"{GregorianMonths[d.Month - 1]} {Num(d.Year)} ⌄";
         public string Weekday => Weekdays[(int)Now.DayOfWeek];
         public string Day => Num(D);
-        public string MonthYear => $"{PersianMonths[M - 1]} {Num(Y)}";
+        public string Month => PersianMonths[M - 1];
+        public string Year => Num(Y);
         public string Date => $"{Num(D)} {PersianMonths[M - 1]} {Num(Y)}";
         // The month's name ends in the ⌄ that opens the twelve months; the date above it has none.
         public string Title => $"{PersianMonths[M - 1]} {Num(Y)} ⌄";
@@ -196,9 +197,13 @@ sealed class Board(string output) : Driver(output)
             $"{w.Lang}, {when}: New yearly event opens the app's form");
     }
 
+    /// <summary>The next thing in Coming up of the medium widget, in each language; null when there is none.</summary>
+    readonly Dictionary<string, string?> next = [];
+
     void Small(Words w, string theme)
     {
-        Check(Wait(() => Has(Date, w.Day) && Has(Date, w.Weekday) && Has(Date, w.MonthYear) && !Has(Date, "+ " + w.New)), $"{w.Lang} {theme}: the small date widget");
+        Check(Wait(() => new[] { w.Weekday, w.Day, w.Month, w.Year }.All(s => Has(Date, s)) && !Has(Date, "+ " + w.New)), $"{w.Lang} {theme}: the small date widget");
+        if (next.GetValueOrDefault(w.Lang) is { } title) Check(Wait(() => Has(Date, title)), $"{w.Lang} {theme}: the small date widget shows {title}");
         Stage($"{w.Lang}-small-{theme}");
         Picture($"date-small-{w.Lang}-{theme}", Date);
     }
@@ -206,6 +211,7 @@ sealed class Board(string output) : Driver(output)
     void Pictures(Words w, string theme)
     {
         Check(Wait(() => Has(Date, w.Date) && Has(Date, w.Weekday) && Has(Date, "+ " + w.New) && Has(Calendar, w.Date)), $"{w.Lang} {theme}: both widgets say {w.Date}");
+        next[w.Lang] = Names(Date).SkipWhile(s => s != "●").Skip(1).FirstOrDefault();
         Stage($"{w.Lang}-{theme}");
         Picture($"date-medium-{w.Lang}-{theme}", Date);
         Picture($"calendar-{w.Lang}-{theme}", Calendar);
