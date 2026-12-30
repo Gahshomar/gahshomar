@@ -4,8 +4,8 @@ import XCTest
 /// Layout at every width the app can get: iPhone sizes, iPad portrait and landscape, and the
 /// Split View and Slide Over widths (the app laid out in a strip of that width with the size
 /// class iPadOS would give it), in Persian and English, at the default and larger text sizes.
-/// Fails when controls or texts overlap each other or reach past the window's edge, and saves a
-/// screenshot of each case for the visual review.
+/// Fails when controls or texts overlap each other, reach past the window's edge or stay under the
+/// tab bar, and saves a screenshot of each case for the visual review.
 extension GahshomarUITests {
     func testLayouts() {
         continueAfterFailure = true
@@ -33,10 +33,16 @@ extension GahshomarUITests {
                 settle()
                 checkLayout("layout-\(tag)", width: c.width)
                 if pinnedTab.exists {
+                    checkTabBarHidesNothing("layout-\(tag)-end", list: "dayList")
                     openPinnedTab()
                     settle()
                     checkLayout("layout-\(tag)-pinned", width: c.width)
                     checkPinsShowBothDates(lang, tag)
+                    checkTabBarHidesNothing("layout-\(tag)-pinned-end", list: "pinnedList")
+                    // The drag starts near "Clear All": the list's end would look fine with no dates left.
+                    if !el("pin-2026-12-18").exists, !el("pin-2027-03-21").exists {
+                        report("\(tag): the drag to the list's end removed the pinned dates")
+                    }
                     openCalendarTab()
                 } else {
                     checkPinsShowBothDates(lang, tag) // the tablet's pinned table
@@ -147,6 +153,92 @@ extension GahshomarUITests {
         }
         if !problems.isEmpty {
             report("\(name): \(problems.count) layout problems\n" + problems.prefix(12).joined(separator: "\n"))
+        }
+    }
+
+    /// The tab bar may hide nothing for good. A phone's lists run on behind it (on iOS 26 it floats
+    /// over them), so a list that is longer than its room rests with a row under the bar, and is
+    /// scrolled to see the rest. Fails when something that does not scroll lies under the bar, and
+    /// when the list, scrolled to its end, still has its last text or control under it: on the Pinned
+    /// tab that is "Clear All". Saves a screenshot of the list's end.
+    ///
+    /// Called only where the phone's tabs are on screen. Where it cannot look (no bar, no list, a
+    /// list that cannot be read) it fails and says so: a check that passes without having looked
+    /// would go on passing after a list was renamed.
+    func checkTabBarHidesNothing(_ name: String, list id: String) {
+        let tabs = app.tabBars.firstMatch, list = el(id)
+        guard tabs.exists, list.exists else {
+            return report("\(name): there is no \(tabs.exists ? "list \(id)" : "tab bar"), so nothing was checked")
+        }
+        let bar = tabs.frame, window = app.windows.firstMatch.frame, place = list.frame
+        // The phone's tabs are along the bottom at every width (RootView keeps them there).
+        guard bar.height > 1, bar.minY > window.midY, place.width > 1, place.height > 1 else {
+            return report("\(name): the tab bar \(bar) is not along the bottom of \(window), or the list \(id) \(place) has no size, so nothing was checked")
+        }
+        let kinds: Set<XCUIElement.ElementType> = [.button, .staticText, .textField, .switch, .slider]
+        let scrollers: Set<XCUIElement.ElementType> = [.table, .collectionView, .scrollView]
+
+        var fixed: [String] = []
+        func outsideLists(_ e: XCUIElementSnapshot) {
+            // What scrolls may rest under the bar, and the bar's own buttons are in it.
+            if scrollers.contains(e.elementType) || e.elementType == .tabBar { return }
+            let under = e.frame.intersection(bar)
+            if kinds.contains(e.elementType), !under.isNull, under.width > 2, under.height > 2 {
+                fixed.append("\(e.elementType.rawValue):\((e.label.isEmpty ? e.identifier : e.label).prefix(40)) \(e.frame)")
+            }
+            for c in e.children { outsideLists(c) }
+        }
+        guard let root = try? app.snapshot() else { return report("\(name): no snapshot, so nothing was checked") }
+        outsideLists(root)
+        if !fixed.isEmpty {
+            report("\(name): under the tab bar \(bar), and it does not scroll\n" + fixed.prefix(6).joined(separator: "\n"))
+        }
+
+        /// The list's lowest text or control; nil when the list cannot be read or shows none.
+        func lowest() -> (label: String, frame: CGRect)? {
+            guard let root = try? list.snapshot() else { return nil }
+            var found: (label: String, frame: CGRect)?
+            func walk(_ e: XCUIElementSnapshot) {
+                let f = e.frame
+                if kinds.contains(e.elementType), f.width > 1, f.height > 1, f.maxY > (found?.frame.maxY ?? -CGFloat.infinity) {
+                    found = (String((e.label.isEmpty ? e.identifier : e.label).prefix(40)), f)
+                }
+                for c in e.children { walk(c) }
+            }
+            walk(root)
+            return found
+        }
+        let unread = "\(name): the list \(id) could not be read or shows no text or control, so its end was not judged"
+        // The finger goes down in the part of the list that is above the bar. With the largest text an
+        // iPhone SE leaves the Calendar tab's list 10 to 30 points there (2026-12-26), where a touch
+        // can land on the bar instead: a list that then stays where it is says nothing, so its end is
+        // not judged. GitHub shows a line of this form as a warning on the run's page, so the list that
+        // was left out is named there and not only in the log.
+        let top = max(place.minY, window.minY), room = bar.minY - top
+        guard room > 60 else {
+            print("::warning title=A list's end was not checked::\(name) on \(UIDevice.current.name): \(Int(room)) points of the list \(id) "
+                + "are above the tab bar, too few to drag it by, so whether its end comes above the bar was not checked.")
+            return snap(name)
+        }
+        let from = point(place.midX, bar.minY - 30)
+        let to = point(place.midX, max(window.minY + 60, bar.minY - 330))
+        // At its end once two drags in a row have moved nothing: one alone can be lost. The list stays
+        // at its end: what follows in a test must not expect it at its top.
+        guard var end = lowest() else { snap(name); return report(unread) }
+        var drags = 0, still = 0
+        while drags < 14, still < 2 {
+            from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .fast, thenHoldForDuration: 0)
+            drags += 1
+            usleep(700_000)
+            guard let now = lowest() else { snap(name); return report(unread) }
+            still = now.frame == end.frame ? still + 1 : 0
+            end = now
+        }
+        snap(name)
+        if still < 2 {
+            report("\(name): the list did not come to its end in \(drags) drags")
+        } else if end.frame.maxY > bar.minY + 1 {
+            report("\(name): at the end of the list, \(end.label) \(end.frame) is under the tab bar \(bar)")
         }
     }
 

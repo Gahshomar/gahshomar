@@ -41,13 +41,28 @@ public enum Spotlight {
         id.range(of: "@", options: .backwards).map { String(id[$0.upperBound...]) }
     }
 
+    /// The items that have to leave the search: those in the app's record of what it put there
+    /// that it no longer has.
+    static func gone(from record: [String], now: [String]) -> [String] {
+        record.filter { !now.contains($0) }
+    }
+
+    /// The record once `deleted` have left the search. One of them that the app has put back since
+    /// (`newest` is what it wrote last: the occasions switched off and on again before the search
+    /// answered) is in the search again and stays in the record, or nothing would take it out later.
+    static func record(_ record: [String], without deleted: [String], newest: [String]) -> [String] {
+        record.filter { !deleted.contains($0) || newest.contains($0) }
+    }
+
     #if canImport(CoreSpotlight)
     public static let activityType = CSSearchableItemActionType
     private static let domain = "org.gahshomar.events"
     private static let recordKey = "search.items"
+    /// What the last call of `index` wrote.
+    @MainActor private static var newest: [String] = []
 
     /// `picture` draws a date as an item's image (PNG); without it the device shows the app's icon.
-    /// `done` is called, on any thread, when the index is written.
+    /// `done` is called once the index is written and what is gone has left it.
     @MainActor
     public static func index(_ model: AppModel, picture: ((String) -> Data?)? = nil, done: @escaping @Sendable () -> Void = {}) {
         let found = items(model).map { it in
@@ -65,33 +80,46 @@ public enum Spotlight {
         // the time. Without a record (the first time) all of the app's items make way. An item leaves the
         // record only once it has left the index; if that fails or the app ends first, the next time does it.
         let now = found.map(\.uniqueIdentifier)
-        let write: @Sendable ([String]) -> Void = { gone in
+        newest = now
+        // `done` waits for both the write and the deletion.
+        let both = DispatchGroup()
+        both.enter()
+        let write: @Sendable () -> Void = {
             index.indexSearchableItems(found) { error in
                 log.notice("search has \(found.count) items, error: \(String(describing: error), privacy: .public)")
-                if gone.isEmpty { done(); return }
-                index.deleteSearchableItems(withIdentifiers: gone) { error in
-                    DispatchQueue.main.async {
-                        if let error { log.error("search keeps deleted items: \(error, privacy: .public)") } else {
-                            let kept = UserDefaults.standard
-                            kept.set((kept.stringArray(forKey: recordKey) ?? []).filter { !gone.contains($0) }, forKey: recordKey)
-                        }
-                        done()
-                    }
-                }
+                both.leave()
             }
         }
         if let before = UserDefaults.standard.stringArray(forKey: recordKey) {
-            let gone = before.filter { !now.contains($0) }
-            UserDefaults.standard.set(gone + now, forKey: recordKey)
-            write(gone)
+            let out = gone(from: before, now: now)
+            UserDefaults.standard.set(out + now, forKey: recordKey)
+            // What is gone is taken out first and does not wait for the write. It was asked for only once
+            // the search had confirmed the write of all the items, and that can take long: on the test
+            // simulator 6 and 13 seconds, and once it had not come after a minute, so a deleted event was
+            // never taken out and was still found (ios.yml run 52725719787, 2026-12-30). It is also asked
+            // for before any later call can write the same item again, not after.
+            if !out.isEmpty {
+                both.enter()
+                index.deleteSearchableItems(withIdentifiers: out) { error in
+                    Task { @MainActor in
+                        if let error { log.error("search keeps deleted items: \(error, privacy: .public)") } else {
+                            let kept = UserDefaults.standard
+                            kept.set(record(kept.stringArray(forKey: recordKey) ?? [], without: out, newest: newest), forKey: recordKey)
+                        }
+                        both.leave()
+                    }
+                }
+            }
+            write()
         } else {
             index.deleteSearchableItems(withDomainIdentifiers: [domain]) { error in
                 DispatchQueue.main.async {
                     if error == nil { UserDefaults.standard.set(now, forKey: recordKey) }
-                    write([])
+                    write()
                 }
             }
         }
+        both.notify(queue: .main) { done() }
     }
 
     /// The date of the item chosen in the device's search.

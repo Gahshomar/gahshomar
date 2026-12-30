@@ -218,8 +218,12 @@ rules:
       Where a day's two dates stand together, neither names its calendar ("5 Dey 1405", not
       "Persian, 5 Dey 1405"); a screen reader may say it. The calendar switch and the headings
       of the pinned dates keep the names.
+    exceptions: >-
+      The Apple Watch converter names the calendar of its result on the line above it, before the
+      weekday ("Gregorian · Friday"; decided 2026-12-30): the wheels are in one calendar and the
+      result in the other, and nothing else on the watch says which calendar the result is in.
     applies: [all]
-    review: Does a date beside the same day's other date carry "Persian", "Gregorian", شمسی or میلادی?
+    review: Does a date beside the same day's other date carry "Persian", "Gregorian", شمسی or میلادی? (The line above the Apple Watch converter's result may.)
 
   - id: no-holidays
     since: 2026-12-17
