@@ -195,9 +195,13 @@ def test_mac_runners_start_only_for_the_app_that_changed():
         ('ios/scripts/record.sh', True, False),
         ('ios/scripts/build-core.sh', True, True),
         ('ios/scripts/adhoc-sign.sh', False, False),
-        # The App Store submission (ios-submit.yml, by hand) is neither app's test.
+        # The App Store page (ios-submit.yml) is neither app's test: a new text starts no Mac.
         ('ios/scripts/asc-submit.py', False, False),
-        ('ios/scripts/appstore-settings.json', False, False),
+        ('ios/scripts/appstore-pictures.py', False, False),
+        ('ios/appstore/settings.json', False, False),
+        ('ios/appstore/submit.txt', False, False),
+        ('ios/appstore/en-US/description.txt', False, False),
+        ('ios/appstore/en-US/pictures.json', False, False),
         ('ios/GahshomarKit/Sources/GahshomarKit/Prefs.swift', True, True),
         ('ios/GahshomarWidgets/Views/Month.swift', True, True),
         ('ios/Gahshomar/Intents.swift', True, True),
@@ -257,12 +261,8 @@ def test_automatic_branch_ci_only_runs_on_master():
     from pathlib import Path
     import yaml
 
-    import ci_paths
     for workflow in (Path(ROOT) / '.github/workflows').glob('*.y*ml'):
         events = yaml.safe_load(workflow.read_text())[True]  # PyYAML parses on as True
-        if workflow.name in ci_paths.HAND_RUN:  # started by hand, and by nothing else
-            assert list(events) == ['workflow_dispatch'], workflow
-            continue
         assert not {'pull_request', 'pull_request_target', 'merge_group', 'workflow_dispatch', 'repository_dispatch'}.intersection(events), workflow
         for event in ('push', 'workflow_run'):
             if event in events:
@@ -437,3 +437,19 @@ def test_store_materials_stay_off_github():
             'windows/Gahshomar/Assets/StoreLogo.scale-100.png', 'site/hero.png']
     assert [m.split(':')[0] for m in check.store_materials_not_on_github(bad + fine)] == bad
     assert check.store_materials_not_on_github(check.tracked()) == []
+    # The App Store page of the iPhone app is read from ios/appstore by ios-submit.yml (decided 2026-12-30):
+    # exactly what the workflow reads is kept there, and neither a picture nor another app's texts.
+    read = ['ios/appstore/settings.json', 'ios/appstore/submit.txt', 'ios/appstore/README.md', 'ios/appstore/en-US/subtitle.txt',
+            'ios/appstore/en-US/keywords.txt', 'ios/appstore/en-US/promotional_text.txt', 'ios/appstore/en-US/description.txt',
+            'ios/appstore/en-US/whats_new.txt', 'ios/appstore/en-US/pictures.json', 'ios/appstore/en-GB/subtitle.txt']
+    kept_out = ['ios/appstore/iphone-6.9-inch/1-calendar.png', 'ios/appstore/en-US/1-calendar.png', 'ios/appstore/en-US/hero.png',
+                'ios/appstore/mac/en-US/description.txt', 'ios/appstore/en-US/mac-description.txt', 'ios/appstore/en-US/name.txt',
+                'ios/appstore/en-US/preview.mp4', 'ios/appstore/copyright.txt', 'ios/appstore/en-US/notes/keywords.txt',
+                # The same names anywhere else are store texts as before.
+                'ios/en-US/keywords.txt', 'appstore/en-US/subtitle.txt', 'android/appstore/en-US/whats_new.txt', 'ios/app-store/en-US/description.txt']
+    assert [m.split(':')[0] for m in check.store_materials_not_on_github(read + kept_out)] == kept_out
+    # Every file that is there now is one the scripts read.
+    import pathlib
+    for path in (pathlib.Path(ROOT) / 'ios/appstore').rglob('*'):
+        if path.is_file():
+            assert check.APP_STORE_LISTING.fullmatch(path.relative_to(ROOT).as_posix()), path

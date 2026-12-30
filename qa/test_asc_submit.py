@@ -1,18 +1,22 @@
 """ios/scripts/asc-submit.py: the way from a build in TestFlight to App Review, against a stand-in for
 Apple's API that keeps an app record as it is before its first submission. No Apple account is
-involved, and the listing texts here are made up: the real ones are not in this repository."""
+involved. The listing texts here are made up; the real ones are in ios/appstore and have their own
+test at the end."""
 import http.server, importlib.util, json, os, pathlib, re, struct, subprocess, sys, threading, urllib.parse, zlib
 import pytest
 from test_asc_key import ISSUER, KEY, TEAM, new_key
 
 ROOT = pathlib.Path(__file__).parent.parent
 SCRIPT = ROOT / 'ios/scripts/asc-submit.py'
-SETTINGS = json.loads((ROOT / 'ios/scripts/appstore-settings.json').read_text())
+SETTINGS = json.loads((ROOT / 'ios/appstore/settings.json').read_text())
 APP = 'org.gahshomar.Gahshomar'
 # Stand-ins, not anybody's: the tests only look for them in what is printed.
 CONTACT = {'contactFirstName': 'Givenname', 'contactLastName': 'Familyname', 'contactPhone': '+10000000000',
            'contactEmail': 'review-contact@example.invalid', 'notes': 'Nothing to sign in to.', 'demoAccountRequired': False}
+# Typed on Apple's website by the owner; nothing here writes or prints it.
 COPYRIGHT = '2026 Holder Of The Rights'
+WITH_APPLE = ('WAITING_FOR_REVIEW', 'IN_REVIEW', 'ACCEPTED', 'PENDING_DEVELOPER_RELEASE', 'PENDING_APPLE_RELEASE', 'PROCESSING_FOR_DISTRIBUTION')
+DONE = ('READY_FOR_DISTRIBUTION', 'REPLACED_WITH_NEW_VERSION')
 
 
 def group(id, page, display):
@@ -41,6 +45,10 @@ REF = {
                    size('s2064', 2064, 2752), size('s2048', 2048, 2732), size('s416', 416, 496), size('s2880', 2880, 1800)],
     'placementTypes': [{'placementTypeId': 'APP_SCREENSHOT', 'acceptsAssetCategories': ['APP_SCREENSHOTS_AND_PREVIEWS'],
                         'specMappings': [{'placementGroupId': g, 'specs': s} for g, s in FITS.items()]}]}
+
+
+# What a review submission can hold, besides a version of the app (two of the kinds Apple documents).
+KINDS = {'appStoreVersion': 'appStoreVersions', 'appCustomProductPageVersion': 'appCustomProductPageVersions', 'appEvent': 'appEvents'}
 
 
 def png(width, height, seed=0, colour=2):
@@ -161,8 +169,9 @@ class Apple:
                 assert query['filter[app]'] == 'app' and query['filter[platform]'] == 'IOS'
                 return 200, {'data': [row('reviewSubmissions', r, v) for r, v in self.submissions.items()]}
             if x := m('/v1/reviewSubmissions/(\\w+)/items'):
-                return 200, {'data': [row('reviewSubmissionItems', f'item{i}', {'state': 'READY_FOR_REVIEW'}, appStoreVersion=('appStoreVersions', v))
-                                      for i, v in enumerate(self.submissions[x[1]]['_items'])]}
+                assert query['include'] == 'appStoreVersion'
+                return 200, {'data': [row('reviewSubmissionItems', f'item{i}', {'state': state}, **{kind: (KINDS[kind], id)})
+                                      for i, (kind, id, state) in enumerate(self.submissions[x[1]]['_items'])]}
             if path == '/v1/appAssetLibraryRefData':
                 return 200, {'data': [row('appAssetLibraryRefData', 'ref', REF)]}
             if path == '/v1/apps/app/assetLibrary':
@@ -184,6 +193,7 @@ class Apple:
                 self.versions[x[1]]['_build'] = body['data']['id']
                 return 204, None
             elif x := m('/v1/appStoreVersions/(\\w+)'):
+                assert set(new) <= {'versionString', 'releaseType'}, new  # never the copyright line
                 self.versions[x[1]].update(new)
             elif x := m('/v1/builds/(\\w+)'):
                 self.builds[x[1]].update(new)
@@ -197,7 +207,7 @@ class Apple:
                 self.names[x[1]].update(new)
             elif x := m('/v1/appStoreVersionLocalizations/(\\w+)'):
                 assert 'locale' not in new
-                if 'whatsNew' in new:
+                if 'whatsNew' in new and sum(v['platform'] == 'IOS' for v in self.versions.values()) == 1:
                     return refused("The attribute 'whatsNew' cannot be edited for the first version")
                 self.texts[x[1]].update(new)
             elif x := m('/v1/appAssetLibraryImages/(\\w+)'):
@@ -207,11 +217,13 @@ class Apple:
                     return refused('The bytes received do not match fileSize')
                 i['state'] = 'UPLOAD_COMPLETE'
             elif x := m('/v1/reviewSubmissions/(\\w+)'):
-                assert new == {'submitted': True}
+                assert new == {'submitted': True}  # and never `canceled`
                 r = self.submissions[x[1]]
+                assert r['state'] == 'READY_FOR_REVIEW'
                 r['state'] = 'WAITING_FOR_REVIEW'
-                for v in r['_items']:
-                    self.versions[v]['appVersionState'] = 'WAITING_FOR_REVIEW'
+                for kind, v, _ in r['_items']:
+                    if kind == 'appStoreVersion':
+                        self.versions[v]['appVersionState'] = 'WAITING_FOR_REVIEW'
                 return 200, {'data': row('reviewSubmissions', x[1], r)}
             else:
                 raise AssertionError((method, path))
@@ -232,6 +244,7 @@ class Apple:
             if kind == 'appStoreVersions':
                 if any(v['platform'] == new['platform'] and v['appVersionState'] == 'PREPARE_FOR_SUBMISSION' for v in self.versions.values()):
                     return refused('You cannot create a new version of the App in the current state.')
+                assert 'copyright' not in new
                 id = self.id('v')
                 self.versions[id] = {'appVersionState': 'PREPARE_FOR_SUBMISSION', 'copyright': None, **new, '_build': to('build')}
                 self.texts[self.id('t')] = {**self.texts['t1'], '_version': id}  # Apple carries the texts over
@@ -282,12 +295,16 @@ class Apple:
                 return 201, {'data': row(kind, id, self.submissions[id])}
             if kind == 'reviewSubmissionItems':
                 assert 'attributes' not in data
-                self.submissions[to('reviewSubmission')]['_items'].append(to('appStoreVersion'))
+                self.submissions[to('reviewSubmission')]['_items'].append(('appStoreVersion', to('appStoreVersion'), 'READY_FOR_REVIEW'))
                 return 201, {'data': row(kind, self.id('item'), {'state': 'READY_FOR_REVIEW'})}
         raise AssertionError((method, path))
 
     def changes(self):
         return [line for line in self.log if not line.startswith('GET ')]
+
+    def in_review(self):
+        """[what each review submission holds], for the ones that were sent."""
+        return [[id for _, id, _ in r['_items']] for r in self.submissions.values() if r['state'] != 'READY_FOR_REVIEW']
 
     def shots(self, text='t1'):
         """{group: the file names shown, in order} of one language."""
@@ -328,7 +345,7 @@ def apple():
 
 def run(apple, *args, **env):
     env = {'PATH': os.environ['PATH'], 'ASC_API': apple.url, 'no_proxy': '*', 'ASC_WAIT': '0', 'GITHUB_ACTIONS': 'true',
-           'TEAM': TEAM, 'KEY': KEY, 'ISSUER': ISSUER, 'P8': apple.p8, 'COPYRIGHT': '© ' + COPYRIGHT, **env}
+           'TEAM': TEAM, 'KEY': KEY, 'ISSUER': ISSUER, 'P8': apple.p8, **env}
     apple.log.clear()
     r = subprocess.run([sys.executable, SCRIPT, *map(str, args)], env=env, capture_output=True, text=True)
     out = r.stdout + r.stderr
@@ -338,31 +355,64 @@ def run(apple, *args, **env):
     # Of the review contact and of the copyright line, which name a person, nothing is printed.
     for value in ('Givenname', 'Familyname', '10000000000', 'example.invalid', 'Nothing to sign in to', 'Holder Of The Rights'):
         assert value not in out, out
-    # And nothing here ever writes the review contact details or anything about privacy answers.
-    assert not [line for line in apple.changes() if 'ReviewDetail' in line or 'rivacy' in line or 'DataUsage' in line]
+    # And nothing here ever writes the review contact details or anything about privacy answers,
+    # or takes a submission back.
+    assert not [line for line in apple.changes() if 'ReviewDetail' in line or 'rivacy' in line or 'DataUsage' in line
+                or line.startswith('DELETE /v1/reviewSubmission')]
     return r.returncode, out
 
 
 @pytest.fixture
 def listing(tmp_path):
-    """A listing folder as the store collection has it, zipped into one folder, with the Mac's things beside."""
-    root = tmp_path / 'unzipped' / 'app-store'
-    for name, text in (('subtitle.txt', 'Two calendars\n'), ('keywords.txt', 'shamsi,jalali,تقویم'), ('iphone-description.txt', 'One month.\r\nBoth calendars.\n'),
-                       ('iphone-promotional-text.txt', 'Dates of your own.'), ('whats-new.txt', 'Faster.'),
-                       ('mac-description.txt', 'For the Mac.'), ('category.txt', 'Productivity')):
-        root.mkdir(parents=True, exist_ok=True)
-        (root / name).write_text(text, encoding='utf-8')
-    for folder, pictures in (('iphone-6.9-inch', [('1-calendar.png', 1320, 2868), ('2-birthdays.png', 1320, 2868), ('10-last.png', 1320, 2868)]),
-                             ('iphone-6.3-inch', [('1-calendar.png', 1206, 2622)]),
-                             ('ipad-13-inch', [('1-board.png', 2752, 2064), ('2-portrait.png', 2064, 2752)]),
-                             ('apple-watch', [('1-today.png', 416, 496)]), ('mac', [('1-calendar.png', 2880, 1800)])):
-        (root / folder).mkdir()
-        for n, (name, width, height) in enumerate(pictures):
+    """A folder laid out as ios/appstore: the settings and the read-me beside the languages' folders."""
+    root = tmp_path / 'appstore'
+    (root / 'en-US').mkdir(parents=True)
+    for name, text in (('subtitle.txt', 'Two calendars\n'), ('keywords.txt', 'shamsi,jalali,تقویم'), ('description.txt', 'One month.\r\nBoth calendars.\n'),
+                       ('promotional_text.txt', 'Dates of your own.'), ('pictures.json', '{}')):
+        (root / 'en-US' / name).write_text(text, encoding='utf-8')
+    (root / 'README.md').write_text('What is here.')
+    (root / 'settings.json').write_text('{}')
+    return root
+
+
+@pytest.fixture
+def pictures(tmp_path):
+    """Finished pictures as ios/scripts/appstore-pictures.py leaves them, and a folder Apple's iPhone page has no place for."""
+    root = tmp_path / 'pictures'
+    for folder, files in (('iphone-6.9-inch', [('1-calendar.png', 1320, 2868), ('2-birthdays.png', 1320, 2868), ('10-last.png', 1320, 2868)]),
+                          ('iphone-6.3-inch', [('1-calendar.png', 1206, 2622)]),
+                          ('ipad-13-inch', [('1-board.png', 2752, 2064), ('2-portrait.png', 2064, 2752)]),
+                          ('apple-watch', [('1-today.png', 416, 496)]), ('mac', [('1-calendar.png', 2880, 1800)])):
+        (root / folder).mkdir(parents=True)
+        for n, (name, width, height) in enumerate(files):
             (root / folder / name).write_bytes(png(width, height, n))
     return root
 
 
-def test_status_only_reads_and_says_what_is_missing(apple):
+def named(listing, version='6.0.0', build='12', release=None):
+    """The submission file, as ios/appstore/submit.txt."""
+    path = listing / 'submit.txt'
+    path.write_text('\n'.join([version, build] + ([release] if release else [])) + '\n')
+    return path
+
+
+def prepare(apple, listing, *more, **file):
+    return run(apple, 'prepare', '--submission', named(listing, **file), '--listing', listing, *more)
+
+
+def submit(apple, listing, *more, **file):
+    return run(apple, 'submit', '--submission', named(listing, **file), *more)
+
+
+def prepared(apple, listing, pictures, **file):
+    """A version with everything Apple asks for; the owner has typed the copyright line on Apple's website."""
+    apple.versions['v1']['copyright'] = COPYRIGHT
+    code, out = prepare(apple, listing, '--pictures', pictures, **file)
+    assert code == 0 and 'blocks submission: nothing that the API shows' in out, out
+    return out
+
+
+def test_status_only_reads_and_says_what_is_missing(apple, listing):
     code, out = run(apple, 'status')
     assert code == 0 and not apple.changes(), out
     assert 'IOS 1.0: PREPARE_FOR_SUBMISSION' in out and 'MAC_OS 6.0.0' in out
@@ -370,26 +420,31 @@ def test_status_only_reads_and_says_what_is_missing(apple):
     assert 'review contact details: first name yes, last name yes, phone yes, email yes; notes yes; needs a sign-in no' in out
     assert 'App Privacy answers' in out
     blocks = out[out.index('blocks submission:'):]
-    for missing in ('no build is attached', 'no copyright line', 'en-US: no description, keywords, supportUrl', 'en-US: no privacy policy URL',
-                    'no iPhone screenshots', 'no iPad screenshots', 'no Apple Watch screenshots', 'no primary category',
+    for missing in ('no build is attached', 'no copyright line: type it on App Store Connect', 'en-US: no description, keywords, supportUrl',
+                    'en-US: no privacy policy URL', 'no iPhone screenshots', 'no iPad screenshots', 'no Apple Watch screenshots', 'no primary category',
                     f'age rating: {len(SETTINGS["ageRating"])} questions have no answer', 'content rights', 'no price', 'no countries or regions'):
         assert missing in blocks, missing
+    assert "What's New" not in blocks  # Apple takes none for an app's first version
     # What the owner has not filled in on the website is named, never written.
     apple.review = {**CONTACT, 'contactPhone': None}
     assert 'the review contact details lack: phone' in run(apple, 'status')[1]
     apple.review = None
     code, out = run(apple, 'status', '--version', '1.0')
     assert code == 0 and '- no review contact details' in out and not apple.changes()
-    # Asked about a version that Apple does not have yet, it shows the one that `prepare` would use.
-    code, out = run(apple, 'status', '--version', '6.0.0')
-    assert code == 0 and 'no version 6.0.0 of the iPhone app yet' in out and 'Version 1.0: PREPARE_FOR_SUBMISSION' in out, out
+    # Asked about a version that Apple does not have yet, it shows the one that `prepare` would use;
+    # the version may come from the submission file, and without that file it is the open one.
+    for asked in (['--version', '6.0.0'], ['--submission', named(listing)]):
+        code, out = run(apple, 'status', *asked)
+        assert code == 0 and 'no version 6.0.0 of the iPhone app yet' in out and 'Version 1.0: PREPARE_FOR_SUBMISSION' in out, out
+    code, out = run(apple, 'status', '--submission', listing / 'no-such-file.txt')
+    assert code == 0 and 'Version 1.0: PREPARE_FOR_SUBMISSION' in out and 'no version' not in out and not apple.changes(), out
 
 
-def test_prepare_sets_everything_once(apple, listing):
-    code, out = run(apple, 'prepare', '--version', '6.0.0', '--build', '12', '--listing', listing.parent)
-    assert code == 0 and 'blocks submission: nothing that the API shows' in out, out
+def test_prepare_sets_everything_once(apple, listing, pictures):
+    out = prepared(apple, listing, pictures)
     v = apple.versions['v1']
-    # The version that came with the app record is used; approval alone does not publish.
+    # The version that came with the app record is used; approval alone does not publish; the
+    # copyright line is as the owner typed it.
     assert (v['versionString'], v['releaseType'], v['copyright'], v['_build']) == ('6.0.0', 'MANUAL', COPYRIGHT, 'b12')
     assert list(apple.versions) == ['v1', 'mac'] and apple.versions['mac']['_build'] is None
     assert apple.category == 'PRODUCTIVITY' and apple.age == SETTINGS['ageRating'] and apple.price == 'free'
@@ -400,26 +455,24 @@ def test_prepare_sets_everything_once(apple, listing):
     t = apple.texts['t1']
     assert (t['description'], t['keywords'], t['promotionalText']) == ('One month.\nBoth calendars.', 'shamsi,jalali,تقویم', 'Dates of your own.')
     assert (t['supportUrl'], t['marketingUrl']) == (SETTINGS['supportUrl'], SETTINGS['marketingUrl'])
-    assert t['whatsNew'] is None and "\"What's New\" is left out" in out
     assert apple.shots() == {'IPHONE_DYNAMIC_ISLAND_LARGE_PROFILE': ['1-calendar.png', '2-birthdays.png', '10-last.png'],
                              'IPHONE_DYNAMIC_ISLAND_MEDIUM_PROFILE': ['1-calendar.png'],
                              'IPAD_13_PROFILE': ['1-board.png', '2-portrait.png'], 'WATCH_SERIES_10_PROFILE': ['1-today.png']}
     assert 'mac: 2880 x 1800 is not a size of the iPhone app' in out
     # Every picture arrived whole.
-    files = {f.read_bytes() for f in listing.glob('*/*.png') if f.parent.name != 'mac'}
+    files = {f.read_bytes() for f in pictures.glob('*/*.png') if f.parent.name != 'mac'}
     assert {b''.join(parts[o] for o in sorted(parts)) for parts in apple.parts.values()} == files and len(apple.images) == 7
-    assert COPYRIGHT not in out and 'not shown' in out
     assert apple.review == CONTACT
 
     # Again: nothing is sent.
-    code, out = run(apple, 'prepare', '--version', '6.0.0', '--build', '12', '--listing', listing.parent)
+    code, out = prepare(apple, listing, '--pictures', pictures)
     assert code == 0 and not apple.changes() and 'Nothing to change' in out, (out, apple.changes())
 
     # One picture is drawn again and one goes: only those are sent, and the order is kept.
-    (listing / 'iphone-6.9-inch/2-birthdays.png').write_bytes(png(1320, 2868, 77))
-    (listing / 'iphone-6.9-inch/10-last.png').unlink()
-    (listing / 'subtitle.txt').write_text('Persian and Gregorian dates')
-    code, out = run(apple, 'prepare', '--version', '6.0.0', '--build', '12', '--listing', listing.parent)
+    (pictures / 'iphone-6.9-inch/2-birthdays.png').write_bytes(png(1320, 2868, 77))
+    (pictures / 'iphone-6.9-inch/10-last.png').unlink()
+    (listing / 'en-US/subtitle.txt').write_text('Persian and Gregorian dates')
+    code, out = prepare(apple, listing, '--pictures', pictures)
     assert code == 0, out
     assert sorted(re.sub(r'\d+$', '', line) for line in apple.changes()) == [
         'DELETE /v1/appAssetLibraryPlacements/p', 'DELETE /v1/appAssetLibraryPlacements/p', 'PATCH /v1/appAssetLibraryImages/i',
@@ -427,12 +480,21 @@ def test_prepare_sets_everything_once(apple, listing):
         'POST /v1/appAssetLibraryPlacements']
     assert apple.shots()['IPHONE_DYNAMIC_ISLAND_LARGE_PROFILE'] == ['1-calendar.png', '2-birthdays.png']
     assert apple.names['n1']['subtitle'] == 'Persian and Gregorian dates'
-    assert run(apple, 'prepare', '--version', '6.0.0', '--build', '12', '--listing', listing.parent)[0] == 0 and not apple.changes()
+    assert prepare(apple, listing, '--pictures', pictures)[0] == 0 and not apple.changes()
+    # A run without pictures changes the texts and leaves the screenshots as they are.
+    (listing / 'en-US/subtitle.txt').write_text('Both calendars')
+    code, out = prepare(apple, listing)
+    assert code == 0 and apple.changes() == ['PATCH /v1/appInfoLocalizations/n1'] and len(apple.shots()) == 4, out
+    # The copyright line is the owner's to type: without one the version is prepared all the same, and `status` says so.
+    v['copyright'] = None
+    code, out = prepare(apple, listing, '--pictures', pictures)
+    assert code == 0 and not apple.changes() and '- the version has no copyright line' in out, out
 
 
-def test_dry_run_sends_nothing(apple, listing):
+def test_dry_run_sends_nothing(apple, listing, pictures):
+    apple.versions['v1']['copyright'] = COPYRIGHT
     before = json.dumps([apple.versions, apple.names, apple.texts, apple.age, apple.app], sort_keys=True)
-    code, out = run(apple, 'prepare', '--version', '6.0.0', '--build', '12', '--listing', listing, '--dry-run')
+    code, out = prepare(apple, listing, '--pictures', pictures, '--dry-run')
     assert code == 0 and not apple.changes() and not apple.images and not apple.parts, (out, apple.changes())
     assert before == json.dumps([apple.versions, apple.names, apple.texts, apple.age, apple.app], sort_keys=True)
     for request in ('PATCH /v1/appStoreVersions/v1 ', 'PATCH /v1/appStoreVersions/v1/relationships/build', 'PATCH /v1/appInfos/info',
@@ -441,190 +503,17 @@ def test_dry_run_sends_nothing(apple, listing):
                     'POST /v1/appAssetLibraryPlacementOrderingRequests', 'POST /v2/appAvailabilities'):
         assert f'Would send {request}' in out, request
     assert 'Would send the file iphone-6.9-inch/1-calendar.png' in out and 'Sending' not in out
-    assert 'requests would be sent. Nothing was changed.' in out and COPYRIGHT not in out
+    assert 'requests would be sent. Nothing was changed.' in out
     # A long text and a long list are cut in the log.
     assert '"versionString": "6.0.0"' in out and '3 in all' not in out
 
-    assert run(apple, 'prepare', '--version', '6.0.0', '--build', '12', '--listing', listing)[0] == 0
-    code, out = run(apple, 'submit', '--version', '6.0.0', '--dry-run')
+    prepared(apple, listing, pictures)
+    code, out = submit(apple, listing, '--dry-run')
     assert code == 0 and not apple.changes() and not apple.submissions, out
     assert 'Would send POST /v1/reviewSubmissions ' in out and 'Would send POST /v1/reviewSubmissionItems' in out
     assert 'Nothing was submitted' in out and apple.versions['v1']['appVersionState'] == 'PREPARE_FOR_SUBMISSION'
-    # What Apple's approval would lead to is said before the requests.
-    assert out.index('Version 6.0.0: PREPARE_FOR_SUBMISSION, release MANUAL.') < out.index('Would send')
-
-
-def test_submit_needs_the_version_typed_again(apple, listing):
-    # Nothing prepared: it says what is missing, and sends nothing.
-    code, out = run(apple, 'submit', '--version', '1.0', '--confirm', '1.0')
-    assert code == 1 and 'Not submitted. Version 1.0 still lacks:' in out and '- no build is attached' in out and not apple.changes(), out
-    # A new app record's version releases after approval: said in the same run as what is missing.
-    assert 'Apple has version 1.0 with the release type AFTER_APPROVAL' in out, out
-    assert run(apple, 'prepare', '--version', '6.0.0', '--build', '12', '--listing', listing)[0] == 0
-    for confirm in ([], ['--confirm', '6.0'], ['--confirm', 'yes']):
-        code, out = run(apple, 'submit', '--version', '6.0.0', *confirm)
-        assert code == 1 and 'Not submitted' in out and '--confirm 6.0.0' in out and not apple.changes(), out
-    code, out = run(apple, 'submit', '--version', '6.0.1', '--confirm', '6.0.1')
-    assert code == 1 and 'no version 6.0.1' in out and not apple.changes(), out
-
-    code, out = run(apple, 'submit', '--version', '6.0.0', '--confirm', '6.0.0')
-    assert code == 0 and 'Submitted. Review submission: WAITING_FOR_REVIEW. Version 6.0.0: WAITING_FOR_REVIEW, release MANUAL.' in out, out
-    assert [re.sub(r'\d+$', '', line) for line in apple.changes()] == ['POST /v1/reviewSubmissions', 'POST /v1/reviewSubmissionItems', 'PATCH /v1/reviewSubmissions/r']
-    assert [r['_items'] for r in apple.submissions.values()] == [['v1']]
-    # Once Apple has it, nothing more is sent, and it cannot be changed either.
-    code, out = run(apple, 'submit', '--version', '6.0.0', '--confirm', '6.0.0')
-    assert code == 0 and 'with Apple already' in out and not apple.changes(), out
-    code, out = run(apple, 'prepare', '--version', '6.0.0', '--build', '12')
-    assert code == 1 and 'cannot be changed any more' in out and not apple.changes(), out
-    assert 'Nothing to submit: Apple has version 6.0.0' in run(apple, 'status')[1]
-
-
-def test_submit_refuses_a_version_that_would_publish_itself(apple, listing):
-    """With any release type but MANUAL, Apple's approval puts the app on the App Store with no
-    further step. A run that does not say so in as many words hands no such version to App Review."""
-    refused = 'Not submitted. Apple has version 6.0.0 with the release type AFTER_APPROVAL'
-    # Prepared with "after approval" on purpose, and then submitted by a run that does not say it.
-    assert run(apple, 'prepare', '--version', '6.0.0', '--build', '12', '--listing', listing, '--release', 'after-approval')[0] == 0
-    assert apple.versions['v1']['releaseType'] == 'AFTER_APPROVAL'
-    assert 'Note: version 6.0.0 has the release type AFTER_APPROVAL' in run(apple, 'status')[1]
-    for more in (['--confirm', '6.0.0'], ['--confirm', '6.0.0', '--release', 'manual'], ['--dry-run'], ['--dry-run', '--release', 'manual']):
-        code, out = run(apple, 'submit', '--version', '6.0.0', *more)
-        assert code == 1 and refused in out and '--release after-approval' in out, out
-        assert 'Version 6.0.0: PREPARE_FOR_SUBMISSION, release AFTER_APPROVAL.' in out, out
-        assert not apple.changes() and not apple.submissions and 'Would send' not in out, out
-    # Said in as many words, it goes, and the dry run shows the type first.
-    code, out = run(apple, 'submit', '--version', '6.0.0', '--release', 'after-approval', '--dry-run')
-    assert code == 0 and out.index('release AFTER_APPROVAL.') < out.index('Would send') and not apple.changes(), out
-    # The other way round is no surprise release, but not what the run says either.
-    apple.versions['v1']['releaseType'] = 'MANUAL'
-    code, out = run(apple, 'submit', '--version', '6.0.0', '--confirm', '6.0.0', '--release', 'after-approval')
-    assert code == 1 and 'This run says release AFTER_APPROVAL, but Apple has version 6.0.0 with the release type MANUAL' in out, out
-    assert not apple.changes() and not apple.submissions
-    assert 'has the release type' not in run(apple, 'status')[1]
-    # A day chosen on Apple's website publishes by itself too, and nothing here asks for that.
-    apple.versions['v1']['releaseType'] = 'SCHEDULED'
-    for more in ([], ['--release', 'after-approval']):
-        code, out = run(apple, 'submit', '--version', '6.0.0', '--confirm', '6.0.0', *more)
-        assert code == 1 and 'Not submitted' in out and 'SCHEDULED' in out and not apple.changes() and not apple.submissions, out
-    apple.versions['v1']['releaseType'] = 'AFTER_APPROVAL'
-    code, out = run(apple, 'submit', '--version', '6.0.0', '--confirm', '6.0.0', '--release', 'after-approval')
-    assert code == 0 and 'Version 6.0.0: WAITING_FOR_REVIEW, release AFTER_APPROVAL.' in out, out
-    assert [r['_items'] for r in apple.submissions.values()] == [['v1']]
-
-
-def test_submit_goes_by_the_release_type_apple_has(apple, listing):
-    """Not by what `prepare` set last: it may have been changed since, on Apple's website or by another run."""
-    assert run(apple, 'prepare', '--version', '6.0.0', '--build', '12', '--listing', listing)[0] == 0
-    apple.versions['v1']['releaseType'] = 'AFTER_APPROVAL'
-    code, out = run(apple, 'submit', '--version', '6.0.0', '--confirm', '6.0.0')
-    assert code == 1 and 'release type AFTER_APPROVAL' in out and not apple.changes() and not apple.submissions, out
-    # `prepare` puts it right, and then it goes.
-    code, out = run(apple, 'prepare', '--version', '6.0.0', '--build', '12', '--listing', listing)
-    assert code == 0 and apple.changes() == ['PATCH /v1/appStoreVersions/v1'], out
-    code, out = run(apple, 'submit', '--version', '6.0.0', '--confirm', '6.0.0')
-    assert code == 0 and 'release MANUAL.' in out, out
-
-
-def test_a_submission_put_together_earlier_is_used(apple, listing):
-    assert run(apple, 'prepare', '--version', '6.0.0', '--build', '12', '--listing', listing)[0] == 0
-    apple.submissions['old'] = {'platform': 'IOS', 'state': 'READY_FOR_REVIEW', '_items': ['v1']}
-    code, out = run(apple, 'submit', '--version', '6.0.0', '--confirm', '6.0.0')
-    assert code == 0 and apple.changes() == ['PATCH /v1/reviewSubmissions/old'], out
-    apple.versions['v1']['appVersionState'] = 'REJECTED'
-    apple.submissions['old']['state'] = 'UNRESOLVED_ISSUES'
-    code, out = run(apple, 'submit', '--version', '6.0.0', '--confirm', '6.0.0')
-    assert code == 1 and 'unresolved issues' in out and not apple.changes(), out
-
-
-def test_says_what_cannot_go_up(apple, listing, tmp_path):
-    def prepare(*more):
-        return run(apple, 'prepare', '--version', '6.0.0', '--build', '12', *more)
-    for build, words in (('11', 'cannot be submitted'), ('13', 'no build 13')):
-        code, out = run(apple, 'prepare', '--version', '6.0.0', '--build', build)
-        assert code == 1 and words in out and not apple.changes(), out
-    # Texts that Apple would refuse stop the run before anything is sent.
-    (listing / 'subtitle.txt').write_text('x' * 31)
-    (listing / 'keywords.txt').write_text('تقویم,' * 9 + 'ab')
-    code, out = prepare('--listing', listing)
-    assert code == 1 and 'subtitle: 31 characters, and Apple takes 30' in out and 'keywords: 101 bytes, and Apple takes 100' in out, out
-    assert 'longer than two characters: ab' in out and not apple.changes()
-    (listing / 'subtitle.txt').write_text('Fine')
-    (listing / 'keywords.txt').write_text('shamsi,jalali')
-    # Apple's App Store has no Persian listing.
-    (listing / 'fa').mkdir()
-    (listing / 'fa/description.txt').write_text('تقویم شمسی', encoding='utf-8')
-    code, out = prepare('--listing', listing)
-    assert code == 1 and 'no Persian listing' in out and not apple.changes(), out
-    (listing / 'fa').rename(listing / 'de-DE')
-    # Pictures: transparency, a size of no device, and a size that two devices share.
-    (listing / 'apple-watch/2-coming.png').write_bytes(png(416, 496, 3, colour=6))
-    code, out = prepare('--listing', listing)
-    assert code == 1 and 'apple-watch/2-coming.png has transparency' in out, out
-    (listing / 'apple-watch/2-coming.png').write_bytes(png(400, 500))
-    code, out = prepare('--listing', listing)
-    assert code == 1 and 'apple-watch: 400 x 500, 416 x 496 pixels is no App Store screenshot size' in out, out
-    (listing / 'apple-watch/2-coming.png').unlink()
-    (listing / 'ipad-13-inch/1-board.png').write_bytes(png(2048, 2732))
-    (listing / 'ipad-13-inch/2-portrait.png').unlink()
-    code, out = prepare('--listing', listing)
-    assert code == 1 and 'Name the folder as the one meant: IPAD_13_PROFILE, IPAD_129_PROFILE' in out, out
-    (listing / 'ipad-13-inch').rename(listing / 'ipad_13_profile')
-    for n in range(4):
-        (listing / f'iphone-6.3-inch/{n + 2}.png').write_bytes(png(1206, 2622, n + 2))
-    code, out = prepare('--listing', listing)
-    assert code == 1 and 'iphone-6.3-inch: 5 pictures, and Apple shows 3 at most' in out, out
-    for n in range(4):
-        (listing / f'iphone-6.3-inch/{n + 2}.png').unlink()
-    # A second language has its own texts, the name from the settings and the first language's pictures.
-    code, out = prepare('--listing', listing)
-    assert code == 0, out
-    german = next(t for t, v in apple.texts.items() if v['locale'] == 'de-DE')
-    assert apple.texts[german]['description'] == 'تقویم شمسی' and apple.shots(german) == apple.shots()
-    assert apple.shots()['IPAD_13_PROFILE'] == ['1-board.png'] and len(apple.images) == 6  # each picture went up once
-    assert [v['name'] for v in apple.names.values()] == ['Gahshomar Persian Calendar'] * 2
-    # A picture that Apple cannot use is named.
-    (listing / 'apple-watch/bad.png').write_bytes(png(416, 496, 9))
-    code, out = prepare('--listing', listing)
-    assert code == 1 and 'Apple could not use apple-watch/bad.png: IMAGE_BAD Not a picture' in out, out
-
-
-def test_a_later_listing_folder_replaces_an_earlier_one(apple, listing, tmp_path):
-    """As ios-submit.yml gives them: the watch's plain captures, the store collection, the text variables."""
-    watch, texts = tmp_path / 'watch', tmp_path / 'texts'
-    (watch / 'apple-watch').mkdir(parents=True)
-    for n in range(2):
-        (watch / f'apple-watch/{n + 1}-capture.png').write_bytes(png(416, 496, 40 + n))
-    texts.mkdir()
-    (texts / 'subtitle.txt').write_text('From a variable\n')
-    # The whole collection, with the other stores' folders beside Apple's.
-    (listing.parent / 'play-store').mkdir()
-    (listing.parent / 'play-store/title.txt').write_text('Not for Apple')
-    args = ['prepare', '--version', '6.0.0', '--build', '12', '--listing', watch, '--listing', listing.parent, '--listing', texts]
-    code, out = run(apple, *args)
-    assert code == 0, out
-    assert apple.shots()['WATCH_SERIES_10_PROFILE'] == ['1-today.png'] and len(apple.shots()) == 4
-    assert apple.names['n1']['subtitle'] == 'From a variable' and apple.texts['t1']['keywords'] == 'shamsi,jalali,تقویم'
-    # A collection without watch pictures leaves the captures in place, and an empty folder changes nothing.
-    for f in (listing / 'apple-watch').iterdir():
-        f.unlink()
-    (tmp_path / 'empty').mkdir()
-    code, out = run(apple, *args, '--listing', tmp_path / 'empty')
-    assert code == 0 and apple.shots()['WATCH_SERIES_10_PROFILE'] == ['1-capture.png', '2-capture.png'], out
-    assert run(apple, *args)[0] == 0 and not apple.changes()
-    code, out = run(apple, *args, '--listing', tmp_path / 'nowhere')
-    assert code == 1 and 'no listing folder nowhere' in out, out
-
-
-def test_a_later_version_is_made_new(apple):
-    apple.versions['v1'].update(appVersionState='READY_FOR_DISTRIBUTION', versionString='6.0.0')
-    code, out = run(apple, 'prepare', '--version', '6.0.1', '--build', '12', '--release', 'after-approval')
-    assert code == 1 and 'no build 12 of version 6.0.1' in out, out
-    apple.builds['b12']['_train'] = '6.0.1'
-    code, out = run(apple, 'prepare', '--version', '6.0.1', '--build', '12', '--release', 'after-approval')
-    assert code == 0 and 'POST /v1/appStoreVersions' in apple.changes(), out
-    new = next(v for v in apple.versions.values() if v['versionString'] == '6.0.1')
-    assert (new['platform'], new['releaseType'], new['_build']) == ('IOS', 'AFTER_APPROVAL', 'b12')
-    assert apple.versions['v1']['versionString'] == '6.0.0'
+    # What Apple's approval would lead to, and the build, are said before the requests.
+    assert out.index('Version 6.0.0: PREPARE_FOR_SUBMISSION, release MANUAL, build 12.') < out.index('Would send')
 
 
 def load(name):
@@ -632,6 +521,424 @@ def load(name):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def test_the_submission_file_is_read_to_the_letter(tmp_path):
+    """ios/appstore/submit.txt: the version, the build and, if there is a third line, the release type."""
+    asc = load('asc-submit')
+    file = tmp_path / 'submit.txt'
+
+    def read(text):
+        file.write_bytes(text.encode())
+        return asc.read_submission(file)
+    assert read('6.0.0\n12\n') == ('6.0.0', '12', 'MANUAL')  # approval alone publishes nothing, unless the file says so
+    assert read('6.0.0\n12') == read('6.0.0\r\n12\r\n') == read(' 6.0.0 \n12\t\n\n\n') == ('6.0.0', '12', 'MANUAL')
+    assert read('6.1\n340\nmanual\n') == ('6.1', '340', 'MANUAL')
+    assert read('6.0.1\n13\nafter-approval\n') == ('6.0.1', '13', 'AFTER_APPROVAL')
+    for text, words in (
+            ('', 'has 0 lines'), ('\n\n', 'has 0 lines'), ('6.0.0\n', 'has 1 lines'), ('6.0.0\n12\nmanual\nnow\n', 'has 4 lines'),
+            ('6.0.0\n\n12\n', 'line 2: a build is a number'),  # a line left empty is not skipped
+            ('6.0.0-beta.8\n12\n', 'line 1: a version is two or three numbers'), ('v6.0.0\n12\n', 'line 1'), ('6\n12\n', 'line 1'),
+            ('6.0.0.1\n12\n', 'line 1'), ('6.0.0 12\n12\n', 'line 1'), ('12\n6.0.0\n', 'line 2'),
+            ('6.0.0\ntwelve\n', 'line 2'), ('6.0.0\n0\n', 'line 2'), ('6.0.0\n012\n', 'line 2'), ('6.0.0\n-12\n', 'line 2'), ('6.0.0\n12 13\n', 'line 2'),
+            ('6.0.0\n12\nMANUAL\n', 'line 3: the release type is manual or after-approval'), ('6.0.0\n12\nautomatic\n', 'line 3'),
+            ('6.0.0\n12\nafter approval\n', 'line 3'), ('6.0.0\n12\nscheduled\n', 'line 3'), ('# the version\n6.0.0\n12\n', 'line 1')):
+        with pytest.raises(asc.Problem, match=words):
+            read(text)
+    # Every wrong line is named in one go.
+    with pytest.raises(asc.Problem) as problem:
+        read('six\ntwelve\nsoon\n')
+    assert all(f'line {n}' in str(problem.value) for n in (1, 2, 3))
+    file.unlink()
+    with pytest.raises(asc.Problem, match='There is no submit.txt'):
+        asc.read_submission(file)
+    file.write_bytes(b'\xff\xfe6.0.0')
+    with pytest.raises(asc.Problem, match='There is no submit.txt that can be read'):
+        asc.read_submission(file)
+    # This branch of the repository names no version to hand in: merging it submits nothing.
+    assert not (ROOT / 'ios/appstore/submit.txt').exists() or asc.read_submission(ROOT / 'ios/appstore/submit.txt')
+
+
+def test_a_push_hands_a_version_in_only_when_it_changed_the_submission_file(tmp_path):
+    """`plan`, which ios-submit.yml asks first: it needs no key and asks Apple nothing."""
+    repo = tmp_path / 'repo'
+    (repo / 'ios/appstore/en-US').mkdir(parents=True)
+    file = repo / 'ios/appstore/submit.txt'
+
+    def git(*args):
+        return subprocess.run(['git', '-c', 'user.name=Tester', '-c', 'user.email=tester@example.invalid', '-c', 'commit.gpgsign=false', *args],
+                              cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
+
+    def commit(text=None, other='x'):
+        if text is None:
+            file.unlink(missing_ok=True)
+        else:
+            file.write_text(text)
+        (repo / 'ios/appstore/en-US/subtitle.txt').write_text(other)
+        git('add', '-A')
+        git('commit', '-q', '-m', 'change')
+        return git('rev-parse', 'HEAD')
+
+    def plan(before, master=None):
+        out = tmp_path / 'outputs'
+        out.write_text('')
+        now = {} if master is None else {'MASTER': master}
+        r = subprocess.run([sys.executable, SCRIPT, 'plan', '--submission', file],
+                           env={'PATH': os.environ['PATH'], 'GITHUB_OUTPUT': str(out), 'BEFORE': before, **now}, capture_output=True, text=True)
+        assert 'Traceback' not in r.stdout + r.stderr, r.stdout + r.stderr
+        return r.returncode, dict(line.split('=') for line in out.read_text().split()), r.stdout + r.stderr
+
+    git('init', '-q')
+    first = commit(other='a')
+    # No file: only `status` runs.
+    assert plan(first)[:2] == (0, {'prepare': 'false', 'submit': 'false'})
+    second = commit(other='b')
+    assert plan(first)[:2] == (0, {'prepare': 'false', 'submit': 'false'})
+    # The push that brings the file hands the version in.
+    third = commit('6.0.0\n12\n', other='c')
+    code, said, out = plan(second)
+    assert (code, said) == (0, {'prepare': 'true', 'submit': 'true'}) and 'version 6.0.0, build 12, release MANUAL' in out, out
+    # A later push that changes the listing, and not the file, prepares and hands nothing in.
+    fourth = commit('6.0.0\n12\n', other='d')
+    code, said, out = plan(third)
+    assert (code, said) == (0, {'prepare': 'true', 'submit': 'false'}) and 'did not change submit.txt' in out, out
+    # A push of several commits counts as a whole: here the first of them changed the file.
+    assert plan(second)[1] == {'prepare': 'true', 'submit': 'true'}
+    # Another build, or the release type alone: handed in.
+    fifth = commit('6.0.0\n13\n', other='d')
+    assert plan(fourth)[1] == {'prepare': 'true', 'submit': 'true'}
+    commit('6.0.0\n13\nafter-approval\n', other='d')
+    assert plan(fifth)[1] == {'prepare': 'true', 'submit': 'true'}
+    # Without the commit before the push nobody can tell: prepared, and not handed in.
+    for unknown in ('0' * 40, 'f' * 40, '', 'HEAD', '--help', 'master'):
+        code, said, out = plan(unknown)
+        assert (code, said) == (0, {'prepare': 'true', 'submit': 'false'}) and 'Not handed in' in out, (unknown, out)
+    # A file that cannot be read stops the run before Apple is asked anything, with no output to go on.
+    sixth = commit('6.0.0-beta.8\n13\n', other='d')
+    code, said, out = plan(fifth)
+    assert code == 1 and said == {} and '::error::submit.txt, line 1' in out, out
+    # Taken out again: back to `status` alone.
+    seventh = commit(None, other='e')
+    assert plan(sixth)[:2] == (0, {'prepare': 'false', 'submit': 'false'})
+    # The workflow also says where master is now. While that is this commit, or one with the same
+    # ios/appstore, the run goes on as above.
+    git('checkout', '-q', third)
+    assert plan(second, third)[1] == {'prepare': 'true', 'submit': 'true'}
+    git('checkout', '-q', '-b', 'elsewhere')
+    (repo / 'README.md').write_text('another part of the repository')
+    git('add', '-A')
+    git('commit', '-q', '-m', 'elsewhere')
+    elsewhere = git('rev-parse', 'HEAD')
+    git('checkout', '-q', third)
+    assert plan(second, elsewhere)[1] == {'prepare': 'true', 'submit': 'true'}
+    # An old run started again, or one that waited while a newer change was merged: master's listing
+    # is another by now, and this run neither puts the old one back nor hands in what the old file said.
+    for newer in (fourth, fifth, seventh, 'f' * 40, 'master', '--help'):
+        code, said, out = plan(second, newer)
+        assert (code, said) == (0, {'prepare': 'false', 'submit': 'false'}) and 'Nothing prepared' in out, (newer, out)
+
+
+def test_submit_hands_in_the_version_and_build_of_the_file(apple, listing, pictures):
+    # Nothing prepared: it says all that is missing, and sends nothing.
+    code, out = submit(apple, listing, version='1.0')
+    assert code == 1 and 'Not submitted.' in out and 'Version 1.0 still lacks:' in out and '- no build is attached' in out and not apple.changes(), out
+    # A new app record's version releases after approval: said in the same run as what is missing.
+    assert 'Apple has version 1.0 with the release type AFTER_APPROVAL' in out, out
+    code, out = submit(apple, listing)
+    assert code == 1 and 'Not submitted. Apple has no version 6.0.0' in out and not apple.changes(), out
+    prepared(apple, listing, pictures)
+    code, out = submit(apple, listing, version='6.0.1')
+    assert code == 1 and 'no version 6.0.1' in out and not apple.changes(), out
+
+    code, out = submit(apple, listing)
+    assert code == 0 and 'Submitted. Review submission: WAITING_FOR_REVIEW. Version 6.0.0: WAITING_FOR_REVIEW, release MANUAL, build 12.' in out, out
+    assert [re.sub(r'\d+$', '', line) for line in apple.changes()] == ['POST /v1/reviewSubmissions', 'POST /v1/reviewSubmissionItems', 'PATCH /v1/reviewSubmissions/r']
+    assert apple.in_review() == [['v1']]
+    assert 'Nothing to submit: Apple has version 6.0.0' in run(apple, 'status')[1]
+
+
+def test_a_version_in_review_or_further_is_never_handed_in_again(apple, listing, pictures):
+    """The workflow may run again for the same push, and pushes that change the listing go on while
+    Apple reviews: nothing is sent, nothing is taken back, and no run fails for it."""
+    prepared(apple, listing, pictures)
+    assert submit(apple, listing)[0] == 0 and apple.in_review() == [['v1']]
+    before = json.dumps([apple.versions, apple.submissions, apple.texts, apple.names], sort_keys=True)
+    for state in WITH_APPLE + DONE:
+        apple.versions['v1']['appVersionState'] = state
+        code, out = submit(apple, listing)
+        assert code == 0 and 'Nothing sent.' in out and state in out and not apple.changes(), (state, out)
+        # Another build or release type in the file changes nothing about it.
+        code, out = submit(apple, listing, build='13', release='after-approval')
+        assert code == 0 and 'Nothing sent.' in out and not apple.changes(), (state, out)
+        (listing / 'en-US/subtitle.txt').write_text(f'Changed while {state}'[:30])
+        code, out = prepare(apple, listing, '--pictures', pictures)
+        assert code == 0 and 'Nothing is changed' in out and state in out and not apple.changes(), (state, out)
+    apple.versions['v1']['appVersionState'] = 'WAITING_FOR_REVIEW'
+    assert before == json.dumps([apple.versions, apple.submissions, apple.texts, apple.names], sort_keys=True)
+    assert 'with Apple already: IN_REVIEW' not in out and len(apple.submissions) == 1
+
+
+def test_submit_refuses_a_build_that_is_not_the_one_named_or_cannot_go(apple, listing, pictures):
+    apple.builds['b13'] = {**apple.builds['b12'], 'version': '13'}
+    prepared(apple, listing, pictures)
+    # The file names another build than the one `prepare` attached.
+    code, out = submit(apple, listing, build='13')
+    assert code == 1 and 'Not submitted.' in out and not apple.changes() and not apple.submissions, out
+    assert 'Apple has build 12 attached to version 6.0.0, and the submission file names build 13' in out, out
+    # Prepared with that build, it goes: but first the attached build goes bad.
+    assert prepare(apple, listing, '--pictures', pictures, build='13')[0] == 0 and apple.versions['v1']['_build'] == 'b13'
+    apple.builds['b13']['expired'] = True
+    code, out = submit(apple, listing, build='13')
+    assert code == 1 and '- the build has expired' in out and not apple.changes() and not apple.submissions, out
+    apple.builds['b13'].update(expired=False, processingState='INVALID')
+    code, out = submit(apple, listing, build='13')
+    assert code == 1 and '- the build is INVALID, not VALID' in out and not apple.changes() and not apple.submissions, out
+    # `prepare` does not attach such a build either.
+    code, out = prepare(apple, listing, '--pictures', pictures, build='13')
+    assert code == 1 and 'Build 13 cannot be submitted: it is INVALID' in out and not apple.changes(), out
+    apple.builds['b13']['processingState'] = 'VALID'
+    # Taken off the version on Apple's website.
+    apple.versions['v1']['_build'] = None
+    code, out = submit(apple, listing, build='13')
+    assert code == 1 and 'build none' in out and '- no build is attached' in out and not apple.changes(), out
+    apple.versions['v1']['_build'] = 'b13'
+    assert submit(apple, listing, build='13')[0] == 0 and apple.in_review() == [['v1']]
+
+
+def test_submit_refuses_while_anything_blocks(apple, listing, pictures):
+    """Whatever `status` lists as blocking stops the submission, and all of it is said at once."""
+    prepared(apple, listing, pictures)
+    apple.versions['v1']['copyright'] = None
+    apple.review = {**CONTACT, 'contactEmail': None}
+    apple.texts['t1']['description'] = None
+    code, out = submit(apple, listing)
+    assert code == 1 and not apple.changes() and not apple.submissions, out
+    for line in ('Version 6.0.0 still lacks:', '- the version has no copyright line', '- the review contact details lack: email', '- en-US: no description'):
+        assert f'::error::{line}' in out, (line, out)
+    assert f'::error::{line}' in submit(apple, listing, '--dry-run')[1] and not apple.changes()
+    apple.versions['v1']['copyright'] = COPYRIGHT
+    apple.review = dict(CONTACT)
+    assert prepare(apple, listing, '--pictures', pictures)[0] == 0
+    assert submit(apple, listing)[0] == 0 and apple.in_review() == [['v1']]
+
+
+def test_submit_refuses_a_release_type_that_is_not_the_files(apple, listing, pictures):
+    """With any release type but MANUAL, Apple's approval puts the app on the App Store with no
+    further step. No such version goes to App Review unless the file says so in as many words."""
+    refused = 'Apple has version 6.0.0 with the release type AFTER_APPROVAL'
+    # Prepared with "after approval" on purpose, and then a file that does not say it.
+    prepared(apple, listing, pictures, release='after-approval')
+    assert apple.versions['v1']['releaseType'] == 'AFTER_APPROVAL'
+    assert 'Note: version 6.0.0 has the release type AFTER_APPROVAL' in run(apple, 'status')[1]
+    for more, file in (([], {}), ([], {'release': 'manual'}), (['--dry-run'], {}), (['--dry-run'], {'release': 'manual'})):
+        code, out = submit(apple, listing, *more, **file)
+        assert code == 1 and 'Not submitted.' in out and refused in out and 'after-approval on its third line' in out, out
+        assert 'Version 6.0.0: PREPARE_FOR_SUBMISSION, release AFTER_APPROVAL, build 12.' in out, out
+        assert not apple.changes() and not apple.submissions and 'Would send' not in out, out
+    # Said in as many words, it goes, and the dry run shows the type first.
+    code, out = submit(apple, listing, '--dry-run', release='after-approval')
+    assert code == 0 and out.index('release AFTER_APPROVAL') < out.index('Would send') and not apple.changes(), out
+    # The other way round is no surprise release, but not what the file says either.
+    apple.versions['v1']['releaseType'] = 'MANUAL'
+    code, out = submit(apple, listing, release='after-approval')
+    assert code == 1 and 'The submission file says release AFTER_APPROVAL, but Apple has version 6.0.0 with the release type MANUAL' in out, out
+    assert not apple.changes() and not apple.submissions
+    assert 'has the release type' not in run(apple, 'status')[1]
+    # A day chosen on Apple's website publishes by itself too, and nothing here asks for that.
+    apple.versions['v1']['releaseType'] = 'SCHEDULED'
+    for file in ({}, {'release': 'after-approval'}):
+        code, out = submit(apple, listing, **file)
+        assert code == 1 and 'Not submitted' in out and 'SCHEDULED' in out and not apple.changes() and not apple.submissions, out
+    apple.versions['v1']['releaseType'] = 'AFTER_APPROVAL'
+    code, out = submit(apple, listing, release='after-approval')
+    assert code == 0 and 'Version 6.0.0: WAITING_FOR_REVIEW, release AFTER_APPROVAL, build 12.' in out, out
+    assert apple.in_review() == [['v1']]
+
+
+def test_submit_goes_by_the_release_type_apple_has(apple, listing, pictures):
+    """Not by what `prepare` set last: it may have been changed since, on Apple's website."""
+    prepared(apple, listing, pictures)
+    apple.versions['v1']['releaseType'] = 'AFTER_APPROVAL'
+    code, out = submit(apple, listing)
+    assert code == 1 and 'release type AFTER_APPROVAL' in out and not apple.changes() and not apple.submissions, out
+    # `prepare` puts it right, and then it goes.
+    code, out = prepare(apple, listing, '--pictures', pictures)
+    assert code == 0 and apple.changes() == ['PATCH /v1/appStoreVersions/v1'], out
+    code, out = submit(apple, listing)
+    assert code == 0 and 'release MANUAL' in out, out
+
+
+def test_a_submission_put_together_earlier_is_used_only_when_it_holds_nothing_else(apple, listing, pictures):
+    prepared(apple, listing, pictures)
+
+    def draft(*items):
+        apple.submissions = {'old': {'platform': 'IOS', 'state': 'READY_FOR_REVIEW', '_items': list(items)}}
+    this = ('appStoreVersion', 'v1', 'READY_FOR_REVIEW')
+    # Something else in it would go to review with the app: named, and nothing is sent.
+    for items, words in (([this, ('appCustomProductPageVersion', 'page', 'READY_FOR_REVIEW')], 'it holds this version, and appCustomProductPageVersion (READY_FOR_REVIEW)'),
+                         ([('appEvent', 'event', 'READY_FOR_REVIEW')], 'it holds not this version, and appEvent (READY_FOR_REVIEW)'),
+                         ([('appStoreVersion', 'mac', 'READY_FOR_REVIEW'), this], 'it holds this version, and appStoreVersion (READY_FOR_REVIEW)')):
+        draft(*items)
+        for more in ([], ['--dry-run']):
+            code, out = submit(apple, listing, *more)
+            assert code == 1 and words in out and 'holds more than this version' in out and 'Would send' not in out, out
+            assert not apple.changes() and apple.submissions['old']['state'] == 'READY_FOR_REVIEW' and len(apple.submissions['old']['_items']) == len(items)
+    # More than one of them: none is chosen.
+    draft(this)
+    apple.submissions['older'] = {'platform': 'IOS', 'state': 'READY_FOR_REVIEW', '_items': []}
+    code, out = submit(apple, listing)
+    assert code == 1 and 'Apple has 2 submissions of the iPhone app that were put together and never sent' in out and not apple.changes(), out
+    # Apple still has something of the app in review.
+    draft()
+    apple.submissions['events'] = {'platform': 'IOS', 'state': 'IN_REVIEW', '_items': [('appEvent', 'event', 'ACCEPTED')]}
+    code, out = submit(apple, listing)
+    assert code == 1 and 'Apple still has an earlier submission of the iPhone app (IN_REVIEW)' in out and not apple.changes(), out
+    # An empty one gets the version; what was taken out of one does not count.
+    draft(('appEvent', 'event', 'REMOVED'))
+    code, out = submit(apple, listing)
+    assert code == 0 and apple.changes() == ['POST /v1/reviewSubmissionItems', 'PATCH /v1/reviewSubmissions/old'], out
+    assert 'it holds not this version.' in out and apple.in_review() == [['event', 'v1']]
+    # One that holds this version and nothing else is sent as it is.
+    apple.versions['v1']['appVersionState'] = 'PREPARE_FOR_SUBMISSION'
+    draft(this)
+    code, out = submit(apple, listing)
+    assert code == 0 and apple.changes() == ['PATCH /v1/reviewSubmissions/old'] and 'it holds this version.' in out, out
+    apple.versions['v1']['appVersionState'] = 'REJECTED'
+    apple.submissions['old']['state'] = 'UNRESOLVED_ISSUES'
+    code, out = submit(apple, listing)
+    assert code == 1 and 'unresolved issues' in out and not apple.changes(), out
+
+
+def test_says_what_cannot_go_up(apple, listing, pictures, tmp_path):
+    for build, words in (('11', 'cannot be submitted'), ('13', 'no build 13')):
+        code, out = prepare(apple, listing, build=build)
+        assert code == 1 and words in out and not apple.changes(), out
+    # A submission file that cannot be read.
+    (listing / 'submit.txt').write_text('6.0.0\n')
+    for command in ('prepare', 'submit'):
+        code, out = run(apple, command, '--submission', listing / 'submit.txt')
+        assert code == 1 and 'submit.txt has 1 lines' in out and not apple.log, out
+    # Texts that Apple would refuse stop the run before anything is sent.
+    (listing / 'en-US/subtitle.txt').write_text('x' * 31)
+    (listing / 'en-US/keywords.txt').write_text('تقویم,' * 9 + 'ab')
+    code, out = prepare(apple, listing)
+    assert code == 1 and 'subtitle: 31 characters, and Apple takes 30' in out and 'keywords: 101 bytes, and Apple takes 100' in out, out
+    assert 'longer than two characters: ab' in out and not apple.changes()
+    (listing / 'en-US/subtitle.txt').write_text('Fine')
+    (listing / 'en-US/keywords.txt').write_text('shamsi,jalali')
+    # Apple's App Store has no Persian listing.
+    (listing / 'fa').mkdir()
+    (listing / 'fa/description.txt').write_text('تقویم شمسی', encoding='utf-8')
+    code, out = prepare(apple, listing)
+    assert code == 1 and 'no Persian listing' in out and not apple.changes(), out
+    (listing / 'fa').rename(listing / 'de-DE')
+    # Pictures: transparency, a size of no device, and a size that two devices share.
+    (pictures / 'apple-watch/2-coming.png').write_bytes(png(416, 496, 3, colour=6))
+    code, out = prepare(apple, listing, '--pictures', pictures)
+    assert code == 1 and 'apple-watch/2-coming.png has transparency' in out, out
+    (pictures / 'apple-watch/2-coming.png').write_bytes(png(400, 500))
+    code, out = prepare(apple, listing, '--pictures', pictures)
+    assert code == 1 and 'apple-watch: 400 x 500, 416 x 496 pixels is no App Store screenshot size' in out, out
+    (pictures / 'apple-watch/2-coming.png').unlink()
+    (pictures / 'ipad-13-inch/1-board.png').write_bytes(png(2048, 2732))
+    (pictures / 'ipad-13-inch/2-portrait.png').unlink()
+    code, out = prepare(apple, listing, '--pictures', pictures)
+    assert code == 1 and 'Name the folder as the one meant: IPAD_13_PROFILE, IPAD_129_PROFILE' in out, out
+    (pictures / 'ipad-13-inch').rename(pictures / 'ipad_13_profile')
+    for n in range(4):
+        (pictures / f'iphone-6.3-inch/{n + 2}.png').write_bytes(png(1206, 2622, n + 2))
+    code, out = prepare(apple, listing, '--pictures', pictures)
+    assert code == 1 and 'iphone-6.3-inch: 5 pictures, and Apple shows 3 at most' in out, out
+    for n in range(4):
+        (pictures / f'iphone-6.3-inch/{n + 2}.png').unlink()
+    # A second language has its own texts, the name from the settings and the same pictures.
+    code, out = prepare(apple, listing, '--pictures', pictures)
+    assert code == 0, out
+    german = next(t for t, v in apple.texts.items() if v['locale'] == 'de-DE')
+    assert apple.texts[german]['description'] == 'تقویم شمسی' and apple.shots(german) == apple.shots()
+    assert apple.shots()['IPAD_13_PROFILE'] == ['1-board.png'] and len(apple.images) == 6  # each picture went up once
+    assert [v['name'] for v in apple.names.values()] == ['Gahshomar Persian Calendar'] * 2
+    # A picture that Apple cannot use is named.
+    (pictures / 'apple-watch/bad.png').write_bytes(png(416, 496, 9))
+    code, out = prepare(apple, listing, '--pictures', pictures)
+    assert code == 1 and 'Apple could not use apple-watch/bad.png: IMAGE_BAD Not a picture' in out, out
+    # A folder of pictures that is not there, or holds none.
+    (tmp_path / 'empty/iphone-6.9-inch').mkdir(parents=True)
+    for folder, words in ((tmp_path / 'empty', 'empty holds no pictures'), (tmp_path / 'nowhere', 'no folder of pictures nowhere')):
+        code, out = prepare(apple, listing, '--pictures', folder)
+        assert code == 1 and words in out and not apple.changes(), out
+
+
+def test_a_listing_in_which_something_is_not_recognised_is_an_error(apple, listing, tmp_path):
+    """A misspelt name would leave Apple with the old text, and nobody would see it."""
+    def refused(words):
+        code, out = prepare(apple, listing)
+        assert code == 1 and words in out and not apple.changes(), out
+    (listing / 'en-US/promo.txt').write_text('Dates of your own.')
+    refused('appstore/en-US/promo.txt is no text of the listing. Those are subtitle.txt, keywords.txt, promotional_text.txt, description.txt, whats_new.txt')
+    (listing / 'en-US/promo.txt').rename(listing / 'en-US/name.txt')  # the name is in the settings
+    refused('appstore/en-US/name.txt is no text of the listing')
+    (listing / 'en-US/name.txt').unlink()
+    (listing / 'pictures').mkdir()
+    refused('appstore/pictures is no language of the listing')
+    (listing / 'pictures').rename(listing / 'de-DE')
+    refused("appstore/de-DE holds none of the listing's texts")
+    (listing / 'de-DE').rmdir()
+    # The folder of the App Store page's language has to be there.
+    (listing / 'en-US').rename(listing / 'en-GB')
+    refused("appstore has no folder en-US, the language of the app's App Store page, with the listing's texts")
+    assert 'only en-GB' in prepare(apple, listing)[1]
+    for f in (listing / 'en-GB').iterdir():
+        f.unlink()
+    (listing / 'en-GB').rmdir()
+    refused('nothing in it is a listing')
+    code, out = run(apple, 'prepare', '--submission', listing / 'submit.txt', '--listing', tmp_path / 'nowhere')
+    assert code == 1 and 'no listing folder nowhere' in out and not apple.changes(), out
+
+
+def test_a_later_folder_of_pictures_replaces_an_earlier_one_of_the_same_device(apple, listing, pictures, tmp_path):
+    newer = tmp_path / 'newer'
+    (newer / 'apple-watch').mkdir(parents=True)
+    for n in range(2):
+        (newer / f'apple-watch/{n + 1}-capture.png').write_bytes(png(416, 496, 40 + n))
+    apple.versions['v1']['copyright'] = COPYRIGHT
+    code, out = prepare(apple, listing, '--pictures', pictures, '--pictures', newer)
+    assert code == 0, out
+    assert apple.shots()['WATCH_SERIES_10_PROFILE'] == ['1-capture.png', '2-capture.png'] and len(apple.shots()) == 4
+    assert prepare(apple, listing, '--pictures', pictures, '--pictures', newer)[0] == 0 and not apple.changes()
+
+
+def test_a_later_version_is_made_new_and_needs_whats_new(apple, listing, pictures):
+    apple.versions['v1'].update(appVersionState='READY_FOR_DISTRIBUTION', versionString='6.0.0', copyright=COPYRIGHT)
+    code, out = prepare(apple, listing, version='6.0.1', release='after-approval')
+    assert code == 1 and 'no build 12 of version 6.0.1' in out, out
+    apple.builds['b12']['_train'] = '6.0.1'
+    code, out = prepare(apple, listing, '--pictures', pictures, version='6.0.1', release='after-approval')
+    assert code == 0 and 'POST /v1/appStoreVersions' in apple.changes(), out
+    new_id, new = next((id, v) for id, v in apple.versions.items() if v['versionString'] == '6.0.1')
+    assert (new['platform'], new['releaseType'], new['_build'], new['copyright']) == ('IOS', 'AFTER_APPROVAL', 'b12', None)
+    assert apple.versions['v1']['versionString'] == '6.0.0'
+    # Apple asks for "What's New" from the second version on: it blocks, and `submit` says so.
+    lacking = 'en-US: no "What\'s New" text, which Apple asks for from an app\'s second version on (ios/appstore/en-US/whats_new.txt)'
+    assert f'- {lacking}' in out, out
+    new['copyright'] = COPYRIGHT
+    code, out = submit(apple, listing, version='6.0.1', release='after-approval')
+    assert code == 1 and f'::error::- {lacking}' in out and not apple.changes() and not apple.submissions, out
+    (listing / 'en-US/whats_new.txt').write_text('Faster.\n')
+    code, out = prepare(apple, listing, '--pictures', pictures, version='6.0.1', release='after-approval')
+    text = next(t for t in apple.texts.values() if t['_version'] == new_id)
+    assert code == 0 and text['whatsNew'] == 'Faster.' and "What's New" not in out[out.index('blocks submission:'):], out
+    code, out = submit(apple, listing, version='6.0.1', release='after-approval')
+    assert code == 0 and apple.in_review() == [[new_id]], out
+    # The version before it stays as it is, whatever the file says.
+    code, out = submit(apple, listing)
+    assert code == 0 and 'Version 6.0.0 is READY_FOR_DISTRIBUTION: it has been through review. Nothing sent.' in out and not apple.changes(), out
+
+
+def test_whats_new_is_left_out_of_a_first_version(apple, listing, pictures):
+    (listing / 'en-US/whats-new.txt').write_text('Faster.')  # a hyphen in a name is read as the underscore
+    out = prepared(apple, listing, pictures)
+    assert apple.texts['t1']['whatsNew'] is None and "\"What's New\" is left out" in out
 
 
 def test_text_limits():
@@ -651,35 +958,24 @@ def test_settings_follow_the_decisions():
     import yaml
     rule = next(r for r in yaml.safe_load((ROOT / 'qa/decisions.yml').read_text())['rules'] if r['id'] == 'full-app-name')
     assert SETTINGS['name'] in rule['rule'] and 2 <= len(SETTINGS['name']) <= 30
-    assert SETTINGS['releaseType'] == 'MANUAL' and SETTINGS['price'] == 'free'
+    assert SETTINGS['price'] == 'free' and 'releaseType' not in SETTINGS  # the release type is the submission file's
     assert all(SETTINGS[k].startswith('https://') for k in ('supportUrl', 'marketingUrl', 'privacyPolicyUrl'))
     assert set(SETTINGS['ageRating'].values()) == {False, 'NONE'}
     # The app's own Info.plist gives Apple the same answer about encryption.
     assert SETTINGS['usesNonExemptEncryption'] is False and 'ITSAppUsesNonExemptEncryption: false' in (ROOT / 'ios/project.yml').read_text()
 
 
-def test_captures_come_out_at_the_store_sizes(tmp_path):
-    Image = pytest.importorskip('PIL.Image')
-    shots = load('appstore-shots')
-    for folder, names, size, mode in (('ui', [s for _, s, _ in shots.SHOTS['iphone']], (1178, 2556), 'RGB'),
-                                      ('ipad', [s for _, s, _ in shots.SHOTS['ipad']], (2064, 2752), 'RGB'),
-                                      ('watch/watch', [s for _, s, _ in shots.SHOTS['watch']], (416, 496), 'RGBA')):
-        (tmp_path / folder).mkdir(parents=True)
-        for name in names:
-            im = Image.new(mode, size, (200, 30, 30, 0)[:len(mode)])
-            im.putpixel((size[0] - 1, 5), (1, 2, 3, 255)[:len(mode)])
-            im.save(tmp_path / folder / f'{name}.png')
-    shots.main([str(tmp_path / 'ui'), str(tmp_path / 'ipad'), str(tmp_path / 'watch'), str(tmp_path / 'out')])
-    made = {str(p.relative_to(tmp_path / 'out')): Image.open(p) for p in sorted((tmp_path / 'out').rglob('*.png'))}
-    assert len(made) == 14 and {im.mode for im in made.values()} == {'RGB'}
-    assert made['iphone/1-calendar.png'].size == (1179, 2556)
-    assert made['iphone/1-calendar.png'].getpixel((1177, 5)) == made['iphone/1-calendar.png'].getpixel((1178, 5)) == (1, 2, 3)
-    assert made['ipad/1-board.png'].size == (2752, 2064) and made['ipad/3-portrait.png'].size == (2064, 2752)
-    assert made['watch/1-today-english.png'].size == (416, 496) and made['watch/1-today-english.png'].getpixel((0, 0)) == (0, 0, 0)
-    # The sizes are ones that asc-submit.py's stand-in for Apple takes, so the two scripts fit together.
-    known = {(s['dimensions']['minWidth'], s['dimensions']['minHeight']) for s in REF['imageSpecs']}
-    assert {im.size for im in made.values()} <= known
-    (tmp_path / 'ui/main-en-light.png').unlink()
-    Image.new('RGB', (750, 1334)).save(tmp_path / 'ui/main-en-light.png')
-    with pytest.raises(SystemExit, match='no App Store size'):
-        shots.main([str(tmp_path / 'ui'), str(tmp_path / 'ipad'), str(tmp_path / 'watch'), str(tmp_path / 'out')])
+def test_the_listing_in_the_repository_is_one_apple_takes():
+    """ios/appstore as it is committed: read by the script's own reader, so every text is within
+    Apple's limits, and English only."""
+    asc = load('asc-submit')
+    texts = asc.read_listing(ROOT / 'ios/appstore', 'en-US')
+    assert list(texts) == ['en-US'] and {'subtitle', 'keywords', 'promotional_text', 'description'} <= set(texts['en-US'])
+    english = texts['en-US']
+    assert len(english['keywords'].encode()) <= 100 and len(english['subtitle']) <= 30
+    # What the decisions say of the app, the listing says too.
+    assert 'holiday' not in english['description'].lower() and 'Persian (Solar Hijri) and Gregorian' in english['description']
+    for other in ('lunar', 'islamic', 'hebrew', 'chinese'):
+        assert other not in (english['description'] + english['keywords'] + english['promotional_text']).lower(), other
+    # No person is named: the copyright line, which names one, is not here.
+    assert not list((ROOT / 'ios/appstore').rglob('copyright*'))

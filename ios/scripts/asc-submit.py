@@ -1,45 +1,57 @@
 #!/usr/bin/env python3
 """Puts the iPhone app (with its widgets and Apple Watch app) up for App Store review through Apple's
-App Store Connect API. Run by hand from .github/workflows/ios-submit.yml; ios-release.yml only
-brings builds to TestFlight.
+App Store Connect API. Run by .github/workflows/ios-submit.yml on pushes to master; ios-release.yml
+only brings builds to TestFlight.
 
-Usage: asc-submit.py status [--version V]
+Usage: asc-submit.py status [--submission FILE | --version V]
            Reads and prints everything a submission needs, and ends with what still blocks it.
            Changes nothing: safe at any time.
-       asc-submit.py prepare --version V --build N [--listing FOLDER]... [--release manual|after-approval] [--dry-run]
-           Makes Apple's version V (or renames the one still open), attaches build N, and sets the
+       asc-submit.py plan [--submission FILE]
+           Says what a push to master leads to, and asks Apple nothing: with no submission file only
+           `status` runs; with one the version is prepared; and when the push changed the file since
+           the commit named in BEFORE (the one master was at before the push), the version is handed
+           in as well. A file that cannot be read stops the run here. When MASTER names the commit
+           master is at now and its ios/appstore is not the one checked out, nothing is prepared or
+           handed in: a newer change has its own run.
+       asc-submit.py prepare [--submission FILE] [--pictures FOLDER]... [--dry-run]
+           Makes Apple's version (or renames the one still open), attaches the build, and sets the
            release type, category, age rating, free price, availability, URLs, texts and pictures.
-           It sends only what differs, so a second run sends nothing.
-       asc-submit.py submit --version V --confirm V [--release manual|after-approval] [--dry-run]
-           Hands version V to App Review. Without --confirm naming the same version it refuses.
-           It also refuses when the version's release type at Apple is not the one named here
-           (manual when nothing is named), so that no approval publishes the app by surprise.
+           It sends only what differs, so a second run sends nothing. A version that Apple has
+           already (in review or later) is left as it is.
+       asc-submit.py submit [--submission FILE] [--dry-run]
+           Hands the version to App Review, and only when everything is as the file says: see below.
        --dry-run prints every request that would change something, and sends none of them.
 
-What goes to Apple comes from two places:
-  - ios/scripts/appstore-settings.json: the name, category, URLs, age rating answers, price and release type.
-  - the folders given with --listing, which are not in this repository (rule
-    store-materials-not-on-github); a later one's texts and pictures replace an earlier one's.
-    Each is laid out as the store collection's `app-store` folder:
-        subtitle.txt  keywords.txt  description.txt  promotional-text.txt  whats-new.txt  [name.txt]
-            texts in the app's primary language (English); a name starting with `iphone-` is read
-            too, and one starting with `mac-` is the Mac app's and is left alone
-        <any folder>/1-....png ...
-            pictures, shown in the order of their names; their size in pixels says which device
-            they are for
-        <language>/...    the same for another language, e.g. de-DE
-    The copyright line is the environment variable COPYRIGHT (it holds a person's name).
-  Apple's App Store has no Persian listing, so a `fa` folder is refused, not skipped in silence.
+The submission file (ios/appstore/submit.txt unless another is named) is what a person decides:
+    line 1  the App Store version, like 6.0.0
+    line 2  the number of a build of that version that is in TestFlight
+    line 3  manual or after-approval: what happens once Apple approves. Without it, manual.
+Merging a change to it is the decision to hand that version in, so `submit` goes by it to the
+letter and refuses when Apple's version has another build attached, when the build is not valid or
+has expired, when the release type at Apple is not the file's, or when `status` still lists
+anything that blocks. A version that is in review or further is never handed in again and no
+review is ever cancelled: it then says so and does nothing, so that running a workflow again is
+harmless.
 
-It never writes the review contact details or the App Privacy answers, and of the contact details it
-prints only whether each is there.
+What goes to Apple comes from this repository (decided 2026-12-30, rule store-materials-not-on-github):
+  - ios/appstore/settings.json: the name, category, URLs, age rating answers and price.
+  - ios/appstore/<language>/: subtitle.txt, keywords.txt, promotional_text.txt, description.txt and,
+    from an app's second version on, whats_new.txt. English (en-US) only: Apple's App Store has no
+    Persian listing, so a `fa` folder is refused, not skipped in silence.
+  - the folders given with --pictures, which ios/scripts/appstore-pictures.py fills in the workflow:
+    <device>/1-....png ..., shown in the order of their names; their size in pixels says which
+    device they are for. Finished pictures are not kept in the repository.
+
+It never writes the copyright line (it names a person, so it is typed on Apple's website), the
+review contact details or the App Privacy answers, and of the contact details it prints only
+whether each is there.
 
 Reads the same secrets as asc-key.py and never prints them. Every request is one that Apple
 documents; the comment beside each names its page under
 https://developer.apple.com/documentation/appstoreconnectapi/ (checked against version 4.6.1 of
 Apple's OpenAPI file, December 2026).
 """
-import argparse, hashlib, importlib.util, json, os, pathlib, re, struct, sys, tempfile, time, urllib.parse
+import argparse, hashlib, importlib.util, json, os, pathlib, re, struct, subprocess, sys, tempfile, time, urllib.parse
 
 HERE = pathlib.Path(__file__).parent
 spec = importlib.util.spec_from_file_location('asc_sign', HERE / 'asc-sign.py')
@@ -47,9 +59,12 @@ sign = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sign)
 asc, Problem = sign.asc, sign.Problem
 
-# Beside the scripts and not in ios/ itself: a change to it is no change to an app, and ios.yml and
-# macos.yml, which test the apps on Macs, leave ios/scripts out (rule ci-runs-what-changed).
-SETTINGS = HERE / 'appstore-settings.json'
+# What the App Store page says, and the file that names the version to hand in. A change in this
+# folder is no change to an app: ios.yml and macos.yml, which test the apps on Macs, leave it out
+# (rule ci-runs-what-changed).
+LISTING = HERE.parent / 'appstore'
+SETTINGS = LISTING / 'settings.json'
+SUBMISSION = LISTING / 'submit.txt'
 PLATFORM = 'IOS'
 # States in which Apple lets a version's texts and pictures change (developer.apple.com/help/app-store-connect,
 # "Manage your App Store assets"), the one where it sits in a submission that was not sent yet, and
@@ -58,7 +73,13 @@ EDITABLE = {'PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADAT
 DRAFT = {'READY_FOR_REVIEW'}
 WITH_APPLE = {'WAITING_FOR_REVIEW', 'IN_REVIEW', 'ACCEPTED', 'PENDING_DEVELOPER_RELEASE', 'PENDING_APPLE_RELEASE',
               'PROCESSING_FOR_DISTRIBUTION', 'PROCESSING_FOR_APP_STORE'}
-# text file -> (which of Apple's two records holds it, its name there, the most Apple takes, counted in).
+# On the App Store, or was: nothing of such a version is changed or handed in again.
+DONE = {'READY_FOR_DISTRIBUTION', 'READY_FOR_SALE', 'PREORDER_READY_FOR_SALE', 'REPLACED_WITH_NEW_VERSION', 'REMOVED_FROM_SALE',
+        'DEVELOPER_REMOVED_FROM_SALE', 'PENDING_CONTRACT'}
+RELEASES = {'manual': 'MANUAL', 'after-approval': 'AFTER_APPROVAL'}
+VERSION = re.compile(r'\d+(\.\d+){1,2}')
+# text -> (which of Apple's two records holds it, its name there, the most Apple takes, counted in). Each
+# but the name, which is in the settings, is a file <language>/<text>.txt of the listing.
 # Limits: developer.apple.com/help/app-store-connect/reference/app-information/ (app-information and
 # platform-version-information).
 TEXTS = {'name': ('names', 'name', 30, 'characters'),
@@ -80,18 +101,16 @@ def q(path, params):
 
 
 def shown(body):
-    """A request's body for the log: long texts and lists cut short, and no copyright line (a person's name)."""
-    def cut(name, v):
-        if name == 'copyright' and v:
-            return f'({len(v)} characters, not shown)'
+    """A request's body for the log: long texts and lists cut short."""
+    def cut(v):
         if isinstance(v, str) and len(v) > 70:
             return f'{v[:60]}… ({len(v)} characters)'
         if isinstance(v, dict):
-            return {k: cut(k, x) for k, x in v.items()}
+            return {k: cut(x) for k, x in v.items()}
         if isinstance(v, list):
-            return [cut(name, x) for x in v[:3]] + [f'… {len(v)} in all'] if len(v) > 12 else [cut(name, x) for x in v]
+            return [cut(x) for x in v[:3]] + [f'… {len(v)} in all'] if len(v) > 12 else [cut(x) for x in v]
         return v
-    return '' if body is None else ' ' + json.dumps(cut('', body), ensure_ascii=False)
+    return '' if body is None else ' ' + json.dumps(cut(body), ensure_ascii=False)
 
 
 class Store(sign.Api):
@@ -161,11 +180,39 @@ def related(row, name):
     return (((row or {}).get('relationships') or {}).get(name) or {}).get('data') or {}
 
 
-# ---- The listing folder ---------------------------------------------------------------------------
+# ---- The submission file and the listing folder ---------------------------------------------------
+
+def read_submission(path):
+    """(version, build, release type) from the submission file, or a Problem that names the line.
+    Nothing in it is guessed: this file is what hands an app to Apple's reviewers."""
+    path = pathlib.Path(path)
+    try:
+        text = path.read_text(encoding='utf-8')
+    except (OSError, UnicodeDecodeError):
+        raise Problem(f'There is no {path.name} that can be read. ios/appstore/README.md says what it holds.')
+    lines = [line.strip() for line in text.replace('\r\n', '\n').split('\n')]
+    while lines and not lines[-1]:
+        lines.pop()
+    said = lambda line: json.dumps(line[:40], ensure_ascii=False)
+    if not 2 <= len(lines) <= 3:
+        raise Problem(f'{path.name} has {len(lines)} lines. It has the version on its first line, the build number on its second and, '
+                      'if there is a third, manual or after-approval on it.')
+    bad = []
+    if not VERSION.fullmatch(lines[0]):
+        bad.append(f'{path.name}, line 1: a version is two or three numbers with dots, like 6.0.0, not {said(lines[0])}.')
+    if not re.fullmatch(r'[1-9]\d*', lines[1]):
+        bad.append(f'{path.name}, line 2: a build is a number, like 12, not {said(lines[1])}.')
+    if len(lines) == 3 and lines[2] not in RELEASES:
+        bad.append(f'{path.name}, line 3: the release type is manual or after-approval, not {said(lines[2])}.')
+    if bad:
+        raise Problem('\n'.join(bad))
+    # MANUAL: approval does not put the app on the App Store by itself; the owner releases it.
+    return lines[0], lines[1], RELEASES[lines[2] if len(lines) == 3 else 'manual']
+
 
 def text_field(path):
-    name = path.stem.lower().replace('-', '_').removeprefix('iphone_')
-    return name if path.suffix.lower() == '.txt' and name in TEXTS else None
+    name = path.stem.lower().replace('-', '_')
+    return name if path.suffix.lower() == '.txt' and name in TEXTS and name != 'name' else None
 
 
 def too_long(texts):
@@ -191,54 +238,53 @@ def in_order(path):
     return [int(part) if part.isdigit() else part for part in re.split(r'(\d+)', path.name.lower())]
 
 
-def listing_root(folder):
-    """Where the texts are: a zip often wraps everything in one folder, and the whole store
-    collection keeps Apple's part in `app-store`."""
+def read_listing(folder, primary):
+    """{language: {field: text}} from <folder>/<language>/<field>.txt. A folder or a text file that
+    is not known is an error, and so is a listing in which nothing is found: a misspelt name would
+    otherwise leave Apple with the old text, and nobody would see it."""
     root = pathlib.Path(folder)
     if not root.is_dir():
         raise Problem(f'There is no listing folder {root.name}.')
-    while True:
-        inside = list(root.iterdir())
-        if (root / 'app-store').is_dir():
-            root = root / 'app-store'
-        elif (len(inside) == 1 and inside[0].is_dir() and not LANGUAGE.fullmatch(inside[0].name)
-              and not any(f.suffix.lower() in PICTURES for f in inside[0].iterdir())):  # a wrapper, not one device's pictures
-            root = inside[0]
-        else:
-            return root
-
-
-def read_listing(folders, primary):
-    """({language: {field: text}}, {language: {folder name: (which listing, [pictures in order])}}).
-    Texts and pictures directly in a listing folder are in the app's primary language; pictures
-    there also serve every other language that brings none of its own. Of several listing folders a
-    later one's texts and pictures replace an earlier one's."""
-    def is_language(d):
-        return bool(LANGUAGE.fullmatch(d.name)) and any(text_field(f) for f in d.iterdir())
-
-    def read(folder, rank):
-        fields = {text_field(f): f.read_text(encoding='utf-8').replace('\r\n', '\n').strip()
-                  for f in sorted(folder.iterdir()) if f.is_file() and text_field(f)}
-        sets = {d.name: (rank, sorted((f for f in d.iterdir() if f.suffix.lower() in PICTURES), key=in_order))
-                for d in sorted(folder.iterdir()) if d.is_dir() and not is_language(d)}
-        return fields, {name: found for name, found in sets.items() if found[1]}
-
-    texts, pictures = {primary: {}}, {primary: {}}
-    for rank, folder in enumerate(folders or []):
-        root = listing_root(folder)
-        for d in [root] + [d for d in sorted(root.iterdir()) if d.is_dir() and is_language(d)]:
-            language = primary if d == root else d.name
-            if language.split('-')[0] == 'fa':
-                raise Problem("The listing has a Persian folder, but Apple's App Store has no Persian listing "
-                              '(developer.apple.com/help/app-store-connect/reference/app-information/app-store-localizations). '
-                              'Take the folder out: Persian text cannot be sent.')
-            fields, own = read(d, rank)
-            texts.setdefault(language, {}).update(fields)
-            pictures.setdefault(language, {}).update(own)
+    names = ', '.join(f'{f}.txt' for f in TEXTS if f != 'name')
+    texts = {}
+    for d in sorted(d for d in root.iterdir() if d.is_dir()):
+        if not LANGUAGE.fullmatch(d.name):
+            raise Problem(f'{root.name}/{d.name} is no language of the listing: a folder there is named like en-US.')
+        if d.name.split('-')[0] == 'fa':
+            raise Problem("The listing has a Persian folder, but Apple's App Store has no Persian listing "
+                          '(developer.apple.com/help/app-store-connect/reference/app-information/app-store-localizations). '
+                          'Take the folder out: Persian text cannot be sent.')
+        unknown = sorted(f.name for f in d.iterdir() if f.suffix.lower() == '.txt' and not text_field(f))
+        if unknown:
+            raise Problem(f'{root.name}/{d.name}/{unknown[0]} is no text of the listing. Those are {names}.')
+        texts[d.name] = {text_field(f): f.read_text(encoding='utf-8').replace('\r\n', '\n').strip()
+                         for f in sorted(d.iterdir()) if f.is_file() and text_field(f)}
+        if not texts[d.name]:
+            raise Problem(f'{root.name}/{d.name} holds none of the listing\'s texts ({names}).')
+    if primary not in texts:
+        raise Problem(f'{root.name} has no folder {primary}, the language of the app\'s App Store page, with the listing\'s texts ({names})'
+                      + (f': only {", ".join(texts)}.' if texts else ': nothing in it is a listing.'))
     bad = too_long(texts)
     if bad:
         raise Problem('\n'.join(bad))
-    return texts, {language: pictures[language] or pictures[primary] for language in texts}
+    return texts
+
+
+def read_pictures(folders):
+    """{device folder: (which --pictures it came from, [pictures in order])}. Of two folders of one
+    name the later one counts; a folder given with --pictures that holds no pictures is an error."""
+    sets = {}
+    for rank, folder in enumerate(folders or []):
+        root = pathlib.Path(folder)
+        if not root.is_dir():
+            raise Problem(f'There is no folder of pictures {root.name}.')
+        found = {d.name: (rank, sorted((f for f in d.iterdir() if f.suffix.lower() in PICTURES), key=in_order))
+                 for d in sorted(root.iterdir()) if d.is_dir()}
+        found = {name: files for name, files in found.items() if files[1]}
+        if not found:
+            raise Problem(f'{root.name} holds no pictures: they are in a folder for each device, like {root.name}/iphone-6.9-inch/1-calendar.png.')
+        sets.update(found)
+    return sets
 
 
 def picture_size(path):
@@ -366,6 +412,11 @@ def versions_of(s):
     return [v for v in s['versions'] if a(v).get('platform') == PLATFORM]
 
 
+def first_version(s):
+    """Is the version looked at the only one the iPhone app has ever had at Apple?"""
+    return all(v['id'] == s['version']['id'] for v in versions_of(s))
+
+
 def look(api, want=None):
     s = look_app(api)
     mine = versions_of(s)
@@ -408,16 +459,21 @@ def blocks(s, questions):
         elif a(build)['usesNonExemptEncryption']:
             notes.append('the build says it uses encryption that is not exempt: Apple asks for documents')
     if not a(v).get('copyright'):
-        stop.append('the version has no copyright line')
+        stop.append('the version has no copyright line: type it on App Store Connect (the version\'s page, General > Copyright). '
+                    'Nothing here writes it, because it names a person')
     if state(v) in EDITABLE | DRAFT | WITH_APPLE and a(v).get('releaseType') != 'MANUAL':
         notes.append(f'version {a(v).get("versionString")} has the release type {a(v).get("releaseType")}: once Apple approves it, '
-                     'it goes on the App Store by itself. `prepare` makes it MANUAL unless release says otherwise, and `submit` '
-                     'refuses a version whose release type is not the one chosen for its run')
+                     'it goes on the App Store by itself. `prepare` sets what the third line of ios/appstore/submit.txt says '
+                     '(manual without one), and `submit` refuses a version whose release type is not the file\'s')
     primary = app.get('primaryLocale')
     if not s['texts']:
         stop.append('the version has no listing text in any language')
     for t in s['texts']:
         missing = [n for n in ('description', 'keywords', 'supportUrl') if not a(t).get(n)]
+        # Apple takes no "What's New" for an app's first version, and asks for one from the second on.
+        if not first_version(s) and not a(t).get('whatsNew'):
+            missing.append(f'"What\'s New" text, which Apple asks for from an app\'s second version on '
+                           f'(ios/appstore/{a(t).get("locale")}/whats_new.txt)')
         if missing:
             stop.append(f'{a(t).get("locale")}: no {", ".join(missing)}')
     name = next((a(n) for n in s['names'] if a(n).get('locale') == primary), {})
@@ -522,7 +578,7 @@ def report(s, questions):
     stop, notes = blocks(s, questions)
     for n in notes:
         print(f'Note: {n}')
-    if v and state(v) in WITH_APPLE:
+    if v and state(v) in WITH_APPLE | DONE:
         print(f'Nothing to submit: Apple has version {a(v).get("versionString")} ({state(v)}).')
     else:
         print('blocks submission: ' + ('nothing that the API shows' if not stop else ''))
@@ -568,13 +624,14 @@ def upload_picture(api, library, path, name):
     return new['id']
 
 
-def place_pictures(api, app, ref, localizations, pictures):
-    """Each folder's pictures as the screenshots of its device, in each language, in the order of
+def place_pictures(api, app, ref, localizations, devices):
+    """Each folder's pictures as the screenshots of its device, in every language, in the order of
     their names. A picture goes up once and is then placed wherever it is shown; one that Apple
-    already has, by name, size and content, is not sent again. Screenshots of devices that the
-    listing has no folder for stay as they are."""
-    if not any(pictures.values()):
+    already has, by name, size and content, is not sent again. Screenshots of devices that there
+    is no folder for stay as they are."""
+    if not devices:
         return
+    pictures = {language: devices for language in localizations}
     library = api.one(f'/v1/apps/{app}/assetLibrary')  # doc: get-v1-apps-_id_-assetlibrary
     if not library:
         raise Problem('Apple shows no asset library for the app, so pictures cannot be sent.')
@@ -670,11 +727,28 @@ def make_available_everywhere(api, app):
                       'relationships': {'territory': {'data': {'type': 'territories', 'id': t}}}} for t in ids]})
 
 
+def with_apple(version):
+    """What to say of a version that is in review or further, where nothing is changed or sent."""
+    return (f'Version {a(version).get("versionString")} is with Apple already: {state(version)}.' if state(version) in WITH_APPLE else
+            f'Version {a(version).get("versionString")} is {state(version)}: it has been through review.')
+
+
 def prepare(api, o):
     cfg = settings()
+    o.version, o.build, o.release = read_submission(o.submission)
     s = look_app(api)
     app, primary = s['app']['id'], a(s['app']).get('primaryLocale')
-    texts, pictures = read_listing(o.listing, primary)
+    texts = read_listing(o.listing, primary)
+    bad = too_long({primary: {'name': cfg['name']}})
+    if bad:
+        raise Problem('\n'.join(bad))
+    pictures = read_pictures(o.pictures)
+    mine = versions_of(s)
+    version = next((v for v in mine if a(v).get('versionString') == o.version), None)
+    if version and state(version) in WITH_APPLE | DONE:
+        # Not an error: every push that changes the listing comes here, also while Apple reviews.
+        print(f'{with_apple(version)} Nothing is changed: what is in ios/appstore goes to the next version.')
+        return
 
     # doc: get-v1-builds
     builds, _ = api.rows(q('/v1/builds', {'filter[app]': app, 'filter[version]': o.build, 'filter[preReleaseVersion.version]': o.version,
@@ -685,14 +759,10 @@ def prepare(api, o):
     if a(build).get('processingState') != 'VALID' or a(build).get('expired'):
         raise Problem(f'Build {o.build} cannot be submitted: it is {a(build).get("processingState")}{", and expired" if a(build).get("expired") else ""}.')
 
-    mine = versions_of(s)
-    version = next((v for v in mine if a(v).get('versionString') == o.version), None)
     if version and state(version) not in EDITABLE | DRAFT:
-        raise Problem(f'Version {o.version} is {state(version)}: it cannot be changed any more.')
+        raise Problem(f'Version {o.version} is {state(version)}: it cannot be changed.')
+    # The copyright line is not among them: what Apple has stays.
     want = {'versionString': o.version, 'releaseType': o.release}
-    copyright = os.environ.get('COPYRIGHT', '').strip().lstrip('©').strip()  # Apple adds the sign itself
-    if copyright:
-        want['copyright'] = copyright
     # Apple keeps one version open at a time, and a new app record comes with one: that one is used.
     version = version or next((v for v in mine if state(v) in EDITABLE | DRAFT), None)
     if version:
@@ -723,11 +793,11 @@ def prepare(api, o):
         set_price_free(api, app, cfg['baseTerritory'])
 
     look_version(api, s, version)
-    first = all(v['id'] == version['id'] for v in mine)  # Apple takes no "What's New" for an app's first version
+    first = first_version(s)  # Apple takes no "What's New" for an app's first version
     names = {a(n).get('locale'): n for n in s['names']}
     listed = {a(t).get('locale'): t for t in s['texts']}
     localizations = {}
-    for language in texts or {primary: {}}:
+    for language in texts:
         fields = {'names': {'name': cfg['name'], 'privacyPolicyUrl': cfg['privacyPolicyUrl']},
                   'texts': {'supportUrl': cfg['supportUrl'], 'marketingUrl': cfg['marketingUrl']}}
         for field, text in (texts.get(language) or {}).items():
@@ -756,49 +826,83 @@ def prepare(api, o):
 
 
 def wrong_release(version, have, want):
-    """Why a version whose release type at Apple is `have` is not submitted by a run that says `want`;
-    None when they are the same. With any type but MANUAL, Apple's approval puts the app on the App
-    Store with no further step by the owner (AFTER_APPROVAL at once, SCHEDULED on a set day)."""
+    """Why a version whose release type at Apple is `have` is not submitted when the submission file
+    says `want`; None when they are the same. With any type but MANUAL, Apple's approval puts the app
+    on the App Store with no further step by the owner (AFTER_APPROVAL at once, SCHEDULED on a set day)."""
     if have == want:
         return None
     if want == 'MANUAL':
-        return (f'Not submitted. Apple has version {version} with the release type {have}: once approved, it would go on the '
-                'App Store by itself.\nRun `prepare` again with release manual'
-                + (', or, if that is meant, submit with --release after-approval (in the workflow: release).'
-                   if have == 'AFTER_APPROVAL' else '.'))
-    return (f'Not submitted. This run says release {want}, but Apple has version {version} with the release type {have}.\n'
-            'Run `prepare` with --release after-approval first, or submit with release manual.')
+        return (f'Apple has version {version} with the release type {have}: once approved, it would go on the App Store by itself, '
+                'and the submission file says manual. `prepare` sets what the file says'
+                + (': if after approval is meant, write after-approval on its third line.' if have == 'AFTER_APPROVAL' else '.'))
+    return (f'the submission file says release {want}, but Apple has version {version} with the release type {have}. '
+            '`prepare` sets what the file says.')
+
+
+def other_items(api, draft, version):
+    """What a submission that was put together but never sent holds besides this version, as
+    sentences, and whether the version is in it already. Such a submission may have been started on
+    Apple's website with something else in it, which would go to review along with the app."""
+    # doc: get-v1-reviewsubmissions-_id_-items
+    items, _ = api.rows(q(f'/v1/reviewSubmissions/{draft["id"]}/items', {'include': 'appStoreVersion', 'limit': 200}))
+    others, there = [], False
+    for item in items:
+        if a(item).get('state') == 'REMOVED':
+            continue
+        if related(item, 'appStoreVersion').get('id') == version['id']:
+            there = True
+            continue
+        kinds = [name for name in (item.get('relationships') or {}) if related(item, name).get('id')]
+        others.append(f'{" and ".join(kinds) or "something that is not this version"} ({a(item).get("state") or "no state"})')
+    return others, there
 
 
 def submit(api, o):
-    if not o.dry_run and o.confirm != o.version:
-        raise Problem(f'Not submitted. To hand version {o.version} to App Review, give --confirm {o.version} as well.')
+    o.version, o.build, o.release = read_submission(o.submission)
     s = look(api, o.version)
     version = s['version']
     if not version:
-        raise Problem(f'Apple has no version {o.version} of the iPhone app. Run `prepare` first.')
-    if state(version) in WITH_APPLE:
-        print(f'Version {o.version} is with Apple already: {state(version)}. Nothing sent.')
+        raise Problem(f'Not submitted. Apple has no version {o.version} of the iPhone app: `prepare` makes it.')
+    # In review or further: said, and nothing sent. A workflow that runs again never hands a version
+    # in twice, and nothing here ever takes one back from review.
+    if state(version) in WITH_APPLE | DONE:
+        print(f'{with_apple(version)} Nothing sent.')
         return
     # Said and checked before anything is sent, in a dry run too. What counts is what Apple has, not
-    # what `prepare` was last asked for: it may have run with another choice, or only as a dry run.
-    release = a(version).get('releaseType')
-    print(f'Version {o.version}: {state(version)}, release {release}.')
+    # what `prepare` was last asked for: it may have been changed since, on Apple's website.
+    release, build = a(version).get('releaseType'), s['build']
+    print(f'Version {o.version}: {state(version)}, release {release}, build {a(build).get("version") if build else "none"}.')
+    why = []
+    if build and a(build).get('version') != o.build:
+        why.append(f'Apple has build {a(build).get("version")} attached to version {o.version}, and the submission file names build {o.build}: '
+                   '`prepare` attaches the build that the file names.')
     wrong = wrong_release(o.version, release, o.release)
+    if wrong:
+        why.append(wrong[0].upper() + wrong[1:])
     stop, _ = blocks(s, settings()['ageRating'])
-    if stop or wrong:  # both said at once, so that one more run of `prepare` can put both right
-        raise Problem('\n'.join(([wrong] if wrong else []) + (
-            [f'Not submitted. Version {o.version} still lacks:'] + [f'- {line}' for line in stop] if stop else [])))
+    if stop:
+        why += [f'Version {o.version} still lacks:'] + [f'- {line}' for line in stop]
     busy = [a(r).get('state') for r in s['submissions'] if a(r).get('state') != 'READY_FOR_REVIEW']
     if busy:
-        raise Problem(f'Not submitted: Apple still has an earlier submission of the iPhone app ({", ".join(busy)}).')
-    # A submission that was put together but never sent is used again.
-    draft = next(iter(s['submissions']), None)
+        why.append(f'Apple still has an earlier submission of the iPhone app ({", ".join(busy)}).')
+    drafts = [r for r in s['submissions'] if a(r).get('state') == 'READY_FOR_REVIEW']
+    if len(drafts) > 1:
+        why.append(f'Apple has {len(drafts)} submissions of the iPhone app that were put together and never sent: '
+                   'remove them on App Store Connect (the app\'s page, App Review).')
+    # A single submission that was put together but never sent is used again, when it holds nothing else.
+    draft, there = (drafts[0] if len(drafts) == 1 else None), False
+    if draft:
+        others, there = other_items(api, draft, version)
+        print(f'A submission that was never sent is there already ({draft["id"]}); it holds '
+              + ('this version' if there else 'not this version') + ''.join(f', and {x}' for x in others) + '.')
+        if others:
+            why.append('The submission that was never sent holds more than this version (' + '; '.join(others) + '), and it would '
+                       'all go to review together: remove it on App Store Connect (the app\'s page, App Review).')
+    if why:  # all said at once, so that one more run can put all of it right
+        raise Problem('\n'.join(['Not submitted.'] + why))
     if not draft:
         draft = api.make('reviewSubmissions', {'platform': PLATFORM}, app=('apps', s['app']['id']))  # doc: post-v1-reviewsubmissions
-    # doc: get-v1-reviewsubmissions-_id_-items
-    items, _ = api.rows(q(f'/v1/reviewSubmissions/{draft["id"]}/items', {'include': 'appStoreVersion', 'limit': 200}))
-    if version['id'] not in [related(i, 'appStoreVersion').get('id') for i in items]:
+    if not there:
         # doc: post-v1-reviewsubmissionitems. The version's pictures go to review with it.
         api.call('POST', '/v1/reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems', 'relationships': {
             'reviewSubmission': {'data': {'type': 'reviewSubmissions', 'id': draft['id']}},
@@ -809,10 +913,12 @@ def submit(api, o):
         return
     now = api.call('GET', f'/v1/appStoreVersions/{version["id"]}')['data']  # doc: get-v1-appstoreversions-_id_
     print(f'Submitted. Review submission: {a(sent.get("data")).get("state")}. Version {o.version}: {state(now)}, '
-          f'release {a(now).get("releaseType")}.')
+          f'release {a(now).get("releaseType")}, build {o.build}.')
 
 
 def status(api, o):
+    if o.submission and pathlib.Path(o.submission).is_file():
+        o.version = read_submission(o.submission)[0]
     s = look(api, o.version)
     if o.version and not s['version']:
         s = look(api)
@@ -822,40 +928,87 @@ def status(api, o):
     report(s, settings()['ageRating'])
 
 
+def at_commit(path, commit):
+    """The file's bytes at a commit; None when it was not there; False when the commit is not known here."""
+    folder = str(path.resolve().parent)
+    known = re.fullmatch(r'[0-9a-f]{40}', commit or '') and set(commit) != {'0'} and subprocess.run(
+        ['git', 'cat-file', '-e', f'{commit}^{{commit}}'], cwd=folder, capture_output=True).returncode == 0
+    if not known:
+        return False
+    shown = subprocess.run(['git', 'show', f'{commit}:./{path.name}'], cwd=folder, capture_output=True)
+    return shown.stdout if shown.returncode == 0 else None
+
+
+def folder_at(folder, commit):
+    """The name git has for all that a folder holds at a commit; None when the folder or the commit is not there."""
+    known = subprocess.run(['git', 'rev-parse', '--verify', '--quiet', f'{commit}:./'], cwd=str(folder), capture_output=True, text=True)
+    return known.stdout.strip() or None if known.returncode == 0 else None
+
+
+def plan(o):
+    """What this push leads to, for ios-submit.yml: the step outputs `prepare` and `submit`."""
+    path = pathlib.Path(o.submission)
+    prepare = submit = False
+    # The commit master is at now (MASTER), when the workflow gives it. A run started again later, or
+    # one that waited behind another, would otherwise put an older listing back over a newer one,
+    # or hand in what an older file said.
+    master, folder = os.environ.get('MASTER', ''), path.resolve().parent
+    if master and (not re.fullmatch(r'[0-9a-f]{40}', master) or folder_at(folder, master) != folder_at(folder, 'HEAD')):
+        print(f'::warning title=Nothing prepared::master no longer has in {folder.name} what this run\'s commit has: a newer change was '
+              'merged, or this is an old run started again. Nothing is prepared or handed in from here; the run of the newer change does that.')
+    elif not path.is_file():
+        print(f'There is no {path.name}: only `status` runs, which changes nothing. ios/appstore/README.md says how a version is handed in.')
+    else:
+        version, build, release = read_submission(path)
+        prepare = True
+        print(f'{path.name}: version {version}, build {build}, release {release}.')
+        # The commit that master was at before the push (github.event.before), from the environment:
+        # nothing that comes from outside is put into a command line.
+        before = at_commit(path, os.environ.get('BEFORE', ''))
+        if before is False:
+            print(f'::warning title=Not handed in::The commit before this push is not known here, so nobody can tell whether the push '
+                  f'changed {path.name}. Version {version} is prepared and not handed in. To hand it in, merge a change to the file.')
+        elif before == path.read_bytes():
+            print(f'This push did not change {path.name}: version {version} is prepared at Apple, and not handed in.')
+        else:
+            submit = True
+            print(f'This push changed {path.name}: version {version} is prepared at Apple and then handed to App Review with build {build}.')
+    lines = f'prepare={str(prepare).lower()}\nsubmit={str(submit).lower()}\n'
+    if os.environ.get('GITHUB_OUTPUT'):
+        with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as f:
+            f.write(lines)
+    else:
+        print(lines, end='')
+
+
 def main(args):
     def version(text):
-        if not re.fullmatch(r'\d+(\.\d+){1,2}', text):
+        if not VERSION.fullmatch(text):
             raise argparse.ArgumentTypeError('a version is two or three numbers with dots, like 6.0.0')
-        return text
-
-    def build(text):
-        if not re.fullmatch(r'\d+', text):
-            raise argparse.ArgumentTypeError('a build is a number')
         return text
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     commands = parser.add_subparsers(dest='command', required=True)
     c = commands.add_parser('status')
     c.add_argument('--version', type=version)
+    c.add_argument('--submission')
+    c = commands.add_parser('plan')
+    c.add_argument('--submission', default=SUBMISSION)
     c = commands.add_parser('prepare')
-    c.add_argument('--version', type=version, required=True)
-    c.add_argument('--build', type=build, required=True)
-    c.add_argument('--listing', action='append')
-    c.add_argument('--release', choices=['manual', 'after-approval'])
+    c.add_argument('--submission', default=SUBMISSION)
+    c.add_argument('--listing', default=LISTING)
+    c.add_argument('--pictures', action='append')
     c.add_argument('--dry-run', action='store_true')
     c = commands.add_parser('submit')
-    c.add_argument('--version', type=version, required=True)
-    c.add_argument('--confirm')
-    c.add_argument('--release', choices=['manual', 'after-approval'])
+    c.add_argument('--submission', default=SUBMISSION)
     c.add_argument('--dry-run', action='store_true')
     o = parser.parse_args(args)
-    if o.command in ('prepare', 'submit'):
-        # MANUAL: approval does not put the app on the App Store by itself; the owner releases it.
-        # `prepare` sets what is named here, and `submit` refuses a version that has something else.
-        o.release = {'manual': 'MANUAL', 'after-approval': 'AFTER_APPROVAL', None: settings()['releaseType']}[o.release]
     with tempfile.TemporaryDirectory() as d:
         try:
-            {'status': status, 'prepare': prepare, 'submit': submit}[o.command](
-                Store(asc.secrets(os.environ), d, getattr(o, 'dry_run', False)), o)
+            if o.command == 'plan':  # asks Apple nothing, and needs no key
+                plan(o)
+            else:
+                {'status': status, 'prepare': prepare, 'submit': submit}[o.command](
+                    Store(asc.secrets(os.environ), d, getattr(o, 'dry_run', False)), o)
         except Problem as p:
             for line in str(p).splitlines():
                 print(f'::error::{line}')
