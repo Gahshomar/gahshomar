@@ -28,22 +28,20 @@ SIZES = {
     "l": (0.082, 18, "Bold"),
     "m": (0.068, 16, "SemiBold"),
     "s": (0.058, 14, "Medium"),
-    # The glance: the date and the app's name above it, as large as the watch's own English
-    # there. They hold only the letters those lines need (GLANCE).
+    # The date in the glance, as large as the watch's own English there. They hold only the
+    # letters dates need (GLANCE).
     "g": (0.1, 22, "Bold"),
     "k": (0.084, 18, "Bold"),  # for longer dates
     "h": (0.072, 14, "Bold"),  # for the longest dates
-    "t": (0.068, 15, "Regular"),
 }
 PUA = 0xE000
 ZWJ = "\u200d"
 LETTERS = "ءآأؤإئابةتثجحخدذرزسشصضطظعغفقلمنهوپچژکگیۀ"
-# What each glance font can be asked to draw: numbers with the months of both name sets
-# (CoreTables.mc), and the app's name (Words.get(:app)).
+# What the glance fonts can be asked to draw: numbers with the months of both name sets
+# (CoreTables.mc).
 GLANCE = {
     "g": "فروردین اردیبهشت خرداد تیر مرداد شهریور مهر آبان آذر دی بهمن اسفند "
          "حمل ثور جوزا سرطان اسد سنبله میزان عقرب قوس جدی دلو حوت ۰۱۲۳۴۵۶۷۸۹",
-    "t": "گاه\u200cشمار",
 }
 GLANCE["k"] = GLANCE["h"] = GLANCE["g"]
 # The largest font also draws only dates, on Today and as the converter's first try. All other
