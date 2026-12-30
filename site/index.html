@@ -359,10 +359,10 @@ const T = {
     altWidgets: 'Home screen widgets on iPhone', altTile: 'Today widget on Android', altGarmin: 'Date converter on a Garmin Forerunner watch', altAWatch: 'Today on Apple Watch',
     facts: [['offline', 'No account', 'Nothing to sign up for, no server'], ['lock', 'Private', 'Your events are kept on your device'], ['native', 'Native everywhere', 'Stock controls on each system'], ['lang', 'Persian and English', 'Afghan month names too'], ['code', 'Free', 'Open source, MIT licence']],
     comma: ', ', next: (n, d, count) => d === 0 ? n + ' is today' : d === 1 ? n + ' is tomorrow' : n + ' in ' + count + ' days',
-    st: { ok: 'Ready', wip: 'Preview', test: 'In testing', design: 'In design', plan: 'Planned' },
+    st: { ok: 'Ready', test: 'In testing', design: 'In design', plan: 'Planned' },
     devs: [
       ['web', 'Web', 'ok', 'Any browser on any device. Add it to your home screen and it opens like an app.', 'Open the app', 'app/'],
-      ['android', 'Android and Wear OS', 'wip', 'Phones, foldables and tablets, with widgets and a Quick Settings tile, plus a watch app with a tile and today’s Persian date on the watch face.', 'Download the preview', 'https://github.com/Gahshomar/gahshomar/releases', 'Google Play later.'],
+      ['android', 'Android and Wear OS', 'test', 'Phones, foldables and tablets, with widgets and a Quick Settings tile, plus a watch app with a tile and today’s Persian date on the watch face.', 'Join the test', 'https://play.google.com/apps/testing/org.gahshomar.gahshomar'],
       ['apple', 'iPhone and iPad', 'test', 'Home and Lock Screen widgets, Siri shortcuts and an Apple Watch app.', '', '', 'App Store later.'],
       ['garmin', 'Garmin watches', 'ok', 'A Connect IQ app for 49 Garmin watches: a glance, today, coming occasions and a converter between Persian and Gregorian dates.', 'Connect IQ Store', 'https://apps.garmin.com/apps/4d0848a4-7c47-444b-9441-548aa257ba0a'],
       ['mac', 'Mac', 'plan', 'A menu bar date, widgets and Spotlight.'],
@@ -396,10 +396,10 @@ const T = {
     altWidgets: 'ابزارک‌های صفحهٔ اصلی آیفون', altTile: 'ابزارک امروز در اندروید', altGarmin: 'تبدیل تاریخ روی ساعت گارمین Forerunner', altAWatch: 'امروز روی اپل واچ',
     facts: [['offline', 'بی‌حساب کاربری', 'نه ثبت‌نامی، نه سروری'], ['lock', 'خصوصی', 'رویدادها روی دستگاه خودتان نگه داشته می‌شوند'], ['native', 'هماهنگ با هر دستگاه', 'کنترل‌های خود هر سیستم'], ['lang', 'فارسی و انگلیسی', 'با نام ماه‌های افغانستان'], ['code', 'رایگان', 'متن‌باز با پروانهٔ MIT']],
     comma: '، ', next: (n, d, count) => d === 0 ? n + ' امروز است' : d === 1 ? n + ' فرداست' : count + ' روز تا ' + n,
-    st: { ok: 'آماده', wip: 'پیش‌نمایش', test: 'در حال آزمایش', design: 'در حال طراحی', plan: 'برنامه‌ریزی‌شده' },
+    st: { ok: 'آماده', test: 'در حال آزمایش', design: 'در حال طراحی', plan: 'برنامه‌ریزی‌شده' },
     devs: [
       ['web', 'وب', 'ok', 'در هر مرورگر و هر دستگاهی. آن را به صفحهٔ اصلی بیفزایید تا مثل یک برنامه باز شود.', 'باز کردن برنامه', 'app/'],
-      ['android', 'اندروید و Wear OS', 'wip', 'گوشی، تاشو و تبلت، با ابزارک و کاشی تنظیمات سریع، و برنامهٔ ساعت با یک کاشی و تاریخ شمسی امروز روی صفحهٔ ساعت.', 'دریافت پیش‌نمایش', 'https://github.com/Gahshomar/gahshomar/releases', 'به‌زودی در گوگل‌پلی.'],
+      ['android', 'اندروید و Wear OS', 'test', 'گوشی، تاشو و تبلت، با ابزارک و کاشی تنظیمات سریع، و برنامهٔ ساعت با یک کاشی و تاریخ شمسی امروز روی صفحهٔ ساعت.', 'پیوستن به آزمایش', 'https://play.google.com/apps/testing/org.gahshomar.gahshomar'],
       ['apple', 'آیفون و آیپد', 'test', 'ابزارک صفحهٔ اصلی و قفل، میان‌برهای Siri و برنامهٔ اپل واچ.', '', '', 'به‌زودی در اپ‌استور.'],
       ['garmin', 'ساعت‌های گارمین', 'ok', 'برنامهٔ Connect IQ برای ۴۹ مدل ساعت گارمین: نگاه سریع، امروز، مناسبت‌های پیش رو و تبدیل تاریخ شمسی و میلادی.', 'فروشگاه Connect IQ', 'https://apps.garmin.com/apps/4d0848a4-7c47-444b-9441-548aa257ba0a'],
       ['mac', 'مک', 'plan', 'تاریخ در نوار منو، ابزارک و Spotlight.'],
@@ -500,7 +500,7 @@ const link = (r) => (PATHS ? r + '/' : '#' + r);
 const ROUTE = { web: 'web', android: 'android', apple: 'apple', garmin: 'garmin', mac: 'mac', win: 'windows', linux: 'linux', ai: 'assistants' };
 const PL = {
   web: { icon: 'web', st: 'ok', shots: { all: [['web', 'laptop', 'cWeb'], ['wtab', 'atab', 'cWtab'], ['wphone', 'aphone', 'cWphone'], ['export', 'aphone', 'cExport']] } },
-  android: { icon: 'android', st: 'wip', shots: { all: [['and-phone', 'aphone', 'cAndPhone'], ['tablet', 'atab', 'cTablet'], ['and-wmonth', 'card sm', 'cWmonth'], ['and-coming', 'card sm', 'cComing'], ['tile', 'card sm', 'cTile'], ['wear', 'wear', 'cWear'], ['wear-dates', 'wear', 'cWearDates']] } },
+  android: { icon: 'android', st: 'test', shots: { all: [['and-phone', 'aphone', 'cAndPhone'], ['tablet', 'atab', 'cTablet'], ['and-wmonth', 'card sm', 'cWmonth'], ['and-coming', 'card sm', 'cComing'], ['tile', 'card sm', 'cTile'], ['wear', 'wear', 'cWear'], ['wear-dates', 'wear', 'cWearDates']] } },
   apple: { icon: 'apple', st: 'test', shots: { fa: [['iphone', 'iphone', 'cIphone'], ['widgets', 'cut', 'cWidgets'], ['ios-month', 'iphone', 'cIosMonth'], ['ios-export', 'iphone', 'cIosExport'], ['awatch-today', 'awatch', 'cAWToday'], ['awatch-month', 'awatch', 'cAWMonth']], en: [['iphone', 'iphone', 'cIphone'], ['widgets', 'cut', 'cWidgets'], ['ipad', 'ipad', 'cIpad'], ['ios-yalda', 'iphone', 'cYalda'], ['ios-year', 'iphone', 'cYear'], ['awatch-today', 'awatch', 'cAWToday'], ['awatch-month', 'awatch', 'cAWMonth']] } },
   garmin: { icon: 'garmin', st: 'ok', shots: { all: [['garmin-dates', 'garmin', 'cGDates'], ['garmin', 'garmin', 'cGToday'], ['garmin-coming', 'garmin', 'cGComing'], ['garmin-glance', 'garmin', 'cGGlance']] } },
   mac: { icon: 'mac', st: 'plan', shots: { all: [['mac', 'wall', 'cMac'], ['mac-bar', 'card', 'cMacBar']] } },
@@ -524,7 +524,7 @@ const PT = {
         btn: 'Open the app', href: 'app/', get: ['Works in current Chrome, Safari, Firefox and Edge, on phones, tablets and computers.', 'On a phone, use “Add to Home Screen” to open it like an app.'] },
       android: { h: 'Gahshomar for Android', lede: 'A Google-style app for phones, foldables and tablets, with widgets, a Quick Settings tile and a Wear OS watch app. Colours follow your wallpaper.',
         f: [['Widgets', 'Today, the month and what’s coming up, all on the Persian calendar.'], ['Quick Settings tile', 'Its icon shows today’s Persian day number.'], ['Foldables and tablets', 'Unfolded or on a tablet, the day and its events sit beside the month, with pinned dates underneath.'], ['Wear OS', 'A watch app that converts any date between the two calendars, with a tile, and today’s Persian date on the watch face. Your events come from the phone.'], ['Into Google Calendar', 'Export your yearly events to Google, Samsung or any calendar app.'], ['Persian and English', 'Follows your phone’s language at first, and Afghan month names are a setting.']],
-        btn: 'Download the preview', href: 'https://github.com/Gahshomar/gahshomar/releases', get: ['Preview builds are on GitHub: gahshomar-android.apk for the phone and gahshomar-wear-os.apk for the watch.', 'They are signed with a test key, so your phone asks you to allow installs from your browser.', 'Needs Android 8 or newer; the watch app needs Wear OS 3 or newer. Google Play comes later.'] },
+        btn: 'Join the test on Google Play', href: 'https://play.google.com/apps/testing/org.gahshomar.gahshomar', get: ['Open the link with the Google account you use on your phone, and join the test.', 'Then install Gahshomar from Google Play. New versions arrive like any other update.', 'Needs Android 8 or newer. The watch app comes to Google Play later.'] },
       apple: { h: 'Gahshomar for iPhone and iPad', lede: 'Built with SwiftUI and Apple’s own controls, so it sits beside Apple Calendar as if Apple made it.',
         f: [['Widgets', 'Home Screen and Lock Screen widgets with today’s Persian date and what’s coming up.'], ['Siri and Shortcuts', 'Ask for today’s Persian date or convert a day, through App Intents.'], ['iPad', 'Pinned dates beside or under the month, and a side column you can widen.'], ['Into Apple Calendar', 'Export your yearly events with reminders, then let Calendar remind you.'], ['Fast to change', 'Persian or Gregorian, month and year are each one tap away.'], ['Apple Watch', 'Today, coming up and a date converter on your wrist, with complications on the watch face.']],
         get: ['Not in the App Store yet. The app is being tested with a small group through TestFlight.', 'The App Store comes later.'] },
@@ -561,7 +561,7 @@ const PT = {
         btn: 'باز کردن برنامه', href: 'app/', get: ['در نسخه‌های تازهٔ کروم، سافاری، فایرفاکس و اج، روی گوشی، تبلت و رایانه کار می‌کند.', 'روی گوشی با «افزودن به صفحهٔ اصلی» آن را مثل یک برنامه باز کنید.'] },
       android: { h: 'گاه‌شمار برای اندروید', lede: 'برنامه‌ای به سبک گوگل برای گوشی، تاشو و تبلت، با ابزارک، کاشی تنظیمات سریع و برنامهٔ ساعت Wear OS. رنگ‌ها از کاغذدیواری شما می‌آیند.',
         f: [['ابزارک‌ها', 'امروز، ماه و پیش رو، همه بر پایهٔ تقویم شمسی.'], ['کاشی تنظیمات سریع', 'نمادش شمارهٔ روز شمسی امروز را نشان می‌دهد.'], ['تاشو و تبلت', 'در حالت باز یا روی تبلت، روز و رویدادهایش کنار ماه می‌نشینند و سنجاق‌ها زیر آن.'], ['Wear OS', 'برنامهٔ ساعت هر تاریخی را میان دو تقویم تبدیل می‌کند، با یک کاشی و تاریخ شمسی امروز روی صفحهٔ ساعت. رویدادها از گوشی می‌آیند.'], ['به تقویم گوگل', 'رویدادهای سالانه را به تقویم گوگل، سامسونگ یا هر برنامهٔ تقویمی بفرستید.'], ['فارسی و انگلیسی', 'در آغاز زبان گوشی را دنبال می‌کند و نام ماه‌های افغانستان یک گزینه است.']],
-        btn: 'دریافت پیش‌نمایش', href: 'https://github.com/Gahshomar/gahshomar/releases', get: ['نسخه‌های پیش‌نمایش در گیت‌هاب‌اند: gahshomar-android.apk برای گوشی و gahshomar-wear-os.apk برای ساعت.', 'با کلید آزمایشی امضا شده‌اند، پس گوشی از شما می‌خواهد نصب از مرورگر را اجازه دهید.', 'اندروید ۸ یا تازه‌تر لازم است؛ برنامهٔ ساعت Wear OS ۳ یا تازه‌تر می‌خواهد. گوگل‌پلی بعدها.'] },
+        btn: 'پیوستن به آزمایش در گوگل‌پلی', href: 'https://play.google.com/apps/testing/org.gahshomar.gahshomar', get: ['پیوند را با همان حساب گوگلی که روی گوشی دارید باز کنید و به آزمایش بپیوندید.', 'سپس گاه‌شمار را از گوگل‌پلی نصب کنید. نسخه‌های تازه مثل هر برنامهٔ دیگری به‌روز می‌شوند.', 'اندروید ۸ یا تازه‌تر لازم است. برنامهٔ ساعت بعدها به گوگل‌پلی می‌آید.'] },
       apple: { h: 'گاه‌شمار برای آیفون و آیپد', lede: 'با SwiftUI و کنترل‌های خود اپل ساخته شده، پس کنار تقویم اپل می‌نشیند انگار اپل ساخته است.',
         f: [['ابزارک‌ها', 'ابزارک‌های صفحهٔ اصلی و قفل با تاریخ شمسی امروز و پیش رو.'], ['Siri و Shortcuts', 'تاریخ شمسی امروز را بپرسید یا روزی را تبدیل کنید، با App Intents.'], ['آیپد', 'سنجاق‌ها کنار یا زیر ماه و ستون کناری که می‌توانید پهن‌ترش کنید.'], ['به تقویم اپل', 'رویدادهای سالانه را با یادآوری بفرستید و بگذارید تقویم یادتان بیندازد.'], ['تغییر سریع', 'شمسی یا میلادی، ماه و سال، هر کدام با یک لمس.'], ['اپل واچ', 'امروز، پیش رو و تبدیل تاریخ روی مچ، با کمپلیکیشن روی صفحهٔ ساعت.']],
         get: ['هنوز در اپ‌استور نیست. برنامه با گروهی کوچک در TestFlight آزمایش می‌شود.', 'اپ‌استور در گام بعدی است.'] },
@@ -594,14 +594,14 @@ function platPage(id, lang) {
     '<a class="back" href="' + (PATHS ? './' : '') + '#devices"><span class="flipx" aria-hidden="true">←</span> ' + esc(pt.back) + '</a>' +
     '<div class="pt">' + svg(P.icon) + '<h1>' + esc(pp.h) + '</h1><span class="st ' + stClass(P.st) + '">' + esc(t.st[P.st]) + '</span></div>' +
     '<p class="lede">' + esc(pp.lede) + '</p>' +
-    (pp.btn ? '<div class="cta"><a class="pill' + (P.st === 'ok' || P.st === 'wip' ? ' sugg' : '') + '" href="' + esc(pp.href) + '">' + esc(pp.btn) + '</a></div>' : '') +
+    (pp.btn ? '<div class="cta"><a class="pill' + (P.st === 'ok' || P.st === 'test' ? ' sugg' : '') + '" href="' + esc(pp.href) + '">' + esc(pp.btn) + '</a></div>' : '') +
     '</div></section>' +
     (shots.length ? '<section class="gal-band"><div class="w"><div class="galhead"><h2>' + esc(pt.picsH) + '</h2><span class="sp"></span><button class="rb" data-dir="-1" aria-label="' + esc(pt.prev) + '"><span class="flipx">‹</span></button><button class="rb" data-dir="1" aria-label="' + esc(pt.next) + '"><span class="flipx">›</span></button></div>' +
       '<div class="gal" tabindex="0">' + shots.map(fig).join('') + '</div></div></section>' : '') +
     (pp.ex ? '<section class="gal-band"><div class="w"><div class="chat"><p class="q">' + esc(pp.ex[0]) + '</p><p class="a">' + esc(pp.ex[1]) + '</p><span class="dnote">' + esc(pp.ex[2]) + '</span></div></div></section>' : '') +
     '<section class="pfeat"><div class="w"><h2>' + esc(pt.whatH) + '</h2><div class="fgrid">' + pp.f.map(([h, s]) => '<div><h3>' + esc(h) + '</h3><p>' + esc(s) + '</p></div>').join('') + '</div></div></section>' +
     '<section class="pget"><div class="w"><h2>' + esc(pt.getH) + '</h2><ul>' + pp.get.map((g) => '<li>' + esc(g) + '</li>').join('') + '</ul>' +
-    (pp.btn ? '<a class="pill' + (P.st === 'ok' || P.st === 'wip' ? ' sugg' : '') + '" href="' + esc(pp.href) + '">' + esc(pp.btn) + '</a>' : '') + '</div></section>' +
+    (pp.btn ? '<a class="pill' + (P.st === 'ok' || P.st === 'test' ? ' sugg' : '') + '" href="' + esc(pp.href) + '">' + esc(pp.btn) + '</a>' : '') + '</div></section>' +
     '<section class="pother"><div class="w"><h2>' + esc(pt.otherH) + '</h2><div class="orow">' + others + '</div></div></section>';
 }
 const stClass = (s) => (s === 'test' ? 'wip' : s === 'design' ? 'plan' : s);
