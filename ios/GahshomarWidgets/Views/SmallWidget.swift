@@ -76,7 +76,8 @@ struct SmallView: View {
             .padding(.horizontal, 10 * s)
             .padding(.top, (plan.tight ? 10 : 13) * s)
             .padding(.bottom, (plan.tight ? 8 : 10) * s)
-            .frame(width: geo.size.width, height: geo.size.height)
+            // Without events the date alone is narrower than the widget: it stays at the edge.
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
         }
         .environment(\.layoutDirection, data.lang.isRTL ? .rightToLeft : .leftToRight)
     }
