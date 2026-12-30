@@ -24,6 +24,7 @@ export default defineConfig({
   webServer: live ? undefined : [
     { command: 'npm run preview -- --port 4173 --strictPort', port: 4173, reuseExistingServer: !process.env.CI },
     // The website with this build of the app under /app/, as gahshomar.org has it, for e2e/site.spec.ts.
-    { command: 'python3 ../site/tools/preview.py 4174', port: 4174, reuseExistingServer: !process.env.CI },
+    // It is asked to end (not killed, which is the default), so that it removes its copy of the site.
+    { command: 'python3 ../site/tools/preview.py 4174', port: 4174, reuseExistingServer: !process.env.CI, gracefulShutdown: { signal: 'SIGTERM', timeout: 2000 } },
   ],
 });
