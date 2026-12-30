@@ -87,6 +87,8 @@ dependencies {
     implementation(libs.wear.protolayout.expression)
     implementation(libs.wear.complications)
     implementation(libs.play.wearable)
+    // The Play services library asks for a 2019 version, which Play reports as outdated.
+    constraints { implementation(libs.fragment) }
     implementation(libs.concurrent.futures)
     debugImplementation(libs.compose.ui.tooling)
     // Draws the tile in the unit tests; debug only because AGP merges no resources from test dependencies.
