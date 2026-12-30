@@ -587,9 +587,21 @@ rules:
       in both UI languages (English "27 Azar 1405"): no Gregorian date, event or countdown; the
       OS clock already shows the Gregorian date. What opens from it (popups, flyouts, tooltips)
       and widgets from 2 x 2 or of Windows' small size (small-widget-coming-up) may list events with countdowns, and interactive ones carry the quick controls
-      (switch, 3x4 month, year, arrows, Today); a tapped day shows its Persian date.
+      (switch, 3x4 month, year, arrows, Today); where a day can be tapped, see selected-day-both-calendars.
     applies: [ios, mac, watch, android, wear, windows, gnome, kde, linux, garmin]
     review: Does any always-visible glance text (bar label, tray label, tile, complication, Lock Screen widget, widget below 2 x 2) show a Gregorian date, an event or a countdown? (Popups, flyouts and widgets from 2 x 2 may show events.)
+
+  - id: selected-day-both-calendars
+    since: 2026-12-30
+    rule: >-
+      Where a day can be tapped in a widget or in what opens from a bar (the large month widget, the
+      Mac's menu bar panel), the selected day, today until another is tapped, stands in both
+      calendars: "Friday 27 Azar 1405" and under it, in grey, "December 18, 2026", without the
+      calendars' names (two-dates-unnamed). A tap changes both. Surfaces without days to tap stay
+      Persian only (glance-persian-only). The other apps follow one at a time and are added to
+      `applies` then.
+    applies: [ios, mac]
+    review: In the pictures of the large month widget and the Mac's menu bar panel, before and after a tap on a day, does the selected day stand in both calendars, whole, and do both dates belong to the same day?
 
   - id: small-widget-coming-up
     since: 2026-12-26
@@ -730,10 +742,10 @@ rules:
       offers apps there from 2 x 2 to 4 x 4: 2 x 2, 4 x 2 and 4 x 4 (columns x rows). iOS has no
       1 x 1, 2 x 1, 1 x 2 or 2 x 4 widget for apps on the Home Screen; the small ones are on the Lock
       Screen (circular, rectangular) and in Control Center.
-      In the 4 x 4 month every day can be tapped: it is marked and its Persian weekday and date
-      stand above the grid, until Today or midnight.
+      In the 4 x 4 month every day can be tapped: it is marked and its weekday and
+      its date in both calendars (selected-day-both-calendars) stand above the grid, until Today or midnight.
     applies: [ios]
-    review: Do the pictures show the widget at 2 x 2, 4 x 2 and 4 x 4, each filled and with nothing cut off, and a tapped day with its Persian date above the month?
+    review: Do the pictures show the widget at 2 x 2, 4 x 2 and 4 x 4, each filled and with nothing cut off, and a tapped day with its date in both calendars above the month?
 
   - id: garmin-watch-faces
     since: 2026-12-24

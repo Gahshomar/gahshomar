@@ -3,7 +3,7 @@ import GahshomarCore
 
 /// What the interactive large widget shows: a month (‹ › change it, Today goes back, the switch
 /// picks Persian or Gregorian) or, after a tap on its title, that year's 12 months (‹ › change the
-/// year, a month opens it). A tapped day shows its Persian date above the grid. Kept in the shared store; a new day starts again on today's Persian month.
+/// year, a month opens it). A tapped day shows its date in both calendars above the grid. Kept in the shared store; a new day starts again on today's Persian month.
 public struct WidgetMonth: Codable, Equatable {
     public enum Mode: String, Codable { case days, months }
 
