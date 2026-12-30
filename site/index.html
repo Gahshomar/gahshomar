@@ -173,6 +173,7 @@ header .sugg{min-height:40px;padding:0 16px;font-size:15px}
 .pother{background:var(--bar);border-top:1px solid var(--sep);padding-block:clamp(32px,5vw,56px)}
 .orow{margin-top:16px;display:flex;flex-wrap:wrap;gap:10px}
 .orow .pill{white-space:normal;text-align:start;padding-block:8px}.orow .pill svg{width:20px;height:20px}
+/* for ← and → only: the browser itself turns ‹ and › round in Persian */
 [dir=rtl] .flipx{display:inline-block;transform:scaleX(-1)}
 /* the idea behind the icon */
 #icon{padding-block:clamp(40px,6vw,72px)}
@@ -605,7 +606,7 @@ function platPage(id, lang) {
     '<p class="lede">' + esc(pp.lede) + '</p>' +
     (btns ? (pp.note ? '<p class="getnote">' + esc(pp.note) + '</p>' : '') + '<div class="cta">' + btns + '</div>' : '') +
     '</div></section>' +
-    (shots.length ? '<section class="gal-band"><div class="w"><div class="galhead"><h2>' + esc(pt.picsH) + '</h2><span class="sp"></span><button class="rb" data-dir="-1" aria-label="' + esc(pt.prev) + '"><span class="flipx">‹</span></button><button class="rb" data-dir="1" aria-label="' + esc(pt.next) + '"><span class="flipx">›</span></button></div>' +
+    (shots.length ? '<section class="gal-band"><div class="w"><div class="galhead"><h2>' + esc(pt.picsH) + '</h2><span class="sp"></span><button class="rb" data-dir="-1" aria-label="' + esc(pt.prev) + '">‹</button><button class="rb" data-dir="1" aria-label="' + esc(pt.next) + '">›</button></div>' +
       '<div class="gal" tabindex="0">' + shots.map(fig).join('') + '</div></div></section>' : '') +
     (pp.ex ? '<section class="gal-band"><div class="w"><div class="chat"><p class="q">' + esc(pp.ex[0]) + '</p><p class="a">' + esc(pp.ex[1]) + '</p><span class="dnote">' + esc(pp.ex[2]) + '</span></div></div></section>' : '') +
     '<section class="pfeat"><div class="w"><h2>' + esc(pt.whatH) + '</h2><div class="fgrid">' + pp.f.map(([h, s]) => '<div><h3>' + esc(h) + '</h3><p>' + esc(s) + '</p></div>').join('') + '</div></div></section>' +
