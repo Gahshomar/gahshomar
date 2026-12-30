@@ -252,6 +252,11 @@ jobs:
           xcodebuild -version
           xcodebuild build-for-testing -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
             -destination "generic/platform=iOS Simulator" -derivedDataPath ios/DerivedData -quiet ARCHS=arm64
+          # Xcode's own film of every test is off (ios/project.yml says why). What the build wrote about
+          # that into the file that the tests are started from, to see here that it still is:
+          plutil -p ios/DerivedData/Build/Products/*.xctestrun > testrun.txt || true
+          grep -i -e AttachmentLifetime -e ScreenCapture testrun.txt | sort | uniq -c || true
+          grep -q keepNever testrun.txt || echo "::warning title=Xcode may film the tests again::The file the tests are started from does not say keepNever (ios/project.yml)"
           # tar keeps the links and permissions inside the app bundles.
           tar -czf products.tgz -C ios/DerivedData/Build Products
       - uses: actions/upload-artifact@v4
@@ -264,7 +269,10 @@ jobs:
     name: newest (${{ matrix.device }})
     needs: newest-build
     runs-on: xcode-27
-    # The iPhone's tests took 57 minutes on 2026-12-25.
+    # The iPhone's tests took 57 minutes on 2026-12-25; in the runs after, the whole job took 39 to 46.
+    # A job that GitHub shows as cancelled, with no step and no machine's name, did not reach this
+    # limit: GitHub had no Mac for it and gave up after 15 minutes or more ("The job was not acquired by
+    # Runner of type hosted even after multiple attempts").
     timeout-minutes: 80
     strategy:
       fail-fast: false

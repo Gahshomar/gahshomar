@@ -21,6 +21,11 @@ final class GahshomarUITests: XCTestCase {
 
     override func tearDown() {
         endClip() // the test's video clip ends here, before the app is closed
+        // Should XCTest have ended the test inside `openApp`, what was kept back there is said now.
+        if opening {
+            opening = false
+            for issue in keptBack { super.record(issue) }
+        }
         super.tearDown()
     }
 
@@ -55,7 +60,7 @@ final class GahshomarUITests: XCTestCase {
         if !name.contains("WatchSync") { app.launchEnvironment["OS_ACTIVITY_MODE"] = "disable" }
         endClip() // the previous launch's clip ends before this app replaces it
         self.lang = lang
-        app.launch()
+        openApp(app)
         XCTAssertTrue(el(widgets ? "widgetGallery" : "today").waitForExistence(timeout: 15))
         // Named once the app is on screen: each video clip starts at its test's first step, so it
         // opens on this app and not on the previous test's.
@@ -72,6 +77,60 @@ final class GahshomarUITests: XCTestCase {
     }
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+
+    // MARK: opening the app
+
+    /// What XCTest says when the simulator does not answer for a minute while the app is closed or opened.
+    /// Both came on iOS 27, in a different test each time (three master runs on 2026-12-25 and 26:
+    /// testMonthNames, testControlCenter, testExportSummary), and the next test opened the app at once.
+    /// The app was not at fault: the record that the Mac made of itself in the third run shows the app
+    /// started and idle, iOS not yet saying that it runs, and the Mac, with 7 GB, busy making room in
+    /// its memory (ios/project.yml turns off one cause of that).
+    static let simulatorLost = ["does not have a process ID", "Failed to terminate"]
+    private var opening = false
+    private var keptBack: [XCTIssue] = []
+    private var failedWhileOpening = false
+
+    /// While the app is being opened, the two messages above are kept back for `openApp` to decide on.
+    /// Everything else, at any time, is a failure as always.
+    override func record(_ issue: XCTIssue) {
+        if opening, Self.simulatorLost.contains(where: { issue.compactDescription.contains($0) }) {
+            keptBack.append(issue)
+        } else {
+            failedWhileOpening = failedWhileOpening || opening
+            super.record(issue)
+        }
+    }
+
+    /// Closes the app if it runs and opens it with its launch arguments. XCTest gives the simulator one
+    /// minute for each and has no setting for it. When the simulator lets that minute pass, the app is
+    /// closed and opened once more, in the same test, and GitHub's page of the run gets a warning that
+    /// says so. No test is run again: this one goes on from where it was. A second loss, and any other
+    /// failure, fails the test with all that was said.
+    func openApp(_ app: XCUIApplication) {
+        var said: [XCTIssue] = []
+        for attempt in 1...2 {
+            keptBack = []
+            failedWhileOpening = false
+            opening = true
+            continueAfterFailure = true // or XCTest ends the test inside launch(), before this can decide
+            app.launch()
+            opening = false
+            said += keptBack
+            if failedWhileOpening || (attempt == 2 && !keptBack.isEmpty) { break }
+            continueAfterFailure = false
+            if keptBack.isEmpty { return }
+            let words = keptBack.map(\.compactDescription).joined(separator: "; ").replacingOccurrences(of: "\n", with: " ")
+            // GitHub shows a line of this form as a warning on the run's page.
+            print("::warning title=The simulator lost the app::\(name): \(words). Opening it once more.")
+            // The simulator has had its minute. The app it was asked for may have come meanwhile.
+            _ = app.wait(for: .runningForeground, timeout: 60)
+        }
+        keptBack = []
+        for issue in said { super.record(issue) } // all of them, so still without stopping at the first
+        continueAfterFailure = false
+        XCTFail("the app did not open")
+    }
 
     /// The twelve buttons of the month grid are equal (Amir, 2026-12-25: "Ordibehesht" was smaller).
     func checkMonthButtons() {
@@ -745,7 +804,13 @@ final class GahshomarUITests: XCTestCase {
                 system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
                     .press(forDuration: 0.05, thenDragTo: system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)))
                 field = spotlight.textFields.firstMatch.waitForExistence(timeout: 5) ? spotlight.textFields.firstMatch : spotlight.searchFields.firstMatch
-                if field.exists {
+                // Before a touch, XCTest "opens" an app that it does not yet know to be in front. Done to the
+                // search, that takes the field away, on iOS 27 under the tap, which then fails the test at once
+                // (2026-12-25). In the master runs of 2026-12-24 to 26, in the jobs ui, small and newest, all
+                // eight tests in which XCTest did that failed, and it did not happen in one that passed. So
+                // the field is touched only once XCTest knows that the search is in front; if it does not
+                // learn it in ten seconds, this try is over like one without a field.
+                if field.exists, spotlight.wait(for: .runningForeground, timeout: 10), field.exists {
                     field.tap()
                     sleep(1)
                     if field.exists { break }
@@ -981,7 +1046,7 @@ final class GahshomarUITests: XCTestCase {
             // With what the last run saved.
             app = XCUIApplication()
             app.launchArguments = ["-GahshomarToday", "2026-12-18", "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-GahshomarNoTour", "YES"]
-            app.launch()
+            openApp(app)
             let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'row-' AND label CONTAINS 'Violin'")).firstMatch
             XCTAssertTrue(reveal(row), "the event is not on the iPhone")
             row.tap()
@@ -1039,8 +1104,7 @@ final class GahshomarUITests: XCTestCase {
             // had started its page for it (2026-12-25): start again and ask again, once.
             if UIDevice.current.userInterfaceIdiom == .pad, !Self.springboard.alerts.firstMatch.waitForExistence(timeout: 20) {
                 print("Calendars: iOS did not show its question, asking again")
-                app.terminate()
-                app.launch()
+                openApp(app) // closes the one that runs
                 tap("export")
                 XCTAssertTrue(el("toCalendar").waitForExistence(timeout: 5))
                 tap("toCalendar")
@@ -1244,11 +1308,10 @@ final class GahshomarUITests: XCTestCase {
     /// it. The device language stays English, so a language the app did not save would be lost too.
     func reopen(in lang: AppLang) {
         endClip()
-        app.terminate()
         app.launchArguments = ["-GahshomarToday", "2026-12-18", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
                                "-GahshomarAppearance", "light"]
         self.lang = lang
-        app.launch()
+        openApp(app) // closes the one that runs, then opens it
         XCTAssertTrue(el("today").waitForExistence(timeout: 15))
         step("The app was closed and opened again", "برنامه بسته و دوباره باز شد")
         if recording { sleep(1) }
