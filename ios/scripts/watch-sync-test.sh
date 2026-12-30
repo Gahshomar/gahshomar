@@ -78,10 +78,22 @@ on_phone() {
   done
   echo "The iPhone still thinks its watch does not have the app"
 }
+# What the watch app says it got from the iPhone, and what the two simulators say of each other. On
+# 2026-12-30 (ios.yml 52854191661) the iPhone said "sent 3 values" with the app on its watch, and the
+# watch, opened 46 s later, did not show the event in 30 s; nothing told whether it never came or
+# came and was not shown.
+log_of_watch() {
+  xcrun simctl spawn "$W" log show --last "$1" --style compact --predicate 'subsystem == "org.gahshomar.Gahshomar" AND category == "watch"' || true
+  xcrun simctl list pairs || true
+}
 on_watch() {
+  local failed=0
   TEST_RUNNER_SYNC=$1 TEST_RUNNER_SCREENSHOT_DIR=$out xcodebuild test-without-building \
     -project ios/Gahshomar.xcodeproj -scheme GahshomarWatch -destination "platform=watchOS Simulator,id=$W" \
-    -derivedDataPath "$DATA" -only-testing:GahshomarWatchUITests/WatchUITests/testSync
+    -derivedDataPath "$DATA" -only-testing:GahshomarWatchUITests/WatchUITests/testSync || failed=$?
+  # Also after a failed test, which is not run again: the script ends with its failure.
+  log_of_watch 5m
+  if [ "$failed" != 0 ]; then log_of_phone 5m; exit "$failed"; fi
   xcrun simctl terminate "$W" $watch_app || true
 }
 

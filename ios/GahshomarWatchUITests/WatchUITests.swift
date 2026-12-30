@@ -74,11 +74,13 @@ final class WatchUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["27 Azar 1405"].waitForExistence(timeout: 15))
         let old = app.staticTexts["Violin exam"], new = app.staticTexts["Violin exam moved"]
         defer { snap("sync-\(change)") }
+        // A minute: it comes within a second or two of opening when it comes (ios.yml 52809953857), but
+        // in run 52854191661 it was not there after 20 s, and a wait that short cannot tell late from never.
         switch change {
-        case "add": XCTAssertTrue(old.waitForExistence(timeout: 20), "the new event did not arrive")
-        case "change": XCTAssertTrue(new.waitForExistence(timeout: 20), "the changed event did not arrive")
+        case "add": XCTAssertTrue(old.waitForExistence(timeout: 60), "the new event did not arrive")
+        case "change": XCTAssertTrue(new.waitForExistence(timeout: 60), "the changed event did not arrive")
         default:
-            XCTAssertTrue(new.waitForNonExistence(timeout: 20), "the deleted event is still there")
+            XCTAssertTrue(new.waitForNonExistence(timeout: 60), "the deleted event is still there")
         }
     }
 
