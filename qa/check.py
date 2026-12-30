@@ -334,6 +334,50 @@ def store_materials_not_on_github(files):
     return bad
 
 
+# "Clear All" of the pinned dates is beside their title and is no row of the list (decided 2026-12-30).
+# What the code has to say for that, and what the UI tests have to look at. Whether it is so on screen
+# is the tests' to see (checkClearAllBesideTitle, in ios.yml).
+PINNED_ROWS = 'ios/Gahshomar/PinnedRows.swift'
+PINNED_TAB = 'ios/Gahshomar/PinnedView.swift'
+PINNED_BOARD = 'ios/Gahshomar/TabletView.swift'
+PINNED_MAC = 'ios/GahshomarMac/PinnedTable.swift'
+PINNED_TESTS = ['ios/GahshomarUITests/GahshomarUITests.swift', 'ios/GahshomarUITests/LayoutChecks.swift']
+PINNED_WALKS = ['qa/howto/iphone.swift']
+
+
+def clear_all_beside_title(files):
+    if PINNED_TAB not in files:
+        return []
+    bad = []
+    src = {p: text_of(p) or '' for p in [PINNED_ROWS, PINNED_TAB, PINNED_BOARD, PINNED_MAC, *PINNED_TESTS, *PINNED_WALKS] if p in files}
+    if 'clearAll' in src.get(PINNED_ROWS, ''):
+        bad.append(f'{PINNED_ROWS}: "Clear All" is among the rows of the pinned dates; it is beside their title (PinnedTitleBar)')
+    tab = src[PINNED_TAB]
+    bar = re.search(r'struct PinnedTitleBar: View \{.*?\n\}\n', tab, re.S)
+    if not bar or not re.search(r'Text\(t\.pinnedTitle\).*Button\(t\.clearAll\).*accessibilityIdentifier\("clearAll"\)', bar.group(0), re.S):
+        bad.append(f'{PINNED_TAB}: no PinnedTitleBar with the title of the pinned dates and, after it, the button clearAll')
+    phone = re.search(r'struct PinnedView: View \{.*?\n\}\n', tab, re.S)
+    if not phone or not re.search(r'PinnedTitleBar\(.*\bPinnedRows\(', phone.group(0), re.S):
+        bad.append(f'{PINNED_TAB}: the iPhone\'s Pinned tab does not have PinnedTitleBar over its rows')
+    if PINNED_BOARD in src and 'PinnedTitleBar(' not in src[PINNED_BOARD]:
+        bad.append(f'{PINNED_BOARD}: the iPad\'s pinned dates do not have PinnedTitleBar over their rows')
+    if PINNED_MAC in src and not re.search(r'Text\(t\.pinnedTitle\).*?Spacer\(\)\s*Button\(t\.clearAll\)', src[PINNED_MAC], re.S):
+        bad.append(f'{PINNED_MAC}: "Clear All" is not beside the title of the Mac\'s pinned dates')
+    tests = ''.join(src.get(p, '') for p in PINNED_TESTS)
+    if 'func checkClearAllBesideTitle(' not in tests:
+        bad.append(f'{PINNED_TESTS[1]}: no checkClearAllBesideTitle, which looks where "Clear All" is with the list at rest')
+    for test, call in (('testLayouts', 'checkClearAllBesideTitle("layout-'), ('testPins', 'checkClearAllBesideTitle("pins")'),
+                       ('checkPinsInALongList', 'checkClearAllBesideTitle("pins-long")')):
+        body = re.search(r'\n    func ' + test + r'\(.*?\n    \}\n', tests, re.S)
+        if not body or call not in body.group(0):
+            bad.append(f'{test}: does not look where "Clear All" is ({call}...)')
+    for p in [*PINNED_TESTS, *PINNED_WALKS]:
+        for i, line in enumerate(src.get(p, '').splitlines(), 1):
+            if re.search(r'scrollPins\(to: el\("clearAll"\)\)', line):
+                bad.append(f'{p}:{i}: scrolls the pinned dates to reach "Clear All", which is not among them')
+    return bad
+
+
 def ci_runs_what_changed(files):
     import ci_paths
     return ci_paths.missing()
@@ -342,7 +386,7 @@ def ci_runs_what_changed(files):
 CHECKS = {f.__name__: f for f in [ci_runs_what_changed, icons_match_canonical, masked_icons_full_bleed, solar_hijri_only_secondary,
                                   no_private_words, manifests_mit, icon_licence, no_notification_permission,
                                   coming_up_60_days, garmin_permissions, site_pictures_current, videos_have_captions, week_start_order, full_app_name,
-                                  store_materials_not_on_github]}
+                                  store_materials_not_on_github, clear_all_beside_title]}
 
 # Rules that need the full git history or a slow tool; CI runs them, `--quick` skips them.
 SLOW = {'site_pictures_current'}

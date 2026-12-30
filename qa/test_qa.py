@@ -272,6 +272,49 @@ def test_automatic_branch_ci_only_runs_on_master():
                 assert trigger.get('branches') == ['master'], workflow
 
 
+def test_clear_all_is_beside_the_title_of_the_pinned_dates(tmp_path, monkeypatch):
+    """Rule clear-all-beside-title: the button is over the rows on the iPhone, as on the iPad and the Mac,
+    and the UI tests look where it is before anything is scrolled."""
+    files = [check.PINNED_ROWS, check.PINNED_TAB, check.PINNED_BOARD, check.PINNED_MAC, *check.PINNED_TESTS, *check.PINNED_WALKS]
+    assert check.clear_all_beside_title(check.tracked()) == []
+    for f in files:
+        (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(os.path.join(ROOT, f), tmp_path / f)
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    assert check.clear_all_beside_title(files) == []
+    assert check.clear_all_beside_title(['web/index.html']) == []  # a tree without the app has nothing to say
+
+    def broken(f, old, new):
+        """The check's words about the tree with `old` in `f` turned into `new`."""
+        path = tmp_path / f
+        text = path.read_text(encoding='utf-8')
+        assert old in text, f'{f} no longer has {old!r}: this test must follow the code'
+        path.write_text(text.replace(old, new), encoding='utf-8')
+        said = check.clear_all_beside_title(files)
+        path.write_text(text, encoding='utf-8')
+        return said
+
+    # As it was until 2026-12-30: the button as the last row of the iPhone's list.
+    said = broken(check.PINNED_ROWS, 'var identifier: String?', 'var clearAll: String?\n    var identifier: String?')
+    assert len(said) == 1 and 'among the rows' in said[0], said
+    said = broken(check.PINNED_TAB, 'PinnedTitleBar(font: .headline)', 'Spacer()')
+    assert len(said) == 1 and "the iPhone's Pinned tab does not have PinnedTitleBar" in said[0], said
+    said = broken(check.PINNED_TAB, '.accessibilityIdentifier("clearAll")', '')
+    assert len(said) == 1 and 'no PinnedTitleBar with the title' in said[0], said
+    said = broken(check.PINNED_BOARD, 'PinnedTitleBar()', 'Spacer()')
+    assert len(said) == 1 and said[0].startswith(check.PINNED_BOARD), said
+    said = broken(check.PINNED_MAC, 'Button(t.clearAll)', 'Button(t.done)')
+    assert len(said) == 1 and said[0].startswith(check.PINNED_MAC), said
+    # A test that no longer looks, and one that scrolls the rows for the button as before.
+    said = broken(check.PINNED_TESTS[0], 'checkClearAllBesideTitle("pins")', 'settle()')
+    assert said == ['testPins: does not look where "Clear All" is (checkClearAllBesideTitle("pins")...)'], said
+    said = broken(check.PINNED_TESTS[1], 'checkClearAllBesideTitle("layout-', 'print("layout-')
+    assert len(said) == 1 and said[0].startswith('testLayouts:'), said
+    said = broken(check.PINNED_WALKS[0], '        el("clearAll").tap()\n        openCalendarTab()\n        el("today").tap()\n        sleep(2)\n        walk.take("start")',
+                  '        scrollPins(to: el("clearAll"))\n        el("clearAll").tap()')
+    assert len(said) == 1 and said[0].startswith('qa/howto/iphone.swift:') and 'scrolls the pinned dates' in said[0], said
+
+
 def test_ios_jobs_share_the_phone_tests_without_losing_one():
     """ios.yml runs the phone's UI tests in two jobs on each iOS: SYSTEM_TESTS in a job of their own, the
     rest in the job that the website's and the App Store's pictures come from. Every test still runs

@@ -380,7 +380,8 @@ def test_the_pictures_of_the_repository_are_the_ones_decided():
     assert [p['name'] for p in listed['iphone']] == ['1-calendar', '2-birthdays', '3-widgets', '4-pinned', '5-persian', '6-export']
     assert [p['name'] for p in listed['ipad']] == ['1-board', '2-persian', '3-portrait']
     # The Pinned tab with five dates, where the month is folded to a week. With three the month stays open, and
-    # on the tests' iPhone the table then ends under the tab bar, "Clear All" half hidden (seen 2026-12-30).
+    # on the tests' iPhone the table then ends under the tab bar (seen 2026-12-30, when "Clear All" was its
+    # last row and half hidden; it is beside the title since).
     assert next(p for p in listed['iphone'] if p['name'] == '4-pinned')['screenshot'] == 'pinned-week-en-dark'
     assert [p['name'] for p in listed['apple-watch']] == ['1-today-english', '2-coming-english', '3-converter-english', '4-today-persian', '5-converter-persian']
     # The headline's font is the website's Estedad, from the repository (rule native-store-and-website-look).

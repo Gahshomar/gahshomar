@@ -1043,13 +1043,16 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertTrue(el("day-2026-12-21").isSelected)
         XCTAssertTrue(el("pin-2026-12-18").exists)
         XCTAssertFalse(el("day-2026-12-18").isSelected, "a pinned day is marked in the month")
+        // Three dates under the whole month: the table is longer than its room on an iPhone 16. "Clear All"
+        // was its last row and rested half under the tab bar (pinned-en-dark of ios.yml run 51920699566).
+        // It is beside the title now, in sight before anything is scrolled.
+        checkClearAllBesideTitle("pins")
         let row = el("pin-2026-12-21")
         scrollPins(to: row)
         // New pins go to the end, so this one counts from Nowruz, the row before it.
         XCTAssertTrue(row.label.contains("90 days"), row.label)
-        // The whole month with three pinned dates is longer than its room on an iPhone 16, and "Clear
-        // All" rests half under the tab bar (pinned-en-dark of ios.yml run 51920699566). Dragged to
-        // its end, it has to come above the bar, on every iOS this test runs on.
+        // The table still rests with its end under the tab bar, as every list longer than its room.
+        // Dragged to its end, its last line has to come above the bar, on every iOS this test runs on.
         step("To the end of the list: nothing stays under the tabs", "تا پایان فهرست: چیزی زیر زبانه‌ها نمی‌ماند")
         checkTabBarHidesNothing("pins-end", list: "pinnedList")
         XCTAssertTrue(row.exists, "the drag to the list's end removed the pinned dates")
@@ -1061,7 +1064,8 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertTrue(el("day-2026-12-20").isSelected && !el("day-2026-12-21").isSelected)
         scrollPins(to: el("pin-2026-12-20"))
         XCTAssertTrue(el("pin-2026-12-20").exists, "the pinned day is not in the list")
-        scrollPins(to: el("clearAll"))
+        // Wherever the list has been scrolled to: "Clear All" is not in it.
+        XCTAssertTrue(el("clearAll").isHittable, "Clear All is not in sight")
         tap("clearAll")
         XCTAssertTrue(app.staticTexts[t.tapToPin].waitForExistence(timeout: 3))
         openCalendarTab()
@@ -1409,7 +1413,10 @@ final class GahshomarUITests: XCTestCase {
             tap("day-2026-12-\(day)")
             tap("pinButton")
         }
-        if !board { openPinnedTab() }
+        if !board {
+            openPinnedTab()
+            checkClearAllBesideTitle("pins-long") // nine dates under the folded month
+        }
         /// The pinned dates on screen, from the top.
         func shown() -> [String] {
             let list = pinList()
@@ -1573,8 +1580,7 @@ final class GahshomarUITests: XCTestCase {
         openPins()
         XCTAssertLessThan(pinRow("2027-03-21").midY, pinRow("2026-12-21").midY)
         XCTAssertFalse(el("pin-2026-12-18").exists, "the removed date is back")
-        if !board { scrollPins(to: el("clearAll")) }
-        tap("clearAll")
+        tap("clearAll") // beside the title, on the phone too: nothing to scroll to
         XCTAssertTrue(el("pin-2027-03-21").waitForNonExistence(timeout: 3))
         closePins()
         tap("day-2026-12-21")

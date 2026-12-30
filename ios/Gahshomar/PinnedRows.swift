@@ -12,8 +12,6 @@ struct PinnedRows<Row: View, Header: View>: UIViewRepresentable {
     let direction: LayoutDirection
     /// Under the rows.
     var footer: String?
-    /// The title of a button that removes them all; without it, only the rows.
-    var clearAll: String?
     var identifier: String?
     /// Between the rows and the table's sides; without it, iOS's own. Beside another column iOS 27 left none
     /// on that side.
@@ -27,7 +25,6 @@ struct PinnedRows<Row: View, Header: View>: UIViewRepresentable {
     func makeUIView(context: Context) -> UITableView {
         let table = UITableView(frame: .zero, style: .insetGrouped)
         table.register(PinnedCell.self, forCellReuseIdentifier: "pin")
-        table.register(UITableViewCell.self, forCellReuseIdentifier: "clearAll")
         table.register(UITableViewHeaderFooterView.self, forHeaderFooterViewReuseIdentifier: "text")
         table.backgroundColor = .clear
         table.sectionHeaderTopPadding = 8
@@ -88,7 +85,8 @@ final class PinnedCell: UITableViewCell {
     var date = ""
 }
 
-/// What `PinnedRows` shows and does. The first section has the dates; the second the button that removes them.
+/// What `PinnedRows` shows and does: one section, the dates. The button that removes them all is not
+/// among them (`PinnedTitleBar`): as a last row it rested under the iPhone's tab bar.
 @MainActor
 final class PinnedRowsSource<Row: View, Header: View>: NSObject, UITableViewDataSource, UITableViewDelegate {
     private var view: PinnedRows<Row, Header>
@@ -133,26 +131,15 @@ final class PinnedRowsSource<Row: View, Header: View>: NSObject, UITableViewData
     /// A row that was made ready beside the screen may be from before the last change.
     func tableView(_ table: UITableView, willDisplay cell: UITableViewCell, forRowAt path: IndexPath) { fill(cell) }
 
-    func numberOfSections(in table: UITableView) -> Int { view.clearAll == nil ? 1 : 2 }
+    func numberOfSections(in table: UITableView) -> Int { 1 }
 
-    func tableView(_ table: UITableView, numberOfRowsInSection section: Int) -> Int { section == 0 ? rows.count : 1 }
+    func tableView(_ table: UITableView, numberOfRowsInSection section: Int) -> Int { rows.count }
 
     func tableView(_ table: UITableView, cellForRowAt path: IndexPath) -> UITableViewCell {
-        if path.section == 0 {
-            let cell = table.dequeueReusableCell(withIdentifier: "pin", for: path)
-            view.turned(cell)
-            (cell as? PinnedCell)?.date = rows[path.row].date
-            cell.contentConfiguration = view.content(rows[path.row])
-            return cell
-        }
-        let cell = table.dequeueReusableCell(withIdentifier: "clearAll", for: path)
+        let cell = table.dequeueReusableCell(withIdentifier: "pin", for: path)
         view.turned(cell)
-        let title = view.clearAll ?? "", model = view.model
-        cell.contentConfiguration = UIHostingConfiguration {
-            Button(title, role: .destructive) { withAnimation { model.clearPins() } }
-                .frame(maxWidth: .infinity)
-                .accessibilityIdentifier("clearAll")
-        }
+        (cell as? PinnedCell)?.date = rows[path.row].date
+        cell.contentConfiguration = view.content(rows[path.row])
         return cell
     }
 
