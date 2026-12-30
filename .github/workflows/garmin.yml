@@ -88,7 +88,8 @@ jobs:
     name: Build and unit tests
     needs: devices
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # The screenshots took 29 minutes on 2026-12-25 and more than 36 on 2026-12-30, when 45 cut the job off.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Watch definitions (from the devices job's cache)
