@@ -162,6 +162,13 @@ jobs:
             -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath ios/DerivedData \
             -skip-testing:GahshomarUITests/GahshomarUITests/testLayouts \
             -resultBundlePath ios/SEResults.xcresult
+      # What the app itself wrote (for the device's search: when it asked for the write and what the
+      # search answered). The simulator's log in the test results cannot be read without a Mac.
+      - name: The app's own log lines after a failure
+        if: failure() && contains(fromJSON('["ui", "ui-system", "ipad", "small"]'), matrix.suite)
+        run: |
+          xcrun simctl spawn booted log show --last 90m --style compact \
+            --predicate 'subsystem == "org.gahshomar.Gahshomar"' | tail -n 400 || true
       - name: Layout problems found
         if: matrix.suite == 'layout' && failure()
         run: cat ios/screenshots/layout/problems.txt || true
@@ -346,6 +353,13 @@ jobs:
           ok=0
           run || { ! grep -q "^Test Case .* started" test.log && echo "No test started: trying once more" && run; } || ok=1
           exit $ok
+      # What the app itself wrote (for the device's search: when it asked for the write and what the
+      # search answered). The simulator's log in the test results cannot be read without a Mac.
+      - name: The app's own log lines after a failure
+        if: failure()
+        run: |
+          xcrun simctl spawn booted log show --last 90m --style compact \
+            --predicate 'subsystem == "org.gahshomar.Gahshomar"' | tail -n 400 || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
