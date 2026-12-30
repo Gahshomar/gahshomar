@@ -247,10 +247,11 @@ public static class WidgetCards
         };
         var room = true; // for Coming up under the calendar
         var title = w.Mode == "months" ? f.Num(mo.Year) : f.MonthTitle(mo);
+        // The arrows are mirrored characters: in the right-to-left card ‹ is drawn as ›.
         body.Add(Columns(
             Column([Text(title + " ⌄", weight: "bolder")], valign: "center", select: Execute("months")),
-            Column([Text(rtl ? "›" : "‹", size: "large", align: "center")], "40px", "center", Execute("prev")),
-            Column([Text(rtl ? "‹" : "›", size: "large", align: "center")], "40px", "center", Execute("next"))));
+            Column([Text("‹", size: "large", align: "center")], "40px", "center", Execute("prev")),
+            Column([Text("›", size: "large", align: "center")], "40px", "center", Execute("next"))));
 
         if (w.Mode == "months")
         {
