@@ -62,15 +62,16 @@ header .sugg{min-height:40px;padding:0 16px;font-size:15px}
 @media(min-width:768px){.today{min-height:1lh;flex-direction:row;justify-content:center;gap:12px}}
 .today[data-core=none]{display:none}
 .today b{color:var(--fg)}.today .next{color:var(--fg)}
-/* the app's own widgets, straight from each system, cut off by the next section */
-.glances{max-width:1240px;margin:clamp(28px,4vw,48px) auto 0;padding-inline:max(20px,4vw);display:grid;grid-template-columns:330fr 392fr 275fr 240fr;gap:0 26px;height:min(29vw,390px);text-align:center;-webkit-mask-image:linear-gradient(#000 calc(100% - 110px),transparent);mask-image:linear-gradient(#000 calc(100% - 110px),transparent)}
-.glances>div{display:flex;flex-direction:column;gap:18px}
-.glances h2{font-size:15px;font-weight:600;color:var(--dim);line-height:1.4}
-.glances img{width:100%;height:auto}
-.glances .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.glances .cs{border-radius:0}
-@media(max-width:1100px){.glances{grid-template-columns:330fr 392fr 240fr;height:36vw}.glances .pc{display:none}}
-@media(max-width:700px){.glances{grid-template-columns:1fr;height:auto;padding-inline:20px;gap:26px;-webkit-mask-image:none;mask-image:none}.glances .an{order:2;height:auto;margin-bottom:8px}.glances .wt{display:none}.glances .big{display:none}.glances .an .sm{display:none}}
+/* the app itself on two phones, a laptop and a watch, all standing on one line */
+.lineup{position:relative;width:min(1200px,92vw);aspect-ratio:1200/518;margin:clamp(20px,2.2vw,30px) auto 0}
+.lineup>*{position:absolute;bottom:0}
+.lineup img{width:100%}
+.lineup .lap{width:66%;inset-inline-start:15%}
+.lineup .and{width:17.4%;inset-inline-start:2.5%}
+.lineup .pho{width:17.4%;inset-inline-start:73%}
+.lineup .wat{width:11%;inset-inline-start:88.5%}
+@media(max-width:700px){.lineup{width:min(100vw - 28px,470px);aspect-ratio:362/376}
+.lineup .lap{width:100%;inset-inline-start:0;bottom:auto;top:0}.lineup .and{width:38%;inset-inline-start:1%}.lineup .pho{width:38%;inset-inline-start:40.5%}.lineup .wat{width:20%;inset-inline-start:79.5%}}
 
 /* strip of facts */
 .facts{margin-top:clamp(40px,6vw,72px);border-block:1px solid var(--sep);background:var(--bar)}
@@ -219,11 +220,11 @@ footer .sp{flex:1}
       <b id="tFa"></b><span id="tGr"></span><span class="next" id="tNext"></span>
     </div>
   </div>
-  <div class="glances">
-    <div class="an"><h2 data-t="wAnd"></h2><img class="sm" data-w="and-coming" data-x="1" alt="" data-alt="altWAnd2"><img data-w="and-month" alt="" data-alt="altWAnd"></div>
-    <div><h2 data-t="wIos"></h2><img data-w="ios-medium" alt="" data-alt="altWidgets"><div class="two"><img data-w="ios-small" data-x="1" alt="" data-alt="altToday"><img data-w="ios-small" alt="" data-alt="altToday"></div><img class="big" data-w="ios-large" alt="" data-alt="altWidgets"></div>
-    <div class="pc"><h2 id="wPc"></h2><img data-w="pc" alt="" id="pcImg"></div>
-    <div class="wt"><h2 data-t="wWatch"></h2><img data-w="watch" alt="" data-alt="altAWatch"></div>
+  <div class="lineup">
+    <div class="lap" data-fr="laptop" data-shot="web" data-alt="altWeb"></div>
+    <div class="and"><img data-w="lineup-android" alt="" data-alt="altLineAnd"></div>
+    <div class="pho"><img data-w="lineup-iphone" alt="" data-alt="altLinePho"></div>
+    <div class="wat" data-fr="awatch" data-shot="awatch-today" data-alt="altAWatch"></div>
   </div>
 </section>
 
@@ -239,7 +240,7 @@ footer .sp{flex:1}
       <p data-t="f1p">Switch the grid between Persian and Gregorian, jump to any month or year from a 3×4 picker, and tap a day to see it in the other calendar. Cultural occasions such as Yalda, Chaharshanbe Suri, Nowruz and Sizdah Bedar are marked, and you can hide them.</p>
       <div class="chips" id="occ"></div>
     </div>
-    <div class="pics"><div class="tab" data-fr="laptop" data-shot="web" data-alt="altWeb"></div></div>
+    <div class="pics"><div class="tab" data-fr="atab" data-shot="tablet" data-alt="altTablet"></div></div>
   </div>
 </section>
 
@@ -335,7 +336,7 @@ footer .sp{flex:1}
 const T = {
   en: {
     name: 'Gahshomar', navF: 'Features', navD: 'Devices', navS: 'Open source', open: 'Open the app', get: 'Get it for your device',
-    h1: 'One calendar app,\nat home on every screen', wAnd: 'Android', wIos: 'iPhone and iPad', wWatch: 'Watch', wWin: 'Windows', wLin: 'Mac', altWAnd: 'The month widget on Android', altWAnd2: 'The coming-up widget on Android', altToday: 'The today widget on iPhone', altWin: 'Gahshomar in the Windows notification area', altLin: 'Gahshomar in the Mac menu bar',
+    h1: 'One calendar app,\nat home on every screen', altLineAnd: 'Gahshomar on an Android phone', altLinePho: 'Gahshomar on an iPhone',
     lede: 'Gahshomar 6 is rebuilt from the ground up. Flip any month between Persian and Gregorian in one tap, keep birthdays and anniversaries on their Persian dates, and add them to the calendar you already use.',
     f1h: 'One month grid, both calendars',
     f1p: 'Switch the grid between Persian and Gregorian, jump to any month or year from a 3×4 picker, and tap a day to see it in the other calendar. Cultural occasions are marked, and you can hide them.',
@@ -372,7 +373,7 @@ const T = {
   },
   fa: {
     name: 'گاه‌شمار', navF: 'امکانات', navD: 'دستگاه‌ها', navS: 'متن‌باز', open: 'باز کردن برنامه', get: 'نصب روی دستگاه شما',
-    h1: 'یک تقویم، برای همهٔ دستگاه‌ها', wAnd: 'اندروید', wIos: 'آیفون و آیپد', wWatch: 'ساعت', wWin: 'ویندوز', wLin: 'مک', altWAnd: 'ابزارک ماه در اندروید', altWAnd2: 'ابزارک پیش رو در اندروید', altToday: 'ابزارک امروز در آیفون', altWin: 'گاه‌شمار در سینی سیستم ویندوز', altLin: 'گاه‌شمار در نوار منوی مک',
+    h1: 'یک تقویم، برای همهٔ دستگاه‌ها', altLineAnd: 'گاه‌شمار روی گوشی اندروید', altLinePho: 'گاه‌شمار روی آیفون',
     lede: 'گاه‌شمار ۶ از نو ساخته شده است. هر ماه را با یک لمس بین شمسی و میلادی جابه‌جا کنید، تولدها و سالگردها را روی تاریخ شمسی‌شان نگه دارید و آن‌ها را به تقویمی که همین حالا دارید بیفزایید.',
     f1h: 'یک جدول ماه، هر دو تقویم',
     f1p: 'جدول را بین شمسی و میلادی جابه‌جا کنید، از جدول ۳×۴ به هر ماه و سالی بروید و روی یک روز بزنید تا آن را در تقویم دیگر ببینید. مناسبت‌های فرهنگی نشان داده می‌شوند و می‌توانید پنهانشان کنید.',
@@ -481,11 +482,9 @@ function dark() {
 function shots(lang) {
   const d = dark();
   for (const img of document.querySelectorAll('[data-w]')) {
-    const k = img.dataset.w, l = img.dataset.x ? (lang === 'fa' ? 'en' : 'fa') : lang;
-    img.src = k === 'watch' ? 'shots/f/awatch-today-' + lang + '.webp' : 'shots/w/' + (k === 'pc' ? 'pc-' + lang + (d ? '-d' : '-l') : k + '-' + l + (d ? '-d' : '-l')) + '.webp';
+    img.src = 'shots/w/' + img.dataset.w + '-' + lang + (d ? '-d' : '-l') + '.webp';
     if (img.dataset.alt) img.alt = T[lang][img.dataset.alt] || '';
   }
-  document.getElementById('wPc').textContent = T[lang][d ? 'wLin' : 'wWin']; document.getElementById('pcImg').alt = T[lang][d ? 'altLin' : 'altWin'];
   for (const img of document.querySelectorAll('[data-shot]')) {
     const k = img.dataset.shot;
     img.src = 'shots/' + (img.dataset.f ? 'f/' : '') + k + '-' + lang + (k === 'web' ? (dark() ? '-dark' : '-light') : '') + '.webp';

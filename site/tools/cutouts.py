@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""The website's pictures of single widgets and panels (site/shots/w/), cut out of the apps' own CI screenshots.
+"""The website's pictures of widgets, the event editor and the front page's two phones (site/shots/w/), made of the apps' own CI screenshots.
 
   site/tools/fetch-apple-bezels.sh DIR
   APPLE_BEZELS=DIR python3 site/tools/cutouts.py RAW
 
 RAW holds the unpacked artifacts of green master runs: RAW/ios = ios-screenshots-ui, RAW/android =
-screenshots (android.yml), RAW/mac = mac-screenshots-ui,
-RAW/windows = website-shots (windows.yml).
+screenshots (android.yml).
 
 Not run by CI: the pieces are found by their place on the screen, which moves when a layout changes, so
 somebody must look at the result. check_sync.py warns when these pictures are older than the apps. After a
@@ -40,7 +39,6 @@ for L in LANGS:
         screen = rgb(RAW + f'ios/widgets-{L}-{scheme}.png')
         for size in IOS_WIDGETS:
             ios[size, L, s] = ios_widget(screen, size, L == 'fa', s == 'd')
-            write(ios[size, L, s], f'ios-{size}-{L}-{s}', 784)
 
 # all four together, with a soft shadow in light
 for L in LANGS:
@@ -59,19 +57,6 @@ for L in LANGS:
         out.alpha_composite(group, (pad, pad))
         write(out, f'widgets-{L}-{s}', 860)
 
-# ---- Android widgets --------------------------------------------------------------------
-for L in LANGS:
-    for scheme, s in SCHEMES:
-        for k in ('coming', 'month'):
-            im = rgb(SCREENS + f'widget-{k}-{L}' + ('-dark' if s == 'd' else '') + '.png')
-            write(rounded(im.crop((48, 48, im.width - 48, im.height - 48)), 84), f'and-{k}-{L}-{s}', 720)
-
-# ---- the day in the menu bar (Mac, dark) and the notification area (Windows, light) -----
-for L, box in (('en', (1581, 33, 1881, 562)), ('fa', (271, 33, 571, 538))):
-    write(rounded(rgb(RAW + f'mac/mac/menubar-{L}-dark.png').crop(box), 16), f'pc-{L}-d')
-for L in LANGS:
-    write(rounded(rgb(RAW + f'windows/win-tray-{L}.png').crop((1017, 25, 1362, 588)), 8), f'pc-{L}-l', quality=90)
-
 # ---- the event editor in its phone ------------------------------------------------------
 def on_pixel(im):
     im = im.resize((1080, round(im.height * 1080 / im.width)), Image.LANCZOS)
@@ -84,3 +69,21 @@ write(apple(IPH, rgb(RAW + 'ios/editor-edit-en-dark.png'), 1240), 'editor-en-d',
 persian = on_pixel(rgb(SCREENS + 'phone-editor-fa-year-light.png'))
 for s in 'ld':  # the dark Persian capture is an empty form
     write(persian, f'editor-fa-{s}', 620)
+
+# ---- the two phones at the top of the front page ------------------------------------------
+def tall_on_pixel(im, bar=120):
+    """A whole screen on a Pixel 9, nothing cut off: under a status bar, and as much wider as that needs."""
+    h = im.height + bar
+    w = max(im.width, round(h * 1080 / 2424))
+    left = (w - im.width) // 2
+    out = Image.new('RGB', (w, h), im.getpixel((4, 4)))
+    for x, at, width in ((0, 0, left), (im.width - 1, left + im.width, w - im.width - left)):
+        if width:
+            out.paste(im.crop((x, 0, x + 1, im.height)).resize((width, im.height)), (at, bar))
+    out.paste(im, (left, bar))
+    return android('pixel_9', out, 560)
+
+for L in LANGS:
+    for scheme, s in SCHEMES:
+        write(tall_on_pixel(rgb(SCREENS + f'phone-calendar-{L}-{scheme}.png')), f'lineup-android-{L}-{s}')
+        write(apple(IPH, rgb(RAW + f'ios/main-{L}-{scheme}.png'), 560), f'lineup-iphone-{L}-{s}')
