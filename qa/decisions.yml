@@ -617,6 +617,16 @@ rules:
     applies: [ios, mac, watch, android, wear, windows, gnome, kde]
     review: Does any icon-sized surface show a fixed calendar glyph instead of today's Persian day?
 
+  - id: quick-settings-date-only
+    since: 2026-12-30
+    rule: >-
+      The Quick Settings tile on Android says today's Persian date and never the app's name, also
+      where it is a small round tile with a text under it: the day number alone, large, is
+      the icon, the month the text beside or under it, and the weekday and year the second line
+      where the phone shows one.
+    applies: [android]
+    review: Does the tile in the opened Quick Settings show the day as its icon and the month as its text, whole, without "Gahshomar"?
+
   - id: mac-menu-bar-text
     since: 2026-12-24
     rule: >-

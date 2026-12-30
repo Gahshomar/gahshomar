@@ -154,10 +154,12 @@ class ReleasedWidgetsTest {
         Thread.sleep(2000)
         device.executeShellCommand("cmd statusbar expand-settings")
         val date = Pattern.compile(".*($year|$yearFa).*", Pattern.DOTALL)
-        val found = device.wait(Until.hasObject(By.text(date)), 15_000) || device.hasObject(By.desc(date))
+        val found = device.wait(Until.hasObject(By.text(date)), 15_000) || device.wait(Until.hasObject(By.desc(date)), 5_000)
+        val name = device.hasObject(By.text(Pattern.compile("Gahshomar|گاه‌شمار")))
         device.executeShellCommand("screencap -p /sdcard/tile.png")
         device.executeShellCommand("cmd statusbar collapse")
         assertTrue("The Quick Settings tile does not show today's Persian date", found)
+        assertTrue("The Quick Settings tile says the app's name instead of the date", !name)
     }
 
     private companion object {
