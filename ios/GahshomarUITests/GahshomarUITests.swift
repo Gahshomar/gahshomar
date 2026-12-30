@@ -734,6 +734,11 @@ final class GahshomarUITests: XCTestCase {
             let t = launch(lang)
             let icon = homeScreenIcon()
             step("Hold the icon", "نگه داشتن نماد")
+            // On iOS 26 and 27 XCTest then waits a minute for the Home Screen to come to rest, which it
+            // does not do with the menu open ("App animations complete notification not received, will
+            // attempt to continue", twice a run in ios.yml runs 52725719787 and 52742943537; not on
+            // iOS 18). XCTest has no setting for that wait, and a way around it was not found without
+            // a Mac to try it on, so the two minutes are still spent here.
             icon.press(forDuration: 1.5)
             let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
             func entry(_ title: String) -> XCUIElement {
@@ -847,6 +852,16 @@ final class GahshomarUITests: XCTestCase {
             let field = spotlightField()
             if !spotlight.keyboards.firstMatch.exists { field.tap() }
             field.typeText(XCUIKeyboardKey.delete.rawValue + String(words.suffix(1)))
+            // The last letter typed again can leave other words in the field. On an iPhone SE with iOS 18
+            // every such typing was followed by all of the words typed anew (ios.yml run 52742943537,
+            // 2026-12-30: "m", then "Violin exam", three times over), so every second look was at the
+            // results of a search for something else. What the field then has is looked at here, at once,
+            // and said, and the words are put in again before anybody looks at the results.
+            sleep(1)
+            if !holds(words) {
+                print("Search: the field has \(spotlightField().value ?? "nothing") after the last letter of \(words) was typed again: typing all of it")
+                enter(words)
+            }
         }
         /// Whether it is among the results. What was just put into the index can come late (on iOS 27 after
         /// half a minute), and results on screen are not renewed: the last letter is typed again.
@@ -855,6 +870,8 @@ final class GahshomarUITests: XCTestCase {
                 if result.waitForExistence(timeout: 15) { print("Search: found on try \(i)"); return true }
                 scroll(to: result)
                 if result.exists { print("Search: found further down, try \(i)"); return true }
+                // So that a failure names what was searched for on each try.
+                print("Search: not found on try \(i); the field has \(spotlightField().value ?? "nothing")")
                 typeAgain(words)
             }
             // What was typed last gets a look too: once the event came five seconds after it, and nobody
@@ -935,7 +952,7 @@ final class GahshomarUITests: XCTestCase {
             if !gone.waitForExistence(timeout: 5) { scroll(to: gone) }
             if !gone.exists || i == 5 { break }
             // It can be there for some seconds more, and results on screen are not renewed: asked for anew.
-            print("Search: the deleted event is still there, try \(i)")
+            print("Search: the deleted event is still there, try \(i); the field has \(spotlightField().value ?? "nothing")")
             sleep(10)
             typeAgain("Violin exam")
             sleep(3)
