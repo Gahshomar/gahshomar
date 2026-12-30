@@ -114,6 +114,9 @@ final class WatchUITests: XCTestCase {
             let gregorian = fa ? "۱۸ دسامبر ۲۰۲۶" : "December 18, 2026", persian = fa ? "۲۷ آذر ۱۴۰۵" : "27 Azar 1405"
             XCTAssertEqual(result.label, gregorian)
             XCTAssertTrue(el("convertedWeekday").label.contains(fa ? "جمعه" : "Friday"), el("convertedWeekday").label)
+            // The same line names the result's calendar, as nothing else on the watch does
+            // (qa/decisions.yml two-dates-unnamed, its exception).
+            XCTAssertTrue(el("convertedWeekday").label.contains(fa ? "میلادی" : "Gregorian"), el("convertedWeekday").label)
             checkConverterFits()
             snap("convert")
             sleep(1)
@@ -123,6 +126,7 @@ final class WatchUITests: XCTestCase {
             el("swapCalendars").tap()
             sleep(2)
             XCTAssertEqual(result.label, persian, "swapping changed the day")
+            XCTAssertTrue(el("convertedWeekday").label.contains(fa ? "شمسی" : "Persian"), el("convertedWeekday").label)
             checkConverterFits()
             snap("convert-swapped")
             step("Swap back", "بازگشت به تقویم نخست")
