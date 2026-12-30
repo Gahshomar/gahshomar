@@ -8,6 +8,10 @@ mkdir -p "$out"
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 if ! command -v 7zz >/dev/null; then
   curl -sSfL --retry 3 --max-time 120 -o "$tmp/7z.tar.xz" https://github.com/ip7z/7zip/releases/download/25.01/7z2501-linux-x64.tar.xz
+  # A program that is downloaded and then run: only the file that was there when this was written
+  # (its SHA-256, as GitHub lists it for the release). Another version has another, to be put here.
+  echo "4ca3b7c6f2f67866b92622818b58233dc70367be2f36b498eb0bdeaaa44b53f4  $tmp/7z.tar.xz" | sha256sum -c --quiet - \
+    || { echo "::error::The 7-Zip download is not the file it was (SHA-256): not unpacked, and not run"; exit 1; }
   tar xf "$tmp/7z.tar.xz" -C "$tmp" 7zz
   PATH="$tmp:$PATH"
 fi

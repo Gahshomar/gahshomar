@@ -203,14 +203,35 @@ def test_what_cannot_be_drawn_is_said(shots, bezels, tmp_path):
         pictures.compose_all(shots, tmp_path / 'out', tmp_path / 'nothing-here', {'iphone': LISTED['iphone'][:1]})
 
 
-def test_the_screenshots_are_those_of_the_build_when_they_can_be():
-    runs = [{'id': 3, 'head_sha': 'c' * 40}, {'id': 2, 'head_sha': 'b' * 40}, {'id': 1, 'head_sha': 'a' * 40}]
+def test_the_screenshots_are_those_of_the_builds_app_when_they_can_be():
+    """A build is seldom made from a commit that ios.yml ran for: the commit that raises
+    ios/testflight-version.txt starts no tests. So what is compared is the app, not the commit."""
+    runs = [{'id': 4, 'head_sha': 'd' * 40}, {'id': 3, 'head_sha': 'c' * 40}, {'id': 2, 'head_sha': 'b' * 40}, {'id': 1, 'head_sha': 'a' * 40}]
     every = lambda run: True
-    assert pictures.pick(runs, 'b' * 40, every) == (runs[1], True)
-    assert pictures.pick(runs, None, every) == (runs[0], False)
-    assert pictures.pick(runs, 'd' * 40, every) == (runs[0], False)  # the build's commit was never tested: the newest, with a warning
-    assert pictures.pick(runs, 'b' * 40, lambda run: run['id'] != 2) == (runs[0], False)  # its tests failed
-    assert pictures.pick(runs, 'b' * 40, lambda run: False) == (None, False)
+    asked = []
+
+    def differing(app):
+        """`app`: {commit: the app it has}; two commits with the same differ in nothing of the app."""
+        def files(built, other):
+            asked.append(other)
+            return None if app.get(other) is None else [] if app[other] == app[built] else ['ios/Gahshomar/Views.swift']
+        return files
+    built = 'e' * 40  # the commit that raised the version: no run of ios.yml is of it
+    app = {built: 'new', 'd' * 40: 'newer', 'c' * 40: 'new', 'b' * 40: 'new', 'a' * 40: 'old'}
+    # The newest run that tested the build's app, and not the newest of all, whose app is another.
+    assert pictures.pick(runs, built, every, differing(app)) == (runs[1], [])
+    assert asked == ['d' * 40, 'c' * 40]  # older runs are not looked at once one fits
+    assert pictures.pick(runs, built, lambda run: run['id'] != 3, differing(app)) == (runs[2], [])  # its tests failed: the one before
+    # A run of the build's own commit needs no comparing.
+    assert pictures.pick(runs[1:], 'c' * 40, every, lambda *commits: pytest.fail('compared')) == (runs[1], [])
+    # No run tested the build's app: the newest usable one, with what differs, for the warning or the refusal.
+    assert pictures.pick(runs, built, every, differing(dict(app, **{'c' * 40: 'old', 'b' * 40: 'old'}))) == (runs[0], ['ios/Gahshomar/Views.swift'])
+    assert pictures.pick(runs, built, lambda run: run['id'] < 2, differing(app)) == (runs[3], ['ios/Gahshomar/Views.swift'])
+    # git could not compare (a commit that is gone): not known, which is not "the same".
+    assert pictures.pick(runs, built, every, differing({built: 'new'})) == (runs[0], None)
+    # The build's commit is not known: the newest usable run, and nothing is compared.
+    assert pictures.pick(runs, None, lambda run: run['id'] != 4, lambda *commits: pytest.fail('compared')) == (runs[1], None)
+    assert pictures.pick(runs, built, lambda run: False, differing(app)) == (None, None)
     # A run counts when its three UI test jobs passed and their screenshots are still kept; another job may have failed.
     jobs = [{'name': name, 'conclusion': 'success'} for name in ('ui', 'ipad', 'watch')] + [{'name': 'layout', 'conclusion': 'failure'}]
     kept = [{'name': f'ios-screenshots-{suite}', 'expired': False} for suite in pictures.SUITES]
@@ -226,10 +247,141 @@ def test_the_screenshots_are_those_of_the_build_when_they_can_be():
     assert pictures.built_from(releases, '7', lambda sha: '6.0.0\n') is None
 
 
+def test_which_changed_files_are_a_change_to_the_app(tmp_path):
+    """The files ios.yml runs for, as its own `paths` say, without its tests and tools."""
+    import yaml
+    paths = pictures.watched()
+    assert paths == yaml.safe_load((ROOT / '.github/workflows/ios.yml').read_text())[True]['push']['paths']
+    app = ['core/src/lib.rs', 'ffi/src/gahshomar.udl', 'Cargo.lock', 'ios/Gahshomar/ContentView.swift', 'ios/GahshomarKit/Sources/GahshomarKit/Strings.swift',
+           'ios/GahshomarWidgets/Views/Month.swift', 'ios/GahshomarWatch/WatchApp.swift', 'ios/project.yml', 'ios/scripts/build-core.sh',
+           'ios/Gahshomar/fa.lproj/Localizable.strings']
+    not_the_app = [
+        # What ios.yml never runs for: the version files (the commit a build is made from changes one), the
+        # App Store page, the Mac app, the other apps and the website.
+        'ios/testflight-version.txt', 'ios/mac-testflight-version.txt', 'ios/appstore/en-US/description.txt', 'ios/appstore/submit.txt',
+        'ios/GahshomarMac/Commands.swift', 'ios/scripts/asc-submit.py', 'android/app/build.gradle.kts', 'site/index.html', 'TESTING.md',
+        # What it runs for and the app is not made of: its tests, the tools around the simulator, the workflow.
+        'ios/GahshomarUITests/GahshomarUITests.swift', 'ios/GahshomarWatchUITests/WatchUITests.swift', 'ios/scripts/simulator.sh',
+        'ios/scripts/watch-pages.sh', 'qa/media.py', 'qa/caption_video.py', '.github/workflows/ios.yml']
+    assert pictures.of_the_app(app + not_the_app, paths) == app
+    # Each of the tests' and tools' names is still one that ios.yml runs for and that is there: a name that
+    # was changed would no longer be left out, and one that is gone needs no line.
+    for pattern in pictures.NOT_THE_APP:
+        assert (ROOT / pattern.removesuffix('/**')).exists(), pattern
+    for pattern in ('ios/GahshomarUITests/x.swift', 'ios/GahshomarWatchUITests/x.swift', 'ios/scripts/simulator.sh', 'ios/scripts/record.sh',
+                    'ios/scripts/caption_recordings.py', 'ios/scripts/watch-pages.sh', 'ios/scripts/watch-sync-test.sh', 'qa/media.py',
+                    '.github/workflows/ios.yml'):
+        assert pictures.matches(paths, pattern) and pictures.matches(pictures.NOT_THE_APP, pattern), pattern
+    # GitHub's patterns: the last that fits decides, `*` stops at a slash, `**` does not.
+    fits = pictures.matches
+    assert fits(['ios/**', '!ios/scripts/**', 'ios/scripts/build-core.sh'], 'ios/scripts/build-core.sh')
+    assert not fits(['ios/**', '!ios/scripts/**', 'ios/scripts/build-core.sh'], 'ios/scripts/record.sh')
+    assert not fits(['ios/**', '!ios/*testflight-version.txt'], 'ios/mac-testflight-version.txt') and fits(['ios/*.txt'], 'ios/a.txt')
+    assert not fits(['ios/*.txt'], 'ios/appstore/a.txt') and not fits(['ios/**'], 'iosx/a') and not fits(['Cargo.toml'], 'kde/Cargo.toml')
+    assert fits(['**/*.swift'], 'ios/Gahshomar/A.swift') and not fits(['*.swift'], 'ios/Gahshomar/A.swift')
+    assert fits(['ios/[ab]?.txt'], 'somewhere/else')  # a sign this does not read: taken to fit, so that in doubt the app counts as changed
+    (tmp_path / 'ios.yml').write_text("on:\n  push:\n    branches: [master]\n    paths:\n      - 'ios/**'\n")
+    with pytest.raises(pictures.Problem, match='ios.yml no longer lists its `paths` on one line'):
+        pictures.watched(tmp_path / 'ios.yml')
+
+
+def test_two_commits_are_compared_in_a_checkout_that_has_neither(tmp_path):
+    """A workflow's checkout has only its own commit: the build's and the tested run's are fetched, without history."""
+    import subprocess
+
+    def git(folder, *args):
+        return subprocess.run(['git', '-c', 'user.name=Tester', '-c', 'user.email=tester@example.invalid', '-c', 'commit.gpgsign=false',
+                               '-c', 'protocol.file.allow=always', *args], cwd=folder, check=True, capture_output=True, text=True).stdout.strip()
+    origin = tmp_path / 'origin'
+    (origin / 'ios/Gahshomar').mkdir(parents=True)
+    git(origin, 'init', '-q', '-b', 'master')
+    git(origin, 'config', 'uploadpack.allowReachableSHA1InWant', 'true')  # as GitHub answers
+
+    def commit(files):
+        for name, text in files.items():
+            (origin / name).write_text(text)
+        git(origin, 'add', '-A')
+        git(origin, 'commit', '-q', '-m', 'change')
+        return git(origin, 'rev-parse', 'HEAD')
+    tested = commit({'ios/Gahshomar/App.swift': 'one', 'notes': 'a'})
+    built = commit({'ios/testflight-version.txt': '6.0.0-beta.9'})
+    newer = commit({'ios/Gahshomar/App.swift': 'two', 'notes': 'b'})
+    head = commit({'notes': 'c'})
+    here = tmp_path / 'checkout'
+    git(tmp_path, 'clone', '-q', '--depth=1', origin.as_uri(), 'checkout')
+    assert git(here, 'rev-list', '--all').split() == [head]
+    assert pictures.changed_between(built, tested, here) == ['ios/testflight-version.txt']
+    assert sorted(pictures.changed_between(built, newer, here)) == ['ios/Gahshomar/App.swift', 'notes']
+    assert pictures.changed_between(built, built, here) == []
+    # A commit that is not there, or no commit at all: not known, which nobody takes for "the same".
+    for gone in ('f' * 40, 'master', '', None, '--upload-pack=x'):
+        assert pictures.changed_between(built, gone, here) is None and pictures.changed_between(gone, built, here) is None
+
+
+def test_a_version_is_handed_in_only_with_pictures_of_its_own_build(tmp_path, monkeypatch, capsys):
+    """`run`, as ios-submit.yml asks it, with GitHub's answers and git's stood in for."""
+    built, tested, newest = 'b' * 40, 'a' * 40, 'c' * 40
+    app = {built: 'new', tested: 'new', newest: 'newer'}
+    good = {'jobs': [{'name': suite, 'conclusion': 'success'} for suite in pictures.SUITES],
+            'artifacts': [{'name': f'ios-screenshots-{suite}', 'expired': False} for suite in pictures.SUITES]}
+    runs = [{'id': 30, 'head_sha': newest}, {'id': 20, 'head_sha': tested}]
+
+    def gh(path, raw=False):
+        if 'ios-release.yml/runs' in path:
+            return {'workflow_runs': [{'run_number': 12, 'head_sha': built, 'head_branch': 'master'}]}
+        if 'contents/ios/testflight-version.txt' in path:
+            return '6.0.0-beta.12\n'
+        if 'ios.yml/runs' in path:
+            return {'workflow_runs': runs}
+        return {'jobs': good['jobs']} if path.split('?')[0].endswith('/jobs') else {'artifacts': good['artifacts']}
+    monkeypatch.setattr(pictures, 'gh', gh)
+    monkeypatch.setattr(pictures, 'changed_between', lambda a, b: None if b not in app else [] if app[a] == app[b] else
+                        ['ios/Gahshomar/Views.swift', 'ios/GahshomarUITests/GahshomarUITests.swift', 'TESTING.md'])
+    monkeypatch.setenv('GITHUB_REPOSITORY', 'someone/something')
+    outputs, file = tmp_path / 'outputs', tmp_path / 'submit.txt'
+    monkeypatch.setenv('GITHUB_OUTPUT', str(outputs))
+
+    def run(build='12', hand_in=None):
+        file.write_text(f'6.0.0\n{build}\n')
+        outputs.write_text('')
+        monkeypatch.delenv('HAND_IN', raising=False) if hand_in is None else monkeypatch.setenv('HAND_IN', hand_in)
+        code = pictures.main(['run', '--submission', str(file)])
+        return code, outputs.read_text().split(), capsys.readouterr().out
+    # A run tested the app that the build is: its screenshots, whether or not the version is handed in.
+    for hand_in in (None, 'false', 'true'):
+        code, said, out = run(hand_in=hand_in)
+        assert (code, said) == (0, ['run=20', 'same=true']) and '::warning' not in out, out
+        assert f'Screenshots: commit {tested}, run 20' in out and f'Build 12: commit {built}.' in out and 'Nothing of the app differs' in out, out
+    # None did: the newest run's, with a warning that names what differs (of the app, not the tests or the notes).
+    app[tested] = 'old'
+    code, said, out = run()
+    assert (code, said) == (0, ['run=30', 'same=false']), out
+    assert '::warning title=App Store pictures are not of the build::' in out and f'build 12 was made from {built[:9]}, where the app is another: ios/Gahshomar/Views.swift differs' in out, out
+    assert 'GahshomarUITests' not in out and 'TESTING.md' not in out and 'a push that hands it in will be refused' in out
+    # ... and a push that hands the version in stops here, before anything is prepared or sent.
+    code, said, out = run(hand_in='true')
+    assert code == 1 and said == [] and '::error::Not handed in, and nothing prepared.' in out and 'only with pictures of its own build' in out, out
+    # The same when the build's commit is not known, or git could not compare.
+    code, said, out = run(build='7')
+    assert (code, said) == (0, ['run=30', 'same=false']) and 'the commit of build 7 is not known' in out and '::warning' in out, out
+    code, said, out = run(build='7', hand_in='true')
+    assert code == 1 and said == [] and 'the commit of build 7 is not known' in out, out
+    del app[newest], app[tested]
+    code, said, out = run(hand_in='true')
+    assert code == 1 and f"git could not compare it with build 12's commit {built[:9]}" in out, out
+    # No run with passing tests and screenshots at all.
+    good['artifacts'] = good['artifacts'][:2]
+    code, said, out = run()
+    assert code == 1 and 'there is nothing to make the App Store pictures from' in out, out
+
+
 def test_the_pictures_of_the_repository_are_the_ones_decided():
     listed = pictures.read_pictures()
     assert [p['name'] for p in listed['iphone']] == ['1-calendar', '2-birthdays', '3-widgets', '4-pinned', '5-persian', '6-export']
     assert [p['name'] for p in listed['ipad']] == ['1-board', '2-persian', '3-portrait']
+    # The Pinned tab with five dates, where the month is folded to a week. With three the month stays open, and
+    # on the tests' iPhone the table then ends under the tab bar, "Clear All" half hidden (seen 2026-12-30).
+    assert next(p for p in listed['iphone'] if p['name'] == '4-pinned')['screenshot'] == 'pinned-week-en-dark'
     assert [p['name'] for p in listed['apple-watch']] == ['1-today-english', '2-coming-english', '3-converter-english', '4-today-persian', '5-converter-persian']
     # The headline's font is the website's Estedad, from the repository (rule native-store-and-website-look).
     assert pictures.FONT.is_file() and (ROOT / 'site/fonts/Estedad-LICENSE.txt').is_file()

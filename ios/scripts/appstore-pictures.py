@@ -11,11 +11,14 @@ in the order of the App Store page, each with its file name, its headline (one e
 the test's screenshot it shows. ios/appstore/README.md describes the file.
 
 Usage: appstore-pictures.py run [--submission FILE]
-           Finds the run of ios.yml on master to take the screenshots from: the newest whose `ui`,
-           `ipad` and `watch` jobs passed and whose screenshots GitHub still has, and before that
-           one the run that tested the commit the build in FILE (ios/appstore/submit.txt) was made
-           from. Prints both commits, warns when they differ, and gives the run as the step
-           output `run`. Needs `gh` with GH_TOKEN, and GITHUB_REPOSITORY.
+           Finds the run of ios.yml on master to take the screenshots from: one whose `ui`, `ipad`
+           and `watch` jobs passed and whose screenshots GitHub still has. Of those it takes the
+           newest that tested the app which the build in FILE (ios/appstore/submit.txt) is: no file
+           of the app differs between the run's commit and the one the build was made from. When
+           there is none it takes the newest and warns, and with HAND_IN=true (the push hands the
+           version in) it fails: a version goes to review only with pictures of its own build.
+           Prints both commits and gives the step outputs `run` and `same`. Needs `gh` with
+           GH_TOKEN, GITHUB_REPOSITORY, and the repository's checkout to compare commits in.
        appstore-pictures.py compose <ios-screenshots-ui> <ios-screenshots-ipad> <ios-screenshots-watch> <out folder>
            Writes <out folder>/<device>/<name>.png at the sizes Apple takes, without transparency:
            iphone-6.9-inch, iphone-6.3-inch, ipad-13-inch and apple-watch.
@@ -30,7 +33,7 @@ The measures below are the ones of the owner's finished pictures of 25 December 
 the boards Store-Apple-iPhone-1 to 6 and Store-Apple-iPad-1 to 3 on the mockups canvas. Only the
 app's screens in them are new each time.
 """
-import argparse, json, os, pathlib, re, subprocess, sys
+import argparse, ast, json, os, pathlib, re, subprocess, sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
@@ -387,18 +390,68 @@ def compose_all(folders, out, bezels, pictures=None):
 
 # ---- Which screenshots ----------------------------------------------------------------------------
 
-def pick(runs, built, usable):
-    """(the run of ios.yml to take the screenshots from, whether it tested the commit the build was made from).
+# What ios.yml watches that is no part of the app: its tests, what drives and films the simulator, and
+# the workflow itself. A change to these changes what is tested or how, and not what the pictures show.
+NOT_THE_APP = ('ios/GahshomarUITests/**', 'ios/GahshomarWatchUITests/**', 'ios/scripts/simulator.sh', 'ios/scripts/record.sh',
+               'ios/scripts/caption_recordings.py', 'ios/scripts/watch-pages.sh', 'ios/scripts/watch-sync-test.sh', 'qa/**', '.github/**')
+
+
+def watched(workflow=None):
+    """The `paths` that a push to master must touch for ios.yml to run, as the workflow lists them."""
+    workflow = workflow or ROOT / '.github/workflows/ios.yml'
+    line = re.search(r'^\s+paths: (\[.*\])\s*$', pathlib.Path(workflow).read_text(encoding='utf-8'), re.M)
+    try:
+        paths = ast.literal_eval(line.group(1)) if line else None
+    except (ValueError, SyntaxError):
+        paths = None
+    if not isinstance(paths, list) or not paths or not all(isinstance(p, str) for p in paths):
+        raise Problem(f'{pathlib.Path(workflow).name} no longer lists its `paths` on one line, so nobody can tell which changes are changes to the app.')
+    return paths
+
+
+def matches(patterns, path):
+    """Does a list of GitHub's path patterns take this file? The last pattern that fits decides, and
+    one that starts with ! leaves the file out. `*` stands for anything but a slash and `**` for
+    anything; a pattern with another of GitHub's signs is taken to fit, to be on the safe side."""
+    taken = False
+    for pattern in patterns:
+        leaves_out, pattern = pattern.startswith('!'), pattern.removeprefix('!')
+        if re.search(r'[?+\[\]\\]', pattern):
+            fits = True
+        else:
+            fits = re.fullmatch(''.join('.*' if part == '**' else '[^/]*' if part == '*' else re.escape(part)
+                                        for part in re.split(r'(\*\*|\*)', pattern)), path) is not None
+        if fits:
+            taken = not leaves_out
+    return taken
+
+
+def of_the_app(files, paths):
+    """Of the files that differ between two commits, the ones that are part of the iPhone app:
+    ios.yml would have run for them, and they are not its tests or tools."""
+    return [f for f in files if matches(paths, f) and not matches(NOT_THE_APP, f)]
+
+
+def pick(runs, built, usable, differing):
+    """(the run of ios.yml to take the screenshots from, the app's files that differ between its commit
+    and the build's: [] when it tested the very app that was built, None when nobody can tell).
+    The newest usable run that tested the build's app; when there is none, the newest usable run.
     runs: finished runs on master, newest first. built: the build's commit, or None when it is not known.
     usable: asks whether a run's iPhone, iPad and watch UI tests passed and its screenshots are still there;
-    the run as a whole may be red for another job."""
+    the run as a whole may be red for another job. differing: asks for the app's files that differ between
+    the build's commit and another (None: not known). A build is seldom made from a commit that ios.yml
+    ran for (the commit that raises ios/testflight-version.txt starts no tests), so commits are not compared."""
+    newest = None
     for run in runs:
-        if built and run['head_sha'] == built and usable(run):
-            return run, True
-    for run in runs:
-        if usable(run):
-            return run, False
-    return None, False
+        if not usable(run):
+            continue
+        if not built:
+            return run, None
+        files = [] if run['head_sha'] == built else differing(built, run['head_sha'])
+        if files == []:
+            return run, []
+        newest = newest or (run, files)
+    return newest or (None, None)
 
 
 def passed(jobs, artifacts):
@@ -429,6 +482,20 @@ def gh(path, raw=False):
     return out if raw else json.loads(out)
 
 
+def changed_between(a, b, root=None):
+    """The files that differ between two commits, or None when git cannot say. The checkout of a
+    workflow has only its own commit, so the two are fetched first, each without its history."""
+    def git(*args):
+        return subprocess.run(['git', *args], cwd=str(root or ROOT), capture_output=True, text=True)
+    for commit in (a, b):
+        if not re.fullmatch(r'[0-9a-f]{40}', commit or ''):
+            return None
+        if git('cat-file', '-e', f'{commit}^{{commit}}').returncode != 0 and git('fetch', '--quiet', '--depth=1', 'origin', commit).returncode != 0:
+            return None
+    listed = git('diff', '--name-only', '--no-renames', '-z', a, b)
+    return [f for f in listed.stdout.split('\0') if f] if listed.returncode == 0 else None
+
+
 def choose_run(o):
     repo = os.environ['GITHUB_REPOSITORY']
     built = build = None
@@ -442,26 +509,43 @@ def choose_run(o):
         except (subprocess.CalledProcessError, ValueError, KeyError):
             built = None
     runs = gh(f'repos/{repo}/actions/workflows/ios.yml/runs?branch=master&status=completed&per_page=30')['workflow_runs']
+    paths = watched()
 
     def usable(run):
         return passed(gh(f'repos/{repo}/actions/runs/{run["id"]}/jobs?filter=latest&per_page=100')['jobs'],
                       gh(f'repos/{repo}/actions/runs/{run["id"]}/artifacts?per_page=100')['artifacts'])
-    run, same = pick(runs, built, usable)
+
+    def differing(a, b):
+        files = changed_between(a, b)
+        return None if files is None else of_the_app(files, paths)
+    run, files = pick(runs, built, usable, differing)
     if not run:
         raise Problem('No finished run of ios.yml on master has passing iPhone, iPad and watch UI tests and still has their '
                       'screenshots: there is nothing to make the App Store pictures from.')
     print(f'Screenshots: commit {run["head_sha"]}, run {run["id"]} of ios.yml.')
     if build:
         print(f'Build {build}: ' + (f'commit {built}.' if built else 'no run of ios-release.yml with that number was found, so its commit is not known.'))
+    same = files == []
+    if same and run['head_sha'] != built:
+        print(f'Nothing of the app differs between the two commits, so the pictures show the app that build {build} is.')
     if build and not same:
-        print(f'::warning title=App Store pictures::The pictures show the app of commit {run["head_sha"][:9]}, the newest whose UI tests passed, '
-              + (f'and build {build} was made from {built[:9]}, which has no such run of ios.yml. ' if built else
-                 f'and the commit of build {build} is not known. ')
-              + 'Look at the artifact app-store-pictures before the version is handed in.')
+        why = (f'the commit of build {build} is not known' if not built else
+               f'git could not compare it with build {build}\'s commit {built[:9]}' if files is None else
+               f'build {build} was made from {built[:9]}, where the app is another: {", ".join(files[:4])}'
+               + (f' and {len(files) - 4} more files differ' if len(files) > 4 else ' differs' if len(files) == 1 else ' differ'))
+        said = (f'The newest run of ios.yml on master whose iPhone, iPad and watch UI tests passed is of commit {run["head_sha"][:9]}, and {why}. '
+                'No such run tested the app that the build is')
+        # A version goes to review only with pictures of the app that is handed in (App Review Guideline 2.3).
+        if os.environ.get('HAND_IN') == 'true':
+            raise Problem(f'Not handed in, and nothing prepared. {said}, and a version is handed in only with pictures of its own build. '
+                          'Name a build in ios/appstore/submit.txt that was made from a commit whose tests passed '
+                          '(ios/testflight-version.txt makes one), or wait for the tests of that commit: ios/appstore/README.md.')
+        print(f'::warning title=App Store pictures are not of the build::{said}, so the pictures show a newer or older app than build {build}. '
+              'The version is prepared with them, and a push that hands it in will be refused while this is so.')
     target = os.environ.get('GITHUB_OUTPUT')
     if target:
         with open(target, 'a', encoding='utf-8') as f:
-            f.write(f'run={int(run["id"])}\n')
+            f.write(f'run={int(run["id"])}\nsame={str(same).lower()}\n')
 
 
 def main(args):
