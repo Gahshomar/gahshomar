@@ -77,6 +77,54 @@ async function expectToday(page: Page, lang: Lang, e: Expected) {
   await expect(page.locator('#tNext')).toHaveText(countdown(lang, e.next));
 }
 
+// The words of the date line on each day of a year from the page's own day on, by the core.
+async function linesOfAYear(page: Page, lang: Lang): Promise<{ iso: string; parts: string[] }[]> {
+  const days = await page.evaluate(async (lang) => {
+    const { core } = await import(new URL('app/site-core.js', document.baseURI).href);
+    const out = [];
+    for (let i = 0, iso: string = core.todayLocal(); i < 366; i++, iso = core.addDays(iso, 1)) {
+      const next = core.occasionsBetween(iso, core.addDays(iso, 366))[0];
+      const days: number = core.daysBetween(iso, next.date);
+      out.push({
+        iso,
+        date: core.weekdayName(core.weekdayOf(iso), lang, false) + '|' + core.formatDate(iso, 'persian', 'long', lang, 'iranian'),
+        gregorian: core.formatDate(iso, 'gregorian', 'long', lang, 'iranian') as string,
+        next: { date: next.date as string, name: core.occasionName(next.key, lang) as string, days, count: core.formatNumber(days, lang) as string },
+      });
+    }
+    return out;
+  }, lang);
+  return days.map((d) => ({ iso: d.iso, parts: [d.date.replace('|', comma(lang)), d.gregorian, countdown(lang, d.next)] }));
+}
+
+// Puts each day's words into the date line, as the page does, and names the days on which the
+// line needs more room than is kept for it (what is under it would move), or on which a part
+// of it is outside the window.
+async function daysThatDoNotFit(page: Page, year: { iso: string; parts: string[] }[]) {
+  const bad = await page.evaluate((year) => {
+    const line = document.querySelector('.today')!, W = document.documentElement.clientWidth;
+    const places = ['tFa', 'tGr', 'tNext'].map((id) => document.getElementById(id)!);
+    const shown = places.map((el) => el.textContent);
+    const fill = (parts: (string | null)[]) => places.forEach((el, i) => { el.textContent = parts[i]; });
+    fill(['', '', '']);
+    const room = line.getBoundingClientRect().height;
+    const bad: string[] = [];
+    for (const day of year) {
+      fill(day.parts);
+      const more = line.getBoundingClientRect().height - room;
+      if (more > 0.5) bad.push(`${day.iso}: ${Math.round(more)}px more than its room (${day.parts.join(' / ')})`);
+      for (const el of places) {
+        const r = el.getBoundingClientRect();
+        if (r.left < -1 || r.right > W + 1) bad.push(`${day.iso}: outside the window: ${el.textContent}`);
+      }
+    }
+    fill(shown);
+    return bad;
+  }, year);
+  // a few of them say what is wrong
+  return bad.length > 4 ? [...bad.slice(0, 4), `and ${bad.length - 4} more`] : bad;
+}
+
 // A few days with what they are in both calendars; the first is twenty seconds after midnight.
 const DAYS: { at: string; iso: string; fa: [string, string]; en: [string, string] }[] = [
   { at: '2026-12-30T00:00:20', iso: '2026-12-30', fa: ['چهارشنبه، ۹ دی ۱۴۰۵', '۳۰ دسامبر ۲۰۲۶'], en: ['Wednesday, 9 Dey 1405', 'December 30, 2026'] },
@@ -127,25 +175,35 @@ for (const lang of LANGS) {
       expect(errors).toEqual([]);
     });
 
-    test('nothing moves when the date arrives, and nothing is cut at any width', async ({ page }) => {
-      // Hold the core back: the page is complete without it, with the date's place empty.
+    // The page with the core held back: it is complete without it, with the date's place empty.
+    // Returns what lets the core through, and how far down the part under the date line is.
+    async function openWithoutCore(page: Page, when: Date) {
       let release!: () => void;
       const held = new Promise<void>((r) => { release = r; });
       await page.route('**/app/site-core.js', async (route) => { await held; await route.continue(); });
-      const errors = await open(page, lang, tehran(DAYS[0].at));
+      const errors = await open(page, lang, when);
       await expect(page.locator('#devs .dev')).toHaveCount(8);
       await expect(page.locator('.hero h1')).toBeVisible();
       await expect(line(page)).not.toHaveAttribute('data-core');
       await expect(line(page)).toHaveText('');
       await expect(page.locator('#occ span')).toHaveCount(0);
       const top = () => page.locator('.glances').evaluate((el) => el.getBoundingClientRect().top);
+      return { errors, release, top };
+    }
+
+    test('nothing moves when the date arrives, on any day of a year, and nothing is cut at any width', async ({ page }) => {
+      const { errors, release, top } = await openWithoutCore(page, tehran(DAYS[0].at));
       const before = await top();
       release();
       await loaded(page);
       await expect(page.locator('#tNext')).not.toHaveText('');
       expect(await top()).toBe(before);
-      // From a small phone to a desktop: the page does not scroll sideways, and the date and the occasions are inside it.
-      for (const width of [320, 360, 390, 560, 768, 1024, 1280, 1600]) {
+      // From a small phone to a desktop, and on both sides of each width at which the layout changes:
+      // the page does not scroll sideways, the date and the occasions are inside it, and the room
+      // kept for the date line is enough on every day of the year ahead.
+      const year = await linesOfAYear(page, lang);
+      expect(year).toHaveLength(366);
+      for (const width of [320, 340, 359, 360, 390, 480, 560, 600, 700, 767, 768, 1024, 1280, 1600]) {
         await page.setViewportSize({ width, height: 800 });
         const out = await page.evaluate(() => {
           const W = document.documentElement.clientWidth, bad: string[] = [];
@@ -157,8 +215,30 @@ for (const lang of LANGS) {
           return bad;
         });
         expect(out, `at ${width}px`).toEqual([]);
+        expect(await daysThatDoNotFit(page, year), `at ${width}px`).toEqual([]);
       }
       expect(errors).toEqual([]);
+    });
+
+    test('nothing moves on the day with the longest countdown, on a phone and a small tablet', async ({ page }, info) => {
+      desktopOnly(info);
+      // Which day that is, by the core: the one whose countdown has the most letters.
+      await open(page, lang, tehran(DAYS[0].at));
+      await loaded(page);
+      const year = await linesOfAYear(page, lang);
+      const longest = year.reduce((a, b) => (b.parts[2].length > a.parts[2].length ? b : a));
+      // Then the page is opened on that day, the core arriving late, at widths where the line used to grow.
+      for (const width of [320, 360, 600]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.unrouteAll();
+        const { errors, release, top } = await openWithoutCore(page, tehran(longest.iso + 'T12:00:00'));
+        const before = await top();
+        release();
+        await loaded(page);
+        await expect(page.locator('#tNext')).toHaveText(longest.parts[2]);
+        expect(await top(), `at ${width}px`).toBe(before);
+        expect(errors).toEqual([]);
+      }
     });
   });
 }

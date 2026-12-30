@@ -56,10 +56,10 @@ header .sugg{min-height:40px;padding:0 16px;font-size:15px}
 .hero .lede{margin:18px auto 0;font-size:18px;color:var(--dim);max-width:38em;text-wrap:pretty}
 .cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
 .hero .cta{justify-content:center}
-/* Today's date comes from the core, a moment after the page (see the script). Its room is kept free so that nothing moves when it arrives: one line, or two on a phone, where the three parts do not fit one. If it cannot be had, the line goes. */
-.today{margin:18px auto 0;min-height:1.55em;display:flex;flex-wrap:wrap;gap:2px 12px;justify-content:center;font-size:16px;color:var(--dim)}
-:lang(fa) .today{min-height:1.75em}
-@media(max-width:560px){.today{min-height:calc(3.1em + 2px)}:lang(fa) .today{min-height:calc(3.5em + 2px)}}
+/* Today's date comes from the core, a moment after the page (see the script). Its room is kept free, so that nothing under it moves when it arrives, on any day. How many of the three parts fit one line changes with the day and the name of the next occasion, so the lines are fixed instead: on a phone each part has its own, and from a tablet's width on, where the longest fit together, they share one. On the narrowest phones the text is smaller, so that the longest countdown still fits its line. The test of the website (web/e2e/site.spec.ts) tries every day of a year at each width. If the date cannot be had, the line goes. */
+.today{margin:18px auto 0;min-height:calc(3lh + 4px);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:16px;color:var(--dim)}
+@media(max-width:359px){.today{font-size:14px}}
+@media(min-width:768px){.today{min-height:1lh;flex-direction:row;justify-content:center;gap:12px}}
 .today[data-core=none]{display:none}
 .today b{color:var(--fg)}.today .next{color:var(--fg)}
 /* the app's own widgets, straight from each system, cut off by the next section */
