@@ -84,4 +84,19 @@ describe('saved pinned dates', () => {
   it('drops only what is not a date, and repeats', () => {
     expect(read(['2026-12-21', 'x', null, 5, '2026-13-40', '2026-12-21'])).toEqual(['2026-12-21']);
   });
+  it('drops a date the calendar does not have (before 1 Farvardin 1178 or after 3000)', () => {
+    expect(read(['1789-07-14', '1799-03-20', '1799-03-21', '3622-03-20', '3622-03-21'])).toEqual(['1799-03-21', '3622-03-20']);
+  });
+});
+
+describe('the ends of the calendar', () => {
+  it('has a month page for every day, in both calendars', () => {
+    for (const iso of ['1799-03-21', '1799-04-02', '2026-12-18', '3622-03-20']) {
+      for (const cal of ['persian', 'gregorian'] as const) {
+        const m = core.monthOf(cal, iso);
+        const days = new core.EventBook().monthGrid(m, 'saturday', iso, { occasions: true }).days;
+        expect(days.every((d) => d.date >= '1799-03-21' && d.date <= '3622-03-20')).toBe(true);
+      }
+    }
+  });
 });

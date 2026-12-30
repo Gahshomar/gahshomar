@@ -160,8 +160,31 @@ rules:
       the first day of the month shown (on 5 Dey, December 2026 leads to Dey, not Azar). In an
       app's window ‹ › moves the selected day along. A widget or panel popup has no selected day
       until one is tapped: there today counts as selected, whatever month ‹ › had opened.
+    exceptions: >-
+      A day in the first or the last month of the range (rule dates-only-in-range, 2026-12-30) has
+      no month page of its own: there the switch opens the page next to that month.
     applies: [all]
     review: After a switch on a day late in the month, does the month shown hold the selected day or today?
+
+  - id: dates-only-in-range
+    since: 2026-12-30
+    rule: >-
+      Gahshomar gives a date only where it has one: from 1 Farvardin 1178 (21 March 1799) to the
+      last day of 3000 (20 March 3622). Outside that range nothing converts, in either calendar: no
+      Persian date is made up for an earlier or a later day, no month page has a day outside it, and
+      adding or counting days past either end is an error, never a wrong date. The first and the
+      last month of the range have no page of their own (their first or last week would need days
+      outside it); their days still convert.
+      Where Gahshomar says how far its Persian dates are known, it says this and no more: the years
+      1206 to 1498 match the table of the University of Tehran's Calendar Center; years up to 1502
+      (2123) are set by astronomy; from 1503 (2124) on they are projections that may move by one
+      day; dates before 1304 (1925) use today's month lengths, which were not yet in use then.
+    exceptions: >-
+      The Garmin app and the GNOME extension, which cannot call the core, carry a shorter table of
+      years and show nothing outside it.
+    applies: [all]
+    auto: dates_claimed_as_known
+    review: Does any screen, search or answer show a date before 21 March 1799 or after 20 March 3622, or say that the dates are exact up to 3000?
 
   - id: two-dates-unnamed
     since: 2026-12-26
@@ -180,6 +203,19 @@ rules:
       numbers are never red; events are only dots.
     applies: [all]
     review: Is any day marked as a holiday or day off, or any day number red?
+
+  - id: occasions-on-official-dates
+    since: 2026-12-30
+    rule: >-
+      A cultural occasion is on the day that Iran's official calendar of occasions gives it.
+      Mehregan is on 10 Mehr (not 16 Mehr, which is the same day counted in months of 30 days).
+      Chaharshanbe Suri is the evening before the last Wednesday of the year and belongs to the
+      Persian year it falls in: the one in Esfand 1405 is that of 1405. The dates are the core's;
+      the Garmin app, the GNOME extension and the website's countdown, which cannot call the core,
+      carry the same ones.
+    applies: [all]
+    auto: occasion_dates_match_the_core
+    review: Is Mehregan on 10 Mehr wherever it shows, and is Chaharshanbe Suri listed under the year it is in?
 
   - id: one-personal-calendar
     since: 2026-12-18
@@ -212,6 +248,21 @@ rules:
       App windows, panels and widgets have no date box.
     applies: [all]
     review: Is there a date text field, paste button or copy button for converting dates?
+
+  - id: typed-date-one-reading
+    since: 2026-12-30
+    rule: >-
+      Wherever a date can be typed (the places that rule pick-in-grid-only allows, and the MCP
+      server), the core reads it, so the same text is the same day everywhere: year, month, day,
+      with -, / or . between them, in Latin or Persian digits. When the calendar is not said, a
+      year before 1799 is Persian and 1799 or later is Gregorian: 1799 is the year the Gregorian
+      days of the range begin in, so its first day typed the Gregorian way (1799-03-21) is that
+      day. A day outside the range (rule dates-only-in-range) finds nothing in a search; the
+      terminal command and the MCP server say that it is outside, and in which calendar they read
+      it.
+    applies: [gnome, kde, windows, linux, mcp]
+    auto: typed_dates_read_by_the_core
+    review: Does the same typed date give the same day in every search, and does a date before 21 March 1799 or after 20 March 3622 give none?
 
   - id: mcp-local-read-only
     since: 2026-12-19

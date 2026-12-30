@@ -158,7 +158,9 @@ impl YearlyEvent {
         let len = month_length(self.calendar, year, self.month)?;
         let day = self.day.min(len);
         let date = Day::from_ymd(self.calendar, year, self.month, day).ok()?;
-        Some(Occurrence { date, year, ordinal: self.year.map(|y| (year - y) as u32), clamped: day != self.day })
+        // Counted in 64 bits: a start year read from a file can be any number.
+        let ordinal = self.year.and_then(|y| u32::try_from(i64::from(year) - i64::from(y)).ok());
+        Some(Occurrence { date, year, ordinal, clamped: day != self.day })
     }
 
     /// Every return of the event from `from` to `to`, both included, in date order.
@@ -172,10 +174,14 @@ impl YearlyEvent {
             .collect()
     }
 
-    /// The first return on or after `from`.
+    /// The first return on or after `from`. An event whose start year is still
+    /// to come first returns in that year, however far off it is. `None` only
+    /// when no return is left inside the supported range.
     pub fn next_occurrence(&self, from: Day) -> Option<Occurrence> {
-        let y = from.ymd(self.calendar).year;
-        (y..=y + 1).filter_map(|y| self.occurrence_in(y)).find(|o| o.date >= from)
+        // The return is in the year of `from` or the one after it; or, for an
+        // event that has not started yet, in its start year.
+        let y = from.ymd(self.calendar).year.max(self.year.unwrap_or(i32::MIN));
+        [Some(y), y.checked_add(1)].into_iter().flatten().filter_map(|y| self.occurrence_in(y)).find(|o| o.date >= from)
     }
 }
 
@@ -254,7 +260,7 @@ pub struct Item {
     pub kind: ItemKind,
     /// The event id, or the occasion key (see `occasionName`).
     pub id: String,
-    /// The year of the event's calendar (Persian year for occasions).
+    /// The year it falls in: of the event's calendar, or the Persian year for an occasion.
     pub year: i32,
     /// Years since the event's start year, when it has one.
     #[cfg_attr(feature = "wasm", tsify(optional))]
@@ -426,10 +432,12 @@ impl EventBook {
         self.items_between(day, day, filter)
     }
 
-    /// What is coming: everything from `from` up to `days` days later, both included.
+    /// What is coming: everything from `from` up to `days` days later, both included
+    /// (up to the last day of the supported range when that comes first).
     /// The apps' Coming up lists look [`COMING_UP_DAYS`] ahead.
     pub fn upcoming(&self, from: Day, days: u32, filter: &Filter) -> Vec<Item> {
-        self.items_between(from, from.add_days(days as i32), filter)
+        let days = i32::try_from(days).unwrap_or(i32::MAX);
+        self.items_between(from, from.add_days_clamped(days), filter)
     }
 }
 
@@ -517,6 +525,82 @@ mod tests {
         // No returns before the start year; the start year itself is the 0th.
         assert_eq!(e.occurrences(d("1990-01-01"), d("1994-01-01")).len(), 2);
         assert_eq!(e.occurrences(d("1990-01-01"), d("1994-01-01"))[0].ordinal, Some(0));
+    }
+
+    /// An event that starts in a later year first returns in that year: asking from long
+    /// before it used to find nothing, because only two years were looked at.
+    #[test]
+    fn next_return_of_an_event_that_has_not_started() {
+        let today = d("2026-12-18"); // 27 Azar 1405
+        let e = ev("x", 9, 28, Some(1410));
+        let n = e.next_occurrence(today).unwrap();
+        assert_eq!((n.year, n.ordinal, n.date), (1410, Some(0), Day::from_persian(1410, 9, 28).unwrap()));
+        // from its first day on, as for any other event
+        assert_eq!(e.next_occurrence(n.date).unwrap().year, 1410);
+        assert_eq!(e.next_occurrence(n.date.add_days(1).unwrap()).unwrap().ordinal, Some(1));
+        // a start year in the year of `from` or the one after it, as before
+        assert_eq!(ev("x", 9, 28, Some(1406)).next_occurrence(today).unwrap().year, 1406);
+        assert_eq!(ev("x", 9, 26, Some(1405)).next_occurrence(today).unwrap().year, 1406);
+        assert_eq!(ev("x", 9, 28, Some(1371)).next_occurrence(today).unwrap().ordinal, Some(34));
+        let g = YearlyEvent { calendar: CalendarKind::Gregorian, ..ev("g", 2, 29, Some(2032)) };
+        assert_eq!(g.next_occurrence(today).unwrap().date.to_iso(), "2032-02-29");
+        // a start year the core does not cover: there is no return to give
+        assert_eq!(ev("x", 1, 1, Some(3001)).next_occurrence(today), None);
+        assert_eq!(ev("x", 1, 1, Some(i32::MAX)).next_occurrence(today), None);
+        assert_eq!(ev("x", 1, 1, Some(i32::MAX)).occurrence_in(i32::MAX), None);
+    }
+
+    /// At the two ends of the range returns stop; nothing wraps round, overflows or panics.
+    #[test]
+    fn returns_stop_at_the_edges_of_the_range() {
+        let none = Filter { occasions: false };
+        let (first, last) = (Day::MIN, Day::MAX);
+        // 30 Esfand 3000 is the last day there is.
+        let end = ev("end", 12, 30, None);
+        assert_eq!(end.next_occurrence(last).map(|o| (o.date, o.clamped)), Some((last, false)));
+        assert_eq!(ev("nowruz", 1, 1, None).next_occurrence(last), None);
+        assert_eq!(ev("nowruz", 1, 1, None).next_occurrence(first).map(|o| o.date), Some(first));
+        // Every year of the range once: 1178 to 3000, and the Gregorian years those days are in.
+        assert_eq!(end.occurrences(first, last).len(), 1823);
+        assert_eq!(ev("nowruz", 1, 1, None).occurrences(first, last).len(), 1823);
+        let g = YearlyEvent { calendar: CalendarKind::Gregorian, ..ev("g", 1, 1, None) };
+        let all = g.occurrences(first, last);
+        assert_eq!((all.len(), all[0].year, all[all.len() - 1].year), (1823, 1800, 3622));
+        // A start year far outside counts in 64 bits.
+        let old = ev("old", 1, 1, Some(i32::MIN));
+        assert_eq!(old.occurrence_in(1405).unwrap().ordinal, Some(2_147_485_053));
+
+        let b = EventBook::from_events(vec![end.clone(), ev("nowruz", 1, 1, None)]);
+        for days in [0, 1, 60, 366, u32::MAX] {
+            let up = b.upcoming(last, days, &none);
+            assert_eq!(up.iter().map(|i| i.id.as_str()).collect::<Vec<_>>(), ["end"], "{days}");
+        }
+        // The last ten days of the range, with the occasions: the last Chaharshanbe Suri.
+        let up = b.upcoming(last.add_days(-10).unwrap(), 60, &Filter::default());
+        let ids: Vec<_> = up.iter().map(|i| (i.id.as_str(), i.year)).collect();
+        assert_eq!(ids, [("chaharshanbe-suri", 3000), ("end", 3000)]);
+        assert_eq!(b.upcoming(first, u32::MAX, &none).len(), 2 * 1823);
+        let on_first = b.items_on(first, &Filter::default());
+        assert_eq!(on_first.iter().map(|i| i.id.as_str()).collect::<Vec<_>>(), ["nowruz", "nowruz"]);
+        assert!(b.items_between(last, first, &Filter::default()).is_empty());
+    }
+
+    /// An occasion's item carries the Persian year it falls in.
+    #[test]
+    fn occasion_items_carry_the_year_they_fall_in() {
+        let b = EventBook::new();
+        let it = &b.items_on(d("2027-03-16"), &Filter::default())[0];
+        assert_eq!(
+            (it.id.as_str(), it.kind, it.year, it.ordinal),
+            ("chaharshanbe-suri", ItemKind::Occasion, 1405, None)
+        );
+        assert_eq!(b.items_on(d("2026-03-17"), &Filter::default())[0].year, 1404);
+        // Mehregan is on 10 Mehr; 16 Mehr has nothing.
+        assert_eq!(b.items_on(Day::from_persian(1405, 7, 10).unwrap(), &Filter::default())[0].id, "mehregan");
+        assert!(b.items_on(Day::from_persian(1405, 7, 16).unwrap(), &Filter::default()).is_empty());
+        for it in b.upcoming(d("2026-12-18"), 366, &Filter::default()) {
+            assert_eq!(it.year, it.date.persian().year, "{}", it.id);
+        }
     }
 
     #[test]

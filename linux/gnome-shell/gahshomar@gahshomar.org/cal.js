@@ -161,15 +161,16 @@ export function countdown(n, lang) {
 
 // ---- occasions ----
 
-/// The occasions of Persian year y: [{key, u}].
+/// The occasions that fall in Persian year y, as the core lists them: [{key, u}].
 export function occasionsInYear(y) {
-    if (y < T.firstYear || y >= T.lastYear)
+    if (y < T.firstYear || y > T.lastYear)
         return [];
     return T.occasions.map(o => {
         if (o.m)
             return {key: o.key, u: fromPersian(y, o.m, o.d)};
-        // The evening (Tuesday) before the last Wednesday before Nowruz.
-        const nowruz = fromPersian(y, 1, 1);
+        // The evening (Tuesday) before the last Wednesday of the year: it is in the
+        // year's own last week, before the Nowruz of the next year.
+        const nowruz = STARTS[y - T.firstYear + 1];
         const back = (weekday(nowruz) - 3 + 7) % 7;
         return {key: o.key, u: nowruz - (back === 0 ? 7 : back) - 1};
     });
@@ -177,7 +178,7 @@ export function occasionsInYear(y) {
 
 export function occasionsBetween(from, to) {
     const out = [];
-    for (let y = persian(from).y; y <= persian(to).y + 1; y++) {
+    for (let y = persian(from).y; y <= persian(to).y; y++) {
         for (const o of occasionsInYear(y)) {
             if (o.u >= from && o.u <= to)
                 out.push(o);

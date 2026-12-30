@@ -127,15 +127,12 @@ fn cal_key(cal: CalendarKind) -> &'static str {
     }
 }
 
-/// YYYY-MM-DD (also with "/" or "."), in Persian or other digits; years before 1700 are
-/// Persian unless `from` says.
+/// YYYY-MM-DD (also with "/" or "."), in Persian or other digits; years before 1799 are
+/// Persian unless `from` says. The core reads it (`gahshomar_core::typed`), as it does for
+/// KRunner, the Windows Command Palette and the MCP server, so the same text finds the same
+/// day in all of them, and a day outside the core's range finds nothing.
 pub fn parse_date(s: &str, from: Option<CalendarKind>) -> Option<(Day, CalendarKind)> {
-    let s = normalize_digits(s.trim());
-    let parts: Vec<&str> = s.split(['-', '/', '.']).collect();
-    let [y, m, d] = parts[..] else { return None };
-    let (y, m, d) = (y.parse::<i32>().ok()?, m.parse::<u8>().ok()?, d.parse::<u8>().ok()?);
-    let cal = from.unwrap_or(if y < 1700 { CalendarKind::Persian } else { CalendarKind::Gregorian });
-    Day::from_ymd(cal, y, m, d).ok().map(|day| (day, cal))
+    gahshomar_core::typed::typed_day(s, from)
 }
 
 #[cfg(test)]
@@ -228,5 +225,28 @@ mod tests {
         assert_eq!(iso("2026-12-18", None).unwrap(), "2026-12-18");
         assert!(iso("1405-13-01", None).is_none());
         assert!(iso("nope", None).is_none());
+    }
+
+    /// The core's range and its guess of the calendar, as a search meets them.
+    #[test]
+    fn typed_dates_at_the_edges_of_the_range() {
+        let first = one("1799-03-21", "Thursday March 21, 1799", "1 Farvardin 1178 · 83182 days earlier");
+        assert_eq!(results(Lang::En, "1178/1/1"), first);
+        assert_eq!(results(Lang::En, "3622-03-20")[0].1, "Sunday 30 Esfand 3000");
+        // one day outside, on either side, and far outside: nothing, and nothing made up
+        for q in ["1177/12/29", "3622-03-21", "1000/1/1", "0001-01-01", "9999-12-31", "3623/1/1"] {
+            assert!(results(Lang::En, q).is_empty(), "{q}");
+        }
+        // The first day typed the Gregorian way is the same day: 1799, the year the Gregorian
+        // days begin in, is read as Gregorian, and a year before it as Persian (1798 AP is 2419 AD).
+        assert_eq!(results(Lang::En, "1799-03-21")[0].1, "Thursday 1 Farvardin 1178");
+        assert_eq!(results(Lang::En, "1799-12-31")[0].1, "Tuesday 10 Dey 1178");
+        assert_eq!(results(Lang::En, "1798/1/1")[0].0, "2419-03-21");
+        // the days of 1799 before the first one find nothing, and not the Persian year 1799
+        for q in ["1799-03-20", "1799-01-01", "1799/1/1"] {
+            assert!(results(Lang::En, q).is_empty(), "{q}");
+        }
+        // a result kept by a launcher from before, for a day the core no longer has
+        assert_eq!(hit(&ctx(Lang::En), &book(), today(), "date/1700-01-01/gregorian"), None);
     }
 }

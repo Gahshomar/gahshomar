@@ -41,7 +41,10 @@ export function MonthPicker({ view, sel, grid: mg, setCal, setView, select, narr
   const collapsible = !!pins && pins.list.length >= COLLAPSE_AT;
   const collapsed = collapsible && !open;
 
-  const stepMonth = (n: number) => setView(n < 0 ? core.prevMonth(view) : core.nextMonth(view));
+  // The core has no month and no day past either end of its range (1178 to 3000 in the Persian
+  // calendar): there it throws, and the step, the month or the arrow key does nothing.
+  const stepMonth = (n: number) => { try { setView(n < 0 ? core.prevMonth(view) : core.nextMonth(view)); } catch { /* the first or the last month */ } };
+  const pickMonth = (m: number) => { try { setView(core.makeMonth(cal, view.year, m)); } catch { /* a month the first or last year does not have */ } };
   const jumpYear = (y: number) => { try { setView(core.monthWithYear(view, y)); return true; } catch { return false; /* outside the supported range */ } };
 
   // Swipe the grid sideways to change month (towards the reading direction = next month),
@@ -143,7 +146,7 @@ export function MonthPicker({ view, sel, grid: mg, setCal, setView, select, narr
   );
   const mNav = (
     <div id="mNav">
-      <MonthDrop id="mBtn" cal={cal} month={view.month} pick={(m) => setView(core.monthsOfYear(cal, view.year)[m - 1])} />
+      <MonthDrop id="mBtn" cal={cal} month={view.month} pick={pickMonth} />
       <YearDrop id="yBtn" year={view.year} pick={jumpYear} />
     </div>
   );
@@ -187,7 +190,7 @@ export function MonthPicker({ view, sel, grid: mg, setCal, setView, select, narr
           kbd.current = true;
           // from the day that has the focus (the selected day, or the first day of the month on screen)
           const from = (e.target as Element).closest<HTMLElement>('[data-d]')?.dataset.d ?? sel;
-          select(core.addDays(from, m));
+          try { select(core.addDays(from, m)); } catch { /* the first or the last day */ }
         }}
       >
         {cells}

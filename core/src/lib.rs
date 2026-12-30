@@ -5,7 +5,8 @@
 //! gahshomar.org through WebAssembly, and the native apps) uses this crate for:
 //!
 //! - [`day`]: days, conversion between the two calendars, weekdays and day maths.
-//!   The calendar arithmetic is ICU4X's (`icu_calendar`).
+//!   The calendar arithmetic is ICU4X's (`icu_calendar`). It also says which
+//!   days the core covers and how far the Persian dates are known.
 //! - [`month`]: months, month navigation and the month grid.
 //! - [`occasions`]: the built-in Persian cultural occasions (no public holidays).
 //! - [`events`]: personal yearly events on Persian (or Gregorian) dates, the
@@ -14,6 +15,7 @@
 //! - [`ics`]: one-time .ics export with reminders.
 //! - [`format`]: month and weekday names (Iranian and Afghan sets), digits, and
 //!   the few phrases the core writes itself.
+//! - [`typed`]: dates as people type them into a search or give to an assistant.
 //!
 //! The core never reads the clock or the time zone: callers pass "today".
 
@@ -24,6 +26,7 @@ pub mod ics;
 pub mod month;
 pub mod occasions;
 pub mod pins;
+pub mod typed;
 
 pub use day::{CalendarKind, Day, Weekday, Ymd};
 pub use events::{EventBook, EventProblem, Filter, Item, ItemKind, Occurrence, YearlyEvent};
@@ -38,7 +41,8 @@ pub use pins::PinRow;
 pub enum Error {
     /// The date does not exist (such as 31 Mehr or 30 Esfand in a common year).
     InvalidDate,
-    /// The year is outside the supported range.
+    /// The day, month or year is outside the supported range: 1 Farvardin 1178
+    /// (1799-03-21) to the last day of 3000 AP (3622-03-20). See [`day`].
     OutOfRange,
     /// The text is not an ISO 8601 date (`YYYY-MM-DD`).
     BadIsoDate,

@@ -103,6 +103,88 @@ def test_short_name_in_a_page_title_fails(tmp_path, monkeypatch):
     assert check.full_app_name(['web/index.html']) == []
 
 
+def test_occasion_copies_must_say_what_the_core_says(tmp_path, monkeypatch):
+    real = check.text_of(check.OCCASIONS_RS)
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    for p in (check.OCCASIONS_RS, check.GARMIN_TABLES, check.GNOME_TABLES, check.SITE_PAGE):
+        os.makedirs(os.path.dirname(tmp_path / p), exist_ok=True)
+    (tmp_path / check.OCCASIONS_RS).write_text(real)
+    core = check.core_occasions()
+    assert core['mehregan'] == ('Mehregan', 7, 10) and core['chaharshanbe-suri'][1:] == (0, 0) and len(core) == 13
+    months, days = [m for _, m, _ in core.values()], [d for _, _, d in core.values()]
+    garmin = f'const OCC_MONTH = {months};\nconst OCC_DAY = {days};\n'
+    gnome = json.dumps({'occasions': [{'key': k, 'm': m, 'd': d} for k, (_, m, d) in core.items()]}, indent=2, sort_keys=True)
+    site = "occ: ['Yalda night', 'Chaharshanbe Suri', 'Nowruz', 'Sizdah Bedar', 'Sadeh', 'Mehregan'],\nconst OCC = [[9, 30, 0], [1, 1, 2], [7, 10, 5]];\n"
+    files = [check.OCCASIONS_RS, check.GARMIN_TABLES, check.GNOME_TABLES, check.SITE_PAGE]
+
+    def problems(g=garmin, n=gnome, s=site, c=real):
+        for p, t in ((check.OCCASIONS_RS, c), (check.GARMIN_TABLES, g), (check.GNOME_TABLES, n), (check.SITE_PAGE, s)):
+            (tmp_path / p).write_text(t)
+        return check.occasion_dates_match_the_core(files)
+
+    assert problems() == []
+    # Mehregan left on 16 Mehr in one copy: that copy fails, and only it.
+    bad = problems(g=garmin.replace('10, 20, 30', '16, 20, 30'))
+    assert len(bad) == 1 and bad[0].startswith(check.GARMIN_TABLES), bad
+    bad = problems(n=gnome.replace('"d": 10,\n      "key": "mehregan"', '"d": 16,\n      "key": "mehregan"'))
+    assert len(bad) == 1 and bad[0].startswith(check.GNOME_TABLES), bad
+    bad = problems(s=site.replace('[7, 10, 5]', '[7, 16, 5]'))
+    assert len(bad) == 1 and 'Mehregan on 7/16' in bad[0] and '7/10' in bad[0], bad
+    # A row that points at Chaharshanbe Suri has no fixed date to be right about.
+    assert len(problems(s=site.replace('[1, 1, 2]', '[12, 25, 1]'))) == 1
+    # The core itself moved back to 16 Mehr: the decision fails, and so does every copy.
+    bad = problems(c=real.replace('Rule::Fixed(7, 10)', 'Rule::Fixed(7, 16)'))
+    assert any('mehregan is decided to be on 7/10' in b for b in bad) and len(bad) == 4, bad
+
+
+def test_a_surface_that_guesses_the_calendar_itself_fails(tmp_path, monkeypatch):
+    assert check.typed_dates_read_by_the_core(check.tracked()) == []
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    p = 'kde/model/src/search.rs'
+    os.makedirs(os.path.dirname(tmp_path / p))
+    (tmp_path / p).write_text('fn parse_date(q: &str) {\n    let cal = if y < 1700 { CalendarKind::Persian } else { CalendarKind::Gregorian };\n}\n')
+    bad = check.typed_dates_read_by_the_core([p])
+    assert len(bad) == 2 and "without the core's reader" in bad[0] and f'{p}:2: guesses the calendar' in bad[1], bad
+    # The core's reader, and a year in a test, pass.
+    (tmp_path / p).write_text('fn parse_date(q: &str) { gahshomar_core::typed::typed_day(q, None) }\n'
+                              '#[cfg(test)]\nmod tests { fn t() { assert!(y < 1799, "Persian"); } }\n')
+    assert check.typed_dates_read_by_the_core([p]) == []
+    cs = 'windows/GahshomarKit/Palette.cs'
+    os.makedirs(os.path.dirname(tmp_path / cs))
+    (tmp_path / cs).write_text('var cal = y < 1700 ? CalendarKind.Persian : CalendarKind.Gregorian;\n')
+    assert len(check.typed_dates_read_by_the_core([cs])) == 2
+    core = check.TYPED_READER
+    os.makedirs(os.path.dirname(tmp_path / core))
+    # Any other border than the year the Gregorian days begin in: the one the searches had, and
+    # the one that sent the first day of the range, typed back, to the Persian year 1799.
+    for year in (1700, 1800):
+        (tmp_path / core).write_text(f'pub const FIRST_GREGORIAN_GUESS: i32 = {year};\n')
+        assert len(check.typed_dates_read_by_the_core([core])) == 1
+    (tmp_path / core).write_text('pub const FIRST_GREGORIAN_GUESS: i32 = 1799;\n')
+    assert check.typed_dates_read_by_the_core([core]) == []
+
+
+def test_what_is_said_about_the_dates_is_what_is_known(tmp_path, monkeypatch):
+    assert check.dates_claimed_as_known(check.tracked()) == []
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    readme, day = 'core/README.md', check.DAY_RS
+    os.makedirs(tmp_path / 'core/src')
+    # The sentence the README had: more than is known, and none of the four facts.
+    (tmp_path / readme).write_text("Calendar arithmetic is ICU4X's, whose Persian calendar follows\nthe official astronomical calendar from 1178 to 3000 AP.\n")
+    bad = check.dates_claimed_as_known([readme])
+    assert len(bad) == 5 and any('claims more than is known' in b for b in bad), bad
+    (tmp_path / readme).write_text('The years 1206 to 1498 match the table. Years up to 1502 AP\n(2123) are set by astronomy; later years are\n'
+                                   'projections. Dates before 1304\n(1925) use the month lengths of today.\n')
+    assert check.dates_claimed_as_known([readme]) == []
+    # The same in a doc comment and in a string that runs over lines.
+    (tmp_path / day).write_text('//! 1206 to 1498 match. Through 1502 AP\n//! (2123) astronomy; then projections. Before 1304 AP\n//! (1925) month lengths.\n'
+                                + '\n'.join(c for c in check.RANGE_CONSTS) + '\n')
+    assert check.dates_claimed_as_known([day]) == []
+    (tmp_path / day).write_text((tmp_path / day).read_text().replace('-62_377', '-100_000'))
+    bad = check.dates_claimed_as_known([day])
+    assert len(bad) == 1 and 'MIN_UNIX_DAYS' in bad[0], bad
+
+
 def test_week_start_order_is_checked(tmp_path, monkeypatch):
     monkeypatch.setattr(check, 'ROOT', str(tmp_path))
     (tmp_path / 'web').mkdir()

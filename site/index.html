@@ -425,7 +425,7 @@ const IC = {
 const svg = (k) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + IC[k] + '</svg>';
 
 // Today, in both calendars (the real site gets these from Gahshomar's own date engine).
-const OCC = [[9, 30, 0], [1, 1, 2], [1, 13, 3], [11, 10, 4], [7, 16, 5]];
+const OCC = [[9, 30, 0], [1, 1, 2], [1, 13, 3], [11, 10, 4], [7, 10, 5]];
 const pParts = (d) => Object.fromEntries(new Intl.DateTimeFormat('en-u-ca-persian-nu-latn', { year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(d).map((p) => [p.type, +p.value]));
 const MON = { en: ['Farvardin', 'Ordibehesht', 'Khordad', 'Tir', 'Mordad', 'Shahrivar', 'Mehr', 'Aban', 'Azar', 'Dey', 'Bahman', 'Esfand'], fa: ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'] };
 function today(lang) {

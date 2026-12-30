@@ -275,7 +275,7 @@ pub fn edit_event(ui: &Ui, ev: YearlyEvent, is_new: bool) {
                 preview.append(&l);
                 return;
             }
-            let occ = e.occurrences(today, today.add_days(365 * 5));
+            let occ = e.occurrences(today, today.add_days_clamped(365 * 5));
             let c = gahshomar_linux::view::Ctx {
                 lang,
                 names,

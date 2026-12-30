@@ -1,4 +1,3 @@
-using System.Globalization;
 using Gahshomar.Core;
 
 namespace Gahshomar.Kit;
@@ -79,17 +78,11 @@ public static class Palette
             f.Weekday(date), other, [(t.DateLabel, f.Long(date, typed))]);
     }
 
-    /// <summary>"1405/9/30", "2026-12-21", "1405.09.30": years before 1700 are Persian. Four digits for the
-    /// year, so that a version number or an address is not taken for a date.</summary>
-    static (string Date, CalendarKind Calendar)? Typed(string q)
-    {
-        if (q.Split('-', '/', '.') is not [{ Length: 4 } ys, var ms, var ds]) return null;
-        if (!int.TryParse(ys, NumberStyles.None, CultureInfo.InvariantCulture, out var y)
-            || !byte.TryParse(ms, NumberStyles.None, CultureInfo.InvariantCulture, out var m)
-            || !byte.TryParse(ds, NumberStyles.None, CultureInfo.InvariantCulture, out var d)) return null;
-        var cal = y < 1700 ? CalendarKind.Persian : CalendarKind.Gregorian;
-        try { return (GahshomarCore.FromYmd(cal, y, m, d), cal); } catch (CoreException) { return null; }
-    }
+    /// <summary>"1405/9/30", "2026-12-21", "1405.09.30": years before 1799 are Persian. The core reads it,
+    /// as it does for the searches on Linux and for the MCP server, so the same text finds the same day in
+    /// all of them. A day outside the core's range (1 Farvardin 1178 to the end of 3000) finds nothing, and
+    /// every year in the range has four digits, so a version number or an address is not taken for a date.</summary>
+    static TypedDate? Typed(string q) => GahshomarCore.ReadTypedDate(q);
 
     static IEnumerable<string> Names(GlanceData g, GlanceData.Upcoming u) => AppLangs.All
         .Select(l => u.Kind == ItemKind.Occasion ? GahshomarCore.OccasionName(u.Key, l.Core())

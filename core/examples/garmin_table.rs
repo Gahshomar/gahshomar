@@ -98,12 +98,14 @@ fn golden() {
         let p = d.persian();
         rows.push(format!("{}, {}, {}, {}", d.unix_days(), p.year, p.month, p.day));
         // Every Nowruz and the day before, plus a spread of other days.
+        // The table ends centuries before the core's last day, so each step is in range.
         let next_nowruz = Day::from_persian(p.year + 1, 1, 1).unwrap_or(last);
-        let step = d.add_days(97);
-        d = if step < next_nowruz.add_days(-1) {
+        let eve = next_nowruz.add_days(-1).expect("in range");
+        let step = d.add_days(97).expect("in range");
+        d = if step < eve {
             step
-        } else if d < next_nowruz.add_days(-1) {
-            next_nowruz.add_days(-1)
+        } else if d < eve {
+            eve
         } else {
             next_nowruz
         };

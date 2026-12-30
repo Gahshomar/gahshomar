@@ -48,9 +48,11 @@ pub struct IcsExport {
     pub until: Day,
 }
 
-/// The last day an export of `years` years from `from` covers.
+/// The last day an export of `years` years from `from` covers: never past the
+/// last day of the supported range, however many years are asked for.
 pub fn export_until(from: Day, years: u32) -> Day {
-    from.add_days((years as f64 * 365.2422).round() as i32)
+    // A float cast to i32 stops at i32::MAX, and the day stops at the end of the range.
+    from.add_days_clamped((years as f64 * 365.2422).round() as i32)
 }
 
 /// Escapes a TEXT value.
@@ -172,7 +174,13 @@ pub fn export_ics(events: &[YearlyEvent], opts: &IcsOptions) -> IcsExport {
             format!("UID:{}-{}@gahshomar.org", escape_text(&d.event_id.replace(char::is_control, "")), ymd(d.date)),
             format!("DTSTAMP:{}", opts.stamp),
             format!("DTSTART;VALUE=DATE:{}", ymd(d.date)),
-            format!("DTEND;VALUE=DATE:{}", ymd(d.date.add_days(1))),
+        ]);
+        // The end is the day after. The last day of the range has none in the core, and needs
+        // none: an all-day event without DTEND lasts its one day (RFC 5545, 3.6.1).
+        if let Ok(next) = d.date.add_days(1) {
+            lines.push(format!("DTEND;VALUE=DATE:{}", ymd(next)));
+        }
+        lines.extend([
             format!("SUMMARY:{}", escape_text(&d.title)),
             format!("DESCRIPTION:{}", escape_text(&d.description)),
             "TRANSP:TRANSPARENT".into(),
@@ -277,6 +285,33 @@ mod tests {
         assert_eq!(t.matches("BEGIN:VEVENT").count(), 5);
         assert_eq!(t.matches("BEGIN:VALARM").count(), 5);
         assert!(!t.contains("\n\r") && !t.replace("\r\n", "").contains('\n'));
+    }
+
+    /// However many years are asked for, the export ends on the last day of the range at the
+    /// latest, and an event on that very day is written without a day after it.
+    #[test]
+    fn export_stops_at_the_end_of_the_range() {
+        let today = Day::parse_iso("2026-12-18").unwrap();
+        assert_eq!(export_until(today, 0), today);
+        assert_eq!(export_until(today, 5).to_iso(), "2031-12-18");
+        assert_eq!(export_until(today, 1596).to_iso(), "3622-03-20");
+        for years in [1596, 2000, 100_000_000, u32::MAX] {
+            assert_eq!(export_until(today, years), Day::MAX, "{years}");
+        }
+        assert_eq!(export_until(Day::MAX, 50), Day::MAX);
+        assert_eq!(export_until(Day::MIN, 0), Day::MIN);
+
+        let mut ev = sara();
+        (ev[0].month, ev[0].day, ev[0].year) = (12, 30, None);
+        let o = IcsOptions { from: Day::from_persian(2999, 1, 1).unwrap(), years: u32::MAX, ..opts(Lang::En) };
+        let x = export_ics(&ev, &o);
+        assert_eq!((x.dates, x.until), (2, Day::MAX));
+        // 2999 is a common year: 29 Esfand, with its end on the day after. 3000 ends the range.
+        assert!(x.text.contains("DTSTART;VALUE=DATE:36210319\r\nDTEND;VALUE=DATE:36210320\r\n"), "{}", x.text);
+        assert!(x.text.contains("UID:s1-36220320@gahshomar.org\r\n"));
+        assert!(x.text.contains("DTSTART;VALUE=DATE:36220320\r\nSUMMARY:"));
+        assert_eq!(x.text.matches("DTEND").count(), 1);
+        assert_eq!(calendar_dates(&ev, &o).last().unwrap().date, Day::MAX);
     }
 
     #[test]

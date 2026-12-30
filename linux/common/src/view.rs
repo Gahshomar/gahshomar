@@ -229,9 +229,17 @@ pub struct MonthView {
 }
 
 pub fn month_view(ctx: &Ctx, book: &EventBook, month: Month, today: Day) -> MonthView {
-    let grid = MonthGrid::new(month, ctx.week_start, today, None);
-    let (from, to) = (grid.days[0].date, grid.days[grid.days.len() - 1].date);
-    let items = book.items_between(from, to, &ctx.filter());
+    // Every month the core makes has a grid of days inside its range. A `Month` put together
+    // by hand at the edge of the range has none: it is shown without days, never with made-up ones.
+    let grid = MonthGrid::new(month, ctx.week_start, today, None).unwrap_or_else(|_| MonthGrid {
+        month,
+        weekdays: (0..7).map(|i| Weekday::from_index(ctx.week_start.index() + i)).collect(),
+        days: Vec::new(),
+    });
+    let items = match (grid.days.first(), grid.days.last()) {
+        (Some(from), Some(to)) => book.items_between(from.date, to.date, &ctx.filter()),
+        _ => Vec::new(),
+    };
     let other = month.calendar.other();
     MonthView {
         calendar: month.calendar,

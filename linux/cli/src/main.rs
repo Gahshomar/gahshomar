@@ -27,6 +27,7 @@ use clap::{Parser, Subcommand, ValueEnum};
 use gahshomar_core::ics::{export_ics, IcsOptions, DEFAULT_EXPORT_YEARS};
 use gahshomar_core::{CalendarKind, Day, Lang, Month};
 use gahshomar_linux::panel::{coming_lines, month_text, render, PanelFormat, PanelStyle};
+#[cfg(windows)]
 use gahshomar_linux::search::parse_date;
 use gahshomar_linux::view::{today_view, Ctx};
 use gahshomar_linux::{clock, Store};
@@ -113,7 +114,7 @@ enum Cmd {
         #[arg(long, default_value_t = gahshomar_core::events::COMING_UP_DAYS)]
         days: u32,
     },
-    /// A date in the other calendar: YYYY-MM-DD (years before 1700 are read as Persian)
+    /// A date in the other calendar: YYYY-MM-DD (years before 1799 are read as Persian)
     Convert {
         date: String,
         /// Read the date in this calendar instead of guessing from the year
@@ -190,6 +191,29 @@ fn cal_of(c: CalArg) -> CalendarKind {
         CalArg::Persian => CalendarKind::Persian,
         CalArg::Gregorian => CalendarKind::Gregorian,
     }
+}
+
+/// What `convert` says about a real date outside the core's range. It names the calendar the
+/// date was read in, because a year read in the other calendar than the one meant is the usual
+/// reason (the year decides unless `--from` says), then the range in both calendars, and the
+/// way to say the calendar.
+fn outside_range(date: &str, read_as: CalendarKind) -> String {
+    let persian = |d: Day| {
+        let p = d.persian();
+        format!("{}/{}/{}", p.year, p.month, p.day)
+    };
+    let calendar = match read_as {
+        CalendarKind::Persian => "Persian",
+        CalendarKind::Gregorian => "Gregorian",
+    };
+    format!(
+        "gahshomar: {date}, read as a {calendar} date, is outside the days Gahshomar has: {} to {} \
+         ({} to {} in the Persian calendar); --from persian or --from gregorian says which calendar a date is in",
+        Day::MIN,
+        Day::MAX,
+        persian(Day::MIN),
+        persian(Day::MAX),
+    )
 }
 
 fn main() {
@@ -338,17 +362,25 @@ fn run(cmd: Cmd, ctx: &Ctx, lang: Option<Lang>, book: &gahshomar_core::EventBook
             }
             0
         }
-        Cmd::Convert { date, from } => match parse_date(&date, from.map(cal_of)) {
-            Some((d, _)) => {
-                println!("{}  {}", ctx.weekday(d), ctx.long(d, CalendarKind::Persian));
-                println!("{}  {}", ctx.weekday(d), ctx.long(d, CalendarKind::Gregorian));
-                0
+        Cmd::Convert { date, from } => {
+            let typed = gahshomar_core::typed::read_typed_date(&date, from.map(cal_of));
+            match typed.map(|t| (t.day(), t.calendar)) {
+                Some((Ok(d), _)) => {
+                    println!("{}  {}", ctx.weekday(d), ctx.long(d, CalendarKind::Persian));
+                    println!("{}  {}", ctx.weekday(d), ctx.long(d, CalendarKind::Gregorian));
+                    0
+                }
+                // A real date the core has no answer for is said to be that, not mistyped.
+                Some((Err(gahshomar_core::Error::OutOfRange), read_as)) => {
+                    eprintln!("{}", outside_range(&date, read_as));
+                    2
+                }
+                _ => {
+                    eprintln!("gahshomar: not a date: {date} (use YYYY-MM-DD)");
+                    2
+                }
             }
-            None => {
-                eprintln!("gahshomar: not a date: {date} (use YYYY-MM-DD)");
-                2
-            }
-        },
+        }
         Cmd::Panel { format, style, watch } => {
             let style = match style.as_deref().map(PanelStyle::from_name) {
                 None => ctx.panel_style,
@@ -555,4 +587,28 @@ fn activate(aumid: &str, args: &str) -> windows::core::Result<()> {
 fn open(_date: Option<&str>, _flags: &[&str]) -> i32 {
     eprintln!("gahshomar: no app to open on this system");
     1
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gahshomar_core::typed::typed_day;
+
+    /// The message for a date outside the range leads back inside it: each end of the range it
+    /// names is read as that day when typed back the way the message says.
+    #[test]
+    fn the_range_in_the_message_can_be_typed_back() {
+        let text = outside_range("1799-01-01", CalendarKind::Gregorian);
+        assert_eq!(
+            text,
+            "gahshomar: 1799-01-01, read as a Gregorian date, is outside the days Gahshomar has: \
+             1799-03-21 to 3622-03-20 (1178/1/1 to 3000/12/30 in the Persian calendar); \
+             --from persian or --from gregorian says which calendar a date is in"
+        );
+        assert!(outside_range("1177/12/29", CalendarKind::Persian).contains("1177/12/29, read as a Persian date,"));
+        assert_eq!(typed_day("1799-03-21", None).map(|(d, _)| d), Some(Day::MIN));
+        assert_eq!(typed_day("3622-03-20", None).map(|(d, _)| d), Some(Day::MAX));
+        assert_eq!(typed_day("1178/1/1", Some(CalendarKind::Persian)).map(|(d, _)| d), Some(Day::MIN));
+        assert_eq!(typed_day("3000/12/30", Some(CalendarKind::Persian)).map(|(d, _)| d), Some(Day::MAX));
+    }
 }

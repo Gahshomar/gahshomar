@@ -159,6 +159,38 @@ for (const l of LANGS) {
       await expect(page.locator('.dpop')).toHaveCount(0);
     });
 
+    test('stops at the first month the calendar has', async ({ page }, info) => {
+      logicOnly(info);
+      // the first year: 1178 in the Persian calendar, 1799 in the Gregorian one
+      await page.locator('#yBtn').click();
+      await page.getByLabel('Type a year').pressSequentially(l.lang === 'fa' ? '۱۱۷۸' : '1799');
+      await expectTitle(page, l.lang === 'fa' ? 'آذر ۱۱۷۸' : 'December 1799');
+      // its first month with a page: Ordibehesht, or April
+      await page.locator('#mBtn').click();
+      await page.locator('.dpop [role=option]').nth(l.lang === 'fa' ? 1 : 3).click();
+      const first = l.lang === 'fa' ? 'اردیبهشت ۱۱۷۸' : 'April 1799';
+      await expectTitle(page, first);
+      // every day on it is a day the calendar has: it begins on 1 Farvardin 1178, 21 March 1799
+      const days = await page.locator('#grid [data-d]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.d!));
+      expect(days.length % 7).toBe(0);
+      expect(days.filter((d) => d < '1799-03-21')).toEqual([]);
+      // before it there is nothing: the arrow and the month before it do nothing, and nothing breaks
+      await page.getByLabel('Previous month').click();
+      await expectTitle(page, first);
+      await page.locator('#mBtn').click();
+      await page.locator('.dpop [role=option]').nth(l.lang === 'fa' ? 0 : 2).click();
+      await page.keyboard.press('Escape');
+      await expectTitle(page, first);
+      // a day of Farvardin 1178, which has no page of its own, still shows in both calendars
+      // and keeps the nearest page, in whichever calendar
+      await pickDay(page, l.lang === 'fa' ? '1799-04-20' : '1799-04-02');
+      await expect(page.locator('#big')).toContainText(l.lang === 'fa' ? '۳۱ فروردین ۱۱۷۸' : 'April 2, 1799');
+      await expect(page.locator('.alt b')).toHaveText(l.lang === 'fa' ? '۲۰ آوریل ۱۷۹۹' : '13 Farvardin 1178');
+      await expectTitle(page, first);
+      await page.locator('.alt').click();
+      await expectTitle(page, l.lang === 'fa' ? 'آوریل ۱۷۹۹' : 'Ordibehesht 1178');
+    });
+
     test('keyboard moves the selected day', async ({ page, isMobile }) => {
       test.skip(isMobile, 'keyboard only');
       await page.locator('#grid .day.sel').focus();

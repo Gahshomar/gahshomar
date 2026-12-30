@@ -265,15 +265,28 @@ public sealed class AppModel
         Changed?.Invoke();
     }
 
-    public void NextMonth() => ShowMonth(GahshomarCore.NextMonth(Month));
-    public void PreviousMonth() => ShowMonth(GahshomarCore.PrevMonth(Month));
-    public void SetMonth(int number) => ShowMonth(GahshomarCore.MakeMonth(Month.Calendar, Month.Year, (byte)number));
-    public void SetYear(int year)
+    // The core has no month past either end of its range (1 Farvardin 1178 to the end of 3000),
+    // and the first and the last year of each calendar lack some months: there it throws, and
+    // the step or the choice changes nothing. These are called straight from buttons and keys,
+    // where an exception would close the app.
+    public void NextMonth() => ShowIfThere(() => GahshomarCore.NextMonth(Month));
+    public void PreviousMonth() => ShowIfThere(() => GahshomarCore.PrevMonth(Month));
+    public void SetMonth(int number)
     {
-        try { ShowMonth(GahshomarCore.MonthWithYear(Month, year)); } catch (CoreException) { }
+        if (number is >= 1 and <= 12) ShowIfThere(() => GahshomarCore.MakeMonth(Month.Calendar, Month.Year, (byte)number));
+    }
+    public void SetYear(int year) => ShowIfThere(() => GahshomarCore.MonthWithYear(Month, year));
+
+    void ShowIfThere(Func<Month> month)
+    {
+        Month m;
+        try { m = month(); } catch (CoreException) { return; }
+        ShowMonth(m);
     }
 
-    /// <summary>The years the year picker offers: the supported range of the shown calendar.</summary>
+    /// <summary>The years the year picker offers: years of the shown calendar in which every month has
+    /// a page, so that a year chosen there always opens. The first and the last year of the core's
+    /// range lack some months; the arrows reach them.</summary>
     public (int First, int Last) YearRange => Month.Calendar == CalendarKind.Persian ? (1179, 2999) : (1800, 3620);
 
     // pins

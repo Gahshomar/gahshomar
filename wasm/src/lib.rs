@@ -4,6 +4,9 @@
 //! - Dates are ISO 8601 strings (`"2026-12-18"`), never JS `Date`.
 //! - Functions throw an `Error` whose message is a stable code (`invalidDate`,
 //!   `outOfRange`, `badIsoDate`, `badJson`, `notABackup`, `badEvent`).
+//! - A date outside the core's range (1799-03-21 to 3622-03-20, the Persian
+//!   years 1178 to 3000) throws `outOfRange` wherever it is given: there is no
+//!   day the core takes and then converts unchecked.
 //! - Names are camelCase; data objects are plain JS objects described by the
 //!   generated TypeScript types.
 
@@ -67,7 +70,7 @@ pub fn ymd_of(iso: &str, calendar: Ts<CalendarKind>) -> Result<Ts<Ymd>, JsError>
 }
 
 /// The ISO date of `year/month/day` in `calendar`. Throws `invalidDate` for a day
-/// that does not exist and `outOfRange` outside the supported years.
+/// that does not exist and `outOfRange` outside the supported range.
 #[wasm_bindgen(js_name = fromYmd)]
 pub fn from_ymd(calendar: Ts<CalendarKind>, year: i32, month: u8, dayOfMonth: u8) -> Result<String, JsError> {
     Day::from_ymd(r(calendar)?, year, month, dayOfMonth).map(|d| d.to_iso()).map_err(err)
@@ -84,9 +87,11 @@ pub fn coming_up_days() -> u32 {
     gahshomar_core::events::COMING_UP_DAYS
 }
 
+/// The day `n` days later (earlier when negative). Throws `outOfRange` when
+/// that is past either end of the supported range.
 #[wasm_bindgen(js_name = addDays)]
 pub fn add_days(iso: &str, n: i32) -> Result<String, JsError> {
-    Ok(day(iso)?.add_days(n).to_iso())
+    Ok(day(iso)?.add_days(n).map_err(err)?.to_iso())
 }
 
 /// Days from `from` to `to`: positive when `to` is later.
@@ -143,7 +148,7 @@ pub fn months_of_year(calendar: Ts<CalendarKind>, year: i32) -> Result<JsValue, 
 /// A month grid without event markers. Use `EventBook.monthGrid` for markers.
 #[wasm_bindgen(js_name = monthGrid)]
 pub fn month_grid(month: Ts<Month>, weekStart: Ts<Weekday>, today: &str) -> Result<Ts<MonthGrid>, JsError> {
-    ts(MonthGrid::new(r(month)?, r(weekStart)?, day(today)?, None))
+    ts(MonthGrid::new(r(month)?, r(weekStart)?, day(today)?, None).map_err(err)?)
 }
 
 // ---------- occasions ----------
@@ -270,7 +275,8 @@ pub fn export_ics(
     ts(core::export_ics(&events, &r(options)?))
 }
 
-/// The last day an export of `years` years from `from` covers.
+/// The last day an export of `years` years from `from` covers (the last day of
+/// the supported range at the latest).
 #[wasm_bindgen(js_name = exportUntil)]
 pub fn export_until(from: &str, years: u32) -> Result<String, JsError> {
     Ok(core::ics::export_until(day(from)?, years).to_iso())
@@ -383,7 +389,7 @@ impl EventBook {
         filter: Ts<Filter>,
     ) -> Result<Ts<MonthGrid>, JsError> {
         let filter = r(filter)?;
-        ts(MonthGrid::new(r(month)?, r(weekStart)?, day(today)?, Some((&self.0, &filter))))
+        ts(MonthGrid::new(r(month)?, r(weekStart)?, day(today)?, Some((&self.0, &filter))).map_err(err)?)
     }
 
     /// Writes an .ics file of the events with these ids (all events when `ids` is empty).
