@@ -1,0 +1,246 @@
+# Puts the iPhone app (with its widgets and Apple Watch app) up for App Store review, through Apple's
+# App Store Connect API, so that nothing has to be clicked on Apple's website. ios-release.yml brings
+# a build to TestFlight; this takes one of those builds further.
+#
+# It runs only by hand (Actions > iOS App Store submission > Run workflow, on master), the one
+# workflow here that does: handing an app to Apple's reviewers is a decision, not a consequence of a
+# merge (rule master-only-ci lists it as its exception). Three actions, in the order they are used:
+#   status   reads what Apple has and ends with "blocks submission: ...". Changes nothing; every run
+#            starts with it.
+#   prepare  makes the App Store version, attaches the build and sets the release type, category, age
+#            rating, free price, availability, URLs, texts and pictures. With `dry_run` (the default)
+#            it prints every request it would send and sends none. Sending twice changes nothing.
+#   submit   hands the version to App Review. It needs `dry_run` off and the version typed a second
+#            time in `confirm`, and it waits for an approval in the GitHub environment `app-store`
+#            (Settings > Environments: create it and name the required reviewers before the first run,
+#            or it does not wait).
+# Approval by Apple does not publish the app: the release type is MANUAL unless `release` says
+# otherwise. Nobody is asked to publish before the reviewed videos exist (rule
+# publish-after-reviewed-videos).
+#
+# It uses the secrets of ios-release.yml (APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8). What
+# goes on the page is not in this repository (rule store-materials-not-on-github), except the settings
+# in ios/appstore-settings.json. It comes from Settings > Secrets and variables > Actions:
+#   variables APPSTORE_SUBTITLE, APPSTORE_KEYWORDS, APPSTORE_PROMOTIONAL_TEXT, APPSTORE_DESCRIPTION
+#             and, from the second version on, APPSTORE_WHATS_NEW: the English texts
+#   secret    APPSTORE_COPYRIGHT: the copyright line without the sign, like "2026 Name". A secret
+#             because it names a person; it is never printed.
+#   variables APPSTORE_LISTING_URL and APPSTORE_LISTING_SHA256 (both or neither): an https address of
+#             a zip of the store collection or of its `app-store` folder, and the zip's SHA-256. This
+#             is how the finished store pictures get here. A text variable above wins over the same
+#             text in the zip.
+# The Apple Watch's pictures on the App Store are plain captures, so when the zip brings none they
+# are taken from the newest tested app (the screenshots of ios.yml) by ios/scripts/appstore-shots.py.
+# The same captures of the iPhone and iPad are kept 14 days as the artifact `app-store-captures`, to
+# make the finished pictures from; they are not sent to Apple, because a store picture has a headline
+# and a device around the screen (rule native-store-and-website-look).
+#
+# What Apple's API cannot do stays on its website, and `status` only names it:
+#   - the App Privacy answers (App Store Connect > App Privacy), which must be published there;
+#   - the review contact details are read (as yes or no, never printed) and never written here;
+#   - agreements, tax and banking forms, and the trader status that the European Union asks for
+#     (Business > Agreements > Compliance).
+name: iOS App Store submission
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do. status only reads.
+        type: choice
+        options: [status, prepare, submit]
+        default: status
+      version:
+        description: App Store version, like 6.0.0 (for status, empty means the version that is open)
+        type: string
+      build:
+        description: Build number of that version in TestFlight (prepare only)
+        type: string
+      release:
+        description: After Apple's approval (prepare only)
+        type: choice
+        options: [manual, after-approval]
+        default: manual
+      dry_run:
+        description: Print what would be sent to Apple, and send nothing
+        type: boolean
+        default: true
+      confirm:
+        description: To submit, type the version here again
+        type: string
+
+permissions:
+  contents: read
+
+# One at a time: two runs changing the same version would undo each other.
+concurrency:
+  group: ios-submit
+  cancel-in-progress: false
+
+jobs:
+  status:
+    name: Status
+    # A run from another branch would send what that branch says, unreviewed.
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      # Before anything asks Apple, and before anybody is asked to approve.
+      - name: Check what was typed
+        env:
+          ACTION: ${{ inputs.action }}
+          VERSION: ${{ inputs.version }}
+          BUILD: ${{ inputs.build }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          if [ "$ACTION" != status ] && [ -z "$VERSION" ]; then
+            echo "::error::$ACTION needs a version, like 6.0.0."; exit 1
+          fi
+          if [ "$ACTION" = prepare ] && [ -z "$BUILD" ]; then
+            echo "::error::prepare needs the build number. Run status to see the builds Apple has."; exit 1
+          fi
+          if [ "$ACTION" = submit ] && [ "$DRY_RUN" = false ] && [ "$CONFIRM" != "$VERSION" ]; then
+            echo "::error::Not submitted: to hand version $VERSION to App Review, type $VERSION in confirm as well."; exit 1
+          fi
+      - name: What Apple has, and what still blocks a submission
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          P8: ${{ secrets.ASC_KEY_P8 }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          python3 ios/scripts/asc-key.py check
+          if [ -n "$VERSION" ]; then
+            python3 ios/scripts/asc-submit.py status --version "$VERSION"
+          else
+            python3 ios/scripts/asc-submit.py status
+          fi
+
+  prepare:
+    name: Prepare the version
+    needs: status
+    if: inputs.action == 'prepare'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read  # to fetch the screenshots of ios.yml
+    steps:
+      - uses: actions/checkout@v4
+      - name: Texts and finished pictures, from outside the repository
+        env:
+          SUBTITLE: ${{ vars.APPSTORE_SUBTITLE }}
+          KEYWORDS: ${{ vars.APPSTORE_KEYWORDS }}
+          PROMOTIONAL_TEXT: ${{ vars.APPSTORE_PROMOTIONAL_TEXT }}
+          DESCRIPTION: ${{ vars.APPSTORE_DESCRIPTION }}
+          WHATS_NEW: ${{ vars.APPSTORE_WHATS_NEW }}
+          URL: ${{ vars.APPSTORE_LISTING_URL }}
+          SHA256: ${{ vars.APPSTORE_LISTING_SHA256 }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/collection" "$RUNNER_TEMP/texts"
+          if [ -n "$URL" ]; then
+            curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+              --max-filesize 500000000 --output "$RUNNER_TEMP/listing.zip" "$URL"
+            # Only the zip that was looked at: a changed one, or one without its hash, stops here.
+            echo "$SHA256  $RUNNER_TEMP/listing.zip" | sha256sum --check --quiet
+            unzip -q "$RUNNER_TEMP/listing.zip" -d "$RUNNER_TEMP/collection"
+          fi
+          text() { if [ -n "$2" ]; then printf '%s\n' "$2" > "$RUNNER_TEMP/texts/$1.txt"; fi; }
+          text subtitle "$SUBTITLE"
+          text keywords "$KEYWORDS"
+          text promotional-text "$PROMOTIONAL_TEXT"
+          text description "$DESCRIPTION"
+          text whats-new "$WHATS_NEW"
+      - name: Plain captures at the App Store's sizes, from the newest tested app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The newest run of ios.yml on master whose iPhone, iPad and watch UI tests passed; the run
+          # as a whole may be red for another job. Screenshots are uploaded from failed tests too.
+          found=
+          for run in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ios.yml/runs?branch=master&status=completed&per_page=30" --jq '.workflow_runs[].id'); do
+            passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" \
+              --jq '[.jobs[] | select(.conclusion == "success" and (.name == "ui" or .name == "ipad" or .name == "watch"))] | length')
+            if [ "$passed" = 3 ]; then found=$run; break; fi
+          done
+          if [ -z "$found" ]; then
+            echo "::warning::No run of ios.yml on master has passing iPhone, iPad and watch UI tests: no captures. The Apple Watch pictures then have to be in the listing zip."
+            exit 0
+          fi
+          echo "Captures of commit $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$found" --jq .head_sha) (run $found of ios.yml)"
+          for suite in ui ipad watch; do
+            gh run download "$found" --name "ios-screenshots-$suite" --dir "$RUNNER_TEMP/tested/$suite"
+          done
+          pip install --quiet pillow
+          python3 ios/scripts/appstore-shots.py "$RUNNER_TEMP/tested/ui" "$RUNNER_TEMP/tested/ipad" "$RUNNER_TEMP/tested/watch" "$RUNNER_TEMP/captures"
+          # Only the watch's go to Apple as they are.
+          mkdir -p "$RUNNER_TEMP/watch"
+          cp -R "$RUNNER_TEMP/captures/watch" "$RUNNER_TEMP/watch/apple-watch"
+      # Made only for the listing, so they go after a while (rule store-materials-not-on-github).
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-store-captures
+          path: ${{ runner.temp }}/captures
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Prepare the version at Apple
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          P8: ${{ secrets.ASC_KEY_P8 }}
+          COPYRIGHT: ${{ secrets.APPSTORE_COPYRIGHT }}
+          VERSION: ${{ inputs.version }}
+          BUILD: ${{ inputs.build }}
+          RELEASE: ${{ inputs.release }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          # Anything but a clear "no" is a dry run. Later folders win: the watch captures, then the
+          # zip, then the text variables.
+          dry=(--dry-run)
+          if [ "$DRY_RUN" = false ]; then dry=(); fi
+          watch=()
+          if [ -d "$RUNNER_TEMP/watch" ]; then watch=(--listing "$RUNNER_TEMP/watch"); fi
+          python3 ios/scripts/asc-submit.py prepare --version "$VERSION" --build "$BUILD" --release "$RELEASE" \
+            "${watch[@]}" --listing "$RUNNER_TEMP/collection" --listing "$RUNNER_TEMP/texts" "${dry[@]}"
+
+  # What `submit` would send, without sending it and without asking anybody to approve.
+  rehearse:
+    name: Submit (dry run)
+    needs: status
+    if: inputs.action == 'submit' && inputs.dry_run
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: What a submission would send
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          P8: ${{ secrets.ASC_KEY_P8 }}
+          VERSION: ${{ inputs.version }}
+        run: python3 ios/scripts/asc-submit.py submit --version "$VERSION" --dry-run
+
+  submit:
+    name: Submit for review
+    needs: status
+    if: inputs.action == 'submit' && !inputs.dry_run
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # The approval asked for here is the last stop before Apple's reviewers get the app.
+    environment: app-store
+    steps:
+      - uses: actions/checkout@v4
+      - name: Hand the version to App Review
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          P8: ${{ secrets.ASC_KEY_P8 }}
+          VERSION: ${{ inputs.version }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: python3 ios/scripts/asc-submit.py submit --version "$VERSION" --confirm "$CONFIRM"

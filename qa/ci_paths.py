@@ -76,6 +76,8 @@ RELEASES = {'ios-release.yml': ['ios/testflight-version.txt'],
             'ios-howto.yml': ['qa/howto/iphone.swift', 'qa/howto/ipad.swift'],
             'mac-howto.yml': ['qa/howto/mac.swift']}
 
+# The only workflows that are started by hand, and by nothing else (exception of rule master-only-ci).
+HAND_RUN = ['ios-submit.yml']
 WORKSPACES = ['.', 'kde']  # directories holding a Cargo workspace (Cargo.toml + Cargo.lock)
 
 
@@ -143,7 +145,8 @@ def _covered(path, patterns):
 def missing():
     """['workflow: event paths miss X', ...] for every workflow in WORKFLOWS."""
     graph = crate_graph()
-    problems = []
+    problems = [f'qa/ci_paths.py HAND_RUN names {f}, which does not exist' for f in HAND_RUN
+                if not os.path.exists(os.path.join(ROOT, '.github/workflows', f))]
     for name in sorted(WORKFLOWS):
         path = os.path.join(ROOT, '.github/workflows', name)
         if not os.path.exists(path):
@@ -164,7 +167,10 @@ def missing():
         text = open(os.path.join(ROOT, '.github/workflows', f), encoding='utf-8').read()
         import yaml
         on = yaml.safe_load(text).get(True) or {}
-        if f in RELEASES:
+        if f in HAND_RUN:
+            if list(on) != ['workflow_dispatch']:
+                problems.append(f'.github/workflows/{f} must start by hand only (workflow_dispatch)')
+        elif f in RELEASES:
             if on['push'].get('paths') != RELEASES[f]:
                 problems.append(f'.github/workflows/{f} must start only on {RELEASES[f]}')
         elif 'paths' in (on.get('push') or {}):

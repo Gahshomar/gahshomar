@@ -730,6 +730,11 @@ rules:
     rule: >-
       Automatic branch CI runs only on pushes to master. Review CI-only evidence after
       merging. Manual dispatch is disabled. Release tags and scheduled maintenance remain available.
+    exceptions: >-
+      ios-submit.yml, which puts the iPhone app up for App Store review, is started by hand and by
+      nothing else: handing an app to a store's reviewers is a decision, not a consequence of a
+      merge. It runs on master only, and its submit step waits for an approval in the GitHub
+      environment app-store. qa/ci_paths.py HAND_RUN lists it.
     applies: [all]
     review: Do pull requests and pushes to other branches leave CI idle?
 

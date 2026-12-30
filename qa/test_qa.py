@@ -254,8 +254,12 @@ def test_automatic_branch_ci_only_runs_on_master():
     from pathlib import Path
     import yaml
 
+    import ci_paths
     for workflow in (Path(ROOT) / '.github/workflows').glob('*.y*ml'):
         events = yaml.safe_load(workflow.read_text())[True]  # PyYAML parses on as True
+        if workflow.name in ci_paths.HAND_RUN:  # started by hand, and by nothing else
+            assert list(events) == ['workflow_dispatch'], workflow
+            continue
         assert not {'pull_request', 'pull_request_target', 'merge_group', 'workflow_dispatch', 'repository_dispatch'}.intersection(events), workflow
         for event in ('push', 'workflow_run'):
             if event in events:
