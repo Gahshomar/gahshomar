@@ -8,30 +8,47 @@ Usage: asc-submit.py status [--submission FILE | --version V]
            Changes nothing: safe at any time.
        asc-submit.py plan [--submission FILE]
            Says what a push to master leads to, and asks Apple nothing: with no submission file only
-           `status` runs; with one the version is prepared; and when the push changed the file since
-           the commit named in BEFORE (the one master was at before the push), the version is handed
-           in as well. A file that cannot be read stops the run here. When MASTER names the commit
-           master is at now and its ios/appstore is not the one checked out, nothing is prepared or
-           handed in: a newer change has its own run.
+           `status` runs; with one the version is prepared; and when the file says something else
+           than at the commit named in BEFORE (the one master was at before the push), the version is
+           handed in as well. Only what the file says counts: an empty line more, other line ends
+           or `manual` written out are no change. A file that cannot be read stops the run here.
+           When MASTER names the commit master is at now, and its ios/appstore or this script is
+           not the one checked out, nothing is prepared or handed in: a newer change has its own
+           run. If the push had changed the file, that is an error, because no other run hands the
+           version in.
        asc-submit.py prepare [--submission FILE] [--pictures FOLDER]... [--dry-run]
            Makes Apple's version (or renames the one still open), attaches the build, and sets the
            release type, category, age rating, free price, availability, URLs, texts and pictures.
            It sends only what differs, so a second run sends nothing. A version that Apple has
-           already (in review or later) is left as it is.
+           already (in review or later) is left as it is. Pictures that it sent earlier and that
+           no version shows any more are taken out of the app's library at Apple.
        asc-submit.py submit [--submission FILE] [--dry-run]
            Hands the version to App Review, and only when everything is as the file says: see below.
+           SINCE is the time of the commit the run is for (`git show -s --format=%cI HEAD`), and
+           MASTER the commit master is at now, as for `plan`: a version is handed in only while
+           the run's commit is still master's word on the listing.
        --dry-run prints every request that would change something, and sends none of them.
 
 The submission file (ios/appstore/submit.txt unless another is named) is what a person decides:
     line 1  the App Store version, like 6.0.0
     line 2  the number of a build of that version that is in TestFlight
     line 3  manual or after-approval: what happens once Apple approves. Without it, manual.
+    line 4  attempt 2, or a higher number, and only to hand the same version and build in once more
+            (after a rejection that needed no new build, or a run that was cancelled): it makes the
+            file say something new. Without it, attempt 1.
 Merging a change to it is the decision to hand that version in, so `submit` goes by it to the
 letter and refuses when Apple's version has another build attached, when the build is not valid or
 has expired, when the release type at Apple is not the file's, or when `status` still lists
-anything that blocks. A version that is in review or further is never handed in again and no
-review is ever cancelled: it then says so and does nothing, so that running a workflow again is
-harmless.
+anything that blocks. Nothing is handed in twice and no review is ever cancelled, so that running a
+workflow again is harmless:
+  - a version that is in review or further is left as it is, and `submit` says so;
+  - a version that Apple gave back (taken out of review on Apple's website, or rejected) is not
+    handed in again by the run that handed it in: among Apple's review submissions there is then
+    one of this version that was sent after SINCE. A new change to the file is a new commit, and
+    hands it in.
+The time is the commit's own, as git has it: a commit that GitHub makes when it merges has GitHub's
+clock. One pushed straight from a computer whose clock runs ahead could be dated after its own
+submission, and its run, started again, would then not see that submission as its own.
 
 What goes to Apple comes from this repository (decided 2026-12-30, rule store-materials-not-on-github):
   - ios/appstore/settings.json: the name, category, URLs, age rating answers and price.
@@ -51,7 +68,7 @@ documents; the comment beside each names its page under
 https://developer.apple.com/documentation/appstoreconnectapi/ (checked against version 4.6.1 of
 Apple's OpenAPI file, December 2026).
 """
-import argparse, hashlib, importlib.util, json, os, pathlib, re, struct, subprocess, sys, tempfile, time, urllib.parse
+import argparse, datetime, hashlib, importlib.util, json, os, pathlib, re, struct, subprocess, sys, tempfile, time, urllib.parse
 
 HERE = pathlib.Path(__file__).parent
 spec = importlib.util.spec_from_file_location('asc_sign', HERE / 'asc-sign.py')
@@ -93,6 +110,10 @@ PICTURES = ('.png', '.jpg', '.jpeg')
 # The App Store pages an iPhone app's version has (AppAssetLibraryPlacementPlatform); the Mac's is another version.
 PAGES = ('IPHONE_APP_STORE', 'IPAD_APP_STORE', 'WATCH_APP_STORE')
 NEW = 'not-made-yet-'
+# The name this script gives a picture in the app's asset library: its file name, its size and the
+# start of its content's SHA-256. By it a later run knows the pictures it sent, and which are the same.
+OURS = re.compile(r'\S+\.(png|jpe?g) \d+x\d+ [0-9a-f]{12}', re.I)
+UNFINISHED = ('AWAITING_UPLOAD', 'FAILED')  # a picture of a run that was cut off, or one Apple could not use
 WAIT = min(float(os.environ.get('ASC_WAIT', 5)), 5)  # seconds between two looks at a picture Apple is working on; 0 in the tests
 
 
@@ -182,32 +203,46 @@ def related(row, name):
 
 # ---- The submission file and the listing folder ---------------------------------------------------
 
-def read_submission(path):
-    """(version, build, release type) from the submission file, or a Problem that names the line.
-    Nothing in it is guessed: this file is what hands an app to Apple's reviewers."""
+def parse_submission(text, name):
+    """(version, build, release type, attempt) that the submission file's text says, or a Problem
+    that names the line. Nothing in it is guessed: this file is what hands an app to Apple's reviewers."""
+    lines = [line.strip() for line in text.replace('\r\n', '\n').split('\n')]
+    while lines and not lines[-1]:
+        lines.pop()
+    said = lambda line: json.dumps(line[:40], ensure_ascii=False)
+    if not 2 <= len(lines) <= 4:
+        raise Problem(f'{name} has {len(lines)} lines. It has the version on its first line, the build number on its second and, '
+                      'if there are more, manual or after-approval on its third and `attempt 2` (or a higher number) on its fourth.')
+    bad = []
+    if not VERSION.fullmatch(lines[0]):
+        bad.append(f'{name}, line 1: a version is two or three numbers with dots, like 6.0.0, not {said(lines[0])}.')
+    if not re.fullmatch(r'[1-9]\d*', lines[1]):
+        bad.append(f'{name}, line 2: a build is a number, like 12, not {said(lines[1])}.')
+    if len(lines) >= 3 and lines[2] not in RELEASES:
+        bad.append(f'{name}, line 3: the release type is manual or after-approval, not {said(lines[2])}.')
+    attempt = re.fullmatch(r'attempt ([1-9]\d*)', lines[3]) if len(lines) == 4 else None
+    if len(lines) == 4 and not attempt:
+        bad.append(f'{name}, line 4: to hand the same version and build in once more it says `attempt 2`, or a higher number, not {said(lines[3])}.')
+    if bad:
+        raise Problem('\n'.join(bad))
+    # MANUAL: approval does not put the app on the App Store by itself; the owner releases it.
+    return lines[0], lines[1], RELEASES[lines[2] if len(lines) >= 3 else 'manual'], int(attempt.group(1)) if attempt else 1
+
+
+def read_decision(path):
+    """All four that the submission file says."""
     path = pathlib.Path(path)
     try:
         text = path.read_text(encoding='utf-8')
     except (OSError, UnicodeDecodeError):
         raise Problem(f'There is no {path.name} that can be read. ios/appstore/README.md says what it holds.')
-    lines = [line.strip() for line in text.replace('\r\n', '\n').split('\n')]
-    while lines and not lines[-1]:
-        lines.pop()
-    said = lambda line: json.dumps(line[:40], ensure_ascii=False)
-    if not 2 <= len(lines) <= 3:
-        raise Problem(f'{path.name} has {len(lines)} lines. It has the version on its first line, the build number on its second and, '
-                      'if there is a third, manual or after-approval on it.')
-    bad = []
-    if not VERSION.fullmatch(lines[0]):
-        bad.append(f'{path.name}, line 1: a version is two or three numbers with dots, like 6.0.0, not {said(lines[0])}.')
-    if not re.fullmatch(r'[1-9]\d*', lines[1]):
-        bad.append(f'{path.name}, line 2: a build is a number, like 12, not {said(lines[1])}.')
-    if len(lines) == 3 and lines[2] not in RELEASES:
-        bad.append(f'{path.name}, line 3: the release type is manual or after-approval, not {said(lines[2])}.')
-    if bad:
-        raise Problem('\n'.join(bad))
-    # MANUAL: approval does not put the app on the App Store by itself; the owner releases it.
-    return lines[0], lines[1], RELEASES[lines[2] if len(lines) == 3 else 'manual']
+    return parse_submission(text, path.name)
+
+
+def read_submission(path):
+    """(version, build, release type) from the submission file. Its fourth line, the attempt, only
+    makes one change to the file differ from another (`plan`), so nothing else reads it."""
+    return read_decision(path)[:3]
 
 
 def text_field(path):
@@ -386,9 +421,12 @@ def look_app(api):
     s['availability'] = api.one(f'/v1/apps/{app}/appAvailabilityV2')  # doc: get-v1-apps-_id_-appavailabilityv2
     # doc: get-v2-appavailabilities-_id_-territoryavailabilities
     s['territories'] = api.rows(q(f'/v2/appAvailabilities/{s["availability"]["id"]}/territoryAvailabilities', {'limit': 200}))[0] if s['availability'] else []
-    # doc: get-v1-reviewsubmissions
-    s['submissions'] = [r for r in api.rows(q('/v1/reviewSubmissions', {'filter[app]': app, 'filter[platform]': PLATFORM, 'limit': 50}))[0]
-                        if a(r).get('state') != 'COMPLETE']
+    # doc: get-v1-reviewsubmissions. Every one there ever was, with the version it held: `submit` looks
+    # among them for one that this run's change was handed in with already. The ones Apple is done
+    # with (COMPLETE) stop nothing.
+    s['sent'], _ = api.rows(q('/v1/reviewSubmissions', {'filter[app]': app, 'filter[platform]': PLATFORM,
+                                                        'include': 'appStoreVersionForReview', 'limit': 200}))
+    s['submissions'] = [r for r in s['sent'] if a(r).get('state') != 'COMPLETE']
     s['ref'] = reference(api)
     return s
 
@@ -635,9 +673,10 @@ def place_pictures(api, app, ref, localizations, devices):
     library = api.one(f'/v1/apps/{app}/assetLibrary')  # doc: get-v1-apps-_id_-assetlibrary
     if not library:
         raise Problem('Apple shows no asset library for the app, so pictures cannot be sent.')
-    # doc: get-v1-appassetlibraries-_id_-images
-    have, _ = api.rows(q(f'/v1/appAssetLibraries/{library["id"]}/images', {'filter[category]': 'APP_SCREENSHOTS_AND_PREVIEWS', 'limit': 200}))
-    sent, groups = {}, {}
+    # doc: get-v1-appassetlibraries-_id_-images. With each picture come the places it is shown in, in any version.
+    have, _ = api.rows(q(f'/v1/appAssetLibraries/{library["id"]}/images', {'filter[category]': 'APP_SCREENSHOTS_AND_PREVIEWS', 'include': 'placements',
+                                                                           'limit[placements]': 50, 'limit': 200}))
+    sent, groups, removed, gone = {}, {}, set(), set()
     for language, sets in pictures.items():
         if language not in localizations:
             continue
@@ -666,13 +705,14 @@ def place_pictures(api, app, ref, localizations, devices):
     for (language, group), (folder, sizes, _) in groups.items():
         wanted = []
         for f, (width, height) in sizes.items():
-            name = f'{f.name} {width}x{height} {hashlib.sha256(f.read_bytes()).hexdigest()[:12]}'
+            name = f'{f.name} {width}x{height} {hashlib.sha256(f.read_bytes()).hexdigest()[:12]}'  # as OURS
             if name not in sent:
                 same = [i for i in have if a(i).get('referenceName') == name]
-                good = [i for i in same if a(i).get('state') not in ('AWAITING_UPLOAD', 'FAILED', 'ARCHIVED')]
+                good = [i for i in same if a(i).get('state') not in UNFINISHED + ('ARCHIVED',)]
                 for i in ([] if good else same):
-                    if a(i).get('state') in ('AWAITING_UPLOAD', 'FAILED'):  # left by a run that was cut off
+                    if a(i).get('state') in UNFINISHED:  # left by a run that was cut off
                         api.call('DELETE', f'/v1/appAssetLibraryImages/{i["id"]}', ok=(204, 404))  # doc: delete-v1-appassetlibraryimages-_id_
+                        gone.add(i['id'])
                 sent[name] = good[0]['id'] if good else upload_picture(api, library['id'], f, name)
             wanted.append(sent[name])
         localization = localizations[language]
@@ -686,6 +726,7 @@ def place_pictures(api, app, ref, localizations, devices):
                 keep[image] = p['id']
             else:
                 api.call('DELETE', f'/v1/appAssetLibraryPlacements/{p["id"]}', ok=(204, 404))  # doc: delete-v1-appassetlibraryplacements-_id_
+                removed.add(p['id'])
         for image in wanted:
             if image not in keep:
                 # doc: post-v1-appassetlibraryplacements
@@ -697,6 +738,28 @@ def place_pictures(api, app, ref, localizations, devices):
             api.make('appAssetLibraryPlacementOrderingRequests', {'placementGroup': group},
                      orderedPlacements=[('appAssetLibraryPlacements', keep[i]) for i in wanted],
                      appStoreVersionLocalization=('appStoreVersionLocalizations', localization))
+    forget_pictures(api, have, set(sent.values()) | gone, removed)
+
+
+def forget_pictures(api, have, settled, removed):
+    """Takes out of the app's asset library the pictures that this script sent earlier and that are
+    shown nowhere any more: a picture's name there ends with a mark of its content, so every picture
+    that is drawn again goes up as a new one, and the watch's are new with every run of the tests
+    (their clock is the simulator's: `simctl status_bar` cannot set a watch's). A picture that any
+    version still shows, one that somebody else put there, and one whose places Apple does not list
+    in full are left alone.
+    have: the library's pictures as they were before this run. settled: the ones this run shows or
+    has taken out already. removed: the places this run took pictures out of."""
+    for image in have:
+        places = ((image.get('relationships') or {}).get('placements') or {})
+        listed, total = places.get('data'), ((places.get('meta') or {}).get('paging') or {}).get('total')
+        if (image['id'] in settled or not OURS.fullmatch(a(image).get('referenceName') or '') or not isinstance(listed, list)
+                or (total is not None and total != len(listed)) or {p['id'] for p in listed} - removed):
+            continue
+        try:
+            api.call('DELETE', f'/v1/appAssetLibraryImages/{image["id"]}', ok=(204, 404))  # doc: delete-v1-appassetlibraryimages-_id_
+        except Problem as why:  # tidying up: no reason to stop what was asked for
+            print(f'Apple keeps {a(image).get("referenceName")} in the library: {why}')
 
 
 def set_price_free(api, app, base):
@@ -857,8 +920,47 @@ def other_items(api, draft, version):
     return others, there
 
 
+def moment(text):
+    """A time as Apple or git writes it (2026-12-30T10:00:00+01:00, ...00.000Z, ...+0000); None when it is none."""
+    text = re.sub(r'([+-]\d\d)(\d\d)$', r'\1:\2', re.sub(r'[Zz]$', '+00:00', (text or '').strip()))
+    try:
+        at = datetime.datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    return at if at.tzinfo else None
+
+
+def handed_in_since(s, version, since):
+    """The review submissions with this version in them that were sent at `since` or later, newest
+    first. One whose time or version Apple does not say counts, so that in doubt nothing is sent twice."""
+    found = []
+    for r in s['sent']:
+        if a(r).get('state') == 'READY_FOR_REVIEW':  # put together and never sent
+            continue
+        held = ((r.get('relationships') or {}).get('appStoreVersionForReview') or {})
+        if 'data' in held and (held['data'] or {}).get('id') != version['id']:
+            continue
+        sent = moment(a(r).get('submittedDate'))
+        if sent is None or sent >= since:
+            found.append((sent or since, r))
+    return [r for _, r in sorted(found, key=lambda pair: pair[0], reverse=True)]
+
+
 def submit(api, o):
     o.version, o.build, o.release = read_submission(o.submission)
+    # The time of the commit this run is for (SINCE; ios-submit.yml takes it from git). It is what
+    # tells a run that is started again from a new change to the file: see below.
+    since = moment(os.environ.get('SINCE'))
+    if since is None and not api.dry:
+        raise Problem(f'Not submitted. The time of the commit that names version {o.version} is not given, or is no time (SINCE): '
+                      'without it nobody can tell whether this change was handed in already.')
+    # Asked once more at the moment of handing in (`plan` asked when the run began): the job may have
+    # waited for an approval, or been started again alone, long after the rest of its run.
+    master, folder = os.environ.get('MASTER', ''), pathlib.Path(o.submission).resolve().parent
+    if master and stale(folder, master):
+        raise Problem(f'Not submitted. Master no longer has in {folder.name}, or as {pathlib.Path(__file__).name}, what this run\'s commit has: '
+                      f'a newer change was merged since. If version {o.version} is still to be handed in, merge a new change to '
+                      f'{pathlib.Path(o.submission).name}: ios/appstore/README.md says how (a fourth line `attempt 2`).')
     s = look(api, o.version)
     version = s['version']
     if not version:
@@ -867,6 +969,17 @@ def submit(api, o):
     # in twice, and nothing here ever takes one back from review.
     if state(version) in WITH_APPLE | DONE:
         print(f'{with_apple(version)} Nothing sent.')
+        return
+    # Apple no longer has it: it was taken out of review on Apple's website, or rejected. If it went
+    # to review after this run's commit, then this change to the file was handed in already, and the
+    # run was started again. Handing it in once more is a new change to the file.
+    earlier = handed_in_since(s, version, since) if since else []
+    if earlier:
+        sent = a(earlier[0]).get('submittedDate')
+        print(f'Version {o.version} was handed in for this change to {pathlib.Path(o.submission).name} already, '
+              + (f'on {sent[:10]}' if moment(sent) else 'in a submission that Apple gives no time for, so that it counts')
+              + f' (that submission is {a(earlier[0]).get("state")} now, and the version {state(version)}). Nothing sent. '
+              'To hand it in once more, merge a new change to the file: ios/appstore/README.md says how.')
         return
     # Said and checked before anything is sent, in a dry run too. What counts is what Apple has, not
     # what `prepare` was last asked for: it may have been changed since, on Apple's website.
@@ -939,40 +1052,80 @@ def at_commit(path, commit):
     return shown.stdout if shown.returncode == 0 else None
 
 
-def folder_at(folder, commit):
-    """The name git has for all that a folder holds at a commit; None when the folder or the commit is not there."""
-    known = subprocess.run(['git', 'rev-parse', '--verify', '--quiet', f'{commit}:./'], cwd=str(folder), capture_output=True, text=True)
+def said_at(path, commit):
+    """What the submission file said at a commit, as `parse_submission` reads it; None when it was not
+    there or could not be read; False when the commit is not known here."""
+    data = at_commit(path, commit)
+    if data is None or data is False:
+        return data
+    try:
+        return parse_submission(data.decode('utf-8'), path.name)
+    except (Problem, UnicodeDecodeError):
+        return None
+
+
+def name_at(path, commit):
+    """The name git has for a file, or for all that a folder holds, at a commit; None when it or the commit is not there."""
+    path = pathlib.Path(path).resolve()
+    folder, name = (path, '') if path.is_dir() else (path.parent, path.name)
+    known = subprocess.run(['git', 'rev-parse', '--verify', '--quiet', f'{commit}:./{name}'], cwd=str(folder), capture_output=True, text=True)
     return known.stdout.strip() or None if known.returncode == 0 else None
+
+
+def top(folder):
+    """The repository a folder is in, or None."""
+    found = subprocess.run(['git', 'rev-parse', '--show-toplevel'], cwd=str(folder), capture_output=True, text=True)
+    return found.stdout.strip() or None if found.returncode == 0 else None
+
+
+def stale(folder, master):
+    """Is the listing folder, or this script, another at the commit master is at now than in this run's checkout?"""
+    if not re.fullmatch(r'[0-9a-f]{40}', master) or name_at(folder, master) != name_at(folder, 'HEAD'):
+        return True
+    # The script too, when it is in the same repository as the listing (in the tests it need not be):
+    # an old run started again would otherwise hand a version in by an older script's rules.
+    script = pathlib.Path(__file__).resolve()
+    return top(folder) is not None and top(folder) == top(script.parent) and name_at(script, master) != name_at(script, 'HEAD')
 
 
 def plan(o):
     """What this push leads to, for ios-submit.yml: the step outputs `prepare` and `submit`."""
     path = pathlib.Path(o.submission)
     prepare = submit = False
+    now = read_decision(path) if path.is_file() else None
+    # What the file said at the commit master was at before the push (BEFORE: github.event.before),
+    # from the environment: nothing that comes from outside is put into a command line. The push
+    # changed the file when it now says another version, build, release type or attempt; spaces, line
+    # ends or a `manual` written out change nothing, so tidying the file hands nothing in.
+    before = said_at(path, os.environ.get('BEFORE', '')) if now else None
+    changed = now is not None and before is not False and before != now
     # The commit master is at now (MASTER), when the workflow gives it. A run started again later, or
     # one that waited behind another, would otherwise put an older listing back over a newer one,
     # or hand in what an older file said.
     master, folder = os.environ.get('MASTER', ''), path.resolve().parent
-    if master and (not re.fullmatch(r'[0-9a-f]{40}', master) or folder_at(folder, master) != folder_at(folder, 'HEAD')):
-        print(f'::warning title=Nothing prepared::master no longer has in {folder.name} what this run\'s commit has: a newer change was '
-              'merged, or this is an old run started again. Nothing is prepared or handed in from here; the run of the newer change does that.')
-    elif not path.is_file():
+    if master and stale(folder, master):
+        why = (f'master no longer has in {folder.name}, or as {pathlib.Path(__file__).name}, what this run\'s commit has: '
+               'a newer change was merged before this run got here, or this is an old run started again')
+        if changed:
+            # Red, and said plainly: the newer change's run sees the file unchanged and only prepares.
+            raise Problem(f'Not handed in. This push changed {path.name} (version {now[0]}, build {now[1]}), but this run hands nothing in: {why}.\n'
+                          f'If version {now[0]} is still to be handed in, merge a new change to {path.name}: '
+                          'ios/appstore/README.md says how (a fourth line `attempt 2`).')
+        print(f'::warning title=Nothing prepared::{why[0].upper()}{why[1:]}. Nothing is prepared from here; the newest change\'s run prepares.')
+    elif now is None:
         print(f'There is no {path.name}: only `status` runs, which changes nothing. ios/appstore/README.md says how a version is handed in.')
     else:
-        version, build, release = read_submission(path)
+        version, build, release, attempt = now
         prepare = True
-        print(f'{path.name}: version {version}, build {build}, release {release}.')
-        # The commit that master was at before the push (github.event.before), from the environment:
-        # nothing that comes from outside is put into a command line.
-        before = at_commit(path, os.environ.get('BEFORE', ''))
+        print(f'{path.name}: version {version}, build {build}, release {release}{f", attempt {attempt}" if attempt > 1 else ""}.')
         if before is False:
             print(f'::warning title=Not handed in::The commit before this push is not known here, so nobody can tell whether the push '
                   f'changed {path.name}. Version {version} is prepared and not handed in. To hand it in, merge a change to the file.')
-        elif before == path.read_bytes():
-            print(f'This push did not change {path.name}: version {version} is prepared at Apple, and not handed in.')
+        elif not changed:
+            print(f'This push did not change what {path.name} says: version {version} is prepared at Apple, and not handed in.')
         else:
             submit = True
-            print(f'This push changed {path.name}: version {version} is prepared at Apple and then handed to App Review with build {build}.')
+            print(f'This push changed what {path.name} says: version {version} is prepared at Apple and then handed to App Review with build {build}.')
     lines = f'prepare={str(prepare).lower()}\nsubmit={str(submit).lower()}\n'
     if os.environ.get('GITHUB_OUTPUT'):
         with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as f:

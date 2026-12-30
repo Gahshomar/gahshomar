@@ -2,7 +2,7 @@
 Apple's API that keeps an app record as it is before its first submission. No Apple account is
 involved. The listing texts here are made up; the real ones are in ios/appstore and have their own
 test at the end."""
-import http.server, importlib.util, json, os, pathlib, re, struct, subprocess, sys, threading, urllib.parse, zlib
+import datetime, http.server, importlib.util, json, os, pathlib, re, shutil, struct, subprocess, sys, threading, urllib.parse, zlib
 import pytest
 from test_asc_key import ISSUER, KEY, TEAM, new_key
 
@@ -97,11 +97,21 @@ class Apple:
     def version(self, id):
         return row('appStoreVersions', id, self.versions[id])
 
-    def image(self, id):
+    def image(self, id, places=False):
         i = self.images[id]
-        return row('appAssetLibraryImages', id, {**i, 'uploadOperations': [
+        r = row('appAssetLibraryImages', id, {**i, 'uploadOperations': [
             {'method': 'PUT', 'url': f'{self.url}/part/{id}/{o}', 'offset': o, 'length': n, 'requestHeaders': [{'name': 'Content-Type', 'value': 'image/png'}]}
             for o, n in ((0, i['fileSize'] // 2), (i['fileSize'] // 2, i['fileSize'] - i['fileSize'] // 2))] if i['state'] == 'AWAITING_UPLOAD' else None})
+        if places:  # the places it is shown in come only when they are asked for
+            shown = [p for p, v in self.placements.items() if v['image'] == id] + i.get('_elsewhere', [])
+            r['relationships'] = {'placements': {'data': [{'type': 'appAssetLibraryPlacements', 'id': p} for p in shown[:50]],
+                                                 'meta': {'paging': {'total': len(shown), 'limit': 50}}}}
+        return r
+
+    def submission(self, id):
+        r = self.submissions[id]
+        held = next((v for kind, v, _ in r['_items'] if kind == 'appStoreVersion'), None)
+        return row('reviewSubmissions', id, r, appStoreVersionForReview=('appStoreVersions', held))
 
     def placement(self, id):
         p = self.placements[id]
@@ -166,8 +176,8 @@ class Apple:
                 return 200, {'data': [row('territories', 'USA', {}), row('territories', 'CAN', {})],
                              'links': {'next': f'{self.url}/v1/territories?cursor=2&limit=200'}}
             if path == '/v1/reviewSubmissions':
-                assert query['filter[app]'] == 'app' and query['filter[platform]'] == 'IOS'
-                return 200, {'data': [row('reviewSubmissions', r, v) for r, v in self.submissions.items()]}
+                assert query['filter[app]'] == 'app' and query['filter[platform]'] == 'IOS' and query['include'] == 'appStoreVersionForReview'
+                return 200, {'data': [self.submission(r) for r in self.submissions]}
             if x := m('/v1/reviewSubmissions/(\\w+)/items'):
                 assert query['include'] == 'appStoreVersion'
                 return 200, {'data': [row('reviewSubmissionItems', f'item{i}', {'state': state}, **{kind: (KINDS[kind], id)})
@@ -177,7 +187,8 @@ class Apple:
             if path == '/v1/apps/app/assetLibrary':
                 return 200, {'data': row('appAssetLibraries', 'library', {})}
             if path == '/v1/appAssetLibraries/library/images':
-                return 200, {'data': [self.image(i) for i in self.images]}
+                assert query['include'] == 'placements'
+                return 200, {'data': [self.image(i, places=True) for i in self.images]}
             if x := m('/v1/appAssetLibraryImages/(\\w+)'):
                 i = self.images[x[1]]
                 if i['state'] == 'UPLOAD_COMPLETE':  # Apple needs a moment
@@ -220,11 +231,11 @@ class Apple:
                 assert new == {'submitted': True}  # and never `canceled`
                 r = self.submissions[x[1]]
                 assert r['state'] == 'READY_FOR_REVIEW'
-                r['state'] = 'WAITING_FOR_REVIEW'
+                r.update(state='WAITING_FOR_REVIEW', submittedDate=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='milliseconds'))
                 for kind, v, _ in r['_items']:
                     if kind == 'appStoreVersion':
                         self.versions[v]['appVersionState'] = 'WAITING_FOR_REVIEW'
-                return 200, {'data': row('reviewSubmissions', x[1], r)}
+                return 200, {'data': self.submission(x[1])}
             else:
                 raise AssertionError((method, path))
             return 200, {'data': {}}
@@ -234,7 +245,7 @@ class Apple:
                 self.order[p['text'], p['group']].remove(x[1])
                 return 204, None
             if x := m('/v1/appAssetLibraryImages/(\\w+)'):
-                if any(p['image'] == x[1] for p in self.placements.values()):
+                if any(p['image'] == x[1] for p in self.placements.values()) or self.images[x[1]].get('_elsewhere') or self.images[x[1]].get('_kept'):
                     return refused('The asset cannot be deleted while placements still use it.')
                 del self.images[x[1]]
                 return 204, None
@@ -291,8 +302,8 @@ class Apple:
             if kind == 'reviewSubmissions':
                 assert new == {'platform': 'IOS'} and to('app') == 'app'
                 id = self.id('r')
-                self.submissions[id] = {'platform': 'IOS', 'state': 'READY_FOR_REVIEW', '_items': []}
-                return 201, {'data': row(kind, id, self.submissions[id])}
+                self.submissions[id] = {'platform': 'IOS', 'state': 'READY_FOR_REVIEW', 'submittedDate': None, '_items': []}
+                return 201, {'data': self.submission(id)}
             if kind == 'reviewSubmissionItems':
                 assert 'attributes' not in data
                 self.submissions[to('reviewSubmission')]['_items'].append(('appStoreVersion', to('appStoreVersion'), 'READY_FOR_REVIEW'))
@@ -389,10 +400,11 @@ def pictures(tmp_path):
     return root
 
 
-def named(listing, version='6.0.0', build='12', release=None):
+def named(listing, version='6.0.0', build='12', release=None, attempt=None):
     """The submission file, as ios/appstore/submit.txt."""
     path = listing / 'submit.txt'
-    path.write_text('\n'.join([version, build] + ([release] if release else [])) + '\n')
+    lines = [version, build] + ([release or 'manual', f'attempt {attempt}'] if attempt else [release] if release else [])
+    path.write_text('\n'.join(lines) + '\n')
     return path
 
 
@@ -400,8 +412,14 @@ def prepare(apple, listing, *more, **file):
     return run(apple, 'prepare', '--submission', named(listing, **file), '--listing', listing, *more)
 
 
-def submit(apple, listing, *more, **file):
-    return run(apple, 'submit', '--submission', named(listing, **file), *more)
+def ago(**how_long):
+    """A time as git writes a commit's (`git show -s --format=%cI`), that long before now."""
+    return (datetime.datetime.now().astimezone() - datetime.timedelta(**how_long)).isoformat(timespec='seconds')
+
+
+def submit(apple, listing, *more, since=None, **file):
+    """`submit` for a change to the file that was merged an hour ago, as ios-submit.yml runs it."""
+    return run(apple, 'submit', '--submission', named(listing, **file), *more, SINCE=since or ago(hours=1))
 
 
 def prepared(apple, listing, pictures, **file):
@@ -468,17 +486,20 @@ def test_prepare_sets_everything_once(apple, listing, pictures):
     code, out = prepare(apple, listing, '--pictures', pictures)
     assert code == 0 and not apple.changes() and 'Nothing to change' in out, (out, apple.changes())
 
-    # One picture is drawn again and one goes: only those are sent, and the order is kept.
+    # One picture is drawn again and one goes: only those are sent, and the order is kept. The two
+    # that are shown no more leave Apple's library.
     (pictures / 'iphone-6.9-inch/2-birthdays.png').write_bytes(png(1320, 2868, 77))
     (pictures / 'iphone-6.9-inch/10-last.png').unlink()
     (listing / 'en-US/subtitle.txt').write_text('Persian and Gregorian dates')
     code, out = prepare(apple, listing, '--pictures', pictures)
     assert code == 0, out
     assert sorted(re.sub(r'\d+$', '', line) for line in apple.changes()) == [
+        'DELETE /v1/appAssetLibraryImages/i', 'DELETE /v1/appAssetLibraryImages/i',
         'DELETE /v1/appAssetLibraryPlacements/p', 'DELETE /v1/appAssetLibraryPlacements/p', 'PATCH /v1/appAssetLibraryImages/i',
         'PATCH /v1/appInfoLocalizations/n', 'POST /v1/appAssetLibraryImages', 'POST /v1/appAssetLibraryPlacementOrderingRequests',
         'POST /v1/appAssetLibraryPlacements']
     assert apple.shots()['IPHONE_DYNAMIC_ISLAND_LARGE_PROFILE'] == ['1-calendar.png', '2-birthdays.png']
+    assert len(apple.images) == 6 and sorted(i['fileName'] for i in apple.images.values()).count('2-birthdays.png') == 1
     assert apple.names['n1']['subtitle'] == 'Persian and Gregorian dates'
     assert prepare(apple, listing, '--pictures', pictures)[0] == 0 and not apple.changes()
     # A run without pictures changes the texts and leaves the screenshots as they are.
@@ -535,8 +556,16 @@ def test_the_submission_file_is_read_to_the_letter(tmp_path):
     assert read('6.0.0\n12') == read('6.0.0\r\n12\r\n') == read(' 6.0.0 \n12\t\n\n\n') == ('6.0.0', '12', 'MANUAL')
     assert read('6.1\n340\nmanual\n') == ('6.1', '340', 'MANUAL')
     assert read('6.0.1\n13\nafter-approval\n') == ('6.0.1', '13', 'AFTER_APPROVAL')
+    # A fourth line makes a change of the file that names the same version and build once more: only `plan` reads it.
+    assert read('6.0.0\n12\nmanual\nattempt 2\n') == ('6.0.0', '12', 'MANUAL')
+    whole = lambda text: asc.parse_submission(text, 'submit.txt')
+    assert whole('6.0.0\n12\n') == whole('6.0.0\r\n12\r\nmanual\r\n\r\n') == ('6.0.0', '12', 'MANUAL', 1)
+    assert whole('6.0.0\n12\nafter-approval\nattempt 3\n') == ('6.0.0', '12', 'AFTER_APPROVAL', 3)
     for text, words in (
-            ('', 'has 0 lines'), ('\n\n', 'has 0 lines'), ('6.0.0\n', 'has 1 lines'), ('6.0.0\n12\nmanual\nnow\n', 'has 4 lines'),
+            ('', 'has 0 lines'), ('\n\n', 'has 0 lines'), ('6.0.0\n', 'has 1 lines'), ('6.0.0\n12\nmanual\nattempt 2\nnow\n', 'has 5 lines'),
+            ('6.0.0\n12\nmanual\nnow\n', 'line 4: to hand the same version and build in once more it says `attempt 2`'),
+            ('6.0.0\n12\nmanual\nattempt 0\n', 'line 4'), ('6.0.0\n12\nmanual\n2\n', 'line 4'), ('6.0.0\n12\nmanual\nattempt two\n', 'line 4'),
+            ('6.0.0\n12\nattempt 2\n', 'line 3: the release type is manual or after-approval'),  # the third line is not left out
             ('6.0.0\n\n12\n', 'line 2: a build is a number'),  # a line left empty is not skipped
             ('6.0.0-beta.8\n12\n', 'line 1: a version is two or three numbers'), ('v6.0.0\n12\n', 'line 1'), ('6\n12\n', 'line 1'),
             ('6.0.0.1\n12\n', 'line 1'), ('6.0.0 12\n12\n', 'line 1'), ('12\n6.0.0\n', 'line 2'),
@@ -547,8 +576,8 @@ def test_the_submission_file_is_read_to_the_letter(tmp_path):
             read(text)
     # Every wrong line is named in one go.
     with pytest.raises(asc.Problem) as problem:
-        read('six\ntwelve\nsoon\n')
-    assert all(f'line {n}' in str(problem.value) for n in (1, 2, 3))
+        read('six\ntwelve\nsoon\nagain\n')
+    assert all(f'line {n}' in str(problem.value) for n in (1, 2, 3, 4))
     file.unlink()
     with pytest.raises(asc.Problem, match='There is no submit.txt'):
         asc.read_submission(file)
@@ -563,6 +592,9 @@ def test_a_push_hands_a_version_in_only_when_it_changed_the_submission_file(tmp_
     """`plan`, which ios-submit.yml asks first: it needs no key and asks Apple nothing."""
     repo = tmp_path / 'repo'
     (repo / 'ios/appstore/en-US').mkdir(parents=True)
+    (repo / 'ios/scripts').mkdir()
+    for name in ('asc-submit.py', 'asc-sign.py', 'asc-key.py'):  # the script is in the repository it works for, as on GitHub
+        shutil.copy(ROOT / 'ios/scripts' / name, repo / 'ios/scripts' / name)
     file = repo / 'ios/appstore/submit.txt'
 
     def git(*args):
@@ -573,7 +605,7 @@ def test_a_push_hands_a_version_in_only_when_it_changed_the_submission_file(tmp_
         if text is None:
             file.unlink(missing_ok=True)
         else:
-            file.write_text(text)
+            file.write_bytes(text.encode())
         (repo / 'ios/appstore/en-US/subtitle.txt').write_text(other)
         git('add', '-A')
         git('commit', '-q', '-m', 'change')
@@ -583,59 +615,91 @@ def test_a_push_hands_a_version_in_only_when_it_changed_the_submission_file(tmp_
         out = tmp_path / 'outputs'
         out.write_text('')
         now = {} if master is None else {'MASTER': master}
-        r = subprocess.run([sys.executable, SCRIPT, 'plan', '--submission', file],
+        r = subprocess.run([sys.executable, repo / 'ios/scripts/asc-submit.py', 'plan', '--submission', file],
                            env={'PATH': os.environ['PATH'], 'GITHUB_OUTPUT': str(out), 'BEFORE': before, **now}, capture_output=True, text=True)
         assert 'Traceback' not in r.stdout + r.stderr, r.stdout + r.stderr
         return r.returncode, dict(line.split('=') for line in out.read_text().split()), r.stdout + r.stderr
 
+    only_status, prepares, hands_in = ({'prepare': 'false', 'submit': 'false'}, {'prepare': 'true', 'submit': 'false'},
+                                       {'prepare': 'true', 'submit': 'true'})
     git('init', '-q')
     first = commit(other='a')
     # No file: only `status` runs.
-    assert plan(first)[:2] == (0, {'prepare': 'false', 'submit': 'false'})
+    assert plan(first)[:2] == (0, only_status)
     second = commit(other='b')
-    assert plan(first)[:2] == (0, {'prepare': 'false', 'submit': 'false'})
+    assert plan(first)[:2] == (0, only_status)
     # The push that brings the file hands the version in.
     third = commit('6.0.0\n12\n', other='c')
     code, said, out = plan(second)
-    assert (code, said) == (0, {'prepare': 'true', 'submit': 'true'}) and 'version 6.0.0, build 12, release MANUAL' in out, out
+    assert (code, said) == (0, hands_in) and 'version 6.0.0, build 12, release MANUAL.' in out, out
     # A later push that changes the listing, and not the file, prepares and hands nothing in.
     fourth = commit('6.0.0\n12\n', other='d')
     code, said, out = plan(third)
-    assert (code, said) == (0, {'prepare': 'true', 'submit': 'false'}) and 'did not change submit.txt' in out, out
+    assert (code, said) == (0, prepares) and 'did not change what submit.txt says' in out, out
     # A push of several commits counts as a whole: here the first of them changed the file.
-    assert plan(second)[1] == {'prepare': 'true', 'submit': 'true'}
-    # Another build, or the release type alone: handed in.
+    assert plan(second)[1] == hands_in
+    # The file is this repository's word that a version goes to review, so only what it says counts:
+    # tidying it (an empty line, other line ends, spaces, `manual` written out) hands nothing in.
+    last = fourth
+    for same in ('6.0.0\n12\n\n', '6.0.0\r\n12\r\n', ' 6.0.0\n12 \n', '6.0.0\n12\nmanual\n', '6.0.0\n12'):
+        tidied = commit(same, other='d')
+        code, said, out = plan(last)
+        assert (code, said) == (0, prepares) and 'did not change what submit.txt says' in out, (same, out)
+        assert plan(fourth)[1] == prepares
+        last = tidied
+    # Another build, the release type, or the same once more with an attempt on the fourth line: handed in.
     fifth = commit('6.0.0\n13\n', other='d')
-    assert plan(fourth)[1] == {'prepare': 'true', 'submit': 'true'}
-    commit('6.0.0\n13\nafter-approval\n', other='d')
-    assert plan(fifth)[1] == {'prepare': 'true', 'submit': 'true'}
+    assert plan(last)[1] == hands_in
+    sixth = commit('6.0.0\n13\nafter-approval\n', other='d')
+    assert plan(fifth)[1] == hands_in
+    again = commit('6.0.0\n13\nafter-approval\nattempt 2\n', other='d')
+    code, said, out = plan(sixth)
+    assert (code, said) == (0, hands_in) and 'release AFTER_APPROVAL, attempt 2.' in out, out
+    assert plan(again)[1] == prepares
     # Without the commit before the push nobody can tell: prepared, and not handed in.
     for unknown in ('0' * 40, 'f' * 40, '', 'HEAD', '--help', 'master'):
         code, said, out = plan(unknown)
-        assert (code, said) == (0, {'prepare': 'true', 'submit': 'false'}) and 'Not handed in' in out, (unknown, out)
+        assert (code, said) == (0, prepares) and 'Not handed in' in out, (unknown, out)
     # A file that cannot be read stops the run before Apple is asked anything, with no output to go on.
-    sixth = commit('6.0.0-beta.8\n13\n', other='d')
-    code, said, out = plan(fifth)
+    broken = commit('6.0.0-beta.8\n13\n', other='d')
+    code, said, out = plan(again)
     assert code == 1 and said == {} and '::error::submit.txt, line 1' in out, out
+    # After one that could not be read, a file that can be is a change.
+    assert commit('6.0.0\n13\nafter-approval\nattempt 2\n', other='d') and plan(broken)[1] == hands_in
     # Taken out again: back to `status` alone.
-    seventh = commit(None, other='e')
-    assert plan(sixth)[:2] == (0, {'prepare': 'false', 'submit': 'false'})
+    gone = commit(None, other='e')
+    assert plan(again)[:2] == (0, only_status)
+
     # The workflow also says where master is now. While that is this commit, or one with the same
-    # ios/appstore, the run goes on as above.
+    # ios/appstore and the same script, the run goes on as above.
     git('checkout', '-q', third)
-    assert plan(second, third)[1] == {'prepare': 'true', 'submit': 'true'}
+    assert plan(second, third)[1] == hands_in
     git('checkout', '-q', '-b', 'elsewhere')
     (repo / 'README.md').write_text('another part of the repository')
     git('add', '-A')
     git('commit', '-q', '-m', 'elsewhere')
     elsewhere = git('rev-parse', 'HEAD')
+    (repo / 'ios/scripts/asc-submit.py').write_text((repo / 'ios/scripts/asc-submit.py').read_text() + '\n# changed since\n')
+    git('add', '-A')
+    git('commit', '-q', '-m', 'the script')
+    script = git('rev-parse', 'HEAD')
     git('checkout', '-q', third)
-    assert plan(second, elsewhere)[1] == {'prepare': 'true', 'submit': 'true'}
+    assert plan(second, elsewhere)[1] == hands_in
     # An old run started again, or one that waited while a newer change was merged: master's listing
-    # is another by now, and this run neither puts the old one back nor hands in what the old file said.
-    for newer in (fourth, fifth, seventh, 'f' * 40, 'master', '--help'):
+    # or script is another by now. This run neither puts the old listing back nor hands in what the
+    # old file said. No other run will hand it in either (the newer change's run sees the file
+    # unchanged), so the run is red and says that the version was NOT handed in.
+    for newer in (fourth, fifth, gone, script, 'f' * 40, 'master', '--help'):
         code, said, out = plan(second, newer)
-        assert (code, said) == (0, {'prepare': 'false', 'submit': 'false'}) and 'Nothing prepared' in out, (newer, out)
+        assert code == 1 and said == {}, (newer, out)
+        assert '::error::Not handed in. This push changed submit.txt (version 6.0.0, build 12), but this run hands nothing in' in out, (newer, out)
+        assert 'merge a new change to submit.txt' in out and 'attempt 2' in out, out
+    # A push that did not change the file has nothing to hand in: its run only leaves the newer listing alone.
+    git('checkout', '-q', fourth)
+    for newer in (fifth, gone, 'f' * 40):
+        code, said, out = plan(third, newer)
+        assert (code, said) == (0, only_status) and 'Nothing prepared' in out and 'Not handed in' not in out, (newer, out)
+    assert plan(third, fourth)[1] == prepares
 
 
 def test_submit_hands_in_the_version_and_build_of_the_file(apple, listing, pictures):
@@ -676,6 +740,133 @@ def test_a_version_in_review_or_further_is_never_handed_in_again(apple, listing,
     apple.versions['v1']['appVersionState'] = 'WAITING_FOR_REVIEW'
     assert before == json.dumps([apple.versions, apple.submissions, apple.texts, apple.names], sort_keys=True)
     assert 'with Apple already: IN_REVIEW' not in out and len(apple.submissions) == 1
+
+
+def test_a_run_started_again_does_not_hand_in_what_it_handed_in_before(apple, listing, pictures):
+    """Apple gives a version back when it is taken out of review on Apple's website, or rejected. The
+    run that handed it in may then be started again: the change to the file that it is for was acted
+    on already, so nothing is sent. Only a new change to the file hands the version in once more."""
+    prepared(apple, listing, pictures)
+    merged = ago(hours=1)
+    assert submit(apple, listing, since=merged)[0] == 0 and apple.in_review() == [['v1']]
+    sent, = apple.submissions.values()
+    for back, done in (('DEVELOPER_REJECTED', 'COMPLETE'), ('REJECTED', 'COMPLETE'), ('PREPARE_FOR_SUBMISSION', 'COMPLETE'),
+                       ('REJECTED', 'UNRESOLVED_ISSUES'), ('DEVELOPER_REJECTED', 'CANCELING')):
+        apple.versions['v1']['appVersionState'], sent['state'] = back, done
+        for more in ([], ['--dry-run']):
+            code, out = submit(apple, listing, *more, since=merged)
+            assert code == 0 and not apple.changes() and len(apple.submissions) == 1 and 'Would send' not in out, (back, out)
+            assert f'Version 6.0.0 was handed in for this change to submit.txt already, on {sent["submittedDate"][:10]}' in out, out
+            assert f'that submission is {done} now, and the version {back}' in out and 'Nothing sent.' in out, out
+        # What counts is when the run's commit was made, not what the file says by now.
+        assert submit(apple, listing, since=merged, attempt=2)[0] == 0 and not apple.changes()
+    # Without the time of the run's commit nobody can tell, and nothing is sent.
+    apple.versions['v1']['appVersionState'], sent['state'] = 'DEVELOPER_REJECTED', 'COMPLETE'
+    for none in ('', 'yesterday', '2026-12-30', '2026-12-30T10:00:00', '--help'):
+        code, out = run(apple, 'submit', '--submission', named(listing), SINCE=none)
+        assert code == 1 and 'Not submitted. The time of the commit that names version 6.0.0 is not given, or is no time (SINCE)' in out, (none, out)
+        assert not apple.log, 'Apple was asked before the time was known'
+    code, out = run(apple, 'submit', '--submission', named(listing))
+    assert code == 1 and '(SINCE)' in out and not apple.log, out
+    # A new change to the file, merged after that submission was sent, hands the version in again.
+    sent['submittedDate'] = ago(days=3)
+    code, out = submit(apple, listing, since=ago(days=5))
+    assert code == 0 and 'handed in for this change to submit.txt already' in out and not apple.changes(), out
+    code, out = submit(apple, listing, since=ago(days=1), attempt=2)
+    assert code == 0 and 'Submitted. Review submission: WAITING_FOR_REVIEW' in out and len(apple.submissions) == 2, out
+    assert apple.in_review() == [['v1'], ['v1']]
+
+
+def test_nothing_is_handed_in_once_master_has_moved_on(apple, tmp_path):
+    """The submit job may wait for an approval, or be started again alone: it asks where master is before it sends anything."""
+    repo = tmp_path / 'repo'
+    (repo / 'ios/appstore/en-US').mkdir(parents=True)
+
+    def git(*args):
+        return subprocess.run(['git', '-c', 'user.name=Tester', '-c', 'user.email=tester@example.invalid', '-c', 'commit.gpgsign=false', *args],
+                              cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
+
+    def commit(subtitle):
+        (repo / 'ios/appstore/en-US/subtitle.txt').write_text(subtitle)
+        named(repo / 'ios/appstore')
+        git('add', '-A')
+        git('commit', '-q', '-m', 'change')
+        return git('rev-parse', 'HEAD')
+    git('init', '-q')
+    mine = commit('Two calendars')
+    newer = commit('Both calendars')
+    git('checkout', '-q', mine)
+    file = repo / 'ios/appstore/submit.txt'
+    for master in (newer, 'f' * 40, 'master'):
+        for more in ([], ['--dry-run']):
+            code, out = run(apple, 'submit', '--submission', file, *more, SINCE=ago(hours=1), MASTER=master)
+            assert code == 1 and '::error::Not submitted. Master no longer has in appstore' in out and 'attempt 2' in out, (master, out)
+            assert not apple.log, 'Apple was asked'
+    # While master is where the run's commit is, it goes on to what Apple has.
+    code, out = run(apple, 'submit', '--submission', file, SINCE=ago(hours=1), MASTER=mine)
+    assert code == 1 and 'Not submitted. Apple has no version 6.0.0' in out and 'Master no longer' not in out, out
+
+
+def test_which_earlier_submissions_count_as_this_change_handed_in():
+    asc = load('asc-submit')
+    at = asc.moment
+    # Times as git (%cI) and Apple write them; one without a time zone, or no time at all, is none.
+    assert at('2026-12-30T11:53:00+01:00') == at('2026-12-30T10:53:00Z') == at('2026-12-30T10:53:00.000+0000') == at(' 2026-12-30T02:53:00-08:00\n')
+    assert at('2026-12-30T10:53:00.403Z') > at('2026-12-30T10:53:00Z')
+    assert all(at(none) is None for none in (None, '', '2026-12-30', '2026-12-30T10:53:00', 'soon', '1798628400'))
+    since, version = at('2026-12-30T10:00:00Z'), {'id': 'v1'}
+
+    def sent(id, state, date, *held):
+        r = {'type': 'reviewSubmissions', 'id': id, 'attributes': {'state': state, 'submittedDate': date}}
+        if held:
+            r['relationships'] = {'appStoreVersionForReview': {'data': held[0] and {'type': 'appStoreVersions', 'id': held[0]}}}
+        return r
+
+    def found(*rows):
+        return [r['id'] for r in asc.handed_in_since({'sent': list(rows)}, version, since)]
+    before, after, later = '2026-12-30T09:59:59Z', '2026-12-30T10:00:00Z', '2026-12-31T08:00:00-08:00'
+    assert found(sent('a', 'COMPLETE', before, 'v1')) == []
+    assert found(sent('a', 'COMPLETE', after, 'v1'), sent('b', 'WAITING_FOR_REVIEW', later, 'v1')) == ['b', 'a']  # the newest first
+    # Another version's, the Mac's or an event's alone, and one that was never sent, do not count.
+    assert found(sent('a', 'COMPLETE', later, 'v2'), sent('b', 'COMPLETE', later, None), sent('c', 'READY_FOR_REVIEW', None, 'v1')) == []
+    # In doubt nothing is handed in twice: a submission whose time or version Apple does not say counts.
+    assert found(sent('a', 'COMPLETE', None, 'v1'), sent('b', 'COMPLETE', later), sent('c', 'COMPLETE', 'some day', 'v1')) == ['b', 'a', 'c']
+    assert found(sent('a', 'COMPLETE', before)) == []
+
+
+def test_pictures_that_nothing_shows_any_more_leave_the_library(apple, listing, pictures):
+    """A picture's name in Apple's library ends with a mark of its content, so each new drawing is a
+    new picture there, and the watch's are new with every run of the tests (their clock runs)."""
+    prepared(apple, listing, pictures)
+
+    def old(name, **more):
+        id = apple.id('i')
+        apple.images[id] = {'fileName': name.split()[0], 'fileSize': 100, 'category': 'APP_SCREENSHOTS_AND_PREVIEWS',
+                            'referenceName': name, 'state': 'COMPLETE', 'stateDetails': None, **more}
+        return id
+    ours = '1-today.png 416x496 0123456789ab'
+    earlier = old(ours)
+    cut_off = old('3-converter.png 416x496 aaaaaaaaaaaa', state='AWAITING_UPLOAD')
+    kept = {
+        'shown by another version': old('1-today.png 416x496 bbbbbbbbbbbb', _elsewhere=['p-of-the-version-on-sale']),
+        'shown in more places than Apple lists': old('1-today.png 416x496 cccccccccccc', _elsewhere=[f'p{n}' for n in range(60)]),
+        "somebody else's": old('Hero banner'), 'also not ours': old('1-today.png'), 'nor this': old('1-today.png 416x496 0123456789AB extra'),
+        'one Apple will not let go of': old('2-coming.png 416x496 dddddddddddd', _kept=True)}
+    # The run that draws the watch's picture anew takes out the picture it replaces, and these.
+    (pictures / 'apple-watch/1-today.png').write_bytes(png(416, 496, 55))
+    code, out = prepare(apple, listing, '--pictures', pictures, '--dry-run')
+    assert code == 0 and not apple.changes() and out.count('Would send DELETE /v1/appAssetLibraryImages/') == 4, out
+    code, out = prepare(apple, listing, '--pictures', pictures)
+    assert code == 0, out
+    deleted = [line for line in apple.changes() if line.startswith('DELETE /v1/appAssetLibraryImages/')]
+    assert len(deleted) == 4 and f'DELETE /v1/appAssetLibraryImages/{earlier}' in deleted and f'DELETE /v1/appAssetLibraryImages/{cut_off}' in deleted
+    assert earlier not in apple.images and cut_off not in apple.images and all(id in apple.images for id in kept.values()), apple.images.keys()
+    # What Apple refuses to delete is said, and stops nothing.
+    assert 'Apple keeps 2-coming.png 416x496 dddddddddddd in the library: DELETE /v1/appAssetLibraryImages/' in out and 'blocks submission: nothing' in out, out
+    assert [i['fileName'] for i in apple.images.values()].count('1-today.png') == 5 and apple.shots()['WATCH_SERIES_10_PROFILE'] == ['1-today.png']
+    # Without pictures nothing in the library is touched.
+    again = old(ours)
+    assert prepare(apple, listing)[0] == 0 and not apple.changes() and again in apple.images
 
 
 def test_submit_refuses_a_build_that_is_not_the_one_named_or_cannot_go(apple, listing, pictures):
@@ -803,8 +994,9 @@ def test_a_submission_put_together_earlier_is_used_only_when_it_holds_nothing_el
     draft(this)
     code, out = submit(apple, listing)
     assert code == 0 and apple.changes() == ['PATCH /v1/reviewSubmissions/old'] and 'it holds this version.' in out, out
+    # Rejected some days ago, and App Review still waits for an answer: a new change to the file hands nothing in.
     apple.versions['v1']['appVersionState'] = 'REJECTED'
-    apple.submissions['old']['state'] = 'UNRESOLVED_ISSUES'
+    apple.submissions['old'].update(state='UNRESOLVED_ISSUES', submittedDate=ago(days=3))
     code, out = submit(apple, listing)
     assert code == 1 and 'unresolved issues' in out and not apple.changes(), out
 

@@ -8,20 +8,27 @@
 # a build of it and what happens after approval (ios/appstore/README.md has the format):
 #   - There is no such file: only `status` runs. It reads what Apple has, ends with "blocks
 #     submission: ..." and changes nothing.
-#   - The file is there: `status`, then `prepare`, which makes that version at Apple, attaches the
-#     build, and sets the release type, category, age rating, free price, availability, URLs, texts
-#     and pictures. It sends only what differs, so a push that changes nothing for Apple sends
-#     nothing; a version that is in review or further is left alone.
-#   - The push changed the file: `status`, `prepare`, and then `submit`, which hands exactly that
-#     version and build to App Review. Merging the change is the decision to do so, as merging
+#   - The file is there: `status`, then the pictures are made, then `prepare`, which makes that
+#     version at Apple, attaches the build, and sets the release type, category, age rating, free
+#     price, availability, URLs, texts and pictures. It sends only what differs, so a push that
+#     changes nothing for Apple sends nothing; a version that is in review or further is left alone.
+#   - The push changed what the file says (another version, build, release type or attempt; tidying
+#     the file is no change): all of the above, and then `submit`, which hands exactly that version
+#     and build to App Review. Merging the change is the decision to do so, as merging
 #     ios/testflight-version.txt is the decision to upload a build. `submit` goes by the file to the
 #     letter and refuses when anything at Apple is not as the file says or `status` still lists
-#     something that blocks; ios/scripts/asc-submit.py lists every refusal. A version that is in
-#     review or further is never handed in again, and no review is ever cancelled, so running a run
-#     again is harmless.
-# A run whose commit is no longer what master has in ios/appstore (an old run started again, or one
-# that waited while a newer change was merged) prepares and hands in nothing: the newer change's
-# own run does.
+#     something that blocks; ios/scripts/asc-submit.py lists every refusal.
+# Nothing is handed in twice, and no review is ever cancelled:
+#   - A version that is in review or further is left as it is.
+#   - A version that Apple gave back (taken out of review on its website, or rejected) is not handed
+#     in again by the run that handed it in, should that run be started again: Apple's list of
+#     submissions shows one of this version that is newer than the run's commit. Only a new change
+#     to the file hands it in once more.
+#   - A run whose commit no longer has what master has in ios/appstore or as asc-submit.py (an old
+#     run started again, or one that waited while a newer change was merged) prepares and hands in
+#     nothing. If its push had changed the file, it fails and says that the version was not handed
+#     in: the newer change's run only prepares, so a new change to the file is needed. The submit
+#     job asks the same once more before it sends anything, because it may have waited for an approval.
 #
 # The submit job names the GitHub environment `app-store`. It pauses for an approval only if that
 # environment has required reviewers (Settings > Environments > app-store); without them it goes
@@ -31,15 +38,21 @@
 #
 # What goes on the page is in ios/appstore (decided 2026-12-30, rule store-materials-not-on-github):
 # settings.json and the English texts and headlines in en-US. The pictures are not kept anywhere:
-# ios/scripts/appstore-pictures.py makes them in each run from the screenshots of the newest run of
-# ios.yml on master whose iPhone, iPad and watch UI tests passed (the run of the build's own commit
-# when there is one; otherwise it warns), with the headline in Estedad and Apple's own device
-# picture around the screen (rule native-store-and-website-look). They go to Apple and are kept 14
-# days as the artifact `app-store-pictures`, to be looked at. When a picture cannot be made (no such
-# run is left, a screenshot it shows is gone, a headline does not fit), the job fails before
-# anything is sent, and nothing is handed in.
+# ios/scripts/appstore-pictures.py makes them in each run from the screenshots of a run of ios.yml
+# on master whose iPhone, iPad and watch UI tests passed, with the headline in Estedad and Apple's
+# own device picture around the screen (rule native-store-and-website-look). It takes the newest
+# such run that tested the app the build is: no file of the app differs between that run's commit
+# and the build's (the commit that raises ios/testflight-version.txt starts no tests itself). When
+# there is none it takes the newest and warns; a push that hands a version in then fails before
+# anything is sent, because a version goes to review only with pictures of its own build. The
+# pictures go to Apple and are kept 14 days as the artifact `app-store-pictures`, to be looked at.
+# When a picture cannot be made (no such run is left, a screenshot it shows is gone, a headline does
+# not fit), the job fails before anything is sent, and nothing is handed in.
 #
-# It uses the secrets of ios-release.yml (APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8).
+# The pictures are made in a job of their own, which has no secret: it installs Pillow and numpy and
+# runs a downloaded 7-Zip on Apple's downloads. The jobs that hold Apple's key (APPLE_TEAM_ID,
+# ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8, as in ios-release.yml) run nothing but this repository's
+# scripts, which need only Python as the runner has it.
 # What Apple's API cannot do, or what names a person, stays on Apple's website, and `status` only
 # names it:
 #   - the copyright line (the version's page, General > Copyright);
@@ -98,8 +111,9 @@ jobs:
           python3 ios/scripts/asc-key.py check
           python3 ios/scripts/asc-submit.py status --submission "$SUBMISSION"
 
-  prepare:
-    name: Prepare the version
+  # No secret is given to this job: what it installs and downloads never runs beside Apple's key.
+  pictures:
+    name: Make the pictures
     needs: status
     if: needs.status.outputs.prepare == 'true'
     runs-on: ubuntu-latest
@@ -112,11 +126,14 @@ jobs:
       APPLE_BEZELS: ${{ github.workspace }}/../apple-bezels
     steps:
       - uses: actions/checkout@v4
-      - run: pip install --quiet pillow numpy
+      # The versions the pictures were last looked at with (Pillow draws the headline's letters).
+      - run: pip install --quiet pillow==13.0.0 numpy==2.6.0
       - name: Which screenshots the pictures are made from
         id: shots
         env:
           GH_TOKEN: ${{ github.token }}
+          # true when this push hands the version in: then only screenshots of the build's own app will do.
+          HAND_IN: ${{ needs.status.outputs.submit }}
         run: python3 ios/scripts/appstore-pictures.py run --submission "$SUBMISSION"
       - name: Fetch the screenshots
         env:
@@ -136,8 +153,9 @@ jobs:
         run: |
           python3 ios/scripts/appstore-pictures.py compose "$RUNNER_TEMP/tested/ui" "$RUNNER_TEMP/tested/ipad" \
             "$RUNNER_TEMP/tested/watch" "$RUNNER_TEMP/app-store-pictures"
-      # To be looked at, also when Apple then refuses something. Made only for the listing, so they
-      # go after a while (rule store-materials-not-on-github).
+      # For the next job, and to be looked at, also when one of them could not be made: the job has
+      # failed then, and nothing is sent. Made only for the listing, so they go after a while (rule
+      # store-materials-not-on-github).
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -145,6 +163,19 @@ jobs:
           path: ${{ runner.temp }}/app-store-pictures
           if-no-files-found: ignore
           retention-days: 14
+
+  prepare:
+    name: Prepare the version
+    needs: [status, pictures]
+    if: needs.status.outputs.prepare == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-store-pictures
+          path: ${{ runner.temp }}/app-store-pictures
       - name: Prepare the version at Apple
         env:
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
@@ -169,4 +200,10 @@ jobs:
           KEY: ${{ secrets.ASC_KEY_ID }}
           ISSUER: ${{ secrets.ASC_ISSUER_ID }}
           P8: ${{ secrets.ASC_KEY_P8 }}
-        run: python3 ios/scripts/asc-submit.py submit --submission "$SUBMISSION"
+        run: |
+          # Where master is now: this job may have waited for an approval, or been started again
+          # alone. And when this run's commit was made: a submission of the version that Apple lists
+          # as newer than that was this run's own, and the run was started again (asc-submit.py, `submit`).
+          git fetch --quiet --depth=1 origin master
+          MASTER=$(git rev-parse FETCH_HEAD) SINCE=$(git show -s --format=%cI HEAD) \
+            python3 ios/scripts/asc-submit.py submit --submission "$SUBMISSION"
