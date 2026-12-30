@@ -10,8 +10,10 @@ Usage: asc-submit.py status [--version V]
            Makes Apple's version V (or renames the one still open), attaches build N, and sets the
            release type, category, age rating, free price, availability, URLs, texts and pictures.
            It sends only what differs, so a second run sends nothing.
-       asc-submit.py submit --version V --confirm V [--dry-run]
+       asc-submit.py submit --version V --confirm V [--release manual|after-approval] [--dry-run]
            Hands version V to App Review. Without --confirm naming the same version it refuses.
+           It also refuses when the version's release type at Apple is not the one named here
+           (manual when nothing is named), so that no approval publishes the app by surprise.
        --dry-run prints every request that would change something, and sends none of them.
 
 What goes to Apple comes from two places:
@@ -407,6 +409,10 @@ def blocks(s, questions):
             notes.append('the build says it uses encryption that is not exempt: Apple asks for documents')
     if not a(v).get('copyright'):
         stop.append('the version has no copyright line')
+    if state(v) in EDITABLE | DRAFT | WITH_APPLE and a(v).get('releaseType') != 'MANUAL':
+        notes.append(f'version {a(v).get("versionString")} has the release type {a(v).get("releaseType")}: once Apple approves it, '
+                     'it goes on the App Store by itself. `prepare` makes it MANUAL unless release says otherwise, and `submit` '
+                     'refuses a version whose release type is not the one chosen for its run')
     primary = app.get('primaryLocale')
     if not s['texts']:
         stop.append('the version has no listing text in any language')
@@ -749,6 +755,21 @@ def prepare(api, o):
     report(look(api, o.version), cfg['ageRating'])
 
 
+def wrong_release(version, have, want):
+    """Why a version whose release type at Apple is `have` is not submitted by a run that says `want`;
+    None when they are the same. With any type but MANUAL, Apple's approval puts the app on the App
+    Store with no further step by the owner (AFTER_APPROVAL at once, SCHEDULED on a set day)."""
+    if have == want:
+        return None
+    if want == 'MANUAL':
+        return (f'Not submitted. Apple has version {version} with the release type {have}: once approved, it would go on the '
+                'App Store by itself.\nRun `prepare` again with release manual'
+                + (', or, if that is meant, submit with --release after-approval (in the workflow: release).'
+                   if have == 'AFTER_APPROVAL' else '.'))
+    return (f'Not submitted. This run says release {want}, but Apple has version {version} with the release type {have}.\n'
+            'Run `prepare` with --release after-approval first, or submit with release manual.')
+
+
 def submit(api, o):
     if not o.dry_run and o.confirm != o.version:
         raise Problem(f'Not submitted. To hand version {o.version} to App Review, give --confirm {o.version} as well.')
@@ -759,9 +780,15 @@ def submit(api, o):
     if state(version) in WITH_APPLE:
         print(f'Version {o.version} is with Apple already: {state(version)}. Nothing sent.')
         return
+    # Said and checked before anything is sent, in a dry run too. What counts is what Apple has, not
+    # what `prepare` was last asked for: it may have run with another choice, or only as a dry run.
+    release = a(version).get('releaseType')
+    print(f'Version {o.version}: {state(version)}, release {release}.')
+    wrong = wrong_release(o.version, release, o.release)
     stop, _ = blocks(s, settings()['ageRating'])
-    if stop:
-        raise Problem(f'Not submitted. Version {o.version} still lacks:\n' + '\n'.join(f'- {line}' for line in stop))
+    if stop or wrong:  # both said at once, so that one more run of `prepare` can put both right
+        raise Problem('\n'.join(([wrong] if wrong else []) + (
+            [f'Not submitted. Version {o.version} still lacks:'] + [f'- {line}' for line in stop] if stop else [])))
     busy = [a(r).get('state') for r in s['submissions'] if a(r).get('state') != 'READY_FOR_REVIEW']
     if busy:
         raise Problem(f'Not submitted: Apple still has an earlier submission of the iPhone app ({", ".join(busy)}).')
@@ -818,10 +845,12 @@ def main(args):
     c = commands.add_parser('submit')
     c.add_argument('--version', type=version, required=True)
     c.add_argument('--confirm')
+    c.add_argument('--release', choices=['manual', 'after-approval'])
     c.add_argument('--dry-run', action='store_true')
     o = parser.parse_args(args)
-    if o.command == 'prepare':
+    if o.command in ('prepare', 'submit'):
         # MANUAL: approval does not put the app on the App Store by itself; the owner releases it.
+        # `prepare` sets what is named here, and `submit` refuses a version that has something else.
         o.release = {'manual': 'MANUAL', 'after-approval': 'AFTER_APPROVAL', None: settings()['releaseType']}[o.release]
     with tempfile.TemporaryDirectory() as d:
         try:

@@ -15,8 +15,11 @@
 #            (Settings > Environments: create it and name the required reviewers before the first run,
 #            or it does not wait).
 # Approval by Apple does not publish the app: the release type is MANUAL unless `release` says
-# otherwise. Nobody is asked to publish before the reviewed videos exist (rule
-# publish-after-reviewed-videos).
+# otherwise. `submit` prints the release type that Apple has for the version before it sends anything
+# and refuses when it is not the one chosen in `release` for that run, so a version left at "after
+# approval" (by an earlier prepare, or because prepare only ever ran as a dry run) is not handed in
+# by a run that expects to release by hand. Nobody is asked to publish before the reviewed videos
+# exist (rule publish-after-reviewed-videos).
 #
 # It uses the secrets of ios-release.yml (APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8). What
 # goes on the page is not in this repository (rule store-materials-not-on-github), except the settings
@@ -57,7 +60,7 @@ on:
         description: Build number of that version in TestFlight (prepare only)
         type: string
       release:
-        description: After Apple's approval (prepare only)
+        description: After Apple's approval. prepare sets it; submit refuses a version that has the other
         type: choice
         options: [manual, after-approval]
         default: manual
@@ -223,7 +226,8 @@ jobs:
           ISSUER: ${{ secrets.ASC_ISSUER_ID }}
           P8: ${{ secrets.ASC_KEY_P8 }}
           VERSION: ${{ inputs.version }}
-        run: python3 ios/scripts/asc-submit.py submit --version "$VERSION" --dry-run
+          RELEASE: ${{ inputs.release }}
+        run: python3 ios/scripts/asc-submit.py submit --version "$VERSION" --release "$RELEASE" --dry-run
 
   submit:
     name: Submit for review
@@ -243,4 +247,5 @@ jobs:
           P8: ${{ secrets.ASC_KEY_P8 }}
           VERSION: ${{ inputs.version }}
           CONFIRM: ${{ inputs.confirm }}
-        run: python3 ios/scripts/asc-submit.py submit --version "$VERSION" --confirm "$CONFIRM"
+          RELEASE: ${{ inputs.release }}
+        run: python3 ios/scripts/asc-submit.py submit --version "$VERSION" --confirm "$CONFIRM" --release "$RELEASE"

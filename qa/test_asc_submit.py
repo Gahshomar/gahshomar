@@ -450,12 +450,16 @@ def test_dry_run_sends_nothing(apple, listing):
     assert code == 0 and not apple.changes() and not apple.submissions, out
     assert 'Would send POST /v1/reviewSubmissions ' in out and 'Would send POST /v1/reviewSubmissionItems' in out
     assert 'Nothing was submitted' in out and apple.versions['v1']['appVersionState'] == 'PREPARE_FOR_SUBMISSION'
+    # What Apple's approval would lead to is said before the requests.
+    assert out.index('Version 6.0.0: PREPARE_FOR_SUBMISSION, release MANUAL.') < out.index('Would send')
 
 
 def test_submit_needs_the_version_typed_again(apple, listing):
     # Nothing prepared: it says what is missing, and sends nothing.
     code, out = run(apple, 'submit', '--version', '1.0', '--confirm', '1.0')
     assert code == 1 and 'Not submitted. Version 1.0 still lacks:' in out and '- no build is attached' in out and not apple.changes(), out
+    # A new app record's version releases after approval: said in the same run as what is missing.
+    assert 'Apple has version 1.0 with the release type AFTER_APPROVAL' in out, out
     assert run(apple, 'prepare', '--version', '6.0.0', '--build', '12', '--listing', listing)[0] == 0
     for confirm in ([], ['--confirm', '6.0'], ['--confirm', 'yes']):
         code, out = run(apple, 'submit', '--version', '6.0.0', *confirm)
@@ -473,6 +477,52 @@ def test_submit_needs_the_version_typed_again(apple, listing):
     code, out = run(apple, 'prepare', '--version', '6.0.0', '--build', '12')
     assert code == 1 and 'cannot be changed any more' in out and not apple.changes(), out
     assert 'Nothing to submit: Apple has version 6.0.0' in run(apple, 'status')[1]
+
+
+def test_submit_refuses_a_version_that_would_publish_itself(apple, listing):
+    """With any release type but MANUAL, Apple's approval puts the app on the App Store with no
+    further step. A run that does not say so in as many words hands no such version to App Review."""
+    refused = 'Not submitted. Apple has version 6.0.0 with the release type AFTER_APPROVAL'
+    # Prepared with "after approval" on purpose, and then submitted by a run that does not say it.
+    assert run(apple, 'prepare', '--version', '6.0.0', '--build', '12', '--listing', listing, '--release', 'after-approval')[0] == 0
+    assert apple.versions['v1']['releaseType'] == 'AFTER_APPROVAL'
+    assert 'Note: version 6.0.0 has the release type AFTER_APPROVAL' in run(apple, 'status')[1]
+    for more in (['--confirm', '6.0.0'], ['--confirm', '6.0.0', '--release', 'manual'], ['--dry-run'], ['--dry-run', '--release', 'manual']):
+        code, out = run(apple, 'submit', '--version', '6.0.0', *more)
+        assert code == 1 and refused in out and '--release after-approval' in out, out
+        assert 'Version 6.0.0: PREPARE_FOR_SUBMISSION, release AFTER_APPROVAL.' in out, out
+        assert not apple.changes() and not apple.submissions and 'Would send' not in out, out
+    # Said in as many words, it goes, and the dry run shows the type first.
+    code, out = run(apple, 'submit', '--version', '6.0.0', '--release', 'after-approval', '--dry-run')
+    assert code == 0 and out.index('release AFTER_APPROVAL.') < out.index('Would send') and not apple.changes(), out
+    # The other way round is no surprise release, but not what the run says either.
+    apple.versions['v1']['releaseType'] = 'MANUAL'
+    code, out = run(apple, 'submit', '--version', '6.0.0', '--confirm', '6.0.0', '--release', 'after-approval')
+    assert code == 1 and 'This run says release AFTER_APPROVAL, but Apple has version 6.0.0 with the release type MANUAL' in out, out
+    assert not apple.changes() and not apple.submissions
+    assert 'has the release type' not in run(apple, 'status')[1]
+    # A day chosen on Apple's website publishes by itself too, and nothing here asks for that.
+    apple.versions['v1']['releaseType'] = 'SCHEDULED'
+    for more in ([], ['--release', 'after-approval']):
+        code, out = run(apple, 'submit', '--version', '6.0.0', '--confirm', '6.0.0', *more)
+        assert code == 1 and 'Not submitted' in out and 'SCHEDULED' in out and not apple.changes() and not apple.submissions, out
+    apple.versions['v1']['releaseType'] = 'AFTER_APPROVAL'
+    code, out = run(apple, 'submit', '--version', '6.0.0', '--confirm', '6.0.0', '--release', 'after-approval')
+    assert code == 0 and 'Version 6.0.0: WAITING_FOR_REVIEW, release AFTER_APPROVAL.' in out, out
+    assert [r['_items'] for r in apple.submissions.values()] == [['v1']]
+
+
+def test_submit_goes_by_the_release_type_apple_has(apple, listing):
+    """Not by what `prepare` set last: it may have been changed since, on Apple's website or by another run."""
+    assert run(apple, 'prepare', '--version', '6.0.0', '--build', '12', '--listing', listing)[0] == 0
+    apple.versions['v1']['releaseType'] = 'AFTER_APPROVAL'
+    code, out = run(apple, 'submit', '--version', '6.0.0', '--confirm', '6.0.0')
+    assert code == 1 and 'release type AFTER_APPROVAL' in out and not apple.changes() and not apple.submissions, out
+    # `prepare` puts it right, and then it goes.
+    code, out = run(apple, 'prepare', '--version', '6.0.0', '--build', '12', '--listing', listing)
+    assert code == 0 and apple.changes() == ['PATCH /v1/appStoreVersions/v1'], out
+    code, out = run(apple, 'submit', '--version', '6.0.0', '--confirm', '6.0.0')
+    assert code == 0 and 'release MANUAL.' in out, out
 
 
 def test_a_submission_put_together_earlier_is_used(apple, listing):
