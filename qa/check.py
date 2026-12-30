@@ -334,6 +334,31 @@ def store_materials_not_on_github(files):
     return bad
 
 
+# The website's front page asks the core for the date; it works nothing out itself.
+SITE_OWN_DATES = [
+    (re.compile(r'\bIntl\.|toLocale\w*String|-u-ca-|ca-persian'), "asks the browser for a date or a calendar; the date comes from the core (app/site-core.js)"),
+    (re.compile(r'\bOCC\b|\bocc\s*:'), 'has a list of occasions of its own; their names and dates come from the core'),
+]
+
+
+def site_date_from_core(files):
+    bad = []
+    page = text_of('site/index.html') or ''
+    for rx, what in SITE_OWN_DATES:
+        for m in rx.finditer(page):
+            bad.append(f'site/index.html:{page.count(chr(10), 0, m.start()) + 1}: {what}')
+    if 'app/site-core.js' not in page:
+        bad.append('site/index.html: does not load the core (app/site-core.js)')
+    # The web app's build writes that file, under that name, from src/site.ts.
+    build = text_of('web/vite.config.ts') or ''
+    for want in ("'site-core.js'", "'src/site.ts'"):
+        if want not in build:
+            bad.append(f'web/vite.config.ts: should write the front page\'s part of the core: {want}')
+    if 'web/src/site.ts' not in files:
+        bad.append('web/src/site.ts is missing: the front page takes its date from it')
+    return bad
+
+
 def ci_runs_what_changed(files):
     import ci_paths
     return ci_paths.missing()
@@ -342,7 +367,7 @@ def ci_runs_what_changed(files):
 CHECKS = {f.__name__: f for f in [ci_runs_what_changed, icons_match_canonical, masked_icons_full_bleed, solar_hijri_only_secondary,
                                   no_private_words, manifests_mit, icon_licence, no_notification_permission,
                                   coming_up_60_days, garmin_permissions, site_pictures_current, videos_have_captions, week_start_order, full_app_name,
-                                  store_materials_not_on_github]}
+                                  store_materials_not_on_github, site_date_from_core]}
 
 # Rules that need the full git history or a slow tool; CI runs them, `--quick` skips them.
 SLOW = {'site_pictures_current'}

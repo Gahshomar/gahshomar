@@ -5,7 +5,9 @@ The front page goes to OUT/index.html and each platform gets its own page
 (OUT/android/index.html, ...). The same index.html serves all of them: the
 build switches it from #android links (used by the preview) to real paths, and
 gives each platform page <base href="../"> so relative files still load.
-The web app is copied in separately (OUT/app) by the publish workflow.
+The web app is copied in separately (OUT/app) by the publish workflow. The front page
+needs it there: it takes today's date and the occasions from the core in app/site-core.js,
+and shows no date without it. preview.py puts both together on this machine.
 
 usage: build_site.py OUT
 """

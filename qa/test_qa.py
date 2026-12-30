@@ -103,6 +103,32 @@ def test_short_name_in_a_page_title_fails(tmp_path, monkeypatch):
     assert check.full_app_name(['web/index.html']) == []
 
 
+def test_front_page_with_its_own_dates_fails(tmp_path, monkeypatch):
+    """The front page once worked the date out with the browser's calendar and knew five occasions."""
+    assert check.site_date_from_core(check.tracked()) == []
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    for d in ('site', 'web/src'):
+        os.makedirs(tmp_path / d)
+    (tmp_path / 'web/src/site.ts').write_text('export {};\n')
+    (tmp_path / 'web/vite.config.ts').write_text("input: { 'site-core': 'src/site.ts' }, entryFileNames: () => 'site-core.js'\n")
+    files = ['site/index.html', 'web/vite.config.ts', 'web/src/site.ts']
+    page = tmp_path / 'site/index.html'
+    page.write_text("<script>\nconst m = await import(new URL('app/site-core.js', document.baseURI).href);\n</script>\n")
+    assert check.site_date_from_core(files) == []
+    for own, what in (("new Intl.DateTimeFormat('en-u-ca-persian-nu-latn')", 'asks the browser'), ("now.toLocaleDateString('fa-IR')", 'asks the browser'),
+                      ('const OCC = [[9, 30, 0], [1, 1, 2]];', 'occasions of its own'), ("occ: ['Yalda night', 'Nowruz'],", 'occasions of its own')):
+        page.write_text("<script>\nimport('app/site-core.js');\n" + own + '\n</script>\n')
+        bad = check.site_date_from_core(files)
+        assert bad and all(b.startswith('site/index.html:3: ') and what in b for b in bad), (own, bad)
+    page.write_text('<script>render(lang);</script>\n')
+    assert ['does not load the core' in b for b in check.site_date_from_core(files)] == [True]
+    # The build must write the file the page asks for, under that name.
+    page.write_text("<script>import('app/site-core.js');</script>\n")
+    (tmp_path / 'web/vite.config.ts').write_text("build: { target: 'es2022' },\n")
+    assert len(check.site_date_from_core(files)) == 2
+    assert any('web/src/site.ts is missing' in b for b in check.site_date_from_core(files[:2]))
+
+
 def test_week_start_order_is_checked(tmp_path, monkeypatch):
     monkeypatch.setattr(check, 'ROOT', str(tmp_path))
     (tmp_path / 'web').mkdir()
