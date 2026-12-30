@@ -58,7 +58,7 @@ class PhoneCalendarDeviceTest {
     }
 
     private companion object {
-        const val NAME = "Gahshomar test"
+        const val NAME = "Gahshomar-test"
         const val DAY = "2026-12-18"
     }
 }
