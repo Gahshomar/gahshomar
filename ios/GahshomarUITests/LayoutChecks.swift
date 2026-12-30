@@ -39,6 +39,10 @@ extension GahshomarUITests {
                     checkLayout("layout-\(tag)-pinned", width: c.width)
                     checkPinsShowBothDates(lang, tag)
                     checkTabBarHidesNothing("layout-\(tag)-pinned-end", list: "pinnedList")
+                    // The drag starts near "Clear All": the list's end would look fine with no dates left.
+                    if !el("pin-2026-12-18").exists, !el("pin-2027-03-21").exists {
+                        report("\(tag): the drag to the list's end removed the pinned dates")
+                    }
                     openCalendarTab()
                 } else {
                     checkPinsShowBothDates(lang, tag) // the tablet's pinned table
@@ -157,12 +161,20 @@ extension GahshomarUITests {
     /// scrolled to see the rest. Fails when something that does not scroll lies under the bar, and
     /// when the list, scrolled to its end, still has its last text or control under it: on the Pinned
     /// tab that is "Clear All". Saves a screenshot of the list's end.
+    ///
+    /// Called only where the phone's tabs are on screen. Where it cannot look (no bar, no list, a
+    /// list that cannot be read) it fails and says so: a check that passes without having looked
+    /// would go on passing after a list was renamed.
     func checkTabBarHidesNothing(_ name: String, list id: String) {
         let tabs = app.tabBars.firstMatch, list = el(id)
-        guard tabs.exists, list.exists else { return }
-        let bar = tabs.frame, window = app.windows.firstMatch.frame
-        // Only a bar along the bottom is over the lists.
-        guard bar.height > 1, bar.minY > window.midY else { return }
+        guard tabs.exists, list.exists else {
+            return report("\(name): there is no \(tabs.exists ? "list \(id)" : "tab bar"), so nothing was checked")
+        }
+        let bar = tabs.frame, window = app.windows.firstMatch.frame, place = list.frame
+        // The phone's tabs are along the bottom at every width (RootView keeps them there).
+        guard bar.height > 1, bar.minY > window.midY, place.width > 1, place.height > 1 else {
+            return report("\(name): the tab bar \(bar) is not along the bottom of \(window), or the list \(id) \(place) has no size, so nothing was checked")
+        }
         let kinds: Set<XCUIElement.ElementType> = [.button, .staticText, .textField, .switch, .slider]
         let scrollers: Set<XCUIElement.ElementType> = [.table, .collectionView, .scrollView]
 
@@ -176,12 +188,13 @@ extension GahshomarUITests {
             }
             for c in e.children { outsideLists(c) }
         }
-        if let root = try? app.snapshot() { outsideLists(root) }
+        guard let root = try? app.snapshot() else { return report("\(name): no snapshot, so nothing was checked") }
+        outsideLists(root)
         if !fixed.isEmpty {
             report("\(name): under the tab bar \(bar), and it does not scroll\n" + fixed.prefix(6).joined(separator: "\n"))
         }
 
-        /// The list's lowest text or control.
+        /// The list's lowest text or control; nil when the list cannot be read or shows none.
         func lowest() -> (label: String, frame: CGRect)? {
             guard let root = try? list.snapshot() else { return nil }
             var found: (label: String, frame: CGRect)?
@@ -195,32 +208,36 @@ extension GahshomarUITests {
             walk(root)
             return found
         }
+        let unread = "\(name): the list \(id) could not be read or shows no text or control, so its end was not judged"
         // The finger goes down in the part of the list that is above the bar. With the largest text an
         // iPhone SE leaves the Calendar tab's list 10 to 30 points there (2026-12-26), where a touch
         // can land on the bar instead: a list that then stays where it is says nothing, so its end is
-        // not judged.
-        let top = max(list.frame.minY, window.minY), room = bar.minY - top
+        // not judged. GitHub shows a line of this form as a warning on the run's page, so the list that
+        // was left out is named there and not only in the log.
+        let top = max(place.minY, window.minY), room = bar.minY - top
         guard room > 60 else {
-            print("\(name): \(Int(room)) points of the list are above the tab bar; its end is not checked")
+            print("::warning title=A list's end was not checked::\(name) on \(UIDevice.current.name): \(Int(room)) points of the list \(id) "
+                + "are above the tab bar, too few to drag it by, so whether its end comes above the bar was not checked.")
             return snap(name)
         }
-        let from = point(list.frame.midX, bar.minY - 30)
-        let to = point(list.frame.midX, max(window.minY + 60, bar.minY - 330))
+        let from = point(place.midX, bar.minY - 30)
+        let to = point(place.midX, max(window.minY + 60, bar.minY - 330))
         // At its end once two drags in a row have moved nothing: one alone can be lost. The list stays
-        // there: the checks that follow do not look at it.
-        var end = lowest(), drags = 0, still = 0
+        // at its end: what follows in a test must not expect it at its top.
+        guard var end = lowest() else { snap(name); return report(unread) }
+        var drags = 0, still = 0
         while drags < 14, still < 2 {
             from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .fast, thenHoldForDuration: 0)
             drags += 1
             usleep(700_000)
-            let now = lowest()
-            still = (now?.frame == end?.frame) ? still + 1 : 0
+            guard let now = lowest() else { snap(name); return report(unread) }
+            still = now.frame == end.frame ? still + 1 : 0
             end = now
         }
         snap(name)
         if still < 2 {
             report("\(name): the list did not come to its end in \(drags) drags")
-        } else if let end, end.frame.maxY > bar.minY + 1 {
+        } else if end.frame.maxY > bar.minY + 1 {
             report("\(name): at the end of the list, \(end.label) \(end.frame) is under the tab bar \(bar)")
         }
     }

@@ -1030,6 +1030,12 @@ final class GahshomarUITests: XCTestCase {
         scrollPins(to: row)
         // New pins go to the end, so this one counts from Nowruz, the row before it.
         XCTAssertTrue(row.label.contains("90 days"), row.label)
+        // The whole month with three pinned dates is longer than its room on an iPhone 16, and "Clear
+        // All" rests half under the tab bar (pinned-en-dark of ios.yml run 51920699566). Dragged to
+        // its end, it has to come above the bar, on every iOS this test runs on.
+        step("To the end of the list: nothing stays under the tabs", "تا پایان فهرست: چیزی زیر زبانه‌ها نمی‌ماند")
+        checkTabBarHidesNothing("pins-end", list: "pinnedList")
+        XCTAssertTrue(row.exists, "the drag to the list's end removed the pinned dates")
         step("Tap the day to unpin it", "زدن روز برای برداشتن سنجاق")
         el("day-2026-12-21").tap()
         XCTAssertTrue(row.waitForNonExistence(timeout: 3), "a tap did not unpin the day")
@@ -1417,6 +1423,11 @@ final class GahshomarUITests: XCTestCase {
             let up = shown()
             print("Pinned dates: after the drag up \(up)")
             XCTAssertTrue((up.firstIndex(of: today) ?? 9) <= 1, "the date did not come back up: \(up)")
+        }
+        // Nine dates under the folded month: the end of a long list comes above the tab bar too.
+        if !board {
+            step("To the end of the list: nothing stays under the tabs", "تا پایان فهرست: چیزی زیر زبانه‌ها نمی‌ماند")
+            checkTabBarHidesNothing("pins-long-end", list: "pinnedList")
         }
     }
 
