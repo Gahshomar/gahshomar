@@ -26,7 +26,10 @@ final class PhoneWatchSync: NSObject, WCSessionDelegate {
         }
         do {
             try watch.updateApplicationContext(context)
-            log.notice("sent \(context.count) values")
+            // The size is logged on the watch too (ios/GahshomarWatch/WatchSync.swift), so the two
+            // logs tell which copy the watch got.
+            let events = (context[AppModel.Keys.events] as? String)?.utf8.count ?? -1
+            log.notice("sent \(context.count) values, events of \(events) bytes")
         } catch {
             log.error("not sent: \(error.localizedDescription, privacy: .public)")
         }
