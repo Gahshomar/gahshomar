@@ -112,12 +112,22 @@ public enum Spotlight {
             }
             write()
         } else {
+            // The same the first time: the write is asked for straight after the deletion, not in the
+            // deletion's answer. The app is left by then, and if that answer came after iOS had taken the
+            // app's time back, nothing was written until the app was opened again: a first event was not
+            // found in the search in 3.6 minutes (iOS 27, ios.yml run 52809953857, 2026-12-30; the cause
+            // is likely, not proven, and the lines below tell it the next time). The search takes one
+            // app's requests in the order they were asked.
+            log.notice("search: first time, all of the app's items make way for \(found.count)")
+            both.enter()
             index.deleteSearchableItems(withDomainIdentifiers: [domain]) { error in
+                log.notice("search: the old items made way, error: \(String(describing: error), privacy: .public)")
                 DispatchQueue.main.async {
                     if error == nil { UserDefaults.standard.set(now, forKey: recordKey) }
-                    write()
+                    both.leave()
                 }
             }
+            write()
         }
         both.notify(queue: .main) { done() }
     }
