@@ -35,7 +35,8 @@ final class WatchSync: NSObject, WCSessionDelegate {
     private func store(_ values: [String: String], _ when: String) {
         let new = PhoneData.receive(values, into: DefaultsStore(Shared.defaults))
         // Read by ios/scripts/watch-sync-test.sh: whether the iPhone's data reached the watch at all,
-        // when, and whether it was new to it.
+        // when, and whether it was new to it. The iPhone logs the same size when it sends
+        // (ios/Gahshomar/WatchSync.swift): an old copy handed over again at the start mostly has another size.
         let events = values[AppModel.Keys.events]?.utf8.count ?? -1
         Logger(subsystem: "org.gahshomar.Gahshomar", category: "watch")
             .notice("from the iPhone \(when, privacy: .public): \(values.count) values, events of \(events) bytes, new \(new)")
