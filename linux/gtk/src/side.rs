@@ -17,6 +17,7 @@ pub struct SideView {
     pub big: gtk::Label,
     pub other_btn: gtk::Button,
     other_date: gtk::Label,
+    note: gtk::Label,
     pub pin_btn: gtk::Button,
     pin_label: gtk::Label,
     pub list: gtk::ListBox,
@@ -56,6 +57,11 @@ impl SideView {
                 ui.set_cal(c);
             }
         });
+        // Before 1304 a document of the time may differ by a day: the core's sentence, under the date.
+        let note = gtk::Label::builder().xalign(0.0).wrap(true).visible(false).build();
+        note.add_css_class("dim-label");
+        note.add_css_class("caption");
+        note.set_widget_name("dateNote");
         let pin_label = gtk::Label::new(None);
         let pb = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         pb.append(&gtk::Image::from_icon_name("view-pin-symbolic"));
@@ -115,6 +121,7 @@ impl SideView {
             line.append(&v);
             line.append(&pin_btn);
             root.append(&line);
+            root.append(&note);
             root.append(&list);
             let acts = gtk::FlowBox::builder()
                 .selection_mode(gtk::SelectionMode::None)
@@ -136,6 +143,7 @@ impl SideView {
             line.append(&pin_btn);
             root.append(&line);
             root.append(&other_btn);
+            root.append(&note);
             let coming = gtk::Label::builder().label(tt.coming).xalign(0.0).margin_top(6).build();
             coming.add_css_class("heading");
             coming.add_css_class("dim-label");
@@ -162,6 +170,7 @@ impl SideView {
             big,
             other_btn,
             other_date,
+            note,
             pin_btn,
             pin_label,
             list,
@@ -187,6 +196,9 @@ impl SideView {
         self.other_date.set_label(&other);
         self.other_btn
             .update_property(&[gtk::accessible::Property::Label(&format!("{} {other}", ctx.cal_name(cal.other())))]);
+        let note = gahshomar_core::format::date_note(sel, ctx.lang);
+        self.note.set_label(note.unwrap_or(""));
+        self.note.set_visible(note.is_some());
         let pinned = st.pins.contains(&sel);
         let pin_text = if pinned { tt.unpin } else { tt.pin };
         self.pin_label.set_label(pin_text);

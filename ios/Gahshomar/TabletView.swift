@@ -405,6 +405,10 @@ struct SideColumn: View {
                 .tourTarget(.pin, tour)
             } header: {
                 Text(f.weekday(sel)).textCase(nil)
+            } footer: {
+                if let note = model.dateNote {
+                    Text(note).accessibilityIdentifier("dateNote")
+                }
             }
             Section {
                 let rows = model.dayRows

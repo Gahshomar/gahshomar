@@ -306,6 +306,9 @@ public sealed partial class CalendarPage : UserControl
             // Two dates together need no calendar name; a screen reader still says it.
             OtherText.Text = f.Long(M.Selected, M.Cal.Other());
             AutomationProperties.SetName(OtherLink, OtherText.Text + f.Sep + f.CalName(M.Cal.Other()));
+            var note = f.DateNote(M.Selected);
+            DateNote.Text = note ?? "";
+            DateNote.Visibility = note is null ? Visibility.Collapsed : Visibility.Visible;
             PinText.Text = M.IsPinned ? t.Unpin : t.Pin;
             PinIcon.Glyph = M.IsPinned ? "\uE77A" : "\uE718";
             ComingUpTitle.Text = t.ComingUp;

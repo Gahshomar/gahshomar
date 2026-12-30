@@ -67,6 +67,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -358,7 +359,8 @@ fun DayLine(s: AppState, modifier: Modifier = Modifier) {
     val f = s.fmt
     val oc = s.cal.other()
     val pinned = s.sel in s.pins
-    Row(modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(modifier.fillMaxWidth()) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         // The other calendar's date moves under the day when both do not fit on one line.
         FlowRow(Modifier.weight(1f), itemVerticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -377,6 +379,16 @@ fun DayLine(s: AppState, modifier: Modifier = Modifier) {
             Icon(if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin, if (pinned) f.t.unpin else f.t.pin)
         }
     }
+    DateNote(s, Modifier.padding(end = 8.dp, bottom = 8.dp))
+    }
+}
+
+/** Before 1304 a document of the time may differ by a day: the core's sentence, under the day's
+ *  two dates. Nothing from 1304 on. */
+@Composable
+fun DateNote(s: AppState, modifier: Modifier = Modifier) {
+    val note = s.fmt.note(s.sel) ?: return
+    Text(note, modifier.testTag("dateNote"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** One row of the events list: dot, title and dates, and the count of days from the selected day. */

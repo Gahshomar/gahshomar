@@ -90,6 +90,7 @@ jobs:
             -only-testing:GahshomarUITests/GahshomarUITests/testTabletTour \
             -only-testing:GahshomarUITests/GahshomarUITests/testTabletPinsInALongList \
             -only-testing:GahshomarUITests/GahshomarUITests/testTabletPinDrags \
+            -only-testing:GahshomarUITests/GahshomarUITests/testTabletOldDateNote \
             -only-testing:GahshomarUITests/GahshomarUITests/testTabletKeptAfterReopening -resultBundlePath ios/TestResults.xcresult
       - name: Layout checks (small iPhone, 11-inch iPad, Split View widths, large text)
         if: matrix.suite == 'layout'
@@ -280,7 +281,7 @@ jobs:
         # Each on its own Mac.
         include:
           - { device: iphone, sim: newest, only: "" }
-          - { device: ipad, sim: newest-ipad, only: "testTablet testTabletTour testTabletPinsInALongList testTabletPinDrags testTabletKeptAfterReopening" }
+          - { device: ipad, sim: newest-ipad, only: "testTablet testTabletTour testTabletPinsInALongList testTabletPinDrags testTabletOldDateNote testTabletKeptAfterReopening" }
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:

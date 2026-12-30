@@ -138,6 +138,12 @@ export function str(lang, key) {
     return L(lang).s[key];
 }
 
+/// The core's sentence for a day of 1300 to 1303, that a document of the time may differ by a
+/// day; '' from 1304 on. (The tables start at 1300.)
+export function dateNote(u, lang) {
+    return inRange(u) && persian(u).y <= T.oldLastYear ? L(lang).oldDate : '';
+}
+
 /// "27 Azar 1405", "December 18, 2026", "۲۷ آذر ۱۴۰۵".
 export function longDate(u, cal, lang, names) {
     const p = ymd(u, cal);

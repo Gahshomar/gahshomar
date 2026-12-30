@@ -247,6 +247,10 @@ public class AppModelTests
         Assert.Equal("1921-02-21", GahshomarCore.FromYmd(CalendarKind.Persian, 1299, 12, 3));
         Assert.Contains("may differ by a day", GahshomarCore.DateNote("1921-02-21", Lang.En));
         Assert.Null(GahshomarCore.DateNote("1925-03-21", Lang.En));
+        // What the day's card shows under the two dates.
+        Assert.Contains("may differ by a day", m.Fmt.DateNote("1921-02-21"));
+        Assert.Contains("counted back", m.Fmt.DateNote("1906-08-05"));
+        Assert.Null(m.Fmt.DateNote(m.Today));
     }
 
     [Fact]

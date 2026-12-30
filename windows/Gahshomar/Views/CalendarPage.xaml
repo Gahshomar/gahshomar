@@ -151,6 +151,8 @@
                                     <TextBlock x:Name="OtherText" Grid.Column="1" TextWrapping="WrapWholeWords" />
                                 </Grid>
                             </HyperlinkButton>
+                            <!-- Before 1304 a document of the time may differ by a day: the core's sentence. -->
+                            <TextBlock x:Name="DateNote" Visibility="Collapsed" Margin="0,4,0,0" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="WrapWholeWords" AutomationProperties.AutomationId="DateNote" />
                         </StackPanel>
                         <Button x:Name="PinButton" Grid.Column="1" VerticalAlignment="Top" Click="Pin_Click" AutomationProperties.AutomationId="PinButton">
                             <StackPanel Orientation="Horizontal" Spacing="8">

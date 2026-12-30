@@ -25,6 +25,12 @@ public sealed class Fmt(AppLang lang, MonthNames names)
         try { return WeekdayName(GahshomarCore.WeekdayOf(iso), shortName); } catch (CoreException) { return ""; }
     }
     public string WeekdayName(Weekday w, bool shortName) => GahshomarCore.WeekdayName(w, L, shortName);
+    /// <summary>The core's sentence for a day before 1304, that a document of the time may differ by
+    /// a day; null from 1304 on.</summary>
+    public string? DateNote(string iso)
+    {
+        try { return GahshomarCore.DateNote(iso, L); } catch (CoreException) { return null; }
+    }
     public string CalName(CalendarKind c) => GahshomarCore.CalendarName(c, L);
     public string Days(int n) => GahshomarCore.DaysText(n, L);
     /// <summary>"34 years" on an event's 34th return; empty without a start year.</summary>

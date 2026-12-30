@@ -34,6 +34,11 @@ for (const [u, lang, afghan, style, text] of GOLDEN.texts) {
     check(got === text, `${style} ${lang} ${names} ${u}: "${got}", want "${text}"`);
 }
 
+// The sentence under a date of 1300 to 1303 is the core's, and no other date has one.
+for (const [u, lang, text] of GOLDEN.notes)
+    check(C.dateNote(u, lang) === text, `dateNote(${u}, ${lang}) = "${C.dateNote(u, lang)}", want "${text}"`);
+check(GOLDEN.notes.some(n => n[2].includes('may differ by a day')) && GOLDEN.notes.some(n => n[2] === ''), 'notes of both kinds are tested');
+
 // Grids: every month of a few years has its days in order, starting on the week's first day.
 for (const cal of [C.PERSIAN, C.GREGORIAN]) {
     for (const ws of ['saturday', 'sunday', 'monday']) {
@@ -60,5 +65,5 @@ check(C.countdown(1, 'fa') === 'فردا', `countdown fa 1: ${C.countdown(1, 'fa
 check(C.countdown(36, 'fa') === '۳۶ روز دیگر', `countdown fa: ${C.countdown(36, 'fa')}`);
 check(C.today(new Date(2026, 11, 18, 23, 59)) === C.fromGregorian(2026, 12, 18), 'today() uses the local date');
 
-print(`${GOLDEN.days.length} dates, ${GOLDEN.occasions.length} occasions, ${GOLDEN.texts.length} texts; ${fails} problem(s)`);
+print(`${GOLDEN.days.length} dates, ${GOLDEN.occasions.length} occasions, ${GOLDEN.texts.length} texts, ${GOLDEN.notes.length} notes; ${fails} problem(s)`);
 System.exit(fails ? 1 : 0);

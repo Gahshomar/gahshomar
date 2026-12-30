@@ -405,6 +405,21 @@ final class MacUITests: XCTestCase {
         XCTAssertEqual(el("yearButton").value as? String, "2028")
     }
 
+    /// A day before 1304 has the core's sentence under its two dates, that a document of the time may
+    /// differ by a day; today has none.
+    func testOldDateNote() {
+        for lang in [AppLang.en, .fa] {
+            // The coup of 3 Esfand 1299, Monday 21 February 1921.
+            launch(lang, extra: ["-GahshomarSelect", "1921-02-21"])
+            XCTAssertTrue(text("selectedDay").contains(lang == .fa ? "۱۲۹۹" : "1921"), text("selectedDay"))
+            XCTAssertTrue(text("dateNote").contains(lang == .fa ? "یک روز فرق کند" : "may differ by a day"), text("dateNote"))
+            XCTAssertGreaterThanOrEqual(el("dateNote").frame.minY, el("otherDate").frame.maxY - 1, "the note is not under the two dates")
+            snap("old-date-\(lang.rawValue)")
+            click("today")
+            XCTAssertTrue(el("dateNote").waitForNonExistence(timeout: 5), "today has the note of old dates")
+        }
+    }
+
     func testSelectingADayConverts() {
         launch(.en)
         click("day-2026-12-21")

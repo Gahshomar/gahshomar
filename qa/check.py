@@ -467,6 +467,15 @@ OLD_GOLDEN = ['persian(1298, 8, 4).unwrap(), "1919-10-28"', 'persian(1299, 12, 3
               'persian(1303, 12, 30).unwrap(), "1925-03-20"', 'persian(1304, 1, 11).unwrap(), "1925-03-31"', 'dated_documents.txt']
 OLD_SAID = [('core/README.md', r'4 Aban 1298'), ('core/README.md', r'differs? by (one|a) day'), ('core/src/format.rs', r'may differ by a day'),
             ('mcp/src/server.rs', r'differ by a day'), ('linux/cli/src/main.rs', r'date_note')]
+# Where each app shows the core's sentence with a date before 1304: the selected day's panel, and
+# the assistants' answers. The watches have none (the rule's exception).
+OLD_SHOWN = [('web/src/DayPanel.tsx', r'f\.note\(sel\)'), ('kde/app/qml/DayColumn.qml', r'sel\.note'), ('kde/model/src/lib.rs', r'date_note\('),
+             ('linux/gtk/src/side.rs', r'date_note\(sel'), ('windows/Gahshomar/Views/CalendarPage.xaml.cs', r'f\.DateNote\(M\.Selected\)'),
+             ('android/app/src/main/kotlin/org/gahshomar/app/ui/CalendarParts.kt', r'\bDateNote\(s,'), ('android/app/src/main/kotlin/org/gahshomar/app/ui/Layouts.kt', r'\bDateNote\(s,'),
+             ('android/app/src/main/kotlin/org/gahshomar/app/assistant/AssistantFunctions.kt', r'f\.note\(iso\)'),
+             ('ios/Gahshomar/DayList.swift', r'model\.dateNote'), ('ios/Gahshomar/TabletView.swift', r'model\.dateNote'), ('ios/GahshomarMac/DayColumn.swift', r'model\.dateNote'),
+             ('ios/Gahshomar/Intents.swift', r'f\.dateNote\(day\)'), ('linux/gnome-shell/gahshomar@gahshomar.org/extension.js', r'C\.dateNote\(u, lang\)'),
+             ('linux/gnome-shell/gahshomar@gahshomar.org/tables.js', r'"oldDate": "[^"]*may differ by a day')]
 
 
 def months_of_1290_to_1303_one_table(files):
@@ -501,6 +510,9 @@ def months_of_1290_to_1303_one_table(files):
     for p, rx in OLD_SAID:
         if p in files and not re.search(rx, re.sub(r'\s*\n\s*(//[/!]?|\\)?\s*', ' ', text_of(p) or '')):
             bad.append(f'{p}: must say that a date of 1290 to 1303 may differ by a day (expected /{rx}/)')
+    for p, rx in OLD_SHOWN:
+        if p in files and not re.search(rx, text_of(p) or ''):
+            bad.append(f'{p}: must show the core\'s sentence with a date before 1304, that a document of the time may differ by a day (expected /{rx}/)')
     return bad
 
 

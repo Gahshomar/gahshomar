@@ -55,9 +55,17 @@ have begun a day earlier or later than the table says. It gives 392 of the 422
 dated documents of those years that fix a day
 (`tests/data/dated_documents.txt`; the 30 it does not give are in
 `tests/data/dated_documents_not_matched.txt`, each with the reason), where
-today's months run backwards give 197 of 412. `Day::persian_note` says which of
-the two a day falls under, and `format::date_note` has the sentence the apps
-and the assistants' answers show with such a date.
+today's months run backwards give 197 of 412. The 422 are what is left of the
+documents found after 30 more pairs were set aside as transcription slips:
+three or more days from both this table and today's months, or with a weekday
+that does not fit the lunar date. So part of that sieve is the table itself;
+every daytime pair that is one or two days off is among the 30 not given, not
+among the 30 set aside. The only document that writes a 32nd day, 32 Khordad
+1302, is a night sitting, whose heading alone does not fix the day; the
+daytime heading of the day before and a masthead of the next month do.
+`Day::persian_note` says which of the two a day falls under, and
+`format::date_note` has the sentence the apps and the assistants' answers show
+with such a date.
 
 The month names are today's in every year: the months were named after the
 signs then (Hut for Esfand), and books cite those dates with today's names and

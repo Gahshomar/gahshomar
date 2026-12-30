@@ -2,6 +2,7 @@
 import json
 import os
 import shutil
+import re
 import subprocess
 import sys
 
@@ -222,6 +223,28 @@ def test_the_months_of_1290_to_1303_are_one_table(tmp_path, monkeypatch):
     (tmp_path / 'core/tests/golden.rs').write_text(real['core/tests/golden.rs'])
     (tmp_path / 'core/README.md').write_text(real['core/README.md'].replace('4 Aban 1298', '4 Aban'))
     assert ['core/README.md: must say' in b for b in check.months_of_1290_to_1303_one_table(files)] == [True]
+
+
+def test_every_app_shows_the_note_of_old_dates(tmp_path, monkeypatch):
+    """Rule dates-1290-1303-as-written: the day panel of every app, and each assistant's answer, has the
+    core's sentence for a date before 1304. It was once in the web and KDE apps only."""
+    shown = [p for p, _ in check.OLD_SHOWN]
+    assert set(shown) <= set(check.tracked())
+    # Every app with a day panel is on the list; the watches are not.
+    for app in ('web/', 'kde/', 'linux/gtk/', 'windows/', 'android/app/', 'ios/Gahshomar/', 'ios/GahshomarMac/', 'linux/gnome-shell/'):
+        assert any(p.startswith(app) for p in shown), app
+    assert not any('Watch' in p or 'wear' in p or p.startswith('garmin/') for p in shown)
+    real = {p: check.text_of(p) for p in shown}
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    for p, text in real.items():
+        os.makedirs(os.path.dirname(tmp_path / p), exist_ok=True)
+        (tmp_path / p).write_text(text)
+    assert check.months_of_1290_to_1303_one_table(shown) == []
+    for p, rx in check.OLD_SHOWN:
+        (tmp_path / p).write_text(re.sub(rx, 'gone', real[p]))
+        bad = check.months_of_1290_to_1303_one_table(shown)
+        assert len(bad) == 1 and bad[0].startswith(p + ': must show'), (p, bad)
+        (tmp_path / p).write_text(real[p])
 
 
 def test_front_page_with_its_own_dates_fails(tmp_path, monkeypatch):

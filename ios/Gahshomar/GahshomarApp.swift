@@ -28,6 +28,7 @@ struct GahshomarApp: App {
         let clock: () -> String = args.today.map { d in { d } } ?? AppModel.localToday
         let m = AppModel(store: store, languages: languages, clock: clock)
         if args.noTour { m.tourSeen = true }
+        if let day = args.select { m.select(day) }
         _model = State(initialValue: m)
         appearance = args.appearance
         widgetGallery = args.widgets
@@ -122,6 +123,8 @@ struct LaunchOptions {
     /// Days pinned from the start, "2026-12-28,2027-01-03" (with `-GahshomarReset`).
     let pins: [String]?
     let today: String?
+    /// The day the app opens on, "1921-02-21" (UI tests).
+    let select: String?
     let appearance: ColorScheme?
     let widgets: Bool
     /// Lays the app out in a strip this many points wide at the window's left edge, with the size
@@ -134,6 +137,7 @@ struct LaunchOptions {
         noTour = d.bool(forKey: "GahshomarNoTour")
         pins = d.string(forKey: "GahshomarPins")?.split(separator: ",").map(String.init)
         today = d.string(forKey: "GahshomarToday")
+        select = d.string(forKey: "GahshomarSelect")
         widgets = d.bool(forKey: "GahshomarWidgets")
         width = d.double(forKey: "GahshomarWidth") > 0 ? d.double(forKey: "GahshomarWidth") : nil
         switch d.string(forKey: "GahshomarAppearance") {

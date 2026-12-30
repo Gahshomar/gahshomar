@@ -1006,6 +1006,31 @@ final class GahshomarUITests: XCTestCase {
         snap("shortcuts-4-closed")
     }
 
+    // MARK: dates before 1304
+
+    /// A day before 1304 has the core's sentence under its two dates, that a document of the time may
+    /// differ by a day; today has none.
+    func testOldDateNote() { checkOldDateNote() }
+
+    func testTabletOldDateNote() { checkOldDateNote() }
+
+    func checkOldDateNote() {
+        for lang in [AppLang.en, .fa] {
+            // The coup of 3 Esfand 1299, Monday 21 February 1921.
+            launch(lang, extra: ["-GahshomarSelect", "1921-02-21"])
+            step("A day of 1299: the date may differ by a day from a document of the time",
+                 "روزی از ۱۲۹۹: شاید تاریخ با نوشته‌ای از آن زمان یک روز فرق کند")
+            let note = el("dateNote")
+            XCTAssertTrue(note.waitForExistence(timeout: 5), "no note under a date of 1299")
+            XCTAssertTrue(note.label.contains(lang == .fa ? "یک روز فرق کند" : "may differ by a day"), note.label)
+            XCTAssertTrue(el("selectedDay").label.contains(lang == .fa ? "۱۲۹۹" : "1921"), el("selectedDay").label)
+            XCTAssertGreaterThanOrEqual(note.frame.minY, el("otherDate").frame.maxY - 1, "the note is not under the two dates")
+            snap("old-date-\(lang.rawValue)")
+            tap("today")
+            XCTAssertTrue(note.waitForNonExistence(timeout: 5), "today has the note of old dates")
+        }
+    }
+
     func testSelectingADayConverts() {
         launch(.en)
         tap("day-2026-12-21")

@@ -528,7 +528,41 @@ async fn sweep(ui: &Rc<Ui>, run: &Run) {
     }
     set_dark(false);
     long_names(ui, run).await;
+    old_date(ui, run).await;
     one_pin(ui, run).await;
+}
+
+/// A day before 1304 has the core's sentence under its date, that a document of the time may
+/// differ by a day; a day from 1304 on has none. On a phone and on a desktop, in both languages.
+async fn old_date(ui: &Rc<Ui>, run: &Run) {
+    let today = ui.st.borrow().today;
+    let note = |ui: &Ui| {
+        find(&win(ui), |w| w.widget_name() == "dateNote" && showing(w))
+            .and_then(|w| w.downcast::<gtk::Label>().ok())
+            .map(|l| l.text().to_string())
+    };
+    for (lang, ln) in [(Lang::Fa, "fa"), (Lang::En, "en")] {
+        ui.set_lang(lang);
+        for (name, w, h) in [("phone", 360, 740), ("tablet-landscape", 1280, 800)] {
+            resize(ui, w, h).await;
+            for iso in ["1921-02-21", "1906-08-05"] {
+                let at = format!("{name}-{ln}-old-date-{iso}");
+                let d = Day::parse_iso(iso).unwrap();
+                ui.select(d);
+                wait(200).await;
+                let want = gahshomar_core::format::date_note(d, lang).map(str::to_string);
+                let got = note(ui);
+                run.check(want.is_some() && got == want, || format!("{at}: the note under the date reads {got:?}"));
+                check_layout(ui, run, &at);
+                shot(ui, run, &format!("sweep-{at}"));
+            }
+            ui.go_today();
+            wait(200).await;
+            let got = note(ui);
+            run.check(got.is_none(), || format!("{name}-{ln}: today has a note under its date: {got:?}"));
+        }
+    }
+    ui.select(today);
 }
 
 /// The first run's table: only today, and a line about pinning another date.

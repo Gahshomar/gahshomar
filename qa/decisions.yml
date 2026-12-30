@@ -218,7 +218,7 @@ rules:
   - id: dates-1290-1303-as-written
     since: 2026-12-30
     rule: >-
-      A Persian date of 1290 to 1303 (21 March 1911 to 20 March 1925) is the day that was written
+      A Persian date of 1290 to 1303 (22 March 1911 to 20 March 1925) is the day that was written
       at the time. Until the law of 11 Farvardin 1304 a month began when the sun entered its sign,
       so months had 29 to 32 days and changed from year to year. The core has one fixed table of
       those fourteen years (a month begins on the day the sun enters the sign when that is before
@@ -229,12 +229,16 @@ rules:
       fourteen years Gahshomar differs by one day, on about half the days, from converters that
       extend today's months backwards (which give 1919-10-27 for "4 Aban 1298"): that is meant.
       The month names stay today's (or the Afghan ones, by the same setting); no zodiac names.
-      Years before 1290 keep the count with today's months. Wherever Gahshomar gives a date
-      before 1304 in words it already has room for (the core's documentation, the MCP server's
-      answers and instructions, `gahshomar convert`, the web and KDE apps' day panel, Siri's
-      answer), it says that a document of the time may differ by a day: before 1290 the date is
-      counted back, and the table of 1290 to 1303 is a reconstruction whose months that began
-      within about an hour of noon are uncertain. The sentence is the core's (date_note).
+      Years before 1290 keep the count with today's months. Every app says, with a date before
+      1304, that a document of the time may differ by a day: under the selected day's two dates
+      in the web, KDE, GTK, Windows, Android, iPhone, iPad and Mac apps and in the GNOME
+      extension's menu, and in the answers of `gahshomar convert`, the MCP server, Siri and
+      Android's assistant functions (`note`); the core's documentation and the MCP server's
+      instructions say it too. Before 1290 the date is counted back, and the table of 1290 to
+      1303 is a reconstruction whose months that began within about an hour of noon are
+      uncertain. The sentence is the core's (date_note); the GNOME extension, which has only
+      the years from 1300, carries the core's sentence in its generated tables. A day from
+      1 Farvardin 1304 on has no such line.
       Every platform has the same table: the Garmin app and the GNOME extension carry a copy
       written by the core's generators, and every other app asks the core how long a month is.
       A yearly event or an occasion keeps its month and day number in those years, and falls on
@@ -242,12 +246,15 @@ rules:
       32nd day, or a 31st in the second half of the year, is a day one can open, not a day a
       yearly event can be set on (a new event started there starts on the 31st or 30th).
     exceptions: >-
-      The watches (Apple Watch, Wear OS, Garmin) show the date without the sentence: no new
-      screen or line was added for it. The pairs of dated documents the table does not give are
-      listed with their reasons in core/tests/data/dated_documents_not_matched.txt.
+      The watches (Apple Watch, Wear OS, Garmin) show the date without the sentence, as
+      decided. So do the places that show a date at a glance and have no day panel: widgets,
+      the menu bar and tray months, the desktop panels' month popups and the Plasma widget, the
+      desktop search results, and the rows of pinned dates. The pairs of dated documents the
+      table does not give are listed with their reasons in
+      core/tests/data/dated_documents_not_matched.txt.
     applies: [all]
     auto: months_of_1290_to_1303_one_table
-    review: Does any app, watch or answer give 22 February 1921 for 3 Esfand 1299, refuse 32 Khordad 1302, or draw Khordad 1302 with 31 days?
+    review: Does any app, watch or answer give 22 February 1921 for 3 Esfand 1299, refuse 32 Khordad 1302, or draw Khordad 1302 with 31 days? Does any app's day panel (not a watch) show 3 Esfand 1299 without the sentence that a document of the time may differ by a day, or show that sentence under a date of 1304 or later?
 
   - id: two-dates-unnamed
     since: 2026-12-26

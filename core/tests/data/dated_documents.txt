@@ -12,6 +12,9 @@
 #      weekday within two days of the tabular lunar date
 #   w  the document states the weekday only: the first column is the weekday,
 #      and the Persian date must fall on it
+#   N  a night sitting, kept though the others are left out (see below): the
+#      heading says "night of" a weekday. It shows that the Persian date was
+#      written; which day that was rests on the daytime rows around it
 #
 # Where the pairs come from: headings of the sittings of the Majlis (4th and
 # 5th Majlis, with a few of the 2nd and 3rd), enactment dates of laws, treaty
@@ -22,13 +25,23 @@
 # here as a control: the calendar did not jump at the change.
 #
 # Left out, as they fix no day: pairs with a lunar date but no weekday;
-# sittings held in the evening or at night (the lunar day began at sunset);
-# headings whose year is not the year of the day; and 30 garbled pairs: three
+# sittings held in the evening or at night (the lunar day began at sunset),
+# about 30 of them, all but one; headings whose year is not the year of the
+# day; and 30 garbled pairs: three
 # days or more from both the table and today's months, or with a weekday more
 # than two days from the lunar date (a slip in a month, a day or a
 # year in the transcription). The well-known later pairs "4 Aban 1298 =
 # 26 October 1919" and "14 Mordad 1285 = 5 August 1906" are not documents of
 # the time and fit no calendar rule; they are not here.
+#
+# The one night sitting kept (N) is the last sitting of the 4th Majlis, the
+# only document found that writes a 32nd day: "night of Friday, 32 Jawza 1302,
+# 6 Dhu al-Qa'da 1341", convened half an hour after nightfall. "Night of
+# Friday" can mean Thursday evening, 21 June 1923, so the heading alone does
+# not say which day 32 Jawza was. The daytime rows do: the sitting of Thursday
+# 21 June is headed 31 Jawza, and a masthead of 3 July is dated 11 Saratan
+# (1 Saratan = 23 June), which leaves 22 June for the 32nd. The test asks for
+# the daytime row of the day before beside an N row.
 #
 # 464 pairs, 392 of them in 1290 to 1303. Today's month lengths run backwards
 # (the core before 2026-12-30) give 197 of the 412 dated pairs of 1290 to 1303.
@@ -288,7 +301,7 @@ Sat 1301-10-22 w newspaper masthead: Falaq no.3
 1923-06-19 1302-03-29 W Majlis proceedings, heading of sitting 290
 1923-06-20 1302-03-30 W Majlis proceedings, heading of sitting 291
 1923-06-21 1302-03-31 W Majlis proceedings, heading of sitting 292
-1923-06-22 1302-03-32 W Majlis proceedings, last sitting of the 4th Majlis, dated 32 Jawza 1302
+1923-06-22 1302-03-32 N Majlis proceedings, last sitting of the 4th Majlis, a night sitting headed "night of Friday, 32 Jawza 1302"
 1923-07-03 1302-04-11 W newspaper masthead: (newspaper) no. 1
 1923-07-21 1302-04-29 W newspaper masthead (Sadr Hashemi vol. 4 p. 285)
 1923-07-22 1302-04-30 W newspaper masthead: Bohlul (for Azadi)

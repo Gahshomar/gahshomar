@@ -16,6 +16,16 @@ struct DayList: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 10)
                 .padding(.bottom, 2)
+            if let note = model.dateNote {
+                Text(note)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 4)
+                    .accessibilityIdentifier("dateNote")
+            }
             ScrollViewReader { proxy in
                 List {
                     Section {

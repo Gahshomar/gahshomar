@@ -283,6 +283,8 @@ struct Dated<'a> {
     day: Option<Day>,
     weekday: Weekday,
     persian: Ymd,
+    /// A night sitting (`N`): the heading alone does not fix the day.
+    night: bool,
     line: &'a str,
     reason: Option<&'a str>,
 }
@@ -302,7 +304,7 @@ fn dated(data: &str) -> Vec<Dated<'_>> {
             let ymd: Vec<i32> = date.split('-').map(|p| p.parse().unwrap()).collect();
             let persian = Ymd { year: ymd[0], month: ymd[1] as u8, day: ymd[2] as u8 };
             let (day, weekday) = match how {
-                "G" | "W" => {
+                "G" | "W" | "N" => {
                     let day = Day::parse_iso(first).unwrap();
                     (Some(day), day.weekday())
                 }
@@ -312,7 +314,7 @@ fn dated(data: &str) -> Vec<Dated<'_>> {
                 }
                 _ => panic!("how the day is known: {line}"),
             };
-            Dated { day, weekday, persian, line, reason }
+            Dated { day, weekday, persian, night: how == "N", line, reason }
         })
         .collect()
 }
@@ -337,6 +339,20 @@ fn dated_documents_of_the_time() {
     for d in &matched {
         assert!(d.reason.is_none(), "{}", d.line);
         assert!(reproduces(d), "the core does not give {}", d.line);
+    }
+    // A night sitting does not fix its day by itself ("night of Friday" can be Thursday evening):
+    // the only one kept, 32 Khordad 1302, has the daytime heading of the day before beside it.
+    let nights: Vec<&Dated> = matched.iter().filter(|d| d.night).collect();
+    assert_eq!(nights.len(), 1);
+    for n in nights {
+        assert_eq!(
+            (n.persian, n.day),
+            (Ymd { year: 1302, month: 3, day: 32 }, Some(Day::parse_iso("1923-06-22").unwrap()))
+        );
+        let before = Ymd { day: n.persian.day - 1, ..n.persian };
+        let fixed =
+            |x: &Dated| !x.night && x.persian == before && x.day.is_some_and(|d| d.days_until(n.day.unwrap()) == 1);
+        assert!(matched.iter().any(fixed), "no daytime document for the day before {}", n.line);
     }
     let in_table = |d: &&Dated| (FIRST_RECONSTRUCTED_YEAR..=LAST_RECONSTRUCTED_YEAR).contains(&d.persian.year);
     assert_eq!((matched.len(), matched.iter().filter(in_table).count()), (464, 392));

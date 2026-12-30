@@ -222,6 +222,10 @@ class GahshomarIndicator extends PanelMenu.Button {
         this._title = new St.Label({x_align: Clutter.ActorAlign.START, style_class: 'gahshomar-title'});
         box.add_child(this._caption);
         box.add_child(this._title);
+        // Before 1304 a document of the time may differ by a day: the core's sentence, on a few lines.
+        this._note = new St.Label({x_align: Clutter.ActorAlign.START, style_class: 'gahshomar-note', visible: false});
+        this._note.clutter_text.line_wrap = true;
+        box.add_child(this._note);
 
         // Card: calendar switch + Today, then arrows, month and year, then the grid.
         const card = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, style_class: 'gahshomar-card'});
@@ -387,6 +391,8 @@ class GahshomarIndicator extends PanelMenu.Button {
         const u = this._sel;
         this._caption.text = u === this._today ? this._s('today') : C.longDate(u, C.GREGORIAN, lang, names);
         this._title.text = `${C.weekdayName(u, lang)} ${C.longDate(u, C.PERSIAN, lang, names)}`;
+        this._note.text = C.dateNote(u, lang);
+        this._note.visible = this._note.text !== '';
         this._calButtons.forEach((b, i) => {
             const on = (i === 0) === (this._cal === C.PERSIAN);
             b.checked = on;

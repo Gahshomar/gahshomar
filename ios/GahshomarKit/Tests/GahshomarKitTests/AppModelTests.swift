@@ -53,6 +53,23 @@ struct AppModelTests {
         #expect(m.pins == ["2026-12-18"])
     }
 
+    /// A selected day before 1304 has the core's sentence that a document of the time may differ by a
+    /// day, in the app's language; a day from 1304 on has none.
+    @Test func aDayBefore1304HasTheNote() {
+        let m = model()
+        #expect(m.dateNote == nil)
+        m.select("1921-02-21") // 3 Esfand 1299, a Monday
+        #expect(m.fmt.long(m.selected, .persian) == "3 Esfand 1299" && m.fmt.weekday(m.selected) == "Monday")
+        #expect(m.dateNote?.contains("1290 to 1303") == true && m.dateNote?.contains("may differ by a day") == true)
+        m.select("1906-08-05")
+        #expect(m.dateNote?.contains("counted back") == true)
+        m.select("1925-03-21") // 1 Farvardin 1304
+        #expect(m.dateNote == nil)
+        let fa = model(langs: ["fa-IR"])
+        fa.select("1921-02-21")
+        #expect(fa.dateNote?.contains("یک روز فرق کند") == true)
+    }
+
     @Test func savedChoicesWin() {
         let store = MemoryStore()
         let a = model(store, langs: ["en"])

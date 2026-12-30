@@ -199,6 +199,9 @@ public final class AppModel {
     }
 
     public var isPinned: Bool { pins.contains(selected) }
+    /// The core's sentence for a selected day before 1304, that a document of the time may differ
+    /// by a day; nil from 1304 on. Shown under the day's two dates.
+    public var dateNote: String? { fmt.dateNote(selected) }
     public var hasSamples: Bool { _ = revision; return book.hasSamples() }
     /// The first-run example is in the selected day's list, so the note about it belongs under it.
     public var listsSample: Bool { dayRows.contains { $0.eventId.flatMap(event)?.sample == true } }
