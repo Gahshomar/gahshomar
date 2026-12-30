@@ -3,11 +3,15 @@ import Toybox.Lang;
 
 //! The Persian cultural occasions, from the core's table.
 module Occasions {
-    //! The day of occasion `k` in Persian year `py`.
+    //! The day of occasion `k` in Persian year `py`. In a year whose month is too short for
+    //! the day (Azar had 29 days in some of 1290 to 1303) it is the month's last day, as in
+    //! the core.
     function day(k as Number, py as Number) as Number {
         var m = CoreTables.OCC_MONTH[k];
         if (m != 0) {
-            return Cal.fromPersian(py, m, CoreTables.OCC_DAY[k]);
+            var d = CoreTables.OCC_DAY[k];
+            var len = Cal.persianMonthLength(py, m);
+            return Cal.fromPersian(py, m, d > len ? len : d);
         }
         // Chaharshanbe Suri: the evening (Tuesday) before the year's last Wednesday (4).
         var nowruz = Cal.nowruz(py + 1);

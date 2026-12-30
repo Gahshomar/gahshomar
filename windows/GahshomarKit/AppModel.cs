@@ -338,7 +338,9 @@ public sealed class AppModel
     public YearlyEvent DraftEvent()
     {
         var p = GahshomarCore.YmdOf(Selected, CalendarKind.Persian);
-        return new YearlyEvent(NewId(), "", null, CalendarKind.Persian, p.Month, p.Day, null, 1, "", false);
+        // A yearly event is on a day of today's calendar: 32 Khordad 1302 starts one on 31 Khordad.
+        var day = Math.Min(p.Day, GahshomarCore.MaxMonthLength(CalendarKind.Persian, p.Month));
+        return new YearlyEvent(NewId(), "", null, CalendarKind.Persian, p.Month, day, null, 1, "", false);
     }
 
     /// <summary>Saves an event (new or changed). Returns the core's objection, or null when saved.

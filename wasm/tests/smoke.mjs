@@ -14,6 +14,17 @@ assert.throws(() => g.addDays('2026-02-30', 1), /badIsoDate/);
 assert.equal(g.weekdayOf(today), 'friday');
 assert.equal(g.daysBetween('2026-12-18', '2027-03-21'), 93);
 
+// 1290 to 1303: the months of the time (29 to 32 days), and the note for a date before 1304.
+assert.equal(g.fromYmd('persian', 1299, 12, 3), '1921-02-21');
+assert.deepEqual(g.ymdOf('1923-06-22', 'persian'), { year: 1302, month: 3, day: 32 });
+assert.equal(g.monthLength('persian', 1302, 3), 32);
+assert.equal(g.monthLength('persian', 1405, 13), undefined);
+assert.equal(g.isLeapYear('persian', 1300), true);
+assert.equal(g.isLeapYear('persian', 1303), false);
+assert.equal(g.monthLength('persian', 1303, 12), 30);
+assert.match(g.dateNote('1921-02-21', 'en'), /1290 to 1303.*may differ by a day/);
+assert.equal(g.dateNote(today, 'en'), undefined);
+
 const m = g.monthOf('persian', today);
 assert.deepEqual(m, { calendar: 'persian', year: 1405, month: 9, firstDay: '2026-11-22', length: 30 });
 assert.equal(g.nextMonth(m).firstDay, '2026-12-22');

@@ -5,7 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::day::{CalendarKind, Day, Weekday};
+use crate::day::{CalendarKind, DateNote, Day, Weekday};
 use crate::events::YearlyEvent;
 
 /// Languages the core can write. More can be added by extending the tables here.
@@ -164,6 +164,37 @@ pub fn format_date(day: Day, calendar: CalendarKind, style: DateStyle, lang: Lan
     }
 }
 
+/// The sentence to show with a Persian date before 1304 AP
+/// ([`Day::persian_note`]): how the date was worked out, and that a document
+/// of the time may differ by a day. Every app and the assistants' answers use
+/// these words.
+pub fn date_note_text(note: DateNote, lang: Lang) -> &'static str {
+    match (note, lang) {
+        (DateNote::BackCalculated, Lang::En) => {
+            "Before 1304 (1925) the Persian months had other lengths. This date is counted back with today's months \
+             and may differ by a day from documents of the time."
+        }
+        (DateNote::BackCalculated, Lang::Fa) => {
+            "پیش از ۱۳۰۴ ماه‌های شمسی طول دیگری داشتند. این تاریخ با ماه‌های امروزی به عقب حساب شده است و شاید با \
+             نوشته‌های آن زمان یک روز فرق کند."
+        }
+        (DateNote::Reconstructed, Lang::En) => {
+            "From 1290 to 1303 (1911 to 1925) the Persian months had 29 to 32 days. This date uses the months of \
+             the time as reconstructed, so it may differ by a day from a document of the time, and from converters \
+             that count back with today's months."
+        }
+        (DateNote::Reconstructed, Lang::Fa) => {
+            "از ۱۲۹۰ تا ۱۳۰۳ ماه‌های شمسی ۲۹ تا ۳۲ روز داشتند. این تاریخ با ماه‌های بازسازی‌شدهٔ همان سال‌ها حساب شده \
+             است و شاید با نوشته‌ای از آن زمان، و با مبدل‌هایی که ماه‌های امروزی را به عقب می‌برند، یک روز فرق کند."
+        }
+    }
+}
+
+/// [`date_note_text`] for `day`, or `None` from Nowruz 1304 on.
+pub fn date_note(day: Day, lang: Lang) -> Option<&'static str> {
+    day.persian_note().map(|n| date_note_text(n, lang))
+}
+
 /// "1 day", "12 days", "۱۲ روز". Counts are shown without sign.
 pub fn days_text(n: i64, lang: Lang) -> String {
     // unsigned, so that the most negative number has an absolute value too
@@ -219,6 +250,29 @@ mod tests {
         assert_eq!(format_date(x, CalendarKind::Gregorian, DateStyle::DayMonth, Lang::Fa, ir), "۱۸ دسامبر");
         assert_eq!(format_date(x, CalendarKind::Gregorian, DateStyle::DayMonth, Lang::En, ir), "December 18");
         assert_eq!(format_date(x, CalendarKind::Persian, DateStyle::MonthYear, Lang::En, ir), "Azar 1405");
+    }
+
+    /// A day before 1304 carries a note, in both languages; today's calendar has none.
+    #[test]
+    fn notes_before_1304() {
+        let note = |iso: &str| d(iso).persian_note();
+        assert_eq!(note("1925-03-21"), None);
+        assert_eq!(note("2026-12-18"), None);
+        assert_eq!(note("1925-03-20"), Some(DateNote::Reconstructed));
+        assert_eq!(note("1911-03-22"), Some(DateNote::Reconstructed));
+        assert_eq!(note("1911-03-21"), Some(DateNote::BackCalculated));
+        assert_eq!(note("1799-03-21"), Some(DateNote::BackCalculated));
+        assert_eq!(date_note(d("2026-12-18"), Lang::En), None);
+        for n in [DateNote::BackCalculated, DateNote::Reconstructed] {
+            for lang in [Lang::En, Lang::Fa] {
+                assert!(date_note_text(n, lang).len() > 40);
+            }
+            assert!(date_note_text(n, Lang::En).contains("may differ by a day"));
+            assert!(date_note_text(n, Lang::Fa).contains("یک روز فرق کند"));
+            assert!(!date_note_text(n, Lang::Fa).contains(|c: char| c.is_ascii_digit()));
+        }
+        assert!(date_note(d("1921-02-21"), Lang::En).unwrap().contains("1290 to 1303"));
+        assert!(date_note(d("1906-08-05"), Lang::En).unwrap().contains("counted back"));
     }
 
     #[test]

@@ -325,8 +325,10 @@ public final class AppModel {
     /// A new event on the selected day's Persian date.
     public func draftEvent() -> YearlyEvent {
         let p = (try? ymdOf(iso: selected, calendar: .persian)) ?? Ymd(year: 1405, month: 1, day: 1)
+        // A yearly event is on a day of today's calendar: 32 Khordad 1302 starts one on 31 Khordad.
+        let day = min(p.day, maxMonthLength(calendar: .persian, month: p.month))
         return YearlyEvent(id: "e" + String(Int(Date().timeIntervalSince1970 * 1000), radix: 36), title: "", titleEn: nil,
-                           calendar: .persian, month: p.month, day: p.day, year: nil, alarm: 1, note: "", sample: false)
+                           calendar: .persian, month: p.month, day: day, year: nil, alarm: 1, note: "", sample: false)
     }
 
     /// Saves an event (new or changed). Returns the core's objection, or nil when saved.

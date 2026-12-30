@@ -24,11 +24,35 @@
 //!   seconds of noon, closer than the Earth's rotation can be foretold, and the
 //!   same happens in later years. Such a year, and the days after it, may move
 //!   by one day once the rotation has been measured.
-//! - **Before 1304 AP (1925)**: the dates use today's month lengths (six
-//!   months of 31 days, five of 30, then Esfand). Those became law in 1304;
-//!   before that the months had other lengths, so a date written at the time
-//!   can differ by a day from what the core gives. The core does not model
-//!   that period.
+//! - **1290 to 1303 AP (1911 to 1925)**: the months are the ones people wrote
+//!   dates in at the time. Until Nowruz 1304 a month began when the sun entered
+//!   its sign of the zodiac, so months had 29 to 32 days and the lengths
+//!   changed from year to year. The core has a table of those fourteen years
+//!   ([`RECONSTRUCTED_MONTHS`]), worked out by the rule the documents of the
+//!   time follow: a month begins on the day the sun enters the sign when that
+//!   is before true noon in Tehran, and on the next day otherwise. Two months
+//!   are set by documents against the rule: 1 Ordibehesht 1303 is 1924-04-20
+//!   and 1 Khordad 1303 is 1924-05-21. So "3 Esfand 1299" is Monday
+//!   1921-02-21, as written then, and 32 Khordad 1302 and 30 Esfand 1303 are
+//!   days. Nowruz of every year is where it always was; only days inside the
+//!   year move, and never by more than one. On 2,287 of the 5,113 days of
+//!   those years the core therefore differs by one day from converters that
+//!   run today's months backwards. The table is a reconstruction: the printed almanacs were not
+//!   found, and a month whose sign the sun entered within about an hour of
+//!   noon may have begun a day earlier or later than the table says
+//!   (`tests/data/dated_documents.txt` lists the documents it was checked
+//!   against, and `dated_documents_not_matched.txt` the ones it does not
+//!   give). The names of the months
+//!   stay today's: the months were named after the signs then (Hut for
+//!   Esfand), and books cite the dates with today's names and the old day
+//!   numbers.
+//! - **Before 1290 AP (1911)**: counted back with today's month lengths (six
+//!   months of 31 days, five of 30, then Esfand). Solar dates were rare then
+//!   and nothing fixes them to the day, so a date written at the time can
+//!   differ by a day from what the core gives.
+//!
+//! So a date before 1304 AP (1925) may differ by a day from a document of the
+//! time; [`Day::persian_note`] says which of the last two a day falls under.
 
 use core::fmt;
 use core::str::FromStr;
@@ -54,6 +78,51 @@ pub const MAX_PERSIAN_YEAR: i32 = 3000;
 const MIN_UNIX_DAYS: i32 = -62_377;
 /// Days since 1970-01-01 of the last day of 3000 AP (3622-03-20).
 const MAX_UNIX_DAYS: i32 = 603_459;
+
+/// The first and last Persian year whose months come from [`RECONSTRUCTED_MONTHS`]
+/// and not from today's month lengths.
+pub const FIRST_RECONSTRUCTED_YEAR: i32 = 1290;
+/// See [`FIRST_RECONSTRUCTED_YEAR`].
+pub const LAST_RECONSTRUCTED_YEAR: i32 = 1303;
+
+/// The lengths of the twelve months of 1290 to 1303 AP, a row a year, as they
+/// were at the time (the module documentation says how they were worked out).
+/// Each row adds up to the days from that year's Nowruz to the next, which the
+/// table does not move.
+pub const RECONSTRUCTED_MONTHS: [[u8; 12]; 14] = [
+    [30, 31, 32, 31, 31, 31, 31, 30, 29, 30, 29, 30], // 1290
+    [31, 31, 31, 31, 32, 31, 30, 30, 29, 30, 29, 30], // 1291
+    [31, 31, 31, 32, 31, 31, 30, 30, 30, 29, 30, 30], // 1292
+    [30, 31, 31, 32, 31, 31, 30, 30, 30, 29, 30, 30], // 1293
+    [30, 31, 32, 31, 31, 31, 31, 30, 29, 30, 29, 30], // 1294
+    [31, 31, 31, 31, 32, 31, 30, 30, 29, 30, 29, 30], // 1295
+    [31, 31, 31, 32, 31, 31, 30, 30, 30, 29, 30, 30], // 1296
+    [30, 31, 31, 32, 31, 31, 30, 30, 30, 29, 30, 30], // 1297
+    [30, 31, 32, 31, 31, 31, 31, 30, 29, 29, 30, 30], // 1298
+    [31, 31, 31, 31, 32, 31, 30, 30, 29, 30, 29, 30], // 1299
+    [31, 31, 31, 32, 31, 31, 30, 30, 30, 29, 30, 30], // 1300
+    [30, 31, 31, 32, 31, 31, 30, 30, 30, 29, 30, 30], // 1301
+    [30, 31, 32, 31, 31, 31, 31, 29, 30, 29, 30, 30], // 1302
+    [30, 31, 32, 31, 32, 30, 31, 30, 29, 30, 29, 30], // 1303
+];
+
+/// The month lengths of `year` when it is one of the reconstructed years.
+fn reconstructed(year: i32) -> Option<&'static [u8; 12]> {
+    year.checked_sub(FIRST_RECONSTRUCTED_YEAR).and_then(|i| RECONSTRUCTED_MONTHS.get(usize::try_from(i).ok()?))
+}
+
+/// What to tell a person about the Persian date of a day before 1304 AP: how
+/// it was worked out, and that a document of the time may differ by a day.
+/// [`crate::format::date_note_text`] has the words.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "wasm", derive(tsify::Tsify))]
+pub enum DateNote {
+    /// Before 1290 AP: counted back with today's month lengths.
+    BackCalculated,
+    /// 1290 to 1303 AP: the months of the time, reconstructed.
+    Reconstructed,
+}
 
 /// One civil day, stored as the number of days since 1970-01-01.
 ///
@@ -174,10 +243,21 @@ impl Day {
         Self::from_rd(d.to_rata_die())
     }
 
-    /// The Persian day `year/month/day`. 30 Esfand is an error in a common year.
+    /// The Persian day `year/month/day`. 30 Esfand is an error in a common
+    /// year. In 1290 to 1303 the months are the ones of the time
+    /// ([`RECONSTRUCTED_MONTHS`]): 32 Khordad 1302 is a day, 31 Farvardin 1290
+    /// is not.
     pub fn from_persian(year: i32, month: u8, day: u8) -> Result<Self, Error> {
         if !(MIN_PERSIAN_YEAR..=MAX_PERSIAN_YEAR).contains(&year) {
             return Err(Error::OutOfRange);
+        }
+        if let Some(lengths) = reconstructed(year) {
+            let length = lengths.get(usize::from(month).wrapping_sub(1)).ok_or(Error::InvalidDate)?;
+            if !(1..=*length).contains(&day) {
+                return Err(Error::InvalidDate);
+            }
+            let before: i64 = lengths[..usize::from(month) - 1].iter().map(|&l| i64::from(l)).sum();
+            return Self::from_rd(RataDie::new(nowruz_rd(year)? + before + i64::from(day) - 1));
         }
         let d = Date::try_new_persian(year, month, day).map_err(|_| Error::InvalidDate)?;
         Self::from_rd(d.to_rata_die())
@@ -201,7 +281,28 @@ impl Day {
     /// Persian years the core covers cannot be made.
     pub fn persian(self) -> Ymd {
         let d = Date::from_rata_die(self.rd(), Persian);
-        Ymd { year: d.year().extended_year(), month: d.month().ordinal, day: d.day_of_month().0 }
+        let year = d.year().extended_year();
+        // Nowruz is the same day whatever the months are, so the year is ICU4X's.
+        if let (Some(lengths), Ok(nowruz)) = (reconstructed(year), nowruz_rd(year)) {
+            let mut left = self.rd().to_i64_date() - nowruz;
+            for (i, &length) in lengths.iter().enumerate() {
+                if left < i64::from(length) {
+                    return Ymd { year, month: i as u8 + 1, day: left as u8 + 1 };
+                }
+                left -= i64::from(length);
+            }
+        }
+        Ymd { year, month: d.month().ordinal, day: d.day_of_month().0 }
+    }
+
+    /// What to say about this day's Persian date when it is before 1304 AP;
+    /// `None` from Nowruz 1304 (1925-03-21) on, where the calendar is today's.
+    pub fn persian_note(self) -> Option<DateNote> {
+        match self.persian().year {
+            ..FIRST_RECONSTRUCTED_YEAR => Some(DateNote::BackCalculated),
+            FIRST_RECONSTRUCTED_YEAR..=LAST_RECONSTRUCTED_YEAR => Some(DateNote::Reconstructed),
+            _ => None,
+        }
     }
 
     /// This day in `calendar`.
@@ -302,10 +403,23 @@ impl TryFrom<String> for Day {
     }
 }
 
-/// Whether `year` is a leap year in `calendar` (Persian: Esfand has 30 days).
+/// Rata Die of 1 Farvardin of a Persian year in range, from ICU4X.
+fn nowruz_rd(year: i32) -> Result<i64, Error> {
+    Date::try_new_persian(year, 1, 1).map(|d| d.to_rata_die().to_i64_date()).map_err(|_| Error::OutOfRange)
+}
+
+/// Whether `year` is a leap year in `calendar`: whether it has 366 days.
+///
+/// In the Persian calendar from 1304 on, and in the years counted back before
+/// 1290, that is the same as Esfand having 30 days. In 1290 to 1303 it is not:
+/// Esfand had 30 days in every one of those years and the extra day was
+/// elsewhere, so ask [`month_length`] for the length of a month.
 pub fn is_leap_year(calendar: CalendarKind, year: i32) -> bool {
     match calendar {
-        CalendarKind::Persian => month_length(calendar, year, 12) == Some(30),
+        CalendarKind::Persian => match reconstructed(year) {
+            Some(lengths) => lengths.iter().map(|&l| u16::from(l)).sum::<u16>() == 366,
+            None => month_length(calendar, year, 12) == Some(30),
+        },
         CalendarKind::Gregorian => month_length(calendar, year, 2) == Some(29),
     }
 }
@@ -321,6 +435,9 @@ pub fn month_length(calendar: CalendarKind, year: i32, month: u8) -> Option<u8> 
             if !(MIN_PERSIAN_YEAR..=MAX_PERSIAN_YEAR).contains(&year) {
                 return None;
             }
+            if let Some(lengths) = reconstructed(year) {
+                return Some(lengths[usize::from(month) - 1]);
+            }
             Date::try_new_persian(year, month, 1).ok().map(|d| d.days_in_month())
         }
         CalendarKind::Gregorian => {
@@ -332,7 +449,12 @@ pub fn month_length(calendar: CalendarKind, year: i32, month: u8) -> Option<u8> 
     }
 }
 
-/// The longest a month can be in any year (Persian Esfand: 30; Gregorian February: 29).
+/// The longest a month can be in the calendar as it is today (Persian Esfand:
+/// 30; Gregorian February: 29): the days a yearly event can be on.
+///
+/// The months of 1290 to 1303 AP are not counted: 32 Khordad was a day in
+/// 1302 and in no year since, so nothing can return on it. For the days of a
+/// month of one year, those years included, ask [`month_length`].
 pub fn max_month_length(calendar: CalendarKind, month: u8) -> u8 {
     match (calendar, month) {
         (CalendarKind::Persian, 1..=6) => 31,

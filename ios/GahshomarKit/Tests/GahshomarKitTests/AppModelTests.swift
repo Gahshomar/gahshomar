@@ -669,6 +669,11 @@ struct AppModelTests {
     d.setMonth(6); d.setDay(31); #expect(d.iso == "2026-09-22")
     d.setMonth(7); #expect(d.day == 30 && d.month == 7 && d.year == 1405)
     d.setYear(1403); d.setMonth(12); #expect(d.daysInMonth == 30 && d.iso == "2025-03-20")
+    // 1290 to 1303 have the months of the time: Khordad 1302 had 32 days.
+    d.setYear(1302); d.setMonth(3); #expect(d.daysInMonth == 32)
+    d.setDay(32); #expect(d.iso == "1923-06-22" && d.day == 32)
+    d.setMonth(4); #expect(d.day == 31 && d.month == 4)
+    d.setYear(1403); d.setMonth(12); #expect(d.day == 30)
     d.setYear(1404); #expect(d.day == 29 && d.month == 12)
     // Every year on the wheels is a real one, also after swapping at either end.
     for c in [CalendarKind.persian, .gregorian] {

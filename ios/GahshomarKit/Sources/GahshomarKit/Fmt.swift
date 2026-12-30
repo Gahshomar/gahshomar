@@ -20,6 +20,9 @@ public struct Fmt: Sendable {
 
     public func num(_ n: Int) -> String { formatNumber(n: Int64(n), lang: l) }
     public func long(_ iso: String, _ cal: CalendarKind) -> String { date(iso, cal, .long) }
+    /// What to say with a date before 1304 (1925): a document of the time may differ by a day.
+    /// Nil from 1304 on. The words are the core's.
+    public func dateNote(_ iso: String) -> String? { (try? GahshomarCore.dateNote(iso: iso, lang: l)) ?? nil }
     public func dayMonth(_ iso: String, _ cal: CalendarKind) -> String { date(iso, cal, .dayMonth) }
     public func year(_ iso: String, _ cal: CalendarKind) -> String {
         (try? ymdOf(iso: iso, calendar: cal)).map { num(Int($0.year)) } ?? ""

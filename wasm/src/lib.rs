@@ -100,12 +100,31 @@ pub fn days_between(from: &str, to: &str) -> Result<i32, JsError> {
     Ok(day(from)?.days_until(day(to)?))
 }
 
+/// Whether the year has 366 days. It does not say how long Esfand is in 1290
+/// to 1303: ask `monthLength`.
 #[wasm_bindgen(js_name = isLeapYear)]
 pub fn is_leap_year(calendar: Ts<CalendarKind>, year: i32) -> Result<bool, JsError> {
     Ok(core::day::is_leap_year(r(calendar)?, year))
 }
 
-/// The longest a month can be in any year: for day pickers (Esfand 30, February 29).
+/// The days of one month of one year, 28 to 32 (a Persian month of 1290 to
+/// 1303 can have 32). `undefined` when the year is outside the range or the
+/// month is not 1 to 12.
+#[wasm_bindgen(js_name = monthLength)]
+pub fn month_length(calendar: Ts<CalendarKind>, year: i32, month: u8) -> Result<Option<u8>, JsError> {
+    Ok(core::day::month_length(r(calendar)?, year, month))
+}
+
+/// What to say with the Persian date of a day before Nowruz 1304 (1925): how
+/// the date was worked out, and that a document of the time may differ by a
+/// day. `undefined` from 1304 on.
+#[wasm_bindgen(js_name = dateNote)]
+pub fn date_note(iso: &str, lang: Ts<Lang>) -> Result<Option<String>, JsError> {
+    Ok(core::format::date_note(day(iso)?, r(lang)?).map(str::to_string))
+}
+
+/// The longest a month is in today's calendar: the days a yearly event can be
+/// on, for the event editor's day picker (Esfand 30, February 29).
 #[wasm_bindgen(js_name = maxMonthLength)]
 pub fn max_month_length(calendar: Ts<CalendarKind>, month: u8) -> Result<u8, JsError> {
     Ok(core::day::max_month_length(r(calendar)?, month))

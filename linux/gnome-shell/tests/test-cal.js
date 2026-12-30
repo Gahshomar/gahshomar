@@ -21,7 +21,7 @@ for (const [u, y, m, d] of GOLDEN.days) {
 }
 
 const occ = {};
-for (const y of [1404, 1405, 1406, 1420]) {
+for (const y of [1300, 1303, 1404, 1405, 1406, 1420]) {
     for (const o of C.occasionsInYear(y))
         occ[`${o.key}@${o.u}`] = true;
 }
@@ -37,17 +37,24 @@ for (const [u, lang, afghan, style, text] of GOLDEN.texts) {
 // Grids: every month of a few years has its days in order, starting on the week's first day.
 for (const cal of [C.PERSIAN, C.GREGORIAN]) {
     for (const ws of ['saturday', 'sunday', 'monday']) {
-        for (let m = 1; m <= 12; m++) {
-            const y = cal === C.PERSIAN ? 1405 : 2026;
-            const cells = C.monthGrid(cal, y, m, ws, 'en');
-            const days = cells.filter(c => c.inMonth);
-            check(days.length === C.monthLength(cal, y, m), `${cal} ${y}-${m} has ${days.length} days`);
-            check(days[0].label === '1', `${cal} ${y}-${m} starts on ${days[0].label}`);
-            check(cells.length % 7 === 0, `${cal} ${y}-${m} whole weeks`);
-            check(C.weekday(cells[0].u) === {sunday: 0, monday: 1, saturday: 6}[ws], `${cal} ${y}-${m} ${ws} first column`);
+        // 1302 is one of the years whose months had 29 to 32 days.
+        for (const y of cal === C.PERSIAN ? [1405, 1302] : [2026, 1923]) {
+            for (let m = 1; m <= 12; m++) {
+                const cells = C.monthGrid(cal, y, m, ws, 'en');
+                const days = cells.filter(c => c.inMonth);
+                check(days.length === C.monthLength(cal, y, m), `${cal} ${y}-${m} has ${days.length} days`);
+                check(days[0].label === '1', `${cal} ${y}-${m} starts on ${days[0].label}`);
+                check(days[days.length - 1].label === String(days.length), `${cal} ${y}-${m} ends on ${days[days.length - 1].label}`);
+                check(cells.length % 7 === 0 && cells.length <= 42, `${cal} ${y}-${m} whole weeks, six at most`);
+                check(C.weekday(cells[0].u) === {sunday: 0, monday: 1, saturday: 6}[ws], `${cal} ${y}-${m} ${ws} first column`);
+            }
         }
     }
 }
+check(C.monthLength(C.PERSIAN, 1302, 3) === 32, 'Khordad 1302 has 32 days');
+check(C.fromPersian(1302, 3, 32) === C.fromGregorian(1923, 6, 22), '32 Khordad 1302 is 1923-06-22');
+check(C.fromPersian(1303, 12, 30) === C.fromGregorian(1925, 3, 20), '30 Esfand 1303 is 1925-03-20');
+check(JSON.stringify(C.persian(C.fromGregorian(1925, 3, 21))) === '{"y":1304,"m":1,"d":1}', 'Nowruz 1304');
 check(C.countdown(3, 'en') === 'in 3 days', `countdown en: ${C.countdown(3, 'en')}`);
 check(C.countdown(1, 'fa') === 'فردا', `countdown fa 1: ${C.countdown(1, 'fa')}`);
 check(C.countdown(36, 'fa') === '۳۶ روز دیگر', `countdown fa: ${C.countdown(36, 'fa')}`);

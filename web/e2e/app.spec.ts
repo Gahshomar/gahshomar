@@ -164,6 +164,44 @@ for (const l of LANGS) {
     // written down here: the test walks to the first and the last month as a person would, and
     // checks them against the core in the page. It holds for a core that lays out the month cut
     // by the end of its range (the days past the end are empty boxes) and for one without that page.
+    // 1290 to 1303: a Persian date is the day as written then, when months had 29 to 32 days.
+    test('a month of 32 days has all its days, and a date before 1304 says a document may differ', async ({ page }) => {
+      const fa = l.lang === 'fa';
+      await expect(page.locator('#dateNote')).toHaveCount(0);
+      if (!fa) await page.locator('#altDate').click(); // the Persian calendar
+      await page.locator('#yBtn').click();
+      await page.getByLabel('Type a year').pressSequentially('1302');
+      await expect(page.locator('.dpop')).toHaveCount(0);
+      await page.locator('#mBtn').click();
+      await page.locator('.dpop [role=option]').nth(2).click();
+      await expectTitle(page, fa ? 'خرداد ۱۳۰۲' : 'Khordad 1302');
+      // Khordad 1302 had 32 days, and the 32nd can be picked: 22 June 1923.
+      const days = page.locator('#grid .day[data-d]:not(.out)');
+      await expect(days).toHaveCount(32);
+      await expect(days.last()).toContainText(fa ? '۳۲' : '32');
+      await pickDay(page, '1923-06-22');
+      await expect(page.locator('#big')).toContainText(fa ? '۳۲ خرداد ۱۳۰۲' : '32 Khordad 1302');
+      await expect(page.locator('.alt')).toHaveText(fa ? '۲۲ ژوئن ۱۹۲۳' : 'June 22, 1923');
+      const note = page.locator('#dateNote');
+      await expect(note).toBeVisible();
+      await expect(note).toContainText(fa ? 'یک روز فرق کند' : 'may differ by a day');
+      // the note is inside the page, whole
+      const box = (await note.boundingBox())!, width = page.viewportSize()!.width;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      // A new event from that day is on a day a yearly event can have: 31 Khordad.
+      await page.locator('#newBtn').click();
+      await expect(page.getByLabel('Day', { exact: true })).toHaveValue('31');
+      await page.locator('dialog').getByRole('button', { name: fa ? 'انصراف' : 'Cancel' }).click();
+      // The next month begins the day after, and a date from 1304 on has no note.
+      await page.getByLabel('Next month').click();
+      await expect(page.locator('#grid .day[data-d]:not(.out)').first()).toHaveAttribute('data-d', '1923-06-23');
+      await page.locator('#yBtn').click();
+      await page.getByLabel('Type a year').pressSequentially('1304');
+      await page.locator('#grid .day[data-d]:not(.out)').first().click();
+      await expect(page.locator('#dateNote')).toHaveCount(0);
+    });
+
     test('stops at the first and the last month it covers', async ({ page }) => {
       const fa = l.lang === 'fa';
       const prev = page.getByLabel('Previous month'), next = page.getByLabel('Next month');

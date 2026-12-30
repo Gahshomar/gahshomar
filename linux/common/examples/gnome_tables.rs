@@ -1,6 +1,6 @@
 //! Writes what the GNOME Shell extension takes from the core and the shared
 //! strings (`linux/gnome-shell/gahshomar@gahshomar.org/tables.js`): Persian year
-//! lengths, month, weekday and calendar names, the occasions, the menu's words,
+//! lengths, the months of 1290 to 1303, month, weekday and calendar names, the occasions, the menu's words,
 //! and golden dates and panel texts its tests compare against. The extension
 //! runs on its own (without the app), so it cannot call this crate; it does
 //! only simple arithmetic on these tables.
@@ -9,7 +9,7 @@
 //!
 //! CI regenerates it and fails when the committed file differs.
 
-use gahshomar_core::day::is_leap_year;
+use gahshomar_core::day::{is_leap_year, month_length, FIRST_RECONSTRUCTED_YEAR, LAST_RECONSTRUCTED_YEAR};
 use gahshomar_core::format::{calendar_name, month_name, weekday_name};
 use gahshomar_core::occasions::{occasion_keys, occasion_name, occasions_in_year};
 use gahshomar_core::{CalendarKind, Day, Lang, MonthNames, Weekday};
@@ -86,7 +86,22 @@ fn main() {
             nowruz
         };
     }
-    let golden_occ: Vec<Value> = [1404, 1405, 1406, 1420]
+    // The first and the last day of every month of the years with other month lengths.
+    for y in FIRST_RECONSTRUCTED_YEAR.max(FIRST)..=LAST_RECONSTRUCTED_YEAR {
+        for m in 1..=12 {
+            let length = month_length(CalendarKind::Persian, y, m).expect("in range");
+            for day_of_month in [1, length] {
+                let d = Day::from_persian(y, m, day_of_month).expect("in range");
+                golden_days.push(json!([d.unix_days(), y, m, day_of_month]));
+            }
+        }
+    }
+    // The lengths of the months of 1290 to 1303, a character a month: the days over 29.
+    let old_months: String = (FIRST_RECONSTRUCTED_YEAR..=LAST_RECONSTRUCTED_YEAR)
+        .flat_map(|y| (1..=12).map(move |m| month_length(CalendarKind::Persian, y, m).expect("in range")))
+        .map(|l| char::from(b'0' + l - 29))
+        .collect();
+    let golden_occ: Vec<Value> = [1300, 1303, 1404, 1405, 1406, 1420]
         .iter()
         .flat_map(|y| occasions_in_year(*y))
         .map(|o| json!([o.key, o.date.unix_days()]))
@@ -121,6 +136,9 @@ fn main() {
         "lastYear": LAST,
         "firstNowruz": first.unix_days(),
         "leaps": leaps,
+        "oldFirstYear": FIRST_RECONSTRUCTED_YEAR,
+        "oldLastYear": LAST_RECONSTRUCTED_YEAR,
+        "oldMonths": old_months,
         "occasions": occ,
         "en": lang_tables(Lang::En),
         "fa": lang_tables(Lang::Fa),

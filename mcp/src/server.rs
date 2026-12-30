@@ -8,7 +8,7 @@
 use std::path::{Path, PathBuf};
 
 use gahshomar_core::day::{MAX_PERSIAN_YEAR, MIN_PERSIAN_YEAR};
-use gahshomar_core::format::{format_date, month_name, weekday_name};
+use gahshomar_core::format::{date_note, format_date, month_name, weekday_name};
 use gahshomar_core::occasions::{occasion_name, occasions_between};
 use gahshomar_core::typed::read_typed_date;
 use gahshomar_core::{
@@ -43,9 +43,14 @@ Every answer gives the day in both calendars, in English and Persian. \
 Dates run from 1 Farvardin 1178 (21 March 1799) to the end of 3000 (20 March 3622); a date outside is an error. \
 How sure the Persian dates are: 1206 to 1498 match the official table of the University of Tehran's Calendar Center; \
 years up to 1502 (2123) are set by astronomy; later years are projections that may move by one day; \
-dates before 1304 (1925) use today's month lengths, which were not in use yet, so a date written then can differ by a day. \
+dates before 1304 (1925) can differ by a day from documents of the time, and such an answer carries a `note` that says so: pass it on. \
+In 1290 to 1303 (1911 to 1925) a Persian date is the day as written then, when months had 29 to 32 days \
+(3 Esfand 1299 is 21 February 1921; 32 Khordad 1302 is a day); those months are reconstructed, and other converters, \
+which count back with today's months, differ by a day on about half the days of those years. \
+Before 1290 the dates are counted back with today's month lengths. The month names are today's in every year. \
 Gahshomar has no public holidays, only cultural occasions (Nowruz, Yalda...). \
-Yearly dates repeat on the same day of their own calendar; 30 Esfand falls on 29 Esfand in common years. \
+Yearly dates repeat on the same day of their own calendar; 30 Esfand falls on 29 Esfand in common years, \
+and in 1290 to 1303 a day that year's month lacks falls on the month's last day. \
 To put yearly Persian dates into the user's calendar app, use export_ics and have them import the file.";
 
 /// Longest range a list tool covers, in days.
@@ -241,7 +246,8 @@ pub struct CalDate {
     pub year: i32,
     #[schemars(range(min = 1, max = 12))]
     pub month: u8,
-    #[schemars(range(min = 1, max = 31))]
+    /// 1 to 31; a Persian month of 1290 to 1303 can have 32 days.
+    #[schemars(range(min = 1, max = 32))]
     pub day: u8,
     /// The month's name in English, such as "Azar" or "December".
     pub month_name: String,
@@ -264,6 +270,13 @@ pub struct DateInfo {
     pub weekday_fa: String,
     pub persian: CalDate,
     pub gregorian: CalDate,
+    /// Only for a day before Nowruz 1304 (21 March 1925): how the Persian date was worked out,
+    /// and that a document of the time may differ by a day. Tell the user.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+    /// The same note in Persian.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note_fa: Option<String>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -383,6 +396,8 @@ fn info(day: Day, names: MonthNames) -> DateInfo {
         weekday_fa: weekday_name(wd, Lang::Fa, false).to_string(),
         persian: cal_date(day, CalendarKind::Persian, names),
         gregorian: cal_date(day, CalendarKind::Gregorian, names),
+        note: date_note(day, Lang::En).map(str::to_string),
+        note_fa: date_note(day, Lang::Fa).map(str::to_string),
     }
 }
 
@@ -549,7 +564,7 @@ impl Gahshomar {
     }
 
     #[tool(
-        description = "Convert a date between the Persian (Solar Hijri, شمسی) and Gregorian calendars. Returns the day in both calendars, its weekday and its written form in English and Persian.",
+        description = "Convert a date between the Persian (Solar Hijri, شمسی) and Gregorian calendars. Returns the day in both calendars, its weekday and its written form in English and Persian. A day before 1304 (1925) comes with a note: it can differ by a day from documents of the time.",
         annotations(read_only_hint = true, open_world_hint = false)
     )]
     pub fn convert_date(&self, Parameters(p): Parameters<ConvertParams>) -> Result<Json<Converted>, String> {
@@ -819,6 +834,57 @@ mod tests {
         assert!(early.starts_with("1799-01-01, read as a Gregorian date, is outside"), "{early}");
         assert!(parse_date("1177-12-29", None).unwrap_err().starts_with("1177-12-29, read as a Persian date, is"));
         assert_eq!(parse_date("1799-01-01", Some(Cal::Persian)).unwrap().0, Day::parse_iso("2420-03-20").unwrap());
+    }
+
+    /// 1290 to 1303: a Persian date is the day as written then, every answer for a day before
+    /// 1304 says that a document may differ by a day, and later days carry no note.
+    #[test]
+    fn dates_before_1304_carry_a_note() {
+        let s = server();
+        let convert = |date: &str, calendar| s.convert_date(Parameters(ConvertParams { date: date.into(), calendar }));
+        let Json(coup) = convert("1299-12-03", None).unwrap();
+        assert_eq!((coup.date.iso.as_str(), coup.date.weekday.as_str()), ("1921-02-21", "Monday"));
+        assert_eq!(coup.date.persian.text, "3 Esfand 1299");
+        let note = coup.date.note.as_deref().unwrap();
+        assert!(note.contains("1290 to 1303") && note.contains("may differ by a day"), "{note}");
+        assert!(coup.date.note_fa.as_deref().unwrap().contains("۱۲۹۰"));
+        let Json(back) = convert("1921-02-21", Some(Cal::Gregorian)).unwrap();
+        assert_eq!((back.date.persian.year, back.date.persian.month, back.date.persian.day), (1299, 12, 3));
+        // Days that only the months of the time had.
+        let Json(long) = convert("1302-03-32", None).unwrap();
+        assert_eq!((long.date.iso.as_str(), long.date.persian.day), ("1923-06-22", 32));
+        assert_eq!(convert("1303-12-30", None).unwrap().0.date.iso, "1925-03-20");
+        assert!(convert("1290-01-31", None).err().unwrap().contains("does not exist"));
+        assert_eq!(convert("1298-08-04", None).unwrap().0.date.iso, "1919-10-28");
+        // Before 1290: counted back, and said so.
+        let Json(old) = convert("1285-05-14", None).unwrap();
+        assert!(old.date.note.as_deref().unwrap().contains("counted back"));
+        // From Nowruz 1304 on: no note, and none in the JSON.
+        let Json(law) = convert("1304-01-11", None).unwrap();
+        assert_eq!(
+            (law.date.iso.as_str(), law.date.note.is_none(), law.date.note_fa.is_none()),
+            ("1925-03-31", true, true)
+        );
+        let json = serde_json::to_value(&law).unwrap();
+        assert!(json.get("note").is_none() && json.get("note_fa").is_none());
+        assert!(serde_json::to_value(&coup).unwrap().get("note").is_some());
+        assert!(s.today_date().0.note.is_none());
+        // The instructions say it too, and the schema lets day 32 through.
+        assert!(INSTRUCTIONS.contains("1290 to 1303") && INSTRUCTIONS.contains("`note`"));
+        // A yearly date in those years keeps its month and day number.
+        let Json(r) = s
+            .next_occurrence(Parameters(NextOccurrenceParams {
+                month: 12,
+                day: 3,
+                calendar: None,
+                start_year: None,
+                from: Some("1299-01-01".into()),
+                from_calendar: None,
+                count: None,
+            }))
+            .unwrap();
+        assert_eq!(r.returns[0].date.iso, "1921-02-21");
+        assert!(r.returns[0].date.note.is_some());
     }
 
     /// The first and last day of the core's range answer; one day past either end is a

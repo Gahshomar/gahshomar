@@ -4,6 +4,16 @@
 //! In years where that date does not exist (30 Esfand in a common year, or
 //! 29 February), it falls on the last day of that month.
 //!
+//! An event is on a day of today's calendar: day 1 to 31 in the first six
+//! Persian months, 1 to 30 in the others. In 1290 to 1303 AP, whose months had
+//! other lengths (see [`crate::day`]), it keeps its month and day number in
+//! that year's months: an event on 3 Esfand is on 3 Esfand 1299, the day
+//! written so at the time. A month of those years that is too short for the
+//! day gives its last day, as above (31 Farvardin is on 30 Farvardin 1290).
+//! The days only those years had (32 Khordad 1302, 31 Mehr 1290) are no day
+//! of an event, as they return in no later year; such a day still converts,
+//! and has a place in the month.
+//!
 //! An event in JSON: `{id, title, titleEn?, cal?, m, d, y?, alarm, note, sample?}`.
 //! Unknown fields are ignored when reading.
 
@@ -601,6 +611,33 @@ mod tests {
         for it in b.upcoming(d("2026-12-18"), 366, &Filter::default()) {
             assert_eq!(it.year, it.date.persian().year, "{}", it.id);
         }
+    }
+
+    /// In 1290 to 1303 an event keeps its month and day number in the months of that year,
+    /// and a day the month lacks then is the month's last day.
+    #[test]
+    fn events_in_the_years_of_other_month_lengths() {
+        let e = ev("x", 12, 3, Some(1290));
+        let o = e.occurrence_in(1299).unwrap();
+        assert_eq!((o.date.to_iso().as_str(), o.clamped, o.ordinal), ("1921-02-21", false, Some(9)));
+        assert_eq!(o.date, Day::from_persian(1299, 12, 3).unwrap());
+        // Farvardin 1290 had 30 days and Farvardin 1291 had 31.
+        let e = ev("x", 1, 31, None);
+        let o = e.occurrence_in(1290).unwrap();
+        assert_eq!((o.date, o.clamped), (Day::from_persian(1290, 1, 30).unwrap(), true));
+        let o = e.occurrence_in(1291).unwrap();
+        assert_eq!((o.date, o.clamped), (Day::from_persian(1291, 1, 31).unwrap(), false));
+        // 30 Esfand existed in every one of those years, leap or not.
+        let e = ev("x", 12, 30, None);
+        assert!((1290..=1303).all(|y| !e.occurrence_in(y).unwrap().clamped));
+        assert!(e.occurrence_in(1305).unwrap().clamped);
+        // The days only those years had are no day of a yearly event.
+        assert_eq!(ev("x", 3, 32, Some(1302)).check_stored(), Err(EventProblem::BadDay));
+        assert_eq!(ev("x", 7, 31, Some(1290)).check_stored(), Err(EventProblem::BadDay));
+        // Every year of the period has exactly one return, in order.
+        let all = ev("x", 6, 31, None).occurrences(d("1911-03-22"), d("1925-03-20"));
+        assert_eq!(all.len(), 14);
+        assert!(all.windows(2).all(|w| w[0].date < w[1].date));
     }
 
     #[test]

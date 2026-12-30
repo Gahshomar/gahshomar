@@ -14,6 +14,8 @@ export function makeFmt(lang: Lang, names: MonthNames) {
     dm: (iso: string, cal: Cal) => core.formatDate(iso, cal, 'dayMonth', lang, names),
     monthTitle: (m: Month) => core.formatDate(m.firstDay, m.calendar, 'monthYear', lang, names),
     monthName: (cal: Cal, m: number) => core.monthName(cal, m, lang, names),
+    /** What to say with a date before 1304: a document of the time may differ by a day. */
+    note: (iso: string) => core.dateNote(iso, lang),
     wday: (iso: string) => core.weekdayName(core.weekdayOf(iso), lang, false),
     wshort: (iso: string) => core.weekdayName(core.weekdayOf(iso), lang, true),
     calName: (cal: Cal) => core.calendarName(cal, lang),

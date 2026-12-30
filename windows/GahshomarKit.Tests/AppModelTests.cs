@@ -230,6 +230,25 @@ public class AppModelTests
         Assert.Equal("2027-03-21", m.Pins[^1]);
     }
 
+    /// <summary>1290 to 1303: the months of the time. Khordad 1302 had 32 days.</summary>
+    [Fact]
+    public void AMonthOf32Days()
+    {
+        var m = Model();
+        m.Select("1923-06-22");
+        m.SetCalendar(CalendarKind.Persian);
+        Assert.Equal(new Ymd(1302, 3, 32), GahshomarCore.YmdOf(m.Selected, CalendarKind.Persian));
+        Assert.Equal((1302, (byte)3, (byte)32), (m.Month.Year, m.Month.Number, m.Month.Length));
+        // A yearly event is on a day of today's calendar: a new one from there starts on the 31st.
+        var e = m.DraftEvent();
+        Assert.Equal((3, 31), (e.Month, e.Day));
+        m.NextMonth();
+        Assert.Equal("1923-06-23", m.Month.FirstDay);
+        Assert.Equal("1921-02-21", GahshomarCore.FromYmd(CalendarKind.Persian, 1299, 12, 3));
+        Assert.Contains("may differ by a day", GahshomarCore.DateNote("1921-02-21", Lang.En));
+        Assert.Null(GahshomarCore.DateNote("1925-03-21", Lang.En));
+    }
+
     [Fact]
     public void EventEditing()
     {

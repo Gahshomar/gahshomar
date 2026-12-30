@@ -32,16 +32,44 @@ What is known about the Persian dates inside the range:
   seconds of noon, closer than the Earth's rotation can be foretold, and the
   same happens in later years. Such a year and the days after it may move by
   one day once the rotation has been measured.
-- **Before 1304 AP (1925)**: the dates use today's month lengths. Those became
-  law in 1304; before that the months had other lengths, so a date written at
-  the time can differ by a day from what the core gives. The core does not
-  model that period.
+- **1290 to 1303 AP (1911 to 1925)**: a Persian date is the day as written at
+  the time. Until Nowruz 1304 a month began when the sun entered its sign of
+  the zodiac, so months had 29 to 32 days and changed from year to year. The
+  core has a table of those fourteen years (`day::RECONSTRUCTED_MONTHS`),
+  worked out by the rule the documents of the time follow: a month begins on
+  the day the sun enters the sign when that is before true noon in Tehran, and
+  on the next day otherwise. Two months are set by documents against that
+  rule: 1 Ordibehesht 1303 is 20 April 1924 and 1 Khordad 1303 is 21 May 1924.
+  So "3 Esfand 1299" is Monday 21 February 1921, "4 Aban 1298" is 28 October
+  1919, and 32 Khordad 1302 and 30 Esfand 1303 are days. Nowruz of every year
+  is unchanged, and no day moves by more than one. On 2,287 of the 5,113 days
+  of those years the core differs by one day from converters that run today's
+  months backwards (as the core itself did before 30 December 2026).
+- **Before 1290 AP (1911)**: counted back with today's month lengths. Solar
+  dates were rare then, and nothing fixes them to the day.
+
+Dates before 1304 (1925) may differ by a day from documents of the time. For
+1290 to 1303 the table is a reconstruction: the printed almanacs were not
+found, and a month whose sign the sun entered within about an hour of noon may
+have begun a day earlier or later than the table says. It gives 392 of the 422
+dated documents of those years that fix a day
+(`tests/data/dated_documents.txt`; the 30 it does not give are in
+`tests/data/dated_documents_not_matched.txt`, each with the reason), where
+today's months run backwards give 197 of 412. `Day::persian_note` says which of
+the two a day falls under, and `format::date_note` has the sentence the apps
+and the assistants' answers show with such a date.
+
+The month names are today's in every year: the months were named after the
+signs then (Hut for Esfand), and books cite those dates with today's names and
+the old day numbers. The Afghan names setting works as in any other year; the
+table is Tehran's and was not checked against Afghan documents.
 
 ## API at a glance
 
 | Need in the app | Rust | WebAssembly (JS) |
 |---|---|---|
 | A day; convert | `Day::from_persian / from_gregorian / from_ymd`, `.persian()`, `.gregorian()`, `.ymd(cal)` | `fromYmd(cal, y, m, d)`, `ymdOf(iso, cal)` |
+| Days in a month; the note for a date before 1304 | `day::month_length(cal, y, m)`, `.persian_note()`, `format::date_note(day, lang)` | `monthLength(cal, y, m)`, `dateNote(iso, lang)` |
 | Weekday, day maths | `.weekday()`, `.add_days(n)` (an error past either end; `.add_days_clamped(n)` stops there), `.days_until(other)`, `first.through(last)` | `weekdayOf`, `addDays`, `daysBetween` |
 | Today | caller's job | `todayLocal()` (browser time zone) |
 | Month and navigation | `Month::new / containing`, `.next()`, `.prev()`, `.with_year(y)`, `Month::months_of_year` | `makeMonth`, `monthOf`, `nextMonth`, `prevMonth`, `monthWithYear`, `monthsOfYear` |
@@ -61,6 +89,17 @@ What is known about the Persian dates inside the range:
 - **Events repeat on their own calendar's date.** In a year without that date
   (30 Esfand in a common year, 29 February) the event falls on the last day of
   the month, and the occurrence says `clamped`.
+- **In 1290 to 1303 events and occasions keep their month and day number.** An event
+  on 3 Esfand is on 3 Esfand 1299 as written then (21 February 1921), and Mehregan is
+  10 Mehr of that year's Mehr. A day that year's month lacks is the month's last day,
+  as above: 31 Farvardin is 30 Farvardin 1290, and Yalda (30 Azar) is 29 Azar in the
+  seven of those years whose Azar had 29 days. An event's day is a day of today's
+  calendar (`max_month_length`: 31 in the first six Persian months, 30 in the others),
+  so nothing returns on 32 Khordad or 31 Mehr, which only those years had; such a
+  day still converts and has its place in the month page (`month_length`).
+- **A leap year has 366 days** (`is_leap_year`). From 1304 on that is the same as
+  Esfand having 30 days; in 1290 to 1303 Esfand always had 30, so ask `month_length`
+  for the length of a month.
 - **The start year is optional.** With it, each occurrence carries an `ordinal`
   (age, anniversary number). There are no occurrences before the start year.
 - **On one day, events come before occasions**, events in book order.

@@ -393,6 +393,8 @@ impl App {
                 "otherLong": f.long(self.sel, oc),
                 "pinned": pins.contains(&self.sel),
                 "isToday": relative,
+                // Before 1304 a document of the time may differ by a day: the core's words, else empty.
+                "note": format::date_note(self.sel, f.lang).unwrap_or(""),
             },
             "list": list,
             "pins": pin_rows,
@@ -575,7 +577,9 @@ impl App {
                         title_en: None,
                         calendar: CalendarKind::Persian,
                         month: p.month,
-                        day: p.day,
+                        // A yearly event is on a day of today's calendar: 32 Khordad 1302
+                        // starts one on 31 Khordad.
+                        day: p.day.min(gahshomar_core::day::max_month_length(CalendarKind::Persian, p.month)),
                         year: None,
                         alarm: 1,
                         note: String::new(),

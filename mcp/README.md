@@ -43,7 +43,12 @@ a date outside, given or reached by adding days, is a tool error that names the 
 The server tells the model how sure the Persian dates are: 1206 to 1498 match the official
 table of the University of Tehran's Calendar Center, years up to 1502 (2123) are set by
 astronomy, later years are projections that may move by one day, and dates before 1304
-(1925) use today's month lengths, which were not in use yet.
+(1925) can differ by a day from documents of the time. Every answer for such a day has a
+`note` (and `note_fa`) that says so. In 1290 to 1303 a Persian date is the day as written
+then, when months had 29 to 32 days: "3 Esfand 1299" is Monday 21 February 1921. Those
+months are reconstructed (see [`../core`](../core/README.md)), and converters that count
+back with today's months differ from Gahshomar by a day on about half the days of those
+years. Before 1290 the dates are counted back with today's month lengths.
 
 The user's events come from `--events FILE` (a Gahshomar backup or event list), or else
 from the Linux app's `$XDG_DATA_HOME/gahshomar/events.json` when it exists. The file is

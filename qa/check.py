@@ -425,7 +425,8 @@ DATE_CLAIMS = ['core/README.md', 'core/src/day.rs', 'mcp/README.md', 'mcp/src/se
 CLAIM_FACTS = [(r'1206 to 1498', 'the years that match the Calendar Center\'s table (1206 to 1498)'),
                (r'1502\b[^\n]{0,12}\(2123\)', 'the last year set by astronomy, 1502 (2123)'),
                (r'[Pp]rojections?', 'that later years are projections'),
-               (r'1304\b[^\n]{0,12}\(1925\)', 'that dates before 1304 (1925) use today\'s month lengths')]
+               (r'1304\b[^\n]{0,12}\(1925\)', 'that dates before 1304 (1925) may differ by a day from documents of the time'),
+               (r'1290 to 1303', 'that 1290 to 1303 use the months of the time')]
 OVERCLAIM = re.compile(r'official\s+(astronomical\s+)?calendar\s+from\s+1178\s+to\s+3000|(exact|accurate|correct)\w*\s+(from\s+1178\s+)?(up\s+)?to\s+3000', re.I)
 DAY_RS = 'core/src/day.rs'
 RANGE_CONSTS = [r'MIN_PERSIAN_YEAR: i32 = 1178;', r'MAX_PERSIAN_YEAR: i32 = 3000;', r'MIN_UNIX_DAYS: i32 = -62_377;', r'MAX_UNIX_DAYS: i32 = 603_459;']
@@ -450,6 +451,56 @@ def dates_claimed_as_known(files):
         t = text_of(DAY_RS) or ''
         bad += [f'{DAY_RS}: the range is 1 Farvardin 1178 (1799-03-21) to the last day of 3000 (3622-03-20); expected `{c}`'
                 for c in RANGE_CONSTS if c not in t]
+    return bad
+
+
+# 1290 to 1303: one table of month lengths, the same in the core and in the two copies the
+# core's generators write. A digit is a month's length less 29, twelve to a year.
+OLD_MONTHS = ('123222210101' '222232110101' '222322111011' '122322111011' '123222210101' '222232110101' '222322111011'
+              '122322111011' '123222210011' '222232110101' '222322111011' '122322111011' '123222201011' '123231210101')
+OLD_COPIES = [('garmin/source/CoreTables.mc', r'const OLD_FIRST_YEAR = 1290;\s*const OLD_LAST_YEAR = 1303;\s*const OLD_MONTHS = "(\d+)";'),
+              ('linux/gnome-shell/gahshomar@gahshomar.org/tables.js', r'"oldFirstYear": 1290,\s*"oldLastYear": 1303,\s*"oldMonths": "(\d+)"')]
+DOCUMENTS = 'core/tests/data/dated_documents.txt'
+# Pairs the documents file must keep, and days the golden test must name.
+OLD_PAIRS = ['1921-02-21 1299-12-03 G', '1921-02-26 1299-12-08 G', 'Tue 1304-01-11 w']
+OLD_GOLDEN = ['persian(1298, 8, 4).unwrap(), "1919-10-28"', 'persian(1299, 12, 3).unwrap(), "1921-02-21"', 'persian(1302, 3, 32).unwrap(), "1923-06-22"',
+              'persian(1303, 12, 30).unwrap(), "1925-03-20"', 'persian(1304, 1, 11).unwrap(), "1925-03-31"', 'dated_documents.txt']
+OLD_SAID = [('core/README.md', r'4 Aban 1298'), ('core/README.md', r'differs? by (one|a) day'), ('core/src/format.rs', r'may differ by a day'),
+            ('mcp/src/server.rs', r'differ by a day'), ('linux/cli/src/main.rs', r'date_note')]
+
+
+def months_of_1290_to_1303_one_table(files):
+    bad = []
+    if DAY_RS in files:
+        t = text_of(DAY_RS) or ''
+        m = re.search(r'FIRST_RECONSTRUCTED_YEAR: i32 = 1290;.*?LAST_RECONSTRUCTED_YEAR: i32 = 1303;.*?RECONSTRUCTED_MONTHS: \[\[u8; 12\]; 14\] = \[(.*?)\n\];', t, re.S)
+        rows = re.findall(r'\[([\d, ]+)\]', m.group(1)) if m else []
+        table = ''.join(str(int(n) - 29) if 29 <= int(n) <= 32 else '?' for r in rows for n in r.split(','))
+        if not m:
+            bad.append(f'{DAY_RS}: no table of the months of 1290 to 1303 (RECONSTRUCTED_MONTHS, FIRST_RECONSTRUCTED_YEAR 1290, LAST_RECONSTRUCTED_YEAR 1303)')
+        elif table != OLD_MONTHS:
+            years = [1290 + i for i in range(14) if table[12 * i:12 * i + 12] != OLD_MONTHS[12 * i:12 * i + 12]]
+            bad.append(f'{DAY_RS}: the months of {", ".join(map(str, years))} are not the decided ones (rule dates-1290-1303-as-written); '
+                       'a change to the table is a new decision')
+    for p, rx in OLD_COPIES:
+        if p in files:
+            m = re.search(rx, text_of(p) or '')
+            if not m or m.group(1) != OLD_MONTHS:
+                bad.append(f'{p}: its months of 1290 to 1303 are not the core\'s; run the generator (core/examples/garmin_table.rs, linux/common/examples/gnome_tables.rs)')
+    if DAY_RS in files and DOCUMENTS not in files:
+        bad.append(f'{DOCUMENTS}: the dated documents the table is tested against are missing')
+    if DOCUMENTS in files:
+        t = text_of(DOCUMENTS) or ''
+        bad += [f'{DOCUMENTS}: the pair "{p}" is gone' for p in OLD_PAIRS if not re.search('^' + re.escape(p) + r'\b', t, re.M)]
+        if DOCUMENTS.replace('.txt', '_not_matched.txt') not in files:
+            bad.append(f'{DOCUMENTS}: the list of the pairs the core does not give (dated_documents_not_matched.txt) is missing')
+    golden = 'core/tests/golden.rs'
+    if golden in files:
+        t = text_of(golden) or ''
+        bad += [f'{golden}: no longer tests `{g}`' for g in OLD_GOLDEN if g not in t]
+    for p, rx in OLD_SAID:
+        if p in files and not re.search(rx, re.sub(r'\s*\n\s*(//[/!]?|\\)?\s*', ' ', text_of(p) or '')):
+            bad.append(f'{p}: must say that a date of 1290 to 1303 may differ by a day (expected /{rx}/)')
     return bad
 
 
@@ -523,7 +574,8 @@ CHECKS = {f.__name__: f for f in [ci_runs_what_changed, icons_match_canonical, m
                                   no_private_words, manifests_mit, icon_licence, no_notification_permission,
                                   coming_up_60_days, garmin_permissions, site_pictures_current, videos_have_captions, week_start_order, full_app_name,
                                   store_materials_not_on_github, site_date_from_core, support_page,
-                                  occasion_dates_match_the_core, typed_dates_read_by_the_core, dates_claimed_as_known]}
+                                  occasion_dates_match_the_core, typed_dates_read_by_the_core, dates_claimed_as_known,
+                                  months_of_1290_to_1303_one_table]}
 
 # Rules that need the full git history or a slow tool; CI runs them, `--quick` skips them.
 SLOW = {'site_pictures_current'}

@@ -3,13 +3,16 @@ import Toybox.Time;
 import Toybox.Time.Gregorian;
 
 //! Calendar arithmetic. A day is a Number: days since 1970-01-01.
-//! Persian dates walk CoreTables, which the Rust core generates.
+//! Persian dates walk CoreTables, which the Rust core generates: the years' lengths, and
+//! the months of 1290 to 1303, which had 29 to 32 days (CoreTables.OLD_MONTHS). Every
+//! other year has today's months.
 (:glance, :background)
 module Cal {
     const PERSIAN = 0;
     const GREGORIAN = 1;
 
     var _nowruz as Array<Number>? = null;
+    var _oldMonths as Array<Char>? = null;
 
     //! Today in the watch's local time zone.
     function today() as Number {
@@ -78,7 +81,27 @@ module Cal {
         return t[py - CoreTables.FIRST_YEAR];
     }
 
+    //! Whether the months of a Persian year are in CoreTables.OLD_MONTHS: 1290 to 1303,
+    //! when a month began as the sun entered its sign.
+    function hasOldMonths(py as Number) as Boolean {
+        return py >= CoreTables.OLD_FIRST_YEAR && py <= CoreTables.OLD_LAST_YEAR;
+    }
+
+    //! The length of month `m` of a year with old months: one character a month in the
+    //! table, "0" for 29 days to "3" for 32.
+    function oldMonthLength(py as Number, m as Number) as Number {
+        var t = _oldMonths;
+        if (t == null) {
+            t = CoreTables.OLD_MONTHS.toCharArray();
+            _oldMonths = t;
+        }
+        return t[(py - CoreTables.OLD_FIRST_YEAR) * 12 + m - 1].toNumber() - 48 + 29;
+    }
+
     function persianMonthLength(py as Number, m as Number) as Number {
+        if (hasOldMonths(py)) {
+            return oldMonthLength(py, m);
+        }
         if (m <= 6) {
             return 31;
         }
@@ -101,6 +124,12 @@ module Cal {
 
     function fromPersian(py as Number, m as Number, d as Number) as Number {
         var before = m <= 7 ? (m - 1) * 31 : 186 + (m - 7) * 30;
+        if (hasOldMonths(py)) {
+            before = 0;
+            for (var i = 1; i < m; i++) {
+                before += oldMonthLength(py, i);
+            }
+        }
         return nowruz(py) + before + d - 1;
     }
 
@@ -117,6 +146,16 @@ module Cal {
             py += 1;
         }
         var doy = z - nowruz(py);
+        if (hasOldMonths(py)) {
+            var m = 1;
+            var len = oldMonthLength(py, m);
+            while (doy >= len && m < 12) {
+                doy -= len;
+                m++;
+                len = oldMonthLength(py, m);
+            }
+            return [py, m, doy + 1];
+        }
         if (doy < 186) {
             return [py, doy / 31 + 1, doy % 31 + 1];
         }

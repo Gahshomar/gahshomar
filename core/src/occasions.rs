@@ -1,4 +1,11 @@
 //! Persian cultural occasions. Gahshomar shows no public holidays, only these.
+//!
+//! An occasion on a fixed Persian date has the same month and day number in
+//! every year, also in 1290 to 1303, whose months had other lengths (see
+//! [`crate::day`]): Mehregan is 10 Mehr of that year's Mehr. Where that year's
+//! month is too short for the day, the occasion is on the month's last day,
+//! as a yearly event is: Yalda, 30 Azar, is on 29 Azar in the seven of those
+//! years whose Azar had 29 days.
 
 use serde::{Deserialize, Serialize};
 
@@ -78,7 +85,10 @@ pub fn occasions_in_year(year: i32) -> Vec<Occasion> {
     DEFS.iter()
         .filter_map(|d| {
             let date = match d.rule {
-                Rule::Fixed(m, dd) => Day::from_persian(year, m, dd).ok()?,
+                Rule::Fixed(m, dd) => {
+                    let length = month_length(CalendarKind::Persian, year, m)?;
+                    Day::from_persian(year, m, dd.min(length)).ok()?
+                }
                 Rule::EveOfLastWednesday => {
                     // The last Wednesday of the year is the year's last day or
                     // up to six days before it; the eve is the day before that.
@@ -175,6 +185,26 @@ mod tests {
         assert_eq!((all[0].key.as_str(), all[0].date), ("nowruz", Day::MIN));
         assert_eq!(all.last().unwrap().key, "chaharshanbe-suri");
         assert!(occasions_between(Day::MAX, Day::MIN).is_empty());
+    }
+
+    /// In 1290 to 1303 an occasion keeps its month and day number in that year's months, and
+    /// one whose day the month lacks is on the month's last day.
+    #[test]
+    fn occasions_in_the_years_of_other_month_lengths() {
+        // 10 Mehr 1300: Mehr began a day later than today's months give.
+        assert_eq!(on(1300, "mehregan"), Day::from_persian(1300, 7, 10).unwrap().to_iso());
+        assert_eq!(on(1300, "mehregan"), "1921-10-03");
+        // Azar had 29 days in 1299 and 30 in 1300.
+        assert_eq!(month_length(CalendarKind::Persian, 1299, 9), Some(29));
+        assert_eq!(on(1299, "yalda"), Day::from_persian(1299, 9, 29).unwrap().to_iso());
+        assert_eq!(on(1300, "yalda"), Day::from_persian(1300, 9, 30).unwrap().to_iso());
+        let short: Vec<i32> = (1290..=1303).filter(|&y| Day::from_persian(y, 9, 30).is_err()).collect();
+        assert_eq!(short, [1290, 1291, 1294, 1295, 1298, 1299, 1303]);
+        // Yalda is still the eve of the first of Dey in each of them.
+        for y in 1290..=1303 {
+            let yalda = occasions_in_year(y).into_iter().find(|o| o.key == "yalda").unwrap().date;
+            assert_eq!(yalda.add_days(1), Day::from_persian(y, 10, 1), "{y}");
+        }
     }
 
     #[test]

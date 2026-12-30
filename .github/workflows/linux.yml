@@ -41,6 +41,10 @@ jobs:
           target/debug/gahshomar month
           target/debug/gahshomar --lang fa month
           target/debug/gahshomar convert 1405-01-01 | grep -q "March 21, 2026"
+          # 1290 to 1303: the day as written then, and the note that a document may differ by a day.
+          target/debug/gahshomar --lang en convert 1299-12-03 | grep -q "Monday  February 21, 1921"
+          target/debug/gahshomar --lang en convert 1299-12-03 | grep -q "may differ by a day"
+          test "$(target/debug/gahshomar --lang en convert 1405-01-01 | wc -l)" = 2
           target/debug/gahshomar upcoming
       - name: D-Bus service
         run: dbus-run-session -- linux/tests/dbus-smoke.sh target/debug/gahshomar

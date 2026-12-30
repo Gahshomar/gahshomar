@@ -12,7 +12,10 @@ private func iso(_ date: Date) -> String {
 
 private func dateText(_ g: GlanceData, _ day: String, first: CalendarKind) -> String {
     let f = g.fmt
-    return f.weekday(day) + " " + f.long(day, first) + " (" + f.long(day, first.other) + ")"
+    let text = f.weekday(day) + " " + f.long(day, first) + " (" + f.long(day, first.other) + ")"
+    // Before 1304 a document of the time may differ by a day: the core's note goes with the date.
+    guard let note = f.dateNote(day) else { return text }
+    return text + "\n" + note
 }
 
 struct TodayPersianDateIntent: AppIntent {
@@ -58,7 +61,8 @@ struct FromPersianIntent: AppIntent {
     static var title: LocalizedStringResource = "Convert Persian Date"
     static var description = IntentDescription("Converts a date in the Persian calendar to the Gregorian calendar.")
 
-    @Parameter(title: "Day", inclusiveRange: (1, 31))
+    // Up to 32: Khordad 1302 had 32 days. The core says whether the month has the day.
+    @Parameter(title: "Day", inclusiveRange: (1, 32))
     var day: Int
     @Parameter(title: "Month")
     var month: PersianMonth

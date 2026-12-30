@@ -114,7 +114,7 @@ enum Cmd {
         #[arg(long, default_value_t = gahshomar_core::events::COMING_UP_DAYS)]
         days: u32,
     },
-    /// A date in the other calendar: YYYY-MM-DD (years before 1799 are read as Persian)
+    /// A date in the other calendar: YYYY-MM-DD (years before 1799 are read as Persian; a date before 1304 comes with a note)
     Convert {
         date: String,
         /// Read the date in this calendar instead of guessing from the year
@@ -191,6 +191,17 @@ fn cal_of(c: CalArg) -> CalendarKind {
         CalArg::Persian => CalendarKind::Persian,
         CalArg::Gregorian => CalendarKind::Gregorian,
     }
+}
+
+/// What `convert` prints for a day: the day in both calendars, and for a day before 1304
+/// the core's note that a document of the time may differ by a day.
+fn converted(ctx: &Ctx, d: Day) -> Vec<String> {
+    let mut lines: Vec<String> = [CalendarKind::Persian, CalendarKind::Gregorian]
+        .iter()
+        .map(|c| format!("{}  {}", ctx.weekday(d), ctx.long(d, *c)))
+        .collect();
+    lines.extend(gahshomar_core::format::date_note(d, ctx.lang).map(str::to_string));
+    lines
 }
 
 /// What `convert` says about a real date outside the core's range. It names the calendar the
@@ -366,8 +377,7 @@ fn run(cmd: Cmd, ctx: &Ctx, lang: Option<Lang>, book: &gahshomar_core::EventBook
             let typed = gahshomar_core::typed::read_typed_date(&date, from.map(cal_of));
             match typed.map(|t| (t.day(), t.calendar)) {
                 Some((Ok(d), _)) => {
-                    println!("{}  {}", ctx.weekday(d), ctx.long(d, CalendarKind::Persian));
-                    println!("{}  {}", ctx.weekday(d), ctx.long(d, CalendarKind::Gregorian));
+                    println!("{}", converted(ctx, d).join("\n"));
                     0
                 }
                 // A real date the core has no answer for is said to be that, not mistyped.
@@ -593,6 +603,25 @@ fn open(_date: Option<&str>, _flags: &[&str]) -> i32 {
 mod tests {
     use super::*;
     use gahshomar_core::typed::typed_day;
+
+    /// A date of 1290 to 1303 is the day as written then, and every date before 1304 comes
+    /// with the note; later dates are two lines as before.
+    #[test]
+    fn convert_says_when_a_document_may_differ() {
+        let ctx = Ctx::new(&gahshomar_linux::Prefs::for_lang(gahshomar_core::Lang::En, false));
+        let (coup, _) = typed_day("1299/12/3", None).unwrap();
+        let lines = converted(&ctx, coup);
+        assert_eq!(&lines[..2], ["Monday  3 Esfand 1299", "Monday  February 21, 1921"]);
+        assert!(lines[2].contains("1290 to 1303") && lines[2].contains("may differ by a day"), "{}", lines[2]);
+        assert!(converted(&ctx, typed_day("1285/5/14", None).unwrap().0)[2].contains("counted back"));
+        assert_eq!(
+            converted(&ctx, typed_day("1304/1/11", None).unwrap().0),
+            ["Tuesday  11 Farvardin 1304", "Tuesday  March 31, 1925"]
+        );
+        assert_eq!(typed_day("1302/3/32", None).map(|(d, _)| d.to_iso()), Some("1923-06-22".to_string()));
+        let fa = Ctx::new(&gahshomar_linux::Prefs::for_lang(gahshomar_core::Lang::Fa, false));
+        assert!(converted(&fa, coup)[2].contains("۱۲۹۰"));
+    }
 
     /// The message for a date outside the range leads back inside it: each end of the range it
     /// names is read as that day when typed back the way the message says.

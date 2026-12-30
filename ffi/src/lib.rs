@@ -486,12 +486,31 @@ pub fn days_between(from: &str, to: &str) -> R<i32> {
     Ok(day(from)?.days_until(day(to)?))
 }
 
+/// Whether the year has 366 days. It does not say how long Esfand is in 1290
+/// to 1303: ask `month_length`.
 #[uniffi::export]
 pub fn is_leap_year(calendar: CalendarKind, year: i32) -> bool {
     core::day::is_leap_year(calendar.into(), year)
 }
 
-/// The longest a month can be in any year: for day pickers (Esfand 30, February 29).
+/// The days of one month of one year, 28 to 32 (a Persian month of 1290 to
+/// 1303 can have 32). None when the year is outside the range or the month is
+/// not 1 to 12.
+#[uniffi::export]
+pub fn month_length(calendar: CalendarKind, year: i32, month: u8) -> Option<u8> {
+    core::day::month_length(calendar.into(), year, month)
+}
+
+/// What to say with the Persian date of a day before Nowruz 1304 (1925): how
+/// the date was worked out, and that a document of the time may differ by a
+/// day. None from 1304 on.
+#[uniffi::export]
+pub fn date_note(iso: &str, lang: Lang) -> R<Option<String>> {
+    Ok(core::format::date_note(day(iso)?, lang.into()).map(str::to_string))
+}
+
+/// The longest a month is in today's calendar: the days a yearly event can be
+/// on, for the event editor's day picker (Esfand 30, February 29).
 #[uniffi::export]
 pub fn max_month_length(calendar: CalendarKind, month: u8) -> u8 {
     core::day::max_month_length(calendar.into(), month)
@@ -795,6 +814,22 @@ mod tests {
         assert_eq!(from_ymd(CalendarKind::Persian, 1405, 7, 31), Err(CoreError::InvalidDate));
         assert_eq!(weekday_of("2026-12-18").unwrap(), Weekday::Friday);
         assert_eq!(days_between("2026-12-18", "2027-03-21").unwrap(), 93);
+    }
+
+    /// 1290 to 1303, as the apps meet them: the months of the time, and the note for the date.
+    #[test]
+    fn months_of_the_time() {
+        assert_eq!(from_ymd(CalendarKind::Persian, 1299, 12, 3).unwrap(), "1921-02-21");
+        assert_eq!(ymd_of("1923-06-22", CalendarKind::Persian).unwrap(), Ymd { year: 1302, month: 3, day: 32 });
+        let m = make_month(CalendarKind::Persian, 1302, 3).unwrap();
+        assert_eq!((m.length, clamp_day(&m, 40).unwrap().as_str()), (32, "1923-06-22"));
+        assert_eq!(next_month(&m).unwrap().first_day, "1923-06-23");
+        assert_eq!(month_length(CalendarKind::Persian, 1303, 12), Some(30));
+        assert_eq!(month_length(CalendarKind::Persian, 1405, 13), None);
+        assert!(is_leap_year(CalendarKind::Persian, 1300) && !is_leap_year(CalendarKind::Persian, 1303));
+        assert_eq!(max_month_length(CalendarKind::Persian, 3), 31);
+        assert!(date_note("1921-02-21", Lang::En).unwrap().unwrap().contains("may differ by a day"));
+        assert_eq!(date_note("1925-03-21", Lang::Fa).unwrap(), None);
     }
 
     /// The edges of the range, as the apps meet them: an error, never an unchecked date.

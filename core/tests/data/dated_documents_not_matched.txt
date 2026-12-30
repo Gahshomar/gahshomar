@@ -1,0 +1,41 @@
+# Dated documents of 1290 to 1303 AP that the core does NOT reproduce: the
+# same columns as dated_documents.txt, then " | " and the reason. They are
+# kept here so that the table's misses are in plain sight; the test
+# (core/tests/golden.rs, dated_documents_of_the_time) fails when one of them
+# starts to match, so that it is moved to the other file.
+#
+# The table is a reconstruction (core/src/day.rs): a month whose sign the sun
+# entered within about an hour of noon may have begun a day earlier or later,
+# and a masthead or heading can be wrong by a day.
+#
+# 30 pairs.
+1915-07-20 1294-04-27 W newspaper masthead: Ershad no. 689 | the table is 1 day earlier than the document; no other document of that month was found
+1917-12-21 1296-09-30 W newspaper masthead (Sadr Hashemi vol. 3 p. 16) | the table is 1 day later than the document; no other document of that month was found
+1919-12-19 1298-09-29 W newspaper masthead: Seda-ye Tehran no.2 | the table is 3 days later than the document; the sun entered the sign 5 minutes after noon, so the month may have begun a day earlier; more than a month start can explain, so a slip in the source is likely; no other document of that month was found
+1920-02-03 1298-11-13 W newspaper masthead: Akhtar-e Masud (Isfahan) no. 1 | the table is 1 day earlier than the document; the sun entered the sign 41 minutes before noon, so the month may have begun a day later; no other document of that month was found
+Sat 1299-01-02 w newspaper masthead: Golestan Shiraz | the weekday is not the one the table gives; 3 other documents of that month agree with the table
+Sat 1299-06-21 w newspaper masthead: Zaban-e Zanan Isfahan | the weekday is not the one the table gives; 1 other document of that month agrees with the table
+1921-02-24 1299-12-07 W history written in 1944, a summons by the prime minister | the table is 1 day later than the document; 5 other documents of that month agree with the table
+1921-04-20 1300-01-30 W newspaper masthead (Sadr Hashemi vol. 4 p. 236) | the table is 1 day earlier than the document; no other document of that month was found
+1921-06-21 1300-04-01 W history written in 1944, a manifesto | the table is 1 day later than the document; 2 other documents of that month agree with the table
+1921-07-31 1300-05-09 W Majlis proceedings, heading of sitting 5 | the table is 1 day later than the document; 8 other documents of that month agree with the table
+1921-08-18 1300-05-24 W Majlis proceedings, heading of sitting 15 | the table is 2 days earlier than the document; more than a month start can explain, so a slip in the source is likely; 8 other documents of that month agree with the table
+1921-09-07 1300-06-16 W newspaper masthead: Siyasat no.1 | the table is 1 day later than the document; 5 other documents of that month agree with the table
+1921-10-03 1300-07-09 W history written in 1944, death of the gendarmerie commander of Khorasan | the table is 1 day earlier than the document; 5 other documents of that month agree with the table
+1922-02-07 1300-11-19 G newspaper masthead: Mihan no.91 | the table is 1 day later than the document; 6 other documents of that month agree with the table
+1922-07-09 1301-04-16 W newspaper masthead: Esteqamat no. 1 | the table is 2 days earlier than the document; more than a month start can explain, so a slip in the source is likely; 10 other documents of that month agree with the table
+1922-08-20 1301-05-26 W Majlis proceedings, heading of sitting 128 | the table is 2 days earlier than the document; more than a month start can explain, so a slip in the source is likely; 9 other documents of that month agree with the table
+1922-09-24 1301-06-31 W Majlis proceedings, heading of sitting 139 | the table is 1 day earlier than the document; 8 other documents of that month agree with the table
+1923-01-30 1301-11-09 W Majlis proceedings, heading of sitting 216 | the table is 1 day earlier than the document; 17 other documents of that month agree with the table
+1923-02-10 1301-11-22 W newspaper masthead: Tufan | the table is 1 day later than the document; 17 other documents of that month agree with the table
+1923-04-12 1302-01-23 W Majlis proceedings, heading of sitting 257 | the table is 1 day later than the document; 11 other documents of that month agree with the table
+1923-05-06 1302-02-15 W newspaper masthead: Asr-e Nehzat | the table is 1 day earlier than the document; 1 other document of that month agrees with the table
+1923-09-06 1302-06-13 W newspaper masthead: Golshan | the table is 1 day earlier than the document; 2 other documents of that month agree with the table
+1923-10-16 1302-07-22 W newspaper masthead: Bohlul no. 17 | the table is 1 day earlier than the document; 2 other documents of that month agree with the table
+Sat 1302-08-04 w newspaper masthead: Now Bahar | the weekday is not the one the table gives; 2 other documents of that month agree with the table
+1923-11-15 1302-08-23 W newspaper masthead: Tufan | the table is 1 day later than the document; 2 other documents of that month agree with the table
+1923-12-15 1302-09-22 W newspaper masthead (Sadr Hashemi vol. 4 p. 254) | the table is 1 day earlier than the document; the sun entered the sign 27 minutes before noon, so the month may have begun a day later; 4 other documents of that month agree with the table
+1924-04-01 1303-01-13 W newspaper masthead (Sadr Hashemi vol. 4 p. 42) | the table is 1 day later than the document; 1 other document of that month agrees with the table
+1924-07-11 1303-04-21 W newspaper masthead: Naser al-Melleh | the table is 1 day later than the document; 13 other documents of that month agree with the table
+1924-09-21 1303-06-28 W Majlis proceedings, heading of sitting 60 | the table is 1 day earlier than the document; 10 other documents of that month agree with the table
+1925-03-14 1303-12-23 W Majlis proceedings, heading of sitting 141 | the table is 1 day earlier than the document; 12 other documents of that month agree with the table

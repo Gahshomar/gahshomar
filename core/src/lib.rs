@@ -39,7 +39,8 @@ pub use pins::PinRow;
 /// What can go wrong in the core.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Error {
-    /// The date does not exist (such as 31 Mehr or 30 Esfand in a common year).
+    /// The date does not exist (such as 31 Mehr or 30 Esfand in a common year,
+    /// or 31 Farvardin 1290, when Farvardin had 30 days).
     InvalidDate,
     /// The day, month or year is outside the supported range: 1 Farvardin 1178
     /// (1799-03-21) to the last day of 3000 AP (3622-03-20). See [`day`].

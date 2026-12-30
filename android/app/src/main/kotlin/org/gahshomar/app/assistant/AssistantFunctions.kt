@@ -63,7 +63,8 @@ class Assistant(private val store: Store, private val clock: () -> String = { to
 
     fun iso(year: Int, month: Int, day: Int, calendar: String): String {
         val cal = calendarOf(calendar)
-        if (month !in 1..12 || day !in 1..31) throw AppFunctionInvalidArgumentException("Month must be 1 to 12 and day 1 to 31.")
+        // Up to 32: Khordad 1302 had 32 days. The core says whether the month has the day.
+        if (month !in 1..12 || day !in 1..32) throw AppFunctionInvalidArgumentException("Month must be 1 to 12 and day 1 to 32.")
         return try {
             fromYmd(cal, year, month.toUByte(), day.toUByte())
         } catch (e: CoreException) {

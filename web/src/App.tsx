@@ -102,7 +102,9 @@ export function App() {
   const setCal = (c: Cal) => { const m = core.monthOf(c, sel); setPrefs({ ...prefs, cal: c }); setView(m); };
   const newEvent = () => {
     const p = core.ymdOf(sel, 'persian');
-    setEditing({ isNew: true, ev: { id: 'e' + Date.now().toString(36), title: '', cal: 'persian', m: p.month, d: p.day, alarm: 1, note: '' } });
+    // A yearly event is on a day of today's calendar: 32 Khordad 1302 starts one on 31 Khordad.
+    const d = Math.min(p.day, core.maxMonthLength('persian', p.month));
+    setEditing({ isNew: true, ev: { id: 'e' + Date.now().toString(36), title: '', cal: 'persian', m: p.month, d, alarm: 1, note: '' } });
   };
 
   const ctx: AppCtx = { f, cal, today, rtl: lg.dir === 'rtl', book, toast };

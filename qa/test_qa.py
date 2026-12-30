@@ -167,17 +167,61 @@ def test_what_is_said_about_the_dates_is_what_is_known(tmp_path, monkeypatch):
     # The sentence the README had: more than is known, and none of the four facts.
     (tmp_path / readme).write_text("Calendar arithmetic is ICU4X's, whose Persian calendar follows\nthe official astronomical calendar from 1178 to 3000 AP.\n")
     bad = check.dates_claimed_as_known([readme])
-    assert len(bad) == 5 and any('claims more than is known' in b for b in bad), bad
+    assert len(bad) == 6 and any('claims more than is known' in b for b in bad), bad
     (tmp_path / readme).write_text('The years 1206 to 1498 match the table. Years up to 1502 AP\n(2123) are set by astronomy; later years are\n'
-                                   'projections. Dates before 1304\n(1925) use the month lengths of today.\n')
+                                   'projections. Dates before 1304\n(1925) may differ by a day; 1290 to 1303 use the months of the time.\n')
     assert check.dates_claimed_as_known([readme]) == []
     # The same in a doc comment and in a string that runs over lines.
-    (tmp_path / day).write_text('//! 1206 to 1498 match. Through 1502 AP\n//! (2123) astronomy; then projections. Before 1304 AP\n//! (1925) month lengths.\n'
+    (tmp_path / day).write_text('//! 1206 to 1498 match. Through 1502 AP\n//! (2123) astronomy; then projections. Before 1304 AP\n//! (1925) a day may differ; 1290 to\n//! 1303 as written.\n'
                                 + '\n'.join(c for c in check.RANGE_CONSTS) + '\n')
     assert check.dates_claimed_as_known([day]) == []
     (tmp_path / day).write_text((tmp_path / day).read_text().replace('-62_377', '-100_000'))
     bad = check.dates_claimed_as_known([day])
     assert len(bad) == 1 and 'MIN_UNIX_DAYS' in bad[0], bad
+
+
+def test_the_months_of_1290_to_1303_are_one_table(tmp_path, monkeypatch):
+    """Rule dates-1290-1303-as-written: the core's table is the decided one, the Garmin app and the
+    GNOME extension carry the same, the documents it is tested against stay, and the texts say it."""
+    assert check.months_of_1290_to_1303_one_table(check.tracked()) == []
+    assert len(check.OLD_MONTHS) == 14 * 12
+    # Every year is as long as the time from its Nowruz to the next: 366 days in 1292, 1296 and 1300.
+    lengths = [sum(int(c) + 29 for c in check.OLD_MONTHS[12 * i:12 * i + 12]) for i in range(14)]
+    assert lengths == [366 if 1290 + i in (1292, 1296, 1300) else 365 for i in range(14)]
+    real = {p: check.text_of(p) for p in [check.DAY_RS, check.DOCUMENTS, 'core/tests/golden.rs', 'core/README.md'] + [p for p, _ in check.OLD_COPIES]}
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    for p, t in real.items():
+        os.makedirs(os.path.dirname(tmp_path / p), exist_ok=True)
+        (tmp_path / p).write_text(t)
+    files = list(real) + [check.DOCUMENTS.replace('.txt', '_not_matched.txt')]
+    assert check.months_of_1290_to_1303_one_table(files) == []
+    day = tmp_path / check.DAY_RS
+    # One month of 1299 a day longer, as if today's months were put back: a new decision, not an edit.
+    row = '[31, 31, 31, 31, 32, 31, 30, 30, 29, 30, 29, 30], // 1299'
+    assert row in real[check.DAY_RS]
+    day.write_text(real[check.DAY_RS].replace(row, '[31, 31, 31, 31, 31, 31, 30, 30, 30, 30, 30, 29], // 1299'))
+    bad = check.months_of_1290_to_1303_one_table(files)
+    assert len(bad) == 1 and 'the months of 1299 are not the decided ones' in bad[0], bad
+    day.write_text(real[check.DAY_RS].replace('RECONSTRUCTED_MONTHS: [[u8; 12]; 14]', 'MONTHS: [[u8; 12]; 14]'))
+    assert ['no table of the months' in b for b in check.months_of_1290_to_1303_one_table(files)] == [True]
+    day.write_text(real[check.DAY_RS])
+    # A copy that was not written again by its generator.
+    for p, _ in check.OLD_COPIES:
+        (tmp_path / p).write_text(real[p].replace(check.OLD_MONTHS, check.OLD_MONTHS[:-1] + '2'))
+        bad = check.months_of_1290_to_1303_one_table(files)
+        assert len(bad) == 1 and bad[0].startswith(p) and 'run the generator' in bad[0], bad
+        (tmp_path / p).write_text(real[p])
+    # The coup's date leaves the documents; the golden test stops asking for 4 Aban 1298; the README stops saying it.
+    (tmp_path / check.DOCUMENTS).write_text(real[check.DOCUMENTS].replace('1921-02-21 1299-12-03 G', '1921-02-22 1299-12-03 G'))
+    assert ['"1921-02-21 1299-12-03 G" is gone' in b for b in check.months_of_1290_to_1303_one_table(files)] == [True]
+    (tmp_path / check.DOCUMENTS).write_text(real[check.DOCUMENTS])
+    assert any('not give' in b for b in check.months_of_1290_to_1303_one_table(list(real)))
+    assert any('are missing' in b for b in check.months_of_1290_to_1303_one_table([check.DAY_RS]))
+    (tmp_path / 'core/tests/golden.rs').write_text(real['core/tests/golden.rs'].replace('"1919-10-28"', '"1919-10-27"'))
+    assert ['1919-10-28' in b for b in check.months_of_1290_to_1303_one_table(files)] == [True]
+    (tmp_path / 'core/tests/golden.rs').write_text(real['core/tests/golden.rs'])
+    (tmp_path / 'core/README.md').write_text(real['core/README.md'].replace('4 Aban 1298', '4 Aban'))
+    assert ['core/README.md: must say' in b for b in check.months_of_1290_to_1303_one_table(files)] == [True]
 
 
 def test_front_page_with_its_own_dates_fails(tmp_path, monkeypatch):

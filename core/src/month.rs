@@ -29,7 +29,7 @@ pub struct Month {
     /// 1 to 12.
     pub month: u8,
     pub first_day: Day,
-    /// 29 to 31.
+    /// 28 to 31; a Persian month of 1290 to 1303 has 29 to 32 (see [`crate::day`]).
     pub length: u8,
 }
 
@@ -255,6 +255,44 @@ mod tests {
                 assert_eq!(d.in_month, (own.year, own.month) == (m.year, m.month));
             }
         }
+    }
+
+    /// The months of 1290 to 1303 had 29 to 32 days: each has a page with all its days, one
+    /// after the other, and the grid of a month of 32 days has a place for the 32nd.
+    #[test]
+    fn months_of_29_to_32_days() {
+        let khordad = Month::new(CalendarKind::Persian, 1302, 3).unwrap();
+        assert_eq!((khordad.length, khordad.first_day.to_iso().as_str()), (32, "1923-05-22"));
+        assert_eq!(khordad.last_day().persian(), Ymd { year: 1302, month: 3, day: 32 });
+        assert_eq!(khordad.clamp_day(32), khordad.last_day());
+        assert_eq!(khordad.next().unwrap().first_day.to_iso(), "1923-06-23");
+        let g = MonthGrid::new(khordad, Weekday::Saturday, Day::MIN, None).unwrap();
+        let last = g.days.iter().rfind(|d| d.in_month).unwrap();
+        assert_eq!((last.day_of_month, last.date), (32, khordad.last_day()));
+        assert_eq!(Month::containing(CalendarKind::Persian, khordad.last_day()), Ok(khordad));
+        let mut lengths = std::collections::BTreeSet::new();
+        let mut m = Month::new(CalendarKind::Persian, 1289, 12).unwrap();
+        while m.year < 1304 {
+            let next = m.next().unwrap();
+            assert_eq!(m.last_day().add_days(1), Ok(next.first_day), "{m:?}");
+            assert_eq!(next.prev(), Ok(m));
+            check_grid(next);
+            if next.year < 1304 {
+                lengths.insert(next.length);
+            }
+            m = next;
+        }
+        assert_eq!(lengths.into_iter().collect::<Vec<u8>>(), [29, 30, 31, 32]);
+        // A month of 32 days that begins on the week's last day still fits in six weeks.
+        for week_start in [Weekday::Saturday, Weekday::Sunday, Weekday::Monday] {
+            for y in 1290..=1303 {
+                for m in Month::months_of_year(CalendarKind::Persian, y).unwrap() {
+                    assert!(MonthGrid::new(m, week_start, Day::MIN, None).unwrap().days.len() <= 42);
+                }
+            }
+        }
+        // The selected day stays where the next month has it: 32 Khordad, a month on, is 31 Tir.
+        assert_eq!(khordad.next().unwrap().clamp_day(32).persian(), Ymd { year: 1302, month: 4, day: 31 });
     }
 
     /// The first and last month of each calendar: their grids hold no day the core rejects,
