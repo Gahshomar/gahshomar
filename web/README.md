@@ -8,6 +8,10 @@ calendar with cultural occasions, yearly events on Persian dates, `.ics` export 
 - All date logic, names, events, occasions and the `.ics` file come from the Rust core
   (`../core`), compiled to WebAssembly by `../wasm`. `src/core.ts` is the only place that loads it.
 - UI strings are in `src/i18n.ts` (Persian and English; missing keys fall back to English).
+- The build also writes `site-core.js` (from `src/site.ts`), always under that name: the front page
+  of gahshomar.org loads it as `app/site-core.js` for today's date, the next occasion and the names
+  of the occasions, so the website runs on the same core as the app. `python3 ../site/tools/preview.py`
+  serves the website with this build under `/app/`, as it is published.
 
 ## Develop
 
@@ -40,7 +44,8 @@ Icons: `node ../data/icons/build.mjs` writes every app's icons, those in `public
 ## Deploy
 
 `.github/workflows/web.yml` checks every change (type check, unit tests, build, Playwright end-to-end
-tests in Persian and English on a desktop and a phone). The site itself is published by
+tests in Persian and English on a desktop and a phone, and of the website with this build under
+`/app/`). The site itself is published by
 [Gahshomar/gahshomar.github.io](https://github.com/Gahshomar/gahshomar.github.io), whose workflow pulls
 `master` of this repository hourly, builds `web/` and commits the result there; GitHub Pages serves it at
 gahshomar.org.

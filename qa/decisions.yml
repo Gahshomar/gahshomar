@@ -92,6 +92,32 @@ rules:
     applies: [site]
     review: Do the website and store pictures use only the neutral ground, ink controls and Estedad, with real screens in cleanly cut real devices, in light and dark?
 
+  - id: site-date-from-core
+    since: 2026-12-30
+    rule: >-
+      The website's front page takes today's date in both calendars, the countdown to the next
+      occasion and the names of the occasions from the Rust core, as the web app has it
+      (app/site-core.js, built from web/src/site.ts), so that it says what the apps say. The page
+      has no calendar rules, no occasion dates and no list of occasions of its own, and it does not
+      ask the browser's own calendar. The core is loaded after the first paint. Until it is there,
+      and when it cannot be loaded, the page shows no date: none is better than a wrong one. The
+      date changes at local midnight without a reload.
+    applies: [site, web]
+    auto: site_date_from_core
+    review: On the front page, are the date, the next occasion and its days those the apps show on the same day, in Persian and English, and is every occasion of the apps listed?
+
+  - id: support-page
+    since: 2026-12-30
+    rule: >-
+      gahshomar.org/support/ says, in English and in Persian, how to get help: where a problem is
+      reported (the list of issues on GitHub), what to write there, that the app has no account
+      and keeps its data on the device, and where the privacy page is. It names no person and
+      gives no phone number or email address. The website's footer leads to it, and it is the
+      support address of the App Store page (ios/appstore/settings.json).
+    applies: [site, ios]
+    auto: support_page
+    review: Does the Support page say the same in both languages, and does it name a person, a phone number or an email address anywhere?
+
   - id: web-platform-look
     since: 2026-12-19
     rule: >-
@@ -211,8 +237,7 @@ rules:
       Mehregan is on 10 Mehr (not 16 Mehr, which is the same day counted in months of 30 days).
       Chaharshanbe Suri is the evening before the last Wednesday of the year and belongs to the
       Persian year it falls in: the one in Esfand 1405 is that of 1405. The dates are the core's;
-      the Garmin app, the GNOME extension and the website's countdown, which cannot call the core,
-      carry the same ones.
+      the Garmin app and the GNOME extension, which cannot call the core, carry the same ones.
     applies: [all]
     auto: occasion_dates_match_the_core
     review: Is Mehregan on 10 Mehr wherever it shows, and is Chaharshanbe Suri listed under the year it is in?

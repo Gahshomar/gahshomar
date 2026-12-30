@@ -8,7 +8,9 @@ name: Web app
 on:
   push:
     branches: [master]
-    paths: ['core/**', 'wasm/**', 'web/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/web.yml', '.github/actions/wasm-tools/**', '.github/actions/playwright/**']
+    # The website's pages too (not its pictures): the suite opens them with this build of the app
+    # under /app/, where the front page gets its date from (web/e2e/site.spec.ts).
+    paths: ['core/**', 'wasm/**', 'web/**', 'site/index.html', 'site/icon.svg', 'site/fonts/**', 'site/privacy/**', 'site/support/**', 'site/code-signing/**', 'site/tools/build_site.py', 'site/tools/preview.py', 'Cargo.toml', 'Cargo.lock', '.github/workflows/web.yml', '.github/actions/wasm-tools/**', '.github/actions/playwright/**']
 
 permissions:
   contents: read
@@ -49,6 +51,8 @@ jobs:
           npm test
           npm run build
       - uses: ./.github/actions/playwright
+      # The suite also serves the website as it is published, with this build under /app/
+      # (site/tools/preview.py), for the front page's date and the Support page.
       - name: End-to-end tests (Playwright, Persian and English, desktop and phone)
         working-directory: web
         run: npm run e2e

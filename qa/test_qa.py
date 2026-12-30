@@ -106,7 +106,7 @@ def test_short_name_in_a_page_title_fails(tmp_path, monkeypatch):
 def test_occasion_copies_must_say_what_the_core_says(tmp_path, monkeypatch):
     real = check.text_of(check.OCCASIONS_RS)
     monkeypatch.setattr(check, 'ROOT', str(tmp_path))
-    for p in (check.OCCASIONS_RS, check.GARMIN_TABLES, check.GNOME_TABLES, check.SITE_PAGE):
+    for p in (check.OCCASIONS_RS, check.GARMIN_TABLES, check.GNOME_TABLES):
         os.makedirs(os.path.dirname(tmp_path / p), exist_ok=True)
     (tmp_path / check.OCCASIONS_RS).write_text(real)
     core = check.core_occasions()
@@ -114,11 +114,10 @@ def test_occasion_copies_must_say_what_the_core_says(tmp_path, monkeypatch):
     months, days = [m for _, m, _ in core.values()], [d for _, _, d in core.values()]
     garmin = f'const OCC_MONTH = {months};\nconst OCC_DAY = {days};\n'
     gnome = json.dumps({'occasions': [{'key': k, 'm': m, 'd': d} for k, (_, m, d) in core.items()]}, indent=2, sort_keys=True)
-    site = "occ: ['Yalda night', 'Chaharshanbe Suri', 'Nowruz', 'Sizdah Bedar', 'Sadeh', 'Mehregan'],\nconst OCC = [[9, 30, 0], [1, 1, 2], [7, 10, 5]];\n"
-    files = [check.OCCASIONS_RS, check.GARMIN_TABLES, check.GNOME_TABLES, check.SITE_PAGE]
+    files = [check.OCCASIONS_RS, check.GARMIN_TABLES, check.GNOME_TABLES]
 
-    def problems(g=garmin, n=gnome, s=site, c=real):
-        for p, t in ((check.OCCASIONS_RS, c), (check.GARMIN_TABLES, g), (check.GNOME_TABLES, n), (check.SITE_PAGE, s)):
+    def problems(g=garmin, n=gnome, c=real):
+        for p, t in ((check.OCCASIONS_RS, c), (check.GARMIN_TABLES, g), (check.GNOME_TABLES, n)):
             (tmp_path / p).write_text(t)
         return check.occasion_dates_match_the_core(files)
 
@@ -128,13 +127,9 @@ def test_occasion_copies_must_say_what_the_core_says(tmp_path, monkeypatch):
     assert len(bad) == 1 and bad[0].startswith(check.GARMIN_TABLES), bad
     bad = problems(n=gnome.replace('"d": 10,\n      "key": "mehregan"', '"d": 16,\n      "key": "mehregan"'))
     assert len(bad) == 1 and bad[0].startswith(check.GNOME_TABLES), bad
-    bad = problems(s=site.replace('[7, 10, 5]', '[7, 16, 5]'))
-    assert len(bad) == 1 and 'Mehregan on 7/16' in bad[0] and '7/10' in bad[0], bad
-    # A row that points at Chaharshanbe Suri has no fixed date to be right about.
-    assert len(problems(s=site.replace('[1, 1, 2]', '[12, 25, 1]'))) == 1
     # The core itself moved back to 16 Mehr: the decision fails, and so does every copy.
     bad = problems(c=real.replace('Rule::Fixed(7, 10)', 'Rule::Fixed(7, 16)'))
-    assert any('mehregan is decided to be on 7/10' in b for b in bad) and len(bad) == 4, bad
+    assert any('mehregan is decided to be on 7/10' in b for b in bad) and len(bad) == 3, bad
 
 
 def test_a_surface_that_guesses_the_calendar_itself_fails(tmp_path, monkeypatch):
@@ -183,6 +178,67 @@ def test_what_is_said_about_the_dates_is_what_is_known(tmp_path, monkeypatch):
     (tmp_path / day).write_text((tmp_path / day).read_text().replace('-62_377', '-100_000'))
     bad = check.dates_claimed_as_known([day])
     assert len(bad) == 1 and 'MIN_UNIX_DAYS' in bad[0], bad
+
+
+def test_front_page_with_its_own_dates_fails(tmp_path, monkeypatch):
+    """The front page once worked the date out with the browser's calendar and knew five occasions."""
+    assert check.site_date_from_core(check.tracked()) == []
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    for d in ('site', 'web/src'):
+        os.makedirs(tmp_path / d)
+    (tmp_path / 'web/src/site.ts').write_text('export {};\n')
+    (tmp_path / 'web/vite.config.ts').write_text("input: { 'site-core': 'src/site.ts' }, entryFileNames: () => 'site-core.js'\n")
+    files = ['site/index.html', 'web/vite.config.ts', 'web/src/site.ts']
+    page = tmp_path / 'site/index.html'
+    page.write_text("<script>\nconst m = await import(new URL('app/site-core.js', document.baseURI).href);\n</script>\n")
+    assert check.site_date_from_core(files) == []
+    for own, what in (("new Intl.DateTimeFormat('en-u-ca-persian-nu-latn')", 'asks the browser'), ("now.toLocaleDateString('fa-IR')", 'asks the browser'),
+                      ('const OCC = [[9, 30, 0], [1, 1, 2]];', 'occasions of its own'), ("occ: ['Yalda night', 'Nowruz'],", 'occasions of its own')):
+        page.write_text("<script>\nimport('app/site-core.js');\n" + own + '\n</script>\n')
+        bad = check.site_date_from_core(files)
+        assert bad and all(b.startswith('site/index.html:3: ') and what in b for b in bad), (own, bad)
+    page.write_text('<script>render(lang);</script>\n')
+    assert ['does not load the core' in b for b in check.site_date_from_core(files)] == [True]
+    # The build must write the file the page asks for, under that name.
+    page.write_text("<script>import('app/site-core.js');</script>\n")
+    (tmp_path / 'web/vite.config.ts').write_text("build: { target: 'es2022' },\n")
+    assert len(check.site_date_from_core(files)) == 2
+    assert any('web/src/site.ts is missing' in b for b in check.site_date_from_core(files[:2]))
+
+
+def test_support_page_is_checked(tmp_path, monkeypatch):
+    assert check.support_page(check.tracked()) == []
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    for d in ('site/support', 'site/tools', 'ios/appstore'):
+        os.makedirs(tmp_path / d)
+    files = ['site/support/index.html', 'site/index.html', 'site/tools/build_site.py', 'ios/appstore/settings.json']
+    assert check.support_page(files[1:]) == ['site/support/index.html is missing']
+    part = '<section lang="{}"><a href="https://github.com/Gahshomar/gahshomar/issues">x</a> <a href="../privacy/">y</a> {}</section>'
+    # the fonts' code points and sizes in the style sheet are no phone numbers
+    style = '<style>@font-face{unicode-range:U+0600-06FF,U+0750-077F,U+1EE00-1EE03}h1{font:800 32px/1.25 x}</style>'
+
+    def write(en='Last updated 30 December 2026.', fa='آخرین به‌روزرسانی: ۹ دی ۱۴۰۵.', build="for d in ('privacy', 'support', 'code-signing'):",
+              foot='<a href="support/">Support</a>', url=check.SUPPORT_URL):
+        (tmp_path / files[0]).write_text(style + part.format('en', en) + part.format('fa', fa), encoding='utf-8')
+        (tmp_path / files[1]).write_text(foot)
+        (tmp_path / files[2]).write_text(build)
+        (tmp_path / files[3]).write_text(json.dumps({'supportUrl': url}))
+        return check.support_page(files)
+
+    assert write() == []
+    for contact in ('Write to help@example.org.', '<a href="mailto:x">Mail</a>', 'Call +41 44 123 45 67.', '<a href="tel:1">Call</a>', 'Call 021-5550-1234'):
+        assert any('no email address and no phone number' in b for b in write(en=contact)), contact
+    assert any('no email address and no phone number' in b for b in write(fa='تلفن ۰۲۱-۵۵۵۰-۱۲۳۴'))
+    assert any('does not copy the Support page' in b for b in write(build="for d in ('privacy', 'code-signing'):"))
+    assert any('footer' in b for b in write(foot='<a href="privacy/">Privacy</a>'))
+    bad = write(url='https://github.com/Gahshomar/gahshomar/issues')
+    assert len(bad) == 1 and 'supportUrl' in bad[0] and check.SUPPORT_URL in bad[0]
+    # one language alone, or a part without the way to report a problem
+    assert write() == []
+    (tmp_path / files[0]).write_text(part.format('en', ''), encoding='utf-8')
+    assert any('no part in Persian' in b for b in check.support_page(files))
+    (tmp_path / files[0]).write_text(part.format('en', '') + '<section lang="fa" dir="rtl"><a href="../privacy/">y</a></section>', encoding='utf-8')
+    assert ['Persian part does not link to where a problem is reported' in b for b in check.support_page(files)] == [True]
 
 
 def test_week_start_order_is_checked(tmp_path, monkeypatch):

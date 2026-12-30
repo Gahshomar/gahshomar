@@ -287,6 +287,7 @@ FULL_NAME = {
     'site/index.html': [f'<title>{FULL_EN}</title>', f"en: '{FULL_EN}', fa: '{FULL_FA}'",
                         '.replace(T[lang].name, FULL[lang])'],  # the platform pages' titles
     'site/privacy/index.html': [f'| {FULL_EN}</title>'],
+    'site/support/index.html': [f'| {FULL_EN}</title>'],
     'site/code-signing/index.html': [f'| {FULL_EN}</title>'],
     'ios/GahshomarKit/Sources/GahshomarKit/Strings.swift': [f'fullName: "{FULL_EN}"', f'fullName: "{FULL_FA}"'],
     'ios/GahshomarMac/Commands.swift': ['.applicationName: t.fullName'],
@@ -334,16 +335,16 @@ def store_materials_not_on_github(files):
     return bad
 
 
-# The occasions and their dates are the core's (core/src/occasions.rs). Three surfaces cannot call
+# The occasions and their dates are the core's (core/src/occasions.rs). Two surfaces cannot call
 # the core and carry a copy: the Garmin app and the GNOME extension (tables written from the core by
-# its generators) and the website's countdown (written by hand). Each copy must say what the core says.
+# its generators). Each copy must say what the core says. The website's countdown asks the core
+# (site_date_from_core).
 OCCASIONS_RS = 'core/src/occasions.rs'
 OCC_DEF = re.compile(r'Def\s*\{\s*key:\s*"([a-z-]+)",\s*en:\s*"([^"]+)",.*?rule:\s*Rule::(?:Fixed\((\d+),\s*(\d+)\)|(EveOfLastWednesday))', re.S)
 # Decided dates that a wrong "correction" in the core must not move (Mehregan: 10 Mehr, 2026-12-30).
 OCC_DECIDED = {'nowruz': (1, 1), 'sizdah-bedar': (1, 13), 'mehregan': (7, 10), 'yalda': (9, 30)}
 GARMIN_TABLES = 'garmin/source/CoreTables.mc'
 GNOME_TABLES = 'linux/gnome-shell/gahshomar@gahshomar.org/tables.js'
-SITE_PAGE = 'site/index.html'
 
 
 def core_occasions():
@@ -365,7 +366,6 @@ def occasion_dates_match_the_core(files):
     if 'chaharshanbe-suri' not in core or core['chaharshanbe-suri'][1:] != (0, 0):
         bad.append(f'{OCCASIONS_RS}: Chaharshanbe Suri is the eve of the last Wednesday of the year, not a fixed date')
     dates = [(m, d) for _, m, d in core.values()]
-    by_name = {en: (m, d) for en, m, d in core.values()}
     if GARMIN_TABLES in files:
         t = text_of(GARMIN_TABLES) or ''
         months, days = int_list(t, 'OCC_MONTH'), int_list(t, 'OCC_DAY')
@@ -384,21 +384,6 @@ def occasion_dates_match_the_core(files):
         if got != {k: (m, d) for k, (_, m, d) in core.items()}:
             bad.append(f'{GNOME_TABLES}: the occasions\' dates are not the core\'s; write it again with '
                        '`cargo run -p gahshomar-linux --example gnome_tables`')
-    if SITE_PAGE in files:
-        t = text_of(SITE_PAGE) or ''
-        names = re.search(r"occ:\s*\[([^\]]*)\]", t)
-        names = re.findall(r"'([^']*)'", names.group(1)) if names else []
-        rows = re.search(r'const OCC\s*=\s*\[((?:\s*\[[^\]]*\]\s*,?)*)\]', t)
-        rows = [[int(x) for x in re.findall(r'\d+', r)] for r in re.findall(r'\[([^\]]*)\]', rows.group(1))] if rows else []
-        if not rows:
-            bad.append(f'{SITE_PAGE}: the countdown\'s table of occasions (const OCC) was not found')
-        for row in rows:
-            name = names[row[2]] if len(row) == 3 and row[2] < len(names) else None
-            want = by_name.get(name)
-            if want is None:
-                bad.append(f'{SITE_PAGE}: const OCC row {row} names no occasion of the core')
-            elif tuple(row[:2]) != want:
-                bad.append(f'{SITE_PAGE}: the countdown has {name} on {row[0]}/{row[1]} (month/day); the core has it on {want[0]}/{want[1]}')
     return bad
 
 
@@ -468,6 +453,67 @@ def dates_claimed_as_known(files):
     return bad
 
 
+# The website's front page asks the core for the date; it works nothing out itself.
+SITE_OWN_DATES = [
+    (re.compile(r'\bIntl\.|toLocale\w*String|-u-ca-|ca-persian'), "asks the browser for a date or a calendar; the date comes from the core (app/site-core.js)"),
+    (re.compile(r'\bOCC\b|\bocc\s*:'), 'has a list of occasions of its own; their names and dates come from the core'),
+]
+
+
+def site_date_from_core(files):
+    bad = []
+    page = text_of('site/index.html') or ''
+    for rx, what in SITE_OWN_DATES:
+        for m in rx.finditer(page):
+            bad.append(f'site/index.html:{page.count(chr(10), 0, m.start()) + 1}: {what}')
+    if 'app/site-core.js' not in page:
+        bad.append('site/index.html: does not load the core (app/site-core.js)')
+    # The web app's build writes that file, under that name, from src/site.ts.
+    build = text_of('web/vite.config.ts') or ''
+    for want in ("'site-core.js'", "'src/site.ts'"):
+        if want not in build:
+            bad.append(f'web/vite.config.ts: should write the front page\'s part of the core: {want}')
+    if 'web/src/site.ts' not in files:
+        bad.append('web/src/site.ts is missing: the front page takes its date from it')
+    return bad
+
+
+SUPPORT_URL = 'https://gahshomar.org/support/'
+# An email address, a mail or phone link, or a phone number (eight digits or more, with the usual signs between them).
+CONTACT = re.compile(r'[\w.+-]+@[\w-]+\.[\w.-]+|mailto:|tel:|\+?[0-9۰-۹][0-9۰-۹ ().-]{6,}[0-9۰-۹]')
+
+
+def support_page(files):
+    p = 'site/support/index.html'
+    page = text_of(p) if p in files else None
+    if page is None:
+        return [f'{p} is missing']
+    bad = []
+    # Only what a visitor reads or follows: the style sheet's code points and sizes are no phone numbers.
+    body = re.sub(r'(?s)<style>.*?</style>', '', page)
+    for m in CONTACT.finditer(body):
+        bad.append(f'{p}: "{m.group(0)}": the Support page gives no email address and no phone number')
+    for lang in ('en', 'fa'):
+        m = re.search(rf'(?s)<section lang="{lang}"[^>]*>(.*?)</section>', body)
+        if not m:
+            bad.append(f'{p}: no part in {"English" if lang == "en" else "Persian"} (<section lang="{lang}">)')
+            continue
+        for href, what in (('https://github.com/Gahshomar/gahshomar/issues', 'where a problem is reported'), ('../privacy/', 'the privacy page')):
+            if f'href="{href}"' not in m.group(1):
+                bad.append(f'{p}: the {"English" if lang == "en" else "Persian"} part does not link to {what} ({href})')
+    if "'support'" not in (text_of('site/tools/build_site.py') or ''):
+        bad.append('site/tools/build_site.py: does not copy the Support page into the built site')
+    if 'href="support/"' not in (text_of('site/index.html') or ''):
+        bad.append('site/index.html: the footer does not lead to the Support page')
+    try:
+        url = json.loads(text_of('ios/appstore/settings.json') or '{}').get('supportUrl')
+    except ValueError:
+        url = None
+    if url != SUPPORT_URL:
+        bad.append(f'ios/appstore/settings.json: supportUrl is {url}, should be {SUPPORT_URL}')
+    return bad
+
+
 def ci_runs_what_changed(files):
     import ci_paths
     return ci_paths.missing()
@@ -476,8 +522,8 @@ def ci_runs_what_changed(files):
 CHECKS = {f.__name__: f for f in [ci_runs_what_changed, icons_match_canonical, masked_icons_full_bleed, solar_hijri_only_secondary,
                                   no_private_words, manifests_mit, icon_licence, no_notification_permission,
                                   coming_up_60_days, garmin_permissions, site_pictures_current, videos_have_captions, week_start_order, full_app_name,
-                                  store_materials_not_on_github, occasion_dates_match_the_core, typed_dates_read_by_the_core,
-                                  dates_claimed_as_known]}
+                                  store_materials_not_on_github, site_date_from_core, support_page,
+                                  occasion_dates_match_the_core, typed_dates_read_by_the_core, dates_claimed_as_known]}
 
 # Rules that need the full git history or a slow tool; CI runs them, `--quick` skips them.
 SLOW = {'site_pictures_current'}

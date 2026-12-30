@@ -22,6 +22,9 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 .tint{height:36px;padding:0 14px;border-radius:18px;background:var(--accs);color:var(--acc);font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}.tint:hover{background:var(--pinTint)}
 .txt{height:36px;padding:0 6px;color:var(--acc);font-size:17px;white-space:nowrap}
 .rb{width:36px;height:36px;border-radius:18px;background:var(--accs);color:var(--acc);display:grid;place-items:center}.rb:hover{background:var(--pinTint)}
+/* Where the calendar ends (the first and the last month the app covers): an arrow, month or year that leads nowhere is dimmed, and a day past the edge is an empty box. */
+.rb:disabled,.ypick .ib:disabled,.g34 button:disabled{opacity:.35;cursor:default;pointer-events:none}
+main.wide .day.none:hover{background:none}
 
 /* Wide windows (a tablet's look): the month with the pinned dates under it, a line you can drag, and the side column. */
 main.wide{display:grid;grid-template-columns:minmax(0,1fr) 0 min(var(--side-w,420px),calc(100vw - 460px));height:100vh;height:100dvh}

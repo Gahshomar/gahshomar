@@ -8,7 +8,7 @@ a folder for them would be read as a language of this page.
 
 | File | What it is |
 | --- | --- |
-| `settings.json` | The name, category, URLs, age rating answers, price and availability. |
+| `settings.json` | The name, category, URLs, age rating answers, price and availability. The support URL is the website's Support page (`site/support/`, rule `support-page`), not a person's address. |
 | `en-US/subtitle.txt`, `keywords.txt`, `promotional_text.txt`, `description.txt` | The English texts of the page. Apple takes 30 characters for the subtitle, 100 bytes of keywords, 170 characters of promotional text and 4000 of description; a longer text stops the run before anything is sent. |
 | `en-US/whats_new.txt` | "What's New in This Version". Apple takes none for an app's first version and asks for one from the second on, so the file is added with the second version. |
 | `en-US/pictures.json` | The store pictures: which there are, in which order, each one's headline and the screenshot it shows. See below. |
