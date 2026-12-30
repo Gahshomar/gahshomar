@@ -312,10 +312,12 @@ private fun todayPlan(d: Data, context: Context, width: Float, height: Float): T
     val scales = generateSequence(scale) { it * 0.95f }.takeWhile { it > 0.85f }.toList() + 0.85f // 11 dp letters
     fun block(item: Item, k: Float, tight: Boolean): Block {
         val room = inner - 2 * BLOCK_SIDE
+        // In the low blocks the dots under a Persian name would touch the line below it.
+        val persian = if (tight) 1f else PERSIAN
         val under = d.f.dm(item.date, CalendarKind.PERSIAN) + d.f.sep + d.f.countdown(d.today, item.date, true).lowercase()
         return Block(
-            item, layoutText(context, d.title(item), (if (tight) 12 else 13) * k, (if (tight) 14 else 16) * k, 600, room, d.f.rtl),
-            layoutText(context, under, 11 * k, 14 * k, 400, room, d.f.rtl), tight, k,
+            item, layoutText(context, d.title(item), (if (tight) 12 else 13) * k, (if (tight) 14 else 16) * k, 600, room, d.f.rtl, persian),
+            layoutText(context, under, 11 * k, 14 * k, 400, room, d.f.rtl, persian), tight, k,
         )
     }
     fun plan(count: Int, pill: Boolean, tight: Boolean, k: Float, lines: Int): TodayPlan? {
@@ -403,7 +405,7 @@ private fun TodayEvents(context: Context, d: Data, plan: TodayPlan) {
                     ) {
                         picture(
                             page(maxOf(textWidth(b.name, INK * density), textWidth(b.under, INK * density)), b.height * density) {
-                                drawText(it, b.name, b.pad * density, b.nameLine * density, INK * density, d.f.rtl)
+                                drawText(it, b.name, (if (d.f.rtl) b.pad - 1 else b.pad) * density, b.nameLine * density, INK * density, d.f.rtl)
                                 drawText(it, b.under, (b.pad + b.name.lineCount * b.nameLine) * density, b.underLine * density, INK * density, d.f.rtl)
                             },
                             ColorProvider(Color.White),
