@@ -557,6 +557,14 @@ struct AppModelTests {
     w.step(1); #expect(w.day == "2026-12-21" && w.month == 1)
     w.goToday("2026-12-18"); #expect(w.day == nil)
     w.select("2026-12-18"); #expect(w.day == nil)
+    // The Gregorian days begin on 21 March 1799, so 1799 has April to December: a month it does
+    // not have is not opened, and the widget keeps a month to show.
+    w = WidgetMonth(persian: false, year: 1799, month: 4, mode: .months, day: nil, on: "2026-12-18")
+    w.pick(1); #expect(w.month == 4 && w.mode == .months && w.value != nil)
+    w.pick(13); #expect(w.month == 4 && w.mode == .months)
+    w.step(-1); #expect(w.year == 1799) // no April 1798
+    w.pick(12); #expect(w.month == 12 && w.mode == .days && w.value != nil)
+    w.step(-1); #expect(w.month == 11)
 }
 
 /// The widget's switch goes to the month of today or of the tapped day, whatever month was shown, and

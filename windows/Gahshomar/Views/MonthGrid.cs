@@ -172,7 +172,10 @@ public sealed class MonthGrid : UserControl
             return;
         }
         if (step is null) return;
-        var target = GahshomarCore.AddDays(selected, step.Value);
+        // On the first or the last day the core has, a key that would leave its range does nothing.
+        string target;
+        try { target = GahshomarCore.AddDays(selected, step.Value); }
+        catch (CoreException) { e.Handled = true; return; }
         DayClicked?.Invoke(target);
         Focus(target);
         e.Handled = true;
