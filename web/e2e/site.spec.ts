@@ -339,7 +339,7 @@ test('Android is offered through the test on Google Play, the group first, in bo
     for (const part of ['.phero', '.pget']) {
       const steps = page.locator(`#plat ${part} .cta .pill`);
       await expect(steps).toHaveCount(2);
-      await expect(steps.nth(0)).toHaveAttribute('href', /^https:\/\/groups\.google\.com\/g\/[a-z0-9-]+$/);
+      await expect(steps.nth(0)).toHaveAttribute('href', /^https:\/\/groups\.google\.com\/g\/[a-z0-9-]+\/about$/);
       await expect(steps.nth(1)).toHaveAttribute('href', 'https://play.google.com/apps/testing/org.gahshomar.gahshomar');
     }
     // not a file from GitHub any more
