@@ -79,8 +79,8 @@ What is known about the Persian dates inside the range:
   the next Nowruz is a Wednesday that is 8 days before it.
 - **Mehregan** is on 10 Mehr, as in Iran's official calendar of occasions.
 - **A typed date** (`typed`) is read the same way for every search and for the MCP
-  server: year, month, day; a year before 1800 is Persian, 1800 and later Gregorian,
-  unless the calendar is said.
+  server: year, month, day; a year before 1799, where the Gregorian days begin, is Persian,
+  1799 and later Gregorian, unless the calendar is said.
 - **Event JSON** is `{id, title, titleEn?, cal?, m, d, y?, alarm: -1|0|1|3|7, note,
   sample?}`; backup files are `{"app":"gahshomar","v":2,"events":[…]}`. Events have
   no type and no list: there is one personal calendar, and occasions can be shown or

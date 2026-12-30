@@ -116,7 +116,7 @@ pub fn search_in(book: &EventBook, fmt: &Fmt, filter: &Filter, today: Day, query
     out
 }
 
-/// "1405/9/30", "2026-12-21", "1405.09.30": years before 1800 are Persian. The core reads it
+/// "1405/9/30", "2026-12-21", "1405.09.30": years before 1799 are Persian. The core reads it
 /// (`gahshomar_core::typed`), as it does for GNOME's search, Walker, the Windows Command
 /// Palette and the MCP server, so the same text finds the same day in all of them, and a day
 /// outside the core's range finds nothing.
@@ -197,8 +197,14 @@ mod tests {
         for q in ["1177/12/29", "3622-03-21", "1000/1/1", "0001-01-01", "9999-12-31", "3623/1/1"] {
             assert!(find(q).is_empty(), "{q}");
         }
-        // a year before 1800 is Persian (1799 AP is 2420 AD), 1800 and later Gregorian
-        assert_eq!(find("1799/1/1")[0].iso, "2420-03-20");
-        assert_eq!(find("1800-01-01")[0].title, "Wednesday 11 Dey 1178");
+        // The first day typed the Gregorian way is the same day: 1799, the year the Gregorian
+        // days begin in, is read as Gregorian, and a year before it as Persian (1798 AP is 2419 AD).
+        assert_eq!(find("1799-03-21")[0].title, "Thursday 1 Farvardin 1178");
+        assert_eq!(find("1799-12-31")[0].title, "Tuesday 10 Dey 1178");
+        assert_eq!(find("1798/1/1")[0].iso, "2419-03-21");
+        // the days of 1799 before the first one find nothing, and not the Persian year 1799
+        for q in ["1799-03-20", "1799-01-01", "1799/1/1"] {
+            assert!(find(q).is_empty(), "{q}");
+        }
     }
 }

@@ -452,8 +452,8 @@ pub fn from_ymd(calendar: CalendarKind, year: i32, month: u8, day_of_month: u8) 
 }
 
 /// A date typed into a search ("1405/9/30", "2026-12-21", Persian digits too):
-/// the day it names and the calendar it was read in, a year before 1800 as
-/// Persian and a later one as Gregorian. None when the text is not a date or
+/// the day it names and the calendar it was read in, a year before 1799 as
+/// Persian, 1799 and later as Gregorian. None when the text is not a date or
 /// the day is not one the core has. Every search reads typed dates through the
 /// core, so they all find the same days.
 #[uniffi::export]
@@ -840,7 +840,8 @@ mod tests {
         assert_eq!(read_typed_date("1405/9/30"), typed("2026-12-21", CalendarKind::Persian));
         assert_eq!(read_typed_date("۲۰۲۷-۰۳-۲۱"), typed("2027-03-21", CalendarKind::Gregorian));
         assert_eq!(read_typed_date("1178/1/1"), typed("1799-03-21", CalendarKind::Persian));
-        for text in ["1405/13/1", "1177/12/29", "3622-03-21", "1700", "6.0.0", "yalda"] {
+        assert_eq!(read_typed_date("1799-03-21"), typed("1799-03-21", CalendarKind::Gregorian));
+        for text in ["1405/13/1", "1177/12/29", "1799-03-20", "3622-03-21", "1700", "6.0.0", "yalda"] {
             assert_eq!(read_typed_date(text), None, "{text}");
         }
     }

@@ -37,8 +37,8 @@ pub(crate) fn serve(events: Option<Events>, month_names: MonthNames) -> Result<(
 const INSTRUCTIONS: &str = "\
 Gahshomar: the Persian (Solar Hijri, شمسی) and Gregorian calendars, offline.
 Dates are written year-month-day (1405-09-28, 2026-12-19; Persian digits and / work too). \
-Give `calendar` (persian or gregorian) when you know it; without it a year before 1800 is read \
-as Persian and a later one as Gregorian, and the answer says which was used. \
+Give `calendar` (persian or gregorian) when you know it; without it a year before 1799 is read \
+as Persian, 1799 and later as Gregorian, and the answer says which was used. \
 Every answer gives the day in both calendars, in English and Persian. \
 Dates run from 1 Farvardin 1178 (21 March 1799) to the end of 3000 (20 March 3622); a date outside is an error. \
 How sure the Persian dates are: 1206 to 1498 match the official table of the University of Tehran's Calendar Center; \
@@ -122,7 +122,7 @@ pub enum Language {
 pub struct ConvertParams {
     /// The date, year-month-day, such as "1405-09-28" or "2026-12-19".
     pub date: String,
-    /// The calendar `date` is in. Optional: a year before 1800 is read as Persian, a later one as Gregorian.
+    /// The calendar `date` is in. Optional: a year before 1799 is read as Persian, 1799 and later as Gregorian.
     pub calendar: Option<Cal>,
 }
 
@@ -403,7 +403,11 @@ fn parse_date(text: &str, calendar: Option<Cal>) -> Result<(Day, CalendarKind), 
     let cal = typed.calendar;
     match typed.day() {
         Ok(day) => Ok((day, cal)),
-        Err(gahshomar_core::Error::OutOfRange) => Err(out_of_range(text)),
+        // The calendar is named because a year read in the other calendar than the one meant
+        // is the usual reason: the model can then ask again with `calendar`.
+        Err(gahshomar_core::Error::OutOfRange) => {
+            Err(out_of_range(&format!("{text}, read as a {} date,", cal_name(cal))))
+        }
         Err(_) => Err(format!("{text} does not exist in the {} calendar", cal_name(cal))),
     }
 }
@@ -804,9 +808,17 @@ mod tests {
         assert!(parse_date("1700-01-01", Some(Cal::Gregorian)).unwrap_err().contains("outside"));
         assert!(parse_date("0001-01-01", Some(Cal::Gregorian)).unwrap_err().contains("outside"));
         assert!(parse_date("1800-01-01", None).is_ok());
-        // a year before 1800 is read as Persian, 1800 and later as Gregorian
-        assert_eq!(parse_date("1799-01-01", None).unwrap().1, CalendarKind::Persian);
+        // A year before 1799, where the Gregorian days begin, is read as Persian; 1799 and later
+        // as Gregorian, so the first day of the range is the same day typed back.
+        assert_eq!(parse_date("1798-01-01", None).unwrap().1, CalendarKind::Persian);
+        assert_eq!(parse_date("1799-03-21", None).unwrap(), (Day::MIN, CalendarKind::Gregorian));
         assert_eq!(parse_date("1800-01-01", None).unwrap().1, CalendarKind::Gregorian);
+        // Before 21 March, 1799 has no day. The error names the calendar the date was read in,
+        // and the Persian year 1799 is there for the asking.
+        let early = parse_date("1799-01-01", None).unwrap_err();
+        assert!(early.starts_with("1799-01-01, read as a Gregorian date, is outside"), "{early}");
+        assert!(parse_date("1177-12-29", None).unwrap_err().starts_with("1177-12-29, read as a Persian date, is"));
+        assert_eq!(parse_date("1799-01-01", Some(Cal::Persian)).unwrap().0, Day::parse_iso("2420-03-20").unwrap());
     }
 
     /// The first and last day of the core's range answer; one day past either end is a

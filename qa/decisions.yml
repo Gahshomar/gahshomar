@@ -255,9 +255,11 @@ rules:
       Wherever a date can be typed (the places that rule pick-in-grid-only allows, and the MCP
       server), the core reads it, so the same text is the same day everywhere: year, month, day,
       with -, / or . between them, in Latin or Persian digits. When the calendar is not said, a
-      year before 1800 is Persian and 1800 or later is Gregorian. A day outside the range (rule
-      dates-only-in-range) finds nothing in a search; the terminal command and the MCP server say
-      that it is outside.
+      year before 1799 is Persian and 1799 or later is Gregorian: 1799 is the year the Gregorian
+      days of the range begin in, so its first day typed the Gregorian way (1799-03-21) is that
+      day. A day outside the range (rule dates-only-in-range) finds nothing in a search; the
+      terminal command and the MCP server say that it is outside, and in which calendar they read
+      it.
     applies: [gnome, kde, windows, linux, mcp]
     auto: typed_dates_read_by_the_core
     review: Does the same typed date give the same day in every search, and does a date before 21 March 1799 or after 20 March 3622 give none?

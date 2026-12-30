@@ -418,8 +418,9 @@ OWN_GUESS = re.compile(r'(?:<=?|>=?)\s*1[6-9]\d\d\b[^\n;]{0,40}\b(?:Persian|Greg
 
 def typed_dates_read_by_the_core(files):
     bad = []
-    if TYPED_READER in files and not re.search(r'FIRST_GREGORIAN_GUESS: i32 = 1800;', text_of(TYPED_READER) or ''):
-        bad.append(f'{TYPED_READER}: a typed year before 1800 is read as Persian, 1800 and later as Gregorian (FIRST_GREGORIAN_GUESS)')
+    # 1799 is the year of the first Gregorian day of the range (rule dates-only-in-range).
+    if TYPED_READER in files and not re.search(r'FIRST_GREGORIAN_GUESS: i32 = 1799;', text_of(TYPED_READER) or ''):
+        bad.append(f'{TYPED_READER}: a typed year before 1799 is read as Persian, 1799 and later as Gregorian (FIRST_GREGORIAN_GUESS)')
     for p, call in TYPED_SURFACES.items():
         if p not in files:
             continue

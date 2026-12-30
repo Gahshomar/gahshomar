@@ -78,7 +78,7 @@ public static class Palette
             f.Weekday(date), other, [(t.DateLabel, f.Long(date, typed))]);
     }
 
-    /// <summary>"1405/9/30", "2026-12-21", "1405.09.30": years before 1800 are Persian. The core reads it,
+    /// <summary>"1405/9/30", "2026-12-21", "1405.09.30": years before 1799 are Persian. The core reads it,
     /// as it does for the searches on Linux and for the MCP server, so the same text finds the same day in
     /// all of them. A day outside the core's range (1 Farvardin 1178 to the end of 3000) finds nothing, and
     /// every year in the range has four digits, so a version number or an address is not taken for a date.</summary>

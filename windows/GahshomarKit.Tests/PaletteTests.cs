@@ -87,9 +87,13 @@ public class PaletteTests
             Assert.Empty(Palette.Find(g, Friday, q));
             Assert.Null(Palette.Best(g, Friday, q));
         }
-        // A year before 1800 is Persian (1799 AP is 2420 AD), 1800 and later Gregorian.
-        Assert.Equal("2420-03-20", Palette.Find(g, Friday, "1799/1/1")[0].Date);
-        Assert.Equal("Wednesday 11 Dey 1178", Palette.Find(g, Friday, "1800-01-01")[0].Title);
+        // The first day typed the Gregorian way is the same day: 1799, the year the Gregorian days
+        // begin in, is read as Gregorian, and a year before it as Persian (1798 AP is 2419 AD).
+        Assert.Equal("Thursday 1 Farvardin 1178", Palette.Find(g, Friday, "1799-03-21")[0].Title);
+        Assert.Equal("Tuesday 10 Dey 1178", Palette.Find(g, Friday, "1799-12-31")[0].Title);
+        Assert.Equal("2419-03-21", Palette.Find(g, Friday, "1798/1/1")[0].Date);
+        // The days of 1799 before the first one find nothing, and not the Persian year 1799.
+        foreach (var q in new[] { "1799-03-20", "1799-01-01", "1799/1/1" }) Assert.Empty(Palette.Find(g, Friday, q));
     }
 
     [Fact]

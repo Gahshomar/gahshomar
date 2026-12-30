@@ -147,7 +147,7 @@ def test_a_surface_that_guesses_the_calendar_itself_fails(tmp_path, monkeypatch)
     assert len(bad) == 2 and "without the core's reader" in bad[0] and f'{p}:2: guesses the calendar' in bad[1], bad
     # The core's reader, and a year in a test, pass.
     (tmp_path / p).write_text('fn parse_date(q: &str) { gahshomar_core::typed::typed_day(q, None) }\n'
-                              '#[cfg(test)]\nmod tests { fn t() { assert!(y < 1800, "Persian"); } }\n')
+                              '#[cfg(test)]\nmod tests { fn t() { assert!(y < 1799, "Persian"); } }\n')
     assert check.typed_dates_read_by_the_core([p]) == []
     cs = 'windows/GahshomarKit/Palette.cs'
     os.makedirs(os.path.dirname(tmp_path / cs))
@@ -155,8 +155,13 @@ def test_a_surface_that_guesses_the_calendar_itself_fails(tmp_path, monkeypatch)
     assert len(check.typed_dates_read_by_the_core([cs])) == 2
     core = check.TYPED_READER
     os.makedirs(os.path.dirname(tmp_path / core))
-    (tmp_path / core).write_text('pub const FIRST_GREGORIAN_GUESS: i32 = 1700;\n')
-    assert len(check.typed_dates_read_by_the_core([core])) == 1
+    # Any other border than the year the Gregorian days begin in: the one the searches had, and
+    # the one that sent the first day of the range, typed back, to the Persian year 1799.
+    for year in (1700, 1800):
+        (tmp_path / core).write_text(f'pub const FIRST_GREGORIAN_GUESS: i32 = {year};\n')
+        assert len(check.typed_dates_read_by_the_core([core])) == 1
+    (tmp_path / core).write_text('pub const FIRST_GREGORIAN_GUESS: i32 = 1799;\n')
+    assert check.typed_dates_read_by_the_core([core]) == []
 
 
 def test_what_is_said_about_the_dates_is_what_is_known(tmp_path, monkeypatch):
