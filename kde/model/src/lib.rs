@@ -254,10 +254,12 @@ impl App {
         let oc = cal.other();
         let filter = self.filter();
         let pins = self.pins();
-        let grid = MonthGrid::new(self.view, self.prefs.week_start, self.today, Some((&self.book, &filter)));
+        // Every month the core makes has a grid of days inside its range, and `self.view` is
+        // always one of those. Should it ever not be, the month is shown without days.
+        let grid = MonthGrid::new(self.view, self.prefs.week_start, self.today, Some((&self.book, &filter))).ok();
         let days: Vec<Value> = grid
-            .days
             .iter()
+            .flat_map(|g| g.days.iter())
             .map(|g| {
                 let items = self.book.items_on(g.date, &filter);
                 let dot = if g.has_events {
@@ -282,8 +284,8 @@ impl App {
             })
             .collect();
         let weekdays: Vec<Value> = grid
-            .weekdays
             .iter()
+            .flat_map(|g| g.weekdays.iter())
             .map(|w| {
                 json!({
                     "narrow": narrow_weekday(*w, f.lang),
@@ -654,7 +656,7 @@ impl App {
         if let Err(p) = ev.validate(self.today) {
             return json!({"problem": f.t(problem_key(p)), "badYear": p == EventProblem::BadYear});
         }
-        let occ = ev.occurrences(self.today, self.today.add_days(365 * 5));
+        let occ = ev.occurrences(self.today, self.today.add_days_clamped(365 * 5));
         let g = |d: Day| format!("{} {}", f.wshort(d), f.long(d, CalendarKind::Gregorian));
         let Some(first) = occ.first() else { return json!({"problem": ""}) };
         let age = f.years(first.ordinal);

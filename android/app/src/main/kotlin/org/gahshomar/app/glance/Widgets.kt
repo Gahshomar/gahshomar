@@ -660,9 +660,12 @@ class MonthWidgetAction : ActionCallback {
             when (kind) {
                 Nav.CAL -> { val c = CalendarKind.valueOf(v); p[K_CAL] = c.name; show(monthOf(c, sel)) }
                 Nav.MODE -> p[K_MODE] = v
-                Nav.STEP -> if (p[K_MODE] == "months") show(monthWithYear(cur, cur.year + v.toInt())) else show(if (v == "1") nextMonth(cur) else prevMonth(cur))
+                // A step past either end of the core's range changes nothing (the core throws there).
+                Nav.STEP -> runCatching {
+                    if (p[K_MODE] == "months") monthWithYear(cur, cur.year + v.toInt()) else if (v == "1") nextMonth(cur) else prevMonth(cur)
+                }.onSuccess { show(it) }
                 Nav.TODAY -> { p.remove(K_SEL); p.remove(K_YEAR); p.remove(K_MONTH); p[K_MODE] = "days" }
-                Nav.MONTH -> { show(makeMonth(cal, cur.year, v.toUByte())); p[K_MODE] = "days" }
+                Nav.MONTH -> { runCatching { makeMonth(cal, cur.year, v.toUByte()) }.onSuccess { show(it) }; p[K_MODE] = "days" }
                 Nav.SELECT -> { p[K_SEL] = v; if (daysBetween(cur.firstDay, v) !in 0 until cur.length.toInt()) show(monthOf(cal, v)) }
             }
         }

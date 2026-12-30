@@ -166,10 +166,11 @@ pub fn format_date(day: Day, calendar: CalendarKind, style: DateStyle, lang: Lan
 
 /// "1 day", "12 days", "۱۲ روز". Counts are shown without sign.
 pub fn days_text(n: i64, lang: Lang) -> String {
-    let n = n.abs();
+    // unsigned, so that the most negative number has an absolute value too
+    let n = n.unsigned_abs();
     match lang {
         Lang::En => format!("{n} {}", if n == 1 { "day" } else { "days" }),
-        Lang::Fa => format!("{} روز", number(n, lang)),
+        Lang::Fa => format!("{} روز", localize_digits(&n.to_string(), lang)),
     }
 }
 
@@ -236,5 +237,6 @@ mod tests {
         assert_eq!(years_text(0, Lang::En), "");
         assert_eq!(days_text(-1, Lang::En), "1 day");
         assert_eq!(days_text(12, Lang::Fa), "۱۲ روز");
+        assert_eq!(days_text(i64::MIN, Lang::En), "9223372036854775808 days");
     }
 }

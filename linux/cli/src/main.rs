@@ -27,6 +27,7 @@ use clap::{Parser, Subcommand, ValueEnum};
 use gahshomar_core::ics::{export_ics, IcsOptions, DEFAULT_EXPORT_YEARS};
 use gahshomar_core::{CalendarKind, Day, Lang, Month};
 use gahshomar_linux::panel::{coming_lines, month_text, render, PanelFormat, PanelStyle};
+#[cfg(windows)]
 use gahshomar_linux::search::parse_date;
 use gahshomar_linux::view::{today_view, Ctx};
 use gahshomar_linux::{clock, Store};
@@ -113,7 +114,7 @@ enum Cmd {
         #[arg(long, default_value_t = gahshomar_core::events::COMING_UP_DAYS)]
         days: u32,
     },
-    /// A date in the other calendar: YYYY-MM-DD (years before 1700 are read as Persian)
+    /// A date in the other calendar: YYYY-MM-DD (years before 1800 are read as Persian)
     Convert {
         date: String,
         /// Read the date in this calendar instead of guessing from the year
@@ -338,17 +339,24 @@ fn run(cmd: Cmd, ctx: &Ctx, lang: Option<Lang>, book: &gahshomar_core::EventBook
             }
             0
         }
-        Cmd::Convert { date, from } => match parse_date(&date, from.map(cal_of)) {
-            Some((d, _)) => {
-                println!("{}  {}", ctx.weekday(d), ctx.long(d, CalendarKind::Persian));
-                println!("{}  {}", ctx.weekday(d), ctx.long(d, CalendarKind::Gregorian));
-                0
+        Cmd::Convert { date, from } => {
+            match gahshomar_core::typed::read_typed_date(&date, from.map(cal_of)).map(|t| t.day()) {
+                Some(Ok(d)) => {
+                    println!("{}  {}", ctx.weekday(d), ctx.long(d, CalendarKind::Persian));
+                    println!("{}  {}", ctx.weekday(d), ctx.long(d, CalendarKind::Gregorian));
+                    0
+                }
+                // A real date the core has no answer for is said to be that, not mistyped.
+                Some(Err(gahshomar_core::Error::OutOfRange)) => {
+                    eprintln!("gahshomar: {date} is outside the days Gahshomar has ({} to {})", Day::MIN, Day::MAX);
+                    2
+                }
+                _ => {
+                    eprintln!("gahshomar: not a date: {date} (use YYYY-MM-DD)");
+                    2
+                }
             }
-            None => {
-                eprintln!("gahshomar: not a date: {date} (use YYYY-MM-DD)");
-                2
-            }
-        },
+        }
         Cmd::Panel { format, style, watch } => {
             let style = match style.as_deref().map(PanelStyle::from_name) {
                 None => ctx.panel_style,

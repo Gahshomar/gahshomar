@@ -71,6 +71,27 @@ public class PaletteTests
         Assert.Empty(Palette.Find(Glance("en"), Friday, "1405/13/1"));
     }
 
+    /// <summary>The core's range and its guess of the calendar: the same answers as the searches on Linux
+    /// (linux/common/src/search.rs and kde/model/src/search.rs have the same test).</summary>
+    [Fact]
+    public void TypedDatesAtTheEdgesOfTheRange()
+    {
+        var g = Glance("en");
+        var first = Palette.Find(g, Friday, "1178/1/1")[0];
+        Assert.Equal(("1799-03-21", "Thursday March 21, 1799", "1 Farvardin 1178", "83182 days ago"),
+            (first.Date, first.Title, first.Subtitle, first.Tag));
+        Assert.Equal("Sunday 30 Esfand 3000", Palette.Find(g, Friday, "3622-03-20")[0].Title);
+        // One day outside, on either side, and far outside: nothing, and nothing made up.
+        foreach (var q in new[] { "1177/12/29", "3622-03-21", "1000/1/1", "0001-01-01", "9999-12-31", "3623/1/1" })
+        {
+            Assert.Empty(Palette.Find(g, Friday, q));
+            Assert.Null(Palette.Best(g, Friday, q));
+        }
+        // A year before 1800 is Persian (1799 AP is 2420 AD), 1800 and later Gregorian.
+        Assert.Equal("2420-03-20", Palette.Find(g, Friday, "1799/1/1")[0].Date);
+        Assert.Equal("Wednesday 11 Dey 1178", Palette.Find(g, Friday, "1800-01-01")[0].Title);
+    }
+
     [Fact]
     public void AmongEverythingElseOnlyWhatIsMeant()
     {

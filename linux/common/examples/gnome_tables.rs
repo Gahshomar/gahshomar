@@ -74,11 +74,14 @@ fn main() {
     while d <= last {
         let p = d.persian();
         golden_days.push(json!([d.unix_days(), p.year, p.month, p.day]));
+        // The table ends centuries before the core's last day, so each step is in range.
         let nowruz = Day::from_persian(p.year + 1, 1, 1).unwrap_or(last);
-        d = if d.add_days(61) < nowruz.add_days(-1) {
-            d.add_days(61)
-        } else if d < nowruz.add_days(-1) {
-            nowruz.add_days(-1)
+        let eve = nowruz.add_days(-1).expect("in range");
+        let step = d.add_days(61).expect("in range");
+        d = if step < eve {
+            step
+        } else if d < eve {
+            eve
         } else {
             nowruz
         };

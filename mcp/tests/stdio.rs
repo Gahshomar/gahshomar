@@ -85,6 +85,17 @@ async fn serves_every_tool_over_stdio() {
 
     let o = structured(&call(&client, "occasions", json!({"persian_year": 1405})).await);
     assert_eq!(o["occasions"].as_array().unwrap().len(), 13);
+    // the last of the year: Chaharshanbe Suri, in Esfand 1405
+    assert_eq!(o["occasions"][12]["key"], "chaharshanbe-suri");
+    assert_eq!(o["occasions"][12]["date"]["iso"], "2027-03-16");
+    assert_eq!(o["occasions"][12]["persian_year"], 1405);
+
+    // a day outside the core's range is a tool error that names the range
+    let out = call(&client, "convert_date", json!({"date": "1799-03-20", "calendar": "gregorian"})).await;
+    assert_eq!(out.is_error, Some(true));
+    assert!(out.content[0].as_text().unwrap().text.contains("1799-03-21 to 3622-03-20"));
+    let far = call(&client, "add_days", json!({"days": 2147483647})).await;
+    assert_eq!(far.is_error, Some(true));
 
     let u = structured(&call(&client, "upcoming", json!({"days": 3})).await);
     assert_eq!(u["saved_events_available"], false);

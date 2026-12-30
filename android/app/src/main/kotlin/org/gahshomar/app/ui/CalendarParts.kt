@@ -178,7 +178,11 @@ fun QuickNav(s: AppState, modifier: Modifier = Modifier, trailing: @Composable (
                 MonthGridMenu(
                     open = monthOpen, dismiss = { monthOpen = false }, f = f, calendar = s.view.calendar, year = s.view.year,
                     selected = s.view.month.toInt(),
-                ) { m -> s.showMonth(makeMonth(s.view.calendar, s.view.year, m.toUByte())); monthOpen = false }
+                ) { m ->
+                    // A month or a year outside the core's range changes nothing (the core throws there).
+                    runCatching { makeMonth(s.view.calendar, s.view.year, m.toUByte()) }.onSuccess { s.showMonth(it) }
+                    monthOpen = false
+                }
             }
             Spacer(Modifier.width(8.dp))
             Box {
@@ -188,7 +192,10 @@ fun QuickNav(s: AppState, modifier: Modifier = Modifier, trailing: @Composable (
                     trailingIcon = { Icon(if (yearOpen) Icons.Filled.ArrowDropUp else Icons.Filled.ArrowDropDown, null) },
                     modifier = Modifier.heightIn(min = 40.dp).semantics { contentDescription = f.t.year + ": " + f.num(s.view.year) },
                 )
-                YearMenu(yearOpen, { yearOpen = false }, f, s.view.year) { y -> s.showMonth(monthWithYear(s.view, y)); yearOpen = false }
+                YearMenu(yearOpen, { yearOpen = false }, f, s.view.year) { y ->
+                    runCatching { monthWithYear(s.view, y) }.onSuccess { s.showMonth(it) }
+                    yearOpen = false
+                }
             }
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { s.prev() }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, f.t.previousMonth) }

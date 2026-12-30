@@ -397,8 +397,9 @@ async fn sweep(ui: &Rc<Ui>, run: &Run) {
     // A few more pins than the first run's one, so the table shows real rows.
     ui.act(|st| {
         let t = st.today;
+        // Days near today, far inside the core's range: `add_days_clamped` is plain addition here.
         for n in [92, -400, 40, 95] {
-            st.pins.push(t.add_days(n));
+            st.pins.push(t.add_days_clamped(n));
         }
     });
     if std::env::var("GAHSHOMAR_TEST_QUICK").is_ok() {
@@ -558,7 +559,7 @@ async fn one_pin(ui: &Rc<Ui>, run: &Run) {
             run.check(line().is_some(), || format!("{at}: no line under the only pinned date"));
             check_layout(ui, run, &at);
             shot(ui, run, &format!("sweep-{at}"));
-            ui.act(|st| st.pins.push(today.add_days(10)));
+            ui.act(|st| st.pins.push(today.add_days_clamped(10)));
             wait(300).await;
             run.check(line().is_none(), || format!("{at}: the line stays under two dates"));
             ui.act(|st| st.pins.truncate(1));
@@ -582,7 +583,7 @@ async fn long_names(ui: &Rc<Ui>, run: &Run) {
         let Some(mut e) = st.book.events().iter().find(|e| e.id == "sara").cloned() else {
             return run.fail("the test data has no event 'sara'".into());
         };
-        let (today, day) = (st.today, st.today.add_days(4));
+        let (today, day) = (st.today, st.today.add_days_clamped(4));
         drop(st);
         ui.act(|st| {
             for name in NAMES {
@@ -721,7 +722,7 @@ async fn flows(ui: &Rc<Ui>, run: &Run) {
         step(ui, run, &mut n, &format!("{ln}-start"), p).await;
 
         // Pick a day: the side column follows.
-        let d = today.add_days(5);
+        let d = today.add_days_clamped(5);
         click_day(ui, run, d);
         run.check(ui.st.borrow().sel == d, || "clicking a day did not select it".into());
         step(ui, run, &mut n, &format!("{ln}-pick-day"), p).await;
@@ -782,7 +783,7 @@ async fn flows(ui: &Rc<Ui>, run: &Run) {
         act(ui, "today");
 
         // Pin the selected day and one more.
-        let d = today.add_days(if lang == Lang::Fa { 13 } else { 12 });
+        let d = today.add_days_clamped(if lang == Lang::Fa { 13 } else { 12 });
         ui.select(d);
         act(ui, "pin");
         run.check(ui.st.borrow().pins.contains(&d), || "Pin did not pin the day".into());
@@ -939,7 +940,7 @@ async fn flows(ui: &Rc<Ui>, run: &Run) {
         s.set_visible_child_name("pinned");
         step(ui, run, &mut n, "fa-phone-pinned", p).await;
         let pins0 = ui.st.borrow().pins.len();
-        let d = today.add_days(3);
+        let d = today.add_days_clamped(3);
         click_day(ui, run, d);
         run.check(ui.st.borrow().pins.len() != pins0, || "tapping a day in Pinned did not pin it".into());
         step(ui, run, &mut n, "fa-phone-tap-to-pin", p).await;
@@ -1039,7 +1040,7 @@ const EDITED: &str = "تولد سارا جان";
 
 /// The pinned dates after `restart_change`, in order: neither the starting ones nor sorted.
 fn restart_pins(today: Day) -> Vec<Day> {
-    vec![today.add_days(12), today.add_days(-400), today.add_days(5)]
+    vec![today.add_days_clamped(12), today.add_days_clamped(-400), today.add_days_clamped(5)]
 }
 
 /// The settings after `restart_change`: every one differs from what the app starts with.
@@ -1112,7 +1113,7 @@ async fn restart_change(ui: &Rc<Ui>, run: &Run) {
     change_event(ui, run, "wed", None).await;
 
     // Pins: add three, unpin the one the app starts with, then move the last one up.
-    for d in [today.add_days(-400), today.add_days(5), today.add_days(12)] {
+    for d in [today.add_days_clamped(-400), today.add_days_clamped(5), today.add_days_clamped(12)] {
         ui.select(d);
         act(ui, "pin");
     }

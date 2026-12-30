@@ -258,7 +258,9 @@ impl MonthGrid {
             if mode == GridMode::Pin {
                 return gtk::glib::Propagation::Proceed;
             }
-            let d = ui.st.borrow().sel.add_days(n);
+            // On the first or last day the core has, a key that would leave its range does nothing.
+            let moved = ui.st.borrow().sel.add_days(n);
+            let Ok(d) = moved else { return gtk::glib::Propagation::Stop };
             ui.select(d);
             if let Some(p) = ui.parts.borrow().as_ref() {
                 for g in &p.grids {

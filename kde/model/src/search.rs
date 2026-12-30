@@ -116,13 +116,12 @@ pub fn search_in(book: &EventBook, fmt: &Fmt, filter: &Filter, today: Day, query
     out
 }
 
-/// "1405/9/30", "2026-12-21", "1405.09.30": years before 1700 are Persian.
+/// "1405/9/30", "2026-12-21", "1405.09.30": years before 1800 are Persian. The core reads it
+/// (`gahshomar_core::typed`), as it does for GNOME's search, Walker, the Windows Command
+/// Palette and the MCP server, so the same text finds the same day in all of them, and a day
+/// outside the core's range finds nothing.
 fn parse_date(q: &str) -> Option<(Day, CalendarKind)> {
-    let parts: Vec<&str> = q.split(['-', '/', '.']).collect();
-    let [y, m, d] = parts[..] else { return None };
-    let (y, m, d) = (y.parse::<i32>().ok()?, m.parse::<u8>().ok()?, d.parse::<u8>().ok()?);
-    let cal = if y < 1700 { CalendarKind::Persian } else { CalendarKind::Gregorian };
-    Day::from_ymd(cal, y, m, d).ok().map(|day| (day, cal))
+    gahshomar_core::typed::typed_day(q, None)
 }
 
 #[cfg(test)]
@@ -180,5 +179,26 @@ mod tests {
         assert_eq!(g[0].title, "یکشنبه ۱ فروردین ۱۴۰۶");
         assert_eq!(search_in(&book, &fmt(Lang::Fa), &f, today(), "امروز")[0].title, "جمعه ۲۷ آذر ۱۴۰۵");
         assert!(search_in(&book, &fmt(Lang::En), &f, today(), "s").is_empty());
+    }
+
+    /// The core's range and its guess of the calendar, as KRunner meets them: the same
+    /// answers as GNOME's search (linux/common/src/search.rs has the same test).
+    #[test]
+    fn typed_dates_at_the_edges_of_the_range() {
+        let (book, f) = (EventBook::new(), Filter { occasions: true });
+        let find = |q: &str| search_in(&book, &fmt(Lang::En), &f, today(), q);
+        let first = &find("1178/1/1")[0];
+        assert_eq!(
+            (first.iso.as_str(), first.title.as_str(), first.sub.as_str()),
+            ("1799-03-21", "Thursday March 21, 1799", "1 Farvardin 1178 · 83182 days earlier")
+        );
+        assert_eq!(find("3622-03-20")[0].title, "Sunday 30 Esfand 3000");
+        // one day outside, on either side, and far outside: nothing, and nothing made up
+        for q in ["1177/12/29", "3622-03-21", "1000/1/1", "0001-01-01", "9999-12-31", "3623/1/1"] {
+            assert!(find(q).is_empty(), "{q}");
+        }
+        // a year before 1800 is Persian (1799 AP is 2420 AD), 1800 and later Gregorian
+        assert_eq!(find("1799/1/1")[0].iso, "2420-03-20");
+        assert_eq!(find("1800-01-01")[0].title, "Wednesday 11 Dey 1178");
     }
 }

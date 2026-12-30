@@ -39,8 +39,8 @@ check '.isError == false and .structuredContent.iso == "2026-12-19" and .structu
 r=$(run --method tools/call --tool-name next_occurrence --tool-arg month=12 --tool-arg day=30 --tool-arg count=4)
 check '[.structuredContent.returns[] | .date.persian.day] == [29, 29, 29, 30]' "$r"
 
-r=$(run --method tools/call --tool-name occasions --tool-arg persian_year=1406)
-check '.structuredContent.occasions[0].key == "chaharshanbe-suri" and .structuredContent.occasions[0].date.iso == "2027-03-16"' "$r"
+r=$(run --method tools/call --tool-name occasions --tool-arg persian_year=1405)
+check '.structuredContent.occasions[0].key == "nowruz" and .structuredContent.occasions[-1].key == "chaharshanbe-suri" and .structuredContent.occasions[-1].date.iso == "2027-03-16" and .structuredContent.occasions[-1].persian_year == 1405' "$r"
 
 # a tool error: the Inspector exits non-zero and says the tool returned isError
 r=$(run --method tools/call --tool-name convert_date --tool-arg date=1404-12-30 2>&1) && { echo "FAILED: no tool error" >&2; exit 1; }

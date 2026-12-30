@@ -22,7 +22,7 @@ module CoreTables {
     const CAL_EN = ["Persian", "Gregorian"];
     // Persian month and day; 0, 0 = the evening before the last Wednesday of the year.
     const OCC_MONTH = [1, 1, 2, 2, 2, 4, 7, 7, 7, 9, 11, 11, 0];
-    const OCC_DAY = [1, 13, 1, 25, 28, 13, 8, 16, 20, 30, 10, 29, 0];
+    const OCC_DAY = [1, 13, 1, 25, 28, 13, 8, 10, 20, 30, 10, 29, 0];
     const OCC_FA = ["نوروز", "سیزده‌به‌در", "روز بزرگداشت سعدی", "روز بزرگداشت فردوسی", "روز بزرگداشت خیام", "جشن تیرگان", "روز بزرگداشت مولوی", "جشن مهرگان", "روز بزرگداشت حافظ", "شب یلدا", "جشن سده", "سپندارمذگان", "چهارشنبه‌سوری (شب)"];
     const OCC_EN = ["Nowruz", "Sizdah Bedar", "Saadi Day", "Ferdowsi Day", "Khayyam Day", "Tirgan", "Rumi Day", "Mehregan", "Hafez Day", "Yalda night", "Sadeh", "Sepandarmazgan", "Chaharshanbe Suri (evening)"];
 }
