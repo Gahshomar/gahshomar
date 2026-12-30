@@ -107,7 +107,12 @@ final class GahshomarUITests: XCTestCase {
     /// closed and opened once more, in the same test, and GitHub's page of the run gets a warning that
     /// says so. No test is run again: this one goes on from where it was. A second loss, and any other
     /// failure, fails the test with all that was said.
+    ///
+    /// Whether the test goes on after a failure is the test's own choice and is the same after this as
+    /// before it: testLayouts and the tour's tests go on, to show every problem of a run and not only the
+    /// first, and they open the app many times. Only an app that did not open ends every test here.
     func openApp(_ app: XCUIApplication) {
+        let goesOn = continueAfterFailure
         var said: [XCTIssue] = []
         for attempt in 1...2 {
             keptBack = []
@@ -118,7 +123,7 @@ final class GahshomarUITests: XCTestCase {
             opening = false
             said += keptBack
             if failedWhileOpening || (attempt == 2 && !keptBack.isEmpty) { break }
-            continueAfterFailure = false
+            continueAfterFailure = goesOn
             if keptBack.isEmpty { return }
             let words = keptBack.map(\.compactDescription).joined(separator: "; ").replacingOccurrences(of: "\n", with: " ")
             // GitHub shows a line of this form as a warning on the run's page.
@@ -128,7 +133,7 @@ final class GahshomarUITests: XCTestCase {
         }
         keptBack = []
         for issue in said { super.record(issue) } // all of them, so still without stopping at the first
-        continueAfterFailure = false
+        continueAfterFailure = false // without an app there is nothing more to check, in a test that goes on too
         XCTFail("the app did not open")
     }
 
