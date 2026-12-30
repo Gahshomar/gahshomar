@@ -10,24 +10,24 @@ module Txt {
     const L = 1;
     const M = 2;
     const S = 3;
-    // Only for the glance: the date, and the app's name above it. In Persian these fonts
-    // hold just the letters of those two lines (tools/fonts.py).
+    // Only for the date in the glance. In Persian G, K and H hold just the letters of dates
+    // (tools/fonts.py).
     const G = 4;
-    const T = 5;
-    const K = 6; // the date, when it is a long one
-    const H = 7; // the longest dates
+    const K = 5; // a long date
+    const H = 6; // the longest dates
+    const N = 7; // where even those do not fit: narrower than any English font of the watch
 
     var _fa as Array<FontResource?> = [null, null, null, null, null, null, null, null] as Array<FontResource?>;
 
     function font(size as Number) as FontType {
-        if (!Store.isFa()) {
+        if (!Store.isFa() && size != N) {
             return [Graphics.FONT_LARGE, Graphics.FONT_MEDIUM, Graphics.FONT_SMALL, Graphics.FONT_XTINY,
-                Graphics.FONT_SMALL, Graphics.FONT_XTINY, Graphics.FONT_XTINY, Graphics.FONT_XTINY][size];
+                Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY][size];
         }
         var f = _fa[size];
         if (f == null) {
-            var ids = [Rez.Fonts.FaXL, Rez.Fonts.FaL, Rez.Fonts.FaM, Rez.Fonts.FaS, Rez.Fonts.FaG, Rez.Fonts.FaT,
-                Rez.Fonts.FaK, Rez.Fonts.FaH];
+            var ids = [Rez.Fonts.FaXL, Rez.Fonts.FaL, Rez.Fonts.FaM, Rez.Fonts.FaS, Rez.Fonts.FaG, Rez.Fonts.FaK,
+                Rez.Fonts.FaH, Rez.Fonts.FaS]; // (FaS has the Latin letters too)
             f = WatchUi.loadResource(ids[size]) as FontResource;
             _fa[size] = f;
         }

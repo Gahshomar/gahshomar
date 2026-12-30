@@ -14,7 +14,15 @@ module Cal {
     var _nowruz as Array<Number>? = null;
     var _oldMonths as Array<Char>? = null;
 
+    //! The day in the simulator's pictures (tools/ci-shots.sh): 31 Ordibehesht 1405, which
+    //! takes the most room. Only builds for those pictures have it.
+    (:pictureDay)
+    function today() as Number {
+        return fromGregorian(2026, 5, 21);
+    }
+
     //! Today in the watch's local time zone.
+    (:realDay)
     function today() as Number {
         var i = Gregorian.info(Time.now(), Time.FORMAT_SHORT);
         return fromGregorian(i.year as Number, i.month as Number, i.day as Number);

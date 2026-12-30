@@ -354,21 +354,26 @@ module Tests {
         return ok;
     }
 
-    //! The Persian date in the glance is large in every month, not half as large as the English one.
+    //! The date in the glance is whole in both languages and every month, and in Persian large,
+    //! not half as large as the English one.
     (:test)
-    function glanceDateLarge(logger as Logger) as Boolean {
-        Storage.setValue("langSet", "fa");
-        Txt.release();
+    function glanceDateWhole(logger as Logger) as Boolean {
         var w = System.getDeviceSettings().screenWidth;
         var dc = (Graphics.createBufferedBitmap({:width => w, :height => w}).get() as Graphics.BufferedBitmap).getDc();
         var g = new DateGlance();
+        // The row is a quarter of the screen high and about three quarters wide, on the
+        // Venu 3S two thirds.
+        var row = w * 2 / 3;
         var ok = true;
-        for (var m = 1; m <= 12; m++) {
-            var date = Txt.num(m <= 6 ? 31 : 30) + " " + CoreTables.MONTHS_FA[m - 1] + " " + Txt.num(1405);
-            // The row is a quarter of the screen high and about three quarters wide, on the
-            // Venu 3S two thirds.
-            var size = g.dateSize(dc, date, w * 2 / 3, w / 4);
-            ok = eq(logger, date, size != Txt.S, true) && ok;
+        for (var i = 0; i < 2; i++) {
+            Storage.setValue("langSet", i == 0 ? "en" : "fa");
+            Txt.release();
+            for (var m = 1; m <= 12; m++) {
+                var date = Words.date(Cal.PERSIAN, Cal.fromPersian(1405, m, m <= 6 ? 31 : 29), true);
+                var size = g.dateSize(dc, date, row, w / 4);
+                ok = eq(logger, date + " whole", Txt.width(dc, size, date) <= g.room(row) * 104 / 100, true) && ok;
+                ok = eq(logger, date + " large", i == 0 || size != Txt.N, true) && ok;
+            }
         }
         Storage.deleteValue("langSet");
         Txt.release();

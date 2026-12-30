@@ -767,12 +767,21 @@ rules:
     applies: [garmin, site]
     review: Do the store listing, website page, mockups and videos show several different Garmin watches, and does the text say that the app runs on many of them?
 
+  - id: garmin-glance-date-only
+    since: 2026-12-30
+    rule: >-
+      The Garmin glance is one line: today's Persian date with its year, in the middle of the
+      row's height, without the app's name (the watch puts the app's icon beside it).
+    applies: [garmin]
+    review: In the glance pictures, is the Persian date the only text in the row, in the middle of its height and whole?
+
   - id: garmin-persian-glance-size
     since: 2026-12-24
     rule: >-
-      In the Garmin glance the Persian date and the app's name are about as large as the
-      English ones and use the width of the row. A long date may take a smaller size, down to about 70% of the largest.
-      Persian letters have smooth edges, and the small texts are about as large as in English.
+      In the Garmin glance the Persian date is about as large as the English one and uses the
+      width of the row. A long date takes the largest size that fits; in Persian that is at
+      least about 70% of the largest size. Persian letters have smooth edges, and in the app the
+      small texts are about as large as in English.
     applies: [garmin]
     review: Side by side, is the Persian glance about as large as the English one, on every watch in the pictures, with nothing cut? Are the edges of the Persian letters smooth when enlarged?
 

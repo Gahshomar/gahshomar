@@ -111,11 +111,13 @@ run() {
 # The simulator shows an app with a glance only as its glance and does not open it
 # from there, so the walk-through uses a build without getGlanceView, which opens
 # straight into Today, and which prints what each press did.
-printf 'project.manifest = manifest.xml\nbase.sourcePath = source\nbase.excludeAnnotations = withGlance;defaultFa;noTrace\n' > "$here/shots.jungle"
+# In all of these builds today is 21 May 2026 (31 Ordibehesht 1405, a date that takes much room).
+printf 'project.manifest = manifest.xml\nbase.sourcePath = source\nbase.excludeAnnotations = withGlance;defaultFa;noTrace;realDay\n' > "$here/shots.jungle"
 # The Persian builds: the same, but Persian until another language is chosen.
-printf 'project.manifest = manifest.xml\nbase.sourcePath = source\nbase.excludeAnnotations = withGlance;defaultEn;noTrace\n' > "$here/shots-fa.jungle"
-printf 'project.manifest = manifest.xml\nbase.sourcePath = source\nbase.excludeAnnotations = defaultEn;trace\n' > "$here/glance-fa.jungle"
-trap 'kill $sim 2>/dev/null || true; rm -f "${here:?}/shots.jungle" "${here:?}/shots-fa.jungle" "${here:?}/glance-fa.jungle"' EXIT
+printf 'project.manifest = manifest.xml\nbase.sourcePath = source\nbase.excludeAnnotations = withGlance;defaultEn;noTrace;realDay\n' > "$here/shots-fa.jungle"
+printf 'project.manifest = manifest.xml\nbase.sourcePath = source\nbase.excludeAnnotations = defaultEn;trace;realDay\n' > "$here/glance-fa.jungle"
+printf 'project.manifest = manifest.xml\nbase.sourcePath = source\nbase.excludeAnnotations = defaultFa;trace;realDay\n' > "$here/glance.jungle"
+trap 'kill $sim 2>/dev/null || true; rm -f "${here:?}/shots.jungle" "${here:?}/shots-fa.jungle" "${here:?}/glance.jungle" "${here:?}/glance-fa.jungle"' EXIT
 
 record() {
   # A video of one walk-through, cropped to the simulator window.
@@ -229,7 +231,7 @@ for device in "$@"; do
       start_sim
       # Every run starts from a fresh install: nothing left by the previous one.
       find /tmp -path "*com.garmin.connectiq*" \( -ipath "*APPS/DATA*" -o -ipath "*APPS/SETTINGS*" \) -type f -delete 2>/dev/null
-      glance=$here/monkey.jungle app=$here/shots.jungle
+      glance=$here/glance.jungle app=$here/shots.jungle
       [ $lang = fa ] && glance=$here/glance-fa.jungle app=$here/shots-fa.jungle
       monkeyc -f "$glance" -d "$device" -y "$key" -w -o "$dir/glance-$lang.prg" || continue 3
       monkeyc -f "$app" -d "$device" -y "$key" -w -o "$dir/app-$lang.prg" || continue 3
