@@ -3,7 +3,9 @@
 import sys, os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from frame import *
 CAP=os.environ.get('CAPTURE','/tmp/shots')+'/'
+used=set()
 def S(k):
+    used.add(k)
     # an app picture: a fresh one from the app's CI (website-shots artifact) when there is one, else the kept copy
     if os.path.exists(CAP+k+'.png'):
         im=Image.open(CAP+k+'.png').convert('RGB'); im.save(SH+k+'.webp','WEBP',quality=86,method=5); return im
@@ -48,5 +50,10 @@ for L in ['fa','en']:
             if os.path.exists(GM+(f%L)+'.png'): save(garmin(GM+(f%L)+'.png',480),f'{k}-{L}')
     if want('mac-bar'): S(f'mac-bar-{L}')  # a whole Mac screen: shown as it is, no frame
     if want('mac'): save(macbook(S(f'mac-{L}'),1400),f'mac-{L}')
+    if want('win-tray'): S(f'win-tray-{L}')  # the flyouts beside the widgets: shown as it is, no frame
     for k in ['win','gnome','kde']:
         if want(k): save(pixelbook(S(f'{k}-{L}'),1400,wall=True),f'{k}-{L}')
+if not only and os.path.isdir(CAP):  # a new picture of the site that no line above takes would stay old
+    for f in sorted(os.listdir(CAP)):
+        k,e=os.path.splitext(f)
+        if e=='.png' and k not in used and os.path.exists(SH+k+'.webp'): print(f'::warning::{k}: a new picture, but run.py does not use it')

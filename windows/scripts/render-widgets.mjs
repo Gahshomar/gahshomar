@@ -10,7 +10,8 @@ import path from 'node:path';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [cards, out, acJs, fonts] = process.argv.slice(2);
 fs.mkdirSync(out, { recursive: true });
-const size = { 'today-small': [300, 146], 'today-medium': [300, 304], month: [300, 468], months: [300, 468] };
+// Without the board's own header, 24 high above the card.
+const size = { 'today-small': [300, 122], 'today-medium': [300, 304], month: [300, 468], months: [300, 468] };
 
 // Close to the Widgets board's host config: Segoe UI Variable, its text sizes, system accent.
 const host = (dark) => ({
@@ -55,9 +56,8 @@ for (const f of fs.readdirSync(cards).filter((f) => f.endsWith('.json')).sort())
   const name = f.replace('.json', '');
   const kind = name.replace(/-(fa|en)$/, '');
   const [w, h] = size[kind] ?? size['today-small']; // small-<state>
-  const header = h === 146 ? 40 : 0; // the small widget's room is what the board's own header leaves
   for (const dark of [false, true]) {
-    await page.evaluate(({ json, cfg, w, h, header }) => {
+    await page.evaluate(({ json, cfg, w, h }) => {
       const card = new AdaptiveCards.AdaptiveCard();
       card.hostConfig = new AdaptiveCards.HostConfig(cfg);
       card.parse(JSON.parse(json));
@@ -67,12 +67,10 @@ for (const f of fs.readdirSync(cards).filter((f) => f.endsWith('.json')).sort())
       el.style.height = h + 'px';
       el.style.background = cfg.containerStyles.default.backgroundColor;
       el.style.color = cfg.containerStyles.default.foregroundColors.default.default;
-      const drawn = card.render();
-      if (header) { drawn.style.paddingTop = '0'; drawn.style.marginTop = header + 'px'; }
-      el.appendChild(drawn);
+      el.appendChild(card.render());
       // The board keeps the height of a line that holds only a space (a day without a dot).
       for (const t of el.querySelectorAll('.ac-textBlock')) if (!t.textContent.trim()) (t.querySelector('p') ?? t).textContent = '\u00a0';
-    }, { json: fs.readFileSync(path.join(cards, f), 'utf8'), cfg: host(dark), w, h, header });
+    }, { json: fs.readFileSync(path.join(cards, f), 'utf8'), cfg: host(dark), w, h });
     await page.locator('#w').screenshot({ path: path.join(out, `widget-${name}-${dark ? 'dark' : 'light'}.png`) });
   }
 }

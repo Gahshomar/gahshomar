@@ -148,6 +148,14 @@ public class WidgetCardTests
         Assert.Null(WidgetCards.Arg("nope", "month"));
     }
 
+    /// <summary>Both languages: the right-to-left card mirrors the arrows by itself, so that they point outward.</summary>
+    [Theory, InlineData("en"), InlineData("fa")]
+    public void MonthArrowsAreMirroredByTheCard(string lang)
+    {
+        var card = WidgetCards.Month(Glance(lang), "2026-12-18", WidgetMonth.Start("2026-12-18"), "2026-12-18");
+        Assert.Equal(["‹", "›"], Texts(JsonNode.Parse(card)!).Where(s => s is "‹" or "›"));
+    }
+
     /// <summary>A month of six weeks fills the widget, and the board drops what does not fit: no
     /// "Coming up" heading then, as nothing would stand under it.</summary>
     [Theory]

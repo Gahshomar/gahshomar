@@ -53,7 +53,7 @@ sealed class Board(string output) : Driver(output)
         ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
         "Gahshomar on the Widgets board", "The date widget in its medium size", "The other calendar", "The next month", "The month before", "Back to today", "The Persian calendar again",
         "The month’s name opens the twelve months", "Pick a month", "Click a day: its Persian date is at the top", "New yearly event opens the app");
-    static readonly Words Fa = new("fa", "شمسی", "میلادی", "امروز", "›", "‹", "رویداد سالانهٔ تازه",
+    static readonly Words Fa = new("fa", "شمسی", "میلادی", "امروز", "‹", "›", "رویداد سالانهٔ تازه",
         ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"],
         ["ژانویه", "فوریه", "مارس", "آوریل", "مه", "ژوئن", "ژوئیه", "اوت", "سپتامبر", "اکتبر", "نوامبر", "دسامبر"],
         ["یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه", "شنبه"],
