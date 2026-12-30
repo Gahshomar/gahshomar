@@ -435,8 +435,10 @@ jobs:
   ios-videos:
     # One artifact, `ios-videos`, with every clip, as when one job made them all. The clips keep
     # their names: each starts with the name of its recording, which no two jobs share.
+    # Also after a `videos` job ran into its time limit, which GitHub calls cancelled and not failed:
+    # the clips of the others are still put together. Not when the run itself was cancelled.
     needs: videos
-    if: always() && (needs.videos.result == 'success' || needs.videos.result == 'failure')
+    if: ${{ !cancelled() && needs.videos.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

@@ -350,6 +350,9 @@ def test_ios_jobs_share_the_phone_tests_without_losing_one():
     assert sim == {'ui': '', 'ui-system': '', 'small': 'small-oldest'}  # the same iPhone for both halves
     assert [picked(step[suite]) for suite in ('ui', 'ui-system', 'small')] == ['skip', 'only', 'all']
     assert '-only-testing' not in step['ui'] and '-skip-testing' not in step['ui-system']
+    # The job with the tests that `ui` leaves out must be green too before a run's pictures go to the App Store.
+    gate = open(os.path.join(ROOT, 'ios/scripts/appstore-pictures.py'), encoding='utf-8').read()
+    assert "\nALSO_TESTED = ('ui-system',)\n" in gate and 'job in green or job not in there for job in ALSO_TESTED' in gate
     assert '-skip-testing:GahshomarUITests/GahshomarUITests/testLayouts' in step['small'] and '-only-testing' not in step['small']
     # Both halves are filmed and keep their results; the logic tests and the website's pictures stay in `ui`.
     for suite, film in (('ui', 'iphone-ui-tests'), ('ui-system', 'iphone-system-ui-tests')):
@@ -392,6 +395,8 @@ def test_ios_jobs_share_the_phone_tests_without_losing_one():
     merge = jobs['ios-videos']['steps'][0]
     assert merge['uses'].startswith('actions/upload-artifact/merge@') and merge['with']['name'] == 'ios-videos'
     assert merge['with']['pattern'] == 'ios-videos-*' and jobs['ios-videos']['needs'] == 'videos'
+    # A `videos` job at its time limit ends as cancelled: the others' clips are merged all the same.
+    assert jobs['ios-videos']['if'] == "${{ !cancelled() && needs.videos.result != 'skipped' }}"
 
 
 def test_persian_caption_retries_at_original_size(monkeypatch):

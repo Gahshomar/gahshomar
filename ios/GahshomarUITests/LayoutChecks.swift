@@ -93,7 +93,7 @@ extension GahshomarUITests {
         for (date, texts) in want {
             var row = el("pin-\(date)")
             if !row.exists, el("pin-2026-12-18").exists { // at the largest text sizes the list scrolls
-                el("pin-2026-12-18").swipeUp()
+                scrollPinsUp()
                 row = el("pin-\(date)")
             }
             guard row.exists else { report("\(tag): pinned \(date) not shown"); continue }
@@ -101,6 +101,21 @@ extension GahshomarUITests {
                 report("\(tag): pinned \(date) does not show \(text) (\(row.label))")
             }
         }
+    }
+
+    /// Brings the next pinned dates up. On the phone the finger goes down in the part of the list that
+    /// is above the tab bar, as in `checkTabBarHidesNothing`: with the largest text on an iPhone SE the
+    /// middle of the first row is behind the bar, where a swipe on the row is a touch on the bar and
+    /// moves nothing (the title line over the rows took about 40 points from them, 2026-12-30).
+    func scrollPinsUp() {
+        let tabs = app.tabBars.firstMatch, list = el("pinnedList")
+        guard tabs.exists, list.exists else { return el("pin-2026-12-18").swipeUp() } // the tablet's table: no bar over it
+        let bar = tabs.frame, window = app.windows.firstMatch.frame, place = list.frame
+        let top = max(place.minY, window.minY)
+        guard bar.minY > window.midY, bar.minY - top > 60 else { return el("pin-2026-12-18").swipeUp() }
+        point(place.midX, bar.minY - 30).press(forDuration: 0.05, thenDragTo: point(place.midX, max(top + 10, bar.minY - 330)),
+                                               withVelocity: .fast, thenHoldForDuration: 0)
+        usleep(700_000)
     }
 
     /// Saves a screenshot and fails for every pair of controls or texts that overlap, and every one

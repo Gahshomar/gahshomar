@@ -239,6 +239,11 @@ def test_the_screenshots_are_those_of_the_builds_app_when_they_can_be():
     assert not pictures.passed([dict(j, conclusion='failure') if j['name'] == 'watch' else j for j in jobs], kept)
     assert not pictures.passed(jobs, [dict(a, expired=True) if a['name'].endswith('ipad') else a for a in kept])
     assert not pictures.passed(jobs, kept[:2])
+    # The phone's UI tests are in two jobs since 2026-12-30: `ui-system` takes no picture, and must have passed too.
+    split = jobs + [{'name': 'ui-system', 'conclusion': 'success'}]
+    assert pictures.passed(split, kept)
+    for ended in ('failure', 'cancelled', 'skipped', None):
+        assert not pictures.passed(jobs + [{'name': 'ui-system', 'conclusion': ended}], kept), ended
     # ios-release.yml numbers a build after its run, and builds the commit named on the version file's second line.
     releases = [{'run_number': 12, 'head_sha': 'e' * 40, 'head_branch': 'master'}, {'run_number': 11, 'head_sha': 'f' * 40, 'head_branch': 'master'}]
     assert pictures.built_from(releases, '12', lambda sha: '6.0.0\n') == 'e' * 40
