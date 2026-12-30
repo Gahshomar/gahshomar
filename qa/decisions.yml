@@ -859,6 +859,16 @@ rules:
     auto: store_materials_not_on_github
     review: Does the change add a store text, store art, a promotional video or its texts to the repository, a release or a workflow's output?
 
+  - id: android-through-play-test
+    since: 2026-12-30
+    rule: >-
+      The website offers the Android app through its closed test on Google Play, not as a file from
+      GitHub, until the app is public there. Google lets only testers in, so the page gives two
+      steps in this order: join the public Google Group, then open the test's page, both with the
+      Google account of the phone. The internal test's link is never on the website.
+    applies: [site]
+    review: Do all Android buttons of the website lead to the two steps, the group first, in both languages, and does none offer a file or the internal test?
+
   - id: howto-videos-no-captions
     since: 2026-12-24
     rule: >-
