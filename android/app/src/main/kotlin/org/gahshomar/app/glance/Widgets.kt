@@ -17,6 +17,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.glance.ButtonDefaults
 import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
@@ -35,6 +36,7 @@ import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.components.CircleIconButton
+import androidx.glance.appwidget.components.FilledButton
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.state.updateAppWidgetState
@@ -118,12 +120,14 @@ private fun Line(d: Data, modifier: GlanceModifier, vararg parts: @Composable Ro
     Row(modifier, horizontalAlignment = d.start, verticalAlignment = Alignment.CenterVertically) { (if (d.flip) parts.reversed() else parts.toList()).forEach { it() } }
 }
 
+/** The phone orders mixed text by its own language ("۳ روز" on an English phone): the marks isolate ours. */
+private fun ordered(d: Data, text: String) =
+    if (d.flip && text.any { it.isDigit() } && text.any { it.isLetter() }) (if (d.f.rtl) "\u2067" else "\u2066") + text + "\u2069" else text
+
 /** Text that starts at, and is ordered from, the app's reading side. */
 @Composable
 private fun Words(d: Data, text: String, style: TextStyle, modifier: GlanceModifier = GlanceModifier, maxLines: Int = Int.MAX_VALUE) {
-    // The phone orders mixed text by its own language ("۳ روز" on an English phone): the marks isolate ours.
-    val t = if (d.flip && text.any { it.isDigit() } && text.any { it.isLetter() }) (if (d.f.rtl) "\u2067" else "\u2066") + text + "\u2069" else text
-    Text(t, modifier, maxLines = maxLines, style = if (style.textAlign == null && d.flip) style.copy(textAlign = TextAlign.End) else style)
+    Text(ordered(d, text), modifier, maxLines = maxLines, style = if (style.textAlign == null && d.flip) style.copy(textAlign = TextAlign.End) else style)
 }
 
 @Composable
@@ -610,7 +614,7 @@ private val K_ON = stringPreferencesKey("on") // the day the state above was sav
 
 /**
  * Large "Month" (4×3 up to 5×5): interactive. Persian/Gregorian switch, the month title (tap
- * for the 12 months as a 3×4 grid), ‹ ›, Today; tap a day to see its Persian date and countdown.
+ * for the 12 months as a 3×4 grid), previous and next month, Today; tap a day to see it in both calendars.
  * Opens on the Persian month in both languages.
  */
 class MonthWidget : GlanceAppWidget() {
@@ -636,20 +640,21 @@ private fun letterSizes(context: Context, sp: Float): List<Float> {
     return generateSequence(sp) { it * 0.93f }.takeWhile { it > least }.toList() + least
 }
 
-/** The Month widget's measures, in dp, at text scale [k]. */
+/** The Month widget's measures, in dp, at text scale [k]; the month and Today as Android's own buttons ([ready]) or ours. */
 private class MonthSizes(
-    val k: Float, val switchUnder: Boolean, val seg: Float, val pill: Float, val pad: Int, val arrow: Int,
-    val dateLines: Int, val nextLines: Int, val weekday: Float, val rows: Int,
+    val ready: Boolean, val k: Float, val switchUnder: Boolean, val seg: Float, val pill: Float, val pad: Int, val arrow: Int,
+    val dateLines: Int, val otherLines: Int, val next: String?, val nextLines: Int, val width: Float, val weekday: Float, val rows: Int, val months: Boolean,
     /** What is left under the buttons, and whether everything is whole. */
     val room: Float, val whole: Boolean,
 )
 
 /**
- * The largest text with which the Month widget shows its date, the next event's whole name, the
- * calendar switch, the month, the arrows and Today, and leaves the grid readable. The switch is
- * beside the date, or under it when that is too narrow.
+ * The largest text with which the Month widget shows its two dates, the next event's whole name if
+ * [next] is given, the calendar switch, the month, the arrows and Today, and leaves the grid readable. The switch is
+ * beside the dates, or under them when that is too narrow. [ready]: the same with Glance's
+ * FilledButton, whose text and paddings have one size only, or null when that is not whole.
  */
-private fun monthSizes(context: Context, d: Data, width: Float, height: Float, date: String, next: String?, title: String, weekday: String, rows: Int, months: Boolean): MonthSizes {
+private fun monthSizes(context: Context, d: Data, width: Float, height: Float, date: String, other: String, next: String?, title: String, weekday: String, rows: Int, months: Boolean, ready: Boolean = false): MonthSizes? {
     val f = d.f
     val scale = context.resources.configuration.fontScale
     val cell = if (months) (1..12).maxOf { measure(context, f.monthName(CalendarKind.PERSIAN, it), letterSizes(context, 13f).last()).height } + 6
@@ -662,23 +667,23 @@ private fun monthSizes(context: Context, d: Data, width: Float, height: Float, d
         val seg = maxOf(30 * q, names.maxOf { it.height })
         val headW = (if (under) width else width - switchW) - 6
         val dateBox = measure(context, date, 14 * k, headW, bold = true)
+        val otherBox = measure(context, other, 12 * k, headW)
         val nextBox = next?.let { measure(context, it, 12 * k, headW) }
         val titleBox = measure(context, title, 14 * k, bold = true)
         val labels = titleBox.width + measure(context, f.t.today, 14 * k, bold = true).width
         val wide = labels + 4 * 12 + 2 * 40 + 8 <= width
-        val pad = if (wide) 12 else 7
+        val pad = if (ready) 16 else if (wide) 12 else 7
         val arrow = if (wide) 40 else 30
-        val pill = maxOf(36 * q, titleBox.height)
+        val pill = if (ready) maxOf(titleBox.height, 18f) + 20 else maxOf(36 * q, titleBox.height)
         val weekdayH = if (months) 0f else measure(context, weekday, 11 * k).height
         val left = height - pill - 10 - (if (under) seg + 6 else 0f)
-        fun head(lines: Int) = (dateBox.height + if (nextBox == null) 0f else nextBox.height / nextBox.lines * lines).coerceAtLeast(if (under) 0f else seg)
-        val smallest = weekdayH + rows * cell
-        val all = nextBox?.lines ?: 0
-        val lines = (all downTo 1).firstOrNull { left - head(it) >= smallest } ?: minOf(all, 1)
-        val whole = lines == all && left - head(lines) >= smallest && switchW <= width && labels + 4 * pad + 2 * arrow + 8 <= width &&
-            (under || headW >= 110 && dateBox.lines == 1 && all <= 3)
-        return MonthSizes(k, under, seg, pill, pad, arrow, dateBox.lines, lines, weekdayH, rows, left - head(lines), whole)
+        val head = (dateBox.height + otherBox.height + (nextBox?.height ?: 0f)).coerceAtLeast(if (under) 0f else seg)
+        val nextLines = nextBox?.lines ?: 0
+        val whole = left - head >= weekdayH + rows * cell && switchW <= width && labels + 4 * pad + 2 * arrow + 8 <= width &&
+            (under || headW >= 110 && dateBox.lines == 1 && otherBox.lines == 1 && nextLines <= 3)
+        return MonthSizes(ready, k, under, seg, pill, pad, arrow, dateBox.lines, otherBox.lines, next, nextLines, width, weekdayH, rows, months, left - head, whole)
     }
+    if (ready) return at(1f, false).takeIf { it.whole } ?: at(1f, true).takeIf { it.whole }
     val scales = letterSizes(context, 12f).map { it / 12 }
     return scales.firstNotNullOfOrNull { k -> at(k, false).takeIf { it.whole } ?: at(k, true).takeIf { it.whole } } ?: at(scales.last(), true)
 }
@@ -697,23 +702,46 @@ private fun MonthContent(context: Context, saved: Preferences) {
     val grid = d.store.book.monthGrid(month, d.prefs.week, d.today, d.prefs.occasions)
     val weeks = grid.days.chunked(7)
     val date = f.wday(sel) + " " + f.persianLong(sel)
+    val other = f.long(sel, CalendarKind.GREGORIAN)
     val up = d.store.book.comingUp(sel, d.prefs.occasions)
     val next = up.firstOrNull()?.let { d.title(it) + f.sep.replaceFirst(" ·", "\u00A0·") + f.countdown(sel, it.date, sel == d.today) }
-    val title = (if (months) f.num(month.year) else f.monthTitle(month)) + if (months) " ▴" else " ▾"
-    // Less the paddings, and 2 dp for rounding.
-    fun sizes(margin: Float) = monthSizes(context, d, size.width.value - 24 - margin, size.height.value - 26 - margin, date, next, title, weekdayName(grid.weekdays[0], f.lang, true).take(1), rows = if (months) 4 else weeks.size, months)
-    val roomy = sizes(MARGIN)
-    val z = if (roomy.whole) roomy else sizes(0f)
-    val width = size.width.value - 24 - if (roomy.whole) MARGIN else 0f
-
-    // "Coming up" under the grid, two items or one, when they fit whole and the grid stays easy to tap.
+    val shown = (if (months) f.num(month.year) else f.monthTitle(month)) + if (months) " ▴" else " ▾"
+    // "Coming up" under the grid, up to four items, when they fit whole and the grid stays easy to tap.
     val large = if (f.rtl) context.resources.configuration.fontScale.coerceIn(1f, 1.4f) else 1f
-    val good = z.weekday + z.rows * (if (months) 36f else 27 * large)
     val listHead = 4 + measure(context, f.t.widgetComingUp, 13f, bold = true).height
-    val listRoom = z.room - listHead - good
-    val list = up.take(2).map { chip(d, it, context, width) }.takeIf { l -> l.size == 2 && l.sumOf { it.height + CHIP_GAP.toDouble() } <= listRoom }
-        ?: up.take(1).map { chip(d, it, context, width, listRoom - CHIP_GAP) }.filter { it.whole }
-    val gridH = z.room - if (list.isEmpty()) 0f else listHead + list.sumOf { it.height + CHIP_GAP.toDouble() }.toFloat()
+    fun spare(z: MonthSizes) = z.room - z.weekday - z.rows * (if (z.months) 36f else 27 * large)
+    // Persian digits are drawn smaller than Latin ones at the same text size.
+    val digits = if (f.rtl) 18f else 14f
+    val numberH = measure(context, f.num(30), digits, bold = true).height + 3
+    fun list(z: MonthSizes): List<Chip> {
+        // A third and a fourth item only when the numbers stay as large.
+        fun room(n: Int) = spare(z) - listHead - if (n > 2 && !z.months) (z.rows * (numberH - 27 * large)).coerceAtLeast(0f) else 0f
+        return (minOf(4, up.size) downTo 2).firstNotNullOfOrNull { n -> up.take(n).map { chip(d, it, context, z.width) }.takeIf { l -> l.sumOf { it.height + CHIP_GAP.toDouble() } <= room(n) } }
+            ?: up.take(1).map { chip(d, it, context, z.width, room(1) - CHIP_GAP) }.filter { it.whole }
+    }
+    fun gridH(z: MonthSizes) = z.room - list(z).let { l -> if (l.isEmpty()) 0f else listHead + l.sumOf { it.height + CHIP_GAP.toDouble() }.toFloat() }
+    fun cellH(z: MonthSizes) = ((gridH(z) - z.weekday) / z.rows).coerceIn(12f, 60f)
+    fun daySp(z: MonthSizes) = letterSizes(context, digits * (minOf(cellH(z), z.width / 7 - 1) / 44).coerceAtLeast(1f)).let { l -> l.firstOrNull { sp -> measure(context, f.num(30), sp, bold = true).let { it.height + 3 <= cellH(z) && it.width <= z.width / 7 - 5 } } ?: l.last() }
+    // Less the paddings, and 2 dp for rounding.
+    fun at(margin: Float, ready: Boolean, next: String?, day: String = date, second: String = other, title: String = shown, rows: Int = if (months) 4 else weeks.size, names: Boolean = months) =
+        monthSizes(context, d, size.width.value - 24 - margin, size.height.value - 26 - margin, day, second, next, title, weekdayName(grid.weekdays[0], f.lang, true).take(1), rows, names, ready)
+    // Android's own buttons are higher and wider than ours: they are used where the numbers stay as large and as easy to tap with the
+    // longest dates and title over six weeks, and the 12 months fit. No event is asked, so that the buttons stay the same whichever day or month shows.
+    fun widest(texts: List<String>) = texts.maxBy { measure(context, it, 14f, bold = true).width }
+    fun titles(kind: CalendarKind) = monthOf(kind, sel).year.let { y -> (1..12).map { f.monthTitle(makeMonth(kind, y, it.toUByte())) } }
+    val longest = widest(CalendarKind.entries.flatMap(::titles)) + " ▾"
+    val longestDay = widest(grid.weekdays.map { weekdayName(it, f.lang, false) }) + " " + f.num(30) + " " + widest(titles(CalendarKind.PERSIAN))
+    val longestOther = widest((1..12).map { f.long("%04d-%02d-28".format(java.util.Locale.ROOT, monthOf(CalendarKind.GREGORIAN, sel).year, it), CalendarKind.GREGORIAN) })
+    fun fits(names: Boolean) = at(MARGIN, true, null, longestDay, longestOther, longest, if (names) 4 else 6, names)?.let { spare(it) >= 0 && (names || it.room - it.weekday >= it.rows * numberH) } ?: false
+    val ready = fits(false) && fits(true)
+    // The next event is under the dates only when "Coming up" has no room, and only whole.
+    val margins = if (ready) listOf(MARGIN) else listOf(MARGIN, 0f)
+    val z = margins.firstNotNullOfOrNull { m -> at(m, ready, null)?.takeIf { it.whole && list(it).isNotEmpty() } }
+        ?: listOf(next, null).firstNotNullOfOrNull { n -> margins.firstNotNullOfOrNull { m -> at(m, ready, n)?.takeIf { it.whole } } }
+        ?: at(0f, false, null)!!
+    val width = z.width
+    val list = list(z)
+    val gridH = gridH(z)
 
     Column(GlanceModifier.fillMaxSize().background(GlanceTheme.colors.widgetBackground).cornerRadius(24.dp).padding(12.dp), horizontalAlignment = d.start) {
         @Composable fun switch(kind: CalendarKind) = Seg(d, f.calName(kind), cal == kind, act(Nav.CAL, kind.name), z)
@@ -723,7 +751,8 @@ private fun MonthContent(context: Context, saved: Preferences) {
             {
                 Column(GlanceModifier.defaultWeight().clickable(actionStartActivity(openIntent(context, MainActivity.ACTION_DAY, sel))), horizontalAlignment = d.start) {
                     Words(d, date, maxLines = z.dateLines, style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = (14 * z.k).sp, fontWeight = FontWeight.Medium))
-                    if (next != null) Words(d, next, maxLines = z.nextLines, style = TextStyle(color = dim, fontSize = (12 * z.k).sp))
+                    Words(d, other, maxLines = z.otherLines, style = TextStyle(color = dim, fontSize = (12 * z.k).sp))
+                    if (z.next != null) Words(d, z.next, maxLines = z.nextLines, style = TextStyle(color = dim, fontSize = (12 * z.k).sp))
                 }
             },
             *(if (z.switchUnder) arrayOf() else arrayOf(gap, { switch(CalendarKind.PERSIAN) }, gap, { switch(CalendarKind.GREGORIAN) })),
@@ -737,10 +766,10 @@ private fun MonthContent(context: Context, saved: Preferences) {
             Spacer(GlanceModifier.height(6.dp))
             Line(
                 d, GlanceModifier.fillMaxWidth(),
-                { Pill(d, title, true, act(Nav.MODE, if (months) "days" else "months"), z) },
+                { Pill(d, shown, true, act(Nav.MODE, if (months) "days" else "months"), z) },
                 { Spacer(GlanceModifier.defaultWeight()) },
-                { Pill(d, if (d.flip) "›" else "‹", false, act(Nav.STEP, "-1"), z, arrow = true) }, gap,
-                { Pill(d, if (d.flip) "‹" else "›", false, act(Nav.STEP, "1"), z, arrow = true) }, gap,
+                { Arrow(f.t.previousMonth, right = f.rtl, act(Nav.STEP, "-1"), z) }, gap,
+                { Arrow(f.t.nextMonth, right = !f.rtl, act(Nav.STEP, "1"), z) }, gap,
                 { Pill(d, f.t.today, false, act(Nav.TODAY, ""), z) },
             )
             Spacer(GlanceModifier.height(4.dp))
@@ -772,12 +801,11 @@ private fun MonthContent(context: Context, saved: Preferences) {
             }
             }
         } else {
-            val cellH = ((gridH - z.weekday) / weeks.size).coerceIn(12f, 60f)
+            val cellH = cellH(z)
             // The number and its event dot fit the cell. The round mark is behind them, and only as large as the
             // number looks: a Persian line is two to three times as high as its digits.
             val cell = minOf(cellH, width / 7 - 1)
-            // Persian digits are drawn smaller than Latin ones at the same text size.
-            val daySp = letterSizes(context, (if (f.rtl) 18f else 14f) * (cell / 44).coerceAtLeast(1f)).let { l -> l.firstOrNull { sp -> measure(context, f.num(30), sp, bold = true).let { it.height + 3 <= cellH && it.width <= width / 7 - 5 } } ?: l.last() }
+            val daySp = daySp(z)
             val dayH = measure(context, f.num(30), daySp, bold = true).height
             val dots = dayH + 3 <= cellH
             val mark = maxOf((cellH - 6).coerceAtMost(30f), dayH + if (dots) 3 else 0).coerceAtMost(cell)
@@ -832,36 +860,50 @@ private fun MonthContent(context: Context, saved: Preferences) {
             }
         }
         if (list.isNotEmpty()) {
-            Spacer(GlanceModifier.height(4.dp))
-            Words(d, f.t.widgetComingUp, style = TextStyle(color = GlanceTheme.colors.primary, fontSize = 13.sp, fontWeight = FontWeight.Medium))
-            list.forEach { ItemChip(d, it, context) }
+            // Its own column: a Glance column keeps at most 10 children.
+            Column(GlanceModifier.fillMaxWidth(), horizontalAlignment = d.start) {
+                Spacer(GlanceModifier.height(4.dp))
+                Words(d, f.t.widgetComingUp, style = TextStyle(color = GlanceTheme.colors.primary, fontSize = 13.sp, fontWeight = FontWeight.Medium))
+                list.forEach { ItemChip(d, it, context) }
+            }
         }
     }
 }
 
+/** One half of the calendar switch: Glance has no segmented buttons. */
 @Composable
 private fun Seg(d: Data, label: String, on: Boolean, action: androidx.glance.action.Action, z: MonthSizes) {
-    Box(
-        GlanceModifier.height(z.seg.dp).cornerRadius((z.seg / 2).dp)
-            .background(if (on) GlanceTheme.colors.secondaryContainer else GlanceTheme.colors.surfaceVariant)
-            .padding(horizontal = 10.dp).clickable(action),
-        contentAlignment = Alignment.Center,
-    ) {
-        Words(d, label, maxLines = 1, style = TextStyle(fontSize = (12 * z.k).sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, color = if (on) GlanceTheme.colors.onSecondaryContainer else GlanceTheme.colors.onSurfaceVariant))
-    }
+    val back = if (on) GlanceTheme.colors.secondaryContainer else GlanceTheme.colors.surfaceVariant
+    val ink = if (on) GlanceTheme.colors.onSecondaryContainer else GlanceTheme.colors.onSurfaceVariant
+    Capsule(d, label, TextStyle(fontSize = (12 * z.k).sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, color = ink), back, action, z.seg, 10)
 }
 
 @Composable
-private fun Pill(d: Data, label: String, strong: Boolean, action: androidx.glance.action.Action, z: MonthSizes, arrow: Boolean = false) {
-    Box(
-        (if (arrow) GlanceModifier.width(z.arrow.dp) else GlanceModifier).height(z.pill.dp).cornerRadius((z.pill / 2).dp)
-            .background(if (strong) GlanceTheme.colors.secondaryContainer else GlanceTheme.colors.surfaceVariant)
-            .padding(horizontal = (if (arrow) 0 else z.pad).dp).clickable(action),
-        contentAlignment = Alignment.Center,
-    ) {
-        Words(d, label, maxLines = 1, style = TextStyle(fontSize = (14 * z.k).sp, fontWeight = FontWeight.Medium, color = if (strong) GlanceTheme.colors.onSecondaryContainer else GlanceTheme.colors.primary))
-    }
+private fun Pill(d: Data, label: String, strong: Boolean, action: androidx.glance.action.Action, z: MonthSizes) {
+    val back = if (strong) GlanceTheme.colors.secondaryContainer else GlanceTheme.colors.surfaceVariant
+    val ink = if (strong) GlanceTheme.colors.onSecondaryContainer else GlanceTheme.colors.primary
+    if (z.ready) FilledButton(ordered(d, label), action, colors = ButtonDefaults.buttonColors(back, ink), maxLines = 1)
+    else Capsule(d, label, TextStyle(fontSize = (14 * z.k).sp, fontWeight = FontWeight.Medium, color = ink), back, action, z.pill, z.pad)
 }
+
+/**
+ * Our own shape, for the switch, small widgets and large text: FilledButton cannot shrink. Glance's plain Button
+ * can, but takes its style from the phone, and stock Android writes that one in capitals.
+ */
+@Composable
+private fun Capsule(d: Data, label: String, style: TextStyle, back: ColorProvider, action: androidx.glance.action.Action, height: Float, pad: Int) {
+    Box(
+        GlanceModifier.height(height.dp).cornerRadius((height / 2).dp).background(back).padding(horizontal = pad.dp).clickable(action),
+        contentAlignment = Alignment.Center,
+    ) { Words(d, label, maxLines = 1, style = style) }
+}
+
+@Composable
+private fun Arrow(says: String, right: Boolean, action: androidx.glance.action.Action, z: MonthSizes) = CircleIconButton(
+    imageProvider = ImageProvider(if (right) R.drawable.ic_chevron_right else R.drawable.ic_chevron_left), contentDescription = says, onClick = action,
+    modifier = GlanceModifier.size(z.pill.coerceAtMost(z.arrow.toFloat()).dp),
+    backgroundColor = GlanceTheme.colors.surfaceVariant, contentColor = GlanceTheme.colors.primary,
+)
 
 private object Nav {
     const val CAL = "cal"; const val MODE = "mode"; const val STEP = "step"; const val TODAY = "today"; const val MONTH = "month"; const val SELECT = "select"

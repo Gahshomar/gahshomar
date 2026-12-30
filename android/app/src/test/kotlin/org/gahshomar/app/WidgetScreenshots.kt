@@ -95,11 +95,11 @@ class WidgetLongNames {
         val clipped = views.filter { v -> v.width > 0 && v.height > 0 && android.graphics.Rect().let { r -> !v.getLocalVisibleRect(r) || r.width() < v.width || r.height() < v.height } }
         org.junit.Assert.assertTrue("Clipped in $name: " + clipped.map { "${it.javaClass.simpleName} ${it.width}x${it.height}" }, clipped.isEmpty())
         org.junit.Assert.assertTrue("Cut in $name: " + cut.map { it.text }, cut.isEmpty())
-        // The name, and in the Month widget every control (rule quick-controls), at any size.
-        org.junit.Assert.assertTrue("$name: $t", w is TodayWidget || t.any { title in it })
+        // The name (not in the smallest Month widget, whose room the dates take), and in the Month widget both dates and every control (rule quick-controls), at any size.
+        org.junit.Assert.assertTrue("$name: $t", w is TodayWidget || w is MonthWidget && size.height <= 250.dp || t.any { title in it })
         val f = org.gahshomar.shared.Fmt(lang, org.gahshomar.core.MonthNames.IRANIAN)
-        if (w is MonthWidget) for (c in listOf("‹", "›", f.t.today) + org.gahshomar.core.CalendarKind.entries.map { f.calName(it) })
-            org.junit.Assert.assertTrue("$name lacks $c", c in t)
+        if (w is MonthWidget) for (c in listOf(f.t.previousMonth, f.t.nextMonth, f.t.today) + org.gahshomar.core.CalendarKind.entries.map { f.calName(it) } + org.gahshomar.core.CalendarKind.entries.map { f.long(day, it) })
+            org.junit.Assert.assertTrue("$name lacks $c", t.any { c in it })
     }
 
     /** Where [b] has something drawn. */
@@ -360,6 +360,38 @@ class WidgetMonthsMode {
         val t = months("widget-months-fa", Lang.FA)
         org.junit.Assert.assertTrue(t.toString(), "اسفند" in t && "تولد سارا" in t)
     }
+
+    /** Whichever day is tapped, the month and Today keep their shape: Android's button is higher than ours. */
+    private fun sameButtons(lang: Lang) {
+        val key = { k: String -> androidx.datastore.preferences.core.stringPreferencesKey(k) }
+        val events = """[{"id":"x1","title":"Wedding anniversary of Bahram and Mahtab in Shiraz","cal":"persian","m":9,"d":28,"y":1371,"alarm":1,"note":""},{"id":"x2","title":"Trip","cal":"persian","m":10,"d":20,"y":null,"alarm":1,"note":""}]"""
+        val used = mutableSetOf<Boolean>()
+        for (h in 280..600 step 10) {
+            val ready = listOf("2026-12-18", "2026-12-20", "2027-01-10", "2027-05-19").associateWith { sel ->
+                renderWidget("build/screenshots/same-buttons.png", lang, MonthWidget(), DpSize(360.dp, h.dp), events, androidx.datastore.preferences.core.preferencesOf(key("sel") to sel, key("on") to TODAY))
+                val title = views.filterIsInstance<android.widget.TextView>().first { "▾" in it.text }
+                val button = generateSequence<android.view.View>(title) { it.parent as? android.view.View }.first { it.hasOnClickListeners() }
+                button.height / button.resources.displayMetrics.density > 37
+            }
+            org.junit.Assert.assertEquals("$h: $ready", 1, ready.values.toSet().size)
+            used += ready.values
+        }
+        org.junit.Assert.assertEquals("Both kinds are seen", setOf(true, false), used)
+    }
+    @Test fun sameButtonsEn() = sameButtons(Lang.EN)
+    @Test @Config(qualifiers = "+fa-rIR-ldrtl") fun sameButtonsFa() = sameButtons(Lang.FA)
+
+    /** A tapped day shows in both calendars, whichever month is open. */
+    @Test fun tappedDay() {
+        val key = { k: String -> androidx.datastore.preferences.core.stringPreferencesKey(k) }
+        for (cal in org.gahshomar.core.CalendarKind.entries) {
+            val t = renderWidget(
+                "build/screenshots/widget-month-tapped-${cal.name.lowercase()}-en.png", Lang.EN, MonthWidget(), DpSize(360.dp, 380.dp),
+                state = androidx.datastore.preferences.core.preferencesOf(key("cal") to cal.name, key("sel") to "2026-12-21", key("on") to TODAY),
+            )
+            org.junit.Assert.assertTrue(t.toString(), "Monday 30 Azar 1405" in t && "December 21, 2026" in t && "December 18, 2026" !in t)
+        }
+    }
 }
 
 /** Sources of the widget picker's pictures: scripts/widget-previews.py turns them into res/drawable*-nodpi/widget_*_preview.png. */
@@ -398,7 +430,7 @@ private fun all(v: android.view.View): List<android.view.View> =
 
 private fun texts(v: android.view.View): List<String> =
     if (v is android.view.ViewGroup) (0 until v.childCount).flatMap { texts(v.getChildAt(it)) }
-    else listOfNotNull((v as? android.widget.TextView)?.text?.toString())
+    else listOfNotNull((v as? android.widget.TextView)?.text?.toString() ?: v.contentDescription?.toString())
 
 /** Renders a widget from its real RemoteViews on a wallpaper-like frame into [path]; returns its texts. */
 @OptIn(ExperimentalGlanceRemoteViewsApi::class)
