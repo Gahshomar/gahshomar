@@ -40,6 +40,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -64,12 +70,13 @@ import org.gahshomar.shared.other
  * `split` (three panes) gives each calendar's date its own column.
  */
 @Composable
-fun PinnedList(s: AppState, table: Boolean, modifier: Modifier = Modifier, split: Boolean = false) {
+fun PinnedList(s: AppState, board: Boolean, modifier: Modifier = Modifier, split: Boolean = false) = BoxWithConstraints(modifier) {
+    val columns = pinColumns(s, maxWidth, board, split)
     val f = s.fmt
     val pins = s.pins
     if (pins.isEmpty()) {
-        Text(f.t.noPins, modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        return
+        Text(f.t.noPins, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        return@BoxWithConstraints
     }
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
@@ -89,8 +96,8 @@ fun PinnedList(s: AppState, table: Boolean, modifier: Modifier = Modifier, split
             drag.rect(width)?.let { view.bringIntoView(it); drag.aim() }
         }
     }
-    Column(modifier.testTag("pins")) {
-        if (table) PinHeader(s, split)
+    Column(Modifier.testTag("pins")) {
+        if (board) PinHeader(s, columns)
         Column(
             Modifier.bringIntoViewRequester(view)
                 .onSizeChanged { width = it.width.toFloat() }
@@ -125,14 +132,16 @@ fun PinnedList(s: AppState, table: Boolean, modifier: Modifier = Modifier, split
                         Modifier.weight(1f).clickable { s.select(r.date); s.tab = Tab.Calendar }.then(drag.hold(r.date)).heightIn(min = 72.dp).padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column(Modifier.weight(if (split) 1.2f else if (table) 1.3f else 1f)) {
+                        val gone = r.fromPrevious?.let { n -> if (n < 0) f.t.earlier(f.days(n)) else f.days(n) }
+                        Column(columns.date?.let { Modifier.width(it) } ?: Modifier.weight(1f)) {
                             // Both dates always show in full: the point of pinning is to see them side by side.
                             Text(f.long(r.date, s.cal), style = MaterialTheme.typography.bodyLarge)
                             Text(
-                                if (split) f.wday(r.date) else f.wday(r.date) + f.sep + f.long(r.date, s.cal.other()),
-                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                if (columns.other != null) f.wday(r.date) else f.wday(r.date) + f.sep + f.long(r.date, s.cal.other()),
+                                style = if (columns.small) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            if (!table) {
+                            if (!columns.events) {
                                 val line = listOfNotNull(
                                     items.firstOrNull()?.let { it to f.itemTitle(it, s.store.book) },
                                 )
@@ -144,11 +153,14 @@ fun PinnedList(s: AppState, table: Boolean, modifier: Modifier = Modifier, split
                                         Spacer(Modifier.width(12.dp))
                                     }
                                 }
+                                // Beside the dates there would be no room for them on one line.
+                                if (columns.previous == null && gone != null)
+                                    Text(gone, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
-                        if (split) Text(f.long(r.date, s.cal.other()), Modifier.weight(1f).padding(end = 8.dp), style = MaterialTheme.typography.bodyLarge)
-                        if (table) {
-                            Column(Modifier.weight(if (split) 1.2f else 1f)) {
+                        columns.other?.let { Text(f.long(r.date, s.cal.other()), Modifier.width(it), style = MaterialTheme.typography.bodyLarge) }
+                        if (columns.events) {
+                            Column(Modifier.weight(1f)) {
                                 items.take(2).forEach { it ->
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Box(Modifier.size(8.dp).background(dotColor(it.kind), CircleShape))
@@ -158,12 +170,13 @@ fun PinnedList(s: AppState, table: Boolean, modifier: Modifier = Modifier, split
                                 }
                             }
                         }
-                        Text(
-                            r.fromPrevious?.let { n -> if (n < 0) f.t.earlier(f.days(n)) else f.days(n) } ?: "",
-                            Modifier.weight(if (table) 0.8f else 0.5f).padding(horizontal = 8.dp),
-                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                        )
+                        columns.previous?.let {
+                            Text(
+                                gone ?: "", Modifier.width(it),
+                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                            )
+                        }
                         IconButton(onClick = { s.togglePin(r.date) }) { Icon(Icons.Filled.Close, f.t.remove) }
                     }
                 }
@@ -179,22 +192,62 @@ fun PinnedList(s: AppState, table: Boolean, modifier: Modifier = Modifier, split
     }
 }
 
+/**
+ * The columns that have room, each as wide as its longest text, so that every date stays on one
+ * line: "Thursday · 31 Ordibehesht 1405". [date] null takes what is left; [other] is the second
+ * calendar's own column; without [events] they stand under the dates, and without [previous] so do the days between.
+ * [small]: the second line in smaller type, where it would otherwise not fit, as beside a fold.
+ */
+private class PinColumns(val date: Dp?, val other: Dp?, val events: Boolean, val previous: Dp?, val small: Boolean = false)
+
+/** The narrowest useful column of event names, in dp at normal text size. */
+private const val EVENTS_MIN = 88f
+
 @Composable
-private fun PinHeader(s: AppState, split: Boolean) {
+private fun pinColumns(s: AppState, width: Dp, board: Boolean, split: Boolean): PinColumns {
+    val f = s.fmt
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val type = MaterialTheme.typography
+    @Composable fun widest(style: TextStyle, texts: List<String>) =
+        with(density) { (texts.maxOfOrNull { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width } ?: 0).toDp() } + 1.dp
+    val dates = s.pins
+    val own = widest(type.bodyLarge, dates.map { f.long(it, s.cal) })
+    val wday = widest(type.bodyMedium, dates.map(f::wday))
+    val both = widest(type.bodyMedium, dates.map { f.wday(it) + f.sep + f.long(it, s.cal.other()) })
+    val other = widest(type.bodyLarge, dates.map { f.long(it, s.cal.other()) })
+    val gone = widest(type.bodyMedium, pinRows(dates).mapNotNull { r -> r.fromPrevious?.let { n -> if (n < 0) f.t.earlier(f.days(n)) else f.days(n) } })
+    val head = if (board) widest(type.labelMedium, listOf(f.t.fromPrevious)) else 0.dp
+    // The drag handle and the button to remove a date, one at each end.
+    val room = width - 96.dp
+    val previous = maxOf(gone, head) + 16.dp
+    val events = with(density) { EVENTS_MIN.sp.toDp() }
+    val gap = 16.dp
+    val first = maxOf(own, wday, if (board) widest(type.labelMedium, listOf(f.calName(s.cal))) else 0.dp)
+    val merged = maxOf(own, both, if (board) widest(type.labelMedium, listOf(f.calName(s.cal) + " / " + f.calName(s.cal.other()))) else 0.dp)
+    return when {
+        split && first + other + gap * 2 + events + previous <= room -> PinColumns(first + gap, other + gap, true, previous)
+        board && merged + gap + events + previous <= room -> PinColumns(merged + gap, null, true, previous)
+        merged + previous <= room -> PinColumns(null, null, false, previous)
+        else -> PinColumns(null, null, false, null, small = merged > room)
+    }
+}
+
+@Composable
+private fun PinHeader(s: AppState, columns: PinColumns) {
     val f = s.fmt
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Spacer(Modifier.width(48.dp))
         val st = MaterialTheme.typography.labelMedium
         val c = MaterialTheme.colorScheme.onSurfaceVariant
-        // The date column holds both calendars' dates, so its header names both.
-        if (split) {
-            Text(f.calName(s.cal), Modifier.weight(1.2f), style = st, color = c)
-            Text(f.calName(s.cal.other()), Modifier.weight(1f), style = st, color = c)
-        } else {
-            Text(f.calName(s.cal) + " / " + f.calName(s.cal.other()), Modifier.weight(1.3f), style = st, color = c)
-        }
-        Text(f.t.events, Modifier.weight(if (split) 1.2f else 1f), style = st, color = c)
-        Text(f.t.fromPrevious, Modifier.weight(0.8f).padding(horizontal = 8.dp), style = st, color = c, textAlign = androidx.compose.ui.text.style.TextAlign.End)
+        // A date column that holds both calendars' dates names both.
+        Text(
+            f.calName(s.cal) + if (columns.other == null) " / " + f.calName(s.cal.other()) else "",
+            columns.date?.let { Modifier.width(it) } ?: Modifier.weight(1f), style = st, color = c,
+        )
+        columns.other?.let { Text(f.calName(s.cal.other()), Modifier.width(it), style = st, color = c) }
+        if (columns.events) Text(f.t.events, Modifier.weight(1f), style = st, color = c)
+        columns.previous?.let { Text(f.t.fromPrevious, Modifier.width(it), style = st, color = c, textAlign = androidx.compose.ui.text.style.TextAlign.End) }
         Spacer(Modifier.width(48.dp))
     }
     HorizontalDivider()

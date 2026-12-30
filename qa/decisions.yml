@@ -20,7 +20,7 @@ rules:
       sand-coloured ground, as written by data/icons/build.mjs. The Persian year starts at the top (red);
       1 January (blue) sits 79 days before it. No platform draws its own logo, letter or glyph instead.
     exceptions: >-
-      A complication or tile icon that the OS draws in one colour may be a monochrome silhouette of the Gahshomar icon; a different glyph (letter, plain calendar sign) is never allowed. The dynamic date icons of rule dynamic-small-icons (today's Persian day number on a page, on the QS tile, the Wear tile header and similar) are that rule's date, not a logo, and are allowed. The Microsoft Store super hero (approved 2026-12-24) shows the icon's own ibex large, without its ground, because Windows lays the app's name over that picture.
+      A complication or tile icon that the OS draws in one colour may be a monochrome silhouette of the Gahshomar icon; a different glyph (letter, plain calendar sign) is never allowed. The dynamic date icons of rule dynamic-small-icons (today's Persian day number on a page, on the QS tile and similar) are that rule's date, not a logo, and are allowed. The Microsoft Store super hero (approved 2026-12-24) shows the icon's own ibex large, without its ground, because Windows lays the app's name over that picture.
     applies: [all]
     auto: icons_match_canonical
     review: Is the icon in every launcher, store, watch list and website picture the Gahshomar icon (the ibex with the round horn), not a letter, an invented glyph or the old orange icon?
@@ -601,8 +601,9 @@ rules:
       watch face, also has the next event, and its round complication only the day. What opens from it (popups, flyouts, tooltips)
       and widgets from 2 x 2 or of Windows' small size (small-widget-coming-up) may list events with countdowns, and interactive ones carry the quick controls
       (switch, 3x4 month, year, arrows, Today); where a day can be tapped, see selected-day-both-calendars.
+      The Wear OS tile fills the watch's screen, so it also has the next event (wear-glances).
     applies: [ios, mac, watch, android, wear, windows, gnome, kde, linux, garmin]
-    review: Does any always-visible glance text (bar label, tray label, tile, complication, Lock Screen widget, widget below 2 x 2) show a Gregorian date, an event or a countdown? (Popups, flyouts, widgets from 2 x 2, also on the iPad's Lock Screen, and the Apple Watch's Smart Stack card may show events.)
+    review: Does any always-visible glance text (bar label, tray label, tile, complication, Lock Screen widget, widget below 2 x 2) show a Gregorian date, an event or a countdown? (Popups, flyouts, widgets from 2 x 2, also on the iPad's Lock Screen, the Apple Watch's Smart Stack card and the Wear OS tile may show events.)
 
   - id: selected-day-both-calendars
     since: 2026-12-30
@@ -728,10 +729,11 @@ rules:
     since: 2026-12-24
     rule: >-
       The Android Today widget can be made as small as an app icon (1 x 1). It then shows today's
-      Persian day and month and nothing else, as large as they fit; from about 2 x 2 up it also has
-      the weekday and the year (and the next events, rule android-today-widget-events).
+      Persian day and month and nothing else, as large as they fit. In one row, three cells wide
+      (3 x 1), the day stands beside the month, and under the month the weekday and the year. From
+      about 2 x 2 up it has all four and the next events (rule android-today-widget-events).
     applies: [android]
-    review: Do the pictures show the Today widget at icon size, in both languages, with the day and month whole and readable?
+    review: Do the pictures show the Today widget at icon size with the day and month, and at 3 x 1 with the weekday and year too, in both languages, whole and readable?
 
   - id: android-today-widget-fills
     since: 2026-12-25
@@ -746,12 +748,68 @@ rules:
   - id: android-today-widget-events
     since: 2026-12-26
     rule: >-
-      From 2 x 2 up the Android Today widget looks as small-widget-coming-up says. It can have any
-      size, so it shows as many events as fit whole, with the grey line above them for the rest;
-      only when a very long name leaves no room does that line go, and in the smallest of these
-      widgets the event. Tapping an event opens its day.
+      From 2 x 2 up the Android Today widget looks as small-widget-coming-up says, but it shows as
+      many events as fit whole, with the grey line above them for the rest: at 2 x 2 one, two or
+      three events all show, and four are two under "2 more". A long name wraps and may cost an
+      event, never letters; only when a very long name leaves no room does the grey line go, and in
+      the smallest of these widgets the event. On a tablet's lock screen it is the same widget, with
+      its events. Tapping an event opens its day.
     applies: [android]
     review: Do the pictures of the 2 x 2 Today widget match this in both languages, light and dark, with nothing cut and what is not shown counted?
+
+  - id: android-coming-up-widget
+    since: 2026-12-30
+    rule: >-
+      The Android Coming up widget (4 x 2) shows the date and three events, each with its name, its
+      Persian date under the name and the days left at the end (in a narrower widget, with large
+      text or where a long name needs the width, after the date); a longer list loses events from its
+      end. A long name wraps and may cost an event. Higher than wide it is the list alone, with the
+      days left in words ("in 14 days").
+    applies: [android]
+    review: Do the pictures of the Coming up widget at 4 x 2 show three events with name, Persian date and days left, in both languages, with nothing cut?
+
+  - id: android-window-widths
+    since: 2026-12-30
+    rule: >-
+      On Android the window's width decides, never the device: under 720 dp one column, in the
+      middle and at most 640 dp wide; from 720 dp two panes; from 1360 dp three (month, pinned dates,
+      selected day). In the pinned dates every date stays on one line at normal text size, also
+      "Thursday · 31 Ordibehesht 1405": the events, and in the narrowest lists the days between, go under
+      the dates when they have no room beside them. On the phone's Pinned tab, scrolling a long list
+      shrinks the month to the selected day's week, which stays on top.
+    exceptions: >-
+      A window lower than 480 dp keeps the two tabs on a rail at the side, with the month beside the
+      list where both fit (rule android-foldables has the exceptions for a fold).
+    applies: [android]
+    review: In the width sweep, does the number of panes change at 720 and 1360 dp, is one column never wider than 640 dp, and does no pinned date wrap at normal text size?
+
+  - id: android-foldables
+    since: 2026-12-30
+    rule: >-
+      On an open foldable from 720 dp wide the calendar, the guided tour, the event editor and Add to my
+      calendar have nothing written and nothing to tap on the fold. A fold from top to bottom: the two
+      panes meet on it, 24 dp apart, and a dialog is over the day's pane. Half open with the fold
+      across (tabletop): the month and the selected day with its menu and Coming up stand above it, and so
+      does a dialog; the controls, the pinned dates, Pin, New yearly event and Add to my calendar lie below it.
+    exceptions: >-
+      Where the month's pane would be under 296 dp or the day's under 320 dp beside the fold, one pane shows
+      at a time as on a phone, across the fold. Settings is one scrolling page across the whole window, and its short
+      questions are the system's own dialogs in the window's middle. An open menu (month, year, day, reminder, ⋮) is
+      Material's own, which places itself beside its button and may lie across the fold while it is open. Narrower windows, such as a Flip's, are the phone's one column.
+    applies: [android]
+    review: In the pictures of folds, is the strip on the fold empty apart from the exceptions, and are the panes and the tabletop halves as described?
+
+  - id: wear-glances
+    since: 2026-12-30
+    rule: >-
+      On Wear OS a watch face's short text is today's Persian day alone, large, without a title or
+      picture; the long text is the whole Persian date. The tile has the weekday, the day with its
+      month, the year and the next event with its Persian date and the days left, and not the app's
+      name; where a long name or large text needs the room, Open and then the year give way (a tap anywhere
+      opens the app). "31 Ordibehesht 1405" is whole in the app's Today and converter too, in
+      smaller type if need be.
+    applies: [wear]
+    review: Do the tile and the watch app's pictures show the longest dates whole on the small and the large watch in both languages, and does the tile leave out the app's name?
 
   - id: events-on-the-watch
     since: 2026-12-24

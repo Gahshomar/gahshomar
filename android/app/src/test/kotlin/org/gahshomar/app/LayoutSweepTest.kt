@@ -45,6 +45,9 @@ import org.robolectric.annotation.GraphicsMode
 class LayoutSweepTest {
     @get:Rule val rule = createComposeRule()
 
+    /** Thursday, 31 Ordibehesht 1405: the longest date there is. */
+    private val LONGEST = "2026-05-21"
+
     data class Win(val name: String, val w: Int, val h: Int)
 
     private val windows = listOf(
@@ -60,6 +63,8 @@ class LayoutSweepTest {
         Win("tablet-wide-portrait", 840, 1200),
         Win("tablet-small-land", 1024, 768),
         Win("tablet-land", 1280, 800),
+        Win("fold-719", 719, 900),
+        Win("three-panes-min", 1360, 850),
         Win("tablet-big-land", 1440, 900),
         Win("tablet-xl-land", 1600, 1000),
         Win("tablet-ultra-land", 1848, 1155),
@@ -84,7 +89,7 @@ class LayoutSweepTest {
     data class Case(val win: Win, val lang: Lang, val scale: Float, val tab: Tab)
 
     @Test fun noSquashedOrClippedControls() {
-        val states = mapOf(Lang.FA to testState(Lang.FA), Lang.EN to testState(Lang.EN))
+        val states = listOf(Lang.FA, Lang.EN).associateWith { testState(it, pins = listOf(TODAY, "2026-12-21", "2027-03-21", LONGEST)) }
         var case by mutableStateOf(Case(windows[0], Lang.EN, 1f, Tab.Calendar))
         rule.setContent {
             val c = case
@@ -92,7 +97,7 @@ class LayoutSweepTest {
             val d = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(d.density, c.scale)) {
                 Box(Modifier.requiredSize(c.win.w.dp, c.win.h.dp).testTag("frame")) {
-                    GahshomarTheme(rtl = c.lang == Lang.FA, dark = false) { GahshomarApp(s) }
+                    GahshomarTheme(rtl = c.lang == Lang.FA, dark = c.scale > 1f) { androidx.compose.runtime.key(c) { GahshomarApp(s) } }
                 }
             }
         }
@@ -105,22 +110,24 @@ class LayoutSweepTest {
             val frame = rule.onNodeWithTag("frame").fetchSemanticsNode()
             problems += check(frame, lang).map { "$name: $it" }
             val unmerged = rule.onNodeWithTag("frame", useUnmergedTree = true).fetchSemanticsNode()
-            problems += pinsShowBothDates(unmerged, states.getValue(lang)).map { "$name: $it" }
+            problems += pinsShowBothDates(unmerged, states.getValue(lang), oneLine = scale == 1f).map { "$name: $it" }
             rule.onNodeWithTag("frame").captureRoboImage("build/screenshots/sweep/$name.png")
         }
         assertTrue("Layout problems:\n" + problems.joinToString("\n"), problems.isEmpty())
     }
 
     /** Wherever pinned dates show, each one shows both its Persian and its Gregorian date in
-     *  full, and a table header over them names both calendars. */
-    private fun pinsShowBothDates(frame: SemanticsNode, s: AppState): List<String> {
+     *  full, at normal text size on one line, and a table header over them names both calendars. */
+    private fun pinsShowBothDates(frame: SemanticsNode, s: AppState, oneLine: Boolean): List<String> {
+        val out = mutableListOf<String>()
         val pins = all(frame).firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == "pins" } ?: return emptyList()
         val texts = all(pins).flatMap { n ->
             val results = mutableListOf<TextLayoutResult>()
             if (n.config.contains(SemanticsActions.GetTextLayoutResult)) n.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+            for (r in results) if (oneLine && r.lineCount > 1 && s.pins.any { p -> org.gahshomar.core.CalendarKind.entries.any { s.fmt.long(p, it) in r.layoutInput.text.text } })
+                out += "pinned date on ${r.lineCount} lines: ${r.layoutInput.text.text}"
             results.filter { r -> (0 until r.lineCount).none { r.isLineEllipsized(it) } }.map { it.layoutInput.text.text }
         }
-        val out = mutableListOf<String>()
         for (day in s.pins) for (cal in org.gahshomar.core.CalendarKind.entries) {
             val d = s.fmt.long(day, cal)
             if (texts.none { d in it }) out += "pinned $day does not show its ${cal.name.lowercase()} date \"$d\" in full"

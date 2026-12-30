@@ -46,12 +46,13 @@ const val INK = 2f
 /** Persian letters and numbers are drawn smaller than Latin ones of the same size: this much larger, they are as easy to read. */
 const val PERSIAN = 1.12f
 
-/** Lays out a white text of [dp] high letters in lines of [line] dp, wrapped at [width] dp, for [drawText]; Persian [persian] times as large. */
-fun layoutText(context: Context, text: String, dp: Float, line: Float, weight: Int, width: Float, rtl: Boolean, persian: Float = PERSIAN): StaticLayout {
+/** Lays out a white text of [dp] high letters in lines of [line] dp, wrapped at [width] dp, for [drawText]; Persian [persian] times as large; after [lines] lines it ends in "…". */
+fun layoutText(context: Context, text: String, dp: Float, line: Float, weight: Int, width: Float, rtl: Boolean, persian: Float = PERSIAN, lines: Int = Int.MAX_VALUE): StaticLayout {
     val density = context.resources.displayMetrics.density
     val paint = TextPaint(TextPaint.ANTI_ALIAS_FLAG).apply { textSize = dp * density * if (rtl) persian else 1f; color = Color.WHITE; typeface = weighted(weight) }
     val own = paint.fontMetricsInt.run { descent - ascent }
     return StaticLayout.Builder.obtain(text, 0, text.length, paint, (width * density).toInt().coerceAtLeast(1))
+        .setMaxLines(lines).setEllipsize(android.text.TextUtils.TruncateAt.END.takeIf { lines < Int.MAX_VALUE })
         .setLineSpacing(line * density - own, 1f).setIncludePad(false)
         .setTextDirection(if (rtl) TextDirectionHeuristics.RTL else TextDirectionHeuristics.LTR).build()
 }

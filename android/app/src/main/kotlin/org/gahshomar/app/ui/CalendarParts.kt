@@ -78,6 +78,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.layout
+import kotlin.math.roundToInt
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -156,9 +159,10 @@ fun TodayButton(s: AppState) {
     }
 }
 
-/** Month ⌄ and Year ⌄ (separate one-tap menus), then previous and next month. */
+/** Month ⌄ and Year ⌄ (separate one-tap menus), then previous and next month. [narrowArrows]: a little
+ *  closer together, for the narrow pane beside a fold. */
 @Composable
-fun QuickNav(s: AppState, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = {}) {
+fun QuickNav(s: AppState, modifier: Modifier = Modifier, narrowArrows: Boolean = false, trailing: @Composable () -> Unit = {}) {
     val f = s.fmt
     var monthOpen by remember { mutableStateOf(false) }
     var yearOpen by remember { mutableStateOf(false) }
@@ -198,9 +202,10 @@ fun QuickNav(s: AppState, modifier: Modifier = Modifier, trailing: @Composable (
                     yearOpen = false
                 }
             }
+            val arrow = if (narrowArrows) Modifier.width(40.dp) else Modifier
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { s.prev() }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, f.t.previousMonth) }
-                IconButton(onClick = { s.next() }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, f.t.nextMonth) }
+                IconButton(onClick = { s.prev() }, arrow) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, f.t.previousMonth) }
+                IconButton(onClick = { s.next() }, arrow) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, f.t.nextMonth) }
             }
         }
         trailing()
@@ -262,9 +267,10 @@ fun YearMenu(open: Boolean, dismiss: () -> Unit, f: Fmt, year: Int, pick: (Int) 
 
 /** The month grid: weekday letters, then the days; today ringed, the selected day filled,
  *  dots for events and occasions. Swipe sideways (in reading direction) for other months.
- *  [tapPins]: a tap also pins or unpins the day (the phone's Pinned tab). */
+ *  [tapPins]: a tap also pins or unpins the day (the phone's Pinned tab). [less]: by how many pixels the
+ *  weeks are cut, down to the selected day's week alone. */
 @Composable
-fun MonthGridView(s: AppState, cellHeight: Dp = 46.dp, modifier: Modifier = Modifier, tapPins: Boolean = false) {
+fun MonthGridView(s: AppState, cellHeight: Dp = 46.dp, modifier: Modifier = Modifier, tapPins: Boolean = false, less: (() -> Float)? = null) {
     @Suppress("UNUSED_VARIABLE") val r = s.rev
     val f = s.fmt
     val grid = s.grid()
@@ -300,6 +306,17 @@ fun MonthGridView(s: AppState, cellHeight: Dp = 46.dp, modifier: Modifier = Modi
             },
             contentKey = { it.month },
             label = "month",
+            modifier = if (less == null) Modifier else {
+                // The selected day's week, or the first one when that day is in another month.
+                val week = (grid.days.indexOfFirst { it.date == s.sel && it.inMonth } / 7).coerceAtLeast(0)
+                Modifier.clipToBounds().layout { m, c ->
+                    val p = m.measure(c)
+                    val row = cellHeight.toPx()
+                    val cut = less().coerceAtMost(p.height - row)
+                    val part = if (p.height > row) cut / (p.height - row) else 0f
+                    layout(p.width, p.height - cut.toInt()) { p.place(0, -(week * row * part).roundToInt()) }
+                }
+            },
         ) { g ->
             Column {
                 g.days.chunked(7).forEach { week ->
