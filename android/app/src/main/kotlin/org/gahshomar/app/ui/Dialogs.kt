@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -66,13 +67,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
@@ -160,6 +164,32 @@ private fun DropField(label: String, value: String, modifier: Modifier = Modifie
     }
 }
 
+/** How wide a text field must be to show each of [values] whole, whatever the size of the text. */
+@Composable
+private fun fieldWidth(values: List<String>, drop: Boolean): Dp {
+    val measurer = rememberTextMeasurer(cacheSize = 0)
+    val style = MaterialTheme.typography.bodyLarge
+    val widest = remember(values, style, LocalDensity.current) { values.maxOf { measurer.measure(it, style).size.width } }
+    // The field's own space at each side, on the arrow's side the arrow's; and a little for the text's caret.
+    return with(LocalDensity.current) { widest.toDp() } + (if (drop) 16.dp + 48.dp else 32.dp) + 4.dp
+}
+
+/** The fields side by side, each at least as wide as it needs; those that don't fit go on the next line. */
+@Composable
+private fun FieldRows(vararg fields: Pair<Dp, @Composable (Modifier) -> Unit>) = BoxWithConstraints {
+    val gap = 8.dp
+    val rows = mutableListOf(mutableListOf<Pair<Dp, @Composable (Modifier) -> Unit>>())
+    for (field in fields) {
+        val used = rows.last().fold(0.dp) { sum, (need, _) -> sum + need + gap }
+        if (rows.last().isNotEmpty() && used + field.first > maxWidth) rows += mutableListOf(field) else rows.last() += field
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+        for (row in rows) Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+            for ((need, field) in row) field(Modifier.weight(need.value))
+        }
+    }
+}
+
 /** New or edit a yearly event. Events repeat every year on a Persian date. */
 @Composable
 fun EventEditor(s: AppState, editing: Editing, fullScreen: Boolean) {
@@ -216,18 +246,24 @@ fun EventEditor(s: AppState, editing: Editing, fullScreen: Boolean) {
             modifier = Modifier.fillMaxWidth().testTag("title"),
         )
         Text(t.repeatsOn, Modifier.padding(top = 8.dp, bottom = 4.dp), style = MaterialTheme.typography.titleSmall)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            DropField(t.day, f.num(day), Modifier.weight(0.8f)) { close ->
-                (1..nDays).forEach { n -> DropdownMenuItem(text = { Text(f.num(n)) }, onClick = { d = n; close() }) }
-            }
-            DropField(t.month, f.monthName(evCal, m), Modifier.weight(1.3f)) { close ->
-                MonthGrid12(f, evCal, m, Modifier.width(312.dp).padding(horizontal = 8.dp)) { m = it; close() }
-            }
-            OutlinedTextField(
-                yText, { yText = it.take(4) }, label = { Text(t.year) }, singleLine = true, isError = badYear,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f).testTag("year"),
-            )
-        }
+        FieldRows(
+            fieldWidth((1..31).map { f.num(it) }, drop = true) to { size ->
+                DropField(t.day, f.num(day), size) { close ->
+                    (1..nDays).forEach { n -> DropdownMenuItem(text = { Text(f.num(n)) }, onClick = { d = n; close() }) }
+                }
+            },
+            fieldWidth((1..12).map { f.monthName(evCal, it) }, drop = true) to { size ->
+                DropField(t.month, f.monthName(evCal, m), size) { close ->
+                    MonthGrid12(f, evCal, m, Modifier.width(312.dp).padding(horizontal = 8.dp)) { m = it; close() }
+                }
+            },
+            fieldWidth(listOf(f.num(1405), f.num(2026)), drop = false) to { size ->
+                OutlinedTextField(
+                    yText, { yText = it.take(4) }, label = { Text(t.year) }, singleLine = true, isError = badYear,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = size.testTag("year"),
+                )
+            },
+        )
         Text(
             if (badYear) t.badYear else t.yearHint, Modifier.padding(top = 4.dp, bottom = 12.dp), style = MaterialTheme.typography.bodySmall,
             color = if (badYear) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -374,8 +410,9 @@ fun ExportScreen(s: AppState, fullScreen: Boolean) {
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(t.yearsAhead, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            DropField("", t.yearsN(f.num(years)), Modifier.width(160.dp)) { close ->
-                listOf(5, 10, 20, 30, 50).forEach { n -> DropdownMenuItem(text = { Text(t.yearsN(f.num(n))) }, onClick = { years = n; close() }) }
+            val choices = listOf(5, 10, 20, 30, 50)
+            DropField("", t.yearsN(f.num(years)), Modifier.width(maxOf(160.dp, fieldWidth(choices.map { t.yearsN(f.num(it)) }, drop = true)))) { close ->
+                choices.forEach { n -> DropdownMenuItem(text = { Text(t.yearsN(f.num(n))) }, onClick = { years = n; close() }) }
             }
         }
         Row(Modifier.fillMaxWidth().toggleable(reminders, role = Role.Switch) { reminders = it }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {

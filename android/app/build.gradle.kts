@@ -98,6 +98,8 @@ dependencies {
     implementation(libs.glance.appwidget)
     implementation(libs.glance.material3)
     "playImplementation"(libs.play.wearable)
+    // The Play services library asks for a 2019 version, which Play reports as outdated.
+    constraints { "playImplementation"(libs.fragment) }
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
 
