@@ -15,7 +15,7 @@ Usage: asc-submit.py status [--version V]
        --dry-run prints every request that would change something, and sends none of them.
 
 What goes to Apple comes from two places:
-  - ios/appstore-settings.json: the name, category, URLs, age rating answers, price and release type.
+  - ios/scripts/appstore-settings.json: the name, category, URLs, age rating answers, price and release type.
   - the folders given with --listing, which are not in this repository (rule
     store-materials-not-on-github); a later one's texts and pictures replace an earlier one's.
     Each is laid out as the store collection's `app-store` folder:
@@ -45,7 +45,9 @@ sign = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sign)
 asc, Problem = sign.asc, sign.Problem
 
-SETTINGS = HERE.parent / 'appstore-settings.json'
+# Beside the scripts and not in ios/ itself: a change to it is no change to an app, and ios.yml and
+# macos.yml, which test the apps on Macs, leave ios/scripts out (rule ci-runs-what-changed).
+SETTINGS = HERE / 'appstore-settings.json'
 PLATFORM = 'IOS'
 # States in which Apple lets a version's texts and pictures change (developer.apple.com/help/app-store-connect,
 # "Manage your App Store assets"), the one where it sits in a submission that was not sent yet, and

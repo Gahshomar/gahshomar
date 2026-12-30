@@ -195,6 +195,9 @@ def test_mac_runners_start_only_for_the_app_that_changed():
         ('ios/scripts/record.sh', True, False),
         ('ios/scripts/build-core.sh', True, True),
         ('ios/scripts/adhoc-sign.sh', False, False),
+        # The App Store submission (ios-submit.yml, by hand) is neither app's test.
+        ('ios/scripts/asc-submit.py', False, False),
+        ('ios/scripts/appstore-settings.json', False, False),
         ('ios/GahshomarKit/Sources/GahshomarKit/Prefs.swift', True, True),
         ('ios/GahshomarWidgets/Views/Month.swift', True, True),
         ('ios/Gahshomar/Intents.swift', True, True),

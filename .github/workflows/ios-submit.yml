@@ -20,7 +20,7 @@
 #
 # It uses the secrets of ios-release.yml (APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8). What
 # goes on the page is not in this repository (rule store-materials-not-on-github), except the settings
-# in ios/appstore-settings.json. It comes from Settings > Secrets and variables > Actions:
+# in ios/scripts/appstore-settings.json. It comes from Settings > Secrets and variables > Actions:
 #   variables APPSTORE_SUBTITLE, APPSTORE_KEYWORDS, APPSTORE_PROMOTIONAL_TEXT, APPSTORE_DESCRIPTION
 #             and, from the second version on, APPSTORE_WHATS_NEW: the English texts
 #   secret    APPSTORE_COPYRIGHT: the copyright line without the sign, like "2026 Name". A secret

@@ -7,7 +7,7 @@ from test_asc_key import ISSUER, KEY, TEAM, new_key
 
 ROOT = pathlib.Path(__file__).parent.parent
 SCRIPT = ROOT / 'ios/scripts/asc-submit.py'
-SETTINGS = json.loads((ROOT / 'ios/appstore-settings.json').read_text())
+SETTINGS = json.loads((ROOT / 'ios/scripts/appstore-settings.json').read_text())
 APP = 'org.gahshomar.Gahshomar'
 # Stand-ins, not anybody's: the tests only look for them in what is printed.
 CONTACT = {'contactFirstName': 'Givenname', 'contactLastName': 'Familyname', 'contactPhone': '+10000000000',
