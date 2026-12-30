@@ -290,6 +290,7 @@ FULL_NAME = {
     'site/code-signing/index.html': [f'| {FULL_EN}</title>'],
     'ios/GahshomarKit/Sources/GahshomarKit/Strings.swift': [f'fullName: "{FULL_EN}"', f'fullName: "{FULL_FA}"'],
     'ios/GahshomarMac/Commands.swift': ['.applicationName: t.fullName'],
+    'ios/appstore/settings.json': [f'"name": "{FULL_EN}"'],  # the name on the App Store page
     'windows/Gahshomar/Package.appxmanifest': [f'<DisplayName>{FULL_EN}</DisplayName>'],
     'linux/data/org.gahshomar.Gahshomar.metainfo.xml': ['<name>Gahshomar Persian Calendar</name>', '<name xml:lang="fa">گاه‌شمار، تقویم شمسی</name>'],
     'linux/common/src/i18n.rs': ['app_full: "Gahshomar Persian Calendar"', 'app_full: "گاه‌شمار، تقویم شمسی"'],
@@ -310,10 +311,27 @@ STORE_FILES = re.compile(r'(^|/)((title|(full|short)[-_]?description|description
 FILMS = re.compile(r'\.(mp4|m4v|mov|webm|mkv|avi)$', re.I)
 
 
+# What a store reads from here (decided 2026-12-30): ios-submit.yml sends the App Store page of the iPhone
+# app from ios/appstore/, with ios/scripts/asc-submit.py and ios/scripts/appstore-pictures.py. These are all
+# the files they read there, and the page that explains them: the settings, the file that names the version
+# to hand in, and the English texts and the headlines of the store pictures. English only: Apple has no
+# Persian listing, and the rule names no other language. The pictures themselves are made in the workflow
+# and are not kept, so nothing else belongs in that folder: no picture, and no other app's texts.
+APP_STORE_LISTING = re.compile(r'ios/appstore/(README\.md|settings\.json|submit\.txt'
+                               r'|en-US/((subtitle|keywords|promotional_text|description|whats_new)\.txt|pictures\.json))')
+
+
 def store_materials_not_on_github(files):
     """The website's own pictures (site/, web/) are no store materials; a film is one anywhere."""
-    return [f'{p}: store texts, store art and promotional videos are kept outside this repository' for p in files
-            if FILMS.search(p) or not p.startswith(('site/', 'web/')) and (STORE_FOLDERS.search(p) or STORE_FILES.search(p))]
+    bad = []
+    for p in files:
+        if p.startswith('ios/appstore/') and not FILMS.search(p):
+            if not APP_STORE_LISTING.fullmatch(p):
+                bad.append(f'{p}: ios/appstore holds only what ios-submit.yml reads for the App Store page (settings.json, submit.txt, and in '
+                           'en-US the texts and pictures.json) and its README.md; other store texts and all store pictures are kept outside this repository')
+        elif FILMS.search(p) or not p.startswith(('site/', 'web/')) and (STORE_FOLDERS.search(p) or STORE_FILES.search(p)):
+            bad.append(f'{p}: store texts, store art and promotional videos are kept outside this repository')
+    return bad
 
 
 def ci_runs_what_changed(files):

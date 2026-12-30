@@ -15,7 +15,6 @@ Shadows are part of the pictures: Safari shows a square around a picture with a 
 """
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from frame import *
-import numpy as np
 
 RAW = sys.argv[1].rstrip('/') + '/'
 OUT = SH + 'w/'
@@ -34,38 +33,13 @@ def write(im, name, width=None, quality=88):
     print(name, im.size)
 
 # ---- iPhone widgets ---------------------------------------------------------------------
-# The test screen has a coloured wallpaper that shines through the widgets.
-BOXES = {'small': (53, 249, 510, 510), 'medium': (45, 813, 1089, 509), 'large': (44, 1376, 1092, 1147)}
-
-def neutral(im, dark):
-    """Takes the wallpaper's tint out: the card back to white or #1C1C1E, text and accents kept."""
-    a = np.asarray(im.convert('RGB')).astype(np.float32)
-    h, w, _ = a.shape
-    y, x = np.mgrid[0:h, 0:w]
-    y, x = y / h, x / w
-    terms = lambda x, y: np.stack([np.ones_like(x), x, y, x * y, y * y], -1)
-    ground = np.abs(a - np.median(a.reshape(-1, 3), 0)).max(-1) < 14
-    ground[:, :30] = ground[:, -30:] = ground[:30] = ground[-30:] = False
-    bg = terms(x, y) @ np.linalg.lstsq(terms(x[ground], y[ground])[::7], a[ground][::7], rcond=None)[0]
-    if dark:
-        card = np.array([28, 28, 30.])
-        r = 255 - (255 - a) * (255 - card) / (255 - bg)
-    else:
-        card = 255.
-        r = a * 255 / bg
-    r = np.where(np.abs(a - bg).max(-1, keepdims=True) < 5, card, r)
-    grey = r.max(-1, keepdims=True) - r.min(-1, keepdims=True) < 34
-    r = np.where(grey, r.mean(-1, keepdims=True), r)
-    return Image.fromarray(r.clip(0, 255).astype(np.uint8))
-
+# Cut and put together in frame.py, which the App Store pictures use too (ios/scripts/appstore-pictures.py).
 ios = {}
 for L in LANGS:
     for scheme, s in SCHEMES:
         screen = rgb(RAW + f'ios/widgets-{L}-{scheme}.png')
-        for size, (x, y, w, h) in BOXES.items():
-            if L == 'fa':
-                x = screen.width - x - w
-            ios[size, L, s] = rounded(neutral(screen.crop((x, y, x + w, y + h)), s == 'd'), 80, 3)
+        for size in IOS_WIDGETS:
+            ios[size, L, s] = ios_widget(screen, size, L == 'fa', s == 'd')
             write(ios[size, L, s], f'ios-{size}-{L}-{s}', 784)
 
 # all four together, with a soft shadow in light

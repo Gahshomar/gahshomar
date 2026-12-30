@@ -47,8 +47,11 @@ def android(dev,shot,out_w,layout=0):
     if 'bezel' in bimg: pass
     return fin(can,out_w)
 
-def apple(path,shot,out_w):
-    bz=Image.open(AP+path).convert('RGBA'); A=bz.getchannel('A')
+def apple(path,shot,out_w,turn=0):
+    # turn: degrees to turn the device picture by, counter-clockwise (90: a landscape iPad stood upright)
+    bz=Image.open(AP+path).convert('RGBA')
+    if turn: bz=bz.rotate(turn,expand=True)
+    A=bz.getchannel('A')
     b=A.point(lambda v:255 if v<128 else 0); ImageDraw.floodfill(b,(bz.width//2,bz.height//2),128)
     hole=b.point(lambda v:255 if v==128 else 0); box=hole.getbbox()
     W,H=box[2]-box[0],box[3]-box[1]
@@ -118,3 +121,39 @@ def rounded(im, r, inset=0):
     im = im.convert('RGBA')
     im.putalpha(m.resize(im.size, Image.LANCZOS))
     return im
+
+# ---- iPhone widgets, cut out of the widget test screen (widgets-<language>-<light|dark>.png, 1178 px wide) ----
+# Where each widget is on that screen in English; in Persian the screen is mirrored. Found by their place,
+# which moves when the test screen's layout changes: site/tools/cutouts.py is run by hand for that reason,
+# and ios/scripts/appstore-pictures.py checks the places before it cuts.
+IOS_WIDGETS = {'small': (53, 249, 510, 510), 'medium': (45, 813, 1089, 509), 'large': (44, 1376, 1092, 1147)}
+
+def neutral(im, dark):
+    """Takes the wallpaper's tint out: the card back to white or #1C1C1E, text and accents kept.
+    The test screen has a coloured wallpaper that shines through the widgets."""
+    import numpy as np
+    a = np.asarray(im.convert('RGB')).astype(np.float32)
+    h, w, _ = a.shape
+    y, x = np.mgrid[0:h, 0:w]
+    y, x = y / h, x / w
+    terms = lambda x, y: np.stack([np.ones_like(x), x, y, x * y, y * y], -1)
+    ground = np.abs(a - np.median(a.reshape(-1, 3), 0)).max(-1) < 14
+    ground[:, :30] = ground[:, -30:] = ground[:30] = ground[-30:] = False
+    bg = terms(x, y) @ np.linalg.lstsq(terms(x[ground], y[ground])[::7], a[ground][::7], rcond=None)[0]
+    if dark:
+        card = np.array([28, 28, 30.])
+        r = 255 - (255 - a) * (255 - card) / (255 - bg)
+    else:
+        card = 255.
+        r = a * 255 / bg
+    r = np.where(np.abs(a - bg).max(-1, keepdims=True) < 5, card, r)
+    grey = r.max(-1, keepdims=True) - r.min(-1, keepdims=True) < 34
+    r = np.where(grey, r.mean(-1, keepdims=True), r)
+    return Image.fromarray(r.clip(0, 255).astype(np.uint8))
+
+def ios_widget(screen, size, mirrored, dark):
+    """One widget off the test screen, on a plain card with round corners."""
+    x, y, w, h = IOS_WIDGETS[size]
+    if mirrored:
+        x = screen.width - x - w
+    return rounded(neutral(screen.crop((x, y, x + w, y + h)), dark), 80, 3)

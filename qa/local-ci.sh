@@ -186,6 +186,7 @@ runs windows.yml && cionly "Windows: build and UI tests" "Windows"
 runs windows-widgets.yml && cionly "Windows: widgets board" "Windows"
 runs cli.yml && cionly "Command line on macOS: Homebrew, films" "macOS"
 runs site.yml && cionly "Website pictures" "uses other workflows' artifacts"
+runs ios-submit.yml && cionly "App Store page: status, pictures, prepare" "Apple's key is a CI secret; pytest qa tests the scripts against a stand-in"
 if runs macos.yml; then
   check "macOS: script syntax" bash -c 'for script in ios/scripts/{build-core,mac-display,record-mac}.sh; do bash -n "$script" || exit 1; done && python3 -m py_compile ios/scripts/{mac-captions,xcresult-shots}.py'
   cionly "Mac app: widgets, UI and layout tests" "macOS"

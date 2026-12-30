@@ -661,6 +661,15 @@ rules:
       in linux/data/screenshots that Flathub loads from a public address. The website's own pictures
       are not store materials. F-Droid could read its texts and pictures from here; they are left out
       all the same. A workflow output made only for a listing or a film is kept 14 days at most.
+    exceptions: >-
+      The App Store page of the iPhone app (decided 2026-12-30): its listing text and settings are in
+      ios/appstore/, because a store reads them from here: ios-submit.yml sends them to Apple. That is
+      settings.json, the English texts in en-US (subtitle, keywords, promotional text, description,
+      what's new), the headlines of the store pictures in pictures.json, submit.txt, which names the
+      version to hand in, and README.md, which explains these files. Nothing else is kept there, and
+      no other language. The store pictures themselves are still not kept: the workflow makes them
+      from the tests' screenshots in each run, sends them to Apple, and keeps them 14 days as a
+      workflow output. The Mac app's App Store texts, which no workflow reads, stay outside.
     applies: [all]
     auto: store_materials_not_on_github
     review: Does the change add a store text, store art, a promotional video or its texts to the repository, a release or a workflow's output?

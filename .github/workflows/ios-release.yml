@@ -1,6 +1,8 @@
 # Builds the iPhone app (with its widgets and Apple Watch app) for the App Store and uploads it to
 # App Store Connect, where it goes to TestFlight and no further: nothing here submits to the App
-# Store. It runs when a new version is merged in ios/testflight-version.txt (decided 2026-12-23), or
+# Store. A build from here is put up for App Store review by ios-submit.yml, when a change to
+# ios/appstore/submit.txt that names the build is merged.
+# It runs when a new version is merged in ios/testflight-version.txt (decided 2026-12-23), or
 # on a tag like ios-v6.0.0.
 # A second line in that file names the master commit to build (all 40 characters); without one it
 # builds the commit that changed the file.
