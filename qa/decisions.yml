@@ -201,6 +201,8 @@ rules:
       adding or counting days past either end is an error, never a wrong date. The first and the
       last month of the range have no page of their own (their first or last week would need days
       outside it); their days still convert.
+      A pinned date saved by an earlier version that lies outside the range is left out of the
+      list, and the app keeps a copy of the saved list beside the new one.
       Where Gahshomar says how far its Persian dates are known, it says this and no more: the years
       1206 to 1498 match the table of the University of Tehran's Calendar Center; years up to 1502
       (2123) are set by astronomy; from 1503 (2124) on they are projections that may move by one

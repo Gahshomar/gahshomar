@@ -163,11 +163,18 @@ impl App {
     pub fn open(store: Store, today: Day, locale: &str) -> App {
         let (prefs, _) = store.load_prefs(locale);
         // With nothing saved, only today is pinned. Saved at once: tomorrow "today" is another day.
-        let state = store.load_state().unwrap_or_else(|| {
+        let mut state = store.load_state().unwrap_or_else(|| {
             let s = WindowState { pins: vec![today.to_iso()], ..Default::default() };
             let _ = store.save_state(&s);
             s
         });
+        // Never lose a pin the app leaves out (one pinned before it stopped at the days it has in
+        // both calendars, say): keep a copy of the file, then save the rest.
+        if state.pins.iter().any(|p| Day::parse_iso(p).is_err()) {
+            store.copy_state();
+            state.pins.retain(|p| Day::parse_iso(p).is_ok());
+            let _ = store.save_state(&state);
+        }
         let book = match store.load_events() {
             Some(b) => b,
             None => {
