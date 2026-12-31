@@ -28,7 +28,7 @@
         "ios/GahshomarWidgets",
         "ios/GahshomarKit/Sources"
       ],
-      "commit": "eaaaff9cd8c5a666757c6b7f5f3dd42bea35ae2f",
+      "commit": "743bd6cee60e9f5c5955570217c9591083323729",
       "shots": [
         "iphone-fa",
         "iphone-en",
@@ -46,7 +46,7 @@
         "ios/GahshomarWidgets",
         "ios/GahshomarKit/Sources"
       ],
-      "commit": "eaaaff9cd8c5a666757c6b7f5f3dd42bea35ae2f",
+      "commit": "743bd6cee60e9f5c5955570217c9591083323729",
       "shots": [
         "ipad-en"
       ]
@@ -206,7 +206,7 @@
         "ios/GahshomarWidgets",
         "ios/Gahshomar"
       ],
-      "commit": "eaaaff9cd8c5a666757c6b7f5f3dd42bea35ae2f",
+      "commit": "743bd6cee60e9f5c5955570217c9591083323729",
       "shots": [
         "w/lineup-iphone-fa-l",
         "w/lineup-iphone-fa-d",
