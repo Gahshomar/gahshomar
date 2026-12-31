@@ -35,7 +35,7 @@ env:
   # `small` runs all of them in one job as before. None of them takes a picture that the website or
   # the App Store page uses: those are testScreens' and testWidgets', which stay in `ui`
   # (the tests of the qa folder check this list against the UI tests and the jobs).
-  SYSTEM_TESTS: testSearch testControlCenter testQuickActions testShortcuts testAddToCalendar testSettings testKeptAfterReopening
+  SYSTEM_TESTS: testSearch testControlCenter testLockScreen testQuickActions testShortcuts testAddToCalendar testSettings testKeptAfterReopening
   # The release profile's LTO makes the smallest library but triples the build time; the
   # simulator build does not need it.
   CARGO_PROFILE_RELEASE_LTO: "false"

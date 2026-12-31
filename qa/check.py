@@ -621,6 +621,41 @@ def clear_all_beside_title(files):
     return bad
 
 
+LOCK_VIEWS = 'ios/GahshomarWidgets/Views/WidgetViews.swift'
+LOCK_LINE = 'ios/GahshomarKit/Sources/GahshomarKit/Shared.swift'
+LOCK_KIT_TESTS = 'ios/GahshomarKit/Tests/GahshomarKitTests/AppModelTests.swift'
+LOCK_UI_TESTS = 'ios/GahshomarUITests/GahshomarUITests.swift'
+
+
+def lock_line_between_dates(files):
+    """glance-persian-only, the iPhone's line above the Lock Screen's clock: the text comes from
+    LockLine.text, which gives each part its direction, its four combinations of languages are
+    tested, and the UI test reads the "|" without the characters that are not drawn."""
+    if LOCK_VIEWS not in files:
+        return []
+    bad = []
+    src = {p: text_of(p) or '' for p in [LOCK_VIEWS, LOCK_LINE, LOCK_KIT_TESTS, LOCK_UI_TESTS] if p in files}
+    views = src[LOCK_VIEWS]
+    inline = re.search(r'case \.accessoryInline:.*?\n\s*case ', views, re.S)
+    if not inline or 'LockLine.text(' not in inline.group(0):
+        bad.append(f'{LOCK_VIEWS}: the line above the Lock Screen\'s clock is not made by LockLine.text')
+    for i, line in enumerate(views.splitlines(), 1):
+        if '"| ' in line:
+            bad.append(f'{LOCK_VIEWS}:{i}: a "| " of its own: with a Persian date it ends up after both dates; LockLine.text puts it between them')
+    kit = src.get(LOCK_LINE, '')
+    if not re.search(r'enum LockLine \{.*?static func text\(_ date: String, rtl: Bool, systemRTL: Bool\) -> String', kit, re.S) or '"| "' not in kit:
+        bad.append(f'{LOCK_LINE}: no LockLine.text(_:rtl:systemRTL:) with the "| "')
+    tests = src.get(LOCK_KIT_TESTS, '')
+    for rtl in ('false', 'true'):
+        for system in ('false', 'true'):
+            if not re.search(rf'LockLine\.text\(\w+, rtl: {rtl}, systemRTL: {system}\) == "', tests):
+                bad.append(f'{LOCK_KIT_TESTS}: no test of the exact line for rtl: {rtl}, systemRTL: {system}')
+    body = re.search(r'\n    func testWidgets\(.*?\n    \}\n', src.get(LOCK_UI_TESTS, ''), re.S)
+    if not body or not re.search(r'XCTAssertEqual\(LockLine\.visible\(texts\[0\]\), LockLine\.visible\("\| " \+ date\)', body.group(0)):
+        bad.append('testWidgets: does not compare what is read of the line (LockLine.visible) with "| " and the date')
+    return bad
+
+
 def ci_runs_what_changed(files):
     import ci_paths
     return ci_paths.missing()
@@ -631,7 +666,8 @@ CHECKS = {f.__name__: f for f in [ci_runs_what_changed, icons_match_canonical, m
                                   coming_up_60_days, garmin_permissions, site_pictures_current, videos_have_captions, week_start_order, full_app_name,
                                   store_materials_not_on_github, site_date_from_core, support_page,
                                   occasion_dates_match_the_core, typed_dates_read_by_the_core, dates_claimed_as_known,
-                                  months_of_1290_to_1303_one_table, clear_all_beside_title]}
+                                  months_of_1290_to_1303_one_table, clear_all_beside_title,
+                                  lock_line_between_dates]}
 
 # Rules that need the full git history or a slow tool; CI runs them, `--quick` skips them.
 SLOW = {'site_pictures_current'}

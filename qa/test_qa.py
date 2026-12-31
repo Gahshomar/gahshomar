@@ -520,6 +520,42 @@ def test_clear_all_is_beside_the_title_of_the_pinned_dates(tmp_path, monkeypatch
     assert len(said) == 1 and said[0].startswith('qa/howto/iphone.swift:') and 'scrolls the pinned dates' in said[0], said
 
 
+def test_lock_line_between_dates(tmp_path, monkeypatch):
+    """Rule glance-persian-only, the line above the iPhone's Lock Screen clock: the "|" comes from
+    LockLine.text, all four combinations of languages are tested, and the UI test reads the "|" itself."""
+    files = [check.LOCK_VIEWS, check.LOCK_LINE, check.LOCK_KIT_TESTS, check.LOCK_UI_TESTS]
+    assert check.lock_line_between_dates(check.tracked()) == []
+    for f in files:
+        (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(os.path.join(ROOT, f), tmp_path / f)
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    assert check.lock_line_between_dates(files) == []
+    assert check.lock_line_between_dates(['web/index.html']) == []  # a tree without the app has nothing to say
+
+    def broken(f, old, new):
+        """The check's words about the tree with `old` in `f` turned into `new`."""
+        path = tmp_path / f
+        text = path.read_text(encoding='utf-8')
+        assert old in text, f'{f} no longer has {old!r}: this test must follow the code'
+        path.write_text(text.replace(old, new), encoding='utf-8')
+        said = check.lock_line_between_dates(files)
+        path.write_text(text, encoding='utf-8')
+        return said
+
+    # As it was until 2026-12-31: the "|" put before the date in the view.
+    call = 'LockLine.text(f.long(entry.iso, .persian), rtl: data.lang.isRTL, systemRTL: systemRTL)'
+    said = broken(check.LOCK_VIEWS, call, '"| " + f.long(entry.iso, .persian)')
+    assert len(said) == 2 and 'not made by LockLine.text' in said[0] and 'a "| " of its own' in said[1], said
+    said = broken(check.LOCK_LINE, 'public static func text(_ date: String, rtl: Bool, systemRTL: Bool)', 'public static func text(_ date: String)')
+    assert len(said) == 1 and said[0].startswith(check.LOCK_LINE), said
+    # One combination no longer tested: an iPhone from right to left with the app in English.
+    said = broken(check.LOCK_KIT_TESTS, 'LockLine.text(en, rtl: false, systemRTL: true) ==', 'LockLine.text(en, rtl: false, systemRTL: false) ==')
+    assert said == [f'{check.LOCK_KIT_TESTS}: no test of the exact line for rtl: false, systemRTL: true'], said
+    # A UI test that an invisible character with any "|" would satisfy.
+    said = broken(check.LOCK_UI_TESTS, 'XCTAssertEqual(LockLine.visible(texts[0]), LockLine.visible("| " + date),', 'XCTAssertTrue(texts[0].contains("|"),')
+    assert len(said) == 1 and said[0].startswith('testWidgets:'), said
+
+
 def test_ios_jobs_share_the_phone_tests_without_losing_one():
     """ios.yml runs the phone's UI tests in two jobs on each iOS: SYSTEM_TESTS in a job of their own, the
     rest in the job that the website's and the App Store's pictures come from. Every test still runs
@@ -531,7 +567,7 @@ def test_ios_jobs_share_the_phone_tests_without_losing_one():
     system = wf['env']['SYSTEM_TESTS'].split()
     swift = open(os.path.join(ROOT, 'ios/GahshomarUITests/GahshomarUITests.swift'), encoding='utf-8').read()
     tests = re.findall(r'^    func (test\w+)\(', swift, re.M)
-    assert system == ['testSearch', 'testControlCenter', 'testQuickActions', 'testShortcuts', 'testAddToCalendar',
+    assert system == ['testSearch', 'testControlCenter', 'testLockScreen', 'testQuickActions', 'testShortcuts', 'testAddToCalendar',
                       'testSettings', 'testKeptAfterReopening']
     assert set(system) <= set(tests), 'SYSTEM_TESTS names a test that the UI tests do not have'
 

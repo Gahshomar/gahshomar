@@ -23,6 +23,36 @@ struct AppModelTests {
         #expect(AppLang.detect([]).lang == .en)
     }
 
+    /// The four combinations of the iPhone's and the app's language (qa/decisions.yml glance-persian-only).
+    @Test func lockLineHasTheBarBesideTheSystemsDate() {
+        let en = "31 Ordibehesht 1405", fa = "۳۱ اردیبهشت ۱۴۰۵"
+        #expect(LockLine.text(en, rtl: false, systemRTL: false) == "\u{200E}\u{2066}| \u{2066}31 Ordibehesht 1405\u{2069}\u{2069}")
+        #expect(LockLine.text(fa, rtl: true, systemRTL: false) == "\u{200E}\u{2066}| \u{2067}۳۱ اردیبهشت ۱۴۰۵\u{2069}\u{2069}")
+        #expect(LockLine.text(fa, rtl: true, systemRTL: true) == "\u{200F}\u{2067}| \u{2067}۳۱ اردیبهشت ۱۴۰۵\u{2069}\u{2069}")
+        #expect(LockLine.text(en, rtl: false, systemRTL: true) == "\u{200F}\u{2067}| \u{2066}31 Ordibehesht 1405\u{2069}\u{2069}")
+        // What is read is the same in all four: the "|", a space and the date.
+        for systemRTL in [false, true] {
+            #expect(LockLine.visible(LockLine.text(en, rtl: false, systemRTL: systemRTL)) == "| " + en)
+            #expect(LockLine.visible(LockLine.text(fa, rtl: true, systemRTL: systemRTL)) == "| " + fa)
+        }
+        #expect(LockLine.visible("\u{200E}\u{2066}\u{2067}\u{2069}\u{2069}") == "")
+    }
+
+    /// The iPhone's own screens: Arabic, Hebrew and Urdu run from right to left. iOS has none in
+    /// Persian, so with Persian first the iPhone is in the next language.
+    @Test func lockLineFollowsTheLanguageOfTheIPhonesScreens() {
+        #expect(LockLine.isRTL(["ar"]))
+        #expect(LockLine.isRTL(["ar-SA", "en"]))
+        #expect(LockLine.isRTL(["he-IL"]))
+        #expect(LockLine.isRTL(["ur-PK"]))
+        #expect(LockLine.isRTL(["fa-IR", "ar"]))
+        #expect(!LockLine.isRTL(["fa-IR", "en-US"]))
+        #expect(!LockLine.isRTL(["fa"]))
+        #expect(!LockLine.isRTL(["en-CH", "fa"]))
+        #expect(!LockLine.isRTL(["en-US", "ar"]))
+        #expect(!LockLine.isRTL([]))
+    }
+
     @Test func firstLaunchFollowsDeviceLanguage() {
         let fa = model(langs: ["fa-IR"])
         #expect(fa.firstLaunch)
