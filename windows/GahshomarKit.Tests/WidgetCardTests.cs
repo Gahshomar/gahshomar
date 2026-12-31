@@ -27,6 +27,20 @@ public class WidgetCardTests
         }
     }
 
+    /// <summary>The card's text elements themselves, in its order.</summary>
+    static IEnumerable<JsonObject> Blocks(JsonNode? n)
+    {
+        if (n is JsonObject o)
+        {
+            if (o["type"]?.GetValue<string>() == "TextBlock") yield return o;
+            foreach (var p in o) foreach (var b in Blocks(p.Value)) yield return b;
+        }
+        else if (n is JsonArray a)
+        {
+            foreach (var x in a) foreach (var b in Blocks(x)) yield return b;
+        }
+    }
+
     [Fact]
     public void TodayShowsThePersianDateOnly()
     {
@@ -230,6 +244,68 @@ public class WidgetCardTests
         Assert.Equal(Enumerable.Range(1, events).Select(i => $"{name} {i}"), Texts(card).Where(s => s.StartsWith(name)));
     }
 
+    static string[] Names(string lang, string events) => [.. events.Split(',').Select(e => e switch
+    {
+        "party" => Party(lang),
+        "anniversary" => lang == "fa" ? "سالگرد ازدواج مامان و بابا در اصفهان و شیراز" : "Mum and Dad’s wedding anniversary",
+        _ => lang == "fa" ? "تولد سارا" : "Sara’s birthday",
+    })];
+
+    /// <summary>The app's data with events of these names on the days after today, one a day.</summary>
+    static GlanceData Coming(string lang, string today, string[] names) =>
+        With(lang, today, false, [.. names.Select((n, i) => (n, $"{today[..8]}{int.Parse(today[8..]) + i + 1}"))]);
+
+    /// <summary>Those of these names that the card shows, in its order. Each is whole, the name as it was
+    /// typed, and the board may take the lines it needs for it: the text wraps and no number of lines is set.</summary>
+    static List<string> WholeNames(JsonNode card, string[] names)
+    {
+        var shown = Blocks(card).Where(b => names.Contains(b["text"]!.GetValue<string>())).ToList();
+        foreach (var b in shown)
+        {
+            Assert.True(b["wrap"]?.GetValue<bool>() == true, $"{b["text"]} does not wrap");
+            Assert.Null(b["maxLines"]);
+        }
+        return [.. shown.Select(b => b["text"]!.GetValue<string>())];
+    }
+
+    /// <summary>Long names in Persian and English: an event is there with its whole name or not at all, soonest
+    /// first, and nothing ends in "…". The longest name leaves room for one more event with a short name.</summary>
+    [Theory]
+    [InlineData("en", "party,party,party", 1)]
+    [InlineData("fa", "party,party,party", 1)]
+    [InlineData("en", "party,sara,sara", 2)]
+    [InlineData("fa", "party,sara,sara", 2)]
+    [InlineData("fa", "anniversary,anniversary,anniversary", 2)]
+    public void MediumShowsLongNamesWhole(string lang, string events, int shown)
+    {
+        var names = Names(lang, events);
+        var card = JsonNode.Parse(WidgetCards.Today(Coming(lang, "2026-12-18", names), "2026-12-18", small: false))!;
+        Assert.Equal(names.Take(shown), WholeNames(card, names));
+        Assert.DoesNotContain(Texts(card), s => s.Contains('…'));
+    }
+
+    /// <summary>The same under the month, in a month of five weeks and one of six, in both languages: six weeks
+    /// leave room for a name of one line, five for one of two lines. The 12 months leave room for them all.</summary>
+    [Theory]
+    [InlineData("en", "2026-12-18", 6, "sara,party", 1)] // Azar 1405 from Monday
+    [InlineData("fa", "2026-05-22", 6, "sara,party", 1)] // Khordad 1405 from Saturday
+    [InlineData("fa", "2026-05-22", 6, "party,sara", 0)]
+    [InlineData("en", "2026-05-22", 5, "anniversary,sara", 1)] // Khordad 1405 from Monday
+    [InlineData("fa", "2026-12-18", 5, "anniversary,sara", 1)] // Azar 1405 from Saturday
+    public void MonthShowsLongNamesWhole(string lang, string today, int weeks, string events, int shown)
+    {
+        var names = Names(lang, events);
+        var g = Coming(lang, today, names);
+        var w = WidgetMonth.Start(today);
+        Assert.Equal(weeks * 7, g.Book.MonthGrid(w.Value, g.WeekStart, today, g.Prefs.Occasions).Days.Length);
+        var card = Months(g, today, w, today);
+        Assert.Equal(names.Take(shown), WholeNames(card, names));
+        Assert.DoesNotContain(Texts(card), s => s.Contains('…'));
+        // No heading over no events.
+        Assert.Equal(shown > 0, Texts(card).Contains(g.Fmt.T.ComingUp));
+        Assert.Equal(names, WholeNames(Months(g, today, w.ShowMonths(), today), names));
+    }
+
     /// <summary>The board draws a widget's name on top unless the card says that there is none.</summary>
     [Fact]
     public void NoNameOnTop()
@@ -268,6 +344,10 @@ public class WidgetCardTests
             File.WriteAllText(Path.Combine(dir, $"medium-long-{lang}.json"), WidgetCards.Today(longNames, "2026-12-18", small: false));
             File.WriteAllText(Path.Combine(dir, $"month-long-{lang}.json"), WidgetCards.Month(longNames, "2026-12-18", w, "2026-12-18"));
             File.WriteAllText(Path.Combine(dir, $"months-long-{lang}.json"), WidgetCards.Month(longNames, "2026-12-18", w.ShowMonths(), "2026-12-18"));
+            // Khordad 1405 has the other number of weeks: six from Saturday, five from Monday.
+            const string khordad = "2026-05-22";
+            var otherWeeks = Coming(lang, khordad, Names(lang, "anniversary,party"));
+            File.WriteAllText(Path.Combine(dir, $"month-long-khordad-{lang}.json"), WidgetCards.Month(otherWeeks, khordad, WidgetMonth.Start(khordad), khordad));
         }
     }
 }

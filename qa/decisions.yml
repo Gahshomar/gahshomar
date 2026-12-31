@@ -374,6 +374,17 @@ rules:
     applies: [mcp]
     review: Does every MCP tool carry readOnlyHint, and does any tool take a file path or write to disk?
 
+  - id: windows-assistants-by-hand
+    since: 2026-12-31
+    rule: >-
+      On Windows an assistant reaches Gahshomar through the command gahshomar mcp, which comes with
+      the app and which the user adds to the assistant by hand. The package does not register with
+      Windows' on-device agent registry while Microsoft marks it as a preview: it runs a packaged
+      app's server under another account, which does not see the user's events, and no test machine
+      has it. The website and the documents do not say that the registry is used.
+    applies: [windows, mcp, site]
+    auto: windows_no_agent_registry
+
   - id: coming-up-60-days
     since: 2026-12-19
     rule: >-
@@ -667,6 +678,17 @@ rules:
       whole one there are fewer events, never cut text.
     applies: [windows]
     review: In the pictures of the medium and the large widget, with short and long names and in months of five and six weeks, is there no name on top, no text under the "…" menu in either language, and is every event shown whole?
+
+  - id: windows-tray-coming-up
+    since: 2026-12-31
+    rule: >-
+      The pop-up of Windows' tray icon lists the next two events under its month, as the widgets do:
+      a long name wraps and is never cut or ended with "…", and a word longer than the line goes on
+      on the next one. An event that would then not be whole is not listed (a month of six weeks
+      leaves less room than one of five): the second, and also the first when it alone is too high
+      for the room, as in the month widget. Nothing is left half shown at the lower edge to scroll to.
+    applies: [windows]
+    review: In the tray pop-up's pictures with a long name, in Persian and English, is the whole name there on its lines, and is every listed event whole, with none cut at the lower edge?
 
   - id: today-is-today
     since: 2026-12-19
