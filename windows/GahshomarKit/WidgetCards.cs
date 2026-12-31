@@ -84,6 +84,12 @@ public static class WidgetCards
         return a;
     }
 
+    /// <summary>The first lines of a card, clear of the "…" menu: it is on the right on an English Windows,
+    /// also over a right-to-left card, whose lines begin there.</summary>
+    static JsonObject BesideMenu(Fmt f, params JsonObject[] lines) => f.Lang.IsRtl()
+        ? Tight(Column([], $"{Menu}px"), Column([.. lines]))
+        : Tight(Column([.. lines]), Column([], $"{Menu}px"));
+
     /// <summary>"Today": small = the date and the coming events that fit (see <see cref="Small"/>);
     /// medium = the date, what is coming up and New yearly event. A click opens the app.</summary>
     public static string Today(GlanceData g, string today, bool small)
@@ -96,8 +102,8 @@ public static class WidgetCards
             body.Add(Small(g, today, p));
             return Card(f, body, Execute("open")).ToJsonString();
         }
-        body.Add(Text(f.Weekday(today), size: "small", color: "accent", weight: "bolder"));
-        body.Add(Text(g.PersianDate(today), size: "large", weight: "bolder", spacing: "none"));
+        body.Add(BesideMenu(f, Text(f.Weekday(today), size: "small", color: "accent", weight: "bolder"),
+            Text(g.PersianDate(today), size: "large", weight: "bolder", spacing: "none")));
         body.Add(Text(t.ComingUp, size: "small", weight: "bolder", spacing: "medium"));
         var room = MediumHeight - 111; // less the weekday, the date, the heading and the button
         foreach (var r in Upcoming(g, today, 3, room)) body.Add(r!.DeepClone());
@@ -268,8 +274,8 @@ public static class WidgetCards
         var mo = w.Value;
         var body = new JsonArray
         {
-            Text(f.Weekday(picked) + " " + g.PersianDate(picked), weight: "bolder"),
-            Text(f.Long(picked, CalendarKind.Gregorian), size: "small", subtle: true, spacing: "none"),
+            BesideMenu(f, Text(f.Weekday(picked) + " " + g.PersianDate(picked), weight: "bolder"),
+                Text(f.Long(picked, CalendarKind.Gregorian), size: "small", subtle: true, spacing: "none")),
             new JsonObject
             {
                 ["type"] = "ActionSet",

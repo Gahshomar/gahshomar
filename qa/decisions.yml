@@ -639,12 +639,13 @@ rules:
   - id: windows-widgets
     since: 2026-12-30
     rule: >-
-      Size guide: no name stands on top of a Windows widget, only the board's own "…" menu. The medium
+      Size guide: no name stands on top of a Windows widget, only the board's own "…" menu, which
+      covers no text: it is on the right on an English Windows, also over a Persian widget. The medium
       widget lists three events, each with its name, date and days left. The month widget lists as many as
       fit whole under the month, soonest first, up to four. Long names wrap; where there is no room for a
       whole one there are fewer events, never cut text.
     applies: [windows]
-    review: In the pictures of the medium and the large widget, with short and long names and in months of five and six weeks, is there no name on top, and is every event shown whole?
+    review: In the pictures of the medium and the large widget, with short and long names and in months of five and six weeks, is there no name on top, no text under the "…" menu in either language, and is every event shown whole?
 
   - id: today-is-today
     since: 2026-12-19

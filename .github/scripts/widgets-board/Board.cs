@@ -214,6 +214,7 @@ sealed class Board(string output) : Driver(output)
         Check(Wait(() => new[] { w.Weekday, w.Day, w.Month, w.Year }.All(s => Has(Date, s)) && !Has(Date, "+ " + w.New)), $"{w.Lang} {theme}: the small date widget");
         if (next.GetValueOrDefault(w.Lang) is { } title) Check(Wait(() => Has(Date, title)), $"{w.Lang} {theme}: the small date widget shows {title}");
         NoName(DateName, $"{w.Lang} {theme}, small");
+        MenuClear(DateName, $"{w.Lang} {theme}, small");
         Stage($"{w.Lang}-small-{theme}");
         Picture($"date-small-{w.Lang}-{theme}", Date);
     }
@@ -222,11 +223,26 @@ sealed class Board(string output) : Driver(output)
     void NoName(string name, string what) =>
         Check(Card(name)?.FindFirstDescendant(cf => cf.ByName(name).And(cf.ByControlType(ControlType.Text))) is null, $"{what}: no name on top");
 
+    /// <summary>No text of the widget is under the dots of its "…" menu (the middle of the button).</summary>
+    void MenuClear(string name, string what)
+    {
+        var card = Card(name);
+        if (card?.FindFirstDescendant(cf => cf.ByAutomationId("WidgetFrame_MoreButton")) is not { } more) { Check(false, $"{what}: the menu's button"); return; }
+        var dots = more.BoundingRectangle;
+        dots.Inflate(-dots.Width / 4, -dots.Height / 4);
+        var under = card.FindAllDescendants(cf => cf.ByControlType(ControlType.Text))
+            .Where(t => !string.IsNullOrWhiteSpace(t.Name) && t.BoundingRectangle.IntersectsWith(dots) && !more.BoundingRectangle.Contains(t.BoundingRectangle))
+            .Select(t => $"{t.Name} {t.BoundingRectangle}").ToList();
+        Check(under.Count == 0, $"{what}: no text under the menu {string.Join(" | ", under)}".TrimEnd());
+    }
+
     void Pictures(Words w, string theme)
     {
         Check(Wait(() => Has(Date, w.Date) && Has(Date, w.Weekday) && Has(Date, "+ " + w.New) && Has(Calendar, w.Chosen) && Has(Calendar, w.ChosenGregorian)), $"{w.Lang} {theme}: both widgets say {w.Date}");
         NoName(DateName, $"{w.Lang} {theme}, medium");
+        MenuClear(DateName, $"{w.Lang} {theme}, medium");
         NoName(CalendarName, $"{w.Lang} {theme}, large");
+        MenuClear(CalendarName, $"{w.Lang} {theme}, large");
         next[w.Lang] = Names(Date).SkipWhile(s => s != "●").Skip(1).FirstOrDefault();
         Stage($"{w.Lang}-{theme}");
         Picture($"date-medium-{w.Lang}-{theme}", Date);
