@@ -539,7 +539,7 @@ rules:
       Big screens use the board layout: the same month grid, slightly smaller; pinned dates
       under the grid; today, selected day and events in a side column whose width the user
       can drag and which is remembered. Very wide windows add a third pane. Portrait tablets
-      count as big screens (web from 760 px, iPad regular width, Android from 720 dp).
+      count as big screens (web from 720 px, iPad regular width, Android from 720 dp).
     applies: [web, ipad, mac, android-tablet, windows, gnome, kde]
     review: On tablet and desktop pictures, are pinned dates under the grid and the day/events in a side column, with a visible divider?
 

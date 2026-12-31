@@ -28,7 +28,7 @@
         "ios/GahshomarWidgets",
         "ios/GahshomarKit/Sources"
       ],
-      "commit": "dd79a73fcdf98e7623383f0e1ddbd1cd2dbc221e",
+      "commit": "c44bf661d9addf7042deb38cb256573a26232761",
       "shots": [
         "iphone-fa",
         "iphone-en",
@@ -46,7 +46,7 @@
         "ios/GahshomarWidgets",
         "ios/GahshomarKit/Sources"
       ],
-      "commit": "dd79a73fcdf98e7623383f0e1ddbd1cd2dbc221e",
+      "commit": "c44bf661d9addf7042deb38cb256573a26232761",
       "shots": [
         "ipad-en"
       ]
@@ -275,8 +275,8 @@
   "webDesign": {
     "about": "The canvas Web page the web app is built to. When these boards change, the web app (and the demo artifact) must follow before anything is reported.",
     "canvas": {
-      "Web-Desktop.dc.html": "5fb1e757d8aabc177f130a6c01d2475e932a7843400b55ff4ce93b0feaf46c9d",
-      "Web-Phone.dc.html": "9343300d11a8bf85b4aa7bbb449c47bc09c5188769745d503f510a06dac8d2ec"
+      "Web-Desktop.dc.html": "e0bc6c87bba8a3c23edffc66f81169002159a9490c7b4f6439827d034ce547aa",
+      "Web-Phone.dc.html": "fa2013b54f43e95b2cd2bbf0d0293833cc3af9eee4515ba975a70cf7cad563a9"
     },
     "built_in": "PR #77"
   }
