@@ -35,6 +35,10 @@ sealed class Board(string output) : Driver(output)
         public string Month => PersianMonths[M - 1];
         public string Year => Num(Y);
         public string Date => $"{Num(D)} {PersianMonths[M - 1]} {Num(Y)}";
+        /// <summary>The calendar widget's day, with its weekday, and the same day in the other calendar.</summary>
+        public string Chosen => $"{Weekday} {Date}";
+        public string ChosenGregorian => GregorianDate(Now);
+        string GregorianDate(DateTime d) => Lang == "fa" ? $"{Num(d.Day)} {GregorianMonths[d.Month - 1]} {Num(d.Year)}" : $"{GregorianMonths[d.Month - 1]} {d.Day}, {d.Year}";
         // The month's name ends in the ⌄ that opens the twelve months; the date above it has none.
         public string Title => $"{PersianMonths[M - 1]} {Num(Y)} ⌄";
         public string GregorianBefore => GregorianTitle(FirstOfMonth.AddMonths(-1));
@@ -43,8 +47,11 @@ sealed class Board(string output) : Driver(output)
         static DateTime FirstOfMonth => new(Now.Year, Now.Month, 1);
         public string Picked => PersianMonths[M == 1 ? 1 : 0];
         public string PickedTitle => $"{Picked} {Num(Y)} ⌄";
-        public string Other => Num(D == 10 ? 11 : 10);
-        public string OtherDate => $"{Other} {PersianMonths[M - 1]} {Num(Y)}";
+        static readonly int OtherDay = D == 10 ? 11 : 10;
+        static DateTime OtherNow => Now.AddDays(OtherDay - D);
+        public string Other => Num(OtherDay);
+        public string OtherDate => $"{Weekdays[(int)OtherNow.DayOfWeek]} {Other} {PersianMonths[M - 1]} {Num(Y)}";
+        public string OtherGregorian => GregorianDate(OtherNow);
     }
 
     static readonly Words En = new("en", "Persian", "Gregorian", "Today", "‹", "›", "New yearly event",
@@ -52,13 +59,13 @@ sealed class Board(string output) : Driver(output)
         ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
         ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
         "Gahshomar on the Widgets board", "The date widget in its medium size", "The other calendar", "The next month", "The month before", "Back to today", "The Persian calendar again",
-        "The month’s name opens the twelve months", "Pick a month", "Click a day: its Persian date is at the top", "New yearly event opens the app");
+        "The month’s name opens the twelve months", "Pick a month", "Click a day: it is at the top in both calendars", "New yearly event opens the app");
     static readonly Words Fa = new("fa", "شمسی", "میلادی", "امروز", "‹", "›", "رویداد سالانهٔ تازه",
         ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"],
         ["ژانویه", "فوریه", "مارس", "آوریل", "مه", "ژوئن", "ژوئیه", "اوت", "سپتامبر", "اکتبر", "نوامبر", "دسامبر"],
         ["یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه", "شنبه"],
         "گاه‌شمار روی تختهٔ ابزارک‌های ویندوز", "ابزارک تاریخ در اندازهٔ متوسط", "تقویم دیگر", "ماه بعد", "ماه قبل", "بازگشت به امروز", "دوباره تقویم شمسی",
-        "نام ماه، دوازده ماه را باز می‌کند", "برگزیدن ماه", "با کلیک روی یک روز، تاریخ شمسی آن بالا می‌آید", "رویداد سالانهٔ تازه برنامه را باز می‌کند");
+        "نام ماه، دوازده ماه را باز می‌کند", "برگزیدن ماه", "با کلیک روی یک روز، تاریخ آن در هر دو تقویم بالا می‌آید", "رویداد سالانهٔ تازه برنامه را باز می‌کند");
 
     public bool Run()
     {
@@ -182,10 +189,12 @@ sealed class Board(string output) : Driver(output)
         film?.Step(w.CaptionDay);
         ClickText(Calendar, w.Other);
         Then(w.OtherDate, "a clicked day");
+        Then(w.OtherGregorian, "a clicked day in the other calendar");
         if (film is not null) Picture($"calendar-day-{w.Lang}", Calendar);
         film?.Step(w.CaptionToday);
         ClickText(Calendar, w.Today, ControlType.Button);
-        Then(w.Date, "today after a clicked day");
+        Then(w.Chosen, "today after a clicked day");
+        Then(w.ChosenGregorian, "today after a clicked day, in the other calendar");
     }
 
     void NewEvent(Words w, string when)
@@ -204,13 +213,20 @@ sealed class Board(string output) : Driver(output)
     {
         Check(Wait(() => new[] { w.Weekday, w.Day, w.Month, w.Year }.All(s => Has(Date, s)) && !Has(Date, "+ " + w.New)), $"{w.Lang} {theme}: the small date widget");
         if (next.GetValueOrDefault(w.Lang) is { } title) Check(Wait(() => Has(Date, title)), $"{w.Lang} {theme}: the small date widget shows {title}");
+        NoName(DateName, $"{w.Lang} {theme}, small");
         Stage($"{w.Lang}-small-{theme}");
         Picture($"date-small-{w.Lang}-{theme}", Date);
     }
 
+    /// <summary>The board writes no name on top of the widget (the card says so with an empty header).</summary>
+    void NoName(string name, string what) =>
+        Check(Card(name)?.FindFirstDescendant(cf => cf.ByName(name).And(cf.ByControlType(ControlType.Text))) is null, $"{what}: no name on top");
+
     void Pictures(Words w, string theme)
     {
-        Check(Wait(() => Has(Date, w.Date) && Has(Date, w.Weekday) && Has(Date, "+ " + w.New) && Has(Calendar, w.Date)), $"{w.Lang} {theme}: both widgets say {w.Date}");
+        Check(Wait(() => Has(Date, w.Date) && Has(Date, w.Weekday) && Has(Date, "+ " + w.New) && Has(Calendar, w.Chosen) && Has(Calendar, w.ChosenGregorian)), $"{w.Lang} {theme}: both widgets say {w.Date}");
+        NoName(DateName, $"{w.Lang} {theme}, medium");
+        NoName(CalendarName, $"{w.Lang} {theme}, large");
         next[w.Lang] = Names(Date).SkipWhile(s => s != "●").Skip(1).FirstOrDefault();
         Stage($"{w.Lang}-{theme}");
         Picture($"date-medium-{w.Lang}-{theme}", Date);

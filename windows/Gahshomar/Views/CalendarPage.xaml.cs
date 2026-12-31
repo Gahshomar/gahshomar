@@ -17,9 +17,9 @@ public sealed partial class CalendarPage : UserControl
     public enum Mode { One, Two, Three }
     public Mode Current { get; private set; } = (Mode)(-1);
 
-    /// <summary>Window content widths (epx) where the layout changes. Three panes need the calendar
-    /// (320) + pinned dates with all columns (680) + the selected day (340) + margins and dividers.</summary>
-    public const double TwoPaneWidth = 840, ThreePaneWidth = 1450;
+    /// <summary>The page's widths where the layout changes: windows of 720 and of 1360 epx, less the
+    /// navigation bar and its lines. <see cref="PaneFit"/> has the least widths that fit them.</summary>
+    public const double TwoPaneWidth = 720 - 50, ThreePaneWidth = 1360 - 50;
 
     public CalendarPage()
     {
@@ -29,7 +29,7 @@ public sealed partial class CalendarPage : UserControl
         Pinned.RowClicked += iso => M.Select(iso);
         Pinned.Remove += iso => M.Unpin(iso);
         Pinned.Reordered += order => M.SetPinOrder(order);
-        DayPart.SizeChanged += (_, _) => FitButtons();
+        DayPart.SizeChanged += (_, _) => { FitButtons(); FitDay(); };
     }
 
     public void Attach(AppHost h, MainWindow w)
@@ -48,8 +48,17 @@ public sealed partial class CalendarPage : UserControl
         ArrangeControls();
         FitClearAll();
         FitButtons();
-        // The big date gets smaller on narrow windows so a whole date fits on one line.
-        DayTitle.FontSize = e.NewSize.Width < 520 ? 22 : 28;
+        FitDay();
+    }
+
+    /// <summary>The big date gets smaller in a narrow window or column, so that a whole date fits on one
+    /// line; in a narrow column Pin goes under the dates.</summary>
+    void FitDay()
+    {
+        var narrow = Current switch { Mode.Two => Col1.ActualWidth, Mode.Three => Col2.ActualWidth, _ => double.PositiveInfinity } < 360;
+        DayTitle.FontSize = narrow || Host.ActualWidth < 520 ? 22 : 28;
+        Grid.SetRow(PinButton, narrow ? 1 : 0);
+        Grid.SetColumn(PinButton, narrow ? 0 : 1);
     }
 
     void Layout(double width)

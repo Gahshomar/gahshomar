@@ -12,7 +12,9 @@ public class LayoutSweep
     public static TheoryData<int, string, double> Cases()
     {
         var d = new TheoryData<int, string, double>();
-        foreach (var w in new[] { 400, 480, 600, 720, 840, 905, 940, 1024, 1280, 1500, 1530, 1600, 1920 })
+        // A window's size has 14 to 16 epx of invisible borders: 736 is the first with two panes
+        // (from 720 inside them), 1376 the first with three (from 1360).
+        foreach (var w in new[] { 400, 480, 600, 720, 736, 800, 905, 1024, 1280, 1360, 1376, 1530, 1920 })
             foreach (var lang in new[] { "fa", "en" })
                 foreach (var scale in new[] { 1.0, 1.3 })
                     d.Add(w, lang, scale);
@@ -28,7 +30,7 @@ public class LayoutSweep
     [Theory, MemberData(nameof(Cases))]
     public void NoOverlapOrClipping(int width, string lang, double scale)
     {
-        var height = width < 840 ? 860 : 820;
+        var height = width < 736 ? 860 : 820;
         using var app = new App(lang, width: width, height: height, pins: ScreenTests.Pins, textScale: scale);
         var name = $"sweep/{width}-{lang}-{scale:0.0}";
         Directory.CreateDirectory(Path.Combine(App.Shots, "sweep"));

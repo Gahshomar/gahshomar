@@ -39,10 +39,10 @@ public static class Glances
         busy = true;
         try
         {
-            var glyph = DayGlyph.For(m.Today, m.Prefs.Lang, m.Prefs.Names);
+            var glyph = DayGlyph.For(m.Today, m.Prefs.Lang);
             var today = $"today-{m.Today}-{(light ? "l" : "d")}.png";
             if (Directory.Exists(Dir)) foreach (var old in Directory.GetFiles(Dir, "today-*.png")) if (Path.GetFileName(old) != today) File.Delete(old);
-            using (var b = DateIcon.Draw(glyph, 32, light, withMonth: false)) DateIcon.SavePng(b, Path.Combine(Dir, today));
+            using (var b = DateIcon.Page(glyph, 32, DateIcon.Ink(light))) DateIcon.SavePng(b, Path.Combine(Dir, today));
             SaveGlyph("\uE710", $"new-{(light ? "l" : "d")}.png", light);
             SaveGlyph("\uE718", $"pin-{(light ? "l" : "d")}.png", light);
 
@@ -101,7 +101,7 @@ public static class Glances
     {
         if (App.Current?.Window is not { } w) { overlayKey = ""; return; }
         var m = host.Model;
-        var glyph = DayGlyph.For(m.Today, m.Prefs.Lang, m.Prefs.Names);
+        var glyph = DayGlyph.For(m.Today, m.Prefs.Lang);
         var light = DateIcon.TaskbarIsLight();
         var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(w);
         var key = $"{hwnd}|{glyph}|{light}";

@@ -72,7 +72,6 @@ public class ScreenTests
     [Theory, MemberData(nameof(Looks))]
     public void Sizes(string lang, string theme)
     {
-        // Three panes from 1500 epx, two from 840, one below.
         using (var app = new App(lang, theme, 1680, 900, pins: Pins))
         {
             AssertSideBySide(app, "Days", "PinnedList");
@@ -86,6 +85,39 @@ public class ScreenTests
             Assert.True(day.Top > cal.Bottom, "one pane: the day comes under the calendar");
             app.Shot($"narrow-{lang}-{theme}");
         }
+    }
+
+    /// <summary>One column under 720 epx, two panes from there, three from 1360 (inside the window's
+    /// borders); in two and three panes the widest date, 31 Ordibehesht 1405, is on one line in the pinned
+    /// table, and so is the Gregorian one.</summary>
+    [Theory]
+    [InlineData(720, 1, "en")]
+    [InlineData(736, 2, "en")]
+    [InlineData(736, 2, "fa")]
+    [InlineData(1240, 2, "en")]
+    [InlineData(1360, 2, "en")]
+    [InlineData(1376, 3, "en")]
+    [InlineData(1376, 3, "fa")]
+    public void Panes(int width, int panes, string lang)
+    {
+        using var app = new App(lang, "light", width, 860, pins: "2026-05-21,2026-12-28", extra: "--select=2026-05-15", today: "2026-05-21");
+        app.Shot($"panes-{width}-{lang}");
+        if (panes == 1) Assert.True(app.Rect("DayTitle").Top > app.Rect("CalendarSwitch").Bottom, "the day comes under the calendar");
+        else AssertSideBySide(app, "Days", "DayTitle");
+        if (panes == 1) return;
+        if (panes == 3) AssertSideBySide(app, "Days", "PinnedList");
+        else Assert.True(app.Rect("PinnedList").Top > app.Rect("Days").Bottom, "the pinned dates come under the month");
+        foreach (var (pin, dates) in new[]
+        {
+            ("2026-05-21", lang == "fa" ? new[] { "۳۱ اردیبهشت ۱۴۰۵", "۲۱ مه ۲۰۲۶" } : ["31 Ordibehesht 1405", "May 21, 2026"]),
+            ("2026-12-28", lang == "fa" ? new[] { "۷ دی ۱۴۰۵", "۲۸ دسامبر ۲۰۲۶" } : ["7 Dey 1405", "December 28, 2026"]),
+        })
+            foreach (var date in dates)
+            {
+                var cell = app.Find("pin-" + pin).FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Text)).First(e => e.N().StartsWith(date));
+                // Where the dates share a column, the small second one stands with the weekday, which may wrap.
+                Assert.True(cell.BoundingRectangle.Height < 26 || cell.N() != date, $"{cell.N()} takes more than one line: {cell.BoundingRectangle}");
+            }
     }
 
     /// <summary>A day before 1304 has the core's sentence under its two dates, that a document of the
@@ -117,7 +149,9 @@ public class ScreenTests
         using var app = new App(lang, theme, pins: Pins, extra: "--tray");
         // The flyout is the only window open.
         var flyout = app.Window;
-        Assert.Contains(lang == "fa" ? "۱۴۰۵" : "1405", app.Text("TrayDate"));
+        // The day in both calendars, without their names; a click on another day changes both.
+        Assert.Equal(lang == "fa" ? "۲۷ آذر ۱۴۰۵" : "27 Azar 1405", app.Text("TrayDate"));
+        Assert.Equal(lang == "fa" ? "۱۸ دسامبر ۲۰۲۶" : "December 18, 2026", app.Text("TrayOther"));
         // What a screen reader says for each button, in the app's language.
         var t = lang == "fa" ? Gahshomar.Kit.Strings.Fa : Gahshomar.Kit.Strings.En;
         foreach (var (id, name) in new[] { ("TrayToday", t.Today), ("TrayPrev", t.PreviousMonth), ("TrayNext", t.NextMonth), ("TrayOpen", t.OpenApp), ("TrayNewEvent", t.NewEvent) })
@@ -126,6 +160,11 @@ public class ScreenTests
         var site = theme == "light" ? Environment.GetEnvironmentVariable("GAHSHOMAR_WEBSITE") : null;
         if (site is not null) Directory.CreateDirectory(site);
         if (site is not null) TrayCorner(flyout, Path.Combine(site, $"tray-{lang}.png"));
+        app.Click("day-2026-12-10");
+        Assert.Equal(lang == "fa" ? "۱۹ آذر ۱۴۰۵" : "19 Azar 1405", app.Text("TrayDate"));
+        Assert.Equal(lang == "fa" ? "۱۰ دسامبر ۲۰۲۶" : "December 10, 2026", app.Text("TrayOther"));
+        App.ShotOf(flyout, $"tray-day-{lang}-{theme}");
+        app.Click("TrayToday");
         app.Click("TrayMonthButton");
         App.ShotOf(flyout, $"tray-months-{lang}-{theme}");
         if (site is not null) TrayCorner(flyout, Path.Combine(site, $"tray-months-{lang}.png"));
@@ -160,7 +199,8 @@ public class ScreenTests
         var dir = Environment.GetEnvironmentVariable("GAHSHOMAR_WEBSITE");
         if (dir is null) return;
         Directory.CreateDirectory(dir);
-        using var app = new App(lang, "light", 1400, 750, pins: OwnDates, extra: "--select=2026-12-21");
+        // As wide as two panes go: the third comes from 1360.
+        using var app = new App(lang, "light", 1350, 723, pins: OwnDates, extra: "--select=2026-12-21");
         // Persian opens on the Persian calendar, English on the Gregorian one.
         Assert.Contains(lang == "fa" ? "۳۰ آذر" : "December 21", app.Text("DayTitle"));
         App.Settle(600);

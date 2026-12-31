@@ -10,7 +10,7 @@ namespace Gahshomar.Views;
 
 /// <summary>The pinned dates as a table: always both calendars on every row (the shown calendar
 /// first), the events of each day and the days from the row before. Rows drag to reorder (grip or
-/// the whole row), × removes one, a click selects that day. Under 720 epx the two dates share one
+/// the whole row), × removes one, a click selects that day. Where that is too narrow the two dates share one
 /// column whose header names both calendars.</summary>
 public sealed class PinnedTable : UserControl
 {
@@ -58,8 +58,8 @@ public sealed class PinnedTable : UserControl
         AutomationProperties.SetAutomationId(list, "PinnedList");
         SizeChanged += (_, e) =>
         {
-            // The seven columns need 692 epx plus margins, borders and the scrollbar.
-            var w = e.NewSize.Width >= 720;
+            // The seven columns' least widths, the rows' margins and the borders.
+            var w = e.NewSize.Width >= 646;
             if (w != wide) { wide = w; Build(); }
         };
     }
@@ -92,9 +92,10 @@ public sealed class PinnedTable : UserControl
         Build();
     }
 
-    // column sets: grip, weekday, first date, second date, events, from previous, remove
+    // column sets: grip, weekday, first date, second date, events, from previous, remove. Both dates
+    // have room for "31 Ordibehesht 1405", the widest, on one line.
     ColumnDefinition[] Columns() => wide
-        ? [Px(32), Px(104), Star(1.1, 150), Star(1, 140), Star(1.2, 110), Px(116), Px(40)]
+        ? [Px(28), Star(0.5, 80), Star(1, 156), Star(1, 148), Star(1.2, 100), Star(0.6, 88), Px(36)]
         : [Px(28), Star(1, 100), Px(96), Px(36)];
 
     static ColumnDefinition Px(double w) => new() { Width = new GridLength(w) };

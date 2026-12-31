@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The calendar: quick controls and month grid, pinned dates, and the selected day with what is
      coming up. The three parts are placed by CalendarPage.Layout(): one column on narrow windows,
-     two panes (pinned dates under the grid), three panes from 1500 epx. -->
+     two panes (pinned dates under the grid), three panes in windows from 1360 epx. -->
 <UserControl
     x:Class="Gahshomar.Views.CalendarPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -129,11 +129,15 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="16,12,16,14">
-                    <Grid ColumnSpacing="12">
+                    <Grid ColumnSpacing="12" RowSpacing="8">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
                         <StackPanel Spacing="2">
                             <!-- The day and its weekday: the tour's "selected day" step rings both. -->
                             <StackPanel x:Name="DayHeading">

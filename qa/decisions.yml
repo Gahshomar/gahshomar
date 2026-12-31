@@ -542,6 +542,9 @@ rules:
       count as big screens (web from 720 px, iPad and Android from 720 points, whatever the size
       class). On iPad and Mac the third pane comes from 1360 points. Below 720 an iPad window has the
       phone layout, in a centred column of at most 640 points.
+      Windows (size guide, approved 2026-12-30): one column in windows under 720 epx, centred and at
+      most 640 wide, two panes from 720, three from 1,360; with two and three panes the longest
+      date, "31 Ordibehesht 1405", stands on one line in the pinned table at the normal text size.
     applies: [web, ipad, mac, android-tablet, windows, gnome, kde]
     review: On tablet and desktop pictures, are pinned dates under the grid and the day/events in a side column, with a visible divider?
 
@@ -605,13 +608,13 @@ rules:
     since: 2026-12-30
     rule: >-
       Where a day can be tapped in a widget or in what opens from a bar (the large month widget, the
-      Mac's menu bar panel), the selected day, today until another is tapped, stands in both
+      Mac's menu bar panel, the pop-up of Windows' tray icon), the selected day, today until another is tapped, stands in both
       calendars: "Friday 27 Azar 1405" and under it, in grey, "December 18, 2026", without the
       calendars' names (two-dates-unnamed). A tap changes both. Surfaces without days to tap stay
       Persian only (glance-persian-only). The other apps follow one at a time and are added to
       `applies` then.
-    applies: [ios, mac, android]
-    review: In the pictures of the large month widget and the Mac's menu bar panel, before and after a tap on a day, does the selected day stand in both calendars, whole, and do both dates belong to the same day?
+    applies: [ios, mac, android, windows]
+    review: In the pictures of the large month widget, the Mac's menu bar panel and Windows' tray pop-up, before and after a tap on a day, does the selected day stand in both calendars, whole, and do both dates belong to the same day?
 
   - id: small-widget-coming-up
     since: 2026-12-26
@@ -625,12 +628,23 @@ rules:
       event; it is never cut with "…". Without events only the date is shown. StandBy and the iPad's
       Lock Screen show the same widget. In the Tinted and Clear appearances the blocks are see-through.
       The Windows widget in its small size (300 x 150) shows the same beside the date, for the next 60
-      days, with square corners and one text size, as the Widgets board has no others: up to two events;
-      with three or more, or a long name, only the next one under the grey line. A name that needs that
-      line's room too sends "3 more" under the date. When there is still no room, the event's date goes
-      and the days left stay; only a name of more than four lines then ends in "…".
+      days, with square corners and one text size, as the Widgets board has no others: as many events as fit
+      whole, at most two, and the others counted by the grey line above them ("2 more"). A long name wraps
+      and can cost an event, not letters. A name that needs that line's room too sends "2 more" under the
+      date. When there is still no room, the event's date goes and the days left stay; only a name too
+      long for the whole widget then ends in "…".
     applies: [ios, mac, windows]
     review: In the pictures of the 2 x 2 widget (on Windows the small one) with no, one, two, three and more events and with a long name, is the year there, is every event shown or counted, and is no text cut or overlapping?
+
+  - id: windows-widgets
+    since: 2026-12-30
+    rule: >-
+      Size guide: no name stands on top of a Windows widget, only the board's own "…" menu. The medium
+      widget lists three events, each with its name, date and days left. The month widget lists as many as
+      fit whole under the month, soonest first, up to four. Long names wrap; where there is no room for a
+      whole one there are fewer events, never cut text.
+    applies: [windows]
+    review: In the pictures of the medium and the large widget, with short and long names and in months of five and six weeks, is there no name on top, and is every event shown whole?
 
   - id: today-is-today
     since: 2026-12-19
@@ -646,6 +660,8 @@ rules:
     rule: >-
       Icon-sized surfaces (QS tile, tray, menu bar, Dock tile, complications, small widgets)
       draw today's Persian day number (and month if legible), never a generic calendar glyph.
+      The Windows tray icon is the day alone, without a frame, as large as its place allows (size guide,
+      approved 2026-12-30).
     applies: [ios, mac, watch, android, wear, windows, gnome, kde]
     review: Does any icon-sized surface show a fixed calendar glyph instead of today's Persian day?
 
