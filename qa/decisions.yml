@@ -539,7 +539,7 @@ rules:
       Big screens use the board layout: the same month grid, slightly smaller; pinned dates
       under the grid; today, selected day and events in a side column whose width the user
       can drag and which is remembered. Very wide windows add a third pane. Portrait tablets
-      count as big screens (web from 760 px, iPad and Android from 720 points, whatever the size
+      count as big screens (web from 720 px, iPad and Android from 720 points, whatever the size
       class). On iPad and Mac the third pane comes from 1360 points. Below 720 an iPad window has the
       phone layout, in a centred column of at most 640 points.
     applies: [web, ipad, mac, android-tablet, windows, gnome, kde]
