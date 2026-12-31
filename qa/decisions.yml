@@ -598,7 +598,7 @@ rules:
       glance, Lock Screen widgets except the iPad's 2 x 2 one, widgets below 2 x 2) shows only the Persian date,
       in both UI languages (English "27 Azar 1405"): no Gregorian date, event or countdown; the
       OS clock already shows the Gregorian date. On Linux panels, where a clock stands beside it, the
-      text has no year: "27 Azar" (size guide, approved 2026-12-30; a setting still offers the longer forms,
+      text has no year, and `gahshomar panel` prints it so on every system: "27 Azar" (size guide, approved 2026-12-30; a setting still offers the longer forms,
       and in Persian Polybar needs the all-digits one with the year, as it can't join Persian letters). On the iPhone's Lock Screen the line above the clock starts
       with "| ", after the system's own short date. The Apple Watch's card in the Smart Stack, which is no
       watch face, also has the next event, and its round complication only the day. What opens from it (popups, flyouts, tooltips)
