@@ -95,7 +95,7 @@ header .sugg{min-height:40px;padding:0 16px;font-size:15px}
 .feat ul.pts li::before{content:"";flex:none;width:8px;height:8px;border-radius:4px;background:var(--acc);margin-top:.65em}
 .pics{display:flex;gap:16px;justify-content:center;align-items:flex-end}
 .pics img{border-radius:20px;box-shadow:var(--big)}
-.pics .ph{width:min(280px,46%)}.pics .tab{width:100%}
+.pics .ph{width:min(280px,46%)}.pics .ph.lock{width:min(340px,80%)}.pics .tab{width:100%}
 .pics .crd{width:min(460px,100%);border-radius:16px}
 .pics .crd.pn{width:min(480px,100%)}.pics .wide{width:100%;border-radius:14px}
 .pics .sq{width:min(170px,30%);border-radius:28px}
@@ -288,6 +288,15 @@ footer .sp{flex:1}
     </div>
   </div>
 </section>
+<section class="feat">
+  <div class="w">
+    <div class="txt">
+      <h2 data-t="f5h">The Persian date, above your iPhone's clock</h2>
+      <p data-t="f5p">Put Gahshomar in the line above the clock on your Lock Screen. The Persian date stands next to the date iOS shows there, so you see both each time you pick up your iPhone.</p>
+    </div>
+    <div class="pics"><div class="ph lock fr dv"><img data-w="lock" alt="" data-alt="altLock"></div></div>
+  </div>
+</section>
 </div>
 
 <section id="devices">
@@ -350,6 +359,8 @@ const T = {
     f3p: 'Pin them. You’ll see each one in both calendars, and how many days are between them.',
     f4h: 'Today’s Persian date, without opening anything',
     f4p: 'Widgets, a Quick Settings tile, Apple Watch, Wear OS and Garmin watches, the menu bar and desktop panels show today’s Persian date. Your phone already shows the Gregorian one, so Gahshomar adds only what is missing.',
+    f5h: 'The Persian date, above your iPhone’s clock',
+    f5p: 'Put Gahshomar in the line above the clock on your Lock Screen. The Persian date stands next to the date iOS shows there, so you see both each time you pick up your iPhone.',
     dh: 'Where you can use it',
     dp: 'Every app is built with its own system’s controls, so it looks and feels like it came with your device. They share the same date rules, so every device gives the same answer.',
     ih: 'A year in the horn of an ibex',
@@ -359,7 +370,7 @@ const T = {
     gh: 'Source on GitHub', bug: 'Report a problem', foot: 'Gahshomar Persian Calendar · MIT-licensed code, icon © Gahshomar · No account, and no server that receives your events.', v5: 'Looking for version 5?', help: 'Support', priv: 'Privacy', sign: 'Code signing policy',
     altWeb: 'The Gahshomar web app: a December month grid, pinned dates and upcoming events', altPhone: 'Gahshomar on iPhone', altWatch: 'Today’s Persian date on a Wear OS watch',
     altTablet: 'Gahshomar on an Android tablet: month grid, pinned dates and coming-up list', altEditor: 'Editing a yearly event on its Persian date', altExport: 'Adding yearly events to Google, Apple or Outlook', altPinned: 'Pinned dates with days between them',
-    altWidgets: 'Home screen widgets on iPhone', altTile: 'Today widget on Android', altGarmin: 'Date converter on a Garmin Forerunner watch', altAWatch: 'Today on Apple Watch',
+    altWidgets: 'Home screen widgets on iPhone', altLock: 'An iPhone’s Lock Screen: “Fri 18 | 27 Azar 1405” above the clock', altTile: 'Today widget on Android', altGarmin: 'Date converter on a Garmin Forerunner watch', altAWatch: 'Today on Apple Watch',
     facts: [['offline', 'No account', 'Nothing to sign up for, no server'], ['lock', 'Private', 'Your events are kept on your device'], ['native', 'Native everywhere', 'Stock controls on each system'], ['lang', 'Persian and English', 'Afghan month names too'], ['code', 'Free', 'Open source, MIT licence']],
     comma: ', ', next: (n, d, count) => d === 0 ? n + ' is today' : d === 1 ? n + ' is tomorrow' : n + ' in ' + count + ' days',
     st: { ok: 'Ready', test: 'In testing', design: 'In design', plan: 'Planned' },
@@ -387,6 +398,8 @@ const T = {
     f3p: 'سنجاقشان کنید تا هم شمسی‌شان را ببینید، هم میلادی، و بدانید چند روز بینشان فاصله است.',
     f4h: 'تاریخ شمسی امروز، بی‌آنکه چیزی باز کنید',
     f4p: 'ابزارک‌ها، کاشی تنظیمات سریع، اپل واچ، ساعت‌های Wear OS و گارمین، نوار منو و پنل‌های رومیزی تاریخ شمسی امروز را نشان می‌دهند. تاریخ میلادی را دستگاهتان خودش نشان می‌دهد؛ گاه‌شمار فقط آنچه را کم است می‌افزاید.',
+    f5h: 'تاریخ شمسی، بالای ساعت آیفون',
+    f5p: 'گاه‌شمار را در خط بالای ساعت، روی صفحهٔ قفل، بگذارید. تاریخ شمسی کنار تاریخی می‌نشیند که خود آیفون نشان می‌دهد و هر بار که گوشی را برمی‌دارید هر دو را می‌بینید.',
     dh: 'کجا می‌توانید از آن استفاده کنید',
     dp: 'هر برنامه با کنترل‌های خود همان سیستم ساخته شده، پس انگار از اول همراه دستگاهتان بوده است. همه از یک قاعدهٔ تاریخ پیروی می‌کنند و روی هر دستگاه یک پاسخ می‌دهند.',
     ih: 'یک سال در شاخ یک بز کوهی',
@@ -396,7 +409,7 @@ const T = {
     gh: 'کد در گیت‌هاب', bug: 'گزارش اشکال', foot: 'گاه‌شمار، تقویم شمسی. کد با پروانهٔ MIT، نماد برنامه © گاه‌شمار. بدون حساب کاربری و بدون سروری که رویدادهای شما را دریافت کند.', help: 'پشتیبانی', priv: 'حریم خصوصی', sign: 'سیاست امضای کد', v5: 'دنبال نسخهٔ ۵ می‌گردید؟',
     altWeb: 'برنامهٔ وب گاه‌شمار: جدول ماه آذر، تاریخ‌های سنجاق‌شده و رویدادهای پیش رو', altPhone: 'گاه‌شمار روی آیفون', altWatch: 'تاریخ شمسی امروز روی ساعت Wear OS',
     altTablet: 'گاه‌شمار روی تبلت اندروید: جدول ماه، تاریخ‌های سنجاق‌شده و پیش رو', altEditor: 'ویرایش رویداد سالانه روی تاریخ شمسی', altExport: 'افزودن رویدادهای سالانه به تقویم گوگل، اپل یا اوتلوک', altPinned: 'تاریخ‌های سنجاق‌شده با فاصلهٔ روزها',
-    altWidgets: 'ابزارک‌های صفحهٔ اصلی آیفون', altTile: 'ابزارک امروز در اندروید', altGarmin: 'تبدیل تاریخ روی ساعت گارمین Forerunner', altAWatch: 'امروز روی اپل واچ',
+    altWidgets: 'ابزارک‌های صفحهٔ اصلی آیفون', altLock: 'صفحهٔ قفل آیفون: ۲۷ آذر ۱۴۰۵ کنار تاریخ آیفون، بالای ساعت', altTile: 'ابزارک امروز در اندروید', altGarmin: 'تبدیل تاریخ روی ساعت گارمین Forerunner', altAWatch: 'امروز روی اپل واچ',
     facts: [['offline', 'بی‌حساب کاربری', 'نه ثبت‌نامی، نه سروری'], ['lock', 'خصوصی', 'رویدادها روی دستگاه خودتان نگه داشته می‌شوند'], ['native', 'هماهنگ با هر دستگاه', 'کنترل‌های خود هر سیستم'], ['lang', 'فارسی و انگلیسی', 'با نام ماه‌های افغانستان'], ['code', 'رایگان', 'متن‌باز با پروانهٔ MIT']],
     comma: '، ', next: (n, d, count) => d === 0 ? n + ' امروز است' : d === 1 ? n + ' فرداست' : count + ' روز تا ' + n,
     st: { ok: 'آماده', test: 'در حال آزمایش', design: 'در حال طراحی', plan: 'برنامه‌ریزی‌شده' },
@@ -507,7 +520,7 @@ const ROUTE = { web: 'web', android: 'android', apple: 'apple', garmin: 'garmin'
 const PL = {
   web: { icon: 'web', st: 'ok', shots: { all: [['web', 'laptop', 'cWeb'], ['wtab', 'atab', 'cWtab'], ['wphone', 'aphone', 'cWphone'], ['export', 'aphone', 'cExport']] } },
   android: { icon: 'android', st: 'test', shots: { all: [['and-phone', 'aphone', 'cAndPhone'], ['tablet', 'atab', 'cTablet'], ['and-wmonth', 'card sm', 'cWmonth'], ['and-coming', 'card sm', 'cComing'], ['tile', 'card sm', 'cTile'], ['wear', 'wear', 'cWear'], ['wear-dates', 'wear', 'cWearDates']] } },
-  apple: { icon: 'apple', st: 'test', shots: { fa: [['iphone', 'iphone', 'cIphone'], ['widgets', 'cut', 'cWidgets'], ['ios-month', 'iphone', 'cIosMonth'], ['ios-export', 'iphone', 'cIosExport'], ['awatch-today', 'awatch', 'cAWToday'], ['awatch-month', 'awatch', 'cAWMonth']], en: [['iphone', 'iphone', 'cIphone'], ['widgets', 'cut', 'cWidgets'], ['ipad', 'ipad', 'cIpad'], ['ios-yalda', 'iphone', 'cYalda'], ['ios-year', 'iphone', 'cYear'], ['awatch-today', 'awatch', 'cAWToday'], ['awatch-month', 'awatch', 'cAWMonth']] } },
+  apple: { icon: 'apple', st: 'test', shots: { fa: [['iphone', 'iphone', 'cIphone'], ['lock', 'cut', 'cLock'], ['widgets', 'cut', 'cWidgets'], ['ios-month', 'iphone', 'cIosMonth'], ['ios-export', 'iphone', 'cIosExport'], ['awatch-today', 'awatch', 'cAWToday'], ['awatch-month', 'awatch', 'cAWMonth']], en: [['iphone', 'iphone', 'cIphone'], ['lock', 'cut', 'cLock'], ['widgets', 'cut', 'cWidgets'], ['ipad', 'ipad', 'cIpad'], ['ios-yalda', 'iphone', 'cYalda'], ['ios-year', 'iphone', 'cYear'], ['awatch-today', 'awatch', 'cAWToday'], ['awatch-month', 'awatch', 'cAWMonth']] } },
   garmin: { icon: 'garmin', st: 'ok', shots: { all: [['garmin-dates', 'garmin', 'cGDates'], ['garmin', 'garmin', 'cGToday'], ['garmin-coming', 'garmin', 'cGComing'], ['garmin-glance', 'garmin', 'cGGlance']] } },
   mac: { icon: 'mac', st: 'plan', shots: { all: [['mac', 'wall', 'cMac'], ['mac-bar', 'card', 'cMacBar']] } },
   win: { icon: 'win', st: 'plan', shots: { all: [['win', 'wall', 'cWin'], ['win-tray', 'card', 'cWinTray']] } },
@@ -520,7 +533,7 @@ const PT = {
     prev: 'Previous picture', next: 'Next picture',
     cWeb: 'Month grid, pinned dates and what’s coming up, on a laptop', cWtab: 'On a tablet', cWphone: 'On a phone: the calendar and a tab for pinned dates', cExport: 'Adding yearly events to your own calendar',
     cAndPhone: 'Android phone', cTablet: 'Tablet: pinned dates under the month', cWmonth: 'Month widget', cComing: 'Coming up widget', cTile: 'Today widget', cWear: 'Wear OS: today', cWearDates: 'Wear OS: two dates',
-    cIphone: 'iPhone', cWidgets: 'Home Screen widgets', cIosMonth: 'Months as a 3×4 grid', cPinned: 'Pinned dates', cIosExport: 'Add to Apple Calendar', cIpad: 'iPad in landscape', cYalda: 'A day with an occasion', cYear: 'Picking a year', cAWToday: 'Apple Watch: today', cAWMonth: 'Apple Watch: the converter',
+    cIphone: 'iPhone', cWidgets: 'Home Screen widgets', cLock: 'The Persian date on the Lock Screen', cIosMonth: 'Months as a 3×4 grid', cPinned: 'Pinned dates', cIosExport: 'Add to Apple Calendar', cIpad: 'iPad in landscape', cYalda: 'A day with an occasion', cYear: 'Picking a year', cAWToday: 'Apple Watch: today', cAWMonth: 'Apple Watch: the converter',
     cGDates: 'Forerunner 965: change one date and the other follows', cGToday: 'Venu 3S: today', cGComing: 'Instinct 3: coming up', cGGlance: 'fēnix 9 Pro: the glance',
     cMac: 'Mac app', cMacBar: 'Today’s Persian date in the menu bar', cWin: 'Windows app', cWinTray: 'Tray date, flyout and Widgets board',
     cGnome: 'GNOME app', cGshell: 'GNOME top bar', cKde: 'KDE Plasma app', cWaybar: 'Waybar', cOmarchy: 'Omarchy 4 bar', cXfce: 'Xfce panel', cCinnamon: 'Cinnamon panel', cMate: 'MATE panel', cBudgie: 'Budgie panel', cLxqt: 'LXQt panel', cCosmic: 'COSMIC panel',
@@ -558,7 +571,7 @@ const PT = {
     prev: 'تصویر قبلی', next: 'تصویر بعدی',
     cWeb: 'جدول ماه، تاریخ‌های سنجاق‌شده و پیش رو، روی لپ‌تاپ', cWtab: 'روی تبلت', cWphone: 'روی گوشی: تقویم و زبانه‌ای برای سنجاق‌ها', cExport: 'افزودن رویدادهای سالانه به تقویم خودتان',
     cAndPhone: 'گوشی اندروید', cTablet: 'تبلت: سنجاق‌ها زیر ماه', cWmonth: 'ابزارک ماه', cComing: 'ابزارک پیش رو', cTile: 'ابزارک امروز', cWear: 'Wear OS: امروز', cWearDates: 'Wear OS: دو تاریخ',
-    cIphone: 'آیفون', cWidgets: 'ابزارک‌های صفحهٔ اصلی', cIosMonth: 'ماه‌ها در جدول ۳×۴', cPinned: 'تاریخ‌های سنجاق‌شده', cIosExport: 'افزودن به تقویم اپل', cIpad: 'آیپد افقی', cYalda: 'روزی با مناسبت', cYear: 'انتخاب سال', cAWToday: 'اپل واچ: امروز', cAWMonth: 'اپل واچ: تبدیل تاریخ',
+    cIphone: 'آیفون', cWidgets: 'ابزارک‌های صفحهٔ اصلی', cLock: 'تاریخ شمسی روی صفحهٔ قفل', cIosMonth: 'ماه‌ها در جدول ۳×۴', cPinned: 'تاریخ‌های سنجاق‌شده', cIosExport: 'افزودن به تقویم اپل', cIpad: 'آیپد افقی', cYalda: 'روزی با مناسبت', cYear: 'انتخاب سال', cAWToday: 'اپل واچ: امروز', cAWMonth: 'اپل واچ: تبدیل تاریخ',
     cGDates: 'Forerunner 965: یک تاریخ را عوض کنید، دیگری هم عوض می‌شود', cGToday: 'Venu 3S: امروز', cGComing: 'Instinct 3: پیش رو', cGGlance: 'fēnix 9 Pro: نگاه سریع',
     cMac: 'برنامهٔ مک', cMacBar: 'تاریخ شمسی امروز در نوار منو', cWin: 'برنامهٔ ویندوز', cWinTray: 'تاریخ در سینی سیستم، پنجرهٔ ماه و صفحهٔ ابزارک‌ها',
     cGnome: 'برنامهٔ گنوم', cGshell: 'نوار بالای گنوم', cKde: 'برنامهٔ KDE Plasma', cWaybar: 'Waybar', cOmarchy: 'نوار Omarchy ۴', cXfce: 'پنل Xfce', cCinnamon: 'پنل سینامون', cMate: 'پنل MATE', cBudgie: 'پنل Budgie', cLxqt: 'پنل LXQt', cCosmic: 'پنل COSMIC',
