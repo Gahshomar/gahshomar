@@ -247,6 +247,9 @@ for device in "$@"; do
       sleep 1  # let the list finish scrolling (instinctcrossoveramoled was caught mid-scroll)
       shot "$device-$lang-0-glance"
       lit "$device-$lang-0-glance" || { echo "::error::$device $lang: no glance in its picture"; failed=1; }
+      if grep -q "the date is cut" "$outdir/$device-glance-$lang.log"; then
+        echo "::error::$device $lang: the date in the glance is cut"; failed=1
+      fi
       step "Opening Gahshomar" "باز کردن گاه‌شمار"
       run "$dir/app-$lang.prg" "$device" "app-$lang" || { stop "$device-$lang"; continue 3; }
       sleep 8

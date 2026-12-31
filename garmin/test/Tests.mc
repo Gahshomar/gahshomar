@@ -371,7 +371,7 @@ module Tests {
             for (var m = 1; m <= 12; m++) {
                 var date = Words.date(Cal.PERSIAN, Cal.fromPersian(1405, m, m <= 6 ? 31 : 29), true);
                 var size = g.dateSize(dc, date, row, w / 4);
-                ok = eq(logger, date + " whole", Txt.width(dc, size, date) <= g.room(row) * 104 / 100, true) && ok;
+                ok = eq(logger, date + " whole", Txt.width(dc, size, date) <= g.limit(row), true) && ok;
                 ok = eq(logger, date + " large", i == 0 || size != Txt.N, true) && ok;
             }
         }

@@ -42,9 +42,9 @@ class FaceView extends WatchUi.WatchFace {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.clear();
         var t = System.getClockTime();
-        dc.drawText(w / 2, h * 3 / 10, Graphics.FONT_NUMBER_HOT, t.hour.format("%02d") + ":" + t.min.format("%02d"), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.drawText(w / 2, h * 27 / 100, Graphics.FONT_NUMBER_HOT, t.hour.format("%02d") + ":" + t.min.format("%02d"), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         for (var i = 0; i < ids.size(); i++) {
-            var y = h * (56 + 13 * i) / 100;
+            var y = h * (52 + 12 * i) / 100;
             var value = "no complication";
             var id = ids[i];
             if (id != null) {
@@ -59,7 +59,9 @@ class FaceView extends WatchUi.WatchFace {
                     dc.drawBitmap(w / 8, y - b.getHeight() / 2, b);
                 }
             }
-            dc.drawText(w / 2, y, Graphics.FONT_SMALL, value, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+            // The longest date does not fit the round screen in the larger size.
+            var font = dc.getTextWidthInPixels(value, Graphics.FONT_SMALL) > w * 3 / 4 ? Graphics.FONT_TINY : Graphics.FONT_SMALL;
+            dc.drawText(w / 2, y, font, value, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         }
     }
 }
