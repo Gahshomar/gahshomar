@@ -27,10 +27,9 @@ extension MacUITests {
             let date = lang == .fa ? "۳۱ اردیبهشت ۱۴۰۵" : "31 Ordibehesht 1405"
             launch(lang, pins: "2026-05-21,2026-12-28", today: "2026-05-21")
             checkLayout("layout-longest-\(lang.rawValue)")
-            // Any element: in English the Persian date is the text of a button (otherDate).
-            if !app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", date, date)).firstMatch.exists {
-                report("\(date) is not whole")
-            }
+            // In English the Persian date is the second one, a button. Asked for by its name: a search
+            // through every element, the menus too, takes longer than XCTest waits.
+            if !text(lang == .fa ? "selectedDay" : "otherDate").contains(date) { report("\(date) is not whole") }
             app.terminate()
             launch(lang, widgets: true, size: "700x520", today: "2026-05-21")
             snap("layout-longest-\(lang.rawValue)-widgets", of: app.windows.firstMatch)
