@@ -56,8 +56,10 @@ final class GahshomarUITests: XCTestCase {
         app.launchArguments += extra
         // Xcode sends the app's log through a slow terminal, XCTest's own lines about every element
         // included: up to 400,000 lines a test. On iOS 27 queries waited for that until they timed out
-        // (testPins, testTabletKeptAfterReopening, 2026-12-25). watch-sync-test.sh reads the app's own lines.
-        if !name.contains("WatchSync") { app.launchEnvironment["OS_ACTIVITY_MODE"] = "disable" }
+        // (testPins, testTabletKeptAfterReopening, 2026-12-25). watch-sync-test.sh reads the app's own lines,
+        // and ios.yml prints them for the search: without them nothing told whether the app had written the
+        // index when iOS 27 did not find the event (ios.yml runs 52809953857 and 52873658693).
+        if !name.contains("WatchSync"), !name.contains("testSearch") { app.launchEnvironment["OS_ACTIVITY_MODE"] = "disable" }
         endClip() // the previous launch's clip ends before this app replaces it
         self.lang = lang
         openApp(app)
@@ -163,8 +165,7 @@ final class GahshomarUITests: XCTestCase {
             settle()
             let year = el("yearButton").frame.width
             for picture in ["month-names", "month-names-second"] {
-                tap("monthButton")
-                XCTAssertTrue(el("month-12").waitForExistence(timeout: 3))
+                openMonths()
                 settle()
                 snap("\(picture)-\(tag)")
                 checkMonthButtons()
@@ -302,6 +303,17 @@ final class GahshomarUITests: XCTestCase {
         }
     }
 
+    /// Opens the twelve months. Once (iPhone SE, 2026-12-31, ios.yml 52864952275) nothing opened after the
+    /// tap. A second tap tells the two causes apart: a tap that the simulator lost opens them now, a
+    /// popover that the app cannot show any more still fails. The log says when it was needed.
+    func openMonths() {
+        tap("monthButton")
+        if el("month-12").waitForExistence(timeout: 3) { return }
+        print("NOTE: the first tap on the month button opened nothing")
+        tap("monthButton")
+        XCTAssertTrue(el("month-12").waitForExistence(timeout: 3), "the months do not open, even with a second tap")
+    }
+
     /// Closes a popover by tapping outside it, and waits until the element in it is gone.
     func closePopover(_ id: String) {
         for _ in 0..<3 where el(id).exists {
@@ -329,8 +341,7 @@ final class GahshomarUITests: XCTestCase {
             snap("selected-yalda-\(tag)")
             XCTAssertTrue(app.staticTexts[lang == .fa ? "شب یلدا" : "Yalda night"].exists)
 
-            tap("monthButton")
-            XCTAssertTrue(el("month-12").waitForExistence(timeout: 3))
+            openMonths()
             settle()
             snap("month-picker-\(tag)")
             checkMonthButtons()
@@ -508,7 +519,7 @@ final class GahshomarUITests: XCTestCase {
             }
             let sadeh = lang == .fa ? "جشن سده" : "Sadeh"
             XCTAssertTrue(says("three", sadeh), "three events do not fit")
-            XCTAssertTrue(says("smaller", sadeh), "three events with a long name do not fit")
+            for id in ["smaller", "smaller-141"] { XCTAssertTrue(says(id, sadeh), "\(id): three events with a long name do not fit") }
             XCTAssertFalse(says("more", sadeh))
             XCTAssertTrue(says("more", lang == .fa ? "شب یلدا" : "Yalda"))
             XCTAssertTrue(says("more", lang == .fa ? "۲ رویداد دیگر" : "2 more"))
@@ -902,6 +913,12 @@ final class GahshomarUITests: XCTestCase {
             found = shows(event, for: "Violin exam")
         }
         snap("search-event")
+        if !found {
+            // Is it this event, or everything of the app? The occasions are written together with it.
+            let yalda = search("Yalda night")
+            print("Search: the app's Yalda night is \(shows(yalda, for: "Yalda night") ? "found" : "not found either")")
+            snap("search-occasion")
+        }
         XCTAssertTrue(found, spotlight.debugDescription)
         step("Open it", "باز کردن آن")
         event.tap()
@@ -1574,16 +1591,18 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertGreaterThan(pinRow("2026-12-18").midY, pinRow("2027-03-21").midY, "the pinned date did not move")
         closePins()
 
-        // The side column of the board, made narrower.
+        // The side column of the board, made wider: from 320 to 370 points, or to the 40% of the window
+        // that it may take at most (never under 300).
         var sideX: CGFloat = 0
         if board {
             sideX = el("selectedDay").frame.minX
             let window = app.windows.firstMatch.frame
-            step("Drag the divider: a narrower side column", "کشیدن مرز: ستون کناری باریک‌تر")
-            point(window.width - 326, window.height / 2).press(forDuration: 0.2, thenDragTo: point(window.width - 276, window.height / 2),
-                                                               withVelocity: .slow, thenHoldForDuration: 0.3)
+            let most = max(300, window.width * 0.4), from = min(320, most), to = min(370, most)
+            step("Drag the divider: a wider side column", "کشیدن مرز: ستون کناری پهن‌تر")
+            point(window.width - from - 6, window.height / 2).press(forDuration: 0.2, thenDragTo: point(window.width - from - 56, window.height / 2),
+                                                                    withVelocity: .slow, thenHoldForDuration: 0.3)
             sleep(1)
-            XCTAssertEqual(el("selectedDay").frame.minX, sideX + 50, accuracy: 12, "the divider did not follow the finger")
+            XCTAssertEqual(el("selectedDay").frame.minX, sideX - (to - from), accuracy: 12, "the divider did not follow the finger")
             sideX = el("selectedDay").frame.minX
         }
 

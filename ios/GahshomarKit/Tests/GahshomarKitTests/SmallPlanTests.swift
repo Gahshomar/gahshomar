@@ -1,9 +1,9 @@
 import Testing
 @testable import GahshomarKit
 
-/// A letter is 0.55 of the type's size wide: near San Francisco semibold. A line of the block has 131 points.
-private func lines(_ name: String, _ size: Double) -> Int? {
-    let perLine = Int(131 / (size * 0.55))
+/// A letter is 0.55 of the type's size wide: near San Francisco semibold.
+private func lines(_ name: String, _ size: Double, _ width: Double) -> Int? {
+    let perLine = Int((width - 1) / (size * 0.55))
     var count = 1, used = 0
     for word in name.split(separator: " ") {
         if word.count > perLine { return nil }
@@ -30,7 +30,7 @@ private func plan(_ names: String...) -> SmallPlan {
     #expect(shows(plan(sara, memorial, sara, short), 2, 2, .tight))
     #expect(plan(sara, memorial, sara, short).blocks.map(\.lines) == [1, 2])
     // Three with a long name: all of them, in smaller type. A longer one costs an event.
-    #expect(shows(plan(sara, "Baba Bozorg memorial", short), 3, 0, .small))
+    #expect(shows(plan(sara, memorial, short), 3, 0, .small))
     #expect(shows(plan(wedding, sara, short), 2, 1, .tight))
     // Two long names still both fit, in smaller type.
     #expect(shows(plan(wedding, wedding, wedding, wedding), 2, 2, .small))

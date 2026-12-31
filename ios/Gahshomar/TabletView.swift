@@ -284,8 +284,8 @@ struct PinnedTable: View {
                     // Narrow (under 760 points): the weekday and events go under the first date,
                     // so every column keeps room for a whole date.
                     let wide = geo.size.width >= 760
-                    // Where columns would split words, as at the accessibility text sizes: the iPhone's rows.
-                    let stacked = textSize.isAccessibilitySize || (!wide && splitsWords(geo.size.width))
+                    // Where a date would break over two or three lines, as on most iPads in portrait: the iPhone's rows.
+                    let stacked = textSize.isAccessibilitySize || (!wide && breaksDates(geo.size.width))
                     PinnedRows(rows: rows, direction: model.prefs.lang.isRTL ? .rightToLeft : .leftToRight,
                                footer: rows.count == 1 ? t.onePin : nil, margin: 20, model: model) { r in
                         if stacked {
@@ -319,18 +319,16 @@ struct PinnedTable: View {
         .tourTarget(.pins, tour)
     }
 
-    /// Whether a word of a date has no room in a column of the narrow table: half of what ⊖, ≡, the
+    /// Whether a date has no room on one line in a column of the narrow table: half of what ⊖, ≡, the
     /// margins (together about 176 points), the days from the row before (110) and the gaps (16) leave.
-    /// "December" was split on an iPad in portrait with the text size xxxLarge (2026-12-25).
-    private func splitsWords(_ width: CGFloat) -> Bool {
+    /// "31 / Ordibehesht / 1405" took three lines on an 11-inch iPad in portrait (2026-12-31).
+    private func breaksDates(_ width: CGFloat) -> Bool {
         let column = (width - 176 - 110 - 16) / 2
         let size = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(textSize))
         let font = UIFont.preferredFont(forTextStyle: .body, compatibleWith: size)
         return model.pinnedRows.contains { r in
             [model.cal, model.cal.other].contains { cal in
-                model.fmt.long(r.date, cal).split(separator: " ").contains {
-                    (String($0) as NSString).size(withAttributes: [.font: font]).width > column
-                }
+                (model.fmt.long(r.date, cal) as NSString).size(withAttributes: [.font: font]).width > column
             }
         }
     }

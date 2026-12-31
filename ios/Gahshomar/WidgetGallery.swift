@@ -102,6 +102,7 @@ struct SmallWidgetStates: View {
             Sample(id: "two", iso: day, items: [sara, yalda], size: 170, flat: false),
             Sample(id: "three", iso: day, items: [sara, yalda, sadeh], size: 170, flat: false),
             Sample(id: "smaller", iso: day, items: [sara, baba, sadeh], size: 170, flat: false),
+            Sample(id: "smaller-141", iso: day, items: [sara, baba, sadeh], size: 141, flat: false), // the smallest iPhone's
             Sample(id: "more", iso: day, items: [sara, yalda, baba, sadeh], size: 170, flat: false),
             Sample(id: "long", iso: day, items: [long, yalda, sadeh], size: 170, flat: false),
             Sample(id: "longest", iso: day, items: [longest, yalda, baba, sadeh], size: 170, flat: false),
