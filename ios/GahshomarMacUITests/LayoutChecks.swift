@@ -27,7 +27,8 @@ extension MacUITests {
             let date = lang == .fa ? "۳۱ اردیبهشت ۱۴۰۵" : "31 Ordibehesht 1405"
             launch(lang, pins: "2026-05-21,2026-12-28", today: "2026-05-21")
             checkLayout("layout-longest-\(lang.rawValue)")
-            if !app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", date, date)).firstMatch.exists {
+            // Any element: in English the Persian date is the text of a button (otherDate).
+            if !app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", date, date)).firstMatch.exists {
                 report("\(date) is not whole")
             }
             app.terminate()

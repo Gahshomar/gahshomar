@@ -55,7 +55,7 @@ struct SmallView: View {
         GeometryReader { geo in
             // Drawn for 170 points; the widget is 141 to 170 points wide, depending on the device.
             let s = min(geo.size.width, geo.size.height) / 170
-            let plan = SmallPlan(items) { nameLines($0, $1, scale: s) }
+            let plan = SmallPlan(items) { nameLines($0, $1, $2, scale: s) }
             let k = plan.style
             VStack(alignment: .leading, spacing: 0) {
                 date(s, k).padding(.horizontal, 6 * s)
@@ -115,7 +115,7 @@ struct SmallView: View {
                 .frame(height: k.whenLine * s)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 9 * s)
+        .padding(.horizontal, k.inset * s)
         .padding(.vertical, k.padding * s)
         .foregroundStyle(flat ? Color.primary : Color.white)
         .background {
@@ -167,9 +167,9 @@ struct SmallView: View {
 
 /// How many lines a name takes in a block of the 2 x 2 widget, or nil when a word is wider than a line:
 /// measured in the size it is drawn in, as iOS spaces small letters wider.
-private func nameLines(_ name: String, _ size: Double, scale: CGFloat) -> Int? {
-    // The block's inside, less a point for rounding.
-    let width = 132 * scale - 1
+private func nameLines(_ name: String, _ size: Double, _ line: Double, scale: CGFloat) -> Int? {
+    // Less a point for rounding.
+    let width = CGFloat(line) * scale - 1
     let font = PlatformFont.systemFont(ofSize: CGFloat(size) * scale, weight: .semibold)
     func box(_ text: String, _ width: CGFloat) -> CGRect {
         NSAttributedString(string: text, attributes: [.font: font]).boundingRect(

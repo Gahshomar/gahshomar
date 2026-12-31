@@ -166,8 +166,7 @@ final class GahshomarUITests: XCTestCase {
             settle()
             let year = el("yearButton").frame.width
             for picture in ["month-names", "month-names-second"] {
-                tap("monthButton")
-                XCTAssertTrue(el("month-12").waitForExistence(timeout: 3))
+                openMonths()
                 settle()
                 snap("\(picture)-\(tag)")
                 checkMonthButtons()
@@ -305,6 +304,17 @@ final class GahshomarUITests: XCTestCase {
         }
     }
 
+    /// Opens the twelve months. Once (iPhone SE, 2026-12-31, ios.yml 52864952275) nothing opened after the
+    /// tap. A second tap tells the two causes apart: a tap that the simulator lost opens them now, a
+    /// popover that the app cannot show any more still fails. The log says when it was needed.
+    func openMonths() {
+        tap("monthButton")
+        if el("month-12").waitForExistence(timeout: 3) { return }
+        print("NOTE: the first tap on the month button opened nothing")
+        tap("monthButton")
+        XCTAssertTrue(el("month-12").waitForExistence(timeout: 3), "the months do not open, even with a second tap")
+    }
+
     /// Closes a popover by tapping outside it, and waits until the element in it is gone.
     func closePopover(_ id: String) {
         for _ in 0..<3 where el(id).exists {
@@ -332,8 +342,7 @@ final class GahshomarUITests: XCTestCase {
             snap("selected-yalda-\(tag)")
             XCTAssertTrue(app.staticTexts[lang == .fa ? "شب یلدا" : "Yalda night"].exists)
 
-            tap("monthButton")
-            XCTAssertTrue(el("month-12").waitForExistence(timeout: 3))
+            openMonths()
             settle()
             snap("month-picker-\(tag)")
             checkMonthButtons()
@@ -520,6 +529,7 @@ final class GahshomarUITests: XCTestCase {
             el("widgetGallery").swipeUp()
             settle()
             snap("widgets-small-\(lang.rawValue)-\(dark ? "dark" : "light")-lower")
+            XCTAssertTrue(says("smaller-141", sadeh), "three events with a long name do not fit the smallest iPhone's widget")
         }
     }
 
@@ -905,6 +915,12 @@ final class GahshomarUITests: XCTestCase {
             found = shows(event, for: "Violin exam")
         }
         snap("search-event")
+        if !found {
+            // Is it this event, or everything of the app? The occasions are written together with it.
+            let yalda = search("Yalda night")
+            print("Search: the app's Yalda night is \(shows(yalda, for: "Yalda night") ? "found" : "not found either")")
+            snap("search-occasion")
+        }
         XCTAssertTrue(found, spotlight.debugDescription)
         step("Open it", "باز کردن آن")
         event.tap()
