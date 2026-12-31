@@ -4,7 +4,7 @@ import XCTest
 /// The pictures for the how-to video of the iPhone app: one after every step of a walk through the app,
 /// and the place of each touch, in points (howto-<lang>-<part>-taps.json, next to the pictures). Not a check of
 /// the app: .github/workflows/ios-howto.yml puts this file beside ios/GahshomarUITests, on the newest iOS,
-/// only when this file changes (last: "Clear All" beside the title of the pinned dates). The Mac's clock is set to 18 Dec 2026 first, so the widgets agree.
+/// only when this file changes (last: the app after the size guide). The Mac's clock is set to 18 Dec 2026 first, so the widgets agree.
 final class Walk {
     let test: GahshomarUITests, name: String
     private(set) var places: [String: [Double]] = [:]
@@ -141,19 +141,23 @@ extension GahshomarUITests {
     }
 
     /// The new birthday in Apple's Calendar, which testHowTo put there.
-    func testHowToCalendar() {
-        let lang = howToLang, walk = Walk(self, lang, "calendar")
+    func testHowToCalendar() { appleCalendar(Walk(self, howToLang, "calendar")) }
+
+    /// Apple's Calendar on the day of the new birthday, past its greeting and questions.
+    func appleCalendar(_ walk: Walk) {
         let calendar = XCUIApplication(bundleIdentifier: "com.apple.mobilecal")
         var day = DateComponents()
         (day.year, day.month, day.day, day.hour) = (2026, 12, 24, 12)
         let seconds = Calendar(identifier: .gregorian).date(from: day)!.timeIntervalSinceReferenceDate
         for _ in 0..<2 { // the first time it greets and asks
-            calendar.terminate()
+            // Not terminate(): Calendar hangs after its greeting, and the test would end there.
+            XCUIDevice.shared.press(.home)
+            sleep(2)
             XCUIDevice.shared.system.open(URL(string: "calshow:\(Int(seconds))")!)
             let next = calendar.buttons["Continue"].firstMatch
             if next.waitForExistence(timeout: 5) { next.tap() }
-            let location = Self.springboard.alerts.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Don'")).firstMatch
-            if location.waitForExistence(timeout: 5) { location.tap() }
+            let no = Self.springboard.alerts.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Don'")).firstMatch
+            for _ in 0..<2 where no.waitForExistence(timeout: 5) { no.tap(); sleep(1) }
             sleep(3)
         }
         walk.take("apple")
