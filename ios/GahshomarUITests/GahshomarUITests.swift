@@ -519,7 +519,7 @@ final class GahshomarUITests: XCTestCase {
             }
             let sadeh = lang == .fa ? "جشن سده" : "Sadeh"
             XCTAssertTrue(says("three", sadeh), "three events do not fit")
-            for id in ["smaller", "smaller-141"] { XCTAssertTrue(says(id, sadeh), "\(id): three events with a long name do not fit") }
+            XCTAssertTrue(says("smaller", sadeh), "three events with a long name do not fit")
             XCTAssertFalse(says("more", sadeh))
             XCTAssertTrue(says("more", lang == .fa ? "شب یلدا" : "Yalda"))
             XCTAssertTrue(says("more", lang == .fa ? "۲ رویداد دیگر" : "2 more"))
@@ -528,6 +528,7 @@ final class GahshomarUITests: XCTestCase {
             el("widgetGallery").swipeUp()
             settle()
             snap("widgets-small-\(lang.rawValue)-\(dark ? "dark" : "light")-lower")
+            XCTAssertTrue(says("smaller-141", sadeh), "three events with a long name do not fit the smallest iPhone's widget")
         }
     }
 
