@@ -656,6 +656,27 @@ def lock_line_between_dates(files):
     return bad
 
 
+AGENT_REGISTRY = {'windows/Gahshomar/Package.appxmanifest': ['windows.ai.mcpServer'],
+                  'site/index.html': ['agent registry', 'فهرست عامل'],
+                  'mcp/README.md': []}
+
+
+def windows_no_agent_registry(files):
+    """The package registers no MCP server with Windows, the website does not say it does, and the
+    document says how the command is added by hand."""
+    bad = []
+    for path, words in AGENT_REGISTRY.items():
+        text = text_of(os.path.join(ROOT, path)) if os.path.exists(os.path.join(ROOT, path)) else None
+        if text is None:
+            bad.append(f'{path} is missing')
+            continue
+        bad += [f'{path}: "{w}": the agent registry is not used' for w in words if w.lower() in text.lower()]
+    readme = text_of(os.path.join(ROOT, 'mcp/README.md')) if os.path.exists(os.path.join(ROOT, 'mcp/README.md')) else ''
+    if '"command": "gahshomar", "args": ["mcp"]' not in readme or 'not used yet' not in readme:
+        bad.append('mcp/README.md: does not say how gahshomar mcp is added by hand on Windows, or that the registry is not used yet')
+    return bad
+
+
 def ci_runs_what_changed(files):
     import ci_paths
     return ci_paths.missing()
@@ -667,7 +688,7 @@ CHECKS = {f.__name__: f for f in [ci_runs_what_changed, icons_match_canonical, m
                                   store_materials_not_on_github, site_date_from_core, support_page,
                                   occasion_dates_match_the_core, typed_dates_read_by_the_core, dates_claimed_as_known,
                                   months_of_1290_to_1303_one_table, clear_all_beside_title,
-                                  lock_line_between_dates]}
+                                  lock_line_between_dates, windows_no_agent_registry]}
 
 # Rules that need the full git history or a slow tool; CI runs them, `--quick` skips them.
 SLOW = {'site_pictures_current'}

@@ -5,8 +5,8 @@ standard input and output. It gives AI assistants on the user's own computer (Cl
 Desktop, Claude Code, editors, Linux desktops) the same date operations as the OS
 assistants, all from the shared core ([`../core`](../core)) and all offline. Licence: MIT.
 
-On Linux it is `gahshomar mcp` (the [Linux command](../linux/cli), which also follows the
-app's month-name setting). Elsewhere, or without the Linux app, use the `gahshomar-mcp` binary:
+On Linux, macOS and Windows it is `gahshomar mcp` (the [command line](../linux/cli), which also
+follows the app's month-name setting). Without the app, use the `gahshomar-mcp` binary:
 
 ```sh
 cargo build --release -p gahshomar-mcp      # target/release/gahshomar-mcp
@@ -18,6 +18,29 @@ or in a client's JSON configuration:
 ```json
 { "mcpServers": { "gahshomar": { "command": "/path/to/gahshomar-mcp" } } }
 ```
+
+## Windows
+
+The Windows app brings the command with it: once Gahshomar is installed, `gahshomar mcp` works in
+any terminal and reads the events the app saved. The app does not announce the server to any
+assistant, so you add it by hand:
+
+```sh
+claude mcp add gahshomar -- gahshomar mcp
+```
+
+or in a client's JSON configuration:
+
+```json
+{ "mcpServers": { "gahshomar": { "command": "gahshomar", "args": ["mcp"] } } }
+```
+
+A client that cannot find `gahshomar` needs the whole path,
+`%LOCALAPPDATA%\Microsoft\WindowsApps\gahshomar.exe`.
+
+Windows' on-device agent registry is not used yet. Microsoft still marks it as a preview (Windows 11
+build 26220.7262 or later), and it runs a packaged app's server under a separate account, which
+cannot see the user's own files and settings. Registering there is planned for when it is released.
 
 ## Tools
 

@@ -14,8 +14,8 @@ namespace Gahshomar.Glance;
 
 /// <summary>The flyout over the notification area: today (or the day clicked) in both calendars,
 /// quick controls (Persian | Gregorian, month with a 3×4 month grid, year, ‹ ›, Today), a small
-/// month, the next two things coming up, and Open Gahshomar / New yearly event. It opens on today's
-/// Persian month and closes when it loses focus.</summary>
+/// month, the next two things coming up (the second only where it is whole under a long name), and
+/// Open Gahshomar / New yearly event. It opens on today's Persian month and closes when it loses focus.</summary>
 public sealed class TrayFlyout : Window
 {
     const int W = 380, H = 620;
@@ -29,6 +29,7 @@ public sealed class TrayFlyout : Window
     readonly ComboBox year = new() { MinWidth = 88, MaxDropDownHeight = 280 };
     readonly Views.MonthGrid grid = new() { Compact = true, RowHeight = 36 };
     readonly StackPanel coming = new() { Spacing = 4 };
+    readonly ScrollViewer comingRoom = new();
     readonly TextBlock comingTitle = new();
     readonly Grid monthPicker = new() { ColumnSpacing = 4, RowSpacing = 4 };
     readonly Flyout monthFlyout = new();
@@ -159,8 +160,11 @@ public sealed class TrayFlyout : Window
 
         comingTitle.Style = (Style)res["BodyStrongTextBlockStyle"];
         Put(comingTitle, 4);
-        // Long names wrap; what is then too high for the flyout scrolls.
-        Put(new ScrollViewer { Content = coming }, 5);
+        // Long names wrap. An event that is then not whole in the flyout is left out (FitComing).
+        comingRoom.Content = coming;
+        AutomationProperties.SetAutomationId(comingRoom, "TrayComing");
+        comingRoom.SizeChanged += (_, _) => FitComing();
+        Put(comingRoom, 5);
 
         openApp.Style = (Style)res["AccentButtonStyle"];
         openApp.HorizontalAlignment = newEvent.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -178,6 +182,25 @@ public sealed class TrayFlyout : Window
     }
 
     void Put(FrameworkElement e, int row) { Grid.SetRow(e, row); root.Children.Add(e); }
+
+    /// <summary>Shows the events that are whole in the list's room, soonest first, as the month widget does
+    /// (rule windows-tray-coming-up): one that is not whole is left out, also the first. A month of six
+    /// weeks leaves less room than one of five. The rows are measured here, as a row that is not shown
+    /// has no height.</summary>
+    void FitComing()
+    {
+        var (width, room) = (comingRoom.ActualWidth, comingRoom.ActualHeight);
+        // Before the first layout there is no room to compare with: that layout calls this again.
+        if (width <= 0 || room <= 0) return;
+        var used = 0.0;
+        foreach (var row in coming.Children)
+        {
+            row.Visibility = Visibility.Visible;
+            row.Measure(new Windows.Foundation.Size(width, double.PositiveInfinity));
+            used += (used == 0 ? 0 : coming.Spacing) + row.DesiredSize.Height;
+            if (used > room + 0.5) row.Visibility = Visibility.Collapsed;
+        }
+    }
 
     static StackPanel Icon(string glyph, string text)
     {
@@ -238,13 +261,15 @@ public sealed class TrayFlyout : Window
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.Children.Add(new Microsoft.UI.Xaml.Shapes.Rectangle { Fill = (Brush)res[u.Kind == ItemKind.Event ? "EventBrush" : "OccasionBrush"], RadiusX = 1.5, RadiusY = 1.5 });
                 var txt = new StackPanel();
-                txt.Children.Add(new TextBlock { Text = u.Title, TextWrapping = TextWrapping.WrapWholeWords });
+                // Between words; a single word wider than the line breaks too, instead of being cut.
+                txt.Children.Add(new TextBlock { Text = u.Title, TextWrapping = TextWrapping.Wrap });
                 txt.Children.Add(new TextBlock { Text = u.When, Style = (Style)res["SecondaryCaption"] });
                 Grid.SetColumn(txt, 1); row.Children.Add(txt);
                 var cd = new TextBlock { Text = u.Countdown, Style = (Style)res[u.Days <= 1 ? "AccentCaption" : "SecondaryCaption"], VerticalAlignment = VerticalAlignment.Center };
                 Grid.SetColumn(cd, 2); row.Children.Add(cd);
                 coming.Children.Add(row);
             }
+            FitComing();
             openApp.Content = t.OpenApp;
             newEvent.Content = Icon("\uE710", t.NewEvent);
             AutomationProperties.SetName(newEvent, t.NewEvent);

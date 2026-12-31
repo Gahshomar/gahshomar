@@ -183,6 +183,53 @@ public class ScreenTests
         Assert.Equal("Azar", app.Text("TrayMonthButton"));
     }
 
+    /// <summary>A long name in the flyout's Coming up, in Persian and in English, and one that is a single
+    /// long word: the whole name is there, on more than one line, and every event shown is whole, without
+    /// scrolling (rule windows-tray-coming-up). Yalda, two days later, is there only where it has room: Azar
+    /// 1405 has six weeks from Monday and five from Saturday.</summary>
+    [Theory, InlineData("fa", "long"), InlineData("en", "long"), InlineData("en", "word")]
+    public void TrayLongName(string lang, string kind)
+    {
+        var name = kind == "word" ? "Grandmotherandgrandfathersgoldenweddinganniversarypartyinisfahan"
+            : lang == "fa" ? "جشن پنجاهمین سالگرد ازدواج مادربزرگ و پدربزرگ در باغ خانوادگی اصفهان"
+            : "Grandmother and Grandfather’s golden wedding anniversary party in Isfahan";
+        // The app's data file as it saves it, with one yearly event on 28 Azar, tomorrow: the demo
+        // events have short names, and the pictures of the website and the Store use those.
+        var data = Path.Combine(Path.GetTempPath(), "gahshomar-ui", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(data);
+        var events = System.Text.Json.JsonSerializer.Serialize(new[]
+        {
+            new Dictionary<string, object?>
+            {
+                ["id"] = "long-name", ["title"] = name, ["cal"] = "persian", ["m"] = 9, ["d"] = 28, ["y"] = 1380, ["alarm"] = 1, ["note"] = "",
+            },
+        });
+        File.WriteAllText(Path.Combine(data, "gahshomar.json"),
+            System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string> { [Gahshomar.Kit.AppModel.Keys.Events] = events }));
+        // Opened on that file: nothing is reset, so the language and the theme are passed here.
+        using var app = new App(lang, reopen: true, data: data, extra: $"--tray --lang={lang} --theme=light --no-tour");
+        App.ShotOf(app.Window, $"tray-{kind}-{lang}");
+        var list = app.Find("TrayComing");
+        var texts = list.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Text));
+        // The whole name, as it was typed.
+        var title = texts.FirstOrDefault(e => e.N() == name);
+        Assert.True(title is not null, $"the name is not in the list: {string.Join(" | ", texts.Select(e => e.N()))}");
+        // On more lines than one: twice the height of the date under it, which has one line.
+        var when = texts.FirstOrDefault(e => e.N() == (lang == "fa" ? "۲۸ آذر" : "28 Azar"));
+        Assert.True(when is not null, $"the date is not in the list: {string.Join(" | ", texts.Select(e => e.N()))}");
+        Assert.True(title!.BoundingRectangle.Height >= 2 * when!.BoundingRectangle.Height,
+            $"the name does not wrap: {title.BoundingRectangle}, its date {when.BoundingRectangle}");
+        // Nothing of the list is under its lower edge, to scroll to. An event that is left out has no place.
+        var room = list.BoundingRectangle;
+        foreach (var e in texts)
+        {
+            if (e.BoundingRectangle.IsEmpty) continue;
+            Assert.True(!e.IsOffscreen && e.BoundingRectangle.Top >= room.Top - 1 && e.BoundingRectangle.Bottom <= room.Bottom + 1,
+                $"{e.N()} {e.BoundingRectangle} is not whole in the list {room}");
+        }
+        Assert.True(list.Patterns.Scroll.PatternOrDefault is not { } scroll || !scroll.VerticallyScrollable, "the list scrolls: an event is not whole");
+    }
+
     /// <summary>The flyout alone (the runner's desktop shows a build watermark), for the website's
     /// tray picture: windows/scripts/compose-tray.py puts it beside the widgets.</summary>
     static void TrayCorner(FlaUI.Core.AutomationElements.AutomationElement flyout, string file)

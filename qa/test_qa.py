@@ -825,3 +825,21 @@ def test_store_materials_stay_off_github():
     for path in (pathlib.Path(ROOT) / 'ios/appstore').rglob('*'):
         if path.is_file():
             assert check.APP_STORE_LISTING.fullmatch(path.relative_to(ROOT).as_posix()), path
+
+
+def test_a_package_or_website_that_names_the_agent_registry_fails(tmp_path, monkeypatch):
+    assert check.windows_no_agent_registry(check.tracked()) == []
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    files = {'windows/Gahshomar/Package.appxmanifest': '<Package></Package>',
+             'site/index.html': "['Windows', 'The command gahshomar mcp comes with the app.']",
+             'mcp/README.md': '{ "mcpServers": { "gahshomar": { "command": "gahshomar", "args": ["mcp"] } } }\nThe registry is not used yet.\n'}
+    for path, text in files.items():
+        os.makedirs(os.path.dirname(tmp_path / path), exist_ok=True)
+        (tmp_path / path).write_text(text)
+    assert check.windows_no_agent_registry([]) == []
+    (tmp_path / 'windows/Gahshomar/Package.appxmanifest').write_text('<uap3:AppExtension Name="com.microsoft.windows.ai.mcpServer"/>')
+    (tmp_path / 'site/index.html').write_text("['Windows', 'Through the on-device agent registry.'] ['ویندوز', 'از راه فهرست عامل‌های روی دستگاه.']")
+    (tmp_path / 'mcp/README.md').write_text('On Windows, use the registry.\n')
+    bad = check.windows_no_agent_registry([])
+    assert len(bad) == 4 and 'Package.appxmanifest' in bad[0] and 'mcp/README.md' in bad[3], bad
+
