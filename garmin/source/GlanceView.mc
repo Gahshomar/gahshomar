@@ -19,10 +19,22 @@ class DateGlance extends WatchUi.GlanceView {
         // It starts where the watch's own glances start (left), in Persian too.
         var date = Words.date(Cal.PERSIAN, Cal.today(), true);
         var f = dateSize(dc, date, w, h);
+        var whole = Txt.fit(dc, f, date, limit(w));
+        if (!whole.equals(date)) {
+            cut();
+        }
         dc.setColor(Ui.FG, Graphics.COLOR_TRANSPARENT);
-        // The smallest size may come a little closer to the round edge: its letters are low.
-        Txt.draw(dc, 2, h / 2, f, Txt.fit(dc, f, date, room(w) * 104 / 100),
-            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        Txt.draw(dc, 2, h / 2, f, whole, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+
+    //! In the builds for pictures, a date that does not fit fails the run (ci-shots.sh).
+    (:pictureDay)
+    private function cut() as Void {
+        System.println("glance: the date is cut");
+    }
+
+    (:realDay)
+    private function cut() as Void {
     }
 
     //! Watches with a Down button show the chosen row in the middle, where it is free of the
@@ -34,12 +46,19 @@ class DateGlance extends WatchUi.GlanceView {
     //! How wide the date may be. Under the edge that depends on the screen, not on the row,
     //! which has another width on each of those watches.
     function room(w as Number) as Number {
-        var max = w * 92 / 100;
+        var max = w - 4;
         if (underEdge()) {
             var free = System.getDeviceSettings().screenWidth * 54 / 100;
             return max < free ? max : free;
         }
         return max;
+    }
+
+    //! The same for the smallest size, which may come a little closer to the round edge: its
+    //! letters are low.
+    function limit(w as Number) as Number {
+        var wide = room(w) * 104 / 100;
+        return wide < w - 4 ? wide : w - 4;
     }
 
     //! The largest size in which the date fits the row, so that it is not cut short.

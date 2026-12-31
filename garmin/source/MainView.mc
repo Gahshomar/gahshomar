@@ -38,9 +38,11 @@ class MainView extends WatchUi.View {
         }
         var hS = Txt.height(dc, Txt.M);
         var date = Words.date(Cal.PERSIAN, today, false);
-        // The date is never cut: a long month name takes a smaller size.
+        // The date is never cut and stays clear of the page dots at the left edge: a long
+        // month name takes a smaller size.
+        var free = w - (w > 300 ? 56 : 36);
         var top = Txt.XL;
-        while (top < Txt.S && Txt.width(dc, top, date) > w * 9 / 10) {
+        while (top < Txt.S && Txt.width(dc, top, date) > free) {
             top += 1;
         }
         var big = top;
