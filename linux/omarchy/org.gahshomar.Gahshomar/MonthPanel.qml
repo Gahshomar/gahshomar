@@ -5,7 +5,7 @@ import qs.Commons
 import qs.Commons as Commons // Qt 6.12 has a Color of its own
 import qs.Ui
 
-// The month behind the date: Persian or Gregorian, the picked day's Persian date on top,
+// The month behind the date: Persian or Gregorian, the picked day's two dates on top,
 // what is coming up, and the way to the app. All dates and words come from the app.
 Panel {
   id: root
@@ -208,21 +208,21 @@ Panel {
             Text {
               width: parent.width
               horizontalAlignment: Text.AlignHCenter
-              text: !root.picked || !root.today ? "" : root.picked.iso === root.today.iso ? root.word("today") : root.picked.other
-              color: root.quiet
-              font.family: root.fontFamily
-              font.pixelSize: Style.font.bodySmall
-            }
-
-            Text {
-              width: parent.width
-              horizontalAlignment: Text.AlignHCenter
               wrapMode: Text.WordWrap
               text: root.picked ? root.picked.weekday + " " + root.picked.long : ""
               color: root.foreground
               font.family: root.fontFamily
               font.pixelSize: Style.font.displayLarge
               font.bold: true
+            }
+
+            Text {
+              width: parent.width
+              horizontalAlignment: Text.AlignHCenter
+              text: root.picked ? root.picked.other : ""
+              color: root.quiet
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.bodySmall
             }
           }
 

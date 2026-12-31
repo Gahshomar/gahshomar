@@ -16,7 +16,7 @@ export LANG=C.UTF-8 LC_ALL=C.UTF-8 GAHSHOMAR_TODAY=${GAHSHOMAR_TODAY:-$(date +%F
 J=$("$BIN" --lang en panel --format json)
 jq_() { python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print(eval(sys.argv[2], {}, d))' "$J" "$1"; }
 TEXT=$(jq_ text) LONG=$(jq_ long) OTHER=$(jq_ other) PM=$(jq_ "persian['m']") PD=$(jq_ "persian['d']")
-FA_TEXT=$("$BIN" --lang fa panel --style date) FA_LONG=$("$BIN" --lang fa panel --style weekday)
+FA_TEXT=$("$BIN" --lang fa panel --style short) FA_LONG=$("$BIN" --lang fa panel --style weekday)
 trap 'kill $(jobs -p) 2>/dev/null || true; rm -rf "$GAHSHOMAR_HOME"' EXIT
 cat > "$GAHSHOMAR_HOME/events.json" <<JSON
 {"app":"gahshomar","v":2,"events":[{"id":"sara","title":"Sara's birthday","cal":"persian","m":$PM,"d":$PD,"y":1371,"alarm":1,"note":""}]}
@@ -60,7 +60,7 @@ for lang in en fa; do
     check "fa menu is right to left" "$(gdbus call --session -d "$N" -o /MenuBar -m org.freedesktop.DBus.Properties.Get com.canonical.dbusmenu TextDirection)" "(<'rtl'>,)"
   fi
   get IconPixmap | python3 -c '
-import re, sys, struct, zlib
+import os, re, sys, struct, zlib
 raw = sys.stdin.read(); out, lang = sys.argv[1], sys.argv[2]
 icons = re.findall(r"\((\d+), (\d+), \[(?:byte )?([^\]]*)\]\)", raw)
 assert icons, "no icon pixmaps"
@@ -72,16 +72,14 @@ for w, h, data in icons:
     w, h = int(w), int(h)
     argb = bytes(int(b, 16) for b in data.split(", "))
     assert len(argb) == w * h * 4, (w, h, len(argb))
-    # A narrow 1 or ۱ covers very little area. Check the vertical extent of
-    # contrasting strokes inside the white page, excluding its border and header.
-    rows = 0
-    for y in range(h * 3 // 8, h * 7 // 8):
-        for x in range(w // 4, w - w // 4):
-            i = 4 * (y * w + x)
-            if argb[i] > 200 and max(argb[i+1:i+4]) < 160:
-                rows += 1
-                break
-    assert rows >= h // 4, f"no day number at {w}px ({rows} ink rows)"
+    # The day alone, light with a thin dark edge (Xfce without a dark preference: the other way round): as tall or as wide as the icon, and no page behind it.
+    drawn = [(x, y) for y in range(h) for x in range(w) if argb[4*(y*w+x)] > 64]
+    tall, wide = (max(p[k] for p in drawn) - min(p[k] for p in drawn) + 1 for k in (1, 0))
+    assert max(tall, wide) >= w * 0.85 and tall >= h * 0.45, f"the day is only {wide} x {tall} in {w}px"
+    solid = [argb[4*(y*w+x)+1] for x, y in drawn if argb[4*(y*w+x)] > 250]
+    dark = os.environ.get("XDG_CURRENT_DESKTOP") == "XFCE"
+    assert (min(solid) < 60) if dark else (max(solid) > 220), f"digits of the wrong shade at {w}px"
+    assert len(drawn) < w * h * 0.8, f"{len(drawn)} of {w * h} pixels are drawn at {w}px"
     open(f"{out}/tray-{lang}-{w}.png", "wb").write(png(w, h, argb))
 print(f"ok: {lang} icons drawn at", ", ".join(w for w, _, _ in icons), "px")
 ' "$OUT" "$lang" || FAILS=$((FAILS+1))

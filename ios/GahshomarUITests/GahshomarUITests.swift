@@ -56,9 +56,10 @@ final class GahshomarUITests: XCTestCase {
         app.launchArguments += extra
         // Xcode sends the app's log through a slow terminal, XCTest's own lines about every element
         // included: up to 400,000 lines a test. On iOS 27 queries waited for that until they timed out
-        // (testPins, testTabletKeptAfterReopening, 2026-12-25). watch-sync-test.sh reads the app's own lines,
-        // and ios.yml prints them for the search: without them nothing told whether the app had written the
-        // index when iOS 27 did not find the event (ios.yml runs 52809953857 and 52873658693).
+        // (testPins, testTabletKeptAfterReopening, 2026-12-25). watch-sync-test.sh reads the app's own lines.
+        // It also keeps the app's own lines out of the simulator's log, so the step of ios.yml that prints
+        // them after a failure had nothing to print (run 52873658693, 2026-12-31). testSearch needs them:
+        // whether the search was asked to write the event, and what it answered.
         if !name.contains("WatchSync"), !name.contains("testSearch") { app.launchEnvironment["OS_ACTIVITY_MODE"] = "disable" }
         endClip() // the previous launch's clip ends before this app replaces it
         self.lang = lang
@@ -1592,18 +1593,22 @@ final class GahshomarUITests: XCTestCase {
         XCTAssertGreaterThan(pinRow("2026-12-18").midY, pinRow("2027-03-21").midY, "the pinned date did not move")
         closePins()
 
-        // The side column of the board, made wider: from 320 to 370 points, or to the 40% of the window
-        // that it may take at most (never under 300).
+        // The side column of the board, made wider. It is 320 points at first and goes from 300 points
+        // to 40% of the window (TabletView.clampedWidth): narrower has 20 points of room, wider has 50
+        // on a big iPad upright and less on a small one, where the column stops at its limit.
         var sideX: CGFloat = 0
         if board {
             sideX = el("selectedDay").frame.minX
             let window = app.windows.firstMatch.frame
-            let most = max(300, window.width * 0.4), from = min(320, most), to = min(370, most)
+            let widest = max(300, window.width * 0.4)
+            let width = min(320, widest)
+            let wider = min(width + 50, widest) - width
             step("Drag the divider: a wider side column", "کشیدن مرز: ستون کناری پهن‌تر")
-            point(window.width - from - 6, window.height / 2).press(forDuration: 0.2, thenDragTo: point(window.width - from - 56, window.height / 2),
-                                                                    withVelocity: .slow, thenHoldForDuration: 0.3)
+            // The divider is 12 points wide, right before the column.
+            point(window.width - width - 6, window.height / 2).press(forDuration: 0.2, thenDragTo: point(window.width - width - 56, window.height / 2),
+                                                                     withVelocity: .slow, thenHoldForDuration: 0.3)
             sleep(1)
-            XCTAssertEqual(el("selectedDay").frame.minX, sideX - (to - from), accuracy: 12, "the divider did not follow the finger")
+            XCTAssertEqual(el("selectedDay").frame.minX, sideX - wider, accuracy: 12, "the divider did not follow the finger")
             sideX = el("selectedDay").frame.minX
         }
 

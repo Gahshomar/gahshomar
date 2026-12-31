@@ -167,8 +167,12 @@ jobs:
       - name: The app's own log lines after a failure
         if: failure() && contains(fromJSON('["ui", "ui-system", "ipad", "small"]'), matrix.suite)
         run: |
+          xcrun simctl list devices booted
           xcrun simctl spawn booted log show --last 90m --style compact \
             --predicate 'subsystem == "org.gahshomar.Gahshomar"' | tail -n 400 || true
+          # What the simulator's own search said about the app's items in the same time.
+          xcrun simctl spawn booted log show --last 90m --style compact \
+            --predicate 'eventMessage CONTAINS "org.gahshomar" AND (process == "searchd" OR process CONTAINS[c] "spotlight")' | tail -n 200 || true
       - name: Layout problems found
         if: matrix.suite == 'layout' && failure()
         run: cat ios/screenshots/layout/problems.txt || true
@@ -355,11 +359,17 @@ jobs:
           exit $ok
       # What the app itself wrote (for the device's search: when it asked for the write and what the
       # search answered). The simulator's log in the test results cannot be read without a Mac.
+      # After a passing run of the system tests too: testSearch on the newest iOS did not find the app's
+      # event three runs in a row (2026-12-30/31), and a pass has to show when the search answered as well.
       - name: The app's own log lines after a failure
-        if: failure()
+        if: failure() || (success() && matrix.system == 'only')
         run: |
+          xcrun simctl list devices booted
           xcrun simctl spawn booted log show --last 90m --style compact \
             --predicate 'subsystem == "org.gahshomar.Gahshomar"' | tail -n 400 || true
+          # What the simulator's own search said about the app's items in the same time.
+          xcrun simctl spawn booted log show --last 90m --style compact \
+            --predicate 'eventMessage CONTAINS "org.gahshomar" AND (process == "searchd" OR process CONTAINS[c] "spotlight")' | tail -n 200 || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

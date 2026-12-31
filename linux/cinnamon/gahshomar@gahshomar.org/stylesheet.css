@@ -1,7 +1,6 @@
 /* Sizes and spacing only: the colours come from the Cinnamon theme (its own calendar,
  * buttons and menus), but for the two dots, the marks of events and occasions everywhere. */
 .gahshomar-box { width: 21em; padding: 8px 16px 4px 16px; spacing: 8px; }
-.gahshomar-caption { font-size: 0.9em; }
 .gahshomar-title { font-size: 1.25em; font-weight: bold; }
 .gahshomar-row { spacing: 6px; }
 .gahshomar-button { min-width: 0; min-height: 0; padding: 6px 8px; margin: 0; }

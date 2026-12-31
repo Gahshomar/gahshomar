@@ -43,7 +43,7 @@ jobs:
           pacman -U --noconfirm /build/gahshomar-6*.pkg.tar.zst
           namcap /build/gahshomar-6*.pkg.tar.zst || true
           GAHSHOMAR_TODAY=2026-12-18 GAHSHOMAR_HOME=/tmp/h gahshomar panel | tee /tmp/p
-          test "$(cat /tmp/p)" = "27 Azar 1405"
+          test "$(cat /tmp/p)" = "27 Azar"
           for f in /usr/bin/gahshomar-gtk /usr/bin/gahshomar-kde /usr/share/applications/org.gahshomar.Gahshomar.desktop \
                    /usr/share/dbus-1/services/org.gahshomar.Gahshomar.Service.service \
                    /usr/share/gnome-shell/extensions/gahshomar@gahshomar.org/metadata.json \
@@ -84,7 +84,7 @@ jobs:
         run: |
           flatpak install --user -y --noninteractive gahshomar.flatpak
           GAHSHOMAR_TODAY=2026-12-18 flatpak run --command=gahshomar org.gahshomar.Gahshomar panel | tee /tmp/p
-          test "$(cat /tmp/p)" = "27 Azar 1405"
+          test "$(cat /tmp/p)" = "27 Azar"
           for b in gahshomar gahshomar-gtk gahshomar-kde; do flatpak run --command=sh org.gahshomar.Gahshomar -c "test -x /app/bin/$b"; done
           flatpak run --command=sh org.gahshomar.Gahshomar -c "ldd /app/bin/gahshomar-gtk | grep -v 'not found' >/dev/null && ! ldd /app/bin/gahshomar-gtk | grep 'not found'"
       - name: Flathub's checks (manifest, app info, built repo)

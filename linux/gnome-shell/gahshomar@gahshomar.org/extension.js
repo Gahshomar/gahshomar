@@ -8,6 +8,7 @@ import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
+import Pango from 'gi://Pango';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 
@@ -42,7 +43,7 @@ function localeLang() {
 function readPrefs() {
     const loc = localeLang();
     const p = {lang: loc.lang, calendar: C.PERSIAN, weekStart: loc.lang === 'fa' ? 'saturday' : 'monday',
-        monthNames: loc.afghan ? 'afghan' : 'iranian', occasions: true, panelStyle: 'date'};
+        monthNames: loc.afghan ? 'afghan' : 'iranian', occasions: true, panelStyle: 'short'};
     try {
         const [ok, bytes] = prefsFile().load_contents(null);
         if (ok) {
@@ -217,11 +218,11 @@ class GahshomarIndicator extends PanelMenu.Button {
         this.menu.addMenuItem(section);
         this._box = box;
 
-        // Header: "Today" (or the other calendar's date of a picked day) and the day's Persian date.
-        this._caption = new St.Label({x_align: Clutter.ActorAlign.START, style_class: 'gahshomar-caption'});
+        // Header: the selected day's Persian date, and its Gregorian one under it.
         this._title = new St.Label({x_align: Clutter.ActorAlign.START, style_class: 'gahshomar-title'});
-        box.add_child(this._caption);
+        this._other = new St.Label({x_align: Clutter.ActorAlign.START, style_class: 'gahshomar-other', opacity: 180});
         box.add_child(this._title);
+        box.add_child(this._other);
         // Before 1304 a document of the time may differ by a day: the core's sentence, on a few lines.
         this._note = new St.Label({x_align: Clutter.ActorAlign.START, style_class: 'gahshomar-note', visible: false});
         this._note.clutter_text.line_wrap = true;
@@ -389,8 +390,8 @@ class GahshomarIndicator extends PanelMenu.Button {
     _render() {
         const lang = this._lang, names = this._prefs.monthNames, p = this._prefs;
         const u = this._sel;
-        this._caption.text = u === this._today ? this._s('today') : C.longDate(u, C.GREGORIAN, lang, names);
         this._title.text = `${C.weekdayName(u, lang)} ${C.longDate(u, C.PERSIAN, lang, names)}`;
+        this._other.text = C.longDate(u, C.GREGORIAN, lang, names);
         this._note.text = C.dateNote(u, lang);
         this._note.visible = this._note.text !== '';
         this._calButtons.forEach((b, i) => {
@@ -497,8 +498,11 @@ class GahshomarIndicator extends PanelMenu.Button {
             const row = new St.BoxLayout({style_class: 'gahshomar-coming-row', x_expand: true});
             row.add_child(new St.Widget({style_class: `gahshomar-dot gahshomar-${it.kind === 'occasion' ? 'occasion' : 'event'}`,
                 y_align: Clutter.ActorAlign.CENTER}));
-            row.add_child(new St.Label({text: it.title, x_expand: true, x_align: Clutter.ActorAlign.START, style_class: 'gahshomar-coming-title',
-                y_align: Clutter.ActorAlign.CENTER}));
+            // Long names go on over more lines.
+            const name = new St.Label({text: it.title, x_expand: true, x_align: Clutter.ActorAlign.START,
+                style_class: 'gahshomar-coming-title', y_align: Clutter.ActorAlign.CENTER});
+            name.clutter_text.set({line_wrap: true, line_wrap_mode: Pango.WrapMode.WORD_CHAR, ellipsize: Pango.EllipsizeMode.NONE});
+            row.add_child(name);
             row.add_child(new St.Label({text: it.inText, style_class: 'gahshomar-countdown', y_align: Clutter.ActorAlign.CENTER}));
             this._comingBox.add_child(row);
         }

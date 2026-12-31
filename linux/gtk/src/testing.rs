@@ -35,7 +35,9 @@ pub const SIZES: &[(&str, i32, i32)] = &[
     ("tablet-landscape", 1280, 800),
     ("netbook", 1024, 600),
     ("laptop", 1366, 768),
-    ("desktop-3pane", 1440, 900),
+    ("narrow-max", 719, 900),
+    ("two-min", 720, 900),
+    ("desktop-3pane", 1360, 800),
     ("desktop", 1920, 1080),
 ];
 
@@ -429,7 +431,7 @@ async fn sweep(ui: &Rc<Ui>, run: &Run) {
                     margin(ui)
                 );
                 // Breakpoints are in sp, which grow with the text.
-                let (wf, narrow, three) = (*w as f64, 640.0 * scale, 1440.0 * scale);
+                let (wf, narrow, three) = (*w as f64, 720.0 * scale, 1360.0 * scale);
                 let want = if wf < narrow {
                     Mode::Narrow
                 } else if wf >= three {
@@ -527,6 +529,7 @@ async fn sweep(ui: &Rc<Ui>, run: &Run) {
         }
     }
     set_dark(false);
+    longest_date(ui, run).await;
     long_names(ui, run).await;
     old_date(ui, run).await;
     one_pin(ui, run).await;
@@ -563,6 +566,63 @@ async fn old_date(ui: &Rc<Ui>, run: &Run) {
         }
     }
     ui.select(today);
+}
+
+/// The size guide's dates, with the longest there is, 31 Ordibehesht 1405: each on one line in
+/// the pinned rows at every width, in columns of their own from an ordinary window on.
+async fn longest_date(ui: &Rc<Ui>, run: &Run) {
+    let (before, sel) = (ui.st.borrow().pins.clone(), ui.st.borrow().sel);
+    let day = Day::parse_iso("2026-05-21").unwrap();
+    let pins = ["2026-05-21", "2026-12-28", "2027-01-03", "2027-01-11"].map(|d| Day::parse_iso(d).unwrap());
+    ui.act(|st| {
+        st.pins = pins.to_vec();
+        st.select(day);
+    });
+    for (lang, ln) in [(Lang::Fa, "fa"), (Lang::En, "en")] {
+        ui.set_lang(lang);
+        for cal in [CalendarKind::Persian, CalendarKind::Gregorian] {
+            ui.set_cal(cal);
+            let cn = if cal == CalendarKind::Persian { "persian" } else { "gregorian" };
+            for (name, w, h, dark) in [
+                ("phone", 360, 740, false),
+                ("narrow-max", 719, 900, true),
+                ("two-min", 720, 900, false),
+                ("window", 1180, 760, true),
+                ("three-min", 1360, 800, false),
+            ] {
+                set_dark(dark);
+                resize(ui, w, h).await;
+                let stack = ui.parts.borrow().as_ref().and_then(|p| p.stack.clone());
+                if let Some(s) = &stack {
+                    s.set_visible_child_name("pinned");
+                    wait(300).await;
+                }
+                let at = format!("longest-date-{name}-{ln}-{cn}");
+                check_layout(ui, run, &at);
+                shot(ui, run, &format!("sweep-{at}"));
+                let row =
+                    find(&win(ui), |x| x.is::<gtk::ListBoxRow>() && x.widget_name() == day.to_iso() && showing(x));
+                let labels: Vec<gtk::Label> =
+                    row.iter().flat_map(all).filter(showing).filter_map(|x| x.downcast().ok()).collect();
+                for date in [CalendarKind::Persian, CalendarKind::Gregorian].map(|c| ui.st.borrow().ctx().long(day, c))
+                {
+                    let lines = labels.iter().find(|l| l.text().contains(&date)).map(|l| l.layout().line_count());
+                    run.check(lines == Some(1), || format!("{at}: '{date}' takes {lines:?} lines, not one"));
+                    let own = labels.iter().any(|l| l.text() == date);
+                    run.check(own || w < 1180, || format!("{at}: '{date}' has no column of its own"));
+                }
+                if let Some(s) = &stack {
+                    s.set_visible_child_name("calendar");
+                }
+            }
+        }
+    }
+    set_dark(false);
+    ui.set_cal(CalendarKind::Persian);
+    ui.act(|st| {
+        st.pins = before;
+        st.select(sel);
+    });
 }
 
 /// The first run's table: only today, and a line about pinning another date.
@@ -883,6 +943,23 @@ async fn flows(ui: &Rc<Ui>, run: &Run) {
                     r.downcast::<gtk::ListBoxRow>().unwrap().emit_activate();
                     wait(p).await;
                     run.check(dialog(ui).is_some(), || "event row did not open the editor".into());
+                    // With the year it began, the editor says how many years it is.
+                    let root = dialog(ui).map(|d| d.upcast::<gtk::Widget>());
+                    let year = root.as_ref().and_then(|d| {
+                        find(d, |w| {
+                            w.downcast_ref::<gtk::Entry>()
+                                .is_some_and(|e| e.placeholder_text().as_deref() == Some(tt.year_p))
+                        })
+                    });
+                    if let Some(e) = year.and_downcast::<gtk::Entry>() {
+                        e.set_text("1371");
+                    }
+                    wait(200).await;
+                    let years = if lang == Lang::Fa { "۳۴ سال" } else { "34 years" };
+                    let says = root.is_some_and(|d| {
+                        find(&d, |w| w.downcast_ref::<gtk::Label>().is_some_and(|l| l.text().contains(years))).is_some()
+                    });
+                    run.check(says, || format!("the editor does not say '{years}'"));
                     step(ui, run, &mut n, &format!("{ln}-edit-event"), p / 2).await;
                     if let Some(b) = dialog_button(ui, run, tt.del) {
                         b.emit_clicked();

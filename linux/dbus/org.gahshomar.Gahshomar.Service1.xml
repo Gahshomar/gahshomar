@@ -1,10 +1,10 @@
 <!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
  "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
-<!-- Generated from linux/cli/src/service.rs (gdbus introspect); CI checks it is current. Methods return JSON, but for DayIcon: see linux/common/src/view.rs. -->
+<!-- Generated from linux/cli/src/service.rs (gdbus introspect); CI checks it is current. Methods return JSON: see linux/common/src/view.rs. -->
 <node name="/org/gahshomar/Gahshomar/Service">
   <interface name="org.gahshomar.Gahshomar.Service1">
     <!--
-     Today: {iso, persian, gregorian, text (the panel label), weekday, long, other}.
+     Today: {iso, persian, gregorian, text (the panel label), month, day, weekday, long, other}.
      -->
     <method name="Today">
       <arg name="lang" type="s" direction="in"/>
@@ -41,13 +41,6 @@
      -->
     <method name="ComingUp">
       <arg name="days" type="u" direction="in"/>
-      <arg name="lang" type="s" direction="in"/>
-      <arg type="s" direction="out"/>
-    </method>
-    <!--
-     An icon with today's Persian day number, for a panel applet: a symbolic SVG.
-     -->
-    <method name="DayIcon">
       <arg name="lang" type="s" direction="in"/>
       <arg type="s" direction="out"/>
     </method>

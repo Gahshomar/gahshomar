@@ -12,7 +12,7 @@ BarWidget {
   property var words: null
 
   readonly property string text: today ? today.text : service.missing ? "Gahshomar" : ""
-  // On a bar at the left or right: the day, the month and the year under each other.
+  // On a bar at the left or right: the day and the month under each other.
   readonly property var lines: text.split(" ")
 
   // What Omarchy asks of a widget with a panel (Bar.qml: findPanelWidget, requestPopout).
