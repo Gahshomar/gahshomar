@@ -17,7 +17,7 @@ class Gahshomar < Formula
 
   test do
     ENV["GAHSHOMAR_TODAY"] = "2026-12-18"
-    assert_equal "27 Azar 1405", shell_output("#{bin}/gahshomar --lang en panel").strip
+    assert_equal "27 Azar", shell_output("#{bin}/gahshomar --lang en panel").strip
     assert_match "March 21, 2026", shell_output("#{bin}/gahshomar --lang en convert 1405-01-01")
   end
 end

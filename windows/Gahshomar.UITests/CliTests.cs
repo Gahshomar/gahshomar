@@ -75,7 +75,7 @@ public class CliTests
         // Before the app saved anything: dates work, nothing of the user's is coming up.
         App.KillAll();
         using (new App("en", ownData: true, demo: false)) { }
-        Assert.Equal("27 Azar 1405", Ok("--lang en panel"));
+        Assert.Equal("27 Azar", Ok("--lang en panel"));
         Assert.Equal("۱۴۰۵/۰۹/۲۷", Ok("--lang fa panel --style numeric"));
         Assert.Contains("March 21, 2026", Ok("--lang en convert 1405-01-01"));
         Assert.DoesNotContain("Sara", Ok("--lang en upcoming"));

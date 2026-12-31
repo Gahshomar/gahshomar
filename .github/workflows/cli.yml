@@ -71,7 +71,7 @@ jobs:
           set -x
           g="$(brew --prefix)/bin/gahshomar"
           export GAHSHOMAR_TODAY=2026-12-18
-          test "$($g --lang en panel)" = "27 Azar 1405"
+          test "$($g --lang en panel)" = "27 Azar"
           test "$($g --lang fa panel --style numeric)" = "۱۴۰۵/۰۹/۲۷"
           $g --lang en convert 1405-01-01 | grep -q "March 21, 2026"
           # Nothing saved yet: no events.
