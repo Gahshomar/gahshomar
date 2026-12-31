@@ -265,6 +265,8 @@ struct MonthView: View {
 struct LockView: View {
     let entry: DayEntry
     let family: WidgetFamily
+    /// Whether the iPhone's own screens, not the app's, run from right to left.
+    var systemRTL = LockLine.systemIsRTL
 
     var body: some View {
         let data = GlanceData(), f = data.fmt
@@ -273,7 +275,7 @@ struct LockView: View {
             switch family {
             case .accessoryInline:
                 // Beside the system's own short date: "Thu 21 | 31 Ordibehesht 1405".
-                Text(verbatim: "| " + f.long(entry.iso, .persian))
+                Text(verbatim: LockLine.text(f.long(entry.iso, .persian), rtl: data.lang.isRTL, systemRTL: systemRTL))
             case .accessoryCircular:
                 ZStack {
                     AccessoryWidgetBackground()

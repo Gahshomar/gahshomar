@@ -10,6 +10,59 @@ public enum Shared {
     public static var defaults: UserDefaults { UserDefaults(suiteName: appGroup) ?? .standard }
 }
 
+/// The line that iOS puts beside its own short date above the Lock Screen's clock:
+/// "Thu 21 | 31 Ordibehesht 1405" (qa/decisions.yml glance-persian-only).
+public enum LockLine {
+    /// The date with the "|" on the side of the system's date. iOS lays the line out in the iPhone's
+    /// language, and the app can have another one. Each part therefore says its own direction with
+    /// characters that are not drawn: a mark and an isolate of the iPhone's direction around the
+    /// line, so that the "|" comes first in that direction however iOS finds the direction of the
+    /// text, and an isolate of the app's direction around the date, which keeps its day, month and
+    /// year in order. Without them a Persian date has the "|" at its right end, so on an iPhone in
+    /// English it stood after both dates and not between them.
+    public static func text(_ date: String, rtl: Bool, systemRTL: Bool) -> String {
+        let left = "\u{2066}", right = "\u{2067}", end = "\u{2069}"
+        let line = systemRTL ? "\u{200F}" + right : "\u{200E}" + left
+        return line + "| " + (rtl ? right : left) + date + end + end
+    }
+
+    /// The characters of direction, of which nothing is drawn: the two marks and the isolates.
+    static let unseen: Set<Unicode.Scalar> = ["\u{200E}", "\u{200F}", "\u{2066}", "\u{2067}", "\u{2068}", "\u{2069}"]
+
+    /// The text as it is read, without the characters of direction: "| 31 Ordibehesht 1405".
+    public static func visible(_ text: String) -> String {
+        var seen = String.UnicodeScalarView()
+        seen.append(contentsOf: text.unicodeScalars.filter { !unseen.contains($0) })
+        return String(seen)
+    }
+
+    /// Whether the iPhone's own screens run from right to left. `Locale` answers with the language
+    /// chosen for this app, so this asks for the setting that all apps share.
+    public static var systemIsRTL: Bool {
+        #if canImport(Darwin)
+        let all = CFPreferencesCopyValue("AppleLanguages" as CFString, kCFPreferencesAnyApplication,
+                                         kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? [String]
+        #else
+        let all: [String]? = nil
+        #endif
+        if let all, !all.isEmpty { return isRTL(all) }
+        return isRTL(Locale.preferredLanguages)
+    }
+
+    /// Whether iOS's own screens run from right to left for these preferred languages. iOS has its
+    /// screens in Arabic, Hebrew and Urdu, and not in Persian (Apple's list of system languages,
+    /// read 2026-12-31): with Persian first, the iPhone is in the next language of the list and the
+    /// Lock Screen runs as that one does. So other languages written from right to left are passed over.
+    static func isRTL(_ languages: [String]) -> Bool {
+        for tag in languages {
+            guard let base = tag.lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" }).first.map(String.init) else { continue }
+            if ["ar", "he", "iw", "ur"].contains(base) { return true }
+            if Locale.Language(identifier: tag).characterDirection != .rightToLeft { return false }
+        }
+        return false
+    }
+}
+
 /// A read-only view of the app's data for the widgets.
 public struct GlanceData {
     public let lang: AppLang

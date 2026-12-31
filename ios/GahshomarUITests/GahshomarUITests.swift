@@ -57,10 +57,10 @@ final class GahshomarUITests: XCTestCase {
         // Xcode sends the app's log through a slow terminal, XCTest's own lines about every element
         // included: up to 400,000 lines a test. On iOS 27 queries waited for that until they timed out
         // (testPins, testTabletKeptAfterReopening, 2026-12-25). watch-sync-test.sh reads the app's own lines.
-        // It also keeps the app's own lines out of the simulator's log, so the step of ios.yml that prints
-        // them after a failure had nothing to print (run 52873658693, 2026-12-31). testSearch needs them:
-        // whether the search was asked to write the event, and what it answered.
-        if !name.contains("WatchSync"), !name.contains("testSearch") { app.launchEnvironment["OS_ACTIVITY_MODE"] = "disable" }
+        // It also keeps the app's own lines out of the simulator's log. testSearch opens the app by its icon
+        // to get them: with the log on, iOS 27 took three minutes to find the event's field and the test
+        // stopped there (ios.yml run 52893144998, 2026-12-31).
+        if !name.contains("WatchSync") { app.launchEnvironment["OS_ACTIVITY_MODE"] = "disable" }
         endClip() // the previous launch's clip ends before this app replaces it
         self.lang = lang
         openApp(app)
@@ -465,10 +465,15 @@ final class GahshomarUITests: XCTestCase {
                 XCTAssertTrue(el(id).exists, "no Control Center symbol \(id)")
             }
             XCTAssertFalse(el("controlMissing").exists)
-            for id in ["glanceCircular", "glanceInline", "glanceRectangular"] {
+            for id in ["glanceCircular", "glanceInline", "glanceInlineRTL", "glanceRectangular"] {
                 let texts = el(id).staticTexts.allElementsBoundByIndex.map(\.label)
                 XCTAssertFalse(texts.isEmpty, "\(id) shows nothing")
-                if id == "glanceInline" { XCTAssertTrue(texts[0].hasPrefix("| "), "no line after the system's date: \(texts[0])") }
+                if id.hasPrefix("glanceInline") {
+                    // What is read: the "|", a space and the date. The characters of direction around them
+                    // are not drawn, and one of them alone is no "|".
+                    let date = Fmt(lang: lang, names: .iranian).long("2026-12-18", .persian)
+                    XCTAssertEqual(LockLine.visible(texts[0]), LockLine.visible("| " + date), "no line after the system's date: \(texts[0])")
+                }
                 for t in texts {
                     XCTAssertFalse(t.contains(event), "\(id) shows an event: \(t)")
                     XCTAssertFalse(t.contains(lang == .fa ? "دسامبر" : "December"), "\(id) shows a Gregorian date: \(t)")
@@ -651,6 +656,79 @@ final class GahshomarUITests: XCTestCase {
         XCUIDevice.shared.press(.home)
     }
 
+    /// The line above the clock on the simulator's own Lock Screen, the iPhone in English and the app in
+    /// Persian: the "|" has to stand between iOS's date and the app's, which only the picture shows.
+    /// The steps through iOS's own editor differ between versions; where one is missing, the test
+    /// is skipped with a picture and the names of what is on the screen.
+    func testLockScreen() throws {
+        launch(.fa)
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let lock = Selector(("pressLockButton")) // the button on the side; XCTest has no public name for it
+        guard XCUIDevice.shared.responds(to: lock) else { throw XCTSkip("no lock button here") }
+        // A tap at the element's middle: `tap()` fails the test when XCTest cannot bring it into view.
+        func touch(_ e: XCUIElement) { e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+        // However far it got, the next test starts from the Home Screen: out of iOS's editor, then home.
+        defer {
+            let cancel = system.buttons.matching(NSPredicate(format: "label ==[c] 'Cancel'")).firstMatch
+            if cancel.exists { touch(cancel); sleep(2) }
+            XCUIDevice.shared.press(.home)
+            sleep(2)
+            XCUIDevice.shared.press(.home)
+        }
+        func find(_ what: String, _ e: XCUIElement) throws {
+            if e.waitForExistence(timeout: 8) { return }
+            snap("lock-screen-stopped")
+            print("Lock Screen: no \(what)\n\(system.debugDescription)")
+            throw XCTSkip("the Lock Screen has no \(what) here")
+        }
+        func item(_ format: String) -> XCUIElement {
+            system.descendants(matching: .any).matching(NSPredicate(format: format)).firstMatch
+        }
+        step("Lock the iPhone", "قفل کردن آیفون")
+        _ = XCUIDevice.shared.perform(lock)
+        sleep(2)
+        _ = XCUIDevice.shared.perform(lock) // the first turns the screen off, the second on again
+        sleep(2)
+        snap("lock-screen-1")
+        step("Change the Lock Screen", "تغییر صفحه قفل")
+        system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)).press(forDuration: 2)
+        let customize = item("elementType == 9 AND label BEGINSWITH[c] 'Customize'")
+        try find("Customize button", customize)
+        snap("lock-screen-2-customize")
+        touch(customize)
+        sleep(3)
+        // Some versions first ask which of the two screens to change.
+        let which = item("elementType == 9 AND label CONTAINS[c] 'Lock Screen'")
+        if which.exists { touch(which); sleep(3) }
+        snap("lock-screen-3-editor")
+        // The date stands right above the clock.
+        system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.105)).tap()
+        sleep(3)
+        snap("lock-screen-4-choices")
+        let ours = item("label CONTAINS[c] 'Gahshomar' OR label CONTAINS 'گاه' OR label CONTAINS '۱۴۰'")
+        for _ in 0..<6 where !ours.exists { system.swipeUp() }
+        try find("line of Gahshomar", ours)
+        step("Choose Gahshomar's line", "انتخاب گاه‌شمار")
+        touch(ours)
+        sleep(4)
+        snap("lock-screen-5-chosen")
+        // The list lies over the editor: a tap beside it closes it.
+        let done = item("elementType == 9 AND label ==[c] 'Done'")
+        if !(done.exists && done.isHittable) { system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)).tap(); sleep(2) }
+        try find("Done button", done)
+        touch(done)
+        sleep(3)
+        let pair = item("elementType == 9 AND label CONTAINS[c] 'Wallpaper Pair'")
+        if pair.exists { touch(pair); sleep(3) }
+        _ = XCUIDevice.shared.perform(lock)
+        sleep(2)
+        _ = XCUIDevice.shared.perform(lock)
+        sleep(3)
+        step("The Persian date beside iOS's own", "تاریخ شمسی کنار تاریخ خود آیفون")
+        snap("lock-screen-6-done")
+        print("Lock Screen:\n\(system.debugDescription)")
+    }
+
     /// iPad, landscape and portrait: grid, pinned table under it, side column (one control row).
     func testTablet() {
         for (lang, dark) in [(AppLang.fa, false), (.en, true)] {
@@ -753,7 +831,19 @@ final class GahshomarUITests: XCTestCase {
             // iOS 18). XCTest has no setting for that wait, and a way around it was not found without
             // a Mac to try it on, so the two minutes are still spent here.
             icon.press(forDuration: 1.5)
-            let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+            let home = Self.springboard
+            // Apple's Calendar, opened by testAddToCalendar, may ask to send notifications just now, over the
+            // menu (iOS 27, ios.yml run 52893144998, 2026-12-31): then no, and the icon is held again.
+            let question = home.alerts.matching(NSPredicate(format: "label CONTAINS 'Notifications'"))
+                .buttons.matching(NSPredicate(format: "label BEGINSWITH 'Don'")).firstMatch
+            if question.waitForExistence(timeout: 2) {
+                print("NOTE: Apple's question about notifications lay over the icon's menu")
+                question.tap()
+                sleep(1)
+                XCUIDevice.shared.press(.home)
+                sleep(1)
+                icon.press(forDuration: 1.5)
+            }
             func entry(_ title: String) -> XCUIElement {
                 home.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
             }
@@ -878,8 +968,8 @@ final class GahshomarUITests: XCTestCase {
         }
         /// Whether it is among the results. What was just put into the index can come late (on iOS 27 after
         /// half a minute), and results on screen are not renewed: the last letter is typed again.
-        func shows(_ result: XCUIElement, for words: String) -> Bool {
-            for i in 1...6 {
+        func shows(_ result: XCUIElement, for words: String, tries: Int = 6) -> Bool {
+            for i in 1...tries {
                 if result.waitForExistence(timeout: 15) { print("Search: found on try \(i)"); return true }
                 scroll(to: result)
                 if result.exists { print("Search: found further down, try \(i)"); return true }
@@ -916,12 +1006,24 @@ final class GahshomarUITests: XCTestCase {
         }
         snap("search-event")
         if !found {
-            // Is it this event, or everything of the app? The occasions are written together with it.
-            let yalda = search("Yalda night")
-            print("Search: the app's Yalda night is \(shows(yalda, for: "Yalda night") ? "found" : "not found either")")
+            let elements = spotlight.debugDescription
+            // Why? The app is opened by its icon, as XCTest's own launch switches its log off: ios.yml then
+            // prints whether it wrote the index and what the search answered. Without the test's launch
+            // arguments it has the real day, so the year is another. And is it this event, or everything of
+            // the app? The occasions are written together with it.
+            app.terminate()
+            homeScreenIcon().tap()
+            sleep(5)
+            for words in ["Violin exam", "Yalda night"] {
+                _ = search(words)
+                let hit = spotlight.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '30 Azar 14'")).firstMatch
+                let seen = shows(hit, for: words, tries: 2)
+                print("Search: with the app opened by its icon, \(words) is \(seen ? "found" : "not found")")
+            }
             snap("search-occasion")
+            XCTFail("the search did not find the event\n\(elements)")
+            return
         }
-        XCTAssertTrue(found, spotlight.debugDescription)
         step("Open it", "باز کردن آن")
         event.tap()
         XCTAssertTrue(el("selectedDay").waitForExistence(timeout: 10))
@@ -1214,6 +1316,11 @@ final class GahshomarUITests: XCTestCase {
         snap("calendar-permission-\(yes ? "yes" : "no")")
         step(yes ? "Allow the calendars" : "Say no to the calendars", yes ? "اجازه به تقویم‌ها" : "اجازه ندادن به تقویم‌ها")
         button.tap()
+        // Once the question stayed after the tap (iOS 26, ios.yml run 52893144998, 2026-12-31).
+        if !button.waitForNonExistence(timeout: 5) {
+            print("NOTE: the first tap on iOS's question about the calendars did nothing")
+            button.tap()
+        }
     }
 
     /// After "Add to Calendar": waits for iOS's question. On a busy Mac it can come late: 15 seconds after
