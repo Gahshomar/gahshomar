@@ -206,7 +206,7 @@
         "ios/GahshomarWidgets",
         "ios/Gahshomar"
       ],
-      "commit": "42e5e7ec7c7bd3aadcce84f885a9bdea83d48746",
+      "commit": "eaaaff9cd8c5a666757c6b7f5f3dd42bea35ae2f",
       "shots": [
         "w/lineup-iphone-fa-l",
         "w/lineup-iphone-fa-d",
@@ -227,7 +227,7 @@
         "android/app/src/main",
         "android/core/src/main"
       ],
-      "commit": "f15e8d184c72406bda032cbcef1265c901ac61ac",
+      "commit": "34db7fe8f6b2d4e426ff31443a9e5f2982f12e4d",
       "shots": [
         "w/lineup-android-fa-l",
         "w/lineup-android-fa-d",
@@ -246,7 +246,7 @@
         "android/app/src/main",
         "android/core/src/main"
       ],
-      "commit": "37883b51b1785042b2e9907eb3147457ca37e50c",
+      "commit": "34db7fe8f6b2d4e426ff31443a9e5f2982f12e4d",
       "shots": []
     },
     "store-garmin": {
@@ -257,7 +257,7 @@
         "garmin/source",
         "garmin/resources*"
       ],
-      "commit": "22135ff68766850002907151465e495f0cd7ea1b",
+      "commit": "3a978c680fdd01e2f7b2eeb6b17df598bd311756",
       "shots": []
     },
     "store-linux": {
