@@ -57,10 +57,10 @@ final class GahshomarUITests: XCTestCase {
         // Xcode sends the app's log through a slow terminal, XCTest's own lines about every element
         // included: up to 400,000 lines a test. On iOS 27 queries waited for that until they timed out
         // (testPins, testTabletKeptAfterReopening, 2026-12-25). watch-sync-test.sh reads the app's own lines.
-        // It also keeps the app's own lines out of the simulator's log, so the step of ios.yml that prints
-        // them after a failure had nothing to print (run 52873658693, 2026-12-31). testSearch needs them:
-        // whether the search was asked to write the event, and what it answered.
-        if !name.contains("WatchSync"), !name.contains("testSearch") { app.launchEnvironment["OS_ACTIVITY_MODE"] = "disable" }
+        // It also keeps the app's own lines out of the simulator's log. testSearch opens the app by its icon
+        // to get them: with the log on, iOS 27 took three minutes to find the event's field and the test
+        // stopped there (ios.yml run 52893144998, 2026-12-31).
+        if !name.contains("WatchSync") { app.launchEnvironment["OS_ACTIVITY_MODE"] = "disable" }
         endClip() // the previous launch's clip ends before this app replaces it
         self.lang = lang
         openApp(app)
@@ -753,7 +753,19 @@ final class GahshomarUITests: XCTestCase {
             // iOS 18). XCTest has no setting for that wait, and a way around it was not found without
             // a Mac to try it on, so the two minutes are still spent here.
             icon.press(forDuration: 1.5)
-            let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+            let home = Self.springboard
+            // Apple's Calendar, opened by testAddToCalendar, may ask to send notifications just now, over the
+            // menu (iOS 27, ios.yml run 52893144998, 2026-12-31): then no, and the icon is held again.
+            let question = home.alerts.matching(NSPredicate(format: "label CONTAINS 'Notifications'"))
+                .buttons.matching(NSPredicate(format: "label BEGINSWITH 'Don'")).firstMatch
+            if question.waitForExistence(timeout: 2) {
+                print("NOTE: Apple's question about notifications lay over the icon's menu")
+                question.tap()
+                sleep(1)
+                XCUIDevice.shared.press(.home)
+                sleep(1)
+                icon.press(forDuration: 1.5)
+            }
             func entry(_ title: String) -> XCUIElement {
                 home.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
             }
@@ -878,8 +890,8 @@ final class GahshomarUITests: XCTestCase {
         }
         /// Whether it is among the results. What was just put into the index can come late (on iOS 27 after
         /// half a minute), and results on screen are not renewed: the last letter is typed again.
-        func shows(_ result: XCUIElement, for words: String) -> Bool {
-            for i in 1...6 {
+        func shows(_ result: XCUIElement, for words: String, tries: Int = 6) -> Bool {
+            for i in 1...tries {
                 if result.waitForExistence(timeout: 15) { print("Search: found on try \(i)"); return true }
                 scroll(to: result)
                 if result.exists { print("Search: found further down, try \(i)"); return true }
@@ -916,12 +928,23 @@ final class GahshomarUITests: XCTestCase {
         }
         snap("search-event")
         if !found {
-            // Is it this event, or everything of the app? The occasions are written together with it.
-            let yalda = search("Yalda night")
-            print("Search: the app's Yalda night is \(shows(yalda, for: "Yalda night") ? "found" : "not found either")")
+            let elements = spotlight.debugDescription
+            // Why? The app is opened by its icon, as XCTest's own launch switches its log off: ios.yml then
+            // prints whether it wrote the index and what the search answered. Without the test's launch
+            // arguments it has the real day, so the year is another. And is it this event, or everything of
+            // the app? The occasions are written together with it.
+            app.terminate()
+            homeScreenIcon().tap()
+            sleep(5)
+            for words in ["Violin exam", "Yalda night"] {
+                _ = search(words)
+                let any = spotlight.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '30 Azar 14'")).firstMatch
+                print("Search: with the app opened by its icon, \(words) is \(shows(any, for: words, tries: 2) ? "found" : "not found")")
+            }
             snap("search-occasion")
+            XCTFail("the search did not find the event\n\(elements)")
+            return
         }
-        XCTAssertTrue(found, spotlight.debugDescription)
         step("Open it", "باز کردن آن")
         event.tap()
         XCTAssertTrue(el("selectedDay").waitForExistence(timeout: 10))
@@ -1214,6 +1237,11 @@ final class GahshomarUITests: XCTestCase {
         snap("calendar-permission-\(yes ? "yes" : "no")")
         step(yes ? "Allow the calendars" : "Say no to the calendars", yes ? "اجازه به تقویم‌ها" : "اجازه ندادن به تقویم‌ها")
         button.tap()
+        // Once the question stayed after the tap (iOS 26, ios.yml run 52893144998, 2026-12-31).
+        if !button.waitForNonExistence(timeout: 5) {
+            print("NOTE: the first tap on iOS's question about the calendars did nothing")
+            button.tap()
+        }
     }
 
     /// After "Add to Calendar": waits for iOS's question. On a busy Mac it can come late: 15 seconds after
