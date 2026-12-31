@@ -1,4 +1,4 @@
-// The opened applet: the Persian date of today (or of the day tapped), the month with the
+// The opened applet: the selected day (today until another is tapped) in both calendars, the month with the
 // Persian/Gregorian switch, a 3×4 month picker, the year, ‹ › and Today, then what is
 // coming up. Wide enough, the list sits beside the month (as in the panel popup); narrower,
 // under it (as on the desktop).
@@ -24,17 +24,22 @@ PlasmaExtras.Representation {
     property var coming: []
 
     readonly property bool wide: width >= Kirigami.Units.gridUnit * 30
-    readonly property string heading: day ? day.weekday + " " + day.long : (applet.today ? applet.today.long : "")
+    readonly property var shown: day || applet.today // the selected day
+    readonly property string weekday: shown ? shown.weekday : ""
+    // Today's `long` has the weekday in front, another day's has not.
+    readonly property string date: !shown ? "" : day ? day.long : shown.long.slice(weekday.length + 1)
+    readonly property string other: shown ? shown.other : ""
 
-    // The footer's two buttons must fit side by side (large text makes them wider).
-    readonly property real minWidth: Math.max(Kirigami.Units.gridUnit * 18, footerRow.implicitWidth + Kirigami.Units.largeSpacing * 2)
-    // On the desktop the view is usually narrow and stacked: the month and a few coming days
-    // must both show. (Not from `wide`: a minimum that follows the width would loop.)
+    // On the desktop the view may be narrow and stacked, with the month and at least two coming
+    // events; what opens from the panel is always wide enough for the two side by side.
+    // (Not from `wide`: a minimum that follows the width would loop.)
     property bool onDesktop: false
+    // The footer's two buttons must fit side by side (large text makes them wider).
+    readonly property real minWidth: Math.max(Kirigami.Units.gridUnit * (onDesktop ? 18 : 30), footerRow.implicitWidth + Kirigami.Units.largeSpacing * 2)
     // Larger text needs more room: the grid unit does not follow the font size.
     FontMetrics { id: textFont; font: Kirigami.Theme.defaultFont }
     readonly property real textScale: Math.max(1, textFont.height / Kirigami.Units.gridUnit)
-    readonly property real minHeight: Kirigami.Units.gridUnit * ((onDesktop ? 31 : 26) + 14 * (textScale - 1))
+    readonly property real minHeight: Kirigami.Units.gridUnit * ((onDesktop ? 33 : 27) + 14 * (textScale - 1))
     Layout.minimumWidth: minWidth
     Layout.minimumHeight: minHeight
     Layout.preferredWidth: Kirigami.Units.gridUnit * 34
@@ -97,26 +102,49 @@ PlasmaExtras.Representation {
         target: view.applet
         function onDateChanged() {
             view.goToday()
-            view.applet.call("ComingUp", [60, view.applet.lang], c => view.coming = c.slice(0, 6))
+            view.applet.call("ComingUp", [60, view.applet.lang], c => view.coming = c.slice(0, 4))
         }
     }
     Component.onCompleted: {
         goToday()
-        applet.call("ComingUp", [60, applet.lang], c => coming = c.slice(0, 6))
+        applet.call("ComingUp", [60, applet.lang], c => coming = c.slice(0, 4))
     }
 
     header: PlasmaExtras.PlasmoidHeading {
         RowLayout {
             anchors.fill: parent
-            Kirigami.Heading {
-                objectName: "heading"
+            // The Persian date and under it, in grey, the Gregorian one. With little width the
+            // weekday has a line of its own.
+            ColumnLayout {
                 Layout.fillWidth: true
-                level: 2
-                text: view.heading
-                elide: Text.ElideRight
+                spacing: 0
+                PC3.Label {
+                    objectName: "headWeekday"
+                    Layout.fillWidth: true
+                    visible: !view.wide
+                    text: view.weekday
+                    color: Kirigami.Theme.disabledTextColor
+                    wrapMode: Text.Wrap
+                }
+                Kirigami.Heading {
+                    objectName: "heading"
+                    Layout.fillWidth: true
+                    level: 2
+                    font.weight: Font.DemiBold
+                    text: view.wide ? view.weekday + " " + view.date : view.date
+                    wrapMode: Text.Wrap
+                }
+                PC3.Label {
+                    objectName: "headOther"
+                    Layout.fillWidth: true
+                    text: view.other
+                    color: Kirigami.Theme.disabledTextColor
+                    wrapMode: Text.Wrap
+                }
             }
             PC3.ToolButton {
                 objectName: "settingsBtn"
+                Layout.alignment: Qt.AlignTop
                 icon.name: "configure"
                 display: QQC2.AbstractButton.IconOnly
                 text: view.t("settings")
@@ -138,8 +166,7 @@ PlasmaExtras.Representation {
                 objectName: "newBtn"
                 icon.name: "list-add"
                 text: view.t("newEv")
-                readonly property var shown: view.day || view.applet.today // the heading's day
-                onClicked: view.applet.openApp("--new" + (shown ? "=" + shown.iso : ""))
+                onClicked: view.applet.openApp("--new" + (view.shown ? "=" + view.shown.iso : ""))
             }
             PC3.Button {
                 objectName: "openBtn"
@@ -209,7 +236,9 @@ PlasmaExtras.Representation {
                             Layout.fillWidth: true
                             text: monthBtn.text
                             font.bold: true
-                            elide: Text.ElideRight
+                            // A long name gets smaller in a narrow widget, never cut.
+                            fontSizeMode: Text.HorizontalFit
+                            minimumPointSize: 6
                             horizontalAlignment: Text.AlignLeft
                         }
                         Kirigami.Icon {
@@ -386,24 +415,20 @@ PlasmaExtras.Representation {
                 Layout.fillHeight: true
                 Layout.minimumHeight: Kirigami.Units.gridUnit * 4
                 clip: true
-                interactive: contentHeight > height
-                PC3.ScrollBar.vertical: PC3.ScrollBar {}
+                interactive: false
                 model: view.coming
-                // The rows leave room for the scroll bar, which is on the left in Persian.
                 delegate: Item {
                     id: slot
                     required property var modelData
-                    readonly property real bar: list.PC3.ScrollBar.vertical.visible ? list.PC3.ScrollBar.vertical.width : 0
                     width: ListView.view.width
                     implicitHeight: row.implicitHeight
-                    // Only whole rows: one that does not fit yet appears once scrolled into view.
-                    opacity: y - list.contentY > -2 && y + height - list.contentY < list.height + 2 ? 1 : 0
+                    // As many events as fit whole; the app has the rest.
+                    opacity: y + height < list.height + 2 ? 1 : 0
                     enabled: opacity > 0
                     PC3.ItemDelegate {
                         id: row
                         readonly property var modelData: slot.modelData
                         anchors.fill: parent
-                        anchors.rightMargin: slot.bar // mirrored to the left in Persian
                         onClicked: view.applet.openApp(modelData.iso)
                         contentItem: RowLayout {
                             spacing: Kirigami.Units.smallSpacing

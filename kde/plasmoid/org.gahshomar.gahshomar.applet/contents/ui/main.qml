@@ -1,5 +1,5 @@
-// Gahshomar's Plasma applet. On the panel: today's Persian date as a small date page.
-// Opened (or on the desktop): the Persian date, a month that switches between the Persian
+// Gahshomar's Plasma applet. On the panel: today's Persian month over its day.
+// Opened (or on the desktop): the selected day in both calendars, a month that switches between the Persian
 // and Gregorian calendars, and what is coming up (FullView.qml). Dates come from Service.qml.
 import QtQuick
 import QtQuick.Layouts
@@ -36,9 +36,10 @@ PlasmoidItem {
         }
     ]
 
-    compactRepresentation: DatePage {
-        month: svc.todayMonth
-        day: svc.todayLabel
+    compactRepresentation: PanelDate {
+        month: svc.today ? svc.today.month : ""
+        day: svc.today ? svc.today.day : ""
+        vertical: Plasmoid.formFactor === PlasmaCore.Types.Vertical
         onClicked: root.expanded = !root.expanded
     }
 
