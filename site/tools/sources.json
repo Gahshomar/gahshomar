@@ -28,7 +28,7 @@
         "ios/GahshomarWidgets",
         "ios/GahshomarKit/Sources"
       ],
-      "commit": "c44bf661d9addf7042deb38cb256573a26232761",
+      "commit": "eaaaff9cd8c5a666757c6b7f5f3dd42bea35ae2f",
       "shots": [
         "iphone-fa",
         "iphone-en",
@@ -46,7 +46,7 @@
         "ios/GahshomarWidgets",
         "ios/GahshomarKit/Sources"
       ],
-      "commit": "c44bf661d9addf7042deb38cb256573a26232761",
+      "commit": "eaaaff9cd8c5a666757c6b7f5f3dd42bea35ae2f",
       "shots": [
         "ipad-en"
       ]
@@ -58,7 +58,7 @@
         "ios/GahshomarWatch",
         "ios/GahshomarWatchWidgets"
       ],
-      "commit": "6bafd7618de444a0b044d35171702713e07448d5",
+      "commit": "eaaaff9cd8c5a666757c6b7f5f3dd42bea35ae2f",
       "shots": [
         "awatch-today-fa",
         "awatch-today-en",
@@ -149,7 +149,7 @@
         "win-tray-fa",
         "win-tray-en"
       ],
-      "commit": "777538c512d60ce037cca28babef34f0a59de0a2"
+      "commit": "735b9e3918a652fcd022007fb1b1d7ef367d435a"
     },
     "linux-real": {
       "from": "real Linux desktops in the master run 51488337166 of linux.yml (artifacts gnome-shell-screenshots and desktop-films, cropped to the panel), xfce, cinnamon and mate from run 51701523303 (f7d29cf), budgie, lxqt and cosmic from run 51715817884 (ecbba69), omarchy from run 51761963596 (07c1674), and the GNOME app from linux/data/screenshots; a person or Claude session makes them and looks at the result, so check_sync.py only warns",
