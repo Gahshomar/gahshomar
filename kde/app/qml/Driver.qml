@@ -284,12 +284,16 @@ Item {
         }, 500)
     }
 
+    // Pictures and films show dates of one's own (rule pinned-dates-own-dates): 6 and 8 days apart.
+    function ownPins() {
+        then(() => { root.act("clearPins"); for (const p of ["2026-12-28", "2027-01-03", "2027-01-11"]) root.act("togglePin", p) })
+    }
+
     // ---- scripts ----
     function shots() {
         for (const lang of ["fa", "en"]) {
             seed(lang)
-            // Pictures show dates of one's own (rule pinned-dates-own-dates): 6 and 8 days apart.
-            then(() => { root.act("clearPins"); for (const p of ["2026-12-28", "2027-01-03", "2027-01-11"]) root.act("togglePin", p) })
+            ownPins()
             resize(1240, 720)
             grab(lang + "-main")
             press("monthBtn")
@@ -622,7 +626,8 @@ Item {
         const fa = lang === "fa"
         capLang = lang
         seed(lang)
-        resize(1400, 900) // two panes; the wide three-pane layout comes at the end
+        ownPins()
+        resize(1400, 900)
         then(() => root.act("today"), 1200)
         step("امروز: ۲۸ آذر ۱۴۰۵، شنبه ۱۹ دسامبر ۲۰۲۶", "Today: 28 Azar 1405, Saturday December 19, 2026")
         hold(2200)
@@ -662,7 +667,7 @@ Item {
         then(() => expect(root.v.pins.some(p => p.iso === "2026-12-25"), "pin the day"))
         hold()
         step("کشیدن ردیف سنجاق‌شده به بالای جدول", "Drag the pinned row to the top")
-        dragRow("mouse", 5, 0, "drag the pinned row to the top", "slow")
+        dragRow("mouse", 3, 0, "drag the pinned row to the top", "slow")
         hold()
         step("برداشتن سنجاق از جدول", "Unpin it from the table")
         press("unpin-2026-12-25")
