@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Takes simulator screenshots of every screen, and a video per watch, for visual
 # review (CI, under Xvfb).
-#   tools/ci-shots.sh KEY.der OUTDIR DEVICE...
+#   [FILMS=DIR] tools/ci-shots.sh KEY.der OUTDIR DEVICE...
 # Each device, in English and in Persian (a build whose default language is
 # Persian): the glance, Today, Coming up, then the converter used with every button the
 # watch has and, on touch watches, with taps and moving fingers, then the settings, and
@@ -287,6 +287,45 @@ for device in "$@"; do
     done
   done
 done
+# The how-to films and the store pictures happen on 24 December 2026 (3 Dey 1405): with
+# FILMS=DIR, the glance of that day goes there, for the watches they show. A folder of its
+# own, because pictures made only for a film or a listing are not kept long on GitHub.
+if [ -n "${FILMS:-}" ]; then
+  shots=$outdir
+  mkdir -p "$FILMS"
+  build=$(mktemp -d)
+  cp -r "$here/manifest.xml" "$here/glance.jungle" "$here/glance-fa.jungle" "$here/source" "$here"/resources* "$build"
+  sed -i 's/fromGregorian(2026, 5, 21)/fromGregorian(2026, 12, 24)/' "$build/source/Cal.mc"
+  grep -q 'fromGregorian(2026, 12, 24)' "$build/source/Cal.mc" || { echo "::error::the films' day is not in Cal.mc"; failed=1; }
+  for device in "$@"; do
+    case $device in fr965 | fenix9pro51mm) ;; *) continue ;; esac
+    for lang in en fa; do
+      glance=$build/glance.jungle
+      [ $lang = fa ] && glance=$build/glance-fa.jungle
+      p=$device-$lang-0-glance
+      outdir=$shots
+      may=$(face_of "$p")
+      outdir=$FILMS
+      for attempt in 1 2; do
+        start_sim
+        find /tmp -path "*com.garmin.connectiq*" \( -ipath "*APPS/DATA*" -o -ipath "*APPS/SETTINGS*" \) -type f -delete 2>/dev/null
+        if monkeyc -f "$glance" -d "$device" -y "$key" -w -o "$build/$lang.prg" && run "$build/$lang.prg" "$device" "$lang"; then
+          sleep 12
+          press down
+          sleep 1
+          shot "$p-24-december"
+          if grep -iE "the date is cut|app crash|watchdog" "$FILMS/$device-$lang.log"; then
+            echo "::error::$device $lang: the glance of 24 December is cut or crashed"; failed=1
+          fi
+          # Another day than in the picture before.
+          lit "$p-24-december" && [ "$(face_of "$p-24-december")" != "$may" ] && break
+        fi
+        [ $attempt = 2 ] && skipped "no glance of 24 December"
+      done
+    done
+  done
+  outdir=$shots
+fi
 find /tmp -maxdepth 7 -ipath "*connectiq*" 2>/dev/null | head -80 > "$outdir/simulator-files.txt"
 ls "$outdir"
 exit ${failed:-0}
