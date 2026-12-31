@@ -4,7 +4,7 @@ import XCTest
 /// The pictures for the how-to video of the iPad app: a picture after every step and the places of the touches,
 /// as in qa/howto/iphone.swift, whose `Walk` this uses. On an iPad Pro 13 on its side, where the app shows the
 /// calendar, the pinned dates and the day beside each other. Not a check of the app:
-/// .github/workflows/ios-howto.yml runs it only when this file changes (last: with the app of 30 December 2026).
+/// .github/workflows/ios-howto.yml runs it only when this file changes (last: the app after the size guide).
 extension GahshomarUITests {
     private var padLang: AppLang { ProcessInfo.processInfo.environment["HOWTO_LANG"] == "fa" ? .fa : .en }
 
@@ -129,24 +129,7 @@ extension GahshomarUITests {
     /// The new birthday in Apple's Calendar, which testTabletHowTo put there.
     func testTabletHowToCalendar() {
         XCUIDevice.shared.orientation = .landscapeLeft
-        let walk = Walk(self, padLang, "ipad-calendar")
-        let calendar = XCUIApplication(bundleIdentifier: "com.apple.mobilecal")
-        var day = DateComponents()
-        (day.year, day.month, day.day, day.hour) = (2026, 12, 24, 12)
-        let seconds = Calendar(identifier: .gregorian).date(from: day)!.timeIntervalSinceReferenceDate
-        for _ in 0..<2 { // the first time it greets and asks
-            // Not terminate(): Calendar hangs after its greeting, and the test would end there.
-            XCUIDevice.shared.press(.home)
-            sleep(2)
-            XCUIDevice.shared.system.open(URL(string: "calshow:\(Int(seconds))")!)
-            let next = calendar.buttons["Continue"].firstMatch
-            if next.waitForExistence(timeout: 5) { next.tap() }
-            let no = Self.springboard.alerts.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Don'")).firstMatch
-            for _ in 0..<2 where no.waitForExistence(timeout: 5) { no.tap(); sleep(1) }
-            sleep(3)
-        }
-        walk.take("apple")
-        print("How-to calendar:\n\(calendar.debugDescription)")
+        appleCalendar(Walk(self, padLang, "ipad-calendar"))
     }
 
     /// The app turned Persian, starting in English.
