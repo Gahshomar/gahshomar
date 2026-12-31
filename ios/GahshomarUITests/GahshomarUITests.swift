@@ -705,7 +705,8 @@ final class GahshomarUITests: XCTestCase {
         system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.105)).tap()
         sleep(3)
         snap("lock-screen-4-choices")
-        let ours = item("label CONTAINS[c] 'Gahshomar' OR label CONTAINS 'گاه' OR label CONTAINS '۱۴۰'")
+        // Not the app's card in the app switcher, which the small iPhone tapped (ios.yml run 52925385140).
+        let ours = item("(label CONTAINS[c] 'Gahshomar' OR label CONTAINS 'گاه' OR label CONTAINS '۱۴۰') AND NOT (identifier BEGINSWITH 'card:')")
         for _ in 0..<6 where !ours.exists { system.swipeUp() }
         try find("line of Gahshomar", ours)
         step("Choose Gahshomar's line", "انتخاب گاه‌شمار")
@@ -948,6 +949,25 @@ final class GahshomarUITests: XCTestCase {
                 from.press(forDuration: 0.05, thenDragTo: spotlight.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)))
             }
         }
+        /// Taps a result at its middle. The web's results can fill the screen and leave the app's under the
+        /// search field: `tap()` then "scrolls it to visible" and taps the field (iPhone SE on iOS 18, ios.yml
+        /// run 52925385140, 2026-12-31: hit point {37.5, 419.2}; the app stayed behind and the test read the
+        /// day it had left). So the results are dragged up until the result's middle is above the field.
+        func choose(_ result: XCUIElement) {
+            let from = spotlight.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            func under() -> Bool {
+                let field = spotlightField()
+                return result.exists && field.exists && result.frame.midY > field.frame.minY - 10
+            }
+            for _ in 1...4 where under() {
+                from.press(forDuration: 0.05, thenDragTo: spotlight.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)))
+                sleep(1)
+            }
+            let field = spotlightField()
+            print("Search: the result is at \(result.exists ? "\(result.frame)" : "nowhere"), the field at \(field.exists ? "\(field.frame)" : "nowhere")")
+            result.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            if !app.wait(for: .runningForeground, timeout: 10) { print("Search: the app did not come to the front after the tap on the result") }
+        }
         /// Asks for the results anew.
         func typeAgain(_ words: String) {
             // What was typed can get lost (iOS 26, 2026-12-25): then all of it again, not only the last letter.
@@ -991,14 +1011,21 @@ final class GahshomarUITests: XCTestCase {
         sleep(1)
         tap("today")
 
+        let asked = Date()
         var event = search("Violin exam")
         var found = shows(event, for: "Violin exam")
-        if !found {
-            // Once iOS 27 had not put it among its results after three and a half minutes, though its
-            // field had the words (ios.yml run 52809953857, 2026-12-30). The app writes the index each
-            // time it is left: it is opened and left once more, and the run's page says so.
-            print("::warning title=The search found an event late::testSearch on \(UIDevice.current.name): the new event was not found "
-                + "until the app was opened and left a second time, or not at all.")
+        // The newest iOS had the event after 5.5 minutes in one run and nothing of the app after 11.7 in
+        // another (ios.yml runs 52894549735 and 52925385140, 2026-12-31; in the second its search named
+        // the app only 24 minutes after the tests began). The app writes the index each time it is left:
+        // it is opened and left again until the event is there or 15 minutes have passed, and the run's
+        // page says so.
+        var warned = false
+        while !found, Date().timeIntervalSince(asked) < 15 * 60 {
+            if !warned {
+                print("::warning title=The search found an event late::testSearch on \(UIDevice.current.name): the new event was not found "
+                    + "until the app was opened and left again, or not at all.")
+                warned = true
+            }
             app.activate()
             sleep(3)
             event = search("Violin exam")
@@ -1025,7 +1052,7 @@ final class GahshomarUITests: XCTestCase {
             return
         }
         step("Open it", "باز کردن آن")
-        event.tap()
+        choose(event)
         XCTAssertTrue(el("selectedDay").waitForExistence(timeout: 10))
         // The app is on the Gregorian calendar: the Persian date is the other one.
         XCTAssertTrue(el("otherDate").label.contains("30 Azar 1405"), el("otherDate").label)
@@ -1039,7 +1066,7 @@ final class GahshomarUITests: XCTestCase {
         el("eventTitle").typeText("Half written\n")
         let again = search("Violin exam")
         XCTAssertTrue(shows(again, for: "Violin exam"), spotlight.debugDescription)
-        again.tap()
+        choose(again)
         sleep(3)
         snap("search-editor-stays")
         XCTAssertEqual(el("eventTitle").value as? String, "Half written")
