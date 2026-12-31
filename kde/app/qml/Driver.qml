@@ -918,7 +918,7 @@ Item {
             appletShows(lang)
             // The film starts at its first caption, once the applet shows the film's language.
             if (filmed) {
-                step("ابزارک پلاسما در قاب آزمایشی؛ پنل واقعی پلاسما بدون کارت گرافیک اجرا نمی‌شود", "The Plasma applet in a test frame (a real Plasma panel cannot run without a GPU)")
+                step("ابزارک پلاسما در قاب آزمایشی", "The Plasma applet in a test frame")
                 hold(3000)
             }
             step("روی پنل: ماه شمسی بالای روز، و در پنل‌های باریک فقط روز", "On the panel: the Persian month over the day, and on thin panels the day alone")
