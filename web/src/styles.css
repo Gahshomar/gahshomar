@@ -40,6 +40,7 @@ main.three #pins{padding-top:8px}
 .handle{position:relative;z-index:2;width:0;border-inline-start:1px solid var(--sep);cursor:col-resize;touch-action:none}
 .handle::before{content:"";position:absolute;inset-block:0;inset-inline-start:-6px;width:11px}
 .handle:hover,.handle:focus-visible,body.resizing .handle:hover{border-inline-start:3px solid var(--acc);outline:0}
+.handle.still{pointer-events:none}
 body.resizing,body.resizing *{cursor:col-resize!important;user-select:none}
 
 /* The quick controls: Persian | Gregorian, month, year, previous and next month, Today. */

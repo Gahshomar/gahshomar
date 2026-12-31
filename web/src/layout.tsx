@@ -109,6 +109,8 @@ export function SideHandle({ width: saved, setWidth: save, label, id = 'sideHand
     e.preventDefault();
     save(clamp(w));
   };
+  // No room to give (two panes in the narrowest windows): only the line, so that the saved width stays.
+  if (max <= min) return <div className="handle still" id={id} />;
   return (
     <div
       ref={ref} id={id} className="handle" role="separator" tabIndex={0} aria-orientation="vertical" aria-label={label}

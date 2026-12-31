@@ -115,6 +115,10 @@ test('one column of at most 640 px under 720 px', async ({ page }, info) => {
   await page.setViewportSize({ width: 720, height: 1000 });
   await expect(page.locator('main.wide #conv')).toBeVisible();
   expect((await page.locator('main.wide #conv').boundingBox())!.width).toBeCloseTo(300, 0);
+  // both columns are at their narrowest there, so the line between them does not move
+  await expect(page.locator('#sideHandle')).not.toHaveAttribute('role');
+  await page.setViewportSize({ width: 800, height: 1000 });
+  await expect(page.locator('#sideHandle')).toHaveAttribute('role', 'separator');
 });
 
 // The month and year popovers stay whole inside the column that holds them: a column scrolls
