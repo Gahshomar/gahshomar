@@ -1,6 +1,6 @@
 // Shows the applet's views without a Plasma shell, for the app's UI test driver
-// (GAHSHOMAR_DRIVE=plasmoid:<out>:<this folder's parent>): the date page at the sizes panels
-// ask for, and the opened view in a frame the size of the panel popup or a desktop widget.
+// (GAHSHOMAR_DRIVE=plasmoid:<out>:<this folder's parent>): the panel date at the sizes panels
+// have, and the opened view in a frame the size of the panel popup or a desktop widget.
 // Dates come from the real D-Bus service, as in Plasma.
 import QtQuick
 import org.kde.kirigami as Kirigami
@@ -17,26 +17,42 @@ Rectangle {
 
     Service { id: svc }
 
-    // A panel strip with the date page at 16, 22, 24, 32 and 48 px.
+    // The month the panel date shows: today's, or a long one for a test.
+    property string month: svc.today ? svc.today.month : ""
+    property string day: svc.today ? svc.today.day : ""
+
+    // The panel date on panels 16 to 64 px thick, along the bottom and then at the side.
     Rectangle {
         id: pages
         objectName: "pages"
         x: 8; y: 8
-        width: row.width + 16; height: 64
+        width: row.width + 16; height: 80
         color: Kirigami.Theme.alternateBackgroundColor
         Row {
             id: row
             anchors.centerIn: parent
             spacing: 14
             Repeater {
-                model: [16, 22, 24, 32, 48]
-                DatePage {
+                model: [16, 24, 32, 36, 44, 64]
+                PanelDate {
                     required property int modelData
-                    objectName: "page-" + modelData
-                    width: modelData; height: modelData
+                    objectName: "panel-" + modelData
+                    width: along; height: modelData
                     anchors.verticalCenter: parent.verticalCenter
-                    month: svc.todayMonth
-                    day: svc.todayLabel
+                    month: harness.month
+                    day: harness.day
+                }
+            }
+            Repeater {
+                model: [24, 44, 64]
+                PanelDate {
+                    required property int modelData
+                    objectName: "side-" + modelData
+                    vertical: true
+                    width: modelData; height: along
+                    anchors.verticalCenter: parent.verticalCenter
+                    month: harness.month
+                    day: harness.day
                 }
             }
         }

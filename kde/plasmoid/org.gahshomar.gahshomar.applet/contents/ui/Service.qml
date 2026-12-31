@@ -19,8 +19,6 @@ Item {
     property string lang: Qt.locale().name.startsWith("fa") || Qt.locale().name.startsWith("prs") ? "fa" : "en"
     readonly property bool rtl: lang === "fa"
     property var today: null          // the service's Today answer
-    property string todayMonth: ""    // today's Persian month name
-    property string todayLabel: ""    // today's Persian day number, in the language's digits
     property bool reachable: true     // false when the service cannot be reached
 
     readonly property var strings: ({
@@ -50,11 +48,6 @@ Item {
                 if (l === "fa" || l === "en") lang = l
                 call("Today", [lang], d => {
                     today = d
-                    call("MonthGrid", ["persian", d.persian.y, d.persian.m, lang], m => {
-                        todayMonth = m.monthName
-                        const cell = m.days.find(c => c.today)
-                        todayLabel = cell ? cell.label : ""
-                    })
                     dateChanged()
                 })
             },

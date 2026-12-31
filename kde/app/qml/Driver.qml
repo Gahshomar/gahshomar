@@ -481,7 +481,7 @@ Item {
 
     function sweep() {
         selfTest()
-        const sizes = [[360, 740], [412, 900], [600, 960], [768, 1024], [834, 1112], [1024, 768], [1180, 820], [1280, 800], [1366, 768], [1440, 900], [1600, 900], [1920, 1080]]
+        const sizes = [[360, 740], [412, 900], [600, 960], [719, 960], [720, 960], [768, 1024], [834, 1112], [1024, 768], [1180, 820], [1280, 800], [1359, 768], [1360, 768], [1440, 900], [1600, 900], [1920, 1080]]
         for (const lang of ["fa", "en"]) {
             seed(lang)
             for (const [w, h] of sizes) {
@@ -499,6 +499,21 @@ Item {
                 then(() => { if (pinsScrolled) grabNow("sweep-" + lang + "-" + w + "x" + h + "-pins") }, 50)
                 then(() => scrollBack(), 50)
             }
+            // the date that takes the most room, selected and pinned: on one line at the normal text size
+            then(() => { root.act("select", "2026-05-21"); root.act("togglePin", "2026-05-21"); root.act("setCal", "persian") }, 300)
+            for (const [w, h] of [[360, 740], [719, 960], [720, 960], [1240, 720], [1359, 768], [1360, 768]]) {
+                resize(w, h)
+                then(() => {
+                    check(lang + " " + w + "x" + h + " long date")
+                    if (Kirigami.Theme.defaultFont.pointSize <= 10 && find("selLong").lineCount > 1) fail(lang + " " + w + "x" + h + ": the selected day's date is on two lines")
+                    if (w > 640 && w < 720 && find("c-day").width > 640) fail(lang + " " + w + "x" + h + ": the column is wider than 640")
+                }, 50)
+                if (w < 720) then(() => { pinsScrolled = scrollToPins(); if (pinsScrolled) pinsFlick.contentY = pinsFlick.contentHeight - pinsFlick.height }, 300)
+                then(() => { if (w >= 720) find("pinList").positionViewAtEnd(); check(lang + " " + w + "x" + h + " long date pinned") }, 200)
+                then(() => grabNow("sweep-" + lang + "-" + w + "x" + h + "-long-date"), 50)
+                then(() => scrollBack(), 50)
+            }
+            then(() => { root.act("togglePin", "2026-05-21"); root.act("setCal", lang === "fa" ? "persian" : "gregorian"); root.act("select", "2026-12-21") }, 300)
             // a very long event name: whole in the pinned table and in Coming up at every width
             then(() => {
                 const fa = lang === "fa"
@@ -860,6 +875,7 @@ Item {
         // Plasma never makes the applet smaller than its minimum size.
         then(() => {
             const pad = 2 * Kirigami.Units.largeSpacing, v = harness.view
+            v.onDesktop = wGu < 30
             harness.frame.width = Math.max(Kirigami.Units.gridUnit * wGu, v.minWidth + pad)
             harness.frame.height = Math.max(Kirigami.Units.gridUnit * hGu, v.minHeight + pad)
         }, 100)
@@ -867,10 +883,20 @@ Item {
     }
     function appletShows(lang) {
         const fa = lang === "fa"
-        waitFor(() => harness.svc.lang === lang && harness.view.coming.length > 2 && harness.view.coming.some(e => e.title === (fa ? "تولد سارا" : "Sara’s birthday")) && !harness.view.coming.some(e => e.sample) && harness.svc.todayLabel === (fa ? "۲۸" : "28")
+        waitFor(() => harness.svc.lang === lang && harness.view.coming.length > 2 && harness.view.coming.some(e => e.title === (fa ? "تولد سارا" : "Sara’s birthday")) && !harness.view.coming.some(e => e.sample) && harness.svc.today && harness.svc.today.day === (fa ? "۲۸" : "28")
                 && harness.view.grid && harness.view.grid.monthName === (fa ? "آذر" : "Azar"),
                 lang + ": the applet shows today, the month and what is coming up")
         then(() => {}, 700) // painted, before a film or a picture begins
+    }
+    // On panels along an edge and at the side: both parts whole and inside, the month only where it can be read.
+    function panelDates(lang, month, day) {
+        for (const name of ["panel-16", "panel-24", "panel-32", "panel-36", "panel-44", "panel-64", "side-24", "side-44", "side-64"]) {
+            const p = find(name), kid = n => Array.from(p.children).find(c => c.objectName === n), m = kid("panelMonth"), d = kid("panelDay"), at = lang + ": " + name + " with " + month
+            expect(d.text === day && m.text === month && m.visible === (p.monthPx >= 8), at)
+            for (const t of m.visible ? [m, d] : [d])
+                if (t.x < -0.5 || t.x + t.width > p.width + 0.5 || t.contentWidth > t.width + 0.5) fail(at + ": '" + t.text + "' does not fit")
+        }
+        expect(find("panel-32").showMonth && !find("panel-24").showMonth, lang + ": the month from 32 px")
     }
     // `filmed`: at human speed for the video, in one language (filmLang) and without the width checks.
     function plasmoid(filmed, filmLang, handover) {
@@ -883,6 +909,7 @@ Item {
             scope = harness
         })
         const v = () => harness.view
+        const shows = (date, other) => find("heading").text === date && find("headOther").text === other // in the popup
         if (filmed) capLang = filmLang
         for (const lang of filmed ? [filmLang] : ["fa", "en"]) {
             const fa = lang === "fa"
@@ -894,11 +921,17 @@ Item {
                 step("ابزارک پلاسما در قاب آزمایشی؛ پنل واقعی پلاسما بدون کارت گرافیک اجرا نمی‌شود", "The Plasma applet in a test frame (a real Plasma panel cannot run without a GPU)")
                 hold(3000)
             }
-            step("نماد پنل: روز امروز در تقویم شمسی، در هر اندازه", "The panel icon: today's Persian day, at every size")
-            then(() => expect(v().heading === (fa ? "شنبه ۲۸ آذر ۱۴۰۵" : "Saturday 28 Azar 1405"), lang + ": heading is today's Persian date"))
-            then(() => expect([16, 22, 24, 32, 48].every(px => find("page-" + px) && find("datePageDay", find("page-" + px)).text === (fa ? "۲۸" : "28")), lang + ": the date page shows today's Persian day at every size"))
+            step("روی پنل: ماه شمسی بالای روز، و در پنل‌های باریک فقط روز", "On the panel: the Persian month over the day, and on thin panels the day alone")
+            then(() => expect(shows(fa ? "شنبه ۲۸ آذر ۱۴۰۵" : "Saturday 28 Azar 1405", fa ? "۱۹ دسامبر ۲۰۲۶" : "December 19, 2026"), lang + ": today in both calendars"))
+            then(() => panelDates(lang, fa ? "آذر" : "Azar", fa ? "۲۸" : "28"))
             grab(lang + "-applet-icons", () => harness.pages)
             grab(lang + "-applet-popup")
+            if (!filmed) { // the widest date
+                then(() => { harness.month = fa ? "اردیبهشت" : "Ordibehesht"; harness.day = fa ? "۳۱" : "31" }, 200)
+                then(() => panelDates(lang, harness.month, harness.day))
+                grab(lang + "-applet-icons-long", () => harness.pages)
+                then(() => { harness.month = Qt.binding(() => harness.svc.today.month); harness.day = Qt.binding(() => harness.svc.today.day) })
+            }
             if (filmed) hold(1800)
             step("انتخاب فروردین از جدول ماه‌ها، سه در چهار", "Pick Farvardin from the 3×4 month grid")
             press("monthBtn")
@@ -927,20 +960,20 @@ Item {
             waitFor(() => v().grid.month === 9 && v().grid.year === 1406, lang + ": pick next year from the year list")
             if (filmed) hold()
             press("todayBtn")
-            step("زدن روی ۳۰ آذر: تاریخش در عنوان", "Tap 30 Azar: its date in the heading")
+            step("زدن روی ۳۰ آذر: تاریخش در هر دو تقویم", "Tap 30 Azar: its date in both calendars")
             press("day-2026-12-21")
-            waitFor(() => v().heading === (fa ? "دوشنبه ۳۰ آذر ۱۴۰۵" : "Monday 30 Azar 1405"), lang + ": a tapped day's Persian date in the heading")
+            waitFor(() => shows(fa ? "دوشنبه ۳۰ آذر ۱۴۰۵" : "Monday 30 Azar 1405", fa ? "۲۱ دسامبر ۲۰۲۶" : "December 21, 2026"), lang + ": a tapped day in both calendars")
             grab(lang + "-applet-day")
             if (filmed) hold()
-            step("ماه میلادی همان روز؛ عنوان شمسی می‌ماند", "The day's Gregorian month; the heading stays Persian")
+            step("ماه میلادی همان روز؛ هر دو تاریخ می‌مانند", "The day's Gregorian month; both dates stay")
             press("cal-gregorian")
             waitFor(() => v().grid.calendar === "gregorian" && v().grid.month === 12 && v().grid.year === 2026, lang + ": Gregorian month of the tapped day")
-            then(() => expect(v().heading === (fa ? "دوشنبه ۳۰ آذر ۱۴۰۵" : "Monday 30 Azar 1405"), lang + ": heading stays Persian in the Gregorian month"))
+            then(() => expect(shows(fa ? "دوشنبه ۳۰ آذر ۱۴۰۵" : "Monday 30 Azar 1405", fa ? "۲۱ دسامبر ۲۰۲۶" : "December 21, 2026"), lang + ": both dates stay in the Gregorian month"))
             grab(lang + "-applet-gregorian")
             if (filmed) hold()
-            step("زدن روی ۲۵ دسامبر: در عنوان، ۴ دی", "Tap December 25: the heading says 4 Dey")
+            step("زدن روی ۲۵ دسامبر: ۴ دی و ۲۵ دسامبر", "Tap December 25: 4 Dey and December 25")
             press("day-2026-12-25")
-            waitFor(() => v().heading === (fa ? "جمعه ۴ دی ۱۴۰۵" : "Friday 4 Dey 1405"), lang + ": a day tapped in the Gregorian month, in Persian")
+            waitFor(() => shows(fa ? "جمعه ۴ دی ۱۴۰۵" : "Friday 4 Dey 1405", fa ? "۲۵ دسامبر ۲۰۲۶" : "December 25, 2026"), lang + ": a day tapped in the Gregorian month, in both calendars")
             if (filmed) hold()
             step("برگشت به شمسی، روی ماه همان روز", "Back to Persian, on that day's month")
             press("cal-persian")
@@ -956,15 +989,23 @@ Item {
         for (const lang of filmed ? [] : ["fa", "en"]) {
             seed(lang)
             appletShows(lang)
+            // on the date that takes the most room
+            then(() => { harness.view.locate("2026-05-21"); harness.view.select("2026-05-21") }, 400)
+            waitFor(() => harness.view.other === (lang === "fa" ? "۲۱ مه ۲۰۲۶" : "May 21, 2026") && find("day-2026-05-21").picked, lang + ": 31 Ordibehesht in both calendars, marked in the month")
             for (const [w, h] of [[18, 26], [22, 26], [26, 28], [29, 24], [30, 23], [34, 23], [40, 26], [50, 30]]) {
                 frameSize(w, h)
-                then(() => check(lang + " applet " + w + "x" + h + " gu", harness.frame), 50)
+                then(() => {
+                    check(lang + " applet " + w + "x" + h + " gu", harness.frame)
+                    const whole = find("comingList").contentItem.children.filter(r => r.modelData && r.opacity > 0).length
+                    if (whole < 2) fail(lang + " applet " + w + "x" + h + " gu: only " + whole + " coming events")
+                }, 50)
                 grab("applet-sweep-" + lang + "-" + w + "x" + h, () => harness.frame)
             }
         }
         // Its buttons start the app; a running app takes the request instead (start.cpp). In the
         // video the applet steps aside while the app's window shows the result.
         frameSize(34, 23)
+        press("todayBtn")
         step("«رویداد سالانه‌ی تازه» در ابزارک، ویرایشگر برنامه را باز می‌کند", "New Yearly Event in the applet opens the app's editor")
         press("newBtn")
         // the app has another day selected: the editor must take the applet's day

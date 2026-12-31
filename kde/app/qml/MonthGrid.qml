@@ -21,12 +21,12 @@ Item {
     readonly property real numH: numM.height + 4
     readonly property real chipH: nameM.height + 3
     readonly property bool wideBoxes: width / 7 >= Kirigami.Units.gridUnit * 4.4
-    // On a scrolling page with no room for names the boxes are lower.
-    readonly property real tall: !wideBoxes && room === 0 ? Math.max(low, Kirigami.Units.gridUnit * 2.4)
+    // On the scrolling page of a narrow window the boxes are lower, with dots and no names.
+    readonly property real tall: room === 0 ? Math.max(low, Kirigami.Units.gridUnit * 2.4)
                                : Math.max(numH + chipH + pad * 2, Kirigami.Units.gridUnit * (rows > 5 ? 2.8 : 3.2))
     readonly property real low: numH + pad + 6
     readonly property real cellH: Math.floor(Math.max(low, Math.min(tall, room > 0 ? (room - head.height) / rows : tall)))
-    readonly property bool names: wideBoxes && cellH >= numH + chipH + pad
+    readonly property bool names: room > 0 && wideBoxes && cellH >= numH + chipH + pad
     implicitHeight: head.height + rows * cellH
     Component.onCompleted: root.register("grid", grid)
 

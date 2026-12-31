@@ -17,9 +17,11 @@ Kirigami.ApplicationWindow {
     function t(k) { return v.t[k] !== undefined ? v.t[k] : k }
     function act(name, arg) { return JSON.parse(Backend.act(name, JSON.stringify(arg === undefined ? null : arg))) }
 
-    // Layout breakpoints, in pixels at the current scale (Kirigami gridUnit is 18 px at 1x).
-    readonly property bool three: width >= Kirigami.Units.gridUnit * 80
-    readonly property bool narrow: width < Kirigami.Units.gridUnit * 42
+    // The size guide's widths, in pixels at the current scale: one column under 720, centred and
+    // at most 640 wide, and three panes from 1360.
+    readonly property bool three: width >= 1360
+    readonly property bool narrow: width < 720
+    readonly property real handles: Kirigami.Units.gridUnit / 2 // room for the dividers between panes
 
     // Items the tour and the UI tests point at, by name.
     property var targets: ({})
@@ -121,7 +123,8 @@ Kirigami.ApplicationWindow {
                 id: side2
                 QQC2.SplitView.preferredWidth: root.v.state.side > 0 ? root.v.state.side : Kirigami.Units.gridUnit * 20
                 QQC2.SplitView.minimumWidth: Kirigami.Units.gridUnit * 16
-                QQC2.SplitView.maximumWidth: Kirigami.Units.gridUnit * 40
+                // A width chosen in a larger window never squeezes the month out of a smaller one.
+                QQC2.SplitView.maximumWidth: Math.min(Kirigami.Units.gridUnit * 40, split.width - main2.QQC2.SplitView.minimumWidth - root.handles)
             }
             onResizingChanged: if (!resizing) root.act("setWidths", { side: side2.width })
         }
@@ -138,8 +141,9 @@ Kirigami.ApplicationWindow {
             Component.onCompleted: root.orderPanes(split3, [monthPane, pins3, side3])
             ColumnLayout {
                 id: monthPane
-                QQC2.SplitView.preferredWidth: root.v.state.month3 > 0 ? root.v.state.month3 : Kirigami.Units.gridUnit * 22
+                QQC2.SplitView.preferredWidth: root.v.state.month3 > 0 ? root.v.state.month3 : Kirigami.Units.gridUnit * 21
                 QQC2.SplitView.minimumWidth: Kirigami.Units.gridUnit * 18
+                QQC2.SplitView.maximumWidth: split3.width - pins3.QQC2.SplitView.minimumWidth - side3.width - root.handles
                 spacing: 0
                 MonthHead { id: head3; Layout.fillWidth: true }
                 MonthGrid { Layout.fillWidth: true; room: monthPane.height - head3.height }
@@ -154,7 +158,7 @@ Kirigami.ApplicationWindow {
                 id: side3
                 QQC2.SplitView.preferredWidth: root.v.state.side3 > 0 ? root.v.state.side3 : Kirigami.Units.gridUnit * 20
                 QQC2.SplitView.minimumWidth: Kirigami.Units.gridUnit * 16
-                QQC2.SplitView.maximumWidth: Kirigami.Units.gridUnit * 36
+                QQC2.SplitView.maximumWidth: Math.min(Kirigami.Units.gridUnit * 36, split3.width - pins3.QQC2.SplitView.minimumWidth - monthPane.QQC2.SplitView.minimumWidth - root.handles)
             }
             onResizingChanged: if (!resizing) root.act("setWidths", { month3: monthPane.width, side3: side3.width })
         }
@@ -172,14 +176,17 @@ Kirigami.ApplicationWindow {
             boundsBehavior: Flickable.StopAtBounds
             clip: true
             QQC2.ScrollBar.vertical: QQC2.ScrollBar { id: vbar }
+            // The column's own backgrounds go on to the window's edges beside it.
+            Rectangle { width: parent.width; height: stack.height; Kirigami.Theme.colorSet: Kirigami.Theme.View; Kirigami.Theme.inherit: false; color: Kirigami.Theme.backgroundColor }
+            Rectangle { y: stackDay.y; width: parent.width; height: stackDay.height; Kirigami.Theme.colorSet: Kirigami.Theme.Window; Kirigami.Theme.inherit: false; color: Kirigami.Theme.backgroundColor }
             ColumnLayout {
                 id: stack
-                width: sv.availableWidth
-                x: root.v.rtl && vbar.visible ? vbar.width : 0 // the scroll bar is on the left in Persian
+                width: Math.min(640, sv.availableWidth)
+                x: (root.v.rtl && vbar.visible ? vbar.width : 0) + (sv.availableWidth - width) / 2 // the scroll bar is on the left in Persian
                 spacing: 0
                 MonthHead { Layout.fillWidth: true }
                 MonthGrid { Layout.fillWidth: true }
-                DayColumn { Layout.fillWidth: true; embedded: true }
+                DayColumn { id: stackDay; Layout.fillWidth: true; embedded: true }
                 Kirigami.Separator { Layout.fillWidth: true }
                 PinsTable { Layout.fillWidth: true; embedded: true }
             }
