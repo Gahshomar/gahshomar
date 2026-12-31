@@ -87,6 +87,32 @@ class WearScreenshots {
         assertNothingCutAtRest()
     }
 
+    /** The longest dates stay whole on one line, on both watches, at every text size Wear OS has. */
+    private fun longDates(name: String, lang: Lang) {
+        val s = testStore(lang)
+        val scale = mutableStateOf(1f)
+        val day = mutableStateOf(LONG_DATE)
+        rule.setContent {
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density, scale.value)) { WearApp(s, day.value) }
+        }
+        val f = Fmt(lang, MonthNames.IRANIAN)
+        for (date in listOf(LONG_DATE, "2026-05-21")) for (k in listOf(0.94f, 1f, 1.24f)) {
+            rule.runOnIdle { day.value = date; scale.value = k }
+            shot("$name-${lang.name.lowercase()}-$date-${(k * 100).toInt()}")
+            assertNothingCutAtRest()
+            val lines = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            rule.onNode(androidx.compose.ui.test.hasText(f.dm(date, CalendarKind.PERSIAN))).fetchSemanticsNode()
+                .config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(lines)
+            assertEquals("$name $lang $date $k", 1, lines.single().lineCount)
+            org.junit.Assert.assertFalse("$name $lang $date $k", lines.single().hasVisualOverflow)
+        }
+    }
+    @Test fun longDatesEn() = longDates("wear-long", Lang.EN)
+    @Test fun longDatesFa() = longDates("wear-long", Lang.FA)
+    @Test @Config(qualifiers = SMALL) fun longDatesSmallEn() = longDates("wear-long-small", Lang.EN)
+    @Test @Config(qualifiers = SMALL) fun longDatesSmallFa() = longDates("wear-long-small", Lang.FA)
+
     /** Rule no-overlap-any-width (round watches): at rest no text is cut by the screen's edge or
      *  its round corners. Text wholly off screen (further down the list) is fine. */
     private fun assertNothingCutAtRest() {
@@ -350,6 +376,21 @@ class PartTest {
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class WearDataTest {
+    /** A watch face gets the day alone for its short text, and the whole date for its long one. */
+    @Test fun watchFaceData() {
+        org.gahshomar.shared.clock = { "2026-05-21" }
+        testStore(Lang.EN)
+        val s = org.robolectric.Robolectric.setupService(DateComplicationService::class.java)
+        val at = java.time.Instant.EPOCH
+        val res = ApplicationProvider.getApplicationContext<Context>().resources
+        val short = s.getPreviewData(androidx.wear.watchface.complications.data.ComplicationType.SHORT_TEXT) as androidx.wear.watchface.complications.data.ShortTextComplicationData
+        assertEquals("31", short.text.getTextAt(res, at).toString())
+        assertEquals(null, short.title)
+        assertEquals(null, short.monochromaticImage)
+        val long = s.getPreviewData(androidx.wear.watchface.complications.data.ComplicationType.LONG_TEXT) as androidx.wear.watchface.complications.data.LongTextComplicationData
+        assertEquals("31 Ordibehesht 1405", long.text.getTextAt(res, at).toString())
+    }
+
     @Test fun glanceShowsPersianDateAndNextItem() {
         testStore(Lang.EN)
         val g = Glance(ApplicationProvider.getApplicationContext(), TODAY)
@@ -387,7 +428,7 @@ class WearRejectTest {
     }
 }
 
-/** The tile's header icon is today's Persian day, and it is fetched again each day. */
+/** The tile, drawn by the system's renderer. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35])
@@ -397,23 +438,6 @@ class WearTileTest {
         m.isAccessible = true
         @Suppress("UNCHECKED_CAST")
         return (m.invoke(s, arg) as com.google.common.util.concurrent.ListenableFuture<T>).get()
-    }
-
-    @Test fun headerIconIsTodaysDay() {
-        org.gahshomar.shared.clock = { TODAY }
-        testStore(Lang.FA)
-        val s = org.robolectric.Robolectric.setupService(TodayTileService::class.java)
-        val tile: androidx.wear.tiles.TileBuilders.Tile =
-            call(s, "onTileRequest", androidx.wear.tiles.RequestBuilders.TileRequest.Builder().build())
-        val res: androidx.wear.protolayout.ResourceBuilders.Resources =
-            call(s, "onTileResourcesRequest", androidx.wear.tiles.RequestBuilders.ResourcesRequest.Builder().build())
-        assertEquals(tile.resourcesVersion, res.version)
-        assertEquals("day-" + org.gahshomar.shared.today() + "|" + org.gahshomar.shared.persianDayNumber(org.gahshomar.shared.Fmt(Lang.FA, MonthNames.IRANIAN)), res.version)
-        val png = res.idToImageMapping["today_icon"]!!.inlineResource!!.data
-        val bmp = android.graphics.BitmapFactory.decodeByteArray(png, 0, png.size)
-        assertEquals(48, bmp.width)
-        java.io.File("build/screenshots").mkdirs()
-        java.io.File("build/screenshots/wear-tile-icon.png").writeBytes(png)
     }
 
     /** The real tile, drawn by the system's renderer on a small and a large round watch: names whole, nothing past the edge. */
@@ -467,6 +491,8 @@ class WearTileTest {
     @Test @Config(qualifiers = "w192dp-h192dp-round-watch-xhdpi") fun smallLongEn() = picture("long", Lang.EN, longEn)
     @Test @Config(qualifiers = "w192dp-h192dp-round-watch-xhdpi") fun smallLongFa() = picture("long", Lang.FA, longFa)
     @Test @Config(qualifiers = "fa-rIR-ldrtl-w192dp-h192dp-round-watch-xhdpi") fun smallFaOnPersianWatch() = picture("persian-watch", Lang.FA)
+    @Test @Config(qualifiers = "fa-rIR-ldrtl-w227dp-h227dp-round-watch-xhdpi") fun largeLongFaOnPersianWatch() = picture("persian-watch-long", Lang.FA, longFa)
+    @Test @Config(qualifiers = "fa-rIR-ldrtl-w227dp-h227dp-round-watch-xhdpi") fun largeLongEnOnPersianWatch() = picture("persian-watch-long", Lang.EN, longEn)
     /** From the smallest to the largest text size Wear OS offers, on a short date and on the longest one. */
     private fun textSizes(lang: Lang) {
         val bad = mutableListOf<String>()

@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -30,6 +32,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.AppScaffold
@@ -121,7 +124,12 @@ fun TodayScreen(store: Store, fmt: Fmt, day: String, rev: Int, convert: (String)
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                 ) {
                     Text(fmt.wday(day), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                    Text(fmt.dm(day, CalendarKind.PERSIAN), style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center)
+                    // "31 Ordibehesht" stays whole on one line: smaller letters on a small watch or with large text.
+                    BasicText(
+                        fmt.dm(day, CalendarKind.PERSIAN), Modifier.padding(horizontal = 14.dp), maxLines = 1, softWrap = false,
+                        style = MaterialTheme.typography.displaySmall.copy(color = MaterialTheme.colorScheme.onBackground, textAlign = TextAlign.Center),
+                        autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = MaterialTheme.typography.displaySmall.fontSize, stepSize = 0.5.sp),
+                    )
                     Text(fmt.num(ymd.year), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }

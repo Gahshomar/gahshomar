@@ -148,8 +148,15 @@ private const val MARGIN = 16f
 /** Below this width or height (dp) the Today widget is about the size of an app icon. */
 private const val ICON_SIZE = 100
 
-/** What the date is made of: the day number with the weekday over it and the month (and year) under it. */
-private class DateWords(val day: String, val above: String?, val below: List<String>)
+/** From this width (dp), and this many times as wide as high, the date alone has two lines beside the day: the month, and under it the weekday and year. */
+private const val ROW_WIDTH = 160
+private const val ROW_SHAPE = 2.2f
+
+/**
+ * What the date is made of: the day number with the weekday over it and the month (and year) under
+ * it, or in a [row] the month beside it and the weekday with the year in smaller letters under that.
+ */
+private class DateWords(val day: String, val above: String?, val below: List<String>, val row: Boolean = false)
 
 /** The names of the days of the week, longest first. */
 private fun weekdays(f: Fmt) = (18..24).map { f.wday("2026-12-$it") }.sortedByDescending { it.length }
@@ -172,7 +179,18 @@ private fun DatePicture(context: Context, d: Data, words: DateWords, width: Floa
 private class DateLayout(val day: Bitmap, val lines: List<Bitmap>, val gap: Float, val beside: Boolean)
 
 /** The words as large as they get over each other, or [beside] each other, in [width] by [height] pixels. */
-private fun dateLayout(words: DateWords, rtl: Boolean, width: Float, height: Float, beside: Boolean): DateLayout {
+private fun dateLayout(words: DateWords, longWeekday: String, rtl: Boolean, width: Float, height: Float, beside: Boolean): DateLayout {
+    val like = if (rtl) "آگ" else "Ag"
+    val digits = if (rtl) "۲۸" else "28"
+    if (words.row) {
+        val gap = minOf(height, width * 0.5f) * 0.1f
+        val (month, under) = words.below
+        val room = (width * 0.5f).toInt()
+        // As large on every day of the week: the longest one sets the size.
+        val small = textGlyph(longWeekday + " " + under.substringAfterLast(' '), room, (height * 0.3f).toInt(), false, like).height
+        val lines = listOf(textGlyph(month, room, (height * 0.46f).toInt(), true, like), textGlyph(under, room, small, false, like))
+        return DateLayout(textGlyph(words.day, (width - lines.maxOf { it.width } - 2 * gap).toInt(), height.toInt(), false, digits), lines, gap, true)
+    }
     // Beside the day there is height for a line each, and a narrow column leaves the day more room.
     val lines = listOfNotNull(words.above) + if (beside) words.below.flatMap { it.split(' ') } else words.below
     val gap = if (beside) minOf(height, width * 0.5f) * 0.1f else minOf(height, width * 1.5f) * 0.07f
@@ -182,13 +200,12 @@ private fun dateLayout(words: DateWords, rtl: Boolean, width: Float, height: Flo
         beside -> (height - gap * (lines.size - 1)) / lines.size * 0.75f
         else -> height * when (lines.size) { 1 -> 0.3f; 2 -> 0.15f; else -> 0.12f }
     }
-    val like = if (rtl) "آگ" else "Ag"
     // The same letter size on every line: the longest one sets it.
     val size = lines.minOf { textGlyph(it, room.toInt(), line.toInt(), true, like).height }
     val small = lines.map { textGlyph(it, room.toInt(), size, true, like) }
     val day = textGlyph(
         words.day, (if (beside) width - small.maxOf { it.width } - 2 * gap else width).toInt(),
-        (if (beside) height else height - small.sumOf { it.height } - gap * small.size).toInt(), false, if (rtl) "۲۸" else "28",
+        (if (beside) height else height - small.sumOf { it.height } - gap * small.size).toInt(), false, digits,
     )
     return DateLayout(day, small, gap, beside)
 }
@@ -201,13 +218,13 @@ private fun datePictures(words: DateWords, longWeekday: String, rtl: Boolean, wi
     // A wide widget has the words beside the day when that makes the day larger. Judged by a two-digit
     // day and the longest weekday, so that it does not change from day to day.
     val usual = DateWords(if (rtl) "۲۸" else "28", words.above?.let { longWeekday }, words.below)
-    val beside = width > height * 1.25f && dateLayout(usual, rtl, width, height, true).day.height > dateLayout(usual, rtl, width, height, false).day.height
-    val l = dateLayout(words, rtl, width, height, beside)
+    val beside = words.row || width > height * 1.25f && dateLayout(usual, longWeekday, rtl, width, height, true).day.height > dateLayout(usual, longWeekday, rtl, width, height, false).day.height
+    val l = dateLayout(words, longWeekday, rtl, width, height, beside)
     fun page() = Bitmap.createBitmap(width.toInt(), height.toInt(), Bitmap.Config.ARGB_8888)
     val main = page()
     val accent = page()
     fun put(b: Bitmap, x: Float, y: Float, inAccent: Boolean) = Canvas(if (inAccent) accent else main).drawBitmap(b, x.toInt().toFloat(), y.toInt().toFloat(), null)
-    fun inAccent(n: Int) = monthInAccent || n == 0
+    fun inAccent(n: Int) = n == 0 || monthInAccent && !words.row
     if (l.beside) {
         val wide = l.lines.maxOf { it.width }
         val left = (width - l.day.width - 2 * l.gap - wide) / 2
@@ -241,7 +258,7 @@ private const val EVENT_BLOCK = 0xFFC85000
 /**
  * "Today": at about 2×2 cells the Persian date with the next events under it (rule
  * android-today-widget-events). Down to the size of an app icon, and in one low row, it is the
- * date alone, as large as it fits. Tap opens the app, on the event's day when an event is tapped.
+ * date alone, as large as it fits: at 3×1 with the weekday and year, at 1×1 the day and month. Tap opens the app, on the event's day when an event is tapped.
  */
 class TodayWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
@@ -273,7 +290,12 @@ private fun TodayDate(context: Context, d: Data) {
     val p = ymdOf(d.today, CalendarKind.PERSIAN)
     val day = d.f.num(p.day.toInt())
     val month = d.f.monthName(CalendarKind.PERSIAN, p.month.toInt())
-    val words = if (icon) DateWords(day, null, listOf(month)) else DateWords(day, d.f.wday(d.today), listOf(month + " " + d.f.num(p.year)))
+    val year = d.f.num(p.year)
+    val words = when {
+        size.width >= ROW_WIDTH.dp && size.width >= size.height * ROW_SHAPE -> DateWords(day, null, listOf(month, d.f.wday(d.today) + " " + year), row = true)
+        icon -> DateWords(day, null, listOf(month))
+        else -> DateWords(day, d.f.wday(d.today), listOf("$month $year"))
+    }
     DatePicture(
         context, d, words, size.width.value - 2 * pad, size.height.value - 2 * pad,
         GlanceModifier.fillMaxSize().background(GlanceTheme.colors.widgetBackground).cornerRadius(if (icon) 16.dp else 24.dp).padding(pad.dp)
@@ -295,7 +317,7 @@ private class Block(val item: Item, val name: StaticLayout, val under: StaticLay
 private class TodayPlan(val date: Float, val width: Float, val top: Float, val bottom: Float, val blocks: List<Block>, val more: More?)
 
 /** "3 more" in one line, with a dot each for the first of them. */
-private class More(val text: StaticLayout, val dots: List<Item>, val k: Float)
+private class More(val text: StaticLayout, val dots: List<Item>, val k: Float, val height: Float)
 
 private const val SIDE = 10f
 private const val BLOCK_SIDE = 9f
@@ -318,12 +340,14 @@ private fun todayPlan(d: Data, context: Context, width: Float, height: Float): T
         val room = inner - 2 * BLOCK_SIDE
         // In the low blocks the dots under a Persian name would touch the line below it.
         val persian = if (tight) 1f else PERSIAN
-        val under = d.f.dm(item.date, CalendarKind.PERSIAN) + d.f.sep + d.f.countdown(d.today, item.date, true).lowercase()
+        val under = d.f.dm(item.date, CalendarKind.PERSIAN) + d.f.sep + d.f.countdown(d.today, item.date, true)
         return Block(
             item, layoutText(context, d.title(item), (if (tight) 12 else 13) * k, (if (tight) 14 else 16) * k, 600, room, d.f.rtl, persian),
             layoutText(context, under, 11 * k, 14 * k, 400, room, d.f.rtl, persian), tight, k,
         )
     }
+    /** As near to [k] as the low blocks may be. */
+    fun tightScales(k: Float) = listOf(k, k * 0.96f, k * 0.92f, k * 0.9f).filter { it >= 0.9f }
     fun plan(count: Int, pill: Boolean, tight: Boolean, k: Float, lines: Int): TodayPlan? {
         val blocks = d.up.take(count).map { block(it, k, tight) }
         val top = if (tight) 10f else 13 * small
@@ -331,12 +355,13 @@ private fun todayPlan(d: Data, context: Context, width: Float, height: Float): T
         val rest = d.up.drop(count)
         val more = if (!pill) null else (minOf(rest.size, 3) downTo 1).firstNotNullOfOrNull { n ->
             val room = inner - 2 * BLOCK_SIDE - (11 + 7 * (n - 1)) * k - 7 - 2 * INK
-            More(layoutText(context, d.f.t.moreEvents(d.f.num(rest.size)), 12 * k, 14 * k, 600, room, d.f.rtl), rest.take(n), k).takeIf { it.text.lineCount == 1 }
+            More(layoutText(context, d.f.t.moreEvents(d.f.num(rest.size)), 12 * k, 14 * k, 600, room, d.f.rtl), rest.take(n), k, (if (tight) TIGHT_PILL else PILL) * k).takeIf { it.text.lineCount == 1 }
         } ?: return null
-        val pillRoom = if (pill) PILL * k + BLOCK_GAP else 0f
+        val gap = if (tight) TIGHT_GAP else BLOCK_GAP
+        val pillRoom = if (more != null) more.height + gap else 0f
         // Three small blocks, or a very long name, may take a little from the date, too.
         val page = if (tight && k < 1 || lines > 2) date * 0.9f else date
-        val need = top + bottom + DATE_HEIGHT * page + blocks.sumOf { it.height + (if (tight) TIGHT_GAP else BLOCK_GAP).toDouble() }.toFloat() + pillRoom
+        val need = top + bottom + DATE_HEIGHT * page + blocks.sumOf { it.height + gap.toDouble() }.toFloat() + pillRoom
         return TodayPlan(page, inner, top, bottom, blocks, more)
             .takeIf { need <= height && blocks.all { it.whole && it.name.lineCount <= lines } }
     }
@@ -346,9 +371,12 @@ private fun todayPlan(d: Data, context: Context, width: Float, height: Float): T
         for (k in scales) {
             if (all <= MOST) {
                 plan(all, false, false, k, lines)?.let { return it }
-                if (all > 2) listOf(k, k * 0.96f, k * 0.92f).filter { it >= 0.92f }.forEach { t -> plan(all, false, true, t, lines)?.let { return it } }
+                if (all > 2) tightScales(k).forEach { t -> plan(all, false, true, t, lines)?.let { return it } }
             }
-            for (n in minOf(all - 1, MOST) downTo 1) plan(n, true, false, k, lines)?.let { return it }
+            for (n in minOf(all - 1, MOST) downTo 1) {
+                plan(n, true, false, k, lines)?.let { return it }
+                if (n > 1) tightScales(k).forEach { t -> plan(n, true, true, t, lines)?.let { return it } }
+            }
         }
     }
     return scales.firstNotNullOfOrNull { plan(1, false, false, it, 9) }
@@ -357,6 +385,7 @@ private fun todayPlan(d: Data, context: Context, width: Float, height: Float): T
 /** No more blocks than this, in a widget of any height. */
 private const val MOST = 6
 private const val PILL = 24f
+private const val TIGHT_PILL = 19f
 
 /** The date's height at its normal size: the weekday's line and the day's. */
 private const val DATE_HEIGHT = 54f
@@ -365,8 +394,6 @@ private const val DATE_HEIGHT = 54f
 private fun TodayEvents(context: Context, d: Data, plan: TodayPlan) {
     val density = context.resources.displayMetrics.density
     val side = if (d.flip) Alignment.End else Alignment.Start
-    @Composable fun picture(b: Bitmap, tint: ColorProvider?) =
-        Image(ImageProvider(b), null, GlanceModifier.width((b.width / density).dp).height((b.height / density).dp), ContentScale.Fit, tint?.let { ColorFilter.tint(it) })
     Column(
         GlanceModifier.fillMaxSize().background(GlanceTheme.colors.widgetBackground).cornerRadius(24.dp)
             .padding(start = SIDE.dp, end = SIDE.dp, top = plan.top.dp, bottom = plan.bottom.dp)
@@ -378,8 +405,8 @@ private fun TodayEvents(context: Context, d: Data, plan: TodayPlan) {
             GlanceModifier.fillMaxWidth().padding(horizontal = (6 - INK).dp).semantics { contentDescription = d.f.wday(d.today) + " " + d.f.persianLong(d.today) },
             contentAlignment = Alignment(side, Alignment.Top),
         ) {
-            picture(weekday, dim)
-            picture(date, GlanceTheme.colors.onSurface)
+            Picture(weekday, density, dim)
+            Picture(date, density, GlanceTheme.colors.onSurface)
         }
         Spacer(GlanceModifier.defaultWeight())
         Column(GlanceModifier.fillMaxWidth()) {
@@ -387,14 +414,14 @@ private fun TodayEvents(context: Context, d: Data, plan: TodayPlan) {
                 val line = more.text
                 Column(GlanceModifier.fillMaxWidth().semantics { contentDescription = line.text.toString() }) {
                     Line(
-                        d, GlanceModifier.fillMaxWidth().height((PILL * more.k).dp).cornerRadius((PILL * more.k / 2).dp).background(GlanceTheme.colors.surfaceVariant).padding(horizontal = BLOCK_SIDE.dp),
-                        { picture(dots(more.dots, 11 * more.k * density), null) },
+                        d, GlanceModifier.fillMaxWidth().height(more.height.dp).cornerRadius((more.height / 2).dp).background(GlanceTheme.colors.surfaceVariant).padding(horizontal = BLOCK_SIDE.dp),
+                        { Picture(dots(more.dots, 11 * more.k * density), density, null) },
                         { Spacer(GlanceModifier.width((7 - INK).dp)) },
                         {
-                            picture(page(textWidth(line, INK * density), PILL * more.k * density) { drawText(it, line, 0f, PILL * more.k * density, INK * density, d.f.rtl) }, GlanceTheme.colors.onSurface)
+                            Picture(page(textWidth(line, INK * density), more.height * density) { drawText(it, line, 0f, more.height * density, INK * density, d.f.rtl) }, density, GlanceTheme.colors.onSurface)
                         },
                     )
-                    Spacer(GlanceModifier.height(BLOCK_GAP.dp))
+                    Spacer(GlanceModifier.height((if (plan.blocks.any { it.tight }) TIGHT_GAP else BLOCK_GAP).dp))
                 }
             }
             plan.blocks.forEachIndexed { n, b ->
@@ -407,12 +434,12 @@ private fun TodayEvents(context: Context, d: Data, plan: TodayPlan) {
                             .semantics { contentDescription = b.name.text.toString() + d.f.sep + b.under.text },
                         contentAlignment = Alignment(side, Alignment.CenterVertically),
                     ) {
-                        picture(
+                        Picture(
                             page(maxOf(textWidth(b.name, INK * density), textWidth(b.under, INK * density)), b.height * density) {
                                 drawText(it, b.name, (if (d.f.rtl) b.pad - 1 else b.pad) * density, b.nameLine * density, INK * density, d.f.rtl)
                                 drawText(it, b.under, (b.pad + b.name.lineCount * b.nameLine) * density, b.underLine * density, INK * density, d.f.rtl)
                             },
-                            ColorProvider(Color.White),
+                            density, ColorProvider(Color.White),
                         )
                     }
                     if (gap > 0) Spacer(GlanceModifier.height(gap.dp))
@@ -421,6 +448,11 @@ private fun TodayEvents(context: Context, d: Data, plan: TodayPlan) {
         }
     }
 }
+
+/** [b] at its own size on a screen of [density]. */
+@Composable
+private fun Picture(b: Bitmap, density: Float, tint: ColorProvider?) =
+    Image(ImageProvider(b), null, GlanceModifier.width((b.width / density).dp).height((b.height / density).dp), ContentScale.Fit, tint?.let { ColorFilter.tint(it) })
 
 /** A clear picture, [width] by [height] pixels, for [draw]. */
 private fun page(width: Float, height: Float, draw: (Canvas) -> Unit): Bitmap =
@@ -475,7 +507,7 @@ private fun datePage(d: Data, k: Float, room: Float, ink: Float): Pair<Bitmap, B
     return generateSequence(k) { it * 0.97f }.firstNotNullOf(::draw)
 }
 
-/** Medium (4×2) "Coming up": the Persian date, the next items with countdowns, and "+" for a new event. */
+/** Medium (4×2) "Coming up": the Persian date, the next events with their dates and days left, and "+" for a new event. */
 class ComingUpWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -493,25 +525,19 @@ private fun ComingUpUi(context: Context) {
     val d = Data(context)
     GlanceTheme {
         val size = LocalSize.current
-        // The date's column gets narrower when the next event's whole name needs the room.
-        fun forItems(date: Int, margin: Float) = size.width.value - 32 - margin - date - 16
-        val dates = listOf(MARGIN, 0f).flatMap { m -> listOf(80, 72, 60, 48).filter { it <= size.width.value * 0.24f }.map { it to m } }
-        val (date, margin) = dates.firstOrNull { (w, m) -> d.up.isEmpty() || chip(d, d.up[0], context, forItems(w, m), size.height.value - 32 - m - CHIP_GAP).whole } ?: dates.last()
-        val height = size.height.value - 32 - margin
-        val width = forItems(date, margin)
-        // The heading and "+" give way when the next name would not fit whole under them.
-        val head = d.up.isEmpty() || chip(d, d.up[0], context, width).height + CHIP_GAP <= height - 38
+        val density = context.resources.displayMetrics.density
+        val list = comingList(d, context, size.width.value, size.height.value)
         val dateSide: @Composable RowScope.() -> Unit = {
             val p = ymdOf(d.today, CalendarKind.PERSIAN)
             DatePicture(
                 context, d, DateWords(d.f.num(p.day.toInt()), d.f.wday(d.today), listOf(d.f.monthName(CalendarKind.PERSIAN, p.month.toInt()), d.f.num(p.year))),
-                date.toFloat(), size.height.value - 32,
-                GlanceModifier.width(date.dp).fillMaxHeight().semantics { contentDescription = d.f.wday(d.today) + " " + d.f.persianLong(d.today) },
+                list.date.toFloat(), size.height.value - 2 * LIST_TOP,
+                GlanceModifier.width(list.date.dp).fillMaxHeight().semantics { contentDescription = d.f.wday(d.today) + " " + d.f.persianLong(d.today) },
             )
         }
         val items: @Composable RowScope.() -> Unit = {
             Column(GlanceModifier.defaultWeight(), horizontalAlignment = d.start) {
-                if (head) {
+                if (list.head) {
                     Line(
                         d, GlanceModifier.fillMaxWidth(),
                         { Words(d, d.f.t.widgetComingUp, modifier = GlanceModifier.defaultWeight(), style = TextStyle(color = GlanceTheme.colors.primary, fontSize = 14.sp, fontWeight = FontWeight.Medium)) },
@@ -523,21 +549,123 @@ private fun ComingUpUi(context: Context) {
                             )
                         },
                     )
-                    Spacer(GlanceModifier.height(6.dp))
+                    Spacer(GlanceModifier.height((LIST_HEAD - 32).dp))
                 }
                 if (d.up.isEmpty()) Words(d, d.f.t.nothingComingUp, style = TextStyle(color = dim, fontSize = 13.sp))
-                chips(d, d.up.take(6), context, width, room = if (head) height - 38 else height).forEach { ItemChip(d, it, context) }
+                list.rows.forEachIndexed { n, it ->
+                    if (n > 0) Spacer(GlanceModifier.height(TIGHT_GAP.dp))
+                    ListRow(d, it, context, density)
+                }
             }
         }
         Row(
-            GlanceModifier.fillMaxSize().background(GlanceTheme.colors.widgetBackground).cornerRadius(24.dp).padding(16.dp)
+            GlanceModifier.fillMaxSize().background(GlanceTheme.colors.widgetBackground).cornerRadius(24.dp).padding(horizontal = LIST_SIDE.dp, vertical = LIST_TOP.dp)
                 .clickable(actionStartActivity(openIntent(context, MainActivity.ACTION_TODAY))),
         ) {
-            (if (d.flip) items else dateSide)()
-            Spacer(GlanceModifier.width(16.dp))
-            (if (d.flip) dateSide else items)()
+            val parts = if (list.date == 0) listOf(items) else if (d.flip) listOf(items, dateSide) else listOf(dateSide, items)
+            parts.forEachIndexed { n, part ->
+                if (n > 0) Spacer(GlanceModifier.width(LIST_GAP.dp))
+                part()
+            }
         }
     }
+}
+
+private const val LIST_SIDE = 16f
+private const val LIST_TOP = 12f
+private const val LIST_GAP = 12f
+/** The heading with its "+" and the space under it. */
+private const val LIST_HEAD = 36f
+/** The room in a row beside its texts: the paddings, the dot and its space. */
+private const val ROW_ROOM = 36f
+
+/** An event in the list, in dp at text scale [k]: the name, its Persian date under it, and the days [left] at the end, or after the date when the name needs their room. */
+private class ListItem(val item: Item, val name: StaticLayout, val under: StaticLayout, val left: StaticLayout?, val pad: Float, val k: Float) {
+    val nameLine = 15 * k
+    val underLine = 13 * k
+    val height = 2 * pad + name.lineCount * nameLine + under.lineCount * underLine
+    val whole = !breaksWord(name) && !breaksWord(under) && under.lineCount <= (if (left == null) 2 else 1)
+}
+
+/** What the Coming up widget shows: the width of the date's column (0 without one), the heading and the events. */
+private class ComingList(val date: Int, val head: Boolean, val rows: List<ListItem>)
+
+/**
+ * Three events, each with its date, or as many more as fit whole (a list drops events from its end);
+ * fewer only when even a little smaller text does not let three in. A widget higher than wide is all
+ * list. The date's column gets narrower, and then the heading goes, when the next event's whole name
+ * needs their room.
+ */
+private fun comingList(d: Data, context: Context, width: Float, height: Float): ComingList {
+    val tall = height > width
+    val font = context.resources.configuration.fontScale
+    val up = d.up.take(MOST)
+    val dates = if (tall) listOf(0) else listOf(80, 72, 60, 48).filter { it <= width * 0.24f }
+    if (up.isEmpty()) return ComingList(dates.first(), true, emptyList())
+    fun item(it: Item, room: Float, k: Float, pad: Float, lines: Int = Int.MAX_VALUE): ListItem {
+        val text = room - ROW_ROOM
+        val date = d.f.dm(it.date, CalendarKind.PERSIAN)
+        // No line begins with the "·".
+        val sep = if (d.f.sep.startsWith(' ')) "\u00A0" + d.f.sep.drop(1) else d.f.sep
+        val days = if (tall) d.f.countdown(d.today, it.date, true) else d.f.countdownShort(d.today, it.date)
+        fun small(s: String, w: Float, weight: Int) = layoutText(context, s, 11 * k, 13 * k, weight, w, d.f.rtl, 1f)
+        fun name(w: Float) = layoutText(context, d.title(it), 13 * k, 15 * k, 400, w, d.f.rtl, 1f, lines)
+        val left = small(days, text, 500)
+        val beside = text - textWidth(left, 0f) / context.resources.displayMetrics.density - 2 * INK - 8
+        val one = if (beside < 50) null else ListItem(it, name(beside), small(date, beside, 400), left, pad, k)
+        val two = ListItem(it, name(text), small(date + sep + days, text, 400), null, pad, k)
+        return one?.takeIf { it.whole && (!two.whole || it.height <= two.height) } ?: two
+    }
+    /** The height of the heading beside its "+", at the user's text size. */
+    fun headHeight(room: Float) = maxOf(LIST_HEAD, measure(context, d.f.t.widgetComingUp, 14f, room - 32).height + LIST_HEAD - 32)
+    /** The first events that fit whole, one after the other. */
+    fun rows(date: Int, head: Boolean, margin: Float, k: Float, pad: Float): List<ListItem> {
+        val room = width - 2 * LIST_SIDE - margin - if (date > 0) date + LIST_GAP else 0f
+        var left = height - 2 * LIST_TOP - margin - (if (head) headHeight(room) else 0f) + TIGHT_GAP
+        return up.map { item(it, room, k, pad) }.takeWhile { r -> left -= r.height + TIGHT_GAP; r.whole && left >= 0 }
+    }
+    val want = minOf(3, up.size)
+    val pads = if (tall) listOf(9f, 5f, 2f) else listOf(5f, 2f)
+    for (after in listOf(false, true)) for (k in listOfNotNull(1.15f.takeIf { tall }, 1f, 0.95f, 0.9f)) for (pad in pads) for (date in dates.take(2))
+        // First with the days left at the end of every row, then also after the date.
+        rows(date, true, MARGIN, k * font, pad).takeIf { l -> l.size >= want && (after || l.all { it.left != null }) }?.let { return ComingList(date, true, it) }
+    val least = (11 / (13 * font)).coerceAtMost(0.9f)
+    for (margin in listOf(MARGIN, 0f)) for (k in generateSequence(1f) { it * 0.92f }.takeWhile { it > least }.toList() + least) for (head in listOf(true, false)) for (date in dates)
+        rows(date, head, margin, k * font, 2f).takeIf { it.isNotEmpty() }?.let { return ComingList(date, head, it) }
+    // Longer than the whole widget: only then does a name end in "…".
+    val room = width - 2 * LIST_SIDE - if (dates.last() > 0) dates.last() + LIST_GAP else 0f
+    val k = 11 / 13f
+    val lines = ((height - 2 * LIST_TOP - 4 - 2 * 13 * k) / (15 * k)).toInt().coerceAtLeast(1)
+    return ComingList(dates.last(), false, listOf(item(up[0], room, k, 2f, lines)))
+}
+
+@Composable
+private fun ListRow(d: Data, row: ListItem, context: Context, density: Float) {
+    val it = row.item
+    val side = if (d.flip) Alignment.End else Alignment.Start
+    // The name and the date under it: two pictures of one size, each in its own colour, so that no letter is cut between them.
+    val width = maxOf(textWidth(row.name, INK * density), textWidth(row.under, INK * density))
+    fun words(text: StaticLayout, top: Float, line: Float, w: Float = width) =
+        page(w, row.height * density) { c -> drawText(c, text, top * density, line * density, INK * density, d.f.rtl) }
+    Line(
+        d,
+        GlanceModifier.fillMaxWidth().height(row.height.dp).background(GlanceTheme.colors.secondaryContainer).cornerRadius(10.dp).padding(horizontal = 10.dp)
+            .clickable(actionStartActivity(openIntent(context, MainActivity.ACTION_DAY, it.date)))
+            .semantics { contentDescription = listOfNotNull(row.name.text, row.under.text, row.left?.text).joinToString(d.f.sep) },
+        { Dot(it) },
+        { Spacer(GlanceModifier.width((8 - INK).dp)) },
+        {
+            Box(GlanceModifier.defaultWeight(), contentAlignment = Alignment(side, Alignment.CenterVertically)) {
+                Picture(words(row.name, row.pad, row.nameLine), density, GlanceTheme.colors.onSecondaryContainer)
+                Picture(words(row.under, row.pad + row.name.lineCount * row.nameLine, row.underLine), density, dim)
+            }
+        },
+        {
+            row.left?.let { left ->
+                Picture(words(left, (row.height - row.underLine) / 2, row.underLine, textWidth(left, INK * density)), density, GlanceTheme.colors.primary)
+            }
+        },
+    )
 }
 
 /** How an item is drawn: its countdown beside the name, or under it when that is what a long name needs. */
@@ -570,13 +698,6 @@ private fun chipAt(d: Data, item: Item, context: Context, width: Float, room: Fl
     val lines = name.lines.coerceAtMost(((room - rest) / line).toInt().coerceAtLeast(1))
     val height = (lines * line + rest).coerceAtLeast(34f)
     return Chip(item, lines, isUnder, height, k, whole = lines == name.lines && height <= room && !name.broken)
-}
-
-/** The first of [items] in as much of [room] dp as there is, then those that still fit whole. */
-private fun chips(d: Data, items: List<Item>, context: Context, width: Float, room: Float): List<Chip> {
-    var left = room
-    return items.mapIndexed { n, it -> if (n == 0) chip(d, it, context, width, room - CHIP_GAP) else chip(d, it, context, width) }
-        .takeWhile { c -> (left == room || c.height + CHIP_GAP <= left).also { left -= c.height + CHIP_GAP } }
 }
 
 @Composable

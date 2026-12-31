@@ -35,6 +35,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.ui.AbsoluteAlignment
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -120,7 +131,10 @@ private fun AppDialog(
     title: String, closeLabel: String, onClose: () -> Unit, fullScreen: Boolean,
     action: (@Composable () -> Unit)? = null, bottom: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
 ) {
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = !fullScreen)) {
+    // On a foldable the dialog is on one side of the fold: beside it over the selected day, or above it, where
+    // the keyboard below does not cover it.
+    val fold = LocalFold.current?.takeIf { it.apart && !fullScreen }
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = !fullScreen && fold == null)) {
         // A dialog has its own window, whose clock and icons would stay white on the light page.
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
@@ -128,8 +142,8 @@ private fun AppDialog(
             WindowCompat.getInsetsController(window, window.decorView).run { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light }
         }
         val shape = if (fullScreen) RoundedCornerShape(0.dp) else RoundedCornerShape(28.dp)
-        Surface(
-            if (fullScreen) Modifier.fillMaxSize() else Modifier.width(560.dp).heightIn(max = 720.dp).padding(vertical = 24.dp),
+        OnOneSide(fold, onClose) { Surface(
+            if (fullScreen) Modifier.fillMaxSize() else Modifier.widthIn(max = 560.dp).fillMaxWidth().heightIn(max = 720.dp).padding(vertical = if (fold?.vertical == false) 8.dp else 24.dp),
             shape = shape, color = MaterialTheme.colorScheme.surfaceContainerHigh.takeIf { !fullScreen } ?: MaterialTheme.colorScheme.surface,
         ) {
             Scaffold(
@@ -144,8 +158,27 @@ private fun AppDialog(
                 },
                 bottomBar = { bottom?.let { Box(Modifier.navigationBarsPadding()) { it() } } },
             ) { pad ->
-                Column(Modifier.padding(pad).imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp), content = content)
+                Column(Modifier.padding(pad).then(if (fold?.vertical == false) Modifier else Modifier.imePadding()).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp), content = content)
             }
+        } }
+    }
+}
+
+/** The part of the window beside or above the [fold], with [content] in its middle; a tap elsewhere closes. */
+@Composable
+private fun OnOneSide(fold: Fold?, onClose: () -> Unit, content: @Composable () -> Unit) {
+    if (fold == null) return content()
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    BoxWithConstraints(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClose)) {
+        val from = fold.middle - fold.clear; val to = fold.middle + fold.clear
+        val part = when {
+            !fold.vertical -> Modifier.fillMaxWidth().height(from).statusBarsPadding()
+            rtl -> Modifier.align(AbsoluteAlignment.TopLeft).width(from).fillMaxHeight().systemBarsPadding().padding(horizontal = 12.dp)
+            else -> Modifier.align(AbsoluteAlignment.TopRight).width(maxWidth - to).fillMaxHeight().systemBarsPadding().padding(horizontal = 12.dp)
+        }
+        Box(part, contentAlignment = Alignment.Center) {
+            // A tap in the dialog, beside its fields, does not close it.
+            Box(Modifier.pointerInput(Unit) { detectTapGestures {} }) { content() }
         }
     }
 }

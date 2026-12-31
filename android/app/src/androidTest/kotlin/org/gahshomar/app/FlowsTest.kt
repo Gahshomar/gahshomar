@@ -13,6 +13,9 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
@@ -133,6 +136,19 @@ class FlowsTest {
         if (tab) tap(node(hasText(t.pinnedTab)), 2500) else beat(1500)
         step("Drag the first pinned date down, rest, then let go", "کشیدن نخستین تاریخ به پایین، مکث، سپس رها کردن")
         dragFirstPinDown(store)
+        // Phones: the month over a long list shrinks to one week. The board has room for both.
+        if (tab && exists(hasTestTag("pinnedTop"))) {
+            step("Pin four more days in the grid, then scroll: the month shrinks to one week", "سنجاق کردن چهار روز دیگر در جدول، سپس پیمایش: ماه به یک هفته کوتاه می‌شود")
+            for (d in 14..17) tap(day("2026-12-$d"), 700)
+            fun top() = node(hasTestTag("pinnedTop")).fetchSemanticsNode().boundsInRoot.height
+            val month = top()
+            node(hasTestTag("pinned")).performTouchInput { swipeUp(startY = height * 0.9f, endY = height * 0.4f, durationMillis = 900) }
+            beat(1800)
+            assertTrue("the month did not shrink: $month, ${top()}", top() < month * 0.7f)
+            repeat(2) { node(hasTestTag("pinned")).performTouchInput { swipeDown(startY = height * 0.5f, endY = height * 0.95f, durationMillis = 700) } }
+            beat(1500)
+            assertEquals("the month did not grow back", month, top(), 2f)
+        }
         if (tab) tap(node(hasText(t.calendarTab)))
 
         // A new yearly event.

@@ -12,6 +12,7 @@ import org.gahshomar.core.weekdayOf
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.lifecycle.Lifecycle
@@ -22,8 +23,10 @@ import kotlinx.coroutines.launch
 import org.gahshomar.app.ui.AppState
 import org.gahshomar.app.ui.GahshomarApp
 import org.gahshomar.app.ui.GahshomarTheme
+import org.gahshomar.app.ui.LocalFold
 import org.gahshomar.app.ui.TOUR_STEPS
 import org.gahshomar.app.ui.Tab
+import org.gahshomar.app.ui.rememberFold
 import org.gahshomar.core.Lang
 import org.gahshomar.shared.Store
 import java.util.Locale
@@ -65,7 +68,7 @@ class MainActivity : ComponentActivity() {
                 if (rtl != (resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL)) recreate()
             }
             GahshomarTheme(rtl = rtl) {
-                GahshomarApp(s)
+                CompositionLocalProvider(LocalFold provides rememberFold(this)) { GahshomarApp(s) }
             }
             // A first run opens the guided tour once, after the first frame (so its targets exist).
             LaunchedEffect(Unit) {

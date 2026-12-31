@@ -87,20 +87,26 @@ fun TourOverlay(s: AppState) {
         var cardW by remember { mutableStateOf(0) }
         val screenW = with(density) { maxWidth.toPx() }
         val margin = with(density) { 16.dp.toPx() }
-        // Centred under (or over) the control, kept on screen.
-        val x = if (hole == null) (screenW - cardW) / 2f
-        else (hole.center.x - cardW / 2f).coerceIn(margin, (screenW - cardW - margin).coerceAtLeast(margin))
         val screenH = with(density) { maxHeight.toPx() }
         val gap = with(density) { 12.dp.toPx() }
-        // Below the control when there is room, else above it.
-        val y = when {
-            hole == null -> (screenH - cardH) / 2f
-            hole.bottom + gap + cardH < screenH - gap -> hole.bottom + gap
-            hole.top - gap - cardH > gap -> hole.top - gap - cardH
-            else -> gap
+        // A fold leaves two parts, and the card is whole in one of them.
+        val fold = LocalFold.current?.takeIf { it.apart }
+        fun parts(size: Float, across: Boolean) = if (fold == null || fold.vertical == across) listOf(0f to size) else with(density) {
+            listOf(0f to (fold.middle - fold.clear).toPx(), (fold.middle + fold.clear).toPx() to size)
         }
+        val center = hole?.center ?: Offset(screenW / 2f, screenH / 2f)
+        val (left, right) = parts(screenW, across = false).let { p -> p.lastOrNull { center.x >= it.first } ?: p.first() }
+        // Centred under (or over) the control, kept on screen.
+        val x = (center.x - cardW / 2f).coerceIn(left + margin, (right - cardW - margin).coerceAtLeast(left + margin))
+        val rows = parts(screenH, across = true)
+        // Below the control when there is room, else above it, else in the other part.
+        val places = if (hole == null) rows.map { (it.first + it.second - cardH) / 2f }
+        else listOf(hole.bottom + gap, hole.top - gap - cardH) + rows.flatMap { listOf(it.second - gap - cardH, it.first + gap) }
+        val inside = places.filter { y -> rows.any { y >= it.first && y > gap / 2 && y + cardH < it.second - gap / 2 } }
+        val y = inside.firstOrNull { y -> hole == null || y >= hole.bottom || y + cardH <= hole.top } ?: gap.takeIf { rows.size == 1 } ?: inside.lastOrNull() ?: gap
+        val widest = with(density) { (right - left).toDp() } - 32.dp
         Card(
-            Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopLeft).widthIn(max = minOf(360.dp, maxWidth - 32.dp)).fillMaxWidth()
+            Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopLeft).widthIn(max = minOf(360.dp, widest)).fillMaxWidth()
                 .absoluteOffset { IntOffset(x.toInt(), y.toInt()) }.onSizeChanged { cardH = it.height; cardW = it.width }
                 .semantics { liveRegion = LiveRegionMode.Polite }.testTag("tour-card"),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),

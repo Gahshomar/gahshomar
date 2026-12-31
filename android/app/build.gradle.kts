@@ -95,6 +95,7 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.core.ktx)
     implementation(libs.lifecycle.runtime.compose)
+    implementation(libs.window)
     implementation(libs.glance.appwidget)
     implementation(libs.glance.material3)
     "playImplementation"(libs.play.wearable)
