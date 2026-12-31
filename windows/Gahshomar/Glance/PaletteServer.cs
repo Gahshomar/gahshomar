@@ -220,7 +220,7 @@ static class PaletteIcons
 
     public static IconInfo For(GlanceData g, string date, ItemKind? kind)
     {
-        var day = DayGlyph.For(date, g.Prefs.Lang, g.Prefs.Names);
+        var day = DayGlyph.For(date, g.Prefs.Lang);
         IconData One(bool light) => new(Draw(day, g.Prefs.Lang, kind, light));
         return new IconInfo(One(true), One(false));
     }
@@ -238,7 +238,7 @@ static class PaletteIcons
         lock (gate)
         {
             if (!File.Exists(path))
-                using (var b = DateIcon.Draw(day, Size, color, withMonth: false)) DateIcon.SavePng(b, path);
+                using (var b = DateIcon.Page(day, Size, color)) DateIcon.SavePng(b, path);
         }
         return path;
     }

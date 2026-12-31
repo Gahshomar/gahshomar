@@ -206,8 +206,8 @@ public class ShellTests
                     for (var d = 1; d <= 31; d++)
                     {
                         var text = lang == "fa" ? string.Concat(d.ToString().Select(c => (char)(c - '0' + '\u06F0'))) : d.ToString();
-                        var glyph = new Gahshomar.Kit.DayGlyph(text, "");
-                        using var icon = badge ? Gahshomar.Glance.DateIcon.Badge(glyph, size) : Gahshomar.Glance.DateIcon.Draw(glyph, size, light, withMonth: false);
+                        var glyph = new Gahshomar.Kit.DayGlyph(text);
+                        using var icon = badge ? Gahshomar.Glance.DateIcon.Badge(glyph, size) : Gahshomar.Glance.DateIcon.Day(glyph, size, light);
                         g.DrawImage(icon, new Rectangle((d - 1) * cell + (cell - size) / 2, row * cell + (cell - size) / 2, size, size));
                     }
                 }

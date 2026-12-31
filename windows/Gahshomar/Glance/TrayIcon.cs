@@ -81,12 +81,12 @@ public sealed class TrayIcon : IDisposable
         quit.Text = t.Quit;
         // Tray labels show only the Persian date (the clock already shows the Gregorian one).
         icon.ToolTipText = t.App + "\n" + g.PersianDate(m.Today);
-        var glyph = DayGlyph.For(m.Today, m.Prefs.Lang, m.Prefs.Names);
+        var glyph = DayGlyph.For(m.Today, m.Prefs.Lang);
         var light = DateIcon.TaskbarIsLight();
         var key = $"{glyph}|{light}|{DateIcon.TraySize()}";
         if (key == drawn) return;
         drawn = key;
-        using var bmp = DateIcon.Draw(glyph, DateIcon.TraySize(), light, withMonth: false);
+        using var bmp = DateIcon.Day(glyph, DateIcon.TraySize(), light);
         var h = bmp.GetHicon();
         if (!icon.UpdateIcon(System.Drawing.Icon.FromHandle(h)))
         {

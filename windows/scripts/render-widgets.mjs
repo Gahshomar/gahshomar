@@ -10,8 +10,7 @@ import path from 'node:path';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [cards, out, acJs, fonts] = process.argv.slice(2);
 fs.mkdirSync(out, { recursive: true });
-// Without the board's own header, 24 high above the card.
-const size = { 'today-small': [300, 122], 'today-medium': [300, 304], month: [300, 468], months: [300, 468] };
+const size = { 'today-small': [300, 146], 'today-medium': [300, 304], month: [300, 462], months: [300, 462] };
 
 // Close to the Widgets board's host config: Segoe UI Variable, its text sizes, system accent.
 const host = (dark) => ({
@@ -40,7 +39,7 @@ const page = await browser.newPage({ deviceScaleFactor: 2 });
 const font = (f, fam) => fonts && fs.existsSync(path.join(fonts, f))
   ? `@font-face{font-family:${fam};src:url(data:font/woff2;base64,${fs.readFileSync(path.join(fonts, f)).toString('base64')})}` : '';
 await page.setContent(`<html><head><style>${font('vazirmatn-arabic-wght-normal.woff2', 'Vazirmatn')}${font('inter-latin-wght-normal.woff2', 'Inter')}
-  body,button{font-family:'Segoe UI Variable','Segoe UI',Vazirmatn,Inter,sans-serif} body{margin:0;padding:16px;background:#888} #w{border-radius:8px;overflow:hidden;box-shadow:0 2px 8px #0004}
+  body,button{font-family:'Segoe UI Variable','Segoe UI',Vazirmatn,Inter,sans-serif} body{margin:0;padding:16px;background:#888} #w{position:relative;border-radius:8px;overflow:hidden;box-shadow:0 2px 8px #0004}
   .ac-pushButton{border-radius:4px;border:1px solid #8884;padding:6px 10px;font:inherit;background:transparent;color:inherit}
   .ac-pushButton.style-positive{background:#005FB8;color:#fff}</style></head><body><div id="w"></div></body></html>`);
 await page.addScriptTag({ path: acJs });
@@ -55,7 +54,7 @@ await page.evaluate(() => {
 for (const f of fs.readdirSync(cards).filter((f) => f.endsWith('.json')).sort()) {
   const name = f.replace('.json', '');
   const kind = name.replace(/-(fa|en)$/, '');
-  const [w, h] = size[kind] ?? size['today-small']; // small-<state>
+  const [w, h] = size[kind] ?? (kind.startsWith('month') ? size.month : kind.startsWith('medium') ? size['today-medium'] : size['today-small']); // <size>-<state>
   for (const dark of [false, true]) {
     await page.evaluate(({ json, cfg, w, h }) => {
       const card = new AdaptiveCards.AdaptiveCard();
@@ -68,6 +67,11 @@ for (const f of fs.readdirSync(cards).filter((f) => f.endsWith('.json')).sort())
       el.style.background = cfg.containerStyles.default.backgroundColor;
       el.style.color = cfg.containerStyles.default.foregroundColors.default.default;
       el.appendChild(card.render());
+      // The board's "…" menu, which lies over the card's top corner.
+      const menu = document.createElement('div');
+      menu.textContent = '•••';
+      menu.style.cssText = `position:absolute;top:10px;${card.rtl ? 'left' : 'right'}:14px;width:28px;height:28px;font-size:7px;line-height:28px;letter-spacing:1px;text-align:center`;
+      el.append(menu);
       // The board keeps the height of a line that holds only a space (a day without a dot).
       for (const t of el.querySelectorAll('.ac-textBlock')) if (!t.textContent.trim()) (t.querySelector('p') ?? t).textContent = '\u00a0';
     }, { json: fs.readFileSync(path.join(cards, f), 'utf8'), cfg: host(dark), w, h });

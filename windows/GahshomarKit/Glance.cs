@@ -4,7 +4,8 @@ using Gahshomar.Core;
 namespace Gahshomar.Kit;
 
 /// <summary>A read-only view of the app's data for the glance surfaces (tray, widgets, Jump List).
-/// They show the Persian date only: Windows already shows the Gregorian one.</summary>
+/// They show the Persian date (Windows already shows the Gregorian one); where a day can be chosen, it
+/// stands in both calendars.</summary>
 public sealed class GlanceData
 {
     public Prefs Prefs { get; }
@@ -49,16 +50,12 @@ public sealed class GlanceData
     public string PersianDate(string iso) => Fmt.Long(iso, CalendarKind.Persian);
 }
 
-/// <summary>Text drawn in icon-sized surfaces (tray icon, taskbar overlay, Jump List, small widget):
-/// today's Persian day of the month, and the month's name where it fits. Never a plain calendar glyph.</summary>
-public sealed record DayGlyph(string Day, string Month)
+/// <summary>Text drawn in icon-sized surfaces (tray icon, taskbar overlay, Jump List, Command Palette):
+/// today's Persian day of the month. Never a plain calendar glyph.</summary>
+public sealed record DayGlyph(string Day)
 {
-    public static DayGlyph For(string today, AppLang lang, MonthNames names)
-    {
-        var p = GahshomarCore.YmdOf(today, CalendarKind.Persian);
-        return new DayGlyph(GahshomarCore.FormatNumber(p.Day, lang.Core()),
-            GahshomarCore.MonthName(CalendarKind.Persian, p.Month, lang.Core(), names));
-    }
+    public static DayGlyph For(string today, AppLang lang) =>
+        new(GahshomarCore.FormatNumber(GahshomarCore.YmdOf(today, CalendarKind.Persian).Day, lang.Core()));
 }
 
 /// <summary>What the interactive large widget and the tray flyout grid show: a month (‹ › change

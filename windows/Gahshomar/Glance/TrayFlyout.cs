@@ -12,16 +12,16 @@ using Windows.Graphics;
 
 namespace Gahshomar.Glance;
 
-/// <summary>The flyout over the notification area: the Persian date of today (or of the day clicked),
+/// <summary>The flyout over the notification area: today (or the day clicked) in both calendars,
 /// quick controls (Persian | Gregorian, month with a 3×4 month grid, year, ‹ ›, Today), a small
 /// month, the next two things coming up, and Open Gahshomar / New yearly event. It opens on today's
 /// Persian month and closes when it loses focus.</summary>
 public sealed class TrayFlyout : Window
 {
-    const int W = 380, H = 600;
+    const int W = 380, H = 620;
     readonly AppHost host;
     readonly Grid root = new() { Padding = new Thickness(16), RowSpacing = 10 };
-    readonly TextBlock weekday = new(), date = new();
+    readonly TextBlock weekday = new(), date = new(), other = new();
     readonly SelectorBar cal = new();
     readonly SelectorBarItem persian = new(), gregorian = new();
     readonly Button today = new(), prev = new(), next = new(), openApp = new(), newEvent = new();
@@ -77,9 +77,12 @@ public sealed class TrayFlyout : Window
         var head = new StackPanel();
         weekday.Style = (Style)res["SecondaryCaption"];
         date.Style = (Style)res["SubtitleTextBlockStyle"];
+        other.Style = (Style)res["SecondaryCaption"];
         AutomationProperties.SetAutomationId(date, "TrayDate");
+        AutomationProperties.SetAutomationId(other, "TrayOther");
         head.Children.Add(weekday);
         head.Children.Add(date);
+        head.Children.Add(other);
         Put(head, 0);
 
         cal.Items.Add(persian);
@@ -155,10 +158,9 @@ public sealed class TrayFlyout : Window
         Put(grid, 3);
 
         comingTitle.Style = (Style)res["BodyStrongTextBlockStyle"];
-        var cs = new StackPanel { Spacing = 6 };
-        cs.Children.Add(comingTitle);
-        cs.Children.Add(coming);
-        Put(cs, 4);
+        Put(comingTitle, 4);
+        // Long names wrap; what is then too high for the flyout scrolls.
+        Put(new ScrollViewer { Content = coming }, 5);
 
         openApp.Style = (Style)res["AccentButtonStyle"];
         openApp.HorizontalAlignment = newEvent.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -196,9 +198,9 @@ public sealed class TrayFlyout : Window
             var rtl = f.Lang.IsRtl();
             root.FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
             root.Language = rtl ? "fa-IR" : "en-US";
-            // The tapped day's Persian date (glance surfaces show the Persian date only).
             weekday.Text = f.Weekday(selected);
             date.Text = f.Long(selected, CalendarKind.Persian);
+            other.Text = f.Long(selected, CalendarKind.Gregorian);
             persian.Text = t.Persian;
             gregorian.Text = t.Gregorian;
             cal.SelectedItem = state.Persian ? persian : gregorian;
@@ -236,7 +238,7 @@ public sealed class TrayFlyout : Window
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.Children.Add(new Microsoft.UI.Xaml.Shapes.Rectangle { Fill = (Brush)res[u.Kind == ItemKind.Event ? "EventBrush" : "OccasionBrush"], RadiusX = 1.5, RadiusY = 1.5 });
                 var txt = new StackPanel();
-                txt.Children.Add(new TextBlock { Text = u.Title, TextTrimming = TextTrimming.CharacterEllipsis });
+                txt.Children.Add(new TextBlock { Text = u.Title, TextWrapping = TextWrapping.WrapWholeWords });
                 txt.Children.Add(new TextBlock { Text = u.When, Style = (Style)res["SecondaryCaption"] });
                 Grid.SetColumn(txt, 1); row.Children.Add(txt);
                 var cd = new TextBlock { Text = u.Countdown, Style = (Style)res[u.Days <= 1 ? "AccentCaption" : "SecondaryCaption"], VerticalAlignment = VerticalAlignment.Center };

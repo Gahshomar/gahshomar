@@ -543,13 +543,13 @@ public class AppModelTests
     [Fact]
     public void SideColumnsFitTheWindow()
     {
-        for (var width = 792.0; width <= 2000; width += 7)
+        for (var width = 622.0; width <= 2000; width += 7)
         {
             var day = PaneFit.Two(width, 400);
             Assert.InRange(PaneFit.Left2 + PaneFit.Divider + day, 0, width);
             Assert.True(day >= PaneFit.Day2);
         }
-        for (var width = 1402.0; width <= 2600; width += 7)
+        for (var width = 1262.0; width <= 2600; width += 7)
         {
             var (cal, day) = PaneFit.Three(width, 520, 400);
             Assert.InRange(cal + day + PaneFit.Pins3 + 2 * PaneFit.Divider, 0, width + 0.01);
@@ -591,8 +591,8 @@ public class AppModelTests
         Assert.Equal("28 Azar", up[0].When);
         Assert.Equal("Tomorrow", up[0].Countdown);
         Assert.Equal("Yalda night", up[1].Title);
-        Assert.Equal(new DayGlyph("27", "Azar"), DayGlyph.For("2026-12-18", AppLang.En, MonthNames.Iranian));
-        Assert.Equal("۲۷", DayGlyph.For("2026-12-18", AppLang.Fa, MonthNames.Iranian).Day);
+        Assert.Equal(new DayGlyph("27"), DayGlyph.For("2026-12-18", AppLang.En));
+        Assert.Equal("۲۷", DayGlyph.For("2026-12-18", AppLang.Fa).Day);
     }
 
     [Fact]

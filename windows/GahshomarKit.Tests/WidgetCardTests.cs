@@ -66,39 +66,50 @@ public class WidgetCardTests
         { "occasion", "en", ["Tirgan", "13 Tir · in 2 days"] },
         { "mixed", "en", ["Sara’s birthday", "12 Tir · tomorrow", "Tirgan", "13 Tir · in 2 days"] },
         { "two", "en", ["Sara’s birthday", "28 Azar · tomorrow", "Yalda night", "30 Azar · in 3 days"] },
-        { "more", "en", ["3 more", "Sara’s birthday", "28 Azar · tomorrow"] },
-        { "long", "en", ["1 more", "Mum and Dad’s wedding anniversary", "28 Azar · tomorrow"] },
+        { "more", "en", ["2 more", "Sara’s birthday", "28 Azar · tomorrow", "Yalda night", "30 Azar · in 3 days"] },
+        // The longest date, where a name of two lines costs an event.
+        { "four", "en", ["3 more", "Sara’s birthday", "1 Khordad · tomorrow"] },
+        { "long", "en", ["Mum and Dad’s wedding anniversary", "28 Azar · tomorrow", "Yalda night", "30 Azar · in 3 days"] },
+        { "long-more", "en", ["2 more", "Mum and Dad’s wedding anniversary", "28 Azar · tomorrow"] },
         { "longest", "en", ["Maman’s birthday", "21 Khordad", "in 22 days"] },
         // Names of 73 letters: the count goes under the date, before the event.
         { "party", "en", ["Grandmother and Grandfather’s golden wedding anniversary party in Isfahan", "28 Azar · tomorrow"] },
         { "party-more", "en", ["1 more", "Grandmother and Grandfather’s golden wedding anniversary party in Isfahan", "28 Azar · tomorrow"] },
-        { "party-longest", "en", ["Grandmother and Grandfather’s golden wedding anniversary party in Isfahan", "in 22 days"] },
-        { "party-longest-more", "en", ["1 more", "Grandmother and Grandfather’s golden wedding anniversary party in Isfahan", "in 22 days"] },
+        { "party-longest", "en", ["Grandmother and Grandfather’s golden wedding anniversary party in Isfahan", "21 Khordad", "in 22 days"] },
+        { "party-longest-more", "en", ["1 more", "Grandmother and Grandfather’s golden wedding anniversary party in Isfahan", "21 Khordad", "in 22 days"] },
         { "party", "fa", ["جشن پنجاهمین سالگرد ازدواج مادربزرگ و پدربزرگ در باغ خانوادگی اصفهان", "۲۸ آذر، فردا"] },
         { "party-more", "fa", ["۱ رویداد دیگر", "جشن پنجاهمین سالگرد ازدواج مادربزرگ و پدربزرگ در باغ خانوادگی اصفهان", "۲۸ آذر، فردا"] },
         { "party-longest", "fa", ["جشن پنجاهمین سالگرد ازدواج مادربزرگ و پدربزرگ در باغ خانوادگی اصفهان", "۲۱ خرداد، ۲۲ روز دیگر"] },
         { "party-longest-more", "fa", ["۱ رویداد دیگر", "جشن پنجاهمین سالگرد ازدواج مادربزرگ و پدربزرگ در باغ خانوادگی اصفهان", "۲۱ خرداد، ۲۲ روز دیگر"] },
         // About 80 letters, the most the app keeps: where the date is widest too, the end can become "…".
-        { "longname-longest-more", "en", ["1 more", "Grandmother and Grandfather’s golden wedding anniversary party in Isfahan, Iran", "in 22 days"] },
+        { "longname-longest-more", "en", ["1 more", "Grandmother and Grandfather’s golden wedding anniversary party in Isfahan, Iran", "21 Khordad", "in 22 days"] },
         { "longname-longest-more", "fa", ["۱ رویداد دیگر", "جشن پنجاهمین سالگرد ازدواج مادربزرگ و پدربزرگ در باغ خانوادگی اصفهان با فامیل", "۲۱ خرداد، ۲۲ روز دیگر"] },
         { "none", "fa", [] },
         { "one", "fa", ["تولد سارا", "۲۸ آذر، فردا"] },
         { "occasion", "fa", ["جشن تیرگان", "۱۳ تیر، ۲ روز دیگر"] },
         { "mixed", "fa", ["تولد سارا", "۱۲ تیر، فردا", "جشن تیرگان", "۱۳ تیر، ۲ روز دیگر"] },
         { "two", "fa", ["تولد سارا", "۲۸ آذر، فردا", "شب یلدا", "۳۰ آذر، ۳ روز دیگر"] },
-        { "more", "fa", ["۳ رویداد دیگر", "تولد سارا", "۲۸ آذر، فردا"] },
-        { "long", "fa", ["۱ رویداد دیگر", "سالگرد ازدواج مامان و بابا در اصفهان و شیراز", "۲۸ آذر، فردا"] },
+        { "more", "fa", ["۲ رویداد دیگر", "تولد سارا", "۲۸ آذر، فردا", "شب یلدا", "۳۰ آذر، ۳ روز دیگر"] },
+        { "four", "fa", ["۲ رویداد دیگر", "تولد سارا", "۱ خرداد، فردا", "سالگرد پدربزرگ", "۱۴ خرداد، ۱۴ روز دیگر"] },
+        { "long", "fa", ["سالگرد ازدواج مامان و بابا در اصفهان و شیراز", "۲۸ آذر، فردا", "شب یلدا", "۳۰ آذر، ۳ روز دیگر"] },
+        { "long-more", "fa", ["۲ رویداد دیگر", "سالگرد ازدواج مامان و بابا در اصفهان و شیراز", "۲۸ آذر، فردا"] },
         { "longest", "fa", ["تولد مامان", "۲۱ خرداد، ۲۲ روز دیگر"] },
     };
+
+    static string Party(string lang) => lang == "fa" ? "جشن پنجاهمین سالگرد ازدواج مادربزرگ و پدربزرگ در باغ خانوادگی اصفهان" : "Grandmother and Grandfather’s golden wedding anniversary party in Isfahan";
+
+    static (string, string)[] Four(string lang) => lang == "fa"
+        ? [("تولد سارا", "2026-05-22"), ("سالگرد پدربزرگ", "2026-06-04"), ("تولد مینا", "2026-06-18"), ("جشن تیرگان", "2026-07-04")]
+        : [("Sara’s birthday", "2026-05-22"), ("Baba Bozorg’s memorial", "2026-06-04"), ("Mina’s birthday", "2026-06-18"), ("Tirgan", "2026-07-04")];
 
     static string SmallCard(string state, string lang)
     {
         var fa = lang == "fa";
-        var today = state switch { _ when state.Contains("longest") => "2026-05-20", "occasion" or "mixed" => "2026-07-02", _ => "2026-12-18" }; // Wednesday 30 Ordibehesht, 11 Tir
+        var today = state switch { _ when state.Contains("longest") => "2026-05-20", "occasion" or "mixed" => "2026-07-02", "four" => "2026-05-21", _ => "2026-12-18" }; // Wednesday 30 Ordibehesht, 11 Tir
         (string, string) sara = (fa ? "تولد سارا" : "Sara’s birthday", "2026-12-19"), yalda = (fa ? "شب یلدا" : "Yalda night", "2026-12-21"),
             anniversary = (fa ? "سالگرد ازدواج مامان و بابا در اصفهان و شیراز" : "Mum and Dad’s wedding anniversary", "2026-12-19"),
             maman = (fa ? "تولد مامان" : "Maman’s birthday", state.Contains("longest") ? "2026-06-11" : "2026-12-28");
-        var party = fa ? "جشن پنجاهمین سالگرد ازدواج مادربزرگ و پدربزرگ در باغ خانوادگی اصفهان" : "Grandmother and Grandfather’s golden wedding anniversary party in Isfahan";
+        var party = Party(lang);
         var g = With(lang, today, state is "occasion" or "mixed", state switch
         {
             "none" or "occasion" => [],
@@ -112,6 +123,9 @@ public class WidgetCardTests
             "two" => [sara, yalda],
             "more" => [sara, yalda, maman, (maman.Item1 + " 2", "2027-01-11")],
             "long" => [anniversary, yalda],
+            "long-more" => [anniversary, yalda, maman],
+            // The size guide's example: Thursday 31 Ordibehesht 1405.
+            "four" => Four(lang),
             _ => [maman],
         });
         return WidgetCards.Today(g, today, small: true);
@@ -156,16 +170,59 @@ public class WidgetCardTests
         Assert.Equal(["‹", "›"], Texts(JsonNode.Parse(card)!).Where(s => s is "‹" or "›"));
     }
 
-    /// <summary>A month of six weeks fills the widget, and the board drops what does not fit: no
-    /// "Coming up" heading then, as nothing would stand under it.</summary>
+    static JsonNode Months(GlanceData g, string today, WidgetMonth w, string picked) => JsonNode.Parse(WidgetCards.Month(g, today, w, picked))!;
+
+    /// <summary>Whole events only, soonest first: the board drops what does not fit.</summary>
     [Theory]
-    [InlineData("en", false)] // Azar 1405 from Monday: six weeks
-    [InlineData("fa", true)] // from Saturday: five
-    public void ComingUpOnlyWhereItFits(string lang, bool fits)
+    [InlineData("en", "days", 1)] // Azar 1405 from Monday: six weeks
+    [InlineData("fa", "days", 2)] // from Saturday: five
+    [InlineData("en", "months", 4)]
+    [InlineData("fa", "months", 4)]
+    public void MonthHasTheEventsThatFit(string lang, string mode, int events)
     {
+        var w = WidgetMonth.Start("2026-12-18");
         var g = Glance(lang);
-        var texts = Texts(JsonNode.Parse(WidgetCards.Month(g, "2026-12-18", WidgetMonth.Start("2026-12-18"), "2026-12-18"))!).ToList();
-        Assert.Equal(fits, texts.Contains(lang == "fa" ? Strings.Fa.ComingUp : Strings.En.ComingUp));
+        var texts = Texts(Months(g, "2026-12-18", mode == "months" ? w.ShowMonths() : w, "2026-12-18")).ToList();
+        Assert.Equal(g.UpcomingFrom("2026-12-18", events).Select(u => u.Title), texts.SkipWhile(s => s != g.Fmt.T.ComingUp).Where((_, i) => i % 4 == 2));
+    }
+
+    /// <summary>Six weeks leave room for a name of one line: a longer one is left out, not cut.</summary>
+    [Fact]
+    public void MonthCutsNoName()
+    {
+        var g = With("en", "2026-12-18", false, (Party("en"), "2026-12-19"));
+        var texts = Texts(Months(g, "2026-12-18", WidgetMonth.Start("2026-12-18"), "2026-12-18")).ToList();
+        Assert.DoesNotContain(Party("en"), texts);
+        Assert.DoesNotContain(Strings.En.ComingUp, texts);
+        Assert.Contains(Party("en"), Texts(Months(g, "2026-12-18", WidgetMonth.Start("2026-12-18").ShowMonths(), "2026-12-18")));
+    }
+
+    /// <summary>Today until another day is tapped, in both calendars, without their names.</summary>
+    [Theory]
+    [InlineData("en", "Friday 27 Azar 1405", "December 18, 2026", "Monday 30 Azar 1405", "December 21, 2026")]
+    [InlineData("fa", "جمعه ۲۷ آذر ۱۴۰۵", "۱۸ دسامبر ۲۰۲۶", "دوشنبه ۳۰ آذر ۱۴۰۵", "۲۱ دسامبر ۲۰۲۶")]
+    public void MonthShowsTheChosenDayInBothCalendars(string lang, string persian, string gregorian, string tapped, string tappedGregorian)
+    {
+        var w = WidgetMonth.Start("2026-12-18");
+        Assert.Equal([persian, gregorian], Texts(Months(Glance(lang), "2026-12-18", w, "2026-12-18")).Take(2));
+        Assert.Equal([tapped, tappedGregorian], Texts(Months(Glance(lang), "2026-12-18", w, "2026-12-21")).Take(2));
+    }
+
+    /// <summary>A long name wraps and costs the last event; it is not cut.</summary>
+    [Theory, InlineData(false, 3), InlineData(true, 2)]
+    public void MediumHasThreeEventsOrFewerWithLongNames(bool longNames, int events)
+    {
+        var name = longNames ? "Mum and Dad’s wedding anniversary" : "Sara’s birthday";
+        var card = JsonNode.Parse(WidgetCards.Today(With("en", "2026-12-18", false, [.. Enumerable.Range(1, 4).Select(i => ($"{name} {i}", $"2026-12-{18 + i}"))]), "2026-12-18", small: false))!;
+        Assert.Equal(Enumerable.Range(1, events).Select(i => $"{name} {i}"), Texts(card).Where(s => s.StartsWith(name)));
+    }
+
+    /// <summary>The board draws a widget's name on top unless the card says that there is none.</summary>
+    [Fact]
+    public void NoNameOnTop()
+    {
+        foreach (var card in new[] { WidgetCards.Today(Glance("en"), "2026-12-18", true), WidgetCards.Today(Glance("en"), "2026-12-18", false), WidgetCards.Month(Glance("en"), "2026-12-18", WidgetMonth.Start("2026-12-18"), "2026-12-18") })
+            Assert.Contains("\"header\":null", card);
     }
 
     /// <summary>Writes every widget card (fa/en; Today small and medium, Month days and months) to
@@ -187,6 +244,17 @@ public class WidgetCardTests
             var w = WidgetMonth.Start("2026-12-18");
             File.WriteAllText(Path.Combine(dir, $"month-{lang}.json"), WidgetCards.Month(g, "2026-12-18", w, "2026-12-18"));
             File.WriteAllText(Path.Combine(dir, $"months-{lang}.json"), WidgetCards.Month(g, "2026-12-18", w.ShowMonths(), "2026-12-18"));
+            // The size guide's example, its longest date, and a tapped day.
+            const string thursday = "2026-05-21";
+            var guide = With(lang, thursday, false, Four(lang));
+            File.WriteAllText(Path.Combine(dir, $"medium-guide-{lang}.json"), WidgetCards.Today(guide, thursday, small: false));
+            File.WriteAllText(Path.Combine(dir, $"month-guide-{lang}.json"), WidgetCards.Month(guide, thursday, WidgetMonth.Start(thursday), thursday));
+            File.WriteAllText(Path.Combine(dir, $"months-guide-{lang}.json"), WidgetCards.Month(guide, thursday, WidgetMonth.Start(thursday).ShowMonths(), thursday));
+            File.WriteAllText(Path.Combine(dir, $"month-tapped-{lang}.json"), WidgetCards.Month(guide, thursday, WidgetMonth.Start(thursday), "2026-05-15"));
+            var longNames = With(lang, "2026-12-18", false, [(Party(lang), "2026-12-19"), (Party(lang), "2026-12-20"), (Party(lang), "2026-12-21")]);
+            File.WriteAllText(Path.Combine(dir, $"medium-long-{lang}.json"), WidgetCards.Today(longNames, "2026-12-18", small: false));
+            File.WriteAllText(Path.Combine(dir, $"month-long-{lang}.json"), WidgetCards.Month(longNames, "2026-12-18", w, "2026-12-18"));
+            File.WriteAllText(Path.Combine(dir, $"months-long-{lang}.json"), WidgetCards.Month(longNames, "2026-12-18", w.ShowMonths(), "2026-12-18"));
         }
     }
 }

@@ -6,9 +6,9 @@ public static class PaneFit
 {
     public const double Divider = 16;
     /// <summary>Two panes: least widths of the calendar with the pinned dates, and of the day.</summary>
-    public const double Left2 = 476, Day2 = 300, Day2Most = 560;
+    public const double Left2 = 342, Day2 = 264, Day2Most = 560;
     /// <summary>Three panes: least widths of the calendar, the pinned dates and the day.</summary>
-    public const double Cal3 = 320, Pins3 = 680, Day3 = 340;
+    public const double Cal3 = 304, Pins3 = 648, Day3 = 278;
 
     /// <summary>The most the day column may take beside the calendar, in this width.</summary>
     public static double MostDay(double width) => Math.Clamp(width - Divider - Left2, Day2, Day2Most);
