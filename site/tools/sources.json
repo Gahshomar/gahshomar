@@ -152,7 +152,7 @@
       "commit": "735b9e3918a652fcd022007fb1b1d7ef367d435a"
     },
     "linux-real": {
-      "from": "the panels of real Linux desktops: master run 52892908460 of linux.yml (3575530), stills of the artifact desktop-films (NAME-LANG-menu, -popup, -tooltip or -month) cropped to the panel; the GNOME app from linux/data/screenshots; a person or Claude session makes them and looks at the result, so check_sync.py only warns",
+      "from": "the panels of real Linux desktops: master run 52892908460 of linux.yml (3575530), stills of the artifact desktop-films (NAME-LANG-menu, -popup, -tooltip or -month; gshell is gnome there, waybar is sway, omarchy is omarchy4) cropped to the panel; the GNOME app from linux/data/screenshots, whose windows #321 did not change; a person or Claude session makes them and looks at the result, so check_sync.py only warns",
       "review": true,
       "workflow": "linux.yml",
       "paths": [
