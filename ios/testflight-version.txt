@@ -1,1 +1,2 @@
-6.0.0-beta.9
+6.0.0-beta.10
+eaaaff9cd8c5a666757c6b7f5f3dd42bea35ae2f
