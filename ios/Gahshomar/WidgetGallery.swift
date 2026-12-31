@@ -93,6 +93,8 @@ struct SmallWidgetStates: View {
             : "Grandmother and Grandfather’s golden wedding anniversary party in the old garden", "2026-12-19", 1)
         let yalda = item(.occasion, fa ? "شب یلدا" : "Yalda night", "2026-12-21", 3)
         let baba = item(.event, fa ? "سالگرد پدربزرگ" : "Baba Bozorg’s memorial", "2027-01-23", 36)
+        // Long, but one line in the smaller type: with "Bozorg’s" the name wraps and costs an event (SmallPlanTests).
+        let memorial = item(.event, fa ? "سالگرد پدربزرگ" : "Baba Bozorg memorial", "2027-01-23", 36)
         let sadeh = item(.occasion, fa ? "جشن سده" : "Sadeh", "2027-01-30", 43)
         let maman = item(.event, fa ? "تولد مامان" : "Maman’s birthday", "2026-05-23", 3)
         let day = "2026-12-18"
@@ -101,7 +103,7 @@ struct SmallWidgetStates: View {
             Sample(id: "one", iso: day, items: [yalda], size: 170, flat: false),
             Sample(id: "two", iso: day, items: [sara, yalda], size: 170, flat: false),
             Sample(id: "three", iso: day, items: [sara, yalda, sadeh], size: 170, flat: false),
-            Sample(id: "smaller", iso: day, items: [sara, baba, sadeh], size: 170, flat: false),
+            Sample(id: "smaller", iso: day, items: [sara, memorial, sadeh], size: 170, flat: false),
             Sample(id: "more", iso: day, items: [sara, yalda, baba, sadeh], size: 170, flat: false),
             Sample(id: "long", iso: day, items: [long, yalda, sadeh], size: 170, flat: false),
             Sample(id: "longest", iso: day, items: [longest, yalda, baba, sadeh], size: 170, flat: false),
