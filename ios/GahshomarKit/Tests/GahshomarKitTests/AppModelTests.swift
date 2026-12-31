@@ -23,6 +23,15 @@ struct AppModelTests {
         #expect(AppLang.detect([]).lang == .en)
     }
 
+    @Test func lockLineHasTheBarBesideTheSystemsDate() {
+        #expect(LockLine.text("۳۱ اردیبهشت ۱۴۰۵", rtl: true, systemRTL: false) == "\u{2066}| \u{2067}۳۱ اردیبهشت ۱۴۰۵\u{2069}\u{2069}")
+        #expect(LockLine.text("31 Ordibehesht 1405", rtl: false, systemRTL: true) == "\u{2067}| \u{2066}31 Ordibehesht 1405\u{2069}\u{2069}")
+        #expect(LockLine.isRTL(["fa-IR", "en"]))
+        #expect(LockLine.isRTL(["ar"]))
+        #expect(!LockLine.isRTL(["en-CH", "fa"]))
+        #expect(!LockLine.isRTL([]))
+    }
+
     @Test func firstLaunchFollowsDeviceLanguage() {
         let fa = model(langs: ["fa-IR"])
         #expect(fa.firstLaunch)

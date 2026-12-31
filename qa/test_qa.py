@@ -531,7 +531,7 @@ def test_ios_jobs_share_the_phone_tests_without_losing_one():
     system = wf['env']['SYSTEM_TESTS'].split()
     swift = open(os.path.join(ROOT, 'ios/GahshomarUITests/GahshomarUITests.swift'), encoding='utf-8').read()
     tests = re.findall(r'^    func (test\w+)\(', swift, re.M)
-    assert system == ['testSearch', 'testControlCenter', 'testQuickActions', 'testShortcuts', 'testAddToCalendar',
+    assert system == ['testSearch', 'testControlCenter', 'testLockScreen', 'testQuickActions', 'testShortcuts', 'testAddToCalendar',
                       'testSettings', 'testKeptAfterReopening']
     assert set(system) <= set(tests), 'SYSTEM_TESTS names a test that the UI tests do not have'
 

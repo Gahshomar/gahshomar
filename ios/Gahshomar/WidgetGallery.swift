@@ -17,7 +17,9 @@ struct WidgetGallery: View {
                     plate(170) { SmallView(entry: e) }.glance("widgetSmall")
                     VStack(spacing: 10) {
                         lock(76, 76) { LockView(entry: e, family: .accessoryCircular) }.glance("glanceCircular")
-                        lock(170, 30) { LockView(entry: e, family: .accessoryInline) }.glance("glanceInline")
+                        lock(170, 30) { LockView(entry: e, family: .accessoryInline, systemRTL: false) }.glance("glanceInline")
+                        // The same line on an iPhone in Persian.
+                        lock(170, 30) { LockView(entry: e, family: .accessoryInline, systemRTL: true) }.glance("glanceInlineRTL")
                     }
                 }
                 tile(364, 170) { HomeView(entry: e, family: .systemMedium) }.glance("widgetMedium")

@@ -10,6 +10,35 @@ public enum Shared {
     public static var defaults: UserDefaults { UserDefaults(suiteName: appGroup) ?? .standard }
 }
 
+/// The line that iOS puts beside its own short date above the Lock Screen's clock:
+/// "Thu 21 | 31 Ordibehesht 1405".
+public enum LockLine {
+    /// The date with the "|" on the side of the system's date. iOS lays the line out in the iPhone's
+    /// language, and the app can have another one. Each part therefore says its own direction
+    /// (Unicode's isolates): without them a Persian date has the "|" at its right end, so on an iPhone
+    /// in English it stood after both dates and not between them.
+    public static func text(_ date: String, rtl: Bool, systemRTL: Bool) -> String {
+        let left = "\u{2066}", right = "\u{2067}", end = "\u{2069}"
+        return (systemRTL ? right : left) + "| " + (rtl ? right : left) + date + end + end
+    }
+
+    /// Whether the iPhone itself is in a language written from right to left. `Locale` answers with the
+    /// language chosen for this app, so this asks for the setting that all apps share.
+    public static var systemIsRTL: Bool {
+        #if canImport(Darwin)
+        let all = CFPreferencesCopyValue("AppleLanguages" as CFString, kCFPreferencesAnyApplication,
+                                         kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? [String]
+        #else
+        let all: [String]? = nil
+        #endif
+        return isRTL(all ?? Locale.preferredLanguages)
+    }
+
+    static func isRTL(_ languages: [String]) -> Bool {
+        languages.first.map { Locale.Language(identifier: $0).characterDirection == .rightToLeft } ?? false
+    }
+}
+
 /// A read-only view of the app's data for the widgets.
 public struct GlanceData {
     public let lang: AppLang

@@ -465,10 +465,10 @@ final class GahshomarUITests: XCTestCase {
                 XCTAssertTrue(el(id).exists, "no Control Center symbol \(id)")
             }
             XCTAssertFalse(el("controlMissing").exists)
-            for id in ["glanceCircular", "glanceInline", "glanceRectangular"] {
+            for id in ["glanceCircular", "glanceInline", "glanceInlineRTL", "glanceRectangular"] {
                 let texts = el(id).staticTexts.allElementsBoundByIndex.map(\.label)
                 XCTAssertFalse(texts.isEmpty, "\(id) shows nothing")
-                if id == "glanceInline" { XCTAssertTrue(texts[0].hasPrefix("| "), "no line after the system's date: \(texts[0])") }
+                if id.hasPrefix("glanceInline") { XCTAssertTrue(texts[0].contains("| "), "no line after the system's date: \(texts[0])") }
                 for t in texts {
                     XCTAssertFalse(t.contains(event), "\(id) shows an event: \(t)")
                     XCTAssertFalse(t.contains(lang == .fa ? "دسامبر" : "December"), "\(id) shows a Gregorian date: \(t)")
@@ -649,6 +649,70 @@ final class GahshomarUITests: XCTestCase {
         snap("control-center-8-persian")
         XCTAssertTrue(turned, "Control Center is still in English")
         XCUIDevice.shared.press(.home)
+    }
+
+    /// The line above the clock on the simulator's own Lock Screen, the iPhone in English and the app in
+    /// Persian: the "|" has to stand between iOS's date and the app's, which only the picture shows.
+    /// The steps through iOS's own editor differ between versions; where one is missing, the test
+    /// is skipped with a picture and the names of what is on the screen.
+    func testLockScreen() throws {
+        launch(.fa)
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let lock = Selector(("pressLockButton")) // the button on the side; XCTest has no public name for it
+        guard XCUIDevice.shared.responds(to: lock) else { throw XCTSkip("no lock button here") }
+        defer { XCUIDevice.shared.press(.home) }
+        func find(_ what: String, _ e: XCUIElement) throws {
+            if e.waitForExistence(timeout: 8) { return }
+            snap("lock-screen-stopped")
+            print("Lock Screen: no \(what)\n\(system.debugDescription)")
+            throw XCTSkip("the Lock Screen has no \(what) here")
+        }
+        func item(_ format: String) -> XCUIElement {
+            system.descendants(matching: .any).matching(NSPredicate(format: format)).firstMatch
+        }
+        step("Lock the iPhone", "قفل کردن آیفون")
+        XCUIDevice.shared.perform(lock)
+        sleep(2)
+        XCUIDevice.shared.perform(lock) // the first turns the screen off, the second on again
+        sleep(2)
+        snap("lock-screen-1")
+        step("Change the Lock Screen", "تغییر صفحه قفل")
+        system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)).press(forDuration: 2)
+        let customize = item("elementType == 9 AND label BEGINSWITH[c] 'Customize'")
+        try find("Customize button", customize)
+        snap("lock-screen-2-customize")
+        customize.tap()
+        sleep(3)
+        // Some versions first ask which of the two screens to change.
+        let which = item("elementType == 9 AND label CONTAINS[c] 'Lock Screen'")
+        if which.exists { which.tap(); sleep(3) }
+        snap("lock-screen-3-editor")
+        // The date stands right above the clock.
+        system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.105)).tap()
+        sleep(3)
+        snap("lock-screen-4-choices")
+        let ours = item("label CONTAINS[c] 'Gahshomar' OR label CONTAINS 'گاه' OR label CONTAINS '۱۴۰'")
+        for _ in 0..<6 where !ours.exists { system.swipeUp() }
+        try find("line of Gahshomar", ours)
+        step("Choose Gahshomar's line", "انتخاب گاه‌شمار")
+        ours.tap()
+        sleep(4)
+        snap("lock-screen-5-chosen")
+        // The list lies over the editor: a tap beside it closes it.
+        let done = item("elementType == 9 AND label ==[c] 'Done'")
+        if !done.isHittable { system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)).tap(); sleep(2) }
+        try find("Done button", done)
+        done.tap()
+        sleep(3)
+        let pair = item("elementType == 9 AND label CONTAINS[c] 'Wallpaper Pair'")
+        if pair.exists { pair.tap(); sleep(3) }
+        XCUIDevice.shared.perform(lock)
+        sleep(2)
+        XCUIDevice.shared.perform(lock)
+        sleep(3)
+        step("The Persian date beside iOS's own", "تاریخ شمسی کنار تاریخ خود آیفون")
+        snap("lock-screen-6-done")
+        print("Lock Screen:\n\(system.debugDescription)")
     }
 
     /// iPad, landscape and portrait: grid, pinned table under it, side column (one control row).

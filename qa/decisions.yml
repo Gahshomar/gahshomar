@@ -600,7 +600,8 @@ rules:
       OS clock already shows the Gregorian date. On Linux panels, where a clock stands beside it, the
       text has no year, and `gahshomar panel` prints it so on every system: "27 Azar" (size guide, approved 2026-12-30; a setting still offers the longer forms,
       and in Persian Polybar needs the all-digits one with the year, as it can't join Persian letters). On the iPhone's Lock Screen the line above the clock starts
-      with "| ", after the system's own short date. The Apple Watch's card in the Smart Stack, which is no
+      with "| ", after the system's own short date; the "|" stands between the two dates whatever the languages
+      of the iPhone and of the app are (Amir, 2026-12-31). The Apple Watch's card in the Smart Stack, which is no
       watch face, also has the next event, and its round complication only the day. What opens from it (popups, flyouts, tooltips)
       and widgets from 2 x 2 or of Windows' small size (small-widget-coming-up) may list events with countdowns, and interactive ones carry the quick controls
       (switch, 3x4 month, year, arrows, Today); where a day can be tapped, see selected-day-both-calendars.
