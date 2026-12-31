@@ -59,9 +59,13 @@ class FaceView extends WatchUi.WatchFace {
                     dc.drawBitmap(w / 8, y - b.getHeight() / 2, b);
                 }
             }
-            // The longest date does not fit the round screen in the larger size.
-            var font = dc.getTextWidthInPixels(value, Graphics.FONT_SMALL) > w * 3 / 4 ? Graphics.FONT_TINY : Graphics.FONT_SMALL;
-            dc.drawText(w / 2, y, font, value, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+            // The longest date does not fit the round screen in the larger sizes.
+            var fonts = [Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY] as Array<FontDefinition>;
+            var f = 0;
+            while (f < 2 && dc.getTextWidthInPixels(value, fonts[f]) > w * 3 / 4) {
+                f++;
+            }
+            dc.drawText(w / 2, y, fonts[f], value, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         }
     }
 }
