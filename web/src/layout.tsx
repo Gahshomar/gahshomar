@@ -2,8 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { SIDE } from './storage';
 
-/** Phones and narrow windows: one column, with Calendar and Pinned as two views. */
-export const NARROW = '(max-width: 759px)';
+/** Phones and narrow windows: one column (at most 640px wide, centred), with Calendar and Pinned as two views. */
+export const NARROW = '(max-width: 719px)';
 
 export function useNarrow(): boolean {
   const [n, setN] = useState(() => matchMedia(NARROW).matches);
@@ -42,7 +42,7 @@ export function useWinWidth(): number {
 
 /** Narrowest widths of the three panes: month, pinned dates, the selected day. */
 export const PANE = { cal: 420, pins: 560, side: SIDE.min };
-/** The month column keeps at least 460px beside the side column (two panes). */
+/** The month column keeps at least 460px beside the side column (two panes), or what the narrowest side column leaves. */
 export const sideMax = (w = window.innerWidth) => Math.max(SIDE.min, Math.min(SIDE.max, w - 460));
 
 /** Three panes: the widths actually used for the month and the side column, so the pinned dates keep their room. */

@@ -7,7 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 const TODAY = new Date('2026-12-18T10:00:00');
 const KEY = 'gahshomar.webapp.v1';
-const WIDTHS = [...Array.from({ length: 33 }, (_, i) => 320 + i * 40), 1360, 1366, 1440, 1536, 1680, 1920]; // 320 … 1600, the 3-pane edge, common laptops, 1920
+const WIDTHS = [...Array.from({ length: 33 }, (_, i) => 320 + i * 40), 599, 641, 719, 740, 1360, 1366, 1440, 1536, 1680, 1920]; // 320 … 1600, both sides of the one-column edge (720), the 3-pane edge, common laptops, 1920
 
 // Groups of controls that sit side by side; within each, no two may overlap.
 const ROWS = ['.ctrl', '.topRow', '.navRow', '.navEnd', '#mNav', '#arrows', '.sideTop', '.lead', '.acts', '#tabs', '#pins .ph', '.alt', 'main'];
@@ -99,6 +99,23 @@ for (const pins of [['2026-12-18', '2027-03-21'], ['2026-12-18']]) for (const [l
     expect(bad).toEqual([]);
   });
 }
+
+// Under 720 px there is one column, in the middle and at most 640 px wide; from 720 px two.
+test('one column of at most 640 px under 720 px', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'the widths are set here, so one run is enough');
+  await page.addInitScript(() => localStorage.setItem('gahshomar.webapp.tour', 'done'));
+  await page.goto('./');
+  for (const w of [600, 680, 719]) {
+    await page.setViewportSize({ width: w, height: 1000 });
+    await expect(page.locator('main.narrow')).toHaveCount(1);
+    const r = (await page.locator('#left .ctrl').boundingBox())!;
+    expect(r.width).toBeCloseTo(Math.min(w, 640), 0);
+    expect(r.x).toBeCloseTo((w - r.width) / 2, 0);
+  }
+  await page.setViewportSize({ width: 720, height: 1000 });
+  await expect(page.locator('main.wide #conv')).toBeVisible();
+  expect((await page.locator('main.wide #conv').boundingBox())!.width).toBeCloseTo(300, 0);
+});
 
 // The month and year popovers stay whole inside the column that holds them: a column scrolls
 // and clips what sticks out (the Persian year popover once hid under the side column on a tablet,
