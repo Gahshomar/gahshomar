@@ -67,10 +67,10 @@ for (const f of fs.readdirSync(cards).filter((f) => f.endsWith('.json')).sort())
       el.style.background = cfg.containerStyles.default.backgroundColor;
       el.style.color = cfg.containerStyles.default.foregroundColors.default.default;
       el.appendChild(card.render());
-      // The board's "…" menu, which lies over the card's top corner.
+      // The board's "…" menu, which lies over the card's top corner: the right one, also for a Persian card.
       const menu = document.createElement('div');
       menu.textContent = '•••';
-      menu.style.cssText = `position:absolute;top:10px;${card.rtl ? 'left' : 'right'}:14px;width:28px;height:28px;font-size:7px;line-height:28px;letter-spacing:1px;text-align:center`;
+      menu.style.cssText = `position:absolute;top:10px;right:14px;width:28px;height:28px;font-size:7px;line-height:28px;letter-spacing:1px;text-align:center`;
       el.append(menu);
       // The board keeps the height of a line that holds only a space (a day without a dot).
       for (const t of el.querySelectorAll('.ac-textBlock')) if (!t.textContent.trim()) (t.querySelector('p') ?? t).textContent = '\u00a0';

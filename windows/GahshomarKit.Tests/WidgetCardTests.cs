@@ -208,6 +208,19 @@ public class WidgetCardTests
         Assert.Equal([tapped, tappedGregorian], Texts(Months(Glance(lang), "2026-12-18", w, "2026-12-21")).Take(2));
     }
 
+    /// <summary>The board's "…" menu is on the right in both directions: a right-to-left card's dates begin beside it.</summary>
+    [Theory, InlineData("en", 0), InlineData("fa", 1)]
+    public void TheDatesStandClearOfTheMenu(string lang, int dates)
+    {
+        var g = Glance(lang);
+        foreach (var card in new[] { Months(g, "2026-12-18", WidgetMonth.Start("2026-12-18"), "2026-12-18"), JsonNode.Parse(WidgetCards.Today(g, "2026-12-18", small: false))! })
+        {
+            var columns = card["body"]![0]!["columns"]!.AsArray();
+            Assert.Equal(2, Texts(columns[dates]!).Count());
+            Assert.Equal("30px", (string?)columns[1 - dates]!["width"]);
+        }
+    }
+
     /// <summary>A long name wraps and costs the last event; it is not cut.</summary>
     [Theory, InlineData(false, 3), InlineData(true, 2)]
     public void MediumHasThreeEventsOrFewerWithLongNames(bool longNames, int events)
