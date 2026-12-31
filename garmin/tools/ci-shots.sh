@@ -218,8 +218,21 @@ walk() {
   step "Back: Today in Persian" "بازگشت: امروز به انگلیسی"
   press esc
   shot "$p-12-switched"
-  [ "$(face_of "$p-12-switched")" = "$(face_of "$p-1-today")" ] && { echo "::error::$device $lang: the language did not change"; failed=1; }
+  [ "$(face_of "$p-12-switched")" = "$(face_of "$p-1-today")" ] && switched=0
   sleep 1
+}
+
+skipped() {
+  # A watch without its pictures.
+  echo "::error::$device $lang: $1"; failed=1
+}
+
+reason() {
+  # Why a walk-through is taken again. (check-walk.py prints its own reason.)
+  if [ $seen = 0 ]; then echo "no glance in its picture"
+  elif [ "$n" -lt $pages ]; then echo "only $n of $pages distinct pages"
+  elif [ $switched = 0 ]; then echo "the language did not change"
+  else echo "a wrong answer to a press"; fi
 }
 
 for device in "$@"; do
@@ -233,9 +246,9 @@ for device in "$@"; do
       find /tmp -path "*com.garmin.connectiq*" \( -ipath "*APPS/DATA*" -o -ipath "*APPS/SETTINGS*" \) -type f -delete 2>/dev/null
       glance=$here/glance.jungle app=$here/shots.jungle
       [ $lang = fa ] && glance=$here/glance-fa.jungle app=$here/shots-fa.jungle
-      monkeyc -f "$glance" -d "$device" -y "$key" -w -o "$dir/glance-$lang.prg" || continue 3
-      monkeyc -f "$app" -d "$device" -y "$key" -w -o "$dir/app-$lang.prg" || continue 3
-      run "$dir/glance-$lang.prg" "$device" "glance-$lang" || { echo "$device: simulator did not take the app"; continue 3; }
+      monkeyc -f "$glance" -d "$device" -y "$key" -w -o "$dir/glance-$lang.prg" || { skipped "the glance did not compile"; continue 3; }
+      monkeyc -f "$app" -d "$device" -y "$key" -w -o "$dir/app-$lang.prg" || { skipped "the app did not compile"; continue 3; }
+      run "$dir/glance-$lang.prg" "$device" "glance-$lang" || { skipped "the simulator did not take the glance"; continue 3; }
       sleep 10
       # One video per watch and language: the glance (launcher icon and date), then the app.
       record "$device-$lang"
@@ -246,13 +259,15 @@ for device in "$@"; do
       if has_updown; then press down; fi
       sleep 1  # let the list finish scrolling (instinctcrossoveramoled was caught mid-scroll)
       shot "$device-$lang-0-glance"
-      lit "$device-$lang-0-glance" || { echo "::error::$device $lang: no glance in its picture"; failed=1; }
+      seen=1
+      lit "$device-$lang-0-glance" || seen=0
       if grep -q "the date is cut" "$outdir/$device-glance-$lang.log"; then
         echo "::error::$device $lang: the date in the glance is cut"; failed=1
       fi
       step "Opening Gahshomar" "باز کردن گاه‌شمار"
-      run "$dir/app-$lang.prg" "$device" "app-$lang" || { stop "$device-$lang"; continue 3; }
+      run "$dir/app-$lang.prg" "$device" "app-$lang" || { stop "$device-$lang"; skipped "the simulator did not take the app"; continue 3; }
       sleep 8
+      switched=1
       walk
       if [ -f "$dir/face.prg" ] || monkeyc -f "$here/tools/complication-face/monkey.jungle" -d "$device" -y "$key" -w -o "$dir/face.prg"; then
         step "Watch face with the three Persian dates to choose from" "صفحه‌ساعت با سه تاریخ شمسی که می‌توان برگزید"
@@ -262,10 +277,13 @@ for device in "$@"; do
       if grep -liE "app crash|watchdog" "$outdir/$device"-*-"$lang.log"; then
         echo "::error::$device $lang: the app crashed"; failed=1
       fi
-      n=$(md5sum "$outdir/$device-$lang"-[1-6]-*.png 2>/dev/null | cut -c1-32 | sort -u | wc -l)
-      [ "$n" -ge 6 ] && python3 "$here/tools/check-walk.py" "$outdir/$device-$lang-walk.txt" "$outdir/$device-app-$lang.log" && break
-      if [ $attempt = 1 ]; then echo "$device $lang: $n distinct pages or a wrong answer to a press, trying again"
-      else echo "::error::$device $lang: $n distinct pages or a wrong answer to a press, twice"; failed=1; fi
+      # Every page of the walk-through looks different from all others.
+      pages=6
+      has_updown && pages=11
+      n=$(md5sum "$outdir/$device-$lang"-{[1-8],1[0-2]}-*.png 2>/dev/null | cut -c1-32 | sort -u | wc -l)
+      [ $seen = 1 ] && [ "$n" -ge $pages ] && [ $switched = 1 ] && python3 "$here/tools/check-walk.py" "$outdir/$device-$lang-walk.txt" "$outdir/$device-app-$lang.log" && break
+      if [ $attempt = 1 ]; then echo "$device $lang: $(reason), trying again"
+      else echo "::error::$device $lang: $(reason), twice"; failed=1; fi
     done
   done
 done
