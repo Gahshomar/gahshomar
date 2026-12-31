@@ -1,9 +1,9 @@
 //! Gahshomar for GTK desktops (GNOME, Phosh, Xfce, Cinnamon, Budgie, MATE...).
 //!
 //! The window follows the mockups on the design canvas (Linux page): on a
-//! phone, Calendar and Pinned views with a bottom switcher; from 860 sp the
+//! phone, Calendar and Pinned views with a bottom switcher; from 720 sp the
 //! month and pinned dates beside a side column for the selected day; from
-//! 1440 sp three panes. Stock libadwaita widgets and the system accent only:
+//! 1360 sp three panes. Stock libadwaita widgets and the system accent only:
 //! Gahshomar has no colours, fonts or branding of its own.
 
 mod app;

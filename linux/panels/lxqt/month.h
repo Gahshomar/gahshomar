@@ -61,7 +61,7 @@ private:
   bool m_persian = false;
   bool m_toToday = false; /* asked back to today; the service's answer takes us there */
 
-  QLabel *m_caption, *m_title, *m_comingTitle;
+  QLabel *m_other, *m_title, *m_comingTitle;
   QPushButton *m_persianButton, *m_gregorianButton, *m_todayButton, *m_monthButton, *m_yearButton;
   QToolButton *m_previous, *m_next, *m_yearsBack, *m_yearsOn;
   QAbstractButton *m_open, *m_new;

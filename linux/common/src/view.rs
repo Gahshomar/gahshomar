@@ -120,8 +120,11 @@ pub struct TodayView {
     pub persian: YmdJson,
     pub gregorian: YmdJson,
     /// The panel label: the Persian date only, in the chosen panel style
-    /// ("27 Azar 1405", "۲۷ آذر ۱۴۰۵").
+    /// ("27 Azar", "۲۷ آذر").
     pub text: String,
+    /// Its parts for a panel that puts the month over the day: "Azar", "27".
+    pub month: &'static str,
+    pub day: String,
     pub weekday: String,
     /// "Friday 27 Azar 1405" / "جمعه ۲۷ آذر ۱۴۰۵".
     pub long: String,
@@ -138,6 +141,8 @@ pub fn today_view(ctx: &Ctx, today: Day) -> TodayView {
         gregorian: today.gregorian().into(),
         long: format!("{weekday} {date}"),
         text: crate::panel::panel_text(ctx, today, ctx.panel_style),
+        month: ctx.month_name(CalendarKind::Persian, today.persian().month),
+        day: ctx.num(today.persian().day as i64),
         weekday,
         other: ctx.long(today, CalendarKind::Gregorian),
     }
@@ -398,11 +403,11 @@ mod tests {
     #[test]
     fn today_texts() {
         let t = today_view(&ctx(Lang::En), d("2026-12-18"));
-        assert_eq!(t.text, "27 Azar 1405");
+        assert_eq!(t.text, "27 Azar");
         assert_eq!(t.long, "Friday 27 Azar 1405");
         assert_eq!(t.other, "December 18, 2026");
         let f = today_view(&ctx(Lang::Fa), d("2026-12-18"));
-        assert_eq!(f.text, "۲۷ آذر ۱۴۰۵");
+        assert_eq!(f.text, "۲۷ آذر");
         assert_eq!(f.long, "جمعه ۲۷ آذر ۱۴۰۵");
     }
 

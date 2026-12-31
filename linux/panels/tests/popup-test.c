@@ -177,9 +177,19 @@ int main(int argc, char **argv) {
   gtk_widget_show_all(window);
   gahshomar_popup_reset(GAHSHOMAR_POPUP(popup));
 
+  /* The longest date there is (panels.sh runs it apart): both dates of it whole. */
+  if (g_strcmp0(g_getenv("GAHSHOMAR_TODAY"), "2026-05-21") == 0) {
+    expect("the longest Persian date", W("Thursday 31 Ordibehesht 1405", "پنجشنبه ۳۱ اردیبهشت ۱۴۰۵"));
+    expect("and its Gregorian one", W("May 21, 2026", "۲۱ مه ۲۰۲۶"));
+    expect_whole("whole");
+    picture("popup");
+    g_print("%d problem(s) in %s\n", failures, run_name);
+    return failures ? 1 : 0;
+  }
   expect("opens on today", W("Friday 27 Azar 1405", "جمعه ۲۷ آذر ۱۴۰۵"));
+  expect("with its Gregorian date", W("December 18, 2026", "۱۸ دسامبر ۲۰۲۶"));
   expect("on the Persian month", W("Azar", "آذر"));
-  result("the panel gets the Persian date", g_strcmp0(panel_text, W("27 Azar 1405", "۲۷ آذر ۱۴۰۵")) == 0);
+  result("the panel gets the Persian date", g_strcmp0(panel_text, W("27 Azar", "۲۷ آذر")) == 0);
   expect("your event is coming up", W("Sara's birthday", "تولد سارا"));
   expect("with its date and countdown", W("28 Azar · Tomorrow", "۲۸ آذر، فردا"));
   expect("and the occasions", W("Yalda night", "شب یلدا"));

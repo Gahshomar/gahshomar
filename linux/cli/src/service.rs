@@ -73,7 +73,7 @@ fn json<T: serde::Serialize>(v: &T) -> String {
 
 #[interface(name = "org.gahshomar.Gahshomar.Service1")]
 impl Service {
-    /// Today: {iso, persian, gregorian, text (the panel label), weekday, long, other}.
+    /// Today: {iso, persian, gregorian, text (the panel label), month, day, weekday, long, other}.
     async fn today(&self, lang: &str) -> String {
         let s = self.state.lock().unwrap();
         json(&today_view(&s.ctx(lang), s.today))
@@ -102,18 +102,6 @@ impl Service {
     async fn coming_up(&self, days: u32, lang: &str) -> String {
         let s = self.state.lock().unwrap();
         json(&coming_up(&s.ctx(lang), &s.book, s.today, days.min(366), CalendarKind::Persian, s.today))
-    }
-
-    /// An icon with today's Persian day number, for a panel applet: a symbolic SVG.
-    async fn day_icon(&self, lang: &str) -> fdo::Result<String> {
-        let (day, lang) = {
-            let s = self.state.lock().unwrap();
-            let ctx = s.ctx(lang);
-            (ctx.num(s.today.persian().day as i64), ctx.lang)
-        };
-        let font =
-            crate::tray::system_font(lang).ok_or_else(|| fdo::Error::Failed("no font for the day number".into()))?;
-        Ok(crate::tray::symbolic_icon(&font, &day))
     }
 
     /// Opens the app, on a day when `iso` is a date.

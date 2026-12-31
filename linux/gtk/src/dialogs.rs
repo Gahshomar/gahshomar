@@ -282,7 +282,7 @@ pub fn edit_event(ui: &Ui, ev: YearlyEvent, is_new: bool) {
                 names,
                 week_start: gahshomar_core::Weekday::Saturday,
                 filter_occasions: true,
-                panel_style: PanelStyle::Date,
+                panel_style: PanelStyle::default(),
             };
             let g = |d: gahshomar_core::Day| format!("{} {}", c.weekday_short(d), c.long(d, CalendarKind::Gregorian));
             if let Some(first) = occ.first() {

@@ -545,6 +545,7 @@ rules:
       Windows (size guide, approved 2026-12-30): one column in windows under 720 epx, centred and at
       most 640 wide, two panes from 720, three from 1,360; with two and three panes the longest
       date, "31 Ordibehesht 1405", stands on one line in the pinned table at the normal text size.
+      The GTK app follows the same widths in sp: 720, 640 and 1,360.
     applies: [web, ipad, mac, android-tablet, windows, gnome, kde]
     review: On tablet and desktop pictures, are pinned dates under the grid and the day/events in a side column, with a visible divider?
 
@@ -596,7 +597,9 @@ rules:
       label, Waybar/i3/Polybar/Xfce text, `gahshomar panel`, QS tile, complications, Garmin
       glance, Lock Screen widgets except the iPad's 2 x 2 one, widgets below 2 x 2) shows only the Persian date,
       in both UI languages (English "27 Azar 1405"): no Gregorian date, event or countdown; the
-      OS clock already shows the Gregorian date. On the iPhone's Lock Screen the line above the clock starts
+      OS clock already shows the Gregorian date. On Linux panels, where a clock stands beside it, the
+      text has no year: "27 Azar" (size guide, approved 2026-12-30; a setting still offers the longer forms,
+      and in Persian Polybar needs the all-digits one with the year, as it can't join Persian letters). On the iPhone's Lock Screen the line above the clock starts
       with "| ", after the system's own short date. The Apple Watch's card in the Smart Stack, which is no
       watch face, also has the next event, and its round complication only the day. What opens from it (popups, flyouts, tooltips)
       and widgets from 2 x 2 or of Windows' small size (small-widget-coming-up) may list events with countdowns, and interactive ones carry the quick controls
@@ -609,13 +612,14 @@ rules:
     since: 2026-12-30
     rule: >-
       Where a day can be tapped in a widget or in what opens from a bar (the large month widget, the
-      Mac's menu bar panel, the pop-up of Windows' tray icon), the selected day, today until another is tapped, stands in both
+      Mac's menu bar panel, the pop-up of Windows' tray icon, the month of the GNOME top bar and of the
+      Xfce, Cinnamon, MATE, Budgie, LXQt, COSMIC and Omarchy panels), the selected day, today until another is tapped, stands in both
       calendars: "Friday 27 Azar 1405" and under it, in grey, "December 18, 2026", without the
       calendars' names (two-dates-unnamed). A tap changes both. Surfaces without days to tap stay
       Persian only (glance-persian-only). The other apps follow one at a time and are added to
       `applies` then.
-    applies: [ios, mac, android, windows]
-    review: In the pictures of the large month widget, the Mac's menu bar panel and Windows' tray pop-up, before and after a tap on a day, does the selected day stand in both calendars, whole, and do both dates belong to the same day?
+    applies: [ios, mac, android, windows, gnome, linux]
+    review: In the pictures of the large month widget, the Mac's menu bar panel, Windows' tray pop-up and the months of the Linux panels, before and after a tap on a day, does the selected day stand in both calendars, whole, and do both dates belong to the same day?
 
   - id: small-widget-coming-up
     since: 2026-12-26
@@ -663,8 +667,9 @@ rules:
       Icon-sized surfaces (QS tile, tray, menu bar, Dock tile, complications, small widgets)
       draw today's Persian day number (and month if legible), never a generic calendar glyph.
       The Windows tray icon is the day alone, without a frame, as large as its place allows (size guide,
-      approved 2026-12-30).
-    applies: [ios, mac, watch, android, wear, windows, gnome, kde]
+      approved 2026-12-30), and so is the tray icon on Linux. Cinnamon's panel has the month over the day, the
+      day alone where the month would be too small to read.
+    applies: [ios, mac, watch, android, wear, windows, gnome, kde, linux]
     review: Does any icon-sized surface show a fixed calendar glyph instead of today's Persian day?
 
   - id: quick-settings-date-only

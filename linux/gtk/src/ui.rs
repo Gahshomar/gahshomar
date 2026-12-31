@@ -17,18 +17,18 @@ use crate::side::SideView;
 /// The three layouts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
-    /// Below 860 sp: Calendar and Pinned views, switched at the bottom.
+    /// Below 720 sp: Calendar and Pinned views, switched at the bottom.
     Narrow,
     /// The month and pinned dates, and a side column for the selected day.
     Two,
-    /// From 1440 sp: month | pinned dates | selected day.
+    /// From 1360 sp: month | pinned dates | selected day.
     Three,
 }
 
-pub const NARROW_MAX: &str = "max-width: 639sp";
+pub const NARROW_MAX: &str = "max-width: 719sp";
 /// Short windows (a phone on its side): a tighter month grid so all six weeks fit.
 pub const SHORT_MAX: &str = "max-height: 479sp";
-pub const THREE_MIN: &str = "min-width: 1440sp";
+pub const THREE_MIN: &str = "min-width: 1360sp";
 
 /// What `refresh` updates.
 pub struct Parts {
@@ -127,7 +127,7 @@ impl Ui {
         toasts.set_child(Some(&layer));
         // Only one breakpoint applies at a time (the last that matches), so the short
         // ones also carry the layout their width calls for.
-        let short_two = format!("min-width: 640sp and {SHORT_MAX}");
+        let short_two = format!("min-width: 720sp and {SHORT_MAX}");
         let short_narrow = format!("{NARROW_MAX} and {SHORT_MAX}");
         let mut shorts = vec![];
         for (cond, name, short) in [

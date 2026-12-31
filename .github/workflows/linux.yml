@@ -35,9 +35,9 @@ jobs:
         env: { GAHSHOMAR_TODAY: '2026-12-18', GAHSHOMAR_HOME: '/tmp/gh-empty' }
         run: |
           set -x
-          test "$(target/debug/gahshomar panel)" = "27 Azar 1405"
+          test "$(target/debug/gahshomar panel)" = "27 Azar"
           test "$(target/debug/gahshomar --lang fa panel --style numeric)" = "۱۴۰۵/۰۹/۲۷"
-          target/debug/gahshomar panel --format waybar | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["text"]=="27 Azar 1405" and "Yalda night" in d["tooltip"]'
+          target/debug/gahshomar panel --format waybar | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["text"]=="27 Azar" and "Yalda night" in d["tooltip"]'
           target/debug/gahshomar month
           target/debug/gahshomar --lang fa month
           target/debug/gahshomar convert 1405-01-01 | grep -q "March 21, 2026"
@@ -50,8 +50,8 @@ jobs:
         run: dbus-run-session -- linux/tests/dbus-smoke.sh target/debug/gahshomar
       - name: Tray icon
         run: |
-          # Tuesday, 1 Dey: escaped Persian weekday and a narrow single digit.
-          GAHSHOMAR_TODAY=2026-12-22 linux/tests/tray-smoke.sh target/debug/gahshomar "$RUNNER_TEMP/tray-regression"
+          # Tuesday, 1 Dey: escaped Persian weekday and a narrow single digit, dark for a light panel.
+          XDG_CURRENT_DESKTOP=XFCE GAHSHOMAR_TODAY=2026-12-22 linux/tests/tray-smoke.sh target/debug/gahshomar "$RUNNER_TEMP/tray-regression"
           linux/tests/tray-smoke.sh target/debug/gahshomar "$RUNNER_TEMP/tray"
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}

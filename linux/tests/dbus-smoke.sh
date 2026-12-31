@@ -20,14 +20,12 @@ call() { gdbus call --session -d org.gahshomar.Gahshomar.Service -o /org/gahshom
 json() { python3 -c 'import ast,sys,json; print(json.dumps(json.loads(ast.literal_eval(sys.stdin.read())[0])))'; }
 check() { python3 -c "import json,sys; d=json.loads(sys.stdin.read()); assert $1, d; print('ok:', '''$1''')"; }
 
-call Today en | json | check 'd["text"] == "27 Azar 1405" and d["other"] == "December 18, 2026"'
-call Today fa | json | check 'd["text"] == "۲۷ آذر ۱۴۰۵"'
+call Today en | json | check 'd["text"] == "27 Azar" and d["month"] == "Azar" and d["day"] == "27" and d["other"] == "December 18, 2026"'
+call Today fa | json | check 'd["text"] == "۲۷ آذر"'
 call MonthGrid persian 1405 9 en | json | check 'd["title"] == "Azar 1405" and len(d["days"]) % 7 == 0 and [c for c in d["days"] if c["today"]][0]["label"] == "27" and [c for c in d["days"] if c["iso"] == "2026-12-19"][0]["events"] == 1'
 call Day 2026-12-21 gregorian en | json | check 'd["other"] == "30 Azar 1405" and d["items"][0]["title"] == "Yalda night"'
 call ComingUp 30 en | json | check 'd[0]["title"] == "Sara'"'"'s birthday" and d[0]["inText"] == "Tomorrow" and d[0]["yearsText"] == "34 years"'
 call Labels fa | json | check 'd["rtl"] and d["comingUp"] == "پیش رو" and d["openApp"]'
-icon=$(call DayIcon en)
-[[ "$icon" == *"<svg "*" d="* ]] || { echo "FAIL: DayIcon: $icon"; exit 1; }; echo "ok: the day's icon"
 if call MonthGrid persian 1405 13 en 2>/dev/null; then echo "month 13 should fail"; exit 1; fi
 echo ok: bad month refused
 
@@ -53,7 +51,7 @@ echo 'not json' >&7
 echo '{"id":3,"call":"ComingUp","args":[60,""]}' >&7
 answered() { for _ in $(seq 50); do grep -q "$1" "$GAHSHOMAR_HOME/answers" && { echo "ok: applet: $1"; return; }; sleep 0.1; done; echo "FAIL: applet: no $1 in"; cat "$GAHSHOMAR_HOME/answers"; exit 1; }
 answered 'Sara.*"id":3'
-answered '27 Azar 1405.*"id":1'
+answered '27 Azar.*"id":1'
 answered '"error".*"id":2'
 before=$(grep -c '"changed"' "$GAHSHOMAR_HOME/answers" || true)
 echo '{"lang":"en","style":"short"}' > "$GAHSHOMAR_HOME/prefs.json"

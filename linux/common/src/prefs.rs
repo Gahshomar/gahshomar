@@ -39,7 +39,7 @@ pub const WEEK_STARTS: [Weekday; 3] = [Weekday::Saturday, Weekday::Sunday, Weekd
 /// Limits of the resizable widths.
 pub const SIDE: (i32, i32, i32) = (270, 720, 340);
 /// See [`SIDE`].
-pub const MONTH3: (i32, i32, i32) = (340, 900, 460);
+pub const MONTH3: (i32, i32, i32) = (340, 900, 400);
 /// See [`SIDE`].
 pub const SIDE3: (i32, i32, i32) = (300, 720, 320);
 
@@ -68,7 +68,7 @@ impl Prefs {
             side: SIDE.2,
             month3: MONTH3.2,
             side3: SIDE3.2,
-            panel_style: PanelStyle::Date,
+            panel_style: PanelStyle::default(),
         }
     }
 
