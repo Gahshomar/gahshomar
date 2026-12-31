@@ -32,7 +32,7 @@ fi
 export GAHSHOMAR_TODAY=${GAHSHOMAR_TODAY:-$(date +%F)}
 J=$(GAHSHOMAR_HOME=$(mktemp -d) "$CLI" --lang en panel --format json)
 jq_() { python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print(eval(sys.argv[2], {}, d))' "$J" "$1"; }
-TEXT=$(jq_ text) LONG=$(jq_ long) ISO=$(jq_ iso) PM=$(jq_ "persian['m']") PD=$(jq_ "persian['d']")
+TEXT=$(jq_ text) LONG=$(jq_ long) OTHER=$(jq_ other) ISO=$(jq_ iso) PM=$(jq_ "persian['m']") PD=$(jq_ "persian['d']")
 PMONTH=$(jq_ "text.split()[1]") GY=$(jq_ "gregorian['y']") GM=$(jq_ "gregorian['m']")
 NY=$(jq_ "gregorian['y'] + (gregorian['m'] == 12)") NM=$(jq_ "gregorian['m'] % 12 + 1")
 FA_WEEKDAY=$(GAHSHOMAR_HOME=$(mktemp -d) "$CLI" --lang fa panel --style weekday)
@@ -74,10 +74,12 @@ shot() {
   echo "picture: $f"
 }
 X='Main.panel.statusArea["gahshomar@gahshomar.org"]'
+# The shell's clock can only show the real date: on another date it is hidden.
+[ "$GAHSHOMAR_TODAY" = "$(date +%F)" ] || ev "Main.panel.statusArea.dateMenu.container.hide(); 'ok'" >/dev/null
 check "extension is on" "Main.extensionManager.lookup('gahshomar@gahshomar.org')?.state === 1"
 check "top bar shows the Persian date" "$X._label.text === '$TEXT'"
 ev "$X.menu.open(); 'ok'" >/dev/null
-check "menu opens on today's Persian month" "$X._title.text === '$LONG' && $X._monthBtn.label.startsWith('$PMONTH')"
+check "menu opens on today's Persian month, with both dates" "$X._title.text === '$LONG' && $X._other.text === '$OTHER' && $X._monthBtn.label.startsWith('$PMONTH')"
 check "occasions are coming up (no app)" "$X._comingBox.get_children().length > 0"
 check "app items hidden without the app" "[$X._appSep, ...$X._appItems].every(i => !i.visible)"
 shot en-alone
@@ -86,6 +88,7 @@ check "month button shows 12 months" "$X._grid.get_n_children() === 12"
 shot en-months
 ev "$X._grid.get_children().find(b => b.label === 'Farvardin').emit('clicked', 1); 'ok'" >/dev/null
 check "picking a month shows it" "$X._monthBtn.label.startsWith('Farvardin') && $X._y === 1405"
+check "the chosen day is marked" "$X._grid.get_children().map(c => c.get_first_child()).filter(b => b?.has_style_class_name?.('gahshomar-selected') && b.get_theme_node().get_border_width(0) === 2 && Math.round(b.width) >= 32).length === 1"
 shot en-farvardin
 ev "$X._calButtons[1].emit('clicked', 1); 'ok'" >/dev/null
 check "Gregorian switch" "$X._cal === 'gregorian'"
@@ -124,7 +127,7 @@ ev "$X.menu.close(); 'ok'" >/dev/null
 if [ -z "$NO_SERVICE" ]; then
   cat > "$GAHSHOMAR_HOME/events.json" <<JSON
 {"app":"gahshomar","v":2,"events":[{"id":"sara","title":"تولد سارا","cal":"persian","m":$PM,"d":$PD,"y":1371,"alarm":1,"note":""},
-{"id":"baba","title":"سالگرد پدربزرگ","cal":"persian","m":10,"d":30,"alarm":1,"note":""}]}
+{"id":"baba","title":"سالگرد ازدواج پدربزرگ و مادربزرگ، همراه با همهٔ خانواده","cal":"persian","m":$((PM % 12 + 1)),"d":1,"alarm":1,"note":""}]}
 JSON
   cp "$CLI" "$APP/bin/gahshomar"   # a copy: `gahshomar open` looks for the app beside itself
   # Stands in for the app: notes the day it is asked to open.
@@ -137,6 +140,10 @@ JSON
   for _ in $(seq 50); do gdbus introspect --session -d org.gahshomar.Gahshomar.Service -o /org/gahshomar/Gahshomar/Service >/dev/null 2>&1 && break; sleep 0.1; done
   ev "$X.menu.open(); 'ok'" >/dev/null
   sleep 1
+  check "a long event name is whole, on lines of its own, in a menu as wide as before" "(() => {
+    const names = $X._comingBox.get_children().map(r => r.get_children()[1]).filter(t => t.text.startsWith('سالگرد ازدواج'));
+    const layout = names[0].clutter_text.get_layout();
+    return !layout.is_ellipsized() && layout.get_line_count() > 1 && $X.menu.actor.width < 360; })()"
   check "events from the app" "$X._comingBox.get_children().some(r => r.get_children()[1].text === 'تولد سارا')"
   check "event dot on today" "$X._serviceDays?.['$ISO']?.events === 1"
   shot fa-with-app

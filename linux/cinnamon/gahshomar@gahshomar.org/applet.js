@@ -1,20 +1,22 @@
-// Gahshomar on the Cinnamon panel: an icon with today's Persian day number, and a menu
+// Gahshomar on the Cinnamon panel: today's Persian month over its day, and a menu
 // with the month, the Persian/Gregorian switch, the 3x4 months, the years and what is
 // coming up. All dates, events and words come from the app's D-Bus service
 // (linux/dbus/org.gahshomar.Gahshomar.Service1.xml), which D-Bus starts when needed.
 
 const Applet = imports.ui.applet;
+const Cairo = imports.cairo;
 const Clutter = imports.gi.Clutter;
 const Gio = imports.gi.Gio;
 const GLib = imports.gi.GLib;
 const Pango = imports.gi.Pango;
+const PangoCairo = imports.gi.PangoCairo;
 const PopupMenu = imports.ui.popupMenu;
 const St = imports.gi.St;
 
 const BUS_NAME = 'org.gahshomar.Gahshomar.Service';
 const OBJECT_PATH = '/org/gahshomar/Gahshomar/Service';
 const INTERFACE = 'org.gahshomar.Gahshomar.Service1';
-/// While this name is owned, the app's own tray icon, which looks the same, steps aside.
+/// While this name is owned, the app's own tray icon steps aside.
 const APPLET_NAME = 'org.gahshomar.Gahshomar.Applet';
 const COMING_DAYS = 60;
 const COMING_SHOWN = 3;
@@ -44,7 +46,7 @@ function ask(method, args, cancel, done, failed) {
         });
 }
 
-class GahshomarApplet extends Applet.IconApplet {
+class GahshomarApplet extends Applet.Applet {
     constructor(metadata, orientation, panelHeight, instanceId) {
         super(orientation, panelHeight, instanceId);
         this.setAllowedLayout(Applet.AllowedLayout.BOTH);
@@ -52,7 +54,15 @@ class GahshomarApplet extends Applet.IconApplet {
         this._monthCall = null; // the month being fetched
         this._words = null;
         this._months = {}; // the month on screen, from the service
-        this.set_applet_icon_symbolic_name('x-office-calendar'); // until the service answers
+        this._side = orientation;
+        // A calendar until the service answers, then the date.
+        this._icon = new St.Icon({icon_name: 'x-office-calendar', icon_type: St.IconType.SYMBOLIC, style_class: 'system-status-icon',
+            icon_size: this.getPanelIconSize(St.IconType.SYMBOLIC)});
+        this._date = new St.DrawingArea({visible: false});
+        this._date.connect('repaint', () => this._paint());
+        this._date.connect('style-changed', () => this._fit());
+        this.actor.add_actor(this._icon);
+        this.actor.add_actor(this._date);
 
         this.menuManager = new PopupMenu.PopupMenuManager(this);
         this.menu = new Applet.AppletPopupMenu(this, orientation);
@@ -84,6 +94,15 @@ class GahshomarApplet extends Applet.IconApplet {
             this._reload();
     }
 
+    on_panel_height_changed() {
+        this._fit();
+    }
+
+    on_orientation_changed(orientation) {
+        this._side = orientation;
+        this._fit();
+    }
+
     on_applet_removed_from_panel() {
         this._cancel.cancel();
         this._monthCall?.cancel();
@@ -99,7 +118,7 @@ class GahshomarApplet extends Applet.IconApplet {
 
     // ---- data ----
 
-    /// Words, today and the icon again: at the start, on a new day, on changed events or settings.
+    /// Words and today again: at the start, on a new day, on changed events or settings.
     _reload() {
         const lang = new GLib.Variant('(s)', ['']);
         ask('Labels', lang, this._cancel, text => {
@@ -112,12 +131,14 @@ class GahshomarApplet extends Applet.IconApplet {
                 const before = this._today;
                 this._today = JSON.parse(today);
                 this._setTooltip();
+                this._icon.hide();
+                this._date.show();
+                this._fit();
                 if (!before || !this.menu.isOpen || (this._iso === before.iso && before.iso !== this._today.iso))
                     this._reset();
                 else
                     this._goTo(this._iso);
             });
-            ask('DayIcon', lang, this._cancel, svg => this._setIcon(svg));
         }, e => {
             global.logWarning(`Gahshomar: ${e.message}`);
             this._retryIn(RETRY_SECONDS);
@@ -134,24 +155,70 @@ class GahshomarApplet extends Applet.IconApplet {
         });
     }
 
-    /// Cinnamon tints a symbolic icon like the panel's others; it takes a file, and keeps
-    /// what it read from one, so each day's has its own name.
-    _setIcon(svg) {
-        const dir = GLib.build_filenamev([GLib.get_user_cache_dir(), 'gahshomar']);
-        const sum = GLib.compute_checksum_for_string(GLib.ChecksumType.SHA256, svg, -1).slice(0, 16);
-        const path = GLib.build_filenamev([dir, `day-${sum}-symbolic.svg`]);
-        if (path === this._iconPath)
-            return;
-        try {
-            if (!GLib.file_test(path, GLib.FileTest.EXISTS)) {
-                GLib.mkdir_with_parents(dir, 0o700);
-                GLib.file_set_contents(path, svg);
-            }
-            this.set_applet_icon_symbolic_path(path);
-            this._iconPath = path;
-        } catch (e) {
-            global.logWarning(`Gahshomar: ${e.message}`);
+    // ---- on the panel ----
+
+    /// The date in the panel's own font and colour: `text` as a layout, with its width.
+    _layout(cr, text, size, weight) {
+        const layout = PangoCairo.create_layout(cr);
+        const font = this._date.get_theme_node().get_font().copy();
+        font.set_absolute_size(size * Pango.SCALE);
+        font.set_weight(weight);
+        // The app's language: Persian digits get their Persian shapes on any desktop.
+        layout.get_context().set_language(Pango.Language.from_string(this._words.rtl ? 'fa' : 'en'));
+        layout.set_font_description(font);
+        layout.set_text(text, -1);
+        return layout;
+    }
+
+    /// The month over the day, a long name smaller on a panel at the side; the day alone,
+    /// larger, where the month would be too small to read.
+    _parts(cr) {
+        const thick = this._panelHeight;
+        let size = thick * 0.25;
+        let month = this._layout(cr, this._today.month, size, Pango.Weight.MEDIUM);
+        const wide = month.get_pixel_size()[0], room = thick - 4;
+        if ((this._side === St.Side.LEFT || this._side === St.Side.RIGHT) && wide > room) {
+            size = Math.floor(size * room / wide);
+            month = this._layout(cr, this._today.month, size, Pango.Weight.MEDIUM);
         }
+        this._withMonth = size >= 8 * global.ui_scale;
+        const day = this._layout(cr, this._today.day, thick * (this._withMonth ? 0.5 : 0.7), Pango.Weight.SEMIBOLD);
+        return this._withMonth ? [month, day] : [day];
+    }
+
+    /// As wide as the date.
+    _fit() {
+        if (!this._today || !this._date.get_stage())
+            return;
+        const cr = new Cairo.Context(new Cairo.ImageSurface(Cairo.Format.ARGB32, 1, 1));
+        const width = Math.max(...this._parts(cr).map(l => l.get_pixel_size()[0]));
+        cr.$dispose();
+        const across = this._side === St.Side.LEFT || this._side === St.Side.RIGHT;
+        this._date.set_size(across ? this._panelHeight : width, across ? Math.round(this._panelHeight * 0.9) : this._panelHeight);
+        this._date.queue_repaint();
+    }
+
+    _paint() {
+        if (!this._today)
+            return;
+        const cr = this._date.get_context();
+        const [width, height] = this._date.get_surface_size();
+        Clutter.cairo_set_source_color(cr, this._date.get_theme_node().get_foreground_color());
+        const parts = this._parts(cr);
+        const put = (layout, baseline) => {
+            cr.moveTo((width - layout.get_pixel_size()[0]) / 2, baseline - layout.get_baseline() / Pango.SCALE);
+            PangoCairo.show_layout(cr, layout);
+        };
+        if (parts.length === 2) {
+            // By their baselines, so that no font's line height moves them.
+            const middle = height / 2, unit = this._panelHeight / 40;
+            put(parts[0], middle - 6 * unit);
+            put(parts[1], middle + 14 * unit);
+        } else {
+            const [ink] = parts[0].get_pixel_extents();
+            put(parts[0], (height - ink.height) / 2 - ink.y + parts[0].get_baseline() / Pango.SCALE);
+        }
+        cr.$dispose();
     }
 
     _setTooltip() {
@@ -233,10 +300,13 @@ class GahshomarApplet extends Applet.IconApplet {
         section.actor.add_actor(box);
         this._box = box;
 
-        this._caption = new St.Label({style_class: 'gahshomar-caption', x_align: Clutter.ActorAlign.START});
         this._title = new St.Label({style_class: 'gahshomar-title', x_align: Clutter.ActorAlign.START});
-        box.add_actor(this._caption);
-        box.add_actor(this._title);
+        this._other = new St.Label({style_class: 'gahshomar-small', x_align: Clutter.ActorAlign.START, opacity: 165});
+        // The two dates close together.
+        const dates = new St.BoxLayout({vertical: true});
+        dates.add_actor(this._title);
+        dates.add_actor(this._other);
+        box.add_actor(dates);
 
         const row = () => {
             const r = new St.BoxLayout({style_class: 'gahshomar-row'});
@@ -371,10 +441,10 @@ class GahshomarApplet extends Applet.IconApplet {
 
     _drawHeader() {
         const d = this._dates;
-        this._caption.set_text(d.iso === this._today.iso ? this._word('today') : d.other);
         this._title.set_text(`${d.weekday} ${d.long}`);
-        this._dress(this._caption);
+        this._other.set_text(d.other);
         this._dress(this._title);
+        this._dress(this._other);
     }
 
     _digits(n) {
@@ -491,7 +561,7 @@ class GahshomarApplet extends Applet.IconApplet {
             name.clutter_text.set({line_wrap: true, line_wrap_mode: Pango.WrapMode.WORD_CHAR, ellipsize: Pango.EllipsizeMode.NONE});
             row.add_actor(name);
             const when = it.inDays === 0 ? it.inText : `${it.date}${this._word('separator')}${it.inText}`;
-            row.add_actor(new St.Label({text: when, style_class: 'gahshomar-small', y_align: Clutter.ActorAlign.CENTER}));
+            row.add_actor(new St.Label({text: when, style_class: 'gahshomar-small', y_align: Clutter.ActorAlign.CENTER, opacity: 165}));
             this._coming.add_actor(row);
         }
         this._dress(this._comingTitle);

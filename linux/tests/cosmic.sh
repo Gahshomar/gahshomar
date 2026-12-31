@@ -99,6 +99,9 @@ PY
   local px py pw ph; read -r px py pw ph < <(month)
   echo "month menu: month at $px,$py, $pw x $ph" >>"$OUT/$name-desktop.log"
   at() { if [ -n "$rtl" ]; then echo $((px + pw - $1)); else echo $((px + $1)); fi; }
+  click "$(at 46)" $((py + 309))   # the first day of the fourth week; both dates over the month follow
+  shot day
+  click "$(at 300)" $((py + 90))   # Today
   click "$(at 119)" $((py + 135))
   shot months
   xdotool key Escape

@@ -169,12 +169,12 @@ export function panelText(u, style, lang, names) {
     switch (style) {
     case 'weekday':
         return `${weekdayName(u, lang)} ${longDate(u, PERSIAN, lang, names)}`;
-    case 'short':
-        return dayMonth(u, PERSIAN, lang, names);
+    case 'date':
+        return longDate(u, PERSIAN, lang, names);
     case 'numeric':
         return digits(`${p.y}/${String(p.m).padStart(2, '0')}/${String(p.d).padStart(2, '0')}`, lang);
     default:
-        return longDate(u, PERSIAN, lang, names);
+        return dayMonth(u, PERSIAN, lang, names);
     }
 }
 

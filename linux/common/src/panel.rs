@@ -14,11 +14,12 @@ use crate::view::{coming_up, month_view, today_view, Ctx, ItemView};
 #[serde(rename_all = "camelCase")]
 pub enum PanelStyle {
     /// "27 Azar 1405".
-    #[default]
     Date,
     /// "Friday 27 Azar 1405".
     Weekday,
-    /// "27 Azar".
+    /// "27 Azar". The default: a panel shows the desktop's own clock beside it, which
+    /// needs no year either.
+    #[default]
     Short,
     /// "1405/09/27".
     Numeric,
@@ -227,11 +228,11 @@ mod tests {
         assert_eq!(panel_text(&fa, day, PanelStyle::Numeric), "۱۴۰۵/۰۹/۲۷");
         let book = EventBook::with_welcome(day);
         let w: serde_json::Value =
-            serde_json::from_str(&render(&en, &book, day, PanelStyle::Date, PanelFormat::Waybar)).unwrap();
-        assert_eq!(w["text"], "27 Azar 1405");
+            serde_json::from_str(&render(&en, &book, day, PanelStyle::default(), PanelFormat::Waybar)).unwrap();
+        assert_eq!(w["text"], "27 Azar");
         assert!(w["tooltip"].as_str().unwrap().contains("Yalda night"));
-        let g = render(&fa, &book, day, PanelStyle::Date, PanelFormat::Genmon);
-        assert!(g.starts_with("<txt>۲۷ آذر ۱۴۰۵</txt>"));
+        let g = render(&fa, &book, day, PanelStyle::default(), PanelFormat::Genmon);
+        assert!(g.starts_with("<txt>۲۷ آذر</txt>"));
     }
 
     #[test]

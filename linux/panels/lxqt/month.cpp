@@ -192,11 +192,15 @@ Month::Month() {
   box->setContentsMargins(12, 12, 12, 12);
   box->setSpacing(6);
 
-  m_caption = dim(new QLabel);
+  m_other = dim(new QLabel);
   m_title = new QLabel;
   m_title->setFont(scaled(m_title, 1.25, true));
-  box->addWidget(m_caption);
-  box->addWidget(m_title);
+  /* The two dates close together. */
+  auto *dates = new QVBoxLayout;
+  dates->setSpacing(0);
+  dates->addWidget(m_title);
+  dates->addWidget(m_other);
+  box->addLayout(dates);
 
   /* Persian | Gregorian, Today. */
   auto *row = new QHBoxLayout;
@@ -331,7 +335,8 @@ void Month::reload() {
     m_todayButton->setText(word("today"));
     m_comingTitle->setText(word("comingUp"));
     m_open->setText(word("openApp"));
-    m_new->setText(word("newEvent"));
+    // The mark keeps the closing dots at the end of the Persian words on an English desktop.
+    m_new->setText(word("newEvent") + (m_persian ? QString(QChar(0x200f)) : QString()));
     m_previous->setAccessibleName(word("previousMonth"));
     m_next->setAccessibleName(word("nextMonth"));
     m_monthButton->setAccessibleName(word("month"));
@@ -376,7 +381,7 @@ void Month::showDay() {
     if (mine != m_dayCall)
       return;
     m_dates = v.toObject();
-    m_caption->setText(m_selected == m_today ? word("today") : m_dates.value(QLatin1String("other")).toString());
+    m_other->setText(m_dates.value(QLatin1String("other")).toString());
     m_title->setText(m_dates.value(QLatin1String("weekday")).toString() + QLatin1Char(' ') + m_dates.value(QLatin1String("long")).toString());
   });
 }

@@ -15,7 +15,7 @@ T=$(mktemp -d)
   && meson compile -C "$T/build" popup-test \
   && { [ ! -d "$T/build/lxqt" ] || meson compile -C "$T/build" month-test; }; } >"$T/build.log" 2>&1 || { cat "$T/build.log"; exit 1; }
 
-one() { # one LANG THEME LOCALE SCREEN; the lxqt themes run LXQt's popup
+one() { # one LANG THEME LOCALE SCREEN [DATE]; the lxqt themes run LXQt's popup
   local name=$1-$2 h=$T/$1-$2 ok=0 x
   mkdir -p "$h/bin" "$h/share/dbus-1/services"
   Xvfb ":$4" -screen 0 500x800x24 -nolisten tcp >/dev/null 2>&1 & x=$!
@@ -38,9 +38,9 @@ SH
 {"id":"long","title":"$long","cal":"persian","m":10,"d":3,"alarm":1,"note":""}]}
 JSON
   for _ in $(seq 50); do [ -e "/tmp/.X11-unix/X$4" ] && break; sleep 0.1; done
-  local theme=Adwaita; [ "$2" = mate ] && theme=TraditionalOk; [ "$2" = dark ] && theme=Adwaita:dark
+  local theme=Adwaita; case $2 in mate*) theme=TraditionalOk ;; dark*) theme=Adwaita:dark ;; esac
   local test=popup-test; case $2 in lxqt*) test=lxqt/month-test ;; esac
-  env DISPLAY=":$4" TEST_LANG="$1" LC_ALL="$3" GTK_THEME="$theme" NO_AT_BRIDGE=1 GAHSHOMAR_HOME="$h" GAHSHOMAR_TODAY=2026-12-18 \
+  env DISPLAY=":$4" TEST_LANG="$1" LC_ALL="$3" GTK_THEME="$theme" NO_AT_BRIDGE=1 GAHSHOMAR_HOME="$h" GAHSHOMAR_TODAY="${5:-2026-12-18}" \
     PATH="$h/bin:$PATH" XDG_DATA_DIRS="$h/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
     timeout 60 dbus-run-session -- "$T/build/$test" "$OUT" "$name" > "$OUT/$name.log" 2>&1 || ok=1
   kill "$x"
@@ -54,12 +54,17 @@ one en dark C.UTF-8 92 & P2=$!
 one fa light C.UTF-8 93 & P3=$!
 one fa dark fa_IR.UTF-8 94 & P4=$!
 one en mate C.UTF-8 95 & P5=$!
-P6= P7=
+# Thursday 31 Ordibehesht 1405, the longest date.
+one en light-long C.UTF-8 101 2026-05-21 & P8=$!
+one fa dark-long fa_IR.UTF-8 102 2026-05-21 & P9=$!
+P6= P7= P10= P11=
 if [ -x "$T/build/lxqt/month-test" ]; then
   one en lxqt-light C.UTF-8 96 & P6=$!
   one fa lxqt-dark fa_IR.UTF-8 97 & P7=$!
+  one en lxqt-light-long C.UTF-8 103 2026-05-21 & P10=$!
+  one fa lxqt-dark-long fa_IR.UTF-8 104 2026-05-21 & P11=$!
 fi
 FAILS=0
-for p in $P1 $P2 $P3 $P4 $P5 $P6 $P7; do wait "$p" || FAILS=$((FAILS + 1)); done
+for p in $P1 $P2 $P3 $P4 $P5 $P6 $P7 $P8 $P9 $P10 $P11; do wait "$p" || FAILS=$((FAILS + 1)); done
 echo "$FAILS run(s) with problems"
 [ "$FAILS" = 0 ]

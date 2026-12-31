@@ -140,9 +140,19 @@ int main(int argc, char **argv) {
   month.reset();
   month.show();
 
+  /* The longest date there is (panels.sh runs it apart): both dates of it whole. */
+  if (qgetenv("GAHSHOMAR_TODAY") == "2026-05-21") {
+    expect("the longest Persian date", W("Thursday 31 Ordibehesht 1405", "پنجشنبه ۳۱ اردیبهشت ۱۴۰۵"));
+    expect("and its Gregorian one", W("May 21, 2026", "۲۱ مه ۲۰۲۶"));
+    whole("whole");
+    picture("popup");
+    std::printf("%d problem(s) in %s\n", failures, qPrintable(name));
+    return failures ? 1 : 0;
+  }
   expect("opens on today", TODAY);
+  expect("with its Gregorian date", W("December 18, 2026", "۱۸ دسامبر ۲۰۲۶"));
   expect("on the Persian month", W("Azar", "آذر"));
-  result("the panel gets the Persian date", panel == W("27 Azar 1405", "۲۷ آذر ۱۴۰۵"));
+  result("the panel gets the Persian date", panel == W("27 Azar", "۲۷ آذر"));
   expect("your event is coming up", W("Sara's birthday", "تولد سارا"));
   expect("with its date and countdown", W("28 Azar · Tomorrow", "۲۸ آذر، فردا"));
   expect("and the occasions", W("Yalda night", "شب یلدا"));
@@ -191,7 +201,7 @@ int main(int argc, char **argv) {
   press(W("Open Gahshomar", "باز کردن گاه‌شمار"));
   result("opening the app closes the popup", closed == 1);
   result("on the selected day", opened() == QLatin1String("open 2026-12-18"));
-  press(W("New Yearly Event…", "رویداد سالانهٔ تازه…"));
+  press(W("New Yearly Event…", "رویداد سالانهٔ تازه…\u200f"));
   result("the other button opens the app on a new event", closed == 2 && opened() == QLatin1String("open --new"));
 
   /* The app's settings change: the words, digits and direction follow. */

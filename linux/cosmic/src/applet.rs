@@ -382,7 +382,6 @@ impl Applet {
     fn popup_view(&self) -> Element<'_, Message> {
         let start = self.start_edge();
         let line = |t: Element<'static, Message>| container(t).width(Length::Fill).align_x(start);
-        let caption = if self.selected.iso == self.today.iso { &self.words.today } else { &self.selected.other };
         let title = self.selected.title();
         let switch = self.row(vec![
             container(
@@ -397,8 +396,11 @@ impl Applet {
                 .on_press(Message::Open(what.to_string()))
         };
         let main = Column::with_children(vec![
-            line(text::caption(caption.clone()).class(theme::Text::Custom(dim)).into()).into(),
-            line(text::title4(title).into()).into(),
+            Column::with_children(vec![
+                line(text::title4(title).into()).into(),
+                line(text::caption(self.selected.other.clone()).class(theme::Text::Custom(dim)).into()).into(),
+            ])
+            .into(),
             switch.spacing(8).into(),
             self.controls(),
             self.grid(),
@@ -564,7 +566,7 @@ impl cosmic::Application for Applet {
         let (label, padding): (Element<_>, _) = if applet.is_horizontal() {
             (container(applet.text(self.today.text.clone())).center_y(thick).into(), [0, pad])
         } else {
-            // A panel at the side: day, month and year under each other, as COSMIC's clock.
+            // A panel at the side: day and month under each other, as COSMIC's clock.
             let parts = self.today.text.split(' ').map(|p| applet.text(p.to_string()).wrapping(Wrapping::None).into());
             (Column::with_children(parts).push(space().width(thick)).align_x(Horizontal::Center).into(), [pad, 0])
         };

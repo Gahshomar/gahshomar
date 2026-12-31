@@ -61,7 +61,7 @@ Omarchy 4 has its own launcher in place of Walker, which plugins can't add resul
 gahshomar tray
 ```
 
-The icon is today's Persian day on a calendar page; the menu shows both dates and
+The icon is today's Persian day, as large as the tray allows; the menu shows both dates and
 what is coming up. To start it with the desktop, copy
 `gahshomar-tray.desktop` from the package into `~/.config/autostart/` (it starts
 by itself on Xfce, LXQt, Cinnamon, MATE and Budgie; KDE has the Gahshomar widget
@@ -126,7 +126,7 @@ omarchy plugin enable org.gahshomar.Gahshomar --after omarchy.clock
 app on the day. Tested with Omarchy 4.6.3. To open it from a key: `omarchy-shell org.gahshomar.Gahshomar toggle`.
 
 **Cinnamon** (6.0 or newer): right-click the panel, *Applets*, and add *Gahshomar Persian Calendar*.
-Its icon is today's Persian day, coloured like the panel's other icons; the tooltip has the date and
+It shows today's Persian month over the day (only the day where the month has no room); the tooltip has the date and
 clicking it opens the month with your events. *Settings* in its right-click menu opens the app's. The
 package installs it; by hand, copy `cinnamon/gahshomar@gahshomar.org` to
 `~/.local/share/cinnamon/applets/` (it needs the `gahshomar` command and its D-Bus service).
@@ -159,8 +159,8 @@ are the older XEmbed kind; to see `gahshomar tray` there, run a bridge such as
 **i3status-rust, swaybar, dwm, eww...**: any bar that runs a
 command can use `gahshomar panel` (once) or `gahshomar panel --watch` (a line per day).
 
-Styles: `--style date` (27 Azar 1405, the default), `weekday` (Friday 27 Azar 1405),
-`short` (27 Azar), `numeric` (1405/09/27). In Persian the digits are Persian.
+Styles: `--style short` (27 Azar, the default: a clock beside it needs no year), `date`
+(27 Azar 1405), `weekday` (Friday 27 Azar 1405), `numeric` (1405/09/27). In Persian the digits are Persian.
 
 ## Other commands
 

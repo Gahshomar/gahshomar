@@ -30,7 +30,7 @@ struct _GahshomarPopup {
   gboolean persian, updating;
   gboolean to_today; /* asked back to today; the service's answer takes us there */
 
-  GtkWidget *caption, *title;
+  GtkWidget *title, *other;
   GtkWidget *cal_persian, *cal_gregorian, *today_button;
   GtkWidget *prev, *next, *month_button, *year_button, *month_label, *year_label;
   GtkWidget *month_popover, *month_grid, *year_popover, *year_grid, *year_prev, *year_next;
@@ -52,6 +52,8 @@ static guint popup_signals[N_SIGNALS];
 static const char CSS[] =
   ".gahshomar-title { font-size: 1.25em; font-weight: bold; }"
   ".gahshomar-small { font-size: 0.9em; }"
+  /* Not every theme greys these (MATE's dark one doesn't). */
+  ".gahshomar-small.dim-label { color: inherit; opacity: 0.6; }"
   ".gahshomar-heading { font-weight: bold; }"
   ".gahshomar-cell { padding: 6px 2px; }"
   ".gahshomar-day { padding: 0; min-width: 34px; min-height: 34px; }"
@@ -169,8 +171,7 @@ static void got_day(GObject *bus, GAsyncResult *result, gpointer data) {
   GahshomarPopup *self = data;
   JsonObject *o = json_node_get_object(node);
   set_dates(self, o);
-  gboolean today = g_strcmp0(self->selected, self->today) == 0;
-  gtk_label_set_text(GTK_LABEL(self->caption), today ? word(self, "today") : json_object_get_string_member(o, "other"));
+  gtk_label_set_text(GTK_LABEL(self->other), json_object_get_string_member(o, "other"));
   g_autofree char *title = g_strdup_printf("%s %s", json_object_get_string_member(o, "weekday"), json_object_get_string_member(o, "long"));
   gtk_label_set_text(GTK_LABEL(self->title), title);
 }
@@ -608,12 +609,15 @@ static void gahshomar_popup_init(GahshomarPopup *self) {
   gtk_container_set_border_width(GTK_CONTAINER(self), 12);
   gtk_widget_set_size_request(GTK_WIDGET(self), 300, -1);
 
-  self->caption = add_class(add_class(gtk_label_new(NULL), "dim-label"), "gahshomar-small");
   self->title = add_class(gtk_label_new(NULL), "gahshomar-title");
-  gtk_label_set_xalign(GTK_LABEL(self->caption), 0);
+  self->other = add_class(add_class(gtk_label_new(NULL), "dim-label"), "gahshomar-small");
   gtk_label_set_xalign(GTK_LABEL(self->title), 0);
-  gtk_box_pack_start(box, self->caption, FALSE, FALSE, 0);
-  gtk_box_pack_start(box, self->title, FALSE, FALSE, 0);
+  gtk_label_set_xalign(GTK_LABEL(self->other), 0);
+  /* The two dates close together. */
+  GtkWidget *dates = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+  gtk_box_pack_start(GTK_BOX(dates), self->title, FALSE, FALSE, 0);
+  gtk_box_pack_start(GTK_BOX(dates), self->other, FALSE, FALSE, 0);
+  gtk_box_pack_start(box, dates, FALSE, FALSE, 0);
 
   /* Persian | Gregorian, Today. */
   GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);

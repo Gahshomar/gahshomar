@@ -1,8 +1,8 @@
 //! `gahshomar tray`: a StatusNotifierItem (the tray of KDE, Waybar, Xfce,
 //! LXQt, Cinnamon, Budgie, GNOME with the AppIndicator extension...).
 //!
-//! The icon is today's Persian day number on a calendar page, drawn with the
-//! desktop's own font (found through fontconfig); the label and the tooltip
+//! The icon is today's Persian day number alone, as large as its place allows, drawn with
+//! the desktop's own font (found through fontconfig); the label and the tooltip
 //! title are the Persian date; the tooltip and the menu add the Gregorian date
 //! and what is coming up. Clicking opens the app. Redrawn at midnight, on
 //! resume and on a time-zone change, and when the app's settings or events change.
@@ -30,18 +30,21 @@ struct Tray {
     prefs: Prefs,
     book: EventBook,
     icons: Vec<ksni::Icon>,
+    /// Light digits, for a dark panel.
+    light: bool,
     /// Font files already looked up, by language.
     fonts: Vec<(Lang, Option<FontVec>)>,
 }
 
 impl Tray {
-    fn new() -> Self {
+    fn new(light: bool) -> Self {
         let mut t = Tray {
             store: Store::new(),
             today: clock::today(),
             prefs: Prefs::default(),
             book: EventBook::new(),
             icons: vec![],
+            light,
             fonts: vec![],
         };
         t.reload();
@@ -60,8 +63,9 @@ impl Tray {
         let ctx = self.ctx();
         let label = ctx.num(self.today.persian().day as i64);
         let lang = ctx.lang;
+        let light = self.light;
         let icons = match self.font(lang) {
-            Some(font) => SIZES.iter().map(|&s| calendar_icon(font, &label, s)).collect(),
+            Some(font) => SIZES.iter().map(|&s| day_icon(font, &label, s, light)).collect(),
             None => vec![],
         };
         self.icons = icons;
@@ -208,11 +212,12 @@ pub fn open_or_log(iso: Option<&str>) {
 pub fn run() -> i32 {
     // In a Flatpak the tray cannot own its usual bus name; hosts find it without one.
     let sandboxed = std::path::Path::new("/.flatpak-info").exists();
-    let show = || Tray::new().assume_sni_available(true).disable_dbus_name(sandboxed).spawn();
+    let mut scheme = Scheme::new();
+    let show = |light| Tray::new(light).assume_sni_available(true).disable_dbus_name(sandboxed).spawn();
     let (applet, applet_changed) = watch_applet();
     let mut handle = None;
     if !applet {
-        match show() {
+        match show(scheme.light_ink()) {
             Ok(h) => handle = Some(h),
             Err(e) => {
                 eprintln!("gahshomar: cannot show the tray icon: {e}");
@@ -223,7 +228,7 @@ pub fn run() -> i32 {
     // Every 30 s, cheaply: has the date changed (midnight, resume, time zone)
     // or the app's settings or events? Then everything is read again.
     let store = Store::new();
-    let mut seen = (clock::today(), stamps(&store));
+    let mut seen = (clock::today(), stamps(&store), scheme.light_ink());
     loop {
         match applet_changed.recv_timeout(Duration::from_secs(30)) {
             Ok(true) => {
@@ -232,17 +237,23 @@ pub fn run() -> i32 {
                 }
             }
             Ok(false) if handle.is_none() => {
-                handle = show().inspect_err(|e| eprintln!("gahshomar: cannot show the tray icon: {e}")).ok()
+                handle = show(scheme.light_ink())
+                    .inspect_err(|e| eprintln!("gahshomar: cannot show the tray icon: {e}"))
+                    .ok()
             }
             Ok(false) | Err(RecvTimeoutError::Timeout) => {}
             // The session's bus is gone, and the session with it.
             Err(RecvTimeoutError::Disconnected) => return 0,
         }
-        let now = (clock::today(), stamps(&store));
+        let now = (clock::today(), stamps(&store), scheme.light_ink());
         if now != seen {
+            let now_light = now.2;
             seen = now;
             if let Some(h) = &handle {
-                h.update(|t: &mut Tray| t.reload());
+                h.update(move |t: &mut Tray| {
+                    t.light = now_light;
+                    t.reload()
+                });
             }
         }
         if handle.as_ref().is_some_and(|h| h.is_closed()) {
@@ -279,6 +290,56 @@ fn watch_applet() -> (bool, Receiver<bool>) {
     (there.recv().unwrap_or(false), changes)
 }
 
+/// Whether the panel is likely dark. A tray icon's picture is drawn as it is, and nobody tells
+/// it the panel's colour: bars of tiling desktops, GNOME, Cinnamon and Budgie are dark in light
+/// themes too; the others follow the desktop's light or dark preference. Where this is wrong,
+/// the edge around the digits keeps them readable.
+struct Scheme {
+    follows: bool,
+    bus: Option<zbus::blocking::Connection>,
+}
+
+impl Scheme {
+    fn new() -> Self {
+        let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default().to_uppercase();
+        let follows = desktop.split(':').any(|d| matches!(d, "KDE" | "XFCE" | "LXQT" | "MATE"));
+        let session = || zbus::blocking::connection::Builder::session()?.method_timeout(Duration::from_secs(2)).build();
+        Scheme { follows, bus: follows.then(session).and_then(Result::ok) }
+    }
+
+    fn light_ink(&mut self) -> bool {
+        if !self.follows {
+            return true;
+        }
+        let Some(bus) = &self.bus else { return false };
+        const PORTAL: &str = "org.freedesktop.portal.Desktop";
+        let read = bus.call_method(
+            Some(PORTAL),
+            "/org/freedesktop/portal/desktop",
+            Some("org.freedesktop.portal.Settings"),
+            "Read",
+            &("org.freedesktop.appearance", "color-scheme"),
+        );
+        match read {
+            // A variant in a variant: 1 is "prefers dark".
+            Ok(m) => m.body().deserialize::<zbus::zvariant::Value>().is_ok_and(|v| number(&v) == Some(1)),
+            Err(_) => {
+                // No portal here: don't ask again.
+                self.bus = None;
+                false
+            }
+        }
+    }
+}
+
+fn number(v: &zbus::zvariant::Value) -> Option<u32> {
+    match v {
+        zbus::zvariant::Value::Value(inner) => number(inner),
+        zbus::zvariant::Value::U32(n) => Some(*n),
+        _ => None,
+    }
+}
+
 /// When the settings and events files last changed.
 fn stamps(store: &Store) -> Vec<Option<SystemTime>> {
     store
@@ -310,6 +371,79 @@ fn open_font(bytes: Vec<u8>, index: u32) -> Option<FontVec> {
     let mut font = FontVec::try_from_vec_and_index(bytes, index & 0xFFFF).ok()?;
     font.set_variation(b"wght", 700.0); // no effect on a font with fixed weights
     Some(font)
+}
+
+/// `text` (the day number) alone, as large as `size` pixels square allow, light or dark, as
+/// ARGB32 in network byte order. A thin edge in the opposite shade keeps it readable on any
+/// panel; on the panel it is meant for the edge is not seen.
+pub fn day_icon(font: &FontVec, text: &str, size: u32, light: bool) -> ksni::Icon {
+    let s = size as f32;
+    let edge = (s / 24.0).max(0.75);
+    // The outlines' own box, not the font's line: digits fill the square.
+    let outline = |scale: f32| -> Vec<ab_glyph::OutlinedGlyph> {
+        let f = font.as_scaled(PxScale::from(scale));
+        let mut pen = 0.0;
+        text.chars()
+            .filter_map(|c| {
+                let mut g = f.scaled_glyph(c);
+                g.position = ab_glyph::point(pen, 0.0);
+                pen += f.h_advance(g.id);
+                font.outline_glyph(g)
+            })
+            .collect()
+    };
+    let bounds = |glyphs: &[ab_glyph::OutlinedGlyph]| {
+        glyphs.iter().map(|g| g.px_bounds()).fold((f32::MAX, f32::MAX, f32::MIN, f32::MIN), |b, g| {
+            (b.0.min(g.min.x), b.1.min(g.min.y), b.2.max(g.max.x), b.3.max(g.max.y))
+        })
+    };
+    // Measured large, where whole pixels do not matter.
+    let b = bounds(&outline(1000.0));
+    let room = s - 2.0 * edge.ceil();
+    let mut scale = 1000.0 * room / (b.2 - b.0).max(b.3 - b.1).max(1.0);
+    let mut glyphs = outline(scale);
+    let mut b = bounds(&glyphs);
+    // Whole pixels take a little more: the edge needs its place on every side.
+    while (b.2 - b.0).max(b.3 - b.1) > room && scale > 1.0 {
+        scale *= 0.98;
+        glyphs = outline(scale);
+        b = bounds(&glyphs);
+    }
+    let (dx, dy) = (((s - (b.2 - b.0)) / 2.0 - b.0).round() as i32, ((s - (b.3 - b.1)) / 2.0 - b.1).round() as i32);
+    let mut ink = vec![0f32; (size * size) as usize];
+    for g in &glyphs {
+        let at = g.px_bounds().min;
+        g.draw(|x, y, cov| {
+            let (x, y) = (at.x as i32 + x as i32 + dx, at.y as i32 + y as i32 + dy);
+            if (0..size as i32).contains(&x) && (0..size as i32).contains(&y) {
+                let p = &mut ink[(y as u32 * size + x as u32) as usize];
+                *p = p.max(cov.clamp(0.0, 1.0));
+            }
+        });
+    }
+    const LIGHT: f32 = 250.0;
+    const DARK: f32 = 36.0;
+    let (fill, around) = if light { (LIGHT, DARK) } else { (DARK, LIGHT) };
+    let reach = edge.ceil() as i32;
+    let mut data = Vec::with_capacity(ink.len() * 4);
+    for y in 0..size as i32 {
+        for x in 0..size as i32 {
+            let mut halo = 0f32;
+            for (ex, ey) in (-reach..=reach).flat_map(|ey| (-reach..=reach).map(move |ex| (ex, ey))) {
+                let (px, py) = (x + ex, y + ey);
+                if (0..size as i32).contains(&px) && (0..size as i32).contains(&py) {
+                    let near = (edge + 1.0 - ((ex * ex + ey * ey) as f32).sqrt()).clamp(0.0, 1.0);
+                    halo = halo.max(ink[(py as u32 * size + px as u32) as usize] * near);
+                }
+            }
+            let c = ink[(y as u32 * size + x as u32) as usize];
+            let a = c + halo * (1.0 - c);
+            let shade = if a > 0.0 { (fill * c + around * halo * (1.0 - c)) / a } else { 0.0 };
+            let g = shade.round() as u8;
+            data.extend_from_slice(&[(a * 255.0).round() as u8, g, g, g]);
+        }
+    }
+    ksni::Icon { width: size as i32, height: size as i32, data }
 }
 
 /// A calendar page with `text` (the day number) on it, `size` pixels square,
@@ -396,17 +530,6 @@ pub fn calendar_icon(font: &FontVec, text: &str, size: u32) -> ksni::Icon {
     ksni::Icon { width: size as i32, height: size as i32, data }
 }
 
-/// The same page as one shape for a symbolic icon, which a desktop tints like the others
-/// on its panel: the band and the page are filled, and the day number is cut out of the page.
-/// An SVG of 16 units, the size symbolic icons are drawn at.
-pub fn symbolic_icon(font: &FontVec, text: &str) -> String {
-    let page = "M3.5 1h9A2.5 2.5 0 0 1 15 3.5V4.5H1V3.5A2.5 2.5 0 0 1 3.5 1zM1 5.5H15V12.5A2.5 2.5 0 0 1 12.5 15h-9A2.5 2.5 0 0 1 1 12.5z";
-    let day = digits_path(font, text, 12.0, 8.0, (8.0, 10.4));
-    format!(
-        r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><path fill="#2e3436" fill-rule="evenodd" d="{page}{day}"/></svg>"##
-    )
-}
-
 /// The page of [`calendar_icon`] as an SVG, for launchers that take an icon from a file.
 pub fn page_icon(font: &FontVec, text: &str) -> String {
     let day = digits_path(font, text, 35.0, 22.0, (24.0, 30.0));
@@ -475,24 +598,30 @@ mod tests {
         assert!(open_font(bytes, 7 << 16).is_some());
     }
 
-    /// The day number is cut out of the page: its outlines (three for an 8, one for a 1)
-    /// follow the page's two, inside the 16 by 16 square.
+    /// The day alone fills its place: no page, and the ink reaches two edges at every size.
     #[test]
-    fn symbolic_icon_has_the_day() {
-        let Some(font) = system_font(Lang::En) else {
-            return; // no fonts on this machine
-        };
-        let paths = |text: &str| {
-            let svg = symbolic_icon(&font, text);
-            let d = svg.split(" d=\"").nth(1).unwrap().split('"').next().unwrap().to_string();
-            for n in
-                d.split(|c: char| c.is_ascii_alphabetic() || c == ' ' || c == ',').filter_map(|n| n.parse::<f32>().ok())
-            {
-                assert!((-16.0..=16.0).contains(&n), "{n} in {d}");
+    fn tray_day_fills_the_slot() {
+        for lang in [Lang::En, Lang::Fa] {
+            let Some(font) = system_font(lang) else {
+                return; // no fonts on this machine
+            };
+            let days = if lang == Lang::Fa { ["۱", "۳۱"] } else { ["1", "31"] };
+            for (text, size, light) in days.iter().flat_map(|t| SIZES.map(|s| (*t, s, s % 4 == 0))) {
+                let icon = day_icon(&font, text, size, light);
+                let alpha = |x: u32, y: u32| icon.data[((y * size + x) * 4) as usize];
+                let rows: Vec<u32> = (0..size).filter(|&y| (0..size).any(|x| alpha(x, y) > 60)).collect();
+                let cols: Vec<u32> = (0..size).filter(|&x| (0..size).any(|y| alpha(x, y) > 60)).collect();
+                let (h, w) = (rows[rows.len() - 1] - rows[0] + 1, cols[cols.len() - 1] - cols[0] + 1);
+                assert!(h.max(w) + 2 >= size, "{text} at {size}: {w} x {h}");
+                let light = if light { 1.0 } else { -1.0 };
+                let shade = |x: u32, y: u32| icon.data[((y * size + x) * 4 + 1) as usize] as f32 - 143.0;
+                let border = (0..size).flat_map(|i| [(i, 0), (i, size - 1), (0, i), (size - 1, i)]);
+                assert!(
+                    border.into_iter().all(|(x, y)| alpha(x, y) < 60 || shade(x, y) * light < 0.0),
+                    "{text} at {size}: a digit without its edge"
+                );
+                assert_eq!(alpha(0, 0), 0, "{text} at {size}: something in the corner");
             }
-            d.matches('M').count()
-        };
-        assert_eq!(paths("8"), 2 + 3);
-        assert_eq!(paths("18"), 2 + 1 + 3);
+        }
     }
 }

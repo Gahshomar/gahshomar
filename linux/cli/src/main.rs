@@ -125,7 +125,7 @@ enum Cmd {
     Panel {
         #[arg(long, value_enum, default_value = "text")]
         format: FormatArg,
-        /// date (27 Azar 1405), weekday, short (27 Azar) or numeric (1405/09/27); default: the app's setting
+        /// short (27 Azar), date (27 Azar 1405), weekday or numeric (1405/09/27); default: the app's setting
         #[arg(long)]
         style: Option<String>,
         /// Keep running and print again only when the date changes (midnight, resume, time zone)
