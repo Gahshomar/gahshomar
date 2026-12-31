@@ -979,9 +979,9 @@ Item {
             press("cal-persian")
             waitFor(() => v().grid.calendar === "persian" && v().grid.month === 10 && v().grid.year === 1405, lang + ": back to Persian on the tapped day's month")
             if (filmed) hold()
-            step("ابزارک روی میز کار", "The widget on the desktop")
             press("todayBtn")
             frameSize(18, 28)
+            step("ابزارک روی میز کار", "The widget on the desktop")
             grab(lang + "-applet-desktop")
             if (filmed) hold(2000)
         }
@@ -1004,9 +1004,9 @@ Item {
         }
         // Its buttons start the app; a running app takes the request instead (start.cpp). In the
         // video the applet steps aside while the app's window shows the result.
+        step("«رویداد سالانه‌ی تازه» در ابزارک، ویرایشگر برنامه را باز می‌کند", "New Yearly Event in the applet opens the app's editor")
         frameSize(34, 23)
         press("todayBtn")
-        step("«رویداد سالانه‌ی تازه» در ابزارک، ویرایشگر برنامه را باز می‌کند", "New Yearly Event in the applet opens the app's editor")
         press("newBtn")
         // the app has another day selected: the editor must take the applet's day
         waitFor(() => eventDialog.visible && eventDialog.ed.m === 9 && eventDialog.ed.d === 28, "New Yearly Event in the applet opens the app's editor on the applet's day")

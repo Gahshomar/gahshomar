@@ -176,9 +176,9 @@ Kirigami.ApplicationWindow {
             boundsBehavior: Flickable.StopAtBounds
             clip: true
             QQC2.ScrollBar.vertical: QQC2.ScrollBar { id: vbar }
-            // The column's own backgrounds go on to the window's edges beside it.
-            Rectangle { width: parent.width; height: stack.height; Kirigami.Theme.colorSet: Kirigami.Theme.View; Kirigami.Theme.inherit: false; color: Kirigami.Theme.backgroundColor }
-            Rectangle { y: stackDay.y; width: parent.width; height: stackDay.height; Kirigami.Theme.colorSet: Kirigami.Theme.Window; Kirigami.Theme.inherit: false; color: Kirigami.Theme.backgroundColor }
+            // The column's own backgrounds go on to the window's edges beside it, also under the scroll bar.
+            Rectangle { width: sv.width; height: stack.height; Kirigami.Theme.colorSet: Kirigami.Theme.View; Kirigami.Theme.inherit: false; color: Kirigami.Theme.backgroundColor }
+            Rectangle { y: stackDay.y; width: sv.width; height: stackDay.height; Kirigami.Theme.colorSet: Kirigami.Theme.Window; Kirigami.Theme.inherit: false; color: Kirigami.Theme.backgroundColor }
             ColumnLayout {
                 id: stack
                 width: Math.min(640, sv.availableWidth)
