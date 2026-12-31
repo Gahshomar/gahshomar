@@ -43,6 +43,7 @@ struct WatchRoot: View {
             case "coming": NavigationStack { ComingUpPage() }
             case "convert": NavigationStack { ConvertPage() }
             case "complications": ComplicationGallery(today: model.today)
+            case "stack": StackGallery(today: model.today)
             default:
                 TabView {
                     NavigationStack { TodayPage() }

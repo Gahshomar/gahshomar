@@ -31,12 +31,9 @@ struct DayComplicationView: View {
             default:
                 ZStack {
                     AccessoryWidgetBackground()
-                    VStack(spacing: -2) {
-                        Text(f.num(Int(p.day))).font(.title3.weight(.semibold))
-                        Text(data.lang == .en ? month.uppercased() : month).font(.system(size: 10, weight: .semibold))
-                            .lineLimit(1).minimumScaleFactor(0.6).widgetAccentable()
-                    }
-                    .padding(3)
+                    // The day alone, as large as fits: a month's name would be too small to read here.
+                    Text(f.num(Int(p.day))).font(.system(size: 30, weight: .semibold)).minimumScaleFactor(0.5).lineLimit(1)
+                        .widgetAccentable().padding(6)
                 }
             }
         }
@@ -44,15 +41,32 @@ struct DayComplicationView: View {
     }
 }
 
-/// Rectangular: "Friday" over "27 Azar 1405", only the Persian date (glance-persian-only).
+/// Rectangular: "Friday" over "27 Azar 1405". In the Smart Stack the next event stands under them; on a
+/// watch face it is only the date (glance-persian-only).
 struct NextView: View {
     let iso: String
+    let inStack: Bool
+    /// Another event than the next one, for the screenshots.
+    var event: GlanceData.Upcoming?
 
     var body: some View {
         let data = glanceData(), f = data.fmt
         VStack(alignment: .leading, spacing: 0) {
-            Text(f.weekday(iso)).font(.headline).widgetAccentable().lineLimit(1)
-            Text(f.long(iso, .persian)).font(.body.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+            Group {
+                Text(f.weekday(iso)).font(.headline).widgetAccentable()
+                Text(f.long(iso, .persian)).font(.body.weight(.semibold)).minimumScaleFactor(0.7)
+            }
+            .lineLimit(1).layoutPriority(1)
+            if inStack, let next = event ?? data.upcoming(from: iso, count: 1).first {
+                // "Sara's birthday · Tomorrow": a long name wraps, and gets smaller where the card is too low for it.
+                let text = next.title + f.sep + data.left(next.days)
+                ViewThatFits(in: .vertical) {
+                    Text(text).font(.footnote)
+                    Text(text).font(.system(size: 11))
+                    Text(text).font(.system(size: 9)).minimumScaleFactor(0.7)
+                }
+                .foregroundStyle(.secondary)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .environment(\.layoutDirection, data.lang.isRTL ? .rightToLeft : .leftToRight)
@@ -68,8 +82,34 @@ struct ComplicationGallery: View {
             VStack(spacing: 8) {
                 DayComplicationView(iso: today, family: .accessoryCircular).frame(width: 52, height: 52)
                 DayComplicationView(iso: today, family: .accessoryInline).font(.footnote)
-                NextView(iso: today).padding(6).background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.12)))
+                NextView(iso: today, inStack: false).padding(6)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.12)))
             }
         }
+    }
+}
+
+/// The Smart Stack's card with the next event, and with two longer names, at the height that a small watch
+/// gives it, for screenshots (launch argument -GahshomarPage stack).
+struct StackGallery: View {
+    let today: String
+
+    var body: some View {
+        let fa = glanceData().lang == .fa
+        let names = fa ? ["چهارشنبه‌سوری (شب)", "سالگرد ازدواج مادربزرگ و پدربزرگ و مهمانی بزرگ خانواده در باغ"]
+            : ["Chaharshanbe Suri (evening)", "Grandmother and Grandfather’s golden wedding anniversary party in the old garden"]
+        let left = 12 // the days on the longest of the usual lines
+        let long = names.map { GlanceData.Upcoming(id: $0, kind: .event, title: $0, when: "", days: left) }
+        ScrollView {
+            VStack(spacing: 4) {
+                card(nil)
+                ForEach(long) { card($0) }
+            }
+        }
+    }
+
+    private func card(_ event: GlanceData.Upcoming?) -> some View {
+        NextView(iso: today, inStack: true, event: event).frame(height: 62).padding(.horizontal, 6)
+            .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.12)))
     }
 }

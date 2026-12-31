@@ -32,12 +32,12 @@ final class MacUITests: XCTestCase {
 
     @discardableResult
     func launch(_ lang: AppLang, dark: Bool = false, demo: Bool = true, tour: Bool = false, widgets: Bool = false,
-                months: Bool = false, pins: String = "2026-12-18,2027-03-21", size: String = "1180x680",
+                months: Bool = false, pins: String = "2026-12-18,2027-03-21", size: String = "1180x680", today: String = "2026-12-18",
                 extra: [String] = []) -> Strings {
         app = XCUIApplication()
         app.launchArguments = [
             "-GahshomarReset", "YES",
-            "-GahshomarToday", "2026-12-18",
+            "-GahshomarToday", today,
             "-AppleLanguages", "(\(lang.rawValue))",
             "-AppleLocale", lang == .fa ? "fa_IR" : "en_US",
             "-GahshomarAppearance", dark ? "dark" : "light",
@@ -301,7 +301,7 @@ final class MacUITests: XCTestCase {
             launch(lang, dark: dark, widgets: true, size: "700x520")
             XCTAssertTrue(app.staticTexts[lang == .fa ? "۲۷" : "27"].firstMatch.exists)
             // The 2 x 2 widget has the year, and counts the events that it has no room for.
-            for part in lang == .fa ? ["۱۴۰۵", "۳ رویداد دیگر"] : ["1405", "3 more"] {
+            for part in lang == .fa ? ["۱۴۰۵", "۲ رویداد دیگر"] : ["1405", "2 more"] {
                 XCTAssertTrue(el("widgetSmall").descendants(matching: .any)
                     .matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", part, part)).firstMatch.exists, "no \(part)")
             }

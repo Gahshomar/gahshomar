@@ -37,12 +37,12 @@ final class GahshomarUITests: XCTestCase {
 
     @discardableResult
     func launch(_ lang: AppLang, dark: Bool = false, demo: Bool = true, tour: Bool = false, widgets: Bool = false,
-                pins: String = "2026-12-18,2027-03-21", width: Double? = nil, textSize: String? = nil,
+                pins: String = "2026-12-18,2027-03-21", width: Double? = nil, textSize: String? = nil, today: String = "2026-12-18",
                 extra: [String] = []) -> Strings {
         app = XCUIApplication()
         app.launchArguments = [
             "-GahshomarReset", "YES",
-            "-GahshomarToday", "2026-12-18",
+            "-GahshomarToday", today,
             "-AppleLanguages", "(\(lang.rawValue))",
             "-AppleLocale", lang == .fa ? "fa_IR" : "en_US",
             "-GahshomarAppearance", dark ? "dark" : "light",
@@ -431,7 +431,7 @@ final class GahshomarUITests: XCTestCase {
         }
     }
 
-    /// The widgets, at their sizes, in both languages and appearances (Persian date only).
+    /// The widgets, at their sizes, in both languages and appearances.
     func testWidgets() {
         for (lang, dark) in [(AppLang.fa, false), (.en, true), (.fa, true), (.en, false)] {
             let t = launch(lang, dark: dark, widgets: true)
@@ -441,9 +441,9 @@ final class GahshomarUITests: XCTestCase {
             let event = lang == .fa ? "سارا" : "Sara"
             let medium = el("widgetMedium").staticTexts.allElementsBoundByIndex.map(\.label)
             XCTAssertTrue(medium.contains { $0.contains(event) }, "medium widget lists no event: \(medium)")
-            // The 2 x 2 widget has the year, and Sara's birthday, Yalda, the memorial and Sadeh are too many for it.
+            // The 2 x 2 widget has the year, and two of Sara's birthday, Yalda, the memorial and Sadeh.
             let small = el("widgetSmall")
-            for text in lang == .fa ? ["۱۴۰۵", "تولد سارا", "۳ رویداد دیگر"] : ["1405", "Sara’s birthday", "3 more"] {
+            for text in lang == .fa ? ["۱۴۰۵", "تولد سارا", "شب یلدا", "۲ رویداد دیگر"] : ["1405", "Sara’s birthday", "Yalda", "2 more"] {
                 XCTAssertTrue(small.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch.exists,
                               "the small widget lacks \(text)")
             }
@@ -456,6 +456,7 @@ final class GahshomarUITests: XCTestCase {
             for id in ["glanceCircular", "glanceInline", "glanceRectangular"] {
                 let texts = el(id).staticTexts.allElementsBoundByIndex.map(\.label)
                 XCTAssertFalse(texts.isEmpty, "\(id) shows nothing")
+                if id == "glanceInline" { XCTAssertTrue(texts[0].hasPrefix("| "), "no line after the system's date: \(texts[0])") }
                 for t in texts {
                     XCTAssertFalse(t.contains(event), "\(id) shows an event: \(t)")
                     XCTAssertFalse(t.contains(lang == .fa ? "دسامبر" : "December"), "\(id) shows a Gregorian date: \(t)")
@@ -507,8 +508,10 @@ final class GahshomarUITests: XCTestCase {
             }
             let sadeh = lang == .fa ? "جشن سده" : "Sadeh"
             XCTAssertTrue(says("three", sadeh), "three events do not fit")
+            XCTAssertTrue(says("smaller", sadeh), "three events with a long name do not fit")
             XCTAssertFalse(says("more", sadeh))
-            XCTAssertTrue(says("more", lang == .fa ? "۳ رویداد دیگر" : "3 more"))
+            XCTAssertTrue(says("more", lang == .fa ? "شب یلدا" : "Yalda"))
+            XCTAssertTrue(says("more", lang == .fa ? "۲ رویداد دیگر" : "2 more"))
             settle()
             snap("widgets-small-\(lang.rawValue)-\(dark ? "dark" : "light")")
             el("widgetGallery").swipeUp()
@@ -660,13 +663,8 @@ final class GahshomarUITests: XCTestCase {
                 writeStep(["text": lang == .fa ? "آیپد در حالت عمودی" : "iPad in portrait", "test": "testTabletPortrait"])
                 sleep(4)
             }
-            // Portrait keeps the board from 800 points (11-inch and larger); an iPad mini (744)
-            // gets the phone layout, with the pinned dates on their own tab.
-            if app.windows.firstMatch.frame.width >= 800 {
-                XCTAssertTrue(el("pin-2027-01-11").waitForExistence(timeout: 3))
-            } else {
-                XCTAssertTrue(pinnedTab.waitForExistence(timeout: 3))
-            }
+            // Portrait keeps the board on every iPad (from 720 points; an iPad mini has 744).
+            XCTAssertTrue(el("pin-2027-01-11").waitForExistence(timeout: 3))
             snap("ipad-portrait-\(lang.rawValue)-\(dark ? "dark" : "light")")
             tap("export")
             XCTAssertTrue(el("toCalendar").waitForExistence(timeout: 5))

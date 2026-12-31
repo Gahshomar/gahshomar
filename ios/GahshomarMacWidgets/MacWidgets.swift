@@ -3,7 +3,7 @@ import SwiftUI
 import WidgetKit
 
 /// Desktop and Notification Center widgets on the Mac: the same views as the iPhone's
-/// (GahshomarWidgets/Views). Only the Persian date: the menu bar clock already shows the Gregorian one.
+/// (GahshomarWidgets/Views). Only the large one also has the Gregorian date, of the selected day.
 @main
 struct GahshomarMacWidgets: WidgetBundle {
     var body: some Widget {

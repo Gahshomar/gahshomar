@@ -21,7 +21,7 @@ struct WidgetGallery: View {
         let e = DayEntry(date: Date(), iso: today)
         HStack(alignment: .top, spacing: 24) {
             VStack(spacing: 24) {
-                tile(364, 170) { TodayView(entry: e, family: .systemMedium) }
+                tile(364, 170) { TodayView(entry: e) }
                 tile(364, 382) { MonthView(entry: e).id(changes) }
             }
             VStack(spacing: 24) {
@@ -29,6 +29,10 @@ struct WidgetGallery: View {
                     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("widgetSmall")
+                // The Dock icon on the same day, to see that the longest month fits.
+                let f = GlanceData().fmt, p = (try? ymdOf(iso: today, calendar: .persian)) ?? Ymd(year: 1405, month: 1, day: 1)
+                DockTileView(month: f.monthName(.persian, Int(p.month)), day: f.num(Int(p.day)), fa: f.lang == .fa)
+                    .frame(width: 128, height: 128)
             }
         }
         .padding(32)

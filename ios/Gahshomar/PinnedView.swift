@@ -41,6 +41,7 @@ struct PinnedView: View {
             }
             .padding(.horizontal, 12)
             .padding(.bottom, foldable ? 0 : 8)
+            .phoneColumn()
             .background(Color(.systemBackground))
             // The tour lights the title together with its rows.
             VStack(spacing: 0) {
@@ -75,6 +76,7 @@ struct PinnedView: View {
                 .id(model.prefs.lang)
             }
             .tourTarget(.pins, realTour)
+            .phoneColumn()
         }
         .background(Color(.systemGroupedBackground))
         .onChange(of: foldable) { _, _ in open = false }

@@ -48,7 +48,6 @@ public struct GlanceData {
     /// The next `count` events and occasions from `today`, each once, within `days` days
     /// (Coming up's 60 by default).
     public func upcoming(from today: String, count: Int, days: UInt32 = comingUpDays()) -> [Upcoming] {
-        let t = lang.strings
         let items = (try? book.upcoming(from: today, days: days, occasions: occasions)) ?? []
         var seen = Set<String>()
         var out: [Upcoming] = []
@@ -56,10 +55,14 @@ public struct GlanceData {
             let key = (it.kind == .event ? "e:" : "o:") + it.id
             if !seen.insert(key).inserted { continue }
             let n = Int((try? daysBetween(from: today, to: it.date)) ?? 0)
-            let rel = n == 0 ? t.todayW : n == 1 ? t.tomorrow : t.inDays(fmt.days(n))
             let title = it.kind == .event ? (book.get(id: it.id).map(fmt.title) ?? "") : fmt.occasion(it.id)
-            out.append(Upcoming(id: key, kind: it.kind, title: title, when: fmt.dayMonth(it.date, .persian) + fmt.sep + rel, days: n))
+            out.append(Upcoming(id: key, kind: it.kind, title: title, when: fmt.dayMonth(it.date, .persian) + fmt.sep + left(n), days: n))
         }
         return out
+    }
+    /// "Today", "Tomorrow", "in 3 days".
+    public func left(_ days: Int) -> String {
+        let t = lang.strings
+        return days == 0 ? t.todayW : days == 1 ? t.tomorrow : t.inDays(fmt.days(days))
     }
 }

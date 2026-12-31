@@ -35,7 +35,7 @@ struct DayProvider: TimelineProvider {
 }
 
 
-// MARK: today and coming up (medium), and the date alone
+// MARK: today and coming up (medium)
 
 
 struct BigDate: View {
@@ -81,41 +81,32 @@ struct UpcomingList: View {
 
 struct TodayView: View {
     let entry: DayEntry
-    let family: WidgetFamily
 
     var body: some View {
         let data = GlanceData()
         let t = data.lang.strings
-        Group {
-            if family == .systemMedium {
-                HStack(alignment: .top, spacing: 14) {
-                    BigDate(data: data, iso: entry.iso, size: 46)
-                        .frame(width: 100, alignment: .leading)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(data.lang == .fa ? "پیش رو" : "Coming up").font(.caption).foregroundStyle(.secondary)
-                        UpcomingList(items: data.upcoming(from: entry.iso, count: 3), compact: true)
-                        if data.upcoming(from: entry.iso, count: 1).isEmpty { Text(t.noUpcoming).font(.caption) }
-                    }
-                    Spacer(minLength: 0)
-                }
-            } else {
-                // The 2 x 2 size in StandBy and on the iPad's Lock Screen (HomeWidget); else it is SmallView.
-                BigDate(data: data, iso: entry.iso, size: 56)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        HStack(alignment: .top, spacing: 14) {
+            BigDate(data: data, iso: entry.iso, size: 46)
+                .frame(width: 100, alignment: .leading)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(data.lang == .fa ? "پیش رو" : "Coming up").font(.caption).foregroundStyle(.secondary)
+                UpcomingList(items: data.upcoming(from: entry.iso, count: 3), compact: true)
+                if data.upcoming(from: entry.iso, count: 1).isEmpty { Text(t.noUpcoming).font(.caption) }
             }
+            Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .environment(\.layoutDirection, data.lang.isRTL ? .rightToLeft : .leftToRight)
     }
 }
 
-/// The iPhone's Home Screen widget at any of its sizes.
+/// The Home Screen and desktop widget at 4 x 2 and 4 x 4 (SmallView is the 2 x 2 one).
 struct HomeView: View {
     let entry: DayEntry
     let family: WidgetFamily
 
     var body: some View {
-        if family == .systemLarge { MonthView(entry: entry) } else { TodayView(entry: entry, family: family) }
+        if family == .systemLarge { MonthView(entry: entry) } else { TodayView(entry: entry) }
     }
 }
 
@@ -281,7 +272,8 @@ struct LockView: View {
         Group {
             switch family {
             case .accessoryInline:
-                Text(f.long(entry.iso, .persian))
+                // Beside the system's own short date: "Thu 21 | 31 Ordibehesht 1405".
+                Text(verbatim: "| " + f.long(entry.iso, .persian))
             case .accessoryCircular:
                 ZStack {
                     AccessoryWidgetBackground()

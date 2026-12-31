@@ -2,9 +2,9 @@ import GahshomarKit
 import SwiftUI
 import WidgetKit
 
-/// Home Screen, Lock Screen and StandBy widgets. They show only Persian dates (the system already
-/// shows the Gregorian one); those on the Home Screen also list what is coming up
-/// (qa/decisions.yml glance-persian-only, small-widget-coming-up).
+/// Home Screen, Lock Screen and StandBy widgets. They show the Persian date (the system already shows the
+/// Gregorian one), and the large one the selected day in both calendars; those on the Home Screen also list
+/// what is coming up (qa/decisions.yml glance-persian-only, selected-day-both-calendars, small-widget-coming-up).
 @main
 struct GahshomarWidgetBundle: WidgetBundle {
     var body: some Widget {

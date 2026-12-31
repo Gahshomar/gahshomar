@@ -8,7 +8,6 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(Tour.self) private var tour
     @State private var sheet: Sheet?
-    @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @State private var tab = PhoneTab.calendar
     @State private var quietTour = Tour()
@@ -25,12 +24,14 @@ struct RootView: View {
         }
     }
 
-    /// The tablet layout needs about 800 points: below that (iPad mini upright, half or a third
-    /// of the screen in Split View, Slide Over) the phone layout fits better, at any size class.
-    static let tabletMinWidth: CGFloat = 800
+    /// The side column comes from 720 points (iPad mini upright). Below that (part of the screen in
+    /// Split View, Slide Over, a foldable iPhone upright) it is the phone layout, by width and not by
+    /// size class; its column is at most 640 points wide, centred.
+    static let tabletMinWidth: CGFloat = 720
+    static let phoneMaxWidth: CGFloat = 640
     @State private var width: CGFloat = 0
 
-    private func isTablet(_ width: CGFloat) -> Bool { sizeClass == .regular && width >= Self.tabletMinWidth }
+    private func isTablet(_ width: CGFloat) -> Bool { width >= Self.tabletMinWidth }
 
     var body: some View {
         GeometryReader { geo in
@@ -95,8 +96,10 @@ struct RootView: View {
                 }
                 .padding(.horizontal, 12)
                 .padding(.bottom, 8)
+                .phoneColumn()
                 .background(Color(.systemBackground))
                 DayList(edit: { sheet = .editor($0, isNew: false) })
+                    .phoneColumn()
             }
             .background(Color(.systemGroupedBackground))
             .tabItem { Label(t.calendarTab, systemImage: "calendar") }
@@ -126,6 +129,13 @@ private struct TabBarBackground: ViewModifier {
 }
 
 enum PhoneTab { case calendar, pinned }
+
+extension View {
+    /// The phone layout's column in a wider window: in the middle, its background from edge to edge.
+    func phoneColumn() -> some View {
+        frame(maxWidth: RootView.phoneMaxWidth).frame(maxWidth: .infinity)
+    }
+}
 
 /// The top row of both iPhone tabs: Persian | Gregorian, Today, New event and the ⋯ menu. A row of
 /// its own, not a toolbar: on an iPhone SE at large text sizes a toolbar hides what does not fit.

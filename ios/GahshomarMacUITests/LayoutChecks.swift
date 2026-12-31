@@ -8,7 +8,7 @@ import XCTest
 extension MacUITests {
     func testLayouts() {
         continueAfterFailure = true
-        let sizes = ["800x600", "900x700", "1024x700", "1180x680", "1279x760", "1280x760", "1440x900", "1560x680", "1920x1050"]
+        let sizes = ["800x600", "900x700", "1024x700", "1180x680", "1359x760", "1360x760", "1440x900", "1560x680", "1920x1050"]
         for size in sizes {
             for lang in AppLang.allCases {
                 let dark = size.hasPrefix("1440") || size.hasPrefix("900")
@@ -22,16 +22,29 @@ extension MacUITests {
                 app.terminate()
             }
         }
+        // The longest date, 31 Ordibehesht 1405: in the window, in the widgets and on the Dock icon.
+        for lang in AppLang.allCases {
+            let date = lang == .fa ? "۳۱ اردیبهشت ۱۴۰۵" : "31 Ordibehesht 1405"
+            launch(lang, pins: "2026-05-21,2026-12-28", today: "2026-05-21")
+            checkLayout("layout-longest-\(lang.rawValue)")
+            if !app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", date, date)).firstMatch.exists {
+                report("\(date) is not whole")
+            }
+            app.terminate()
+            launch(lang, widgets: true, size: "700x520", today: "2026-05-21")
+            snap("layout-longest-\(lang.rawValue)-widgets", of: app.windows.firstMatch)
+            app.terminate()
+        }
     }
 
-    /// Three panes from 1280 points: the pinned table beside the month, not under it.
+    /// Three panes from 1360 points: the pinned table beside the month, not under it.
     func checkPanes(_ size: String, _ tag: String) {
         let width = Double(size.split(separator: "x")[0]) ?? 0
         let grid = el("grid").frame, pins = el("pinnedTable").frame
         guard !grid.isEmpty, !pins.isEmpty else { return report("\(tag): no grid or pinned table") }
         let beside = pins.minY < grid.maxY - 20
-        if width >= 1280 && !beside { report("\(tag): pinned table not in a pane of its own") }
-        if width < 1280 && beside { report("\(tag): pinned table should be under the month") }
+        if width >= 1360 && !beside { report("\(tag): pinned table not in a pane of its own") }
+        if width < 1360 && beside { report("\(tag): pinned table should be under the month") }
     }
 
     /// Every pinned date shows both calendars (today and Nowruz are pinned).
