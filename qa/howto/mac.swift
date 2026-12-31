@@ -122,6 +122,7 @@ extension MacUITests {
         walk.take("bar")
         walk.click("panel", app.statusItems.firstMatch, wait: 2)
         XCTAssertTrue(el("panelDate").waitForExistence(timeout: 5))
+        XCTAssertTrue(el("panelOtherDate").exists) // the selected day in both calendars
     }
 
     /// The app turned Persian, starting in English.
