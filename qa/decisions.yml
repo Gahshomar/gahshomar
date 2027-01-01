@@ -1086,6 +1086,15 @@ rules:
     applies: [site]
     review: Do all Android buttons of the website lead to the two steps, the group first, in both languages, and does none offer a file or the internal test?
 
+  - id: iphone-through-testflight
+    since: 2026-12-31
+    rule: >-
+      The website offers the iPhone, iPad and Apple Watch app through its public TestFlight beta,
+      which anyone can join, until the app is public in the App Store. Until then it has no link to
+      the App Store. The Mac app is not in this beta, so the Mac page does not offer it.
+    applies: [site]
+    review: Do the iPhone buttons of the website open the public TestFlight page in both languages, does the text say what TestFlight is, and is there no App Store link and no such button for the Mac?
+
   - id: howto-videos-no-captions
     since: 2026-12-24
     rule: >-

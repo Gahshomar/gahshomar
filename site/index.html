@@ -345,6 +345,8 @@ footer .sp{flex:1}
 
 <script>
 {
+// The public beta for iPhone, iPad and Apple Watch, until the app is in the App Store.
+const TESTFLIGHT = 'https://testflight.apple.com/join/9sggzpdq';
 const T = {
   en: {
     name: 'Gahshomar', navF: 'Features', navD: 'Devices', navS: 'Open source', open: 'Open the app', get: 'Get it for your device',
@@ -377,7 +379,7 @@ const T = {
     devs: [
       ['web', 'Web', 'ok', 'Any browser on any device. Add it to your home screen and it opens like an app.', 'Open the app', 'app/'],
       ['android', 'Android and Wear OS', 'test', 'Phones, foldables and tablets, with widgets and a Quick Settings tile, plus a watch app with a tile and today’s Persian date on the watch face.', 'Join the test', ''],
-      ['apple', 'iPhone and iPad', 'test', 'Home and Lock Screen widgets, Siri shortcuts and an Apple Watch app.', '', '', 'App Store later.'],
+      ['apple', 'iPhone and iPad', 'test', 'Home and Lock Screen widgets, Siri shortcuts and an Apple Watch app.', 'Join the test', TESTFLIGHT, 'With Apple’s TestFlight app. App Store later.'],
       ['garmin', 'Garmin watches', 'ok', 'A Connect IQ app for 49 Garmin watches: a glance, today, coming occasions and a converter between Persian and Gregorian dates.', 'Connect IQ Store', 'https://apps.garmin.com/apps/4d0848a4-7c47-444b-9441-548aa257ba0a'],
       ['mac', 'Mac', 'plan', 'A menu bar date and desktop widgets.'],
       ['win', 'Windows', 'plan', 'A tray date, Widgets board and Jump List.'],
@@ -416,7 +418,7 @@ const T = {
     devs: [
       ['web', 'وب', 'ok', 'در هر مرورگر و هر دستگاهی. آن را به صفحهٔ اصلی بیفزایید تا مثل یک برنامه باز شود.', 'باز کردن برنامه', 'app/'],
       ['android', 'اندروید و Wear OS', 'test', 'گوشی، تاشو و تبلت، با ابزارک و کاشی تنظیمات سریع، و برنامهٔ ساعت با یک کاشی و تاریخ شمسی امروز روی صفحهٔ ساعت.', 'پیوستن به آزمایش', ''],
-      ['apple', 'آیفون و آیپد', 'test', 'ابزارک صفحهٔ اصلی و قفل، میان‌برهای Siri و برنامهٔ اپل واچ.', '', '', 'به‌زودی در اپ‌استور.'],
+      ['apple', 'آیفون و آیپد', 'test', 'ابزارک صفحهٔ اصلی و قفل، میان‌برهای Siri و برنامهٔ اپل واچ.', 'پیوستن به آزمایش', TESTFLIGHT, 'با برنامهٔ TestFlight اپل. اپ‌استور در گام بعدی است.'],
       ['garmin', 'ساعت‌های گارمین', 'ok', 'برنامهٔ Connect IQ برای ۴۹ مدل ساعت گارمین: نگاه سریع، امروز، مناسبت‌های پیش رو و تبدیل تاریخ شمسی و میلادی.', 'فروشگاه Connect IQ', 'https://apps.garmin.com/apps/4d0848a4-7c47-444b-9441-548aa257ba0a'],
       ['mac', 'مک', 'plan', 'تاریخ در نوار منو و ابزارک‌های میز کار.'],
       ['win', 'ویندوز', 'plan', 'تاریخ در سینی سیستم، صفحهٔ ابزارک‌ها و Jump List.'],
@@ -547,7 +549,8 @@ const PT = {
         get: ['Sign in to Google first, then join our Google Group. It’s how Google Play knows you’re in the test.', 'Open the test page, choose to become a tester, then install Gahshomar from Google Play. New versions arrive like any other update.', 'If Google Play says the app isn’t available, check that it’s the same account, and try again a few minutes after you joined the group.', 'Needs Android 8 or newer. The watch app comes to Google Play later.'] },
       apple: { h: 'Gahshomar for iPhone and iPad', lede: 'Built with SwiftUI and Apple’s own controls, so it sits beside Apple Calendar as if Apple made it.',
         f: [['Widgets', 'Home Screen and Lock Screen widgets with today’s Persian date and what’s coming up.'], ['Siri and Shortcuts', 'Ask for today’s Persian date or convert a day, through App Intents.'], ['iPad', 'Pinned dates beside or under the month, and a side column you can widen.'], ['Into Apple Calendar', 'Export your yearly events with reminders, then let Calendar remind you.'], ['Fast to change', 'Persian or Gregorian, month and year are each one tap away.'], ['Apple Watch', 'Today, coming up and a date converter on your wrist, with complications on the watch face.']],
-        get: ['Not in the App Store yet. The app is being tested with a small group through TestFlight.', 'The App Store comes later.'] },
+        btn: 'Join the test', href: TESTFLIGHT,
+        get: ['Anyone can join the test, for free. It runs through TestFlight, Apple’s own app for trying apps before they are in the App Store.', 'Open the link on your iPhone or iPad, install TestFlight if you don’t have it, then accept and install Gahshomar. New versions arrive in TestFlight.', 'Needs iOS or iPadOS 17 or newer. The Apple Watch app comes with the iPhone app and needs watchOS 10 or newer.', 'The App Store comes later.'] },
       garmin: { h: 'Gahshomar for Garmin watches', lede: 'A free Connect IQ app for 49 Garmin watches: a glance in your widget loop, today’s Persian date, the coming occasions and a date converter, in Garmin’s own dark look.',
         f: [['Today', 'The weekday, the Persian date and the next occasion.'], ['Two dates', 'Persian above, Gregorian below. Change the day, month or year of either one and the other follows.'], ['Glance', 'Today’s Persian date, right in the widget loop.'], ['Coming up', 'Yalda night, Nowruz and other occasions of the next 60 days, with a countdown.'], ['Watch faces', 'Put the Persian date on watch faces that show complications: the day, with the month, or with the year too. One update a day, and you can turn it off.'], ['Buttons or touch', 'Works on button-only watches and on touch screens.'], ['Many watches', 'Forerunner, Venu, vívoactive, Instinct, epix, fēnix, Enduro and MARQ, with AMOLED or MIP screens.'], ['Free', 'Free on the Connect IQ Store, like the rest of Gahshomar.']],
         btn: 'Get it on the Connect IQ Store', href: 'https://apps.garmin.com/apps/4d0848a4-7c47-444b-9441-548aa257ba0a', get: ['Free on the Garmin Connect IQ Store, for 49 Garmin watches.', 'Install it from the Connect IQ app on your phone.'] },
@@ -585,7 +588,8 @@ const PT = {
         get: ['اول وارد حساب گوگل شوید، سپس عضو گروه گوگل ما شوید. گوگل‌پلی از همین راه می‌فهمد که در آزمایش هستید.', 'صفحهٔ آزمایش را باز کنید، آزمایش‌کننده شوید و گاه‌شمار را از گوگل‌پلی نصب کنید. نسخه‌های تازه مثل هر به‌روزرسانی دیگری می‌رسند.', 'اگر گوگل‌پلی گفت برنامه در دسترس نیست، ببینید حساب همان باشد و چند دقیقه پس از عضویت در گروه دوباره امتحان کنید.', 'اندروید ۸ یا تازه‌تر لازم است. برنامهٔ ساعت بعدها به گوگل‌پلی می‌آید.'] },
       apple: { h: 'گاه‌شمار برای آیفون و آیپد', lede: 'با SwiftUI و کنترل‌های خود اپل ساخته شده، پس کنار تقویم اپل می‌نشیند انگار اپل ساخته است.',
         f: [['ابزارک‌ها', 'ابزارک‌های صفحهٔ اصلی و قفل با تاریخ شمسی امروز و پیش رو.'], ['Siri و Shortcuts', 'تاریخ شمسی امروز را بپرسید یا روزی را تبدیل کنید، با App Intents.'], ['آیپد', 'سنجاق‌ها کنار یا زیر ماه و ستون کناری که می‌توانید پهن‌ترش کنید.'], ['به تقویم اپل', 'رویدادهای سالانه را با یادآوری بفرستید و بگذارید تقویم یادتان بیندازد.'], ['تغییر سریع', 'شمسی یا میلادی، ماه و سال، هر کدام با یک لمس.'], ['اپل واچ', 'امروز، پیش رو و تبدیل تاریخ روی مچ، با کمپلیکیشن روی صفحهٔ ساعت.']],
-        get: ['هنوز در اپ‌استور نیست. برنامه با گروهی کوچک در TestFlight آزمایش می‌شود.', 'اپ‌استور در گام بعدی است.'] },
+        btn: 'پیوستن به آزمایش', href: TESTFLIGHT,
+        get: ['هر کسی می‌تواند رایگان به آزمایش بپیوندد. آزمایش با TestFlight انجام می‌شود، برنامهٔ خود اپل برای امتحان کردن برنامه‌ها پیش از آمدنشان به اپ‌استور.', 'پیوند را روی آیفون یا آیپد باز کنید، اگر TestFlight را ندارید نصبش کنید، سپس دعوت را بپذیرید و گاه‌شمار را نصب کنید. نسخه‌های تازه در TestFlight می‌رسند.', 'به iOS یا iPadOS نسخهٔ ۱۷ یا تازه‌تر نیاز دارد. برنامهٔ اپل واچ همراه برنامهٔ آیفون می‌آید و به watchOS نسخهٔ ۱۰ یا تازه‌تر نیاز دارد.', 'اپ‌استور در گام بعدی است.'] },
       garmin: { h: 'گاه‌شمار برای ساعت‌های گارمین', lede: 'برنامهٔ رایگان Connect IQ برای ۴۹ مدل ساعت گارمین: نگاه سریع در فهرست ابزارک‌ها، تاریخ شمسی امروز، مناسبت‌های پیش رو و تبدیل تاریخ، با ظاهر تیرهٔ خود گارمین.',
         f: [['امروز', 'روز هفته، تاریخ شمسی و مناسبت بعدی.'], ['دو تاریخ', 'شمسی بالا، میلادی پایین. روز، ماه یا سال هر کدام را عوض کنید، دیگری هم عوض می‌شود.'], ['نگاه سریع', 'تاریخ شمسی امروز، در فهرست ابزارک‌ها.'], ['پیش رو', 'شب یلدا، نوروز و دیگر مناسبت‌های ۶۰ روز آینده، با شمارش معکوس.'], ['صفحه‌ساعت', 'تاریخ شمسی روی صفحه‌ساعت‌هایی که کمپلیکیشن نشان می‌دهند: فقط روز، با ماه، یا با سال هم. روزی یک بار به‌روز می‌شود و می‌توانید خاموشش کنید.'], ['دکمه یا لمس', 'روی ساعت‌های دکمه‌ای و لمسی کار می‌کند.'], ['مدل‌های گوناگون', 'Forerunner، Venu، vívoactive، Instinct، epix، fēnix، Enduro و MARQ، با صفحهٔ AMOLED یا MIP.'], ['رایگان', 'رایگان در فروشگاه Connect IQ، مثل بقیهٔ گاه‌شمار.']],
         btn: 'دریافت از فروشگاه Connect IQ', href: 'https://apps.garmin.com/apps/4d0848a4-7c47-444b-9441-548aa257ba0a', get: ['رایگان در فروشگاه Connect IQ گارمین، برای ۴۹ مدل ساعت گارمین.', 'آن را از برنامهٔ Connect IQ روی گوشی نصب کنید.'] },
