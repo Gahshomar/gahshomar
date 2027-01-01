@@ -54,6 +54,35 @@ public enum Spotlight {
         record.filter { !deleted.contains($0) || newest.contains($0) }
     }
 
+    /// What the last call of `index` asked of the device's search, and the answers.
+    public struct Report: Equatable, Sendable {
+        /// The titles it asked to write; none before the first call.
+        public var asked: [String] = []
+        /// "none" (not asked), "waiting", "ok" or "failed" with the error.
+        public var write = "none"
+        public var deletion = "none"
+
+        public init() {}
+
+        /// Said where the write is asked for, not before: an app that waits with it has asked for nothing.
+        mutating func ask(_ titles: [String]) {
+            asked = titles
+            write = "waiting"
+        }
+
+        /// "asked=1 write=ok deletion=waiting query=0": how many of the titles have `word`, the answers,
+        /// and what the app finds itself. The UI test reads it (testSearch).
+        public func line(for word: String, query: String) -> String {
+            "asked=\(asked.filter { $0.contains(word) }.count) write=\(write) deletion=\(deletion) query=\(query)"
+                .replacingOccurrences(of: "\n", with: " ")
+        }
+
+        static func answer(_ error: Error?) -> String { error.map { "failed (\($0))" } ?? "ok" }
+    }
+
+    /// Only for the UI test of the search, which sets it; nil for everyone else, and then nothing is kept.
+    @MainActor public static var report: Report?
+
     #if canImport(CoreSpotlight)
     public static let activityType = CSSearchableItemActionType
     private static let domain = "org.gahshomar.events"
@@ -81,12 +110,16 @@ public enum Spotlight {
         // record only once it has left the index; if that fails or the app ends first, the next time does it.
         let now = found.map(\.uniqueIdentifier)
         newest = now
+        if report != nil { report = Report() }
+        let titles = found.compactMap(\.attributeSet.title)
         // `done` waits for both the write and the deletion.
         let both = DispatchGroup()
         both.enter()
         let write: @Sendable (String) -> Void = { when in
             index.indexSearchableItems(found) { error in
                 log.notice("search has \(found.count) items (\(when, privacy: .public)), error: \(String(describing: error), privacy: .public)")
+                let answer = Report.answer(error)
+                Task { @MainActor in report?.write = answer }
                 both.leave()
             }
         }
@@ -100,8 +133,11 @@ public enum Spotlight {
             // for before any later call can write the same item again, not after.
             if !out.isEmpty {
                 both.enter()
+                report?.deletion = "waiting"
                 index.deleteSearchableItems(withIdentifiers: out) { error in
+                    let answer = Report.answer(error)
                     Task { @MainActor in
+                        report?.deletion = answer
                         if let error { log.error("search keeps deleted items: \(error, privacy: .public)") } else {
                             let kept = UserDefaults.standard
                             kept.set(record(kept.stringArray(forKey: recordKey) ?? [], without: out, newest: newest), forKey: recordKey)
@@ -110,6 +146,7 @@ public enum Spotlight {
                     }
                 }
             }
+            report?.ask(titles)
             write("asked with the deletion")
         } else {
             // The same the first time: the write is asked for straight after the deletion, not only in
@@ -124,17 +161,22 @@ public enum Spotlight {
             // writes its own again, and these could hold an event deleted in between.
             log.notice("search: first time, all of the app's items make way for \(found.count)")
             both.enter()
+            report?.deletion = "waiting"
             index.deleteSearchableItems(withDomainIdentifiers: [domain]) { error in
                 log.notice("search: the old items made way, error: \(String(describing: error), privacy: .public)")
+                let answer = Report.answer(error)
                 Task { @MainActor in
+                    report?.deletion = answer
                     if error == nil, newest == now {
                         UserDefaults.standard.set(now, forKey: recordKey)
                         both.enter()
+                        report?.ask(titles)
                         write("again, after the old items made way")
                     }
                     both.leave()
                 }
             }
+            report?.ask(titles)
             write("asked with the deletion")
         }
         both.notify(queue: .main) { done() }

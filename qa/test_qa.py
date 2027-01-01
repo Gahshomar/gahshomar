@@ -556,6 +556,85 @@ def test_lock_line_between_dates(tmp_path, monkeypatch):
     assert len(said) == 1 and said[0].startswith('testWidgets:'), said
 
 
+def test_only_test_search_repeats(tmp_path, monkeypatch):
+    """Rule only-test-search-repeats: testSearch alone may repeat its search, a limited number of times, while
+    the app is not at fault, each time with a warning in the log; the usual ways to repeat another test are found."""
+    ui, wf, play, pad = check.IOS_UI_TESTS, '.github/workflows/ios.yml', 'web/playwright.config.ts', 'ios/GahshomarMacUITests/MacUITests.swift'
+    tree = [ui, wf, play, pad]
+    assert check.only_test_search_repeats(check.tracked()) == []
+    for f in tree:
+        (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(os.path.join(ROOT, f), tmp_path / f)
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    assert check.only_test_search_repeats(tree) == []
+    assert check.only_test_search_repeats(['web/index.html']) == []  # a tree without the app has nothing to say
+
+    def broken(f, old, new):
+        """The check's words about the tree with the first `old` in `f` turned into `new`."""
+        path = tmp_path / f
+        text = path.read_text(encoding='utf-8')
+        assert old in text, f'{f} no longer has {old!r}: this test must follow the code'
+        path.write_text(text.replace(old, new, 1), encoding='utf-8')
+        said = check.only_test_search_repeats(tree)
+        path.write_text(text, encoding='utf-8')
+        assert len(said) == 1, said
+        return said[0]
+
+    # A runner that repeats.
+    only = '"${only[@]}" -resultBundlePath ios/TestResults.xcresult\n'
+    assert 'runs failed tests again' in broken(wf, only, '-retry-tests-on-failure ' + only)
+    for retries in ('2', 'process.env.CI ? 2 : 0', '\n    process.env.CI ? 2 : 0', 'Number(process.env.RETRIES)'):
+        assert 'runs failed tests again' in broken(play, 'retries: 0', 'retries: ' + retries), retries
+    # The workflows: a second start, a loop, a step after a failure, tests that may fail.
+    again = 'xcodebuild test-without-building -project ios/Gahshomar.xcodeproj -scheme Gahshomar'
+    assert 'more than once' in broken(wf, only, only.rstrip() + ' || ' + again + '\n')
+    assert 'more than once' in broken(wf, '! grep -q "^Test Case .* started" test.log && ', '')
+    once = check.NONE_STARTED
+    for loop in ('for i in 1 2 3; do run && break; done', 'for i in $(seq 3); do run && break; done', 'until run; do sleep 5; done',
+                 'for i in a b; do\n            run\n          done', 'n=0\n          while [ $n -lt 3 ]; do run && n=3; n=$((n+1)); done'):
+        assert 'a loop starts the same tests again' in broken(wf, once, loop), loop
+    assert 'only after a failure' in broken(wf, "if: matrix.suite == 'ui-system'\n", "if: failure() && matrix.suite == 'ui-system'\n")
+    assert 'its tests may fail' in broken(wf, "if: matrix.suite == 'ui-system'\n", "if: matrix.suite == 'ui-system'\n        continue-on-error: true\n")
+    assert 'its tests may fail' in broken(wf, '    timeout-minutes: 80\n', '    timeout-minutes: 80\n    continue-on-error: true\n')
+    # The UI tests, of the iPhone and of the Mac.
+    pins = '    func testPins() {\n'
+    assert 'outside testSearch' in broken(ui, pins, pins + '        bringBack()\n')
+    assert 'opens the app again and again' in broken(ui, pins, pins + '        for _ in 1...3 {\n            if el("x").exists { break }\n            launch(.en)\n        }\n')
+    assert 'opens the app again and again' in broken(ui, pins, pins + '        while !el("x").exists { app.terminate(); launch(.en) }\n')
+    assert 'a helper to repeat with' in broken(ui, pins, '    func withRetry(_ body: () -> Bool) {}\n' + pins)
+    for f in (ui, pad):
+        assert 'runs its tests itself' in broken(f, '    override func setUpWithError()', '    override func invokeTest() { super.invokeTest() }\n    override func setUpWithError()')
+    # testSearch itself.
+    assert 'not limited' in broken(ui, 'let most = 4', 'let most = 40')
+    assert 'not limited' in broken(ui, 'guard repeats < most, ', 'guard ')
+    assert 'without reading anew' in broken(ui, 'guard appAsked() else { return false }', '')
+    assert 'has not answered' in broken(ui, 'index.contains("write=waiting") || ', '')
+    assert 'did not ask for' in broken(ui, 'index.contains("asked=1 ") && ', '')
+    assert 'its number and its reason' in broken(ui, '::warning title=testSearch repeats its search::', '')
+    assert 'its number and its reason' in broken(ui, '"\\(trouble). The app asked', '"The app asked')
+    assert 'without a field' in broken(ui, '::warning title=testSearch opened the search again::', '')
+    assert 'bringBack does not ask just once more' in broken(ui, '::warning title=The simulator did not bring the app back::', '')
+    assert 'without asking mayRepeat' in broken(ui, 'guard mayRepeat() else { return nil }', '_ = mayRepeat()')
+    assert 'a wrong date' in broken(ui, 'if let wrong = wrongDate(words) {', 'if let wrong = Optional(event) {')
+    assert 'the deleted event' in broken(ui, 'find(title, shown: false)', 'find(title, shown: 1 == 2)')
+    assert "the app's index first" in broken(ui, '        waitForIndex(atMost: 5 * 60)\n', '')
+    assert "its event's title too" in broken(pad, '"Violin exam"', '"Viola exam"')
+
+
+def test_starts_of_tests_in_a_shell_script():
+    """What rule only-test-search-repeats takes for a start of tests, and for a loop that repeats them."""
+    def says(script):
+        lines, loops = check.test_starts(script)
+        return len(lines), len(loops)
+    assert says('xcodebuild build-for-testing -scheme A -quiet\n# xcodebuild test\n') == (0, 0)
+    assert says('xcodebuild \\\n  test -scheme A\n') == (1, 0)
+    # The same tests in two languages are two tests, and so are two devices.
+    assert says('for lang in en fa; do\n  L=$lang xcodebuild test -scheme A || status=1\ndone\n') == (1, 0)
+    assert says('for try in one two; do\n  xcodebuild test -scheme A && break\ndone\n') == (1, 1)
+    # A loop that waits for something else is none of the rule's business.
+    assert says('for _ in $(seq 60); do\n  ready && break\n  sleep 3\ndone\nnpm test\n') == (1, 0)
+    assert says('go() {\n  npx playwright test\n}\ngo || go\n') == (2, 0)
+
 def test_ios_jobs_share_the_phone_tests_without_losing_one():
     """ios.yml runs the phone's UI tests in two jobs on each iOS: SYSTEM_TESTS in a job of their own, the
     rest in the job that the website's and the App Store's pictures come from. Every test still runs

@@ -1463,6 +1463,185 @@ def privacy_covers_every_app(files):
     return bad
 
 
+# ---- One test may repeat, and says so (rule only-test-search-repeats) ----------------------------
+# This reads texts. It finds the usual ways to repeat a test, and does not prove that there is no other.
+IOS_UI_TESTS = 'ios/GahshomarUITests/GahshomarUITests.swift'
+# What tells a test runner to run failed tests again: xcodebuild, Xcode's test plans, Playwright, pytest,
+# Gradle, an action. A number of retries has to be a plain 0: `process.env.CI ? 2 : 0` is not.
+RUN_AGAIN = re.compile(r'-retry-tests-on-failure|-run-tests-until-failure|-test-iterations|testRepetitionMode'
+                       r'|\bretries["\']?\s*[:=](?!\s*["\']?0["\']?\s*(?:[,;})#\n]|//|$))|--retries[= ](?!0\b)|--reruns\b|\bmaxRetries\b'
+                       r'|org\.gradle\.test-retry|\buses:\s*\S*retry')
+RUNNER_FILES = ['.github/*', '*.yml', '*.yaml', '*.sh', '*.xctestplan', '*.kts', '*.toml', '*package.json', '*.config.ts', '*.config.js', '*.config.mjs', '*.spec.ts']
+# What starts tests, in a shell line.
+STARTS_TESTS = re.compile(r'\bxcodebuild\s(?:[^|;&]*\s)?test(?:-without-building)?(?=\s|$)|\b(?:swift|cargo|dotnet|playwright) test\b|\bcargo nextest\b'
+                          r'|-m pytest\b|^\s*pytest\b|\bnpm (?:run )?(?:test|e2e)\b|\bgradlew\b.*\b(?:connected|test)\w*'
+                          r'|\b(?:watch-sync-test|record-flows)\.sh\b')
+# A Mac that started no test may be asked once more (ios.yml, job newest).
+NONE_STARTED = 'run || { ! grep -q "^Test Case .* started" test.log && echo "No test started: trying once more" && run; } || ok=1'
+# Test steps that may fail, and why: (workflow, step).
+MAY_FAIL = {('windows.yml', 'Pictures of every step for the how-to video'): 'material for a film, not a check of the app'}
+# Steps that start the same tests twice, and why.
+MAY_START_TWICE = {('windows.yml', 'Update the app and check that it kept everything'): 'once before the update and once after it'}
+
+
+def _shell(script):
+    """The script without comments, each command that goes over several lines in one."""
+    lines = [l for l in script.splitlines() if not l.lstrip().startswith('#')]
+    return re.sub(r'\\\n\s*', ' ', '\n'.join(lines)) + '\n'
+
+
+def test_starts(script):
+    """(the lines that start tests, what is wrong with its loops). A function that starts tests counts where it is called."""
+    text, called = _shell(script).replace(NONE_STARTED, 'run'), []
+    for m in list(re.finditer(r'^([ \t]*)(?:function )?(\w+) ?\(\) ?\{(?:\n.*?\n\1\}|.*\})[ \t]*$', text, re.M | re.S)):
+        if any(STARTS_TESTS.search(l) for l in m.group(0).splitlines()):
+            called.append(m.group(2))
+            text = text.replace(m.group(0), '')
+    call = re.compile(r'(?:^|[;&|{!]|\b(?:do|then|else|if|until|while)\b)\s*(?:%s)(?=\s|;|$)' % '|'.join(called)) if called else None
+
+    def starts(line):
+        return len(STARTS_TESTS.findall(line)) + (len(call.findall(line)) if call else 0)
+
+    lines, loops, bad = [], [], []
+    for line in text.splitlines():
+        lines += [line.strip()] * starts(line)
+        for part in re.split(r';|(?<=\bdo)\s', line):
+            part = part.strip()
+            head = re.match(r'(for|while|until)\b(.*)', part)
+            if head and not part.endswith(':'):  # `for x in y:` is Python's
+                loops.append([part, ''])
+            elif re.match(r'done\b', part) and loops:
+                head, body = loops.pop()
+                if loops:
+                    loops[-1][1] += body
+                if not any(starts(l) for l in (head + '\n' + body).splitlines()):
+                    continue
+                each = re.match(r'for (\w+) in (.*)', head)
+                numbers = each and re.fullmatch(r'[\d\s]+|.*\bseq\b.*|\{\d+\.\.\d+\}', each.group(2).strip())
+                if not each or numbers or not re.search(r'\$\{?%s\b' % each.group(1), body) or re.search(r'\bbreak\b|\bexit 0\b', body):
+                    bad.append(head)
+                continue
+            if loops and not head:
+                loops[-1][1] += part + '\n'
+    return lines, bad
+
+
+def workflow_repeats(name, workflow):
+    """What in a parsed workflow starts tests again or lets them fail."""
+    bad = []
+    for job_name, job in ((workflow or {}).get('jobs') or {}).items():
+        tests = False
+        for i, step in enumerate(job.get('steps') or [], 1):
+            script = step.get('run') or (step.get('with') or {}).get('script') or ''
+            lines, loops = test_starts(str(script))
+            where = f'.github/workflows/{name}: job {job_name}, step "{step.get("name") or i}"'
+            bad += [f'{where}: a loop starts the same tests again ({head})' for head in loops]
+            if not lines:
+                continue
+            tests = True
+            twice = sum('xcodebuild' in l or not STARTS_TESTS.search(l) for l in lines) > 1 or len(set(lines)) < len(lines)
+            if twice and (name, step.get('name')) not in MAY_START_TWICE:
+                bad.append(f'{where}: starts tests more than once')
+            condition = str(step.get('if') or '')
+            if re.search(r"\bfailure\(\)|== *'failure'", condition) and 'success()' not in condition:
+                bad.append(f'{where}: starts tests only after a failure')
+            if step.get('continue-on-error') and (name, step.get('name')) not in MAY_FAIL:
+                bad.append(f'{where}: its tests may fail (continue-on-error)')
+        if tests and job.get('continue-on-error'):
+            bad.append(f'.github/workflows/{name}: job {job_name}: its tests may fail (continue-on-error)')
+    return bad
+
+
+def ui_test_repeats(f, swift):
+    """The ways of repeating a test in a UI test file that a text can show. `openApp`, `bringBack` and testSearch are left out by the caller."""
+    bad = []
+    code = re.sub(r'(?m)^\s*//.*$', '', swift)
+    for m in re.finditer(r'override func (?:invokeTest|performTest|run|perform)\b|\bdefaultTestSuite\b', code):
+        bad.append(f'{f}: {m.group(0).strip()}: runs its tests itself')
+    for m in re.finditer(r'\bfunc (\w*(?:retry|retries|attempt|repeat|relaunch|untilpass)\w*)', code, re.I):
+        bad.append(f'{f}: {m.group(1)}: a helper to repeat with, outside testSearch')
+    for m in re.finditer(r'(?m)^[ \t]*(for \w+ in [^\n{]*\.\.[.<][^\n{]*|while\b[^\n{]*|repeat )\{', code):
+        depth, end = 1, m.end()
+        while depth and end < len(code):
+            depth += {'{': 1, '}': -1}.get(code[end], 0)
+            end += 1
+        if re.search(r'\blaunch\(|\bopenApp\(|\.activate\(\)', code[m.end():end]):
+            bad.append(f'{f}: "{m.group(1).strip()}": a loop opens the app again and again')
+    return bad
+
+
+def only_test_search_repeats(files):
+    bad = []
+    for f in files:
+        if f == 'qa/decisions.yml' or not matches(f, RUNNER_FILES):
+            continue
+        text = text_of(f) or ''
+        for m in RUN_AGAIN.finditer(text):
+            line = text.count('\n', 0, m.start()) + 1
+            bad.append(f'{f}:{line}: runs failed tests again; only testSearch may repeat, inside itself')
+        if re.fullmatch(r'\.github/workflows/[^/]+\.ya?ml', f):
+            bad += workflow_repeats(os.path.basename(f), yaml.safe_load(text))
+        elif f.endswith('.sh'):
+            lines, loops = test_starts(text)
+            bad += [f'{f}: a loop starts the same tests again ({head})' for head in loops]
+            if len(set(lines)) < len(lines):
+                bad.append(f'{f}: starts the same tests more than once')
+    for f in files:
+        if f != IOS_UI_TESTS and re.fullmatch(r'ios/\w*UITests/\w+\.swift', f):
+            bad += ui_test_repeats(f, text_of(f) or '')
+    if IOS_UI_TESTS not in files:
+        return bad
+    swift = text_of(IOS_UI_TESTS) or ''
+    m = re.search(r'\n    func testSearch\(\) \{\n.*?\n    \}\n', swift, re.S)
+    if not m:
+        return bad + [f'{IOS_UI_TESTS}: no testSearch']
+    body, rest = m.group(0), swift[:m.start()] + swift[m.end():]
+    for name in ('openApp(_ app: XCUIApplication)', 'bringBack()'):
+        own = re.search(r'\n    func %s \{\n.*?\n    \}\n' % re.escape(name), rest, re.S)
+        # Once more, with a warning, and then the test fails.
+        if not own or 'for attempt in 1...2 {' not in own.group(0) or 'print("::warning title=' not in own.group(0) or 'XCTFail(' not in own.group(0):
+            bad.append(f'{IOS_UI_TESTS}: {name.partition("(")[0]} does not ask just once more, with a warning')
+        rest = rest.replace(own.group(0), '\n') if own else rest
+    bad += ui_test_repeats(IOS_UI_TESTS, rest)
+    for name in ('mayRepeat(', 'bringBack()'):
+        if name in rest:
+            bad.append(f'{IOS_UI_TESTS}: {name.rstrip("()")} is used outside testSearch, the only test that may repeat')
+
+    def part(head):
+        found = re.search(r'\n        func %s.*?\n        \}\n' % re.escape(head), body, re.S)
+        return found.group(0) if found else ''
+    may, find, asked, has, search = part('mayRepeat() -> Bool {'), part('find('), part('appAsked() -> Bool {'), part('indexHasEvent() -> Bool {'), part('search(')
+    most = re.search(r'let most = (\d+)\n', body)
+    if not most or int(most.group(1)) > 4 or not re.search(r'guard repeats < most, Date\(\)\.timeIntervalSince\(began\) < 20 \* 60 else', may) \
+            or body.count('repeats += 1') != 1 or 'repeats += 1' not in may:
+        bad.append('testSearch: its repeats are not limited to four within 20 minutes')
+    if not 0 < may.find('bringBack()') < may.find('guard appAsked() else { return false }') < may.find('repeats += 1') or 'readIndex()' not in asked:
+        bad.append('testSearch: repeats without reading anew that the app asked for the write')
+    if 'index.contains("write=waiting") || index.contains("write=ok")' not in asked or 'index.contains("asked=1 ")' not in asked \
+            or 'XCTFail("the app is at fault: Gahshomar did not write its event' not in asked:
+        bad.append('testSearch: does not tell an app that did not write from a search that has not answered')
+    if 'index.contains("asked=1 ") && ' not in has:
+        bad.append('testSearch: takes an entry for proof that the app did not ask for')
+    said = may.partition('repeats += 1')[2]
+    if not re.search(r'print\("::warning title=[^"]*repeat \\\(repeats\) of \\\(most\)', said) or '\\(trouble)' not in said:
+        bad.append('testSearch: a repeat is not a warning in the log with its number and its reason')
+    if 'for i in 1...6 {' not in search or not re.search(r'print\("::warning title=testSearch opened the search again::', search):
+        bad.append('testSearch: opening a search without a field again is not limited, or is not a warning in the log')
+    if body.count('mayRepeat() else') != 1 or 'guard mayRepeat() else { return nil }' not in find or body.count('while true {') != 2:
+        bad.append('testSearch: the search repeats without asking mayRepeat')
+    if not 0 < find.find('wrongDate(words)') < find.find('mayRepeat()'):
+        bad.append('testSearch: a wrong date is not told apart before a repeat')
+    if 'find(title, shown: false)' not in body or 'XCTAssertFalse(gone.exists' not in body:
+        bad.append('testSearch: the deleted event is searched for with repeats, or is not checked')
+    if not 0 < body.find('\n        waitForIndex(atMost:') < body.find('= find(title)'):
+        bad.append('testSearch: does not wait for the app\'s index first')
+    title = re.search(r'let word = "(\w+)", title = "\1 ', body)
+    others = [f for f in files if f != IOS_UI_TESTS and re.fullmatch(r'ios/\w*UITests/\w+\.swift', f)]
+    if not title or any(title.group(1) in text for text in [rest, *[text_of(f) or '' for f in others]]):
+        bad.append('testSearch: another test has its event\'s title too')
+    return bad
+
+
 CHECKS = {f.__name__: f for f in [ci_runs_what_changed, release_needs_passing_tests, dependencies_checked, icons_match_canonical, masked_icons_full_bleed, solar_hijri_only_secondary,
                                   no_private_words, manifests_mit, icon_licence, no_notification_permission,
                                   coming_up_60_days, garmin_permissions, site_pictures_current, videos_have_captions, week_start_order, full_app_name,
@@ -1477,7 +1656,7 @@ CHECKS = {f.__name__: f for f in [ci_runs_what_changed, release_needs_passing_te
                                   testing_lists_every_workflow, persian_and_english_only, no_snap_package,
                                   crates_not_published, no_bazaar_or_myket, assistant_actions_fixed,
                                   linux_panel_fixed_forms, version_5_bus_name_gone, privacy_covers_every_app,
-                                  android_widgets_stay_loaded]}
+                                  android_widgets_stay_loaded, only_test_search_repeats]}
 
 # Rules that need the full git history or a slow tool; CI runs them, `--quick` skips them.
 SLOW = {'site_pictures_current'}

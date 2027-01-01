@@ -10,6 +10,8 @@ struct GahshomarApp: App {
     private let appearance: ColorScheme?
     private let widgetGallery: Bool
     private let width: Double?
+    /// Only for the UI test of the search.
+    private let searchProbe: SearchProbe?
 
     init() {
         let args = LaunchOptions()
@@ -36,6 +38,7 @@ struct GahshomarApp: App {
             QuickAction.pending = QuickAction(rawValue: "org.gahshomar." + qa) // UI tests
         }
         width = args.width
+        if let word = args.searchProbe { searchProbe = SearchProbe(word) } else { searchProbe = nil }
         Self.turnBars(m.prefs.lang)
         PhoneWatchSync.shared.start()
         GahshomarShortcuts.tellNames()
@@ -78,6 +81,9 @@ struct GahshomarApp: App {
                     MidnightRefresh.reload()
                 }
                 .modifier(TestWidth(width: width))
+                .overlay(alignment: .bottom) {
+                    if let searchProbe { SearchProbeLine(probe: searchProbe) }
+                }
         }
         // iOS lists "Days Until Event" once for each event, by its name. Told at once, not when the app is
         // left: a deleted event was still found then (iOS 27).
@@ -130,6 +136,8 @@ struct LaunchOptions {
     /// Lays the app out in a strip this many points wide at the window's left edge, with the size
     /// class iPadOS gives a Split View or Slide Over window of that width (layout tests).
     let width: Double?
+    /// A word of an event's title: the app says on screen whether it is in the device's search (SearchProbe.swift).
+    let searchProbe: String?
 
     init(_ d: UserDefaults = .standard) {
         reset = d.bool(forKey: "GahshomarReset")
@@ -140,6 +148,7 @@ struct LaunchOptions {
         select = d.string(forKey: "GahshomarSelect")
         widgets = d.bool(forKey: "GahshomarWidgets")
         width = d.double(forKey: "GahshomarWidth") > 0 ? d.double(forKey: "GahshomarWidth") : nil
+        searchProbe = d.string(forKey: "GahshomarSearchProbe")
         switch d.string(forKey: "GahshomarAppearance") {
         case "dark": appearance = .dark
         case "light": appearance = .light

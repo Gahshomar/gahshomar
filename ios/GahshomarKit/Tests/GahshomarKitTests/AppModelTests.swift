@@ -438,6 +438,21 @@ struct AppModelTests {
         #expect(Spotlight.gone(from: record, now: [exam]) == [yalda, sadeh])
     }
 
+    /// The line that the UI test of the search reads. Nobody keeps it unless that test asks for it.
+    @Test func searchReport() {
+        #expect(Spotlight.report == nil)
+        var r = Spotlight.Report()
+        #expect(r.line(for: "Violin", query: "none") == "asked=0 write=none deletion=none query=none")
+        r.ask(["Yalda night", "Violin exam"])
+        #expect(r.line(for: "Violin", query: "0") == "asked=1 write=waiting deletion=none query=0")
+        r.write = Spotlight.Report.answer(nil)
+        r.deletion = "waiting"
+        #expect(r.line(for: "Violin", query: "1") == "asked=1 write=ok deletion=waiting query=1")
+        struct Refused: Error, CustomStringConvertible { var description: String { "no\nspace" } }
+        r.write = Spotlight.Report.answer(Refused())
+        #expect(r.line(for: "Violin", query: "0") == "asked=1 write=failed (no space) deletion=waiting query=0")
+    }
+
     /// Every name and phrase of the Shortcuts actions is in Persian too.
     @Test func shortcutsInPersian() throws {
         let ios = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../..").standardized

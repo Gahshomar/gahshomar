@@ -1344,6 +1344,31 @@ rules:
     applies: [all]
     auto: release_needs_passing_tests
 
+  - id: only-test-search-repeats
+    since: 2027-01-01
+    rule: >-
+      A failed test is never run again; it is fixed (TESTING.md). The single exception is testSearch
+      of the iPhone app, which may repeat its search inside itself, in the same job (issue #354: the
+      simulator's search has the app's entries only after minutes, or never, and that must not block
+      every iPhone release). First it waits until the app finds its event, whose title no other test
+      uses, in the index itself. An app that did not ask for the write, or was refused, is at fault
+      and the test fails; one that asked and has no answer yet is waited for. It repeats only when the
+      simulator's search gives nothing or its screen does not work, and what the app says of the write
+      is read anew before each repeat: four times at most, none begun after 20 minutes, each a warning
+      in the log with its number and reason. Two things are asked for again beside these, each with a
+      warning: a search that opened without its field is opened again, five times at most, and the
+      running app is called to the front once more when the simulator lost the first call (bringBack).
+      A wrong date is never asked for again; a deleted event is looked for five times in one search
+      and fails the test if it is still there. When the last repeat fails, the job is red and the
+      release gate stops as for every other test. The check reads texts: it holds testSearch to these
+      limits and finds the usual ways to repeat another test (a runner's setting for repeats, a second
+      start of xcodebuild's tests in one step or one only after a failure, a shell loop that starts the
+      same tests again, a test step that may fail, a UI test class that runs its tests itself, a
+      helper named for retrying, a counted loop that opens the app again). It does not prove that there
+      is no other way; a review looks for those.
+    applies: [ios]
+    auto: only_test_search_repeats
+
   - id: dependencies-checked
     since: 2027-01-01
     rule: >-

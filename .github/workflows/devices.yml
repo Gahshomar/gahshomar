@@ -177,7 +177,9 @@ jobs:
     name: ${{ matrix.name }}
     needs: ios-build
     runs-on: macos-15
-    timeout-minutes: 50
+    # All of the iPhone's tests in one job: about 40 minutes without testSearch, which may take about 35
+    # when the simulator's search is slow (TESTING.md).
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
