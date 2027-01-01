@@ -115,7 +115,8 @@ rules:
       line as the app writes it, the iPhone's short date, "|" and the Persian date, both the same
       day. Nobody's own photo is used. In the App Store it goes only with a build that puts the "|"
       between the dates (6.0.0-beta.11, build 12, or later). The website's iPhone page has the same
-      picture with the app's two widgets under the clock, as the app draws them.
+      picture with the app's two widgets under the clock, put together in the same way: the letters
+      as the app draws them, where iOS has its row of widgets.
     applies: [site, ios]
     review: Does the Lock Screen picture show no people, and are its two dates the same day, in the order the app and iOS show them?
 
@@ -125,10 +126,11 @@ rules:
       The website's iPhone page shows every place where the app's date can stand: the three Home
       Screen sizes, the Lock Screen (the line above the clock and the two widgets under it) and the
       Control Center controls. The Android page shows an open foldable with the border between the two
-      panes on the fold. The folding iPhone gets such a picture once its app has that layout: only
-      real captures, never a drawing.
+      panes on the fold. The folding iPhone gets such a picture once its app has that layout. All
+      are real captures, but for the Lock Screen picture, which is put together (rule
+      iphone-lock-screen-picture).
     applies: [site]
-    review: Does the iPhone page show the Home Screen, Lock Screen and Control Center widgets, and the Android page the open foldable, all from real captures of what people can install?
+    review: Does the iPhone page show the Home Screen, Lock Screen and Control Center widgets, and the Android page the open foldable, as people can install them, all from real captures but for the Lock Screen picture (rule iphone-lock-screen-picture)?
 
   - id: site-date-from-core
     since: 2026-12-30

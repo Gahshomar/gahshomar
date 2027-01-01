@@ -235,7 +235,7 @@
       ]
     },
     "lock-screen": {
-      "from": "put together by hand, approved by Amir 2026-12-31 (rule iphone-lock-screen-picture): the date's letters from the app's Lock Screen view in ios.yml's screenshots, the clock drawn after iOS 27's tall one, in Apple's iPhone 18 Pro frame. Photo: Lake McDonald, Glacier National Park, NPS / Jacob W. Frank, public domain, flickr.com/photos/glaciernps/23746507276, cropped, sky darkened. lock-widgets, on the Apple page, has the two widgets under the clock as well: their letters from the same screenshots, where iOS 27 has its row of widgets. check_sync.py only warns",
+      "from": "put together by hand, approved by Amir 2026-12-31 (rule iphone-lock-screen-picture): the date's letters from the app's Lock Screen view in ios.yml's screenshots, the clock drawn after iOS 27's tall one, in Apple's iPhone 18 Pro frame. Photo: Lake McDonald, Glacier National Park, NPS / Jacob W. Frank, public domain, flickr.com/photos/glaciernps/23746507276, cropped, sky darkened. check_sync.py only warns",
       "review": true,
       "workflow": "ios.yml",
       "paths": [
@@ -247,7 +247,19 @@
         "w/lock-fa-l",
         "w/lock-fa-d",
         "w/lock-en-l",
-        "w/lock-en-d",
+        "w/lock-en-d"
+      ]
+    },
+    "lock-screen-widgets": {
+      "from": "the picture of the group lock-screen with the app's two widgets under the clock, added by hand on 2027-01-01 for the Apple page: their letters from the app's Lock Screen view in ios.yml's screenshots, the circle drawn, where iOS 27 has its row of widgets. check_sync.py only warns",
+      "review": true,
+      "workflow": "ios.yml",
+      "paths": [
+        "ios/GahshomarWidgets/Views/WidgetViews.swift",
+        "ios/GahshomarKit/Sources/GahshomarKit/Shared.swift"
+      ],
+      "commit": "b0e8ab55971d4805abd1defb2c330525776e20fa",
+      "shots": [
         "w/lock-widgets-fa-l",
         "w/lock-widgets-fa-d",
         "w/lock-widgets-en-l",
