@@ -94,7 +94,7 @@ async function walkthrough(page: Page, lang: Lang, kind: 'phone' | 'tablet' | 'd
   await page.waitForTimeout(PAUSE);
 
   await say(page, w.arrows);
-  const next = page.getByRole('button', { name: 'Next month' }), prev = page.getByRole('button', { name: 'Previous month' });
+  const next = page.locator('#nextBtn'), prev = page.locator('#prevBtn');
   await tap(page, next);
   await tap(page, next);
   await tap(page, prev);

@@ -1,7 +1,7 @@
 # Checks the web app (React + the Rust core compiled to WebAssembly): builds the WebAssembly
 # package once, then type check, unit tests, build and end-to-end browser tests (including the
-# visual comparisons), all in one job: splitting it would mean installing and building twice to
-# win a few seconds. Publishing to gahshomar.org is done by the Gahshomar/gahshomar.github.io
+# visual comparisons, the app without a connection and a new version arriving), all in one job:
+# splitting it would mean installing and building twice to win a few seconds. Publishing to gahshomar.org is done by the Gahshomar/gahshomar.github.io
 # repository, which pulls master of this one and builds it. See TESTING.md.
 name: Web app
 

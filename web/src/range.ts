@@ -56,3 +56,24 @@ export function monthInYear(m: Month, year: number): Month | undefined {
   }
   return undefined;
 }
+
+/**
+ * The day to select when month `m` is opened: the day of the month that `iso` is in `m`'s calendar
+ * (5 Dey gives 5 Bahman), the month's last day where it is shorter (31 gives 30, 30 Bahman gives
+ * 29 Esfand), and in the first and the last month the nearest day the app covers. Undefined for a
+ * month without such a day, or a text that is not a day.
+ */
+export function dayIn(m: Month, iso: string): string | undefined {
+  let want: number;
+  try { want = Math.min(core.ymdOf(iso, m.calendar).day, m.length); } catch { return undefined; }
+  for (let off = 0; off < m.length; off++) {
+    for (const day of off ? [want - off, want + off] : [want]) {
+      if (day < 1 || day > m.length) continue;
+      try {
+        const d = core.addDays(m.firstDay, day - 1);
+        if (hasBoth(d)) return d;
+      } catch { /* a day past the end of the core's range */ }
+    }
+  }
+  return undefined;
+}

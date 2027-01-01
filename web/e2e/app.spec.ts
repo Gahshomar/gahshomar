@@ -104,7 +104,7 @@ for (const l of LANGS) {
     });
 
     test('converts by picking a day, in either calendar', async ({ page }) => {
-      for (let i = 0; i < 4 && !(await page.locator('#grid [data-d="2027-03-21"]').count()); i++) await page.getByLabel('Next month').click();
+      for (let i = 0; i < 4 && !(await page.locator('#grid [data-d="2027-03-21"]').count()); i++) await page.locator('#nextBtn').click();
       await pickDay(page, '2027-03-21');
       await expect(page.locator('#big')).toContainText(l.lang === 'fa' ? '۱ فروردین ۱۴۰۶' : 'March 21, 2027');
       await expect(page.locator('.alt b')).toHaveText(l.lang === 'fa' ? '۲۱ مارس ۲۰۲۷' : '1 Farvardin 1406');
@@ -118,14 +118,14 @@ for (const l of LANGS) {
     });
 
     test('moves between months and years', async ({ page }) => {
-      await page.getByLabel('Next month').click();
+      await page.locator('#nextBtn').click();
       await expectTitle(page, l.lang === 'fa' ? 'دی ۱۴۰۵' : 'January 2027');
-      await page.getByLabel('Previous month').click();
-      await page.getByLabel('Previous month').click();
+      await page.locator('#prevBtn').click();
+      await page.locator('#prevBtn').click();
       await expectTitle(page, l.lang === 'fa' ? 'آبان ۱۴۰۵' : 'November 2026');
       // the year button: type any year, or pick one of twelve (arrows for earlier and later ones)
       await page.locator('#yBtn').click();
-      const typed = page.getByLabel('Type a year');
+      const typed = page.locator('.dpop input');
       // digit by digit and with no Enter, as on the iPhone number pad (it has no Enter key):
       // the grid stays open until the fourth digit, then goes straight to that year
       await typed.pressSequentially(l.lang === 'fa' ? '۱۴۱' : '203');
@@ -145,7 +145,7 @@ for (const l of LANGS) {
       }
       await page.locator('#yBtn').click();
       await expect(page.locator('.dpop [role=option]')).toHaveCount(12);
-      await page.getByLabel('Later years').click();
+      await page.locator('.dpop .ypick .ib').last().click();
       await page.locator('.dpop [role=option]').nth(0).click();
       await expectTitle(page, l.lang === 'fa' ? 'آبان ۱۴۱۸' : 'November 2038');
       // the month button: the twelve months in a 3 × 4 grid
@@ -159,6 +159,70 @@ for (const l of LANGS) {
       await expect(page.locator('.dpop')).toHaveCount(0);
     });
 
+    // Another month takes the selected day along, as the other apps do: the same day of the month in
+    // the calendar on screen, or the month's last day where it is shorter. So the other calendar
+    // opens on the month being viewed, not on the one that was left.
+    test('the selected day moves along with the month', async ({ page }, info) => {
+      logicOnly(info);
+      const fa = l.lang === 'fa';
+      const prev = page.locator('#prevBtn'), next = page.locator('#nextBtn');
+      const sel = (iso: string) => expect(page.locator('#grid .day.sel:not(.out)')).toHaveAttribute('data-d', iso);
+      const otherCal = () => page.locator('#calSeg button[aria-pressed=false]').click();
+      const pickMonth = async (i: number) => { await page.locator('#mBtn').click(); await page.locator('.dpop [role=option]').nth(i).click(); };
+      // two months on, then the other calendar: it stays on the month being viewed
+      await next.click();
+      await next.click();
+      await expectTitle(page, fa ? 'بهمن ۱۴۰۵' : 'February 2027');
+      await sel(fa ? '2027-02-16' : '2027-02-18');
+      await expect(page.locator('#big')).toContainText(fa ? '۲۷ بهمن ۱۴۰۵' : 'February 18, 2027');
+      await otherCal();
+      await expectTitle(page, fa ? 'فوریه ۲۰۲۷' : 'Bahman 1405');
+      await sel(fa ? '2027-02-16' : '2027-02-18');
+      await otherCal();
+      await expectTitle(page, fa ? 'بهمن ۱۴۰۵' : 'February 2027');
+      // 5 Dey becomes 5 Bahman (5 January, 5 February)
+      await prev.click();
+      await pickDay(page, fa ? '2026-12-26' : '2027-01-05');
+      await next.click();
+      await sel(fa ? '2027-01-25' : '2027-02-05');
+      // the last day of a shorter month: 30 Azar, Dey, Bahman, then 29 Esfand (31 December and January, then 28 February),
+      // and that day is kept from there on
+      await page.getByRole('button', { name: fa ? 'امروز' : 'Today', exact: true }).click();
+      await sel('2026-12-18');
+      await pickDay(page, fa ? '2026-12-21' : '2026-12-31');
+      for (const iso of fa ? ['2027-01-20', '2027-02-19', '2027-03-20'] : ['2027-01-31', '2027-02-28', '2027-03-28']) {
+        await next.click();
+        await sel(iso);
+      }
+      await prev.click();
+      await sel(fa ? '2027-02-18' : '2027-02-28');
+      // the month button: 29 Farvardin (28 January); from the 31st, 30 Mehr (30 April)
+      await pickMonth(0);
+      await sel(fa ? '2026-04-18' : '2027-01-28');
+      await pickDay(page, fa ? '2026-04-20' : '2027-01-31');
+      await pickMonth(fa ? 6 : 3);
+      await expectTitle(page, fa ? 'مهر ۱۴۰۵' : 'April 2027');
+      await sel(fa ? '2026-10-22' : '2027-04-30');
+      // the year button, typed: the same day of a leap year, which has 30 Esfand (29 February)
+      await page.locator('#yBtn').click();
+      await page.locator('.dpop input').pressSequentially(fa ? '۱۴۰۳' : '2028');
+      await expect(page.locator('.dpop')).toHaveCount(0);
+      await sel(fa ? '2024-10-21' : '2028-04-30');
+      await pickMonth(fa ? 11 : 1);
+      await sel(fa ? '2025-03-20' : '2028-02-29');
+      // and picked from its list (the year shown is the fifth of the twelve): the year after has 29 Esfand (28 February)
+      await page.locator('#yBtn').click();
+      await page.locator('.dpop [role=option]').nth(5).click();
+      await expectTitle(page, fa ? 'اسفند ۱۴۰۴' : 'February 2029');
+      await sel(fa ? '2026-03-20' : '2029-02-28');
+      await otherCal();
+      await expectTitle(page, fa ? 'مارس ۲۰۲۶' : 'Esfand 1407');
+      // Today is today again
+      await page.getByRole('button', { name: fa ? 'امروز' : 'Today', exact: true }).click();
+      await sel('2026-12-18');
+      await expectTitle(page, fa ? 'دسامبر ۲۰۲۶' : 'Azar 1405');
+    });
+
     // Both calendars are shown for every day, so the app goes as far as the core has both, and
     // stops there. Where that is, and which months the core has a page for at either end, is not
     // written down here: the test walks to the first and the last month as a person would, and
@@ -170,7 +234,7 @@ for (const l of LANGS) {
       await expect(page.locator('#dateNote')).toHaveCount(0);
       if (!fa) await page.locator('#altDate').click(); // the Persian calendar
       await page.locator('#yBtn').click();
-      await page.getByLabel('Type a year').pressSequentially('1302');
+      await page.locator('.dpop input').pressSequentially('1302');
       await expect(page.locator('.dpop')).toHaveCount(0);
       await page.locator('#mBtn').click();
       await page.locator('.dpop [role=option]').nth(2).click();
@@ -191,21 +255,21 @@ for (const l of LANGS) {
       expect(box.x + box.width).toBeLessThanOrEqual(width);
       // A new event from that day is on a day a yearly event can have: 31 Khordad.
       await page.locator('#newBtn').click();
-      await expect(page.getByLabel('Day', { exact: true })).toHaveValue('31');
+      await expect(page.locator('dialog .drow select')).toHaveValue('31');
       await page.locator('dialog').getByRole('button', { name: fa ? 'انصراف' : 'Cancel' }).click();
       // The next month begins the day after, and a date from 1304 on has no note.
-      await page.getByLabel('Next month').click();
+      await page.locator('#nextBtn').click();
       await expect(page.locator('#grid .day[data-d]:not(.out)').first()).toHaveAttribute('data-d', '1923-06-23');
       await page.locator('#yBtn').click();
-      await page.getByLabel('Type a year').pressSequentially('1304');
+      await page.locator('.dpop input').pressSequentially('1304');
       await page.locator('#grid .day[data-d]:not(.out)').first().click();
       await expect(page.locator('#dateNote')).toHaveCount(0);
     });
 
     test('stops at the first and the last month it covers', async ({ page }) => {
       const fa = l.lang === 'fa';
-      const prev = page.getByLabel('Previous month'), next = page.getByLabel('Next month');
-      const typed = page.getByLabel('Type a year');
+      const prev = page.locator('#prevBtn'), next = page.locator('#nextBtn');
+      const typed = page.locator('.dpop input');
       // the twelve months, or the twelve years, of the list that is open
       const options = page.locator('.dpop [role=option]');
       const title = async () => (await page.locator('#mBtn').innerText()) + ' ' + (await page.locator('#yBtn').innerText());
@@ -275,7 +339,7 @@ for (const l of LANGS) {
         await expect(on).toBeEnabled();
         const end = await title();
         // It is the end: the core has nothing to show past it, every day in the grid has both
-        // calendars, and the grid can be reached with Tab although the selected day is elsewhere.
+        // calendars, the selected day came along, and the grid can be reached with Tab.
         let now = await asked(cal);
         expect(to < 0 ? now.nothingBefore : now.nothingAfter).toBe(true);
         expect(now.year).toBe(year);
@@ -283,15 +347,21 @@ for (const l of LANGS) {
         expect(now.boxes % 7).toBe(0);
         expect(now.picked).toBeGreaterThan(0);
         expect(now.tabStops).toBe(1);
-        // a swipe and a trackpad's scroll move by a month, and stay on the month at the end
+        const selected = page.locator('#grid .day.sel:not(.out)');
+        await expect(selected).toHaveCount(1);
+        // a swipe and a trackpad's scroll move by a month, and stay on the month at the end;
+        // the selected day goes with them, to the same day of the month where there is one
         for (const move of [swipe, wheel]) {
           await move(to);
           await expect.poll(title).toBe(end);
+          const day = await selected.locator('.n').innerText();
           await move(-to);
           await expect.poll(title).not.toBe(end);
           await expect(back).toBeEnabled();
+          await expect(selected).toHaveCount(1);
           await move(to);
           await expect.poll(title).toBe(end);
+          await expect(selected.locator('.n')).toHaveText(day);
           await move(to);
           await expect.poll(title).toBe(end);
         }
@@ -315,7 +385,7 @@ for (const l of LANGS) {
         await page.keyboard.press('Escape');
         // nor can the years past it, by the list, its arrow or the field
         await page.locator('#yBtn').click();
-        await expect(page.getByLabel(to < 0 ? 'Earlier years' : 'Later years')).toBeDisabled();
+        await expect(page.locator('.dpop .ypick .ib').nth(to < 0 ? 0 : 1)).toBeDisabled();
         await expect(to < 0 ? options.first() : options.last()).toBeDisabled();
         await expect(page.locator('.dpop [role=option][aria-selected=true]')).toBeEnabled();
         await typed.pressSequentially(String(year + to));
@@ -368,11 +438,11 @@ for (const l of LANGS) {
       await dlg.getByRole('button', { name: l.save, exact: true }).click();
       await expect(dlg.locator('.err')).not.toBeEmpty(); // a title is needed
       await dlg.locator('#eT').fill('Test event');
-      await dlg.getByLabel('Year').fill('1300'.replace(/\d/g, (d) => (l.lang === 'fa' ? '۰۱۲۳۴۵۶۷۸۹'[+d] : d)));
+      await dlg.locator('.drow input').fill('1300'.replace(/\d/g, (d) => (l.lang === 'fa' ? '۰۱۲۳۴۵۶۷۸۹'[+d] : d)));
       await expect(dlg.locator('.prev')).toContainText(l.lang === 'fa' ? '۱۰۵ سال' : '105 years'); // 4 Dey: 1405 - 1300
-      await dlg.getByLabel('Year').fill('1500');
+      await dlg.locator('.drow input').fill('1500');
       await expect(dlg.locator('.prev')).toContainText(l.lang === 'fa' ? 'درست' : 'does not look right');
-      await dlg.getByLabel('Year').fill('');
+      await dlg.locator('.drow input').fill('');
       await dlg.getByRole('button', { name: l.save, exact: true }).click();
       await expect(page.locator('dialog[open]')).toHaveCount(0);
       // listed once
@@ -644,12 +714,12 @@ test('edits an event on a Gregorian date from a backup in its own calendar', asy
   }, [KEY]);
   await page.goto('./');
   // 28 February is 72 days away, past Coming up's 60: pick a day in February to list it.
-  for (let i = 0; i < 3 && !(await page.locator('#grid [data-d="2027-02-01"]').count()); i++) await page.getByLabel('Next month').click();
+  for (let i = 0; i < 3 && !(await page.locator('#grid [data-d="2027-02-01"]').count()); i++) await page.locator('#nextBtn').click();
   await pickDay(page, '2027-02-01');
   await page.locator('#evList .ur', { hasText: 'Feb thing' }).click();
   const dlg = page.locator('dialog[open]');
   // the month is a button that opens the twelve months (3 × 4), never a long list
-  await expect(dlg.locator('select[aria-label=Month]')).toHaveCount(0);
+  await expect(dlg.locator('.drow select')).toHaveCount(1); // the day's
   await expect(dlg.locator('#eM')).toHaveText('February');
   await dlg.locator('#eM').click();
   await expect(dlg.locator('.dpop [role=option]')).toHaveCount(12);
@@ -659,13 +729,76 @@ test('edits an event on a Gregorian date from a backup in its own calendar', asy
   await dlg.locator('#eM').click();
   await dlg.locator('.dpop [role=option]').nth(1).click();
   await expect(dlg.locator('#eM')).toHaveText('February');
-  await expect(dlg.getByLabel('Day').locator('option')).toHaveCount(29);
-  await dlg.getByLabel('Year').fill('123456789');
-  await expect(dlg.getByLabel('Year')).toHaveValue('1234'); // at most four digits
-  await dlg.getByLabel('Year').fill('');
+  await expect(dlg.locator('.drow select').locator('option')).toHaveCount(29);
+  await dlg.locator('.drow input').fill('123456789');
+  await expect(dlg.locator('.drow input')).toHaveValue('1234'); // at most four digits
+  await dlg.locator('.drow input').fill('');
   await dlg.locator('#eT').fill('Feb thing 2');
   await dlg.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('#evList .ur', { hasText: 'Feb thing 2' }).first()).toContainText('February 28');
+});
+
+// A screen reader reads these out, and a browser shows a title on hover: in Persian none of them is
+// English. Nothing here is rightly Latin only: the events and occasions on screen have Persian titles,
+// and a number is in Persian digits. A text with Persian in it may hold Latin (the keys Alt+…).
+test('what a screen reader reads out is Persian in the Persian interface', async ({ page }) => {
+  const errors: string[] = [];
+  await open(page, LANGS[0], errors);
+  const seen = new Set<string>();
+  const check = async (where: string) => {
+    const texts = await page.evaluate(() => ['aria-label', 'aria-description', 'title', 'placeholder', 'alt'].flatMap((a) =>
+      [...document.querySelectorAll('[' + a + ']')].map((el) => a + '="' + el.getAttribute(a) + '"')));
+    expect(texts.length, where).toBeGreaterThan(0);
+    for (const x of texts) seen.add(x);
+    expect(texts.filter((x) => /[A-Za-z]/.test(x.slice(x.indexOf('"'))) && !/[\u0600-\u06FF]/.test(x)), where).toEqual([]);
+  };
+  const label = (sel: string, text: string) => expect(page.locator(sel), sel).toHaveAttribute('aria-label', text);
+
+  await check('main screen');
+  await label('#calSeg', 'تقویم');
+  await label('#prevBtn', 'ماه قبل');
+  await label('#nextBtn', 'ماه بعد');
+  await label('#mBtn', 'ماه: آذر');
+  await label('#yBtn', 'سال: ۱۴۰۵');
+
+  await page.locator('#mBtn').click();
+  await check('months');
+  await label('.dpop', 'ماه');
+  await label('.dpop [role=listbox]', 'ماه');
+  await page.keyboard.press('Escape');
+
+  await page.locator('#yBtn').click();
+  await check('years');
+  await label('.dpop', 'سال');
+  await label('.dpop [role=listbox]', 'سال');
+  await label('.dpop .ypick .ib >> nth=0', 'سال‌های پیش‌تر');
+  await label('.dpop .ypick .ib >> nth=1', 'سال‌های بعدتر');
+  await label('.dpop input', 'سال را بنویسید');
+  await page.keyboard.press('Escape');
+
+  await page.locator('#newBtn').click();
+  await check('event editor');
+  await label('dialog[open] .drow select', 'روز');
+  await label('dialog[open] #eM', 'ماه: آذر');
+  await label('dialog[open] .drow input', 'سال');
+  await page.locator('dialog[open] #eM').click();
+  await check('months of the event editor');
+  await label('dialog[open] .dpop', 'ماه');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+
+  await page.locator('#menuBtn').click();
+  await check('settings');
+  await label('.pop.open', 'تنظیمات');
+  await page.keyboard.press('Escape');
+
+  await page.locator('#expBtn').click();
+  await expect(page.locator('dialog[open] #xH')).toBeVisible();
+  await check('export');
+  // the check saw the texts it is about
+  expect([...seen]).toEqual(expect.arrayContaining(['aria-label="ماه قبل"', 'placeholder="۱۴۰۵"', 'title="شنبه"']));
+  expect(errors).toEqual([]);
 });
 
 test('has the Gahshomar icon for tabs, home screens and installs', async ({ page, request }, info) => {
@@ -895,6 +1028,10 @@ for (const l of LANGS) {
     await expect(page.locator('#pins tbody tr')).toHaveCount(1);
     // a date in another month
     for (let i = 0; i < 4 && !(await page.locator('#grid [data-d="2027-03-21"]').count()); i++) await page.locator('#nextBtn').click();
+    // the selected day came along with the months, and that pinned nothing
+    await expect(page.locator('#grid .day.sel:not(.out)')).toHaveCount(1);
+    await expect(page.locator('#grid .day.sel')).not.toHaveAttribute('data-d', '2026-12-18');
+    await expect(page.locator('#pins tbody tr')).toHaveCount(1);
     await page.locator('#grid [data-d="2027-03-21"]').click();
     await expect(page.locator('#pins tbody tr')).toHaveCount(2);
     await page.locator('#todayBtn').click();
