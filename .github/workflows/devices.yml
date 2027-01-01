@@ -69,8 +69,7 @@ jobs:
           - { name: foldable-android16, kind: device, api: 36, image: '36', target: google_apis, profile: '7.6in Foldable', postures: folded unfolded }
           - { name: tablet-android16, kind: device, api: 36, image: '36', target: google_apis, profile: pixel_tablet, postures: landscape portrait }
           - { name: small-tablet-android14, kind: device, api: 34, image: '34', target: google_apis, profile: medium_tablet, postures: portrait landscape }
-          # Watches (the Wear OS app). Oldest supported is Wear OS 3 (API 30), whose emulator has no
-          # 64-bit image, so Wear OS 4 is the oldest here.
+          # Watches (the Wear OS app). The oldest supported is Wear OS 4 (API 33): the first one here.
           - { name: wear-small-round-wearos4, kind: wear, api: 33, image: '33', target: android-wear, profile: wearos_small_round }
           - { name: wear-large-round-wearos5, kind: wear, api: 34, image: '34', target: android-wear, profile: wearos_large_round }
           - { name: wear-square-wearos5, kind: wear, api: 34, image: '34', target: android-wear, profile: wearos_square }

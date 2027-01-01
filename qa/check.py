@@ -947,6 +947,89 @@ def android_language_with_system(files):
     return bad + has_words(APP_LANGUAGE_WORDS)
 
 
+APP_MAIN = 'android/app/src/main/'
+RELEASED_WIDGETS = 'android/homescreen/src/androidTest/kotlin/org/gahshomar/homescreen/ReleasedWidgetsTest.kt'
+COVER_XML = {APP_MAIN + 'res/xml/widget_cover.xml': ['android:minWidth="352dp"', 'android:minHeight="339dp"', 'android:widgetCategory="keyguard"'],
+             APP_MAIN + 'res/xml/samsung_cover.xml': ['<samsung-appwidget-provider display="sub_screen"'],
+             # The home screen's widget keeps its own minimum.
+             APP_MAIN + 'res/xml/widget_coming.xml': ['android:minWidth="250dp"', 'android:minHeight="110dp"', 'home_screen'],
+             APP_KT + 'glance/Widgets.kt': ['class CoverWidgetReceiver', 'ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY)',
+                                            'if (size.height < COVER_HEIGHT.dp) ComingUpUi(context, options) else CoverDate(context, options)'],
+             APP_TESTS + 'WidgetScreenshots.kt': ['class CoverWidgetTest', 'fun offeredToTheCoverScreenOnly()', 'fun layoutsEn()', 'fun layoutsEnDark()',
+                                                  'fun layoutsFa()', 'fun layoutsFaDark()', 'A Gregorian date in $name', 'it.second == android.view.Display.DEFAULT_DISPLAY',
+                                                  'class NothingComingUpTest', 'the full stop is not at the left end of the Persian sentence'],
+             # Rule released-build-is-tested: CI's `released` job puts it on a screen from the minified APK, in both languages.
+             RELEASED_WIDGETS: ['Spot(key, "CoverWidgetReceiver", 361, 399)', '@Test fun cover() = cover("cover", ', '@Test fun coverInPersian() = cover("cover-fa", '],
+             'android/scripts/released-widgets.sh': ['run cover cover\n', 'run coverInPersian cover-fa\n', 'run cover after-update-cover']}
+
+
+def android_cover_screen_widget(files):
+    """The manifest offers a widget of its own to a Flip's outer screen, as Samsung's guide asks
+    (a second meta-data entry, display "sub_screen", for the lock screen, from 352 x 339 dp), and
+    not the home screen's; its taps name the main screen; low, it is the 4 x 2 layout; it has its tests,
+    and like every widget of the manifest it is placed from the released build."""
+    bad = []
+    manifest = read_or_none(APP_MAIN + 'AndroidManifest.xml') or ''
+    receivers = {m.group(1): m.group(0) for m in re.finditer(r'<receiver android:name="\.glance\.(\w+)".*?</receiver>', manifest, re.S)}
+    cover = receivers.get('CoverWidgetReceiver')
+    if cover is None:
+        bad.append(f'{APP_MAIN}AndroidManifest.xml: no receiver .glance.CoverWidgetReceiver')
+    else:
+        for name, xml in (('android.appwidget.provider', 'widget_cover'), ('com.samsung.android.appwidget.provider', 'samsung_cover')):
+            if f'<meta-data android:name="{name}" android:resource="@xml/{xml}" />' not in cover:
+                bad.append(f'{APP_MAIN}AndroidManifest.xml: CoverWidgetReceiver has no meta-data {name} with @xml/{xml}')
+    for name, text in receivers.items():
+        if name != 'CoverWidgetReceiver' and 'com.samsung.android.appwidget.provider' in text:
+            bad.append(f'{APP_MAIN}AndroidManifest.xml: {name} is offered to the outer screen; only the cover widget is')
+    released = read_or_none(RELEASED_WIDGETS) or ''
+    bad += [f'{RELEASED_WIDGETS}: {name} is never placed from the released APK (rule released-build-is-tested)' for name in receivers if f'"{name}"' not in released]
+    # Every tap of the cover widget goes through open(), with the main screen's options.
+    widgets = read_or_none(APP_KT + 'glance/Widgets.kt') or ''
+    part = re.search(r'\nprivate fun CoverUi\(.*?\n/\*\* How an item is drawn', widgets, re.S)
+    if part and 'actionStartActivity(' in part.group(0):
+        bad.append(f'{APP_KT}glance/Widgets.kt: the cover widget starts the app without the main screen\'s options')
+    return bad + has_words(COVER_XML)
+
+
+WEAR_GRADLE = 'android/wear/build.gradle.kts'
+WEAR_MIN = 33  # Wear OS 4
+WEAR_MATRIX = '.github/workflows/devices.yml'
+WEAR_TEXTS = ['README.md', 'TESTING.md', 'android/README.md', 'site/index.html', 'site/privacy/index.html', WEAR_MATRIX, '.github/workflows/android.yml']
+
+
+def wear_os_4_minimum(files):
+    """The watch app's minimum is Wear OS 4 (API 33); no code of it asks for an older Android; the
+    device matrix runs a watch of that version and none older; and no text names Wear OS 3."""
+    bad = []
+    gradle = read_or_none(WEAR_GRADLE)
+    if gradle is None:
+        return [f'{WEAR_GRADLE} is missing']
+    found = re.findall(r'\bminSdk\s*=\s*(\d+)', gradle)
+    if found != [str(WEAR_MIN)]:
+        bad.append(f'{WEAR_GRADLE}: minSdk is {", ".join(found) or "not set"}, not {WEAR_MIN} (Wear OS 4)')
+    top = os.path.join(ROOT, 'android/wear/src')
+    for folder, _, names in sorted(os.walk(top)):
+        for name in sorted(names):
+            path = os.path.relpath(os.path.join(folder, name), ROOT)
+            for n, line in enumerate((text_of(path) or '').splitlines(), 1):
+                asked = [int(v) for v in re.findall(r'SDK_INT\s*[<>]=?\s*(\d+)', line) + re.findall(r'@RequiresApi\((?:api\s*=\s*)?(\d+)\)', line)]
+                if any(v <= WEAR_MIN for v in asked):
+                    bad.append(f'{path}:{n}: asks whether Android is {min(asked)}, which it always is: the watch app\'s minimum is {WEAR_MIN}')
+                tested = [int(v) for group in re.findall(r'@Config\([^)]*sdk = \[([\d, ]+)\]', line) for v in group.split(',')]
+                if any(v < WEAR_MIN for v in tested):
+                    bad.append(f'{path}:{n}: a test on Android {min(tested)}, older than the watch app\'s minimum ({WEAR_MIN})')
+    matrix = read_or_none(WEAR_MATRIX) or ''
+    apis = [int(a) for a in re.findall(r'kind: wear, api: (\d+)', matrix)]
+    if WEAR_MIN not in apis:
+        bad.append(f'{WEAR_MATRIX}: no watch with api: {WEAR_MIN}, so the minimum is never run')
+    bad += [f'{WEAR_MATRIX}: a watch with api: {a}, older than the minimum' for a in apis if a < WEAR_MIN]
+    for path in WEAR_TEXTS:
+        for n, line in enumerate((read_or_none(path) or '').splitlines(), 1):
+            if re.search(r'Wear\s?OS\s?[123۱۲۳]\b|wearos[-_ ]?[123]\b', line, re.I):
+                bad.append(f'{path}:{n}: names a Wear OS older than 4, the oldest the watch app runs on')
+    return bad
+
+
 def ci_runs_what_changed(files):
     import ci_paths
     return ci_paths.missing()
@@ -961,7 +1044,8 @@ CHECKS = {f.__name__: f for f in [ci_runs_what_changed, icons_match_canonical, m
                                   lock_line_between_dates, windows_no_agent_registry,
                                   web_offline_by_workbox, web_labels_from_strings, widgets_timeline_week_ahead,
                                   site_garmin_watch_count, garmin_starts_in_english, garmin_watches_checked_in_ci,
-                                  android_long_names_whole, wear_reads_the_day_again, android_language_with_system]}
+                                  android_long_names_whole, wear_reads_the_day_again, android_language_with_system,
+                                  android_cover_screen_widget, wear_os_4_minimum]}
 
 # Rules that need the full git history or a slow tool; CI runs them, `--quick` skips them.
 SLOW = {'site_pictures_current'}

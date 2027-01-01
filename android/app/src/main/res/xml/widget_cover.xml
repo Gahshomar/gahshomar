@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The sizes and the category Samsung asks of a widget for a Flip's outer screen. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_coming_desc"
+    android:previewImage="@drawable/widget_coming_preview"
+    android:initialLayout="@layout/glance_default_loading_layout"
+    android:minWidth="352dp"
+    android:minHeight="339dp"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="keyguard" />

@@ -1030,3 +1030,61 @@ def test_androids_app_language_outside_its_version_check_fails(tmp_path, monkeyp
     assert len(bad) == 4 and 'toSystem()' in bad[0] and 'write()' in bad[1] and 'Settings.kt' in bad[2] and 'withLang' in bad[3], bad
     os.remove(tmp_path / check.APP_LANGUAGE)
     assert check.android_language_with_system([])[0] == check.APP_LANGUAGE + ' is missing'
+
+
+COVER_MANIFEST = ('<receiver android:name=".glance.ComingUpWidgetReceiver" android:exported="true">\n'
+                  '    <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_coming" />\n</receiver>\n'
+                  '<receiver android:name=".glance.CoverWidgetReceiver" android:exported="true">\n'
+                  '    <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_cover" />\n'
+                  '    <meta-data android:name="com.samsung.android.appwidget.provider" android:resource="@xml/samsung_cover" />\n</receiver>\n')
+
+
+def test_a_cover_screen_widget_not_as_samsung_asks_fails(tmp_path, monkeypatch):
+    assert check.android_cover_screen_widget(check.tracked()) == []
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    manifest = check.APP_MAIN + 'AndroidManifest.xml'
+    released = '\n'.join(check.COVER_XML[check.RELEASED_WIDGETS]) + '\nSpot("coming", "ComingUpWidgetReceiver", 340, 170)\n'
+    kotlin_files(tmp_path, check.COVER_XML, {manifest: COVER_MANIFEST, check.RELEASED_WIDGETS: released})
+    assert check.android_cover_screen_widget([]) == []
+    # A widget of the manifest that the released build's test never places.
+    garmin_files(tmp_path, {check.RELEASED_WIDGETS: released.replace('"CoverWidgetReceiver"', '"TodayWidgetReceiver"')})
+    bad = check.android_cover_screen_widget([])
+    assert len(bad) == 2 and 'CoverWidgetReceiver is never placed from the released APK' in bad[0] and 'no Spot(key' in bad[1], bad
+    garmin_files(tmp_path, {check.RELEASED_WIDGETS: released})
+    # One receiver for both screens, whose minimum is then the outer screen's.
+    samsung = '    <meta-data android:name="com.samsung.android.appwidget.provider" android:resource="@xml/samsung_cover" />\n'
+    garmin_files(tmp_path, {manifest: COVER_MANIFEST.split('<receiver android:name=".glance.CoverWidgetReceiver"')[0].replace('</receiver>', samsung + '</receiver>'),
+                            check.APP_MAIN + 'res/xml/widget_coming.xml': 'android:minWidth="352dp"\nandroid:minHeight="339dp"\nhome_screen|keyguard'})
+    bad = check.android_cover_screen_widget([])
+    assert len(bad) == 4 and 'no receiver .glance.CoverWidgetReceiver' in bad[0] and 'ComingUpWidgetReceiver is offered' in bad[1] and '250dp' in bad[2] and '110dp' in bad[3], bad
+    # Without Samsung's entry, and with a tap that names no screen.
+    kotlin_files(tmp_path, check.COVER_XML, {manifest: COVER_MANIFEST.replace(samsung, ''), check.RELEASED_WIDGETS: released})
+    widgets = check.APP_KT + 'glance/Widgets.kt'
+    garmin_files(tmp_path, {widgets: (tmp_path / widgets).read_text() + '\nprivate fun CoverUi(context: Context) {\n    clickable(actionStartActivity(openIntent(context, ACTION_TODAY)))\n}\n/** How an item is drawn'})
+    bad = check.android_cover_screen_widget([])
+    assert len(bad) == 2 and 'com.samsung.android.appwidget.provider with @xml/samsung_cover' in bad[0] and 'without the main screen' in bad[1], bad
+    os.remove(tmp_path / (check.APP_MAIN + 'res/xml/samsung_cover.xml'))
+    assert check.android_cover_screen_widget([])[-1] == check.APP_MAIN + 'res/xml/samsung_cover.xml is missing'
+
+
+def test_a_watch_app_for_wear_os_3_fails(tmp_path, monkeypatch):
+    assert check.wear_os_4_minimum(check.tracked()) == []
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    matrix = '          - { name: wear-small-round-wearos4, kind: wear, api: 33, image: \'33\' }\n          - { name: wear-large-round-wearos5, kind: wear, api: 34, image: \'34\' }\n'
+    garmin_files(tmp_path, {check.WEAR_GRADLE: 'android {\n    defaultConfig {\n        minSdk = 33\n        targetSdk = 36\n    }\n}\n', check.WEAR_MATRIX: matrix,
+                            'android/wear/src/main/kotlin/org/gahshomar/wear/WearApp.kt': 'if (Build.VERSION.SDK_INT >= 34) newer()\n',
+                            'android/wear/src/test/kotlin/org/gahshomar/wear/WearTest.kt': '@Config(sdk = [35])\n',
+                            'site/index.html': 'Today’s Persian date on a Wear OS watch\n'})
+    assert check.wear_os_4_minimum([]) == []
+    # As it was: Wear OS 3, with code and a test for it, a matrix that says so, and a text that names it.
+    garmin_files(tmp_path, {check.WEAR_GRADLE: 'android {\n    defaultConfig {\n        minSdk = 30\n    }\n}\n',
+                            check.WEAR_MATRIX: '          # Oldest supported is Wear OS 3 (API 30)\n          - { name: wear-wearos3, kind: wear, api: 30, image: \'30\' }\n',
+                            'android/wear/src/main/kotlin/org/gahshomar/wear/WearApp.kt': 'if (Build.VERSION.SDK_INT >= 31) newer()\n',
+                            'android/wear/src/test/kotlin/org/gahshomar/wear/WearTest.kt': '@Config(sdk = [30])\n',
+                            'site/index.html': 'For Wear OS 3 and later\n'})
+    bad = check.wear_os_4_minimum([])
+    assert len(bad) == 8, bad
+    assert 'minSdk is 30' in bad[0] and 'WearApp.kt:1' in bad[1] and 'WearTest.kt:1' in bad[2] and 'no watch with api: 33' in bad[3] and 'api: 30' in bad[4], bad
+    assert bad[5].startswith('site/index.html:1') and bad[6].startswith(check.WEAR_MATRIX + ':1') and bad[7].startswith(check.WEAR_MATRIX + ':2'), bad
+    os.remove(tmp_path / check.WEAR_GRADLE)
+    assert check.wear_os_4_minimum([]) == [check.WEAR_GRADLE + ' is missing']

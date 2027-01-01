@@ -891,6 +891,32 @@ rules:
     applies: [android]
     review: Do the pictures of the Coming up widget at 4 x 2 show three events with name, Persian date and days left, in both languages, with nothing cut?
 
+  - id: android-cover-screen-widget
+    since: 2027-01-01
+    rule: >-
+      On the outer screen of a Galaxy Z Flip (about 361 x 399 dp) Coming up shows the weekday, the
+      Persian day in large numbers, the month and the year, with "+" for a new yearly event beside
+      them, and under them as many of the next events as fit whole, each with its name, its Persian
+      date and the days left. A long name wraps between words and may cost an event; no row is cut
+      and no name ends in "…". It shows no Gregorian date. Where the outer screen gives a widget
+      about half that height (under 300 dp), it is the 4 x 2 Coming up widget of rule
+      android-coming-up-widget. "+", an event and the date open the app on the phone's main screen,
+      which asks for the phone to be opened. It is a widget of its own, offered to the outer screen
+      only: the home screen's Coming up widget keeps its minimum of 250 x 110 dp and is listed once
+      among the home screen's widgets. Where a device lists lock-screen widgets, the new one stands
+      beside it under its own name, "Coming up (cover screen)", «پیش رو (نمایشگر بیرونی)».
+    exceptions: >-
+      At half height, in the 4 x 2 layout, a name longer than the whole widget ends in "…", as rule
+      android-coming-up-widget allows. Whether the widget is offered on a real Flip, and whether the
+      cameras cover any of it, is not yet seen on a device.
+    applies: [android]
+    auto: android_cover_screen_widget
+    review: >-
+      Do the pictures of the cover-screen widget at 361 x 399 dp and at half that height show this in
+      Persian and English, light and dark, with a long name whole? Has it been seen on a real Flip or
+      in Samsung's Remote Test Lab (offered for the outer screen, nothing under the cameras, a tap
+      asking for the phone to be opened)? If not, say so.
+
   - id: android-window-widths
     since: 2026-12-30
     rule: >-
@@ -933,6 +959,16 @@ rules:
       smaller type if need be.
     applies: [wear]
     review: Do the tile and the watch app's pictures show the longest dates whole on the small and the large watch in both languages, and does the tile leave out the app's name?
+
+  - id: wear-os-4-minimum
+    since: 2027-01-01
+    rule: >-
+      The Wear OS app needs Wear OS 4 (API 33) or later: the oldest version it is run on. Wear OS 3
+      was declared and never run. No code, test or text is for an older version, and the device
+      matrix keeps a watch of Wear OS 4.
+    applies: [wear]
+    auto: wear_os_4_minimum
+    review: Did a run of the device matrix, or an emulator, show the watch app installed and started on Wear OS 4 (API 33)?
 
   - id: wear-turns-at-midnight
     since: 2027-01-01

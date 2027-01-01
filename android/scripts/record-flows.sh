@@ -22,6 +22,19 @@ adb shell settings put system show_touches 1 || true
 adb shell settings put global hide_error_dialogs 1 || true
 runner=$pkg.test/androidx.test.runner.AndroidJUnitRunner
 
+# Right after a boot adbd can refuse ("adb: unable to connect for root: closed"), and it starts again
+# for root: wait for the device and ask again, a few times, before giving up.
+adb_root() {
+  local try
+  for try in 1 2 3 4 5; do
+    adb wait-for-device
+    if adb root > /dev/null 2>&1 && adb wait-for-device && [ "$(adb shell id -u 2> /dev/null | tr -d '\r')" = 0 ]; then return 0; fi
+    sleep 3
+  done
+  echo "adb root: no root after 5 tries" >&2
+  return 1
+}
+
 # record <name> <lang> <test class> [screenrecord size]
 record() {
   local name=$1 lang=$2 cls=$3 size=${4:-}
@@ -171,7 +184,7 @@ if [ "$kind" != wear ]; then
   fi
   if [ "$kind" = widgets ]; then
     # Widgets show the device's own date: film them on the day the other videos are set to.
-    adb root > /dev/null; adb wait-for-device
+    adb_root
     adb shell settings put global auto_time 0
     adb shell date 121910002026.00 > /dev/null
     adb shell am broadcast -a android.intent.action.TIME_SET > /dev/null || true
