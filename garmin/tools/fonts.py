@@ -33,6 +33,9 @@ SIZES = {
     "g": (0.1, 22, "Bold"),
     "k": (0.084, 18, "Bold"),  # for longer dates
     "h": (0.072, 14, "Bold"),  # for the longest dates
+    # Where the round edge leaves the row little room (watches without a Down button) and the
+    # longest dates do not fit in "h": about 70% of "g", and lighter, which is narrower.
+    "j": (0.069, 14, "Regular"),
 }
 PUA = 0xE000
 ZWJ = "\u200d"
@@ -43,7 +46,7 @@ GLANCE = {
     "g": "فروردین اردیبهشت خرداد تیر مرداد شهریور مهر آبان آذر دی بهمن اسفند "
          "حمل ثور جوزا سرطان اسد سنبله میزان عقرب قوس جدی دلو حوت ۰۱۲۳۴۵۶۷۸۹",
 }
-GLANCE["k"] = GLANCE["h"] = GLANCE["g"]
+GLANCE["k"] = GLANCE["h"] = GLANCE["j"] = GLANCE["g"]
 # The largest font also draws only dates, on Today and as the converter's first try. All other
 # letters would cost a lot of memory.
 GLANCE["xl"] = GLANCE["g"] + "ژانویه فوریه مارس آوریل مه ژوئن ژوئیه اوت سپتامبر اکتبر نوامبر دسامبر"

@@ -364,7 +364,6 @@ module Tests {
         // The row is a quarter of the screen high and about three quarters wide, on the
         // Venu 3S two thirds.
         var row = w * 2 / 3;
-        var buttons = (System.getDeviceSettings().inputButtons & System.BUTTON_INPUT_DOWN) != 0;
         var ok = true;
         for (var i = 0; i < 4; i++) {
             Storage.setValue("langSet", i % 2 == 0 ? "en" : "fa");
@@ -374,9 +373,14 @@ module Tests {
                 var date = Words.date(Cal.PERSIAN, Cal.fromPersian(1405, m, m <= 6 ? 31 : 29), true);
                 var size = g.dateSize(dc, date, row, w / 4);
                 ok = eq(logger, date + " whole", Txt.width(dc, size, date) <= g.limit(row), true) && ok;
-                // Not the smallest size in Persian, on a watch with a Down button. Without one the
-                // row lies under the round edge and the longest dates take the smallest size.
-                ok = eq(logger, date + " large", i % 2 == 0 || !buttons || size != Txt.N, true) && ok;
+                if (i % 2 == 1) {
+                    // In Persian never the smallest size, under the round edge too (watches without
+                    // a Down button), and so at least about 70% of the largest: its line is at
+                    // least two thirds as high (the smallest size's is 0.57 to 0.66).
+                    ok = eq(logger, date + " large", size != Txt.N, true) && ok;
+                    var high = Txt.height(dc, size) * 100 >= Txt.height(dc, Txt.G) * 67;
+                    ok = eq(logger, date + " 70% of the largest", high, true) && ok;
+                }
             }
         }
         Storage.deleteValue("langSet");
