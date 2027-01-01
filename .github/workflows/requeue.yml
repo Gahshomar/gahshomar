@@ -5,7 +5,12 @@
 # is red though no test failed. On 2026-12-25 and 26 that happened to 53 of the 185 Mac jobs of ios.yml, in
 # 20 of its 25 runs and re-runs, also while few or none of this repository's other Mac jobs were running.
 # Nothing in a workflow can make GitHub find a Mac; what was done by hand, queueing the run again, is
-# done here.
+# done here. The Mac app's tests (macos.yml) wait for the same machines.
+#
+# A release waits for these runs (rule release-needs-passing-tests): while a job has not had a machine,
+# not every test ran, and .github/scripts/release_gate.py lets nothing out. When the three times here
+# were not enough, a person may queue the jobs again on the run's page ("Re-run failed jobs"), and only
+# when no job that ran is among the failed ones; the next change to the app starts a new run as well.
 #
 # After a red run of the workflows named below, .github/scripts/requeue.py reads GitHub's note on every
 # job that did not pass. Only when each of them never got a machine are they queued again (with the jobs
@@ -16,7 +21,7 @@ name: Queue again
 
 on:
   workflow_run:
-    workflows: ['iOS app']
+    workflows: ['iOS app', 'Mac app']
     types: [completed]
     branches: [master]
 

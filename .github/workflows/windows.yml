@@ -295,9 +295,10 @@ jobs:
 
   # Every Windows change on master becomes a GitHub pre-release with the tested x64 MSIX, as for
   # Android. Until the release is signed (SignPath), it needs its test certificate trusted first.
+  # Only after every other job of this run has passed (rule release-needs-passing-tests).
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    needs: [build, captions]
+    needs: [build, widgets-board, cli-films, captions]
     runs-on: ubuntu-latest
     permissions:
       contents: write

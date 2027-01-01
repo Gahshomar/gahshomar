@@ -2,12 +2,13 @@
 # The WebAssembly package itself is built and tested once, in web.yml, which also runs on
 # every core change. The .ics interoperability checks are in ics.yml. The MCP server (mcp/) is
 # tested here too, and checked by the official MCP Inspector as a second client. See TESTING.md.
+# cargo-deny reads Cargo.lock for known security problems and for licences (deny.toml).
 name: Rust core
 
 on:
   push:
     branches: [master]
-    paths: ['core/**', 'wasm/**', 'ffi/**', 'mcp/**', 'linux/cli/**', 'linux/common/**', 'Cargo.toml', 'Cargo.lock', 'rustfmt.toml', '.github/workflows/core.yml']
+    paths: ['core/**', 'wasm/**', 'ffi/**', 'mcp/**', 'linux/cli/**', 'linux/common/**', 'Cargo.toml', 'Cargo.lock', 'rustfmt.toml', 'deny.toml', '.github/workflows/core.yml']
 
 permissions:
   contents: read
@@ -34,6 +35,12 @@ jobs:
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo clippy -p gahshomar-wasm --target wasm32-unknown-unknown -- -D warnings
       - run: cargo test --workspace --exclude gahshomar-gtk
+      # Every crate in Cargo.lock: no known security problem, no yanked crate, only the licences
+      # that deny.toml allows, and only from crates.io (rule dependencies-checked). It reads
+      # today's list of advisories, so it can fail for a crate that this push did not touch.
+      - uses: taiki-e/install-action@v2
+        with: { tool: cargo-deny@0.22.3 }
+      - run: cargo deny check advisories licenses sources
       # The MCP server as an independent client sees it: the official MCP Inspector (TypeScript SDK)
       # (stand-alone, and as `gahshomar mcp` from the Linux command)
       - run: cargo build -p gahshomar-mcp -p gahshomar-cli

@@ -6,6 +6,8 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
+# Not published to crates.io (rule no-crates-io in qa/decisions.yml).
+publish = false
 
 [features]
 default = []

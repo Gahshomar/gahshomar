@@ -27,7 +27,6 @@ Version 5, the GTK app on Flathub until version 6 replaces it, is no longer on t
 source is at its release tags, the last being
 [`v5.0.3`](https://github.com/Gahshomar/gahshomar/tree/v5.0.3). How the code is tested is in
 [TESTING.md](TESTING.md).
-This project is tested with BrowserStack.
 
 ## The icon
 

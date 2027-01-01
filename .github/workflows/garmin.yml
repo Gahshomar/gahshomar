@@ -306,9 +306,13 @@ jobs:
     # a watch of the manifest is not in garmin/tested-watches.txt (rule
     # garmin-supported-watches): a new watch is written there after a run on master
     # in which the device check and the run of every watch passed for it.
+    # Nothing is signed before every test job of this run has passed (rule
+    # release-needs-passing-tests). all-models is left out of most runs (the plan job), and a job
+    # that waits for a skipped one is skipped too unless its `if` says otherwise: so each result
+    # is named here, and only all-models may be skipped, when the plan did not ask for it.
     name: Store package
-    needs: [devices, plan]
-    if: ${{ !cancelled() && needs.devices.result != 'failure' && needs.plan.outputs.tested == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/master' }}
+    needs: [tables, devices, build, more-models, plan, all-models]
+    if: ${{ !cancelled() && needs.tables.result == 'success' && needs.devices.result == 'success' && needs.build.result == 'success' && needs.more-models.result == 'success' && needs.plan.result == 'success' && (needs.all-models.result == 'success' || (needs.all-models.result == 'skipped' && needs.plan.outputs.all != 'true')) && needs.plan.outputs.tested == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/master' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:

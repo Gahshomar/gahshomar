@@ -1035,7 +1035,396 @@ def ci_runs_what_changed(files):
     return ci_paths.missing()
 
 
-CHECKS = {f.__name__: f for f in [ci_runs_what_changed, icons_match_canonical, masked_icons_full_bleed, solar_hijri_only_secondary,
+# ---- A release needs passing tests (rule release-needs-passing-tests) ----------------------------
+WORKFLOW_DIR = '.github/workflows'
+RELEASE_GATE = '.github/scripts/release_gate.py'
+# Release workflows that a version file or a tag starts: the app's own test workflow, which
+# release_gate.py asks about before anything is signed, uploaded or handed in.
+RELEASE_TESTS = {'ios-release.yml': 'ios.yml', 'mac-release.yml': 'macos.yml',
+                 'windows-release.yml': 'windows.yml', 'ios-submit.yml': 'ios.yml'}
+# Jobs that publish from the run that tests: they wait for every other job of the run, except the
+# ones named here with the reason.
+SAME_RUN = {('android.yml', 'release'): {'reproducible': 'runs on tags and weekly only, so a master run has none; play waits for it'},
+            ('android.yml', 'play'): {},
+            ('garmin.yml', 'store'): {},
+            ('windows.yml', 'release'): {}}
+# A needed job that may be skipped, and the `if` words that say when.
+MAY_BE_SKIPPED = {('garmin.yml', 'store', 'all-models'): "(needs.all-models.result == 'skipped' && needs.plan.outputs.all != 'true')"}
+# Jobs that name a secret, an environment or the right to write, and release nothing.
+NO_RELEASE = {
+    ('android.yml', 'build'): 'signs the APKs that the jobs of the same run then test (rule released-build-is-tested); they leave the run through release and play only',
+    ('devices.yml', 'firebase'): 'a test: it sends the test APKs to Firebase Test Lab',
+    ('garmin.yml', 'devices'): 'logs in to Garmin for the watch definitions the tests need',
+    ('ios-release.yml', 'arrived'): 'runs only when `key` said ok, which waits for `tested`; it waits for Apple and revokes the certificate',
+    ('mac-release.yml', 'arrived'): 'runs only when `key` said ok, which waits for `tested`; it waits for Apple and revokes the certificates',
+    ('ios-submit.yml', 'status'): 'only reads what Apple has',
+    ('ios-submit.yml', 'prepare'): 'sends the App Store page and attaches a build that is at Apple already; it hands nothing in',
+    ('site.yml', 'pictures'): 'commits the website\'s pictures, and starts for an app only after a green run of its tests',
+}
+# Test workflows with Mac jobs that a release waits for.
+REQUEUED = ['ios.yml', 'macos.yml']
+ANY_RESULT = re.compile(r'\b(always|cancelled|failure)\(\)')
+
+
+def _needs(job):
+    needs = job.get('needs') or []
+    return [needs] if isinstance(needs, str) else list(needs)
+
+
+def _releases(job):
+    """Does the job name a secret or an environment, or may it write to the repository?"""
+    text = yaml.safe_dump(job)
+    return ('secrets.' in text or 'environment' in job or (job.get('permissions') or {}).get('contents') == 'write'
+            or 'softprops/action-gh-release' in text)
+
+
+def _asks_the_gate(job, tests):
+    """'' when the job runs release_gate.py for `tests` before any step that names a secret; else what is wrong."""
+    for step in job.get('steps') or []:
+        text = yaml.safe_dump(step)
+        if re.search(r'python3 %s %s\b' % (re.escape(RELEASE_GATE), re.escape(tests)), str(step.get('run') or '')):
+            if (job.get('permissions') or {}).get('actions') != 'read':
+                return 'runs the gate without `actions: read`, so it cannot read the runs'
+            if step.get('if') or step.get('continue-on-error') or job.get('continue-on-error'):
+                return 'runs the gate under a condition, or lets it fail'
+            return ''
+        if 'secrets.' in text:
+            return 'names a secret before the gate'
+    return 'does not run the gate'
+
+
+def release_jobs_wait(workflows):
+    """The problems of {file name: parsed workflow}: every job that can release waits for the tests."""
+    bad = []
+    for name, workflow in sorted(workflows.items()):
+        jobs = workflow.get('jobs') or {}
+        tests = RELEASE_TESTS.get(name)
+        if (workflow.get('permissions') or {}).get('contents') == 'write':
+            bad.append(f'{WORKFLOW_DIR}/{name}: every job may write to the repository; give that to the one job that needs it')
+
+        def waits(j, seen=()):
+            """Does job j run the gate, or run only after a job that does?"""
+            job = jobs.get(j)
+            if job is None or j in seen:
+                return False
+            if tests and not _asks_the_gate(job, tests):
+                return True
+            return not ANY_RESULT.search(str(job.get('if') or '')) and any(waits(n, (*seen, j)) for n in _needs(job))
+        for j, job in jobs.items():
+            where = f'{WORKFLOW_DIR}/{name}: job {j}'
+            if (name, j) in SAME_RUN:
+                others = [o for o in jobs if o != j and (name, o) not in SAME_RUN and o not in SAME_RUN[(name, j)]]
+                missing = [o for o in others if o not in _needs(job)]
+                if missing:
+                    bad.append(f'{where} releases without waiting for {", ".join(missing)} (`needs`)')
+                cond = str(job.get('if') or '')
+                if ANY_RESULT.search(cond):
+                    # With a status function a failed or skipped job no longer stops this one: each result is named.
+                    if re.search(r'\b(always|failure)\(\)', cond):
+                        bad.append(f'{where}: its `if` has always() or failure(), so it runs after a failed test')
+                    bad += [f"{where}: its `if` has a status function and does not ask for needs.{o}.result == 'success'"
+                            for o in others if f"needs.{o}.result == 'success'" not in cond]
+                    skips = [words for (w, job_, _), words in MAY_BE_SKIPPED.items() if (w, job_) == (name, j)]
+                    rest = cond
+                    for words in skips:
+                        rest = rest.replace(words, '')
+                    if re.search(r"\.result\s*!=|\.result\s*==\s*'(?!success')", rest) or rest.count('||') > len(skips):
+                        bad.append(f'{where}: its `if` lets a job through with another result than success')
+            elif _releases(job) and (name, j) not in NO_RELEASE:
+                if not tests:
+                    bad.append(f'{where} names a secret, an environment or the right to write, and qa/check.py does not know it: '
+                               'make it wait for the tests (RELEASE_TESTS or SAME_RUN) or say why it releases nothing (NO_RELEASE)')
+                elif not waits(j):
+                    bad.append(f'{where} can sign, upload or publish and {_asks_the_gate(job, tests)}, nor does it wait (`needs`, '
+                               f'without always()) for a job that does: python3 {RELEASE_GATE} {tests}')
+    for name, j in [*SAME_RUN, *NO_RELEASE]:
+        if j not in (workflows.get(name, {}).get('jobs') or {}):
+            bad.append(f'qa/check.py names job {j} of {name}, which is not there')
+    for name in RELEASE_TESTS:
+        if name not in workflows or RELEASE_TESTS[name] not in workflows:
+            bad.append(f'qa/check.py names {name} and {RELEASE_TESTS[name]}, and one is not there')
+    return bad
+
+
+def release_needs_passing_tests(files):
+    workflows = {}
+    for path in files:
+        if path.startswith(WORKFLOW_DIR + '/') and path.endswith(('.yml', '.yaml')):
+            workflows[os.path.basename(path)] = yaml.safe_load(text_of(path) or '') or {}
+    bad = release_jobs_wait(workflows)
+    if read_or_none(RELEASE_GATE) is None:
+        bad.append(f'{RELEASE_GATE} is missing')
+    requeue = ((workflows.get('requeue.yml') or {}).get(True) or {}).get('workflow_run', {}).get('workflows') or []
+    for name in REQUEUED:
+        # A release waits for a job that GitHub had no Mac for: requeue.yml queues it again.
+        if (workflows.get(name) or {}).get('name') not in requeue:
+            bad.append(f'{WORKFLOW_DIR}/requeue.yml does not queue the Mac jobs of {name} again, and a release waits for them')
+    return bad
+
+
+# ---- Dependencies (rule dependencies-checked) ----------------------------------------------------
+COPYLEFT = re.compile(r'\b(A?GPL|LGPL|EUPL|SSPL|OSL|CC-BY-(NC|SA))', re.I)
+DENY_TOML = 'deny.toml'
+
+
+def dependencies_checked(files):
+    import tomllib
+    bad = []
+    core = read_or_none(WORKFLOW_DIR + '/core.yml') or ''
+    if not re.search(r'tool: cargo-deny@\d+\.\d+\.\d+\b', core):
+        bad.append(f'{WORKFLOW_DIR}/core.yml does not install cargo-deny at one named version')
+    if 'cargo deny check advisories licenses sources' not in core:
+        bad.append(f'{WORKFLOW_DIR}/core.yml does not run `cargo deny check advisories licenses sources`')
+    text = read_or_none(DENY_TOML)
+    if text is None:
+        return bad + [f'{DENY_TOML} is missing']
+    deny = tomllib.loads(text)
+    licences = deny.get('licenses', {})
+    allowed = list(licences.get('allow', [])) + [a for e in licences.get('exceptions', []) for a in e.get('allow', [])]
+    bad += [f'{DENY_TOML}: allows {a}, which an MIT program cannot pass on as MIT' for a in allowed if COPYLEFT.search(a)]
+    if 'MPL-2.0' in licences.get('allow', []):
+        bad.append(f'{DENY_TOML}: MPL-2.0 is allowed for every crate; it is an exception for the UniFFI crates only')
+    bad += [f'{DENY_TOML}: MPL-2.0 is allowed for {e.get("crate")}, which is not UniFFI'
+            for e in licences.get('exceptions', []) if 'MPL-2.0' in e.get('allow', []) and not str(e.get('crate', '')).startswith('uniffi')]
+    advisories = deny.get('advisories', {})
+    for entry in advisories.get('ignore', []):
+        if not isinstance(entry, dict) or not re.search(r'\b20\d\d-\d\d-\d\d\b', str(entry.get('reason', ''))):
+            bad.append(f'{DENY_TOML}: the ignored advisory {entry.get("id") if isinstance(entry, dict) else entry} has no reason with its date')
+    if advisories.get('yanked') != 'deny':
+        bad.append(f'{DENY_TOML}: a yanked crate does not fail the check (advisories.yanked)')
+    sources = deny.get('sources', {})
+    if sources.get('unknown-registry') != 'deny' or sources.get('unknown-git') != 'deny' or sources.get('allow-git'):
+        bad.append(f'{DENY_TOML}: crates may come from elsewhere than crates.io')
+    return bad
+
+
+# ---- Every workflow has its row in TESTING.md (rule testing-lists-every-workflow) ---------------
+TESTING_MD = 'TESTING.md'
+TESTING_ROW = re.compile(r'^\| `([\w.-]+\.ya?ml)`([^|]*)\|', re.M)
+ELSEWHERE = 'in gahshomar.github.io'
+
+
+def testing_lists_every_workflow(files):
+    text = read_or_none(TESTING_MD)
+    if text is None:
+        return [f'{TESTING_MD} is missing']
+    rows = {}
+    bad = []
+    for name, rest in TESTING_ROW.findall(text):
+        if name in rows:
+            bad.append(f'{TESTING_MD}: {name} has two rows')
+        rows[name] = rest
+    folder = os.path.join(ROOT, WORKFLOW_DIR)
+    here = sorted(f for f in os.listdir(folder) if f.endswith(('.yml', '.yaml'))) if os.path.isdir(folder) else []
+    bad += [f'{TESTING_MD}: no row for {WORKFLOW_DIR}/{name}' for name in here if name not in rows]
+    bad += [f'{TESTING_MD}: the row of {name} names a workflow that is not in {WORKFLOW_DIR}'
+            for name, rest in rows.items() if name not in here and ELSEWHERE not in rest]
+    return bad
+
+
+# ---- Persian and English only (rule persian-and-english-only) -----------------------------------
+LANGS = {'fa', 'en'}
+LANG_LISTS = {'core/src/format.rs': (r'pub enum Lang \{(.*?)\}', r'^\s*([A-Z]\w*),'),
+              'web/src/i18n.ts': (r'export const LANGS\b.*?= \[(.*?)\n\];', r"\bcode: '([\w-]+)'"),
+              'android/app/src/main/res/xml/locales_config.xml': (r'<locale-config\b(.*?)</locale-config>', r'android:name="([\w-]+)"'),
+              'ios/project.yml': (r'(.*)', r'CFBundleLocalizations: \[([^\]]*)\]'),
+              'ios/mac.yml': (r'(.*)', r'CFBundleLocalizations: \[([^\]]*)\]'),
+              'windows/GahshomarKit/Strings.cs': (r'public enum AppLang \{(.*?)\}', r'\b([A-Z]\w*)\b')}
+LANG_FOLDER = re.compile(r'(?:^|/)(?:res/values-([a-z]{2,3})(?:-r[A-Z]{2})?|([A-Za-z-]+)\.lproj)/')
+CATALOGUE = re.compile(r'\.(po|pot|mo|xliff|xlf|resw|arb)$|(^|/)(crowdin\.ya?ml|\.weblate|\.tx/config|weblate\.ya?ml|LINGUAS)$|^(?!web/).*/(translations|locales?)/[^/]+\.(ts|json|ya?ml)$')
+TRANSLATORS_ASKED = re.compile(r'\btranslat(ions?|ors?|e|ing)\b[^.\n<]{0,80}\b(welcome|wanted|needed)\b|\bhelp (us )?translat|ترجمه[^.\n<]{0,60}(خوشایند|استقبال)', re.I)
+LANG_TEXTS = ['site/**/*.html', 'README.md', '**/README.md', '**/README.*.md', 'CONTRIBUTING.md']
+
+
+def persian_and_english_only(files):
+    bad = []
+    for path, (block, item) in LANG_LISTS.items():
+        text = read_or_none(path)
+        if text is None:
+            bad.append(f'{path} is missing')
+            continue
+        found = set()
+        for b in re.findall(block, text, re.S):
+            for hit in re.findall(item, b, re.M):
+                found |= {w.strip().lower() for w in hit.split(',') if w.strip()}
+        if found != LANGS:
+            bad.append(f'{path}: the languages are {sorted(found)}; version 6 has Persian and English only')
+    for f in files:
+        m = LANG_FOLDER.search(f)
+        if m and (m.group(1) or m.group(2)).lower() not in LANGS | {'base'}:
+            bad.append(f'{f}: texts in another language than Persian and English')
+        elif CATALOGUE.search(f):
+            bad.append(f'{f}: a translation file; version 6 has Persian and English only, written in the code')
+        elif matches(f, LANG_TEXTS):
+            text = text_of(f) or ''
+            for i, line in enumerate(text.splitlines(), 1):
+                if TRANSLATORS_ASKED.search(line):
+                    bad.append(f'{f}:{i}: asks for translations; version 6 has Persian and English only')
+    return bad
+
+
+# ---- Where Gahshomar is not published (rules no-snap-store, no-crates-io, no-bazaar-or-myket) ---
+SNAP_FILE = re.compile(r'(^|/)(snapcraft\.ya?ml|\.snapcraft\.ya?ml)$|(^|/)snap/|\.snap$')
+SNAP_WORDS = re.compile(r'\bsnapcraft\b|\bsnap (install|pack|store)\b|snapcraft\.io', re.I)
+PUBLISH_PLACES = ['.github/**', 'linux/packaging/**', 'kde/flatpak/**', 'qa/local-ci.sh']
+
+
+def no_snap_package(files):
+    bad = [f'{f}: a Snap package file; Gahshomar is not published in the Snap Store' for f in files if SNAP_FILE.search(f)]
+    for f in files:
+        if matches(f, PUBLISH_PLACES):
+            for i, line in enumerate((text_of(f) or '').splitlines(), 1):
+                if SNAP_WORDS.search(line):
+                    bad.append(f'{f}:{i}: builds or publishes a Snap package; Gahshomar is not published in the Snap Store')
+    return bad
+
+
+CRATES_PUBLISH = re.compile(r'\bcargo\s+publish\b|CARGO_REGISTRY_TOKEN|\bcargo\s+release\b|crates-io-token|katyo/publish-crates', re.I)
+
+
+def crates_not_published(files):
+    import tomllib
+    bad = []
+    for f in files:
+        if os.path.basename(f) == 'Cargo.toml':
+            try:
+                package = tomllib.loads(text_of(f) or '').get('package')
+            except tomllib.TOMLDecodeError as e:
+                bad.append(f'{f}: cannot be read ({e})')
+                continue
+            if package is not None and package.get('publish') is not False:
+                bad.append(f'{f}: the crate {package.get("name")} lacks `publish = false`; no crate goes to crates.io')
+        elif f.startswith('.github/') or f == 'qa/local-ci.sh':
+            for i, line in enumerate((text_of(f) or '').splitlines(), 1):
+                if CRATES_PUBLISH.search(line):
+                    bad.append(f'{f}:{i}: publishes a crate; no crate goes to crates.io')
+    return bad
+
+
+IRAN_STORES = re.compile(r'cafe[\s-]?bazaar|\bbazaar\b|\bmyket\b|com\.farsitel\.bazaar|ir\.mservices\.market|کافه[\s\u200c]?بازار|مایکت', re.I)
+STORE_PLACES = ['android/**', 'site/**', '.github/**', 'README.md', 'TESTING.md', 'ios/appstore/**']
+STORE_SKIP = ('.png', '.webp', '.jpg', '.jar', '.ttf', '.otf', '.woff2', '.keystore', '.jks')
+
+
+def no_bazaar_or_myket(files):
+    bad = []
+    for f in files:
+        if matches(f, STORE_PLACES) and not f.endswith(STORE_SKIP):
+            for i, line in enumerate((text_of(f) or '').splitlines(), 1):
+                m = IRAN_STORES.search(line)
+                if m:
+                    bad.append(f'{f}:{i}: "{m.group(0)}": the Android app is not published in Cafe Bazaar or Myket')
+    return bad
+
+
+# ---- The assistants' actions (rule assistants-keep-their-actions) -------------------------------
+SIRI_FILE = 'ios/Gahshomar/Intents.swift'
+SIRI_ACTIONS = {'TodayPersianDateIntent', 'ToPersianIntent', 'FromPersianIntent', 'DaysUntilEventIntent'}
+ANDROID_FUNCTIONS_FILE = 'android/app/src/main/kotlin/org/gahshomar/app/assistant/AssistantFunctions.kt'
+ANDROID_FUNCTIONS = {'convertDate', 'today', 'nextOccurrence', 'comingUp', 'addYearlyEvent'}
+MCP_FILE = 'mcp/src/server.rs'
+MCP_TOOLS = {'today_date', 'convert_date', 'days_between', 'add_days', 'next_occurrence', 'occasions', 'upcoming', 'export_ics'}
+ACTION_LISTS = [(SIRI_FILE, r'\bstruct (\w+)\s*:\s*AppIntent\b', SIRI_ACTIONS, 'Siri and Shortcuts actions'),
+                (SIRI_FILE, r'\bAppShortcut\(\s*intent:\s*(\w+)\(', SIRI_ACTIONS, 'shortcuts offered to Siri'),
+                (ANDROID_FUNCTIONS_FILE, r'@AppFunctionDeclaration\b[^\n]*\n\s*(?:suspend\s+)?fun (\w+)\(', ANDROID_FUNCTIONS, "functions for Android's assistants"),
+                (MCP_FILE, r'#\[tool\((?:[^()]|\([^()]*\))*\)\]\s*pub fn (\w+)\(', MCP_TOOLS, 'MCP tools')]
+
+
+def assistant_actions_fixed(files):
+    bad = []
+    for path, pattern, decided, what in ACTION_LISTS:
+        text = read_or_none(path)
+        if text is None:
+            bad.append(f'{path} is missing')
+            continue
+        found = set(re.findall(pattern, text))
+        if found - decided:
+            bad.append(f'{path}: new {what}: {", ".join(sorted(found - decided))}; the assistants keep the actions they have')
+        if decided - found:
+            bad.append(f'{path}: {what} that are gone: {", ".join(sorted(decided - found))}; the assistants keep the actions they have')
+    return bad
+
+
+# ---- The Linux panel's date forms (rule linux-panel-fixed-forms) --------------------------------
+PANEL_RS = 'linux/common/src/panel.rs'
+PANEL_JS = 'linux/gnome-shell/gahshomar@gahshomar.org/cal.js'
+PANEL_FORMS = ['date', 'weekday', 'short', 'numeric']
+PANEL_READERS = ['linux/cli/src/main.rs', 'linux/common/src/prefs.rs', PANEL_RS, PANEL_JS, 'linux/gnome-shell/gahshomar@gahshomar.org/extension.js',
+                 'linux/gtk/src/dialogs.rs']
+FREE_PATTERN = re.compile(r'strftime|strptime|date[_-]?pattern|["\']panelFormat["\']|--pattern\b', re.I)
+
+
+def linux_panel_fixed_forms(files):
+    bad = []
+    rs = read_or_none(PANEL_RS)
+    enum = re.search(r'pub enum PanelStyle \{(.*?)\n\}', rs or '', re.S)
+    if enum is None:
+        bad.append(f'{PANEL_RS}: PanelStyle is missing')
+    else:
+        forms = [v.lower() for v in re.findall(r'^\s*([A-Z]\w*),', enum.group(1), re.M)]
+        if forms != PANEL_FORMS:
+            bad.append(f'{PANEL_RS}: the panel writes the date as {forms}; the forms are {PANEL_FORMS} and no other')
+        if not re.search(r'#\[default\]\s*Short,', enum.group(1)):
+            bad.append(f'{PANEL_RS}: the panel does not start with the short form (day and month)')
+    js = re.search(r'export const PANEL_STYLES = \[([^\]]*)\]', read_or_none(PANEL_JS) or '')
+    if js is None or re.findall(r"'(\w+)'", js.group(1)) != PANEL_FORMS:
+        bad.append(f'{PANEL_JS}: PANEL_STYLES is not {PANEL_FORMS}')
+    for path in PANEL_READERS:
+        for i, line in enumerate((read_or_none(path) or '').splitlines(), 1):
+            if FREE_PATTERN.search(line):
+                bad.append(f'{path}:{i}: a date pattern of the user\'s own; the panel has fixed forms only')
+    return bad
+
+
+# ---- Version 5's bus name and settings (rule version-5-bus-name-dropped) ------------------------
+V5_WORDS = re.compile(r'org\.gahshomar\.Api\b|org/gahshomar/Api\b|\bGahshomarApi\b|\b(persian|afghan|gregorian)-date-format\b')
+V5_SCHEMA = re.compile(r'\.gschema\.xml$')
+V5_SKIP = ('qa/decisions.yml', 'qa/check.py', 'qa/test_qa.py')
+
+
+def version_5_bus_name_gone(files):
+    bad = [f'{f}: a GSettings schema; version 6 keeps its settings in its own files and reads none of version 5' for f in files if V5_SCHEMA.search(f)]
+    for f in files:
+        if f in V5_SKIP or os.path.getsize(os.path.join(ROOT, f)) > 1_000_000:
+            continue
+        text = text_of(f)
+        if text and V5_WORDS.search(text):
+            for i, line in enumerate(text.splitlines(), 1):
+                m = V5_WORDS.search(line)
+                if m:
+                    bad.append(f'{f}:{i}: "{m.group(0)}" is version 5\'s; version 6 neither offers nor reads it')
+    return bad
+
+
+
+# ---- The privacy page names every app (rule privacy-covers-every-app) ----------------------------
+PRIVACY_PAGE = 'site/privacy/index.html'
+PRIVACY_NAMES = {'en': ['web app', 'Android', 'Wear OS', 'iPhone', 'iPad', 'Apple Watch', 'Mac', 'Garmin', 'Windows', 'Linux',
+                        '<code>gahshomar</code> command', 'gahshomar mcp', 'assistant'],
+                 'fa': ['برنامهٔ وب', 'اندروید', 'Wear OS', 'آیفون', 'آیپد', 'اپل واچ', 'مک', 'گارمین', 'ویندوز', 'لینوکس',
+                        'فرمان <code dir="ltr">gahshomar</code>', 'gahshomar mcp', 'دستیار']}
+
+
+def privacy_covers_every_app(files):
+    text = read_or_none(PRIVACY_PAGE)
+    if text is None:
+        return [f'{PRIVACY_PAGE} is missing']
+    bad = []
+    for lang, names in PRIVACY_NAMES.items():
+        m = re.search(r'<section lang="%s"[^>]*>(.*?)</section>' % lang, text, re.S)
+        if m is None:
+            bad.append(f'{PRIVACY_PAGE}: no {lang} part')
+            continue
+        scope = re.search(r'<p class="dim">(.*?)</p>', m.group(1), re.S)
+        for name in names:
+            if name not in m.group(1):
+                bad.append(f'{PRIVACY_PAGE}: the {lang} part does not speak of "{name}"')
+            elif name != 'gahshomar mcp' and (scope is None or name not in scope.group(1)):
+                bad.append(f'{PRIVACY_PAGE}: the first line of the {lang} part does not name "{name}"')
+    return bad
+
+
+CHECKS = {f.__name__: f for f in [ci_runs_what_changed, release_needs_passing_tests, dependencies_checked, icons_match_canonical, masked_icons_full_bleed, solar_hijri_only_secondary,
                                   no_private_words, manifests_mit, icon_licence, no_notification_permission,
                                   coming_up_60_days, garmin_permissions, site_pictures_current, videos_have_captions, week_start_order, full_app_name,
                                   store_materials_not_on_github, site_date_from_core, support_page,
@@ -1045,7 +1434,10 @@ CHECKS = {f.__name__: f for f in [ci_runs_what_changed, icons_match_canonical, m
                                   web_offline_by_workbox, web_labels_from_strings, widgets_timeline_week_ahead,
                                   site_garmin_watch_count, garmin_starts_in_english, garmin_watches_checked_in_ci,
                                   android_long_names_whole, wear_reads_the_day_again, android_language_with_system,
-                                  android_cover_screen_widget, wear_os_4_minimum]}
+                                  android_cover_screen_widget, wear_os_4_minimum,
+                                  testing_lists_every_workflow, persian_and_english_only, no_snap_package,
+                                  crates_not_published, no_bazaar_or_myket, assistant_actions_fixed,
+                                  linux_panel_fixed_forms, version_5_bus_name_gone, privacy_covers_every_app]}
 
 # Rules that need the full git history or a slow tool; CI runs them, `--quick` skips them.
 SLOW = {'site_pictures_current'}

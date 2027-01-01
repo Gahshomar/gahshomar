@@ -12,6 +12,11 @@
 #     settings, User management, Microsoft Entra applications, role Manager)
 # Without the secrets it only builds the bundle (artifact windows-store). The very first submission
 # is made by hand in Partner Center, with the windows-store artifact of windows.yml on master.
+#
+# A tag starts no tests, so nothing is built or submitted before the job `tested` has found that
+# windows.yml passed on master for the app the tag names: the tag's commit must be on master, and no
+# file of the app may differ between it and the commit of that run (rule release-needs-passing-tests;
+# .github/scripts/release_gate.py).
 name: Windows release
 
 on:
@@ -27,7 +32,21 @@ env:
   DOTNET_NOLOGO: "1"
 
 jobs:
+  # First of all: the tests of the app that is released have passed on master. No secret is here.
+  tested:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read # the runs of windows.yml and their jobs
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tests of this app passed on master
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/release_gate.py windows.yml
   store:
+    needs: tested
     runs-on: windows-2025
     timeout-minutes: 60
     defaults:

@@ -1290,6 +1290,147 @@ rules:
     applies: [all]
     auto: ci_runs_what_changed
 
+  - id: release-needs-passing-tests
+    since: 2027-01-01
+    rule: >-
+      A release needs passing tests. Every job that signs with a real key, uploads or publishes
+      (Apple, Android, Windows, Garmin, and Linux when it has one) runs only after the app's own test
+      workflow has passed on master for the same app files. Where the tests and the release are one
+      run (android.yml, garmin.yml, the test builds of windows.yml), the releasing job needs every
+      other job of the run, and a failed, cancelled or skipped one leaves it out. Where a version
+      file or a tag starts the release (ios-release.yml, mac-release.yml, windows-release.yml, and
+      the hand-in of ios-submit.yml), a job without any secret runs
+      .github/scripts/release_gate.py first: the release commit must be on master, and the run of
+      the test workflow that counts is the newest one for a push to master whose commit has the
+      same app files (the files under that workflow's `paths:`) and that had a machine for every
+      job. The gate stops the release, naming the workflow, the commit, the run and what to do,
+      when there is no such run, when it has not finished (nothing waits), when a job of it did
+      not pass, and when a job that did not pass was run again, whatever came of that. A job that
+      GitHub had no Mac for has neither passed nor failed, so the release waits for it:
+      requeue.yml queues such jobs of ios.yml and macos.yml again three times by itself; after
+      that a person may queue again only jobs that never ran, or the next change to the app
+      starts a new run. No list of exceptions lets a release out on tests that did not run.
+    exceptions: >-
+      The Android build job signs the APKs before the tests, because the tests run the very
+      APKs that are released (rule released-build-is-tested); they leave the run only through
+      the release and play jobs. ios-submit.yml's prepare job sends the App Store page and
+      attaches a build that is at Apple already; only handing a version in waits for the gate.
+      qa/check.py lists every job that names a secret and releases nothing, with the reason.
+    applies: [all]
+    auto: release_needs_passing_tests
+
+  - id: dependencies-checked
+    since: 2027-01-01
+    rule: >-
+      core.yml runs cargo-deny, at one named version, on every crate in Cargo.lock, for every
+      platform and feature: a known security problem, an unsound or yanked crate, a crate that
+      is no longer maintained and that our own code uses directly, a licence that is not in
+      deny.toml, or a crate from elsewhere than crates.io fails the run. deny.toml allows only
+      licences that an MIT program can use and pass on as MIT (rule licence-mit); MPL-2.0 is
+      an exception for the UniFFI crates alone, which are used unchanged. An advisory is
+      ignored only with its reason and date beside it.
+    applies: [all]
+    auto: dependencies_checked
+
+  - id: testing-lists-every-workflow
+    since: 2027-01-01
+    rule: >-
+      TESTING.md has a row for every workflow in .github/workflows, the ones that release and
+      the ones that only make pictures included, and no row for a workflow that is gone. A row
+      for a workflow of the website's own repository says so.
+    applies: [all]
+    auto: testing_lists_every_workflow
+
+  - id: persian-and-english-only
+    since: 2027-01-01
+    rule: >-
+      Version 6 has two languages, Persian and English, on every surface. No other language is
+      added: the lists of languages in the code (the core, the web app, Android, the Apple apps,
+      Windows) hold these two, there are no text folders or translation files for another one, and
+      the website and the README files do not ask for translations. Dari is not a third language:
+      it gives the Persian texts (rule language-follows-system), with the Afghan month names as a
+      setting.
+    applies: [all]
+    auto: persian_and_english_only
+    review: Does any screen, store text or document offer a language other than Persian and English, or ask people to translate?
+
+  - id: no-snap-store
+    since: 2027-01-01
+    rule: >-
+      Gahshomar is not published in the Snap Store. The repository has no Snap package file
+      (snapcraft.yaml, a snap folder) and no workflow or packaging script that builds or uploads one.
+    applies: [linux, gnome, kde]
+    auto: no_snap_package
+
+  - id: no-crates-io
+    since: 2027-01-01
+    rule: >-
+      No crate of Gahshomar is published to crates.io. Every crate says `publish = false` in its
+      Cargo.toml, and no workflow or script publishes one or names a crates.io token. Crates that
+      Gahshomar uses still come from crates.io (rule dependencies-checked).
+    applies: [all]
+    auto: crates_not_published
+
+  - id: no-bazaar-or-myket
+    since: 2027-01-01
+    rule: >-
+      The Android app is not published in Cafe Bazaar or Myket. It ships on Google Play and
+      F-Droid (rule android-play-and-fdroid). The Android project, the workflows and the website
+      name neither store, and carry no build, payment or update code for them.
+    applies: [android, wear, site]
+    auto: no_bazaar_or_myket
+    review: Does any page, store text or report offer the Android app from Cafe Bazaar or Myket?
+
+  - id: assistants-keep-their-actions
+    since: 2027-01-01
+    rule: >-
+      The assistants keep the actions they have; none is added on any device and none is taken
+      away. Siri and Shortcuts (iPhone, iPad and Mac, ios/Gahshomar/Intents.swift) have four:
+      today's Persian date, a Gregorian date to Persian, a Persian date to Gregorian, and the days
+      until an event. Android's assistants (App Functions, AssistantFunctions.kt) have convertDate,
+      today, nextOccurrence, comingUp and addYearlyEvent. The local MCP server (mcp/src/server.rs;
+      the command gahshomar mcp on Linux, Mac and Windows) has today_date, convert_date,
+      days_between, add_days, next_occurrence, occasions, upcoming and export_ics, all read-only
+      (rule mcp-local-read-only).
+    applies: [ios, mac, android, windows, linux, mcp]
+    auto: assistant_actions_fixed
+
+  - id: linux-panel-fixed-forms
+    since: 2027-01-01
+    rule: >-
+      A Linux panel writes the Persian date in one of four fixed forms, and the user chooses
+      among them; there is no pattern of the user's own (version 5 had one). The forms are short,
+      "27 Azar", which is where a panel starts (rule glance-persian-only); date, "27 Azar 1405";
+      weekday, "Friday 27 Azar 1405"; and numeric, "1405/09/27". They are the same in the
+      command (gahshomar panel --style), the app's setting "Date in panels" and the GNOME top bar.
+    applies: [linux, gnome, kde]
+    auto: linux_panel_fixed_forms
+
+  - id: version-5-bus-name-dropped
+    since: 2027-01-01
+    rule: >-
+      Version 6 for Linux does not carry version 5's D-Bus interface org.gahshomar.Api (GetDay,
+      GetDate) and does not read, move over or install version 5's saved settings (the GSettings
+      schema org.gahshomar.Gahshomar, with its date formats and its Afghan month names setting).
+      Programs that asked the old
+      interface use the new service (linux/dbus) or the command gahshomar panel. Neither the name
+      nor a GSettings schema comes back into the repository; version 5 stays at its tags.
+    applies: [linux, gnome, kde]
+    auto: version_5_bus_name_gone
+
+  - id: privacy-covers-every-app
+    since: 2027-01-01
+    rule: >-
+      The website's privacy page covers everything Gahshomar gives out: the web app, the Android,
+      Wear OS, iPhone, iPad, Apple Watch, Mac, Garmin, Windows and Linux apps, the gahshomar
+      command and the connection to AI assistants (Siri and Shortcuts, Android's assistants,
+      gahshomar mcp). Its first line names each of them, in Persian and in English, and the two
+      parts say the same. A new app, or a new way for data to leave a device, is written there
+      in the change that brings it.
+    applies: [site]
+    auto: privacy_covers_every_app
+    review: Does each sentence of the privacy page hold for the app as it is built, and do the Persian and English parts say the same?
+
   - id: checked-before-push
     since: 2026-12-19
     rule: >-

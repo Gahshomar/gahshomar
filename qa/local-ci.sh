@@ -80,6 +80,9 @@ if runs core.yml; then
     check "core: clippy wasm32" cargo clippy -p gahshomar-wasm --target wasm32-unknown-unknown -- -D warnings
   else skip "core: clippy wasm32" "rustup target add wasm32-unknown-unknown"; fi
   check "core: cargo test" cargo test --workspace --exclude gahshomar-gtk
+  if have cargo-deny; then
+    check "core: cargo deny" cargo deny check advisories licenses sources
+  else skip "core: cargo deny" "cargo install --locked cargo-deny@0.22.3"; fi
   if [ -x mcp/tests/inspector/check.sh ] && have npx; then
     check "core: MCP inspector" bash -c 'cargo build -q -p gahshomar-mcp -p gahshomar-cli && mcp/tests/inspector/check.sh target/debug/gahshomar-mcp && mcp/tests/inspector/check.sh target/debug/gahshomar mcp'
   fi

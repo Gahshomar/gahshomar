@@ -355,12 +355,12 @@ def test_a_version_is_handed_in_only_with_pictures_of_its_own_build(tmp_path, mo
     # A run tested the app that the build is: its screenshots, whether or not the version is handed in.
     for hand_in in (None, 'false', 'true'):
         code, said, out = run(hand_in=hand_in)
-        assert (code, said) == (0, ['run=20', 'same=true']) and '::warning' not in out, out
+        assert (code, said) == (0, ['run=20', 'same=true', f'built={built}']) and '::warning' not in out, out
         assert f'Screenshots: commit {tested}, run 20' in out and f'Build 12: commit {built}.' in out and 'Nothing of the app differs' in out, out
     # None did: the newest run's, with a warning that names what differs (of the app, not the tests or the notes).
     app[tested] = 'old'
     code, said, out = run()
-    assert (code, said) == (0, ['run=30', 'same=false']), out
+    assert (code, said) == (0, ['run=30', 'same=false', f'built={built}']), out
     assert '::warning title=App Store pictures are not of the build::' in out and f'build 12 was made from {built[:9]}, where the app is another: ios/Gahshomar/Views.swift differs' in out, out
     assert 'GahshomarUITests' not in out and 'TESTING.md' not in out and 'a push that hands it in will be refused' in out
     # ... and a push that hands the version in stops here, before anything is prepared or sent.
@@ -368,7 +368,7 @@ def test_a_version_is_handed_in_only_with_pictures_of_its_own_build(tmp_path, mo
     assert code == 1 and said == [] and '::error::Not handed in, and nothing prepared.' in out and 'only with pictures of its own build' in out, out
     # The same when the build's commit is not known, or git could not compare.
     code, said, out = run(build='7')
-    assert (code, said) == (0, ['run=30', 'same=false']) and 'the commit of build 7 is not known' in out and '::warning' in out, out
+    assert (code, said) == (0, ['run=30', 'same=false', 'built=']) and 'the commit of build 7 is not known' in out and '::warning' in out, out
     code, said, out = run(build='7', hand_in='true')
     assert code == 1 and said == [] and 'the commit of build 7 is not known' in out, out
     del app[newest], app[tested]

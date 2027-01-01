@@ -5,14 +5,16 @@ description = "What the Linux apps of Gahshomar share: the event store, settings
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-rust-version.workspace = true
+# jiff needs 1.85.
+rust-version = "1.85"
 publish = false
 
 [dependencies]
 gahshomar-core = { path = "../../core" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+# The local date and the time to midnight, as in gahshomar-mcp (chrono is no longer maintained).
+jiff = "1.1"
 # The Mac app's saved values (a property list); the system's languages on macOS and Windows.
 plist = { version = "1", default-features = false }
 sys-locale = "0.3"

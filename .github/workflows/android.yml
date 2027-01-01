@@ -422,9 +422,12 @@ jobs:
 
   # Every Android change on master (and every android-v* tag) becomes a GitHub pre-release
   # with both APKs, for sideloading test builds (Amir chose this, 2026-12-19).
+  # Only after every test job of this run has passed (rule release-needs-passing-tests): `needs`
+  # names them all, and without always() or !cancelled() in `if`, a failed, cancelled or skipped
+  # one leaves this job out. The reproducible build runs on tags and weekly only; `play` waits for it.
   release:
     if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/android-v'))
-    needs: [build, emulator, oldest, released, watch]
+    needs: [build, emulator, oldest, flow-apks, videos, released, watch]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -503,7 +506,7 @@ jobs:
   # release rights); the app's first upload is made by hand in Play Console.
   play:
     if: startsWith(github.ref, 'refs/tags/android-v')
-    needs: [build, emulator, oldest, released, watch, reproducible]
+    needs: [build, emulator, oldest, flow-apks, videos, released, watch, reproducible]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:

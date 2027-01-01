@@ -1088,3 +1088,257 @@ def test_a_watch_app_for_wear_os_3_fails(tmp_path, monkeypatch):
     assert bad[5].startswith('site/index.html:1') and bad[6].startswith(check.WEAR_MATRIX + ':1') and bad[7].startswith(check.WEAR_MATRIX + ':2'), bad
     os.remove(tmp_path / check.WEAR_GRADLE)
     assert check.wear_os_4_minimum([]) == [check.WEAR_GRADLE + ' is missing']
+
+
+def _workflows():
+    import copy
+    from pathlib import Path
+    import yaml
+    return copy.deepcopy({p.name: yaml.safe_load(p.read_text()) for p in (Path(ROOT) / '.github/workflows').glob('*.yml')})
+
+
+def test_a_job_that_releases_without_waiting_for_the_tests_fails():
+    assert check.release_needs_passing_tests(check.tracked()) == []
+    assert check.release_jobs_wait(_workflows()) == []
+    gate = {'name': 'The tests of this app passed on master', 'env': {'GH_TOKEN': '${{ github.token }}'},
+            'run': 'python3 .github/scripts/release_gate.py ios.yml'}
+
+    def problems(change):
+        workflows = _workflows()
+        change(workflows)
+        return check.release_jobs_wait(workflows)
+
+    def jobs(workflows, name):
+        return workflows[name]['jobs']
+
+    # As it was before 2027-01-01: the TestFlight upload waited for nothing but the key.
+    def as_it_was(w):
+        del jobs(w, 'ios-release.yml')['tested']
+        jobs(w, 'ios-release.yml')['key'].pop('needs')
+        jobs(w, 'ios-release.yml')['release']['needs'] = 'key'
+    bad = problems(as_it_was)
+    assert len(bad) == 2 and 'ios-release.yml: job key can sign, upload or publish and names a secret before the gate' in bad[0], bad
+    assert 'job release' in bad[1] and 'python3 .github/scripts/release_gate.py ios.yml' in bad[1], bad
+    # The gate is there, and the upload runs whatever it said.
+    bad = problems(lambda w: jobs(w, 'mac-release.yml')['release'].update({'if': 'always()'}))
+    assert len(bad) == 1 and 'mac-release.yml: job release' in bad[0], bad
+    # It asks about another app's tests, may fail, has a condition, or cannot read the runs.
+    bad = problems(lambda w: jobs(w, 'mac-release.yml')['tested']['steps'][-1].update({'run': gate['run']}))
+    assert len(bad) == 2 and all('macos.yml' in b for b in bad), bad  # key and release
+    for spoil in ({'if': "github.ref == 'refs/heads/master'"}, {'continue-on-error': True}):
+        bad = problems(lambda w: jobs(w, 'windows-release.yml')['tested']['steps'][-1].update(spoil))
+        assert len(bad) == 1 and 'windows-release.yml: job store' in bad[0], bad
+    bad = problems(lambda w: jobs(w, 'windows-release.yml')['tested'].pop('permissions'))
+    assert len(bad) == 1 and 'job store' in bad[0], bad
+    # Handing a version to App Review without the gate.
+    bad = problems(lambda w: jobs(w, 'ios-submit.yml')['submit'].update({'needs': ['status', 'prepare']}))
+    assert len(bad) == 1 and 'ios-submit.yml: job submit' in bad[0], bad
+    # As it was: the Garmin store package waited for the watch definitions only, and a red one did not stop it.
+    def garmin_as_it_was(w):
+        jobs(w, 'garmin.yml')['store'].update({'needs': ['devices', 'plan'], 'if': "${{ !cancelled() && needs.devices.result != 'failure' && needs.plan.outputs.tested == 'true' }}"})
+    bad = problems(garmin_as_it_was)
+    assert 'releases without waiting for tables, build, more-models, all-models' in bad[0], bad
+    assert any("does not ask for needs.build.result == 'success'" in b for b in bad) and 'another result than success' in bad[-1], bad
+    cond = jobs(_workflows(), 'garmin.yml')['store']['if']
+    for spoiled in (cond.replace("needs.more-models.result == 'success'", "needs.more-models.result != 'failure'"),
+                    cond.replace("needs.build.result == 'success'", "(needs.build.result == 'success' || needs.build.result == 'skipped')"),
+                    cond.replace('!cancelled()', 'always()')):
+        assert spoiled != cond
+        bad = problems(lambda w: jobs(w, 'garmin.yml')['store'].update({'if': spoiled}))
+        assert bad and all('garmin.yml: job store' in b for b in bad), bad
+    # As it was: the Android pre-release did not wait for the films, whose checks are tests too.
+    bad = problems(lambda w: jobs(w, 'android.yml')['release'].update({'needs': ['build', 'emulator', 'oldest', 'released', 'watch']}))
+    assert bad == ['.github/workflows/android.yml: job release releases without waiting for flow-apks, videos (`needs`)'], bad
+    bad = problems(lambda w: jobs(w, 'windows.yml')['release'].update({'needs': ['build', 'captions']}))
+    assert len(bad) == 1 and 'widgets-board, cli-films' in bad[0], bad
+    # A new job with a secret that nobody has looked at, as a Linux store upload would be.
+    def linux(w):
+        jobs(w, 'linux-packages.yml')['publish'] = {'runs-on': 'ubuntu-latest', 'steps': [{'run': 'upload', 'env': {'TOKEN': '${{ secrets.FLATHUB_TOKEN }}'}}]}
+    bad = problems(linux)
+    assert len(bad) == 1 and 'linux-packages.yml: job publish names a secret' in bad[0] and 'NO_RELEASE' in bad[0], bad
+    bad = problems(lambda w: w['web.yml'].update({'permissions': {'contents': 'write'}}))
+    assert len(bad) == 1 and 'web.yml: every job may write' in bad[0], bad
+    # A job that the tables name and that is gone.
+    bad = problems(lambda w: jobs(w, 'garmin.yml').pop('devices'))
+    assert 'qa/check.py names job devices of garmin.yml, which is not there' in bad, bad
+
+
+def test_a_release_waits_for_mac_jobs_that_are_queued_again(tmp_path, monkeypatch):
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    shutil.copytree(os.path.join(ROOT, '.github'), tmp_path / '.github')
+    files = [os.path.relpath(os.path.join(d, f), tmp_path) for d, _, fs in os.walk(tmp_path / '.github') for f in fs]
+    assert check.release_needs_passing_tests(files) == []
+    requeue = tmp_path / '.github/workflows/requeue.yml'
+    requeue.write_text(requeue.read_text().replace("['iOS app', 'Mac app']", "['iOS app']"))
+    assert check.release_needs_passing_tests(files) == ['.github/workflows/requeue.yml does not queue the Mac jobs of macos.yml again, and a release waits for them']
+    os.remove(tmp_path / check.RELEASE_GATE)
+    assert check.RELEASE_GATE + ' is missing' in check.release_needs_passing_tests(files)
+
+
+def test_a_licence_or_an_advisory_that_nobody_allowed_fails(tmp_path, monkeypatch):
+    assert check.dependencies_checked(check.tracked()) == []
+    core = open(os.path.join(ROOT, check.WORKFLOW_DIR, 'core.yml')).read()
+    deny = open(os.path.join(ROOT, check.DENY_TOML)).read()
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    garmin_files(tmp_path, {check.WORKFLOW_DIR + '/core.yml': core, check.DENY_TOML: deny})
+    assert check.dependencies_checked([]) == []
+    # As it was before 2027-01-01: nothing read Cargo.lock for licences or security problems.
+    garmin_files(tmp_path, {check.WORKFLOW_DIR + '/core.yml': core.replace('tool: cargo-deny@0.22.3', 'tool: cargo-deny').replace('      - run: cargo deny check advisories licenses sources\n', '')})
+    os.remove(tmp_path / check.DENY_TOML)
+    bad = check.dependencies_checked([])
+    assert len(bad) == 3 and 'one named version' in bad[0] and 'does not run' in bad[1] and bad[2] == 'deny.toml is missing', bad
+    # A list that lets in what an MIT program cannot pass on, or looks away.
+    spoiled = (deny.replace('    "Unlicense",\n', '    "Unlicense",\n    "GPL-3.0-or-later",\n    "MPL-2.0",\n')
+               .replace('{ allow = ["MPL-2.0"], crate = "uniffi_udl" },', '{ allow = ["MPL-2.0"], crate = "uniffi_udl" },\n    { allow = ["MPL-2.0", "LGPL-2.1-only"], crate = "some-crate" },')
+               .replace('ignore = []', 'ignore = [\n    "RUSTSEC-2026-0001",\n    { id = "RUSTSEC-2026-0002", reason = "not now" },\n    { id = "RUSTSEC-2026-0003", reason = "only the tests use it (2027-01-01)" },\n]')
+               .replace('yanked = "deny"', 'yanked = "warn"').replace('unknown-git = "deny"', 'unknown-git = "allow"'))
+    assert spoiled.count('GPL') == 2 and 'RUSTSEC-2026-0003' in spoiled and 'warn' in spoiled and 'unknown-git = "allow"' in spoiled
+    garmin_files(tmp_path, {check.WORKFLOW_DIR + '/core.yml': core, check.DENY_TOML: spoiled})
+    bad = check.dependencies_checked([])
+    assert len(bad) == 8, bad
+    assert 'allows GPL-3.0-or-later' in bad[0] and 'allows LGPL-2.1-only' in bad[1] and 'MPL-2.0 is allowed for every crate' in bad[2], bad
+    assert 'some-crate, which is not UniFFI' in bad[3] and 'RUSTSEC-2026-0001 has no reason' in bad[4] and 'RUSTSEC-2026-0002 has no reason' in bad[5], bad
+    assert 'yanked' in bad[6] and 'elsewhere than crates.io' in bad[7], bad
+
+
+def _write(root, files):
+    for path, text in files.items():
+        os.makedirs(os.path.dirname(root / path), exist_ok=True)
+        (root / path).write_text(text, encoding='utf-8')
+    return list(files)
+
+
+def test_a_workflow_without_a_row_in_testing_md_fails(tmp_path, monkeypatch):
+    assert check.testing_lists_every_workflow(check.tracked()) == []
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    _write(tmp_path, {'.github/workflows/core.yml': 'name: Rust core\n', '.github/workflows/garmin.yml': 'name: Garmin\n',
+                      'TESTING.md': '| Workflow | Runs when |\n|---|---|\n| `core.yml` (Rust core) | always |\n| `garmin.yml` (Garmin) | always |\n'
+                                    '| `publish.yml` (in gahshomar.github.io) | every 10 min |\n'})
+    assert check.testing_lists_every_workflow([]) == []
+    _write(tmp_path, {'.github/workflows/new-release.yml': 'name: New\n',
+                      'TESTING.md': '| `core.yml` (Rust core) | always |\n| `old.yml` (Old) | never |\n| `core.yml` (again) | always |\n'})
+    bad = check.testing_lists_every_workflow([])
+    assert len(bad) == 4, bad
+    assert 'two rows' in bad[0] and 'garmin.yml' in bad[1] and 'new-release.yml' in bad[2] and 'old.yml' in bad[3], bad
+
+
+LANG_FILES = {'core/src/format.rs': 'pub enum Lang {\n    #[default]\n    Fa,\n    En,\n}\n',
+              'web/src/i18n.ts': "export const LANGS: { code: Lang }[] = [\n  { code: 'fa', name: 'فارسی' },\n  { code: 'en', name: 'English' },\n];\n",
+              'android/app/src/main/res/xml/locales_config.xml': '<locale-config xmlns:android="a">\n<locale android:name="en" />\n<locale android:name="fa" />\n</locale-config>\n',
+              'ios/project.yml': '        CFBundleLocalizations: [en, fa]\n', 'ios/mac.yml': '        CFBundleLocalizations: [en, fa]\n',
+              'windows/GahshomarKit/Strings.cs': 'public enum AppLang { Fa, En }\n',
+              'android/app/src/main/res/values-fa/strings.xml': '<resources/>', 'android/app/src/main/res/values-night/colors.xml': '<resources/>',
+              'android/app/src/main/res/values-v31/colors.xml': '<resources/>', 'ios/Gahshomar/fa.lproj/Localizable.strings': '',
+              'ios/Gahshomar/en.lproj/Localizable.strings': '', 'web/src/i18n.test.ts': '',
+              'site/index.html': '<p>Bug reports and code are welcome.</p> گزارش اشکال و کد شما خوشایند است.', 'README.md': 'Found a problem? Open an issue.\n'}
+
+
+def test_a_third_language_or_a_call_for_translations_fails(tmp_path, monkeypatch):
+    assert check.persian_and_english_only(check.tracked()) == []
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    files = _write(tmp_path, LANG_FILES)
+    assert check.persian_and_english_only(files) == []
+    files = _write(tmp_path, {**LANG_FILES,
+                              'core/src/format.rs': 'pub enum Lang {\n    #[default]\n    Fa,\n    En,\n    De,\n}\n',
+                              'web/src/i18n.ts': "export const LANGS: { code: Lang }[] = [\n  { code: 'fa' },\n  { code: 'en' },\n  { code: 'ar' },\n];\n",
+                              'android/app/src/main/res/xml/locales_config.xml': '<locale-config>\n<locale android:name="en" />\n<locale android:name="fa" />\n<locale android:name="tr" />\n</locale-config>\n',
+                              'ios/project.yml': '        CFBundleLocalizations: [en, fa, de]\n',
+                              'windows/GahshomarKit/Strings.cs': 'public enum AppLang { Fa, En, Ku }\n',
+                              'android/app/src/main/res/values-de/strings.xml': '<resources/>',
+                              'ios/Gahshomar/ar.lproj/Localizable.strings': '', 'linux/po/de.po': '', 'kde/translations/gahshomar_de.ts': '',
+                              'site/index.html': '<p>Translations, bug reports and code are welcome.</p>\n<p>ترجمه، گزارش اشکال و کد شما خوشایند است.</p>',
+                              'README.md': 'Help us translate Gahshomar.\n'})
+    bad = check.persian_and_english_only(files)
+    assert len(bad) == 12, bad
+    for word in ['core/src/format.rs', 'web/src/i18n.ts', 'locales_config.xml', 'ios/project.yml', 'Strings.cs', 'values-de', 'ar.lproj',
+                 'de.po', 'gahshomar_de.ts', 'site/index.html:1', 'site/index.html:2', 'README.md:1']:
+        assert any(word in b for b in bad), (word, bad)
+
+
+def test_a_snap_package_fails(tmp_path, monkeypatch):
+    assert check.no_snap_package(check.tracked()) == []
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    files = _write(tmp_path, {'web/e2e/visual.spec.ts-snapshots/a.png': '', '.github/workflows/linux.yml': 'run: cargo test # snapshots\n'})
+    assert check.no_snap_package(files) == []
+    files = _write(tmp_path, {'snap/snapcraft.yaml': 'name: gahshomar\n', 'linux/packaging/snapcraft.yaml': '',
+                              '.github/workflows/linux-packages.yml': 'run: snapcraft upload gahshomar.snap\n'})
+    bad = check.no_snap_package(files)
+    assert len(bad) == 3, bad
+
+
+def test_a_crate_that_could_be_published_fails(tmp_path, monkeypatch):
+    assert check.crates_not_published(check.tracked()) == []
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    files = _write(tmp_path, {'Cargo.toml': '[workspace]\nmembers = ["core"]\n', 'core/Cargo.toml': '[package]\nname = "gahshomar-core"\npublish = false\n',
+                              '.github/workflows/core.yml': 'run: cargo test\n'})
+    assert check.crates_not_published(files) == []
+    files = _write(tmp_path, {'core/Cargo.toml': '[package]\nname = "gahshomar-core"\n', 'mcp/Cargo.toml': '[package]\nname = "gahshomar-mcp"\npublish = ["crates-io"]\n',
+                              '.github/workflows/core.yml': 'run: cargo publish -p gahshomar-core\nenv: { CARGO_REGISTRY_TOKEN: x }\n'})
+    bad = check.crates_not_published(files)
+    assert len(bad) == 4 and 'gahshomar-core' in bad[0] and 'gahshomar-mcp' in bad[1] and 'core.yml:1' in bad[2], bad
+
+
+def test_a_page_or_build_for_bazaar_or_myket_fails(tmp_path, monkeypatch):
+    assert check.no_bazaar_or_myket(check.tracked()) == []
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    files = _write(tmp_path, {'site/index.html': 'Join the test on Google Play. در بازار کار امروز', 'android/app/build.gradle.kts': 'flavorDimensions += "store"\n'})
+    assert check.no_bazaar_or_myket(files) == []
+    files = _write(tmp_path, {'site/index.html': 'Get it from Cafe Bazaar\nیا از کافه‌بازار و مایکت\n',
+                              'android/app/build.gradle.kts': 'create("myket") { }\nimplementation("com.farsitel.bazaar:billing:1")\n'})
+    bad = check.no_bazaar_or_myket(files)
+    assert len(bad) == 4, bad
+
+
+def test_an_assistant_with_one_action_more_or_less_fails(tmp_path, monkeypatch):
+    assert check.assistant_actions_fixed(check.tracked()) == []
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    swift = ''.join(f'struct {n}: AppIntent {{\n}}\n' for n in sorted(check.SIRI_ACTIONS)) + ''.join(f'        AppShortcut(intent: {n}(), phrases: [])\n' for n in sorted(check.SIRI_ACTIONS))
+    kotlin = ''.join(f'    @AppFunctionDeclaration(isDescribedByKDoc = true)\n    suspend fun {n}(): Day = a\n' for n in sorted(check.ANDROID_FUNCTIONS))
+    rust = ''.join(f'    #[tool(\n        description = "x (y)",\n        annotations(read_only_hint = true)\n    )]\n    pub fn {n}(&self) {{}}\n' for n in sorted(check.MCP_TOOLS))
+    _write(tmp_path, {check.SIRI_FILE: swift, check.ANDROID_FUNCTIONS_FILE: kotlin, check.MCP_FILE: rust})
+    assert check.assistant_actions_fixed([]) == []
+    _write(tmp_path, {check.SIRI_FILE: swift + 'struct AddEventIntent: AppIntent {\n}\n',
+                      check.ANDROID_FUNCTIONS_FILE: kotlin.replace('suspend fun addYearlyEvent(', 'suspend fun removeEvent('),
+                      check.MCP_FILE: rust.replace('    pub fn export_ics(&self) {}\n', '    pub fn export_ics(&self) {}\n').replace('pub fn occasions(', 'fn occasions(')})
+    bad = check.assistant_actions_fixed([])
+    assert len(bad) == 4, bad
+    assert 'AddEventIntent' in bad[0] and 'removeEvent' in bad[1] and 'addYearlyEvent' in bad[2] and 'occasions' in bad[3], bad
+
+
+def test_a_panel_with_a_fifth_form_or_a_pattern_fails(tmp_path, monkeypatch):
+    assert check.linux_panel_fixed_forms(check.tracked()) == []
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    good = {check.PANEL_RS: 'pub enum PanelStyle {\n    /// "27 Azar 1405".\n    Date,\n    Weekday,\n    #[default]\n    Short,\n    Numeric,\n}\n',
+            check.PANEL_JS: "export const PANEL_STYLES = ['date', 'weekday', 'short', 'numeric'];\n",
+            'linux/cli/src/main.rs': 'Panel { format: PanelFormat, style: Option<String> }\n'}
+    _write(tmp_path, good)
+    assert check.linux_panel_fixed_forms([]) == []
+    _write(tmp_path, {check.PANEL_RS: 'pub enum PanelStyle {\n    #[default]\n    Date,\n    Weekday,\n    Short,\n    Numeric,\n    Custom,\n}\n',
+                      check.PANEL_JS: "export const PANEL_STYLES = ['date', 'weekday', 'short', 'numeric', 'custom'];\n",
+                      'linux/cli/src/main.rs': '/// A pattern as strftime reads it\n#[arg(long)] pattern: Option<String>,\n'})
+    bad = check.linux_panel_fixed_forms([])
+    assert len(bad) == 4 and 'custom' in bad[0] and 'short form' in bad[1] and 'PANEL_STYLES' in bad[2] and 'main.rs:1' in bad[3], bad
+
+
+def test_version_5s_bus_name_or_settings_coming_back_fails(tmp_path, monkeypatch):
+    assert check.version_5_bus_name_gone(check.tracked()) == []
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    files = _write(tmp_path, {'linux/cli/src/service.rs': 'pub const NAME: &str = "org.gahshomar.Gahshomar.Service";\n',
+                              'qa/decisions.yml': 'org.gahshomar.Api is dropped\n'})
+    assert check.version_5_bus_name_gone(files) == []
+    files = _write(tmp_path, {'linux/cli/src/service.rs': 'pub const OLD: &str = "org.gahshomar.Api";\n',
+                              'linux/data/org.gahshomar.Gahshomar.gschema.xml': '<key type="s" name="persian-date-format"/>\n',
+                              'linux/common/src/prefs.rs': '// read the old persian-date-format once\n'})
+    bad = check.version_5_bus_name_gone(files)
+    assert len(bad) == 4, bad
+
+
+def test_a_privacy_page_that_leaves_an_app_out_fails(tmp_path, monkeypatch):
+    assert check.privacy_covers_every_app(check.tracked()) == []
+    page = check.text_of(check.PRIVACY_PAGE)
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    _write(tmp_path, {check.PRIVACY_PAGE: page})
+    assert check.privacy_covers_every_app([]) == []
+    _write(tmp_path, {check.PRIVACY_PAGE: page.replace('Mac, Garmin, Windows and Linux apps', 'Garmin and Windows apps').replace('دستیار', 'یاور')})
+    bad = check.privacy_covers_every_app([])
+    assert len(bad) == 3 and '"Mac"' in bad[0] and '"Linux"' in bad[1] and 'fa part' in bad[2], bad

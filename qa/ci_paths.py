@@ -28,7 +28,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # workflow file -> crates it builds (directories of their Cargo.toml) and other files it reads.
 WORKFLOWS = {
-    'core.yml': {'crates': ['core', 'wasm', 'ffi', 'mcp', 'linux/cli'], 'reads': ['rustfmt.toml']},
+    'core.yml': {'crates': ['core', 'wasm', 'ffi', 'mcp', 'linux/cli'], 'reads': ['rustfmt.toml', 'deny.toml']},
     'ics.yml': {'crates': ['core'], 'reads': []},
     # Its Playwright suite also opens the website with the built app under /app/ (web/e2e/site.spec.ts):
     # the front page takes its date from the app's build. The website's pictures are not part of that.
