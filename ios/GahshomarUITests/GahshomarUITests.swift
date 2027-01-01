@@ -14,6 +14,9 @@ final class GahshomarUITests: XCTestCase {
         let layoutRun = ProcessInfo.processInfo.environment["LAYOUT"] == "1"
         try XCTSkipIf(name.contains("testLayouts") != layoutRun, "runs in the other CI step")
         if layoutRun { return }
+        // Midnight needs the Mac's clock set (ios/scripts/midnight-test.sh).
+        let midnightRun = ProcessInfo.processInfo.environment["MIDNIGHT"] == "1"
+        try XCTSkipIf(name.contains("testMidnight") != midnightRun, "runs in the other CI step")
         let tablet = name.contains("testTablet")
         let isPad = UIDevice.current.userInterfaceIdiom == .pad
         try XCTSkipIf(tablet != isPad, "runs on the other device")
@@ -601,17 +604,7 @@ final class GahshomarUITests: XCTestCase {
         func item(_ format: String) -> XCUIElement {
             system.descendants(matching: .any).matching(NSPredicate(format: format)).firstMatch
         }
-        func open() {
-            sleep(1)
-            step("Open Control Center", "باز کردن مرکز کنترل")
-            // From the top right corner; an iPhone with a Home button opens it from the bottom.
-            let homeButton = XCUIScreen.main.screenshot().image.size.height < 700
-            let from = CGVector(dx: homeButton ? 0.5 : 0.93, dy: homeButton ? 0.999 : 0.004)
-            system.coordinate(withNormalizedOffset: from).press(
-                forDuration: 0.05, thenDragTo: system.coordinate(withNormalizedOffset: CGVector(dx: from.dx, dy: homeButton ? 0.4 : 0.6)))
-            sleep(2)
-        }
-        open()
+        openControlCenter(system)
         snap("control-center-1-open")
         // The + in the corner starts editing; so does holding an empty spot.
         let add = item("label CONTAINS[c] 'Add a Control'")
@@ -689,7 +682,7 @@ final class GahshomarUITests: XCTestCase {
         // The same buttons when the app is in Persian.
         launch(.fa)
         XCUIDevice.shared.press(.home)
-        open()
+        openControlCenter(system)
         // iOS decides when it draws a control again; the log says how long it took. The control's label is
         // the weekday and its value the year.
         let persian = item("label == '\(Fmt(lang: .fa, names: .iranian).weekday(now))'")
@@ -700,6 +693,17 @@ final class GahshomarUITests: XCTestCase {
         snap("control-center-8-persian")
         XCTAssertTrue(turned, "Control Center is still in English")
         XCUIDevice.shared.press(.home)
+    }
+
+    func openControlCenter(_ system: XCUIApplication) {
+        sleep(1)
+        step("Open Control Center", "باز کردن مرکز کنترل")
+        // From the top right corner; an iPhone with a Home button opens it from the bottom.
+        let homeButton = XCUIScreen.main.screenshot().image.size.height < 700
+        let from = CGVector(dx: homeButton ? 0.5 : 0.93, dy: homeButton ? 0.999 : 0.004)
+        system.coordinate(withNormalizedOffset: from).press(
+            forDuration: 0.05, thenDragTo: system.coordinate(withNormalizedOffset: CGVector(dx: from.dx, dy: homeButton ? 0.4 : 0.6)))
+        sleep(2)
     }
 
     /// The line above the clock on the simulator's own Lock Screen, the iPhone in English and the app in

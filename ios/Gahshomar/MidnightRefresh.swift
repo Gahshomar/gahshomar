@@ -2,9 +2,14 @@ import BackgroundTasks
 import SwiftUI
 import WidgetKit
 
-/// Asks iOS to wake the app soon after midnight, to put the new day on the Control Center control.
-/// iOS updates a widget by its timeline, but a control only when it is used or the app asks
-/// (WidgetKit, "Updating controls locally and remotely"), so it would go on showing yesterday.
+/// Puts the new day on the Control Center control. iOS updates a widget by its timeline, but a control only
+/// when it is used, when the app asks or by a push from a server (WidgetKit, "Updating controls locally and
+/// remotely"), so it would go on showing yesterday. Without a server three ways are left, and iOS
+/// guarantees the time of none (qa/decisions.yml control-turns-after-midnight):
+/// - a widget's timeline, asked for at midnight and a few times more that night (DayProvider), if a
+///   Gahshomar widget is in use;
+/// - this background refresh: iOS only promises that it does not run before the time asked for;
+/// - the app itself, when it is opened or comes back (GahshomarApp).
 enum MidnightRefresh {
     /// Also in Info.plist (BGTaskSchedulerPermittedIdentifiers in project.yml).
     static let id = "org.gahshomar.Gahshomar.midnight"

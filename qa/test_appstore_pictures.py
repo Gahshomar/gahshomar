@@ -274,8 +274,8 @@ def test_which_changed_files_are_a_change_to_the_app(tmp_path):
     for pattern in pictures.NOT_THE_APP:
         assert (ROOT / pattern.removesuffix('/**')).exists(), pattern
     for pattern in ('ios/GahshomarUITests/x.swift', 'ios/GahshomarWatchUITests/x.swift', 'ios/scripts/simulator.sh', 'ios/scripts/record.sh',
-                    'ios/scripts/caption_recordings.py', 'ios/scripts/watch-pages.sh', 'ios/scripts/watch-sync-test.sh', 'qa/media.py',
-                    '.github/workflows/ios.yml'):
+                    'ios/scripts/caption_recordings.py', 'ios/scripts/watch-pages.sh', 'ios/scripts/watch-sync-test.sh', 'ios/scripts/midnight-test.sh',
+                    'qa/media.py', '.github/workflows/ios.yml'):
         assert pictures.matches(paths, pattern) and pictures.matches(pictures.NOT_THE_APP, pattern), pattern
     # GitHub's patterns: the last that fits decides, `*` stops at a slash, `**` does not.
     fits = pictures.matches

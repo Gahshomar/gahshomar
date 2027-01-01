@@ -13,7 +13,7 @@ on:
   push:
     branches: [master]
     # Everything in ios/ except the Mac app's own files (macos.yml), scripts not used here, and the App Store page (ios-submit.yml).
-    paths: ['core/**', 'ffi/**', 'ios/**', '!ios/GahshomarMac/**', '!ios/GahshomarMacWidgets/**', '!ios/GahshomarMacUITests/**', '!ios/mac.yml', '!ios/scripts/**', 'ios/scripts/build-core.sh', 'ios/scripts/install-xcodegen.sh', 'ios/scripts/simulator.sh', 'ios/scripts/record.sh', 'ios/scripts/caption_recordings.py', 'ios/scripts/watch-pages.sh', 'ios/scripts/watch-sync-test.sh', 'ios/scripts/date-symbols/**', '!ios/*testflight-version.txt', '!ios/appstore/**', 'Cargo.toml', 'Cargo.lock', 'qa/caption_video.py', 'qa/media.py', '.github/workflows/ios.yml']
+    paths: ['core/**', 'ffi/**', 'ios/**', '!ios/GahshomarMac/**', '!ios/GahshomarMacWidgets/**', '!ios/GahshomarMacUITests/**', '!ios/mac.yml', '!ios/scripts/**', 'ios/scripts/build-core.sh', 'ios/scripts/install-xcodegen.sh', 'ios/scripts/simulator.sh', 'ios/scripts/record.sh', 'ios/scripts/caption_recordings.py', 'ios/scripts/watch-pages.sh', 'ios/scripts/watch-sync-test.sh', 'ios/scripts/midnight-test.sh', 'ios/scripts/date-symbols/**', '!ios/*testflight-version.txt', '!ios/appstore/**', 'Cargo.toml', 'Cargo.lock', 'qa/caption_video.py', 'qa/media.py', '.github/workflows/ios.yml']
 
 permissions:
   contents: read
@@ -47,8 +47,9 @@ jobs:
     runs-on: macos-15
     # The longest of them took up to 45 minutes (`ui`, before SYSTEM_TESTS got a Mac of their own).
     # `small` takes up to 33 without testSearch, and that test may wait for the simulator's search and
-    # repeat its own search: about 35 minutes at worst, an estimate (TESTING.md).
-    timeout-minutes: 85
+    # repeat its own search: about 35 minutes at worst, an estimate (TESTING.md). `ui-system` took 28
+    # without the midnight test, which takes about 20 to 30 and is stopped after about 36.
+    timeout-minutes: 95
     strategy:
       fail-fast: false
       matrix:
@@ -175,6 +176,20 @@ jobs:
           # What the simulator's own search said about the app's items in the same time.
           xcrun simctl spawn booted log show --last 90m --style compact \
             --predicate 'eventMessage CONTAINS "org.gahshomar" AND (process == "searchd" OR process CONTAINS[c] "spotlight")' | tail -n 200 || true
+      # After the log lines above, which are read by the clock, and only when the tests have passed: it uses
+      # the control and the Lock Screen's line that they placed.
+      - name: Over midnight (Control Center, Home Screen, Lock Screen)
+        if: matrix.suite == 'ui-system'
+        timeout-minutes: 45
+        run: |
+          ios/scripts/midnight-test.sh iPhone "$PWD/ios/screenshots" \
+            -project ios/Gahshomar.xcodeproj -scheme Gahshomar -derivedDataPath ios/DerivedData \
+            -resultBundlePath ios/MidnightResults.xcresult
+      # GitHub kills the step above when it is over its limit or cancelled, and then it may not get to this itself.
+      - name: The Mac's clock right again (if the step above did not get to it)
+        if: always() && matrix.suite == 'ui-system'
+        timeout-minutes: 5
+        run: ios/scripts/midnight-test.sh restore
       - name: Layout problems found
         if: matrix.suite == 'layout' && failure()
         run: cat ios/screenshots/layout/problems.txt || true
@@ -269,6 +284,7 @@ jobs:
           path: |
             ios/TestResults.xcresult
             ios/SEResults.xcresult
+            ios/MidnightResults.xcresult
           if-no-files-found: ignore
 
   # The same tests on the newest iOS. iOS draws and handles its own controls differently from version
@@ -287,7 +303,8 @@ jobs:
     # A job that GitHub shows as cancelled, with no step and no machine's name, did not reach this
     # limit: GitHub had no Mac for it and gave up after 15 minutes or more ("The job was not acquired by
     # Runner of type hosted even after multiple attempts").
-    timeout-minutes: 80
+    # `newest (iphone-system)` took 27 without the midnight test (see above).
+    timeout-minutes: 95
     strategy:
       fail-fast: false
       matrix:
@@ -373,6 +390,18 @@ jobs:
           # What the simulator's own search said about the app's items in the same time.
           xcrun simctl spawn booted log show --last 90m --style compact \
             --predicate 'eventMessage CONTAINS "org.gahshomar" AND (process == "searchd" OR process CONTAINS[c] "spotlight")' | tail -n 200 || true
+      # As in `ui-system` above. The Lock Screen's line is not placed on iOS 27 yet (testLockScreen is skipped
+      # there), so a warning says that it is not checked.
+      - name: Over midnight (Control Center, Home Screen, Lock Screen)
+        if: matrix.system == 'only'
+        timeout-minutes: 45
+        run: |
+          ios/scripts/midnight-test.sh newest "$PWD/ios/screenshots/newest" \
+            -xctestrun ios/DerivedData/Build/Products/*.xctestrun -resultBundlePath ios/MidnightResults.xcresult
+      - name: The Mac's clock right again (if the step above did not get to it)
+        if: always() && matrix.system == 'only'
+        timeout-minutes: 5
+        run: ios/scripts/midnight-test.sh restore
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -389,7 +418,9 @@ jobs:
         if: failure()
         with:
           name: ios-test-results-newest-${{ matrix.device }}
-          path: ios/NewestResults.xcresult
+          path: |
+            ios/NewestResults.xcresult
+            ios/MidnightResults.xcresult
           if-no-files-found: ignore
 
   website-shots:

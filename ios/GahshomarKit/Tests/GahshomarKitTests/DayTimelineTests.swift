@@ -87,6 +87,27 @@ struct DayTimelineTests {
         }
     }
 
+    /// A widget asks again at the day's start and a few times more that night, for the control's sake.
+    @Test func reloadsInTheNight() {
+        let zone = TimeZone(identifier: "Europe/Berlin")! // UTC+1 in January
+        for (now, next) in [("2027-01-01T13:30:00Z", "2027-01-01T23:00:00Z"), // 14:30: midnight
+                            ("2027-01-01T22:59:59Z", "2027-01-01T23:00:00Z"), // a moment early: midnight again
+                            ("2027-01-01T23:00:00Z", "2027-01-01T23:10:00Z"),
+                            ("2027-01-01T23:12:00Z", "2027-01-01T23:30:00Z"),
+                            ("2027-01-02T00:00:00Z", "2027-01-02T01:00:00Z"), // 1:00: 2:00
+                            ("2027-01-02T02:00:00Z", "2027-01-02T05:00:00Z"), // 3:00: 6:00
+                            ("2027-01-02T05:00:00Z", "2027-01-02T23:00:00Z")] { // 6:00: the next midnight
+            #expect(DayTimeline.nextReload(after: at(now), in: zone) == at(next), "after \(now)")
+        }
+        // Havana, 14 March 2027, starts at 1:00 (5:00 UTC).
+        let havana = TimeZone(identifier: "America/Havana")!
+        #expect(DayTimeline.nextReload(after: at("2027-03-13T18:00:00Z"), in: havana) == at("2027-03-14T05:00:00Z"))
+        #expect(DayTimeline.nextReload(after: at("2027-03-14T05:00:00Z"), in: havana) == at("2027-03-14T05:10:00Z"))
+        let m = DayTimeline.reloadMinutes
+        #expect(m.first == 0)
+        for (a, b) in zip(m, m.dropFirst()) { #expect(b - a >= 5) }
+    }
+
     @Test func onlyToday() {
         let now = at("2027-01-01T00:00:00Z")
         #expect(DayTimeline.days(from: now, ahead: 0, in: TimeZone(identifier: "UTC")!) == [.init(date: now, iso: "2027-01-01")])

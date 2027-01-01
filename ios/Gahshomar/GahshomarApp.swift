@@ -81,6 +81,11 @@ struct GahshomarApp: App {
                     // old language ten seconds later (iOS 26 and 27).
                     MidnightRefresh.reload()
                 }
+                // A new day or a changed clock while the app is open. For a suspended app iOS keeps this until
+                // the app comes back: then the control is asked to reload.
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+                    MidnightRefresh.reload()
+                }
                 .modifier(TestWidth(width: width))
                 .overlay(alignment: .bottom) {
                     if let searchProbe { SearchProbeLine(probe: searchProbe) }

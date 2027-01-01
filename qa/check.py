@@ -718,7 +718,7 @@ def web_labels_from_strings(files):
 
 
 WIDGET_VIEWS = 'ios/GahshomarWidgets/Views/WidgetViews.swift'
-WIDGET_TIMELINE = ['DayTimeline.days()', 'entries: days.map', 'policy: .after(midnight)', 'ControlCenter.shared.reloadAllControls()']
+WIDGET_TIMELINE = ['DayTimeline.days()', 'entries: days.map', 'policy: .after(DayTimeline.nextReload())', 'ControlCenter.shared.reloadAllControls()']
 
 
 def widgets_timeline_week_ahead(files):
@@ -734,6 +734,45 @@ def widgets_timeline_week_ahead(files):
     kit = os.path.join(ROOT, 'ios/GahshomarKit/Sources/GahshomarKit/DayTimeline.swift')
     if not os.path.exists(kit) or 'ahead: Int = 7' not in text_of(kit):
         bad.append('ios/GahshomarKit/Sources/GahshomarKit/DayTimeline.swift: days() does not look 7 days ahead by default')
+    return bad
+
+
+DAY_TIMELINE = 'ios/GahshomarKit/Sources/GahshomarKit/DayTimeline.swift'
+IOS_APP = 'ios/Gahshomar/GahshomarApp.swift'
+MIDNIGHT_TEST = 'ios/GahshomarUITests/MidnightTest.swift'
+MIDNIGHT_SCRIPT = 'ios/scripts/midnight-test.sh'
+
+
+def control_turns_after_midnight(files):
+    """The three ways to the Control Center control's new day without a server, and the test that lives
+    through a midnight, on both iOS versions, with a step after it that always runs and puts the Mac's
+    clock right if the test's own end did not (what the script does is tested in qa/test_qa.py)."""
+    def read(path):
+        return (text_of(os.path.join(ROOT, path)) or '') if os.path.exists(os.path.join(ROOT, path)) else ''
+    bad = []
+    m = re.search(r'reloadMinutes = \[([\d, ]+)\]', read(DAY_TIMELINE))
+    minutes = [int(x) for x in m.group(1).split(',')] if m else []
+    if len(minutes) < 3 or minutes[0] != 0 or any(b - a < 5 for a, b in zip(minutes, minutes[1:])):
+        bad.append(f'{DAY_TIMELINE}: reloadMinutes is not the day\'s start and a few later moments, five minutes or more apart')
+    app = read(IOS_APP)
+    if not re.search(r'UIApplication\.significantTimeChangeNotification\)\) \{ _ in\n\s*MidnightRefresh\.reload\(\)', app):
+        bad.append(f'{IOS_APP}: a new day does not reload the control while the app is open or when it comes back')
+    if not re.search(r'\.backgroundTask\(\.appRefresh\(MidnightRefresh\.id\)\) \{\n\s*MidnightRefresh\.schedule\(\)\n\s*MidnightRefresh\.reload\(\)', app):
+        bad.append(f'{IOS_APP}: the background refresh does not ask for the next night and reload the control')
+    if 'func testMidnight()' not in read(MIDNIGHT_TEST) or 'XCTAssertTrue(left.isEmpty' not in read(MIDNIGHT_TEST):
+        bad.append(f'{MIDNIGHT_TEST}: no testMidnight that fails when a surface stays on the old day')
+    script = read(MIDNIGHT_SCRIPT)
+    if '\ntrap restore EXIT\n' not in script.partition('sudo date "')[0] or 'sudo date -u' not in script or re.search(r'^[^#\n]*\bsntp\b', script, re.M):
+        bad.append(f'{MIDNIGHT_SCRIPT}: does not put the Mac\'s clock right at its end, without a time server')
+    jobs = (yaml.safe_load(read('.github/workflows/ios.yml')) or {}).get('jobs') or {}
+    for job, only in (('ios', "matrix.suite == 'ui-system'"), ('newest', "matrix.system == 'only'")):
+        steps = (jobs.get(job) or {}).get('steps') or []
+        at = [i for i, s in enumerate(steps) if re.search(re.escape(MIDNIGHT_SCRIPT) + ' (?!restore)', str(s.get('run'))) and s.get('if') == only]
+        tests = [i for i, s in enumerate(steps) if '$SYSTEM_TESTS' in str(s.get('run'))]
+        if len(at) != 1 or not tests or at[0] < tests[-1]:
+            bad.append(f'.github/workflows/ios.yml: job {job} does not go over midnight once, after the tests that place the control')
+        elif (steps[at[0] + 1:] or [{}])[0].get('run') != MIDNIGHT_SCRIPT + ' restore' or steps[at[0] + 1].get('if') != 'always() && ' + only:
+            bad.append(f'.github/workflows/ios.yml: job {job} has no step right after midnight that always runs and puts the Mac\'s clock right')
     return bad
 
 
@@ -1585,7 +1624,7 @@ RUNNER_FILES = ['.github/*', '*.yml', '*.yaml', '*.sh', '*.xctestplan', '*.kts',
 # What starts tests, in a shell line.
 STARTS_TESTS = re.compile(r'\bxcodebuild\s(?:[^|;&]*\s)?test(?:-without-building)?(?=\s|$)|\b(?:swift|cargo|dotnet|playwright) test\b|\bcargo nextest\b'
                           r'|-m pytest\b|^\s*pytest\b|\bnpm (?:run )?(?:test|e2e)\b|\bgradlew\b.*\b(?:connected|test)\w*'
-                          r'|\b(?:watch-sync-test|record-flows)\.sh\b')
+                          r'|\b(?:watch-sync-test|record-flows|midnight-test)\.sh\b(?! restore\b)')
 # A Mac that started no test may be asked once more (ios.yml, job newest).
 NONE_STARTED = 'run || { ! grep -q "^Test Case .* started" test.log && echo "No test started: trying once more" && run; } || ok=1'
 # Test steps that may fail, and why: (workflow, step).
@@ -1773,7 +1812,7 @@ CHECKS = {f.__name__: f for f in [ci_runs_what_changed, release_needs_passing_te
                                   occasion_dates_match_the_core, typed_dates_read_by_the_core, dates_claimed_as_known,
                                   months_of_1290_to_1303_one_table, clear_all_beside_title,
                                   lock_line_between_dates, windows_no_agent_registry,
-                                  web_offline_by_workbox, web_labels_from_strings, widgets_timeline_week_ahead,
+                                  web_offline_by_workbox, web_labels_from_strings, widgets_timeline_week_ahead, control_turns_after_midnight,
                                   site_garmin_watch_count, garmin_starts_in_english, garmin_watches_checked_in_ci,
                                   android_long_names_whole, wear_reads_the_day_again, android_language_with_system,
                                   android_cover_screen_widget, wear_os_4_minimum,

@@ -2,6 +2,7 @@ import AppIntents
 import GahshomarKit
 import SwiftUI
 import WidgetKit
+import os
 
 // Control Center, Lock Screen and Action button controls (iOS 18): they say today's Persian date, and
 // tapping one opens the app. iOS shows the icon at every size, and the two lines of text only beside or
@@ -61,7 +62,11 @@ private struct DateProvider: ControlValueProvider {
     }
 
     var previewValue: Value { today() }
-    func currentValue() async throws -> Value { today() }
+    func currentValue() async throws -> Value {
+        // As in DayProvider: only the day.
+        Logger(subsystem: "org.gahshomar.Gahshomar", category: "midnight").notice("control \(AppModel.localToday(), privacy: .public)")
+        return today()
+    }
 
     private func today() -> Value {
         let iso = AppModel.localToday(), f = GlanceData().fmt
