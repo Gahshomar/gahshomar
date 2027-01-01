@@ -38,6 +38,14 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_coming" />
         </receiver>
+        <!-- "Coming up" for the outer screen of a Galaxy Z Flip (Samsung's Flex Window guide): a widget of
+             its own, for the lock screen only, so that the home screen's keeps its smaller minimum and no
+             launcher lists it twice. -->
+        <receiver android:name=".glance.CoverWidgetReceiver" android:exported="true" android:label="@string/widget_cover">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_cover" />
+            <meta-data android:name="com.samsung.android.appwidget.provider" android:resource="@xml/samsung_cover" />
+        </receiver>
         <receiver android:name=".glance.MonthWidgetReceiver" android:exported="true" android:label="@string/widget_month">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_month" />

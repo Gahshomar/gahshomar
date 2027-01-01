@@ -45,6 +45,7 @@ class ReleasedWidgetsTest {
         Spot("coming", "ComingUpWidgetReceiver", 340, 170),
         Spot("month", "MonthWidgetReceiver", 340, 380),
     )
+
     private val ins = InstrumentationRegistry.getInstrumentation()
     private val device = UiDevice.getInstance(ins)
     private val ctx: Context = ins.targetContext
@@ -84,7 +85,7 @@ class ReleasedWidgetsTest {
     }
 
     /** Opens the Home Screen with every widget on it: the ones already there, or new ones. */
-    private fun home(then: () -> Unit) {
+    private fun home(spots: List<Spot> = this.spots, then: () -> Unit) {
         device.executeShellCommand("appwidget grantbind --package ${ctx.packageName} --user 0")
         val host = main { AppWidgetHost(ctx, 1) }
         ActivityScenario.launch(Activity::class.java).use { scenario ->
@@ -147,6 +148,27 @@ class ReleasedWidgetsTest {
             generateSequence(next) { it.parent as? View }.first { it.hasOnClickListeners() }.performClick()
         }
         assertTrue("The next month button does nothing: $before", waitFor(30_000) { title().let { it.isNotEmpty() && it != before } })
+    }
+
+    /**
+     * Coming up as a Galaxy Z Flip's outer screen holds it (361 x 399 dp; a screen of its own here, it is
+     * that high): today's date, "+" and its list whole; not a spinner, and not "Can't load widget".
+     */
+    @Test fun cover() = cover("cover", setOf("New yearly event", "رویداد سالانهٔ تازه"))
+
+    /** And one put there in Persian, once Android's App languages says so and the app was opened. */
+    @Test fun coverInPersian() = cover("cover-fa", setOf("رویداد سالانهٔ تازه"))
+
+    private fun cover(key: String, plus: Set<String>) = home(listOf(Spot(key, "CoverWidgetReceiver", 361, 399))) {
+        val cover = views.getValue(key)
+        waitFor(90_000) { loaded(cover) && said(cover).any { it in plus } }
+        assertTrue("cover: " + main { if (loading(cover)) "still loading" else "shows ${said(cover)}" }, main { loaded(cover) })
+        Thread.sleep(1500) // laid out and drawn
+        val shown = main { said(cover) }
+        Log.i(TAG, "cover: shows $shown")
+        assertTrue("No \"+\" for a new yearly event ($plus): $shown", shown.any { it in plus })
+        val clipped = main { cut(cover) }
+        assertTrue("Cut off: $clipped", clipped.isEmpty())
     }
 
     @Test fun tile() {

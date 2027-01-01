@@ -40,6 +40,7 @@ object Surfaces {
             try {
                 runCatching { TodayWidget().updateAll(ctx) }
                 runCatching { ComingUpWidget().updateAll(ctx) }
+                runCatching { org.gahshomar.app.glance.CoverWidget().updateAll(ctx) }
                 runCatching { MonthWidget().updateAll(ctx) }
                 // The widget picker and the pin dialog show the real widgets (Android 15+).
                 if (android.os.Build.VERSION.SDK_INT >= 35) {

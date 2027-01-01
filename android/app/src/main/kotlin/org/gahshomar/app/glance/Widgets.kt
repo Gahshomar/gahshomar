@@ -1,5 +1,6 @@
 package org.gahshomar.app.glance
 
+import android.app.ActivityOptions
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -8,7 +9,9 @@ import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
+import android.os.Bundle
 import android.text.StaticLayout
+import android.view.Display
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -102,6 +105,18 @@ private fun openIntent(ctx: Context, action: String, day: String? = null) =
     Intent(ctx, MainActivity::class.java).setAction(action).apply { day?.let { putExtra(MainActivity.EXTRA_DAY, it) } }
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
 
+/**
+ * What a tap does: opens the app. With [options] (the cover-screen widget's, [mainScreen]) it opens where
+ * they say; without them, as for every home-screen widget, where the launcher is.
+ */
+// Glance marks the options of a start as experimental (1.2): only the cover-screen widget passes any.
+@OptIn(androidx.glance.ExperimentalGlanceApi::class)
+private fun open(ctx: Context, action: String, day: String? = null, options: Bundle? = null) =
+    if (options == null) actionStartActivity(openIntent(ctx, action, day)) else actionStartActivity(openIntent(ctx, action, day), activityOptions = options)
+
+/** On the phone's main screen: the app has no room on a Flip's outer one, and the phone asks to be opened. */
+private fun mainScreen(): Bundle = ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY).toBundle()
+
 private class Data(ctx: Context) {
     val store = Store.get(ctx)
     val prefs = store.prefs
@@ -121,9 +136,15 @@ private fun Line(d: Data, modifier: GlanceModifier, vararg parts: @Composable Ro
     Row(modifier, horizontalAlignment = d.start, verticalAlignment = Alignment.CenterVertically) { (if (d.flip) parts.reversed() else parts.toList()).forEach { it() } }
 }
 
-/** The phone orders mixed text by its own language ("۳ روز" on an English phone): the marks isolate ours. */
+/**
+ * The phone orders mixed text by its own language ("۳ روز" on an English phone, and a sentence's
+ * full stop at its beginning): the marks isolate ours. Words alone need none.
+ */
 private fun ordered(d: Data, text: String) =
-    if (d.flip && text.any { it.isDigit() } && text.any { it.isLetter() }) (if (d.f.rtl) "\u2067" else "\u2066") + text + "\u2069" else text
+    if (d.flip && text.any { it.isLetter() } && text.any { it.isDigit() || it in SENTENCE_MARKS }) (if (d.f.rtl) "\u2067" else "\u2066") + text + "\u2069" else text
+
+/** What ends or divides a sentence and has no direction of its own. */
+private const val SENTENCE_MARKS = ".!?:;,…؟؛،"
 
 /** Text that starts at, and is ordered from, the app's reading side. */
 @Composable
@@ -521,7 +542,7 @@ class ComingUpWidget : GlanceAppWidget() {
 }
 
 @Composable
-private fun ComingUpUi(context: Context) {
+private fun ComingUpUi(context: Context, options: Bundle? = null) {
     // Read inside the composition: an update of a running session recomposes it.
     val d = Data(context)
     GlanceTheme {
@@ -545,7 +566,7 @@ private fun ComingUpUi(context: Context) {
                         {
                             CircleIconButton(
                                 imageProvider = ImageProvider(R.drawable.ic_shortcut_add), contentDescription = d.f.t.editorNew,
-                                onClick = actionStartActivity(openIntent(context, MainActivity.ACTION_NEW_EVENT)),
+                                onClick = open(context, MainActivity.ACTION_NEW_EVENT, options = options),
                                 modifier = GlanceModifier.size(32.dp),
                             )
                         },
@@ -555,13 +576,13 @@ private fun ComingUpUi(context: Context) {
                 if (d.up.isEmpty()) Words(d, d.f.t.nothingComingUp, style = TextStyle(color = dim, fontSize = 13.sp))
                 list.rows.forEachIndexed { n, it ->
                     if (n > 0) Spacer(GlanceModifier.height(TIGHT_GAP.dp))
-                    ListRow(d, it, context, density)
+                    ListRow(d, it, context, density, options)
                 }
             }
         }
         Row(
             GlanceModifier.fillMaxSize().background(GlanceTheme.colors.widgetBackground).cornerRadius(24.dp).padding(horizontal = LIST_SIDE.dp, vertical = LIST_TOP.dp)
-                .clickable(actionStartActivity(openIntent(context, MainActivity.ACTION_TODAY))),
+                .clickable(open(context, MainActivity.ACTION_TODAY, options = options)),
         ) {
             val parts = if (list.date == 0) listOf(items) else if (d.flip) listOf(items, dateSide) else listOf(dateSide, items)
             parts.forEachIndexed { n, part ->
@@ -591,6 +612,22 @@ private class ListItem(val item: Item, val name: StaticLayout, val under: Static
 /** What the Coming up widget shows: the width of the date's column (0 without one), the heading and the events. */
 private class ComingList(val date: Int, val head: Boolean, val rows: List<ListItem>)
 
+/** The event [it] in a row [room] dp wide, at text scale [k]: the days left in words in a list that is [tall], short beside a date's column. */
+private fun listItem(d: Data, context: Context, it: Item, room: Float, k: Float, pad: Float, tall: Boolean, lines: Int = Int.MAX_VALUE): ListItem {
+    val text = room - ROW_ROOM
+    val date = d.f.dm(it.date, CalendarKind.PERSIAN)
+    // No line begins with the "·".
+    val sep = if (d.f.sep.startsWith(' ')) "\u00A0" + d.f.sep.drop(1) else d.f.sep
+    val days = if (tall) d.f.countdown(d.today, it.date, true) else d.f.countdownShort(d.today, it.date)
+    fun small(s: String, w: Float, weight: Int) = layoutText(context, s, 11 * k, 13 * k, weight, w, d.f.rtl, 1f)
+    fun name(w: Float) = layoutText(context, d.title(it), 13 * k, 15 * k, 400, w, d.f.rtl, 1f, lines)
+    val left = small(days, text, 500)
+    val beside = text - textWidth(left, 0f) / context.resources.displayMetrics.density - 2 * INK - 8
+    val one = if (beside < 50) null else ListItem(it, name(beside), small(date, beside, 400), left, pad, k)
+    val two = ListItem(it, name(text), small(date + sep + days, text, 400), null, pad, k)
+    return one?.takeIf { it.whole && (!two.whole || it.height <= two.height) } ?: two
+}
+
 /**
  * Three events, each with its date, or as many more as fit whole (a list drops events from its end);
  * fewer only when even a little smaller text does not let three in. A widget higher than wide is all
@@ -603,20 +640,7 @@ private fun comingList(d: Data, context: Context, width: Float, height: Float): 
     val up = d.up.take(MOST)
     val dates = if (tall) listOf(0) else listOf(80, 72, 60, 48).filter { it <= width * 0.24f }
     if (up.isEmpty()) return ComingList(dates.first(), true, emptyList())
-    fun item(it: Item, room: Float, k: Float, pad: Float, lines: Int = Int.MAX_VALUE): ListItem {
-        val text = room - ROW_ROOM
-        val date = d.f.dm(it.date, CalendarKind.PERSIAN)
-        // No line begins with the "·".
-        val sep = if (d.f.sep.startsWith(' ')) "\u00A0" + d.f.sep.drop(1) else d.f.sep
-        val days = if (tall) d.f.countdown(d.today, it.date, true) else d.f.countdownShort(d.today, it.date)
-        fun small(s: String, w: Float, weight: Int) = layoutText(context, s, 11 * k, 13 * k, weight, w, d.f.rtl, 1f)
-        fun name(w: Float) = layoutText(context, d.title(it), 13 * k, 15 * k, 400, w, d.f.rtl, 1f, lines)
-        val left = small(days, text, 500)
-        val beside = text - textWidth(left, 0f) / context.resources.displayMetrics.density - 2 * INK - 8
-        val one = if (beside < 50) null else ListItem(it, name(beside), small(date, beside, 400), left, pad, k)
-        val two = ListItem(it, name(text), small(date + sep + days, text, 400), null, pad, k)
-        return one?.takeIf { it.whole && (!two.whole || it.height <= two.height) } ?: two
-    }
+    fun item(it: Item, room: Float, k: Float, pad: Float, lines: Int = Int.MAX_VALUE) = listItem(d, context, it, room, k, pad, tall, lines)
     /** The height of the heading beside its "+", at the user's text size. */
     fun headHeight(room: Float) = maxOf(LIST_HEAD, measure(context, d.f.t.widgetComingUp, 14f, room - 32).height + LIST_HEAD - 32)
     /** The first events that fit whole, one after the other. */
@@ -641,7 +665,7 @@ private fun comingList(d: Data, context: Context, width: Float, height: Float): 
 }
 
 @Composable
-private fun ListRow(d: Data, row: ListItem, context: Context, density: Float) {
+private fun ListRow(d: Data, row: ListItem, context: Context, density: Float, options: Bundle? = null) {
     val it = row.item
     val side = if (d.flip) Alignment.End else Alignment.Start
     // The name and the date under it: two pictures of one size, each in its own colour, so that no letter is cut between them.
@@ -651,7 +675,7 @@ private fun ListRow(d: Data, row: ListItem, context: Context, density: Float) {
     Line(
         d,
         GlanceModifier.fillMaxWidth().height(row.height.dp).background(GlanceTheme.colors.secondaryContainer).cornerRadius(10.dp).padding(horizontal = 10.dp)
-            .clickable(actionStartActivity(openIntent(context, MainActivity.ACTION_DAY, it.date)))
+            .clickable(open(context, MainActivity.ACTION_DAY, it.date, options))
             .semantics { contentDescription = listOfNotNull(row.name.text, row.under.text, row.left?.text).joinToString(d.f.sep) },
         { Dot(it) },
         { Spacer(GlanceModifier.width((8 - INK).dp)) },
@@ -667,6 +691,114 @@ private fun ListRow(d: Data, row: ListItem, context: Context, density: Float) {
             }
         },
     )
+}
+
+/**
+ * "Coming up" on the outer screen of a Flip (rule android-cover-screen-widget): the weekday, the
+ * Persian day in large numbers, the month and the year, "+" for a new yearly event, and under them
+ * as many of the next events as fit whole, each with its Persian date and the days left. No
+ * Gregorian date: the outer screen's clock has it. Where the screen gives about half the height, it
+ * is the 4×2 Coming up widget. Every tap opens the app on the phone's main screen.
+ */
+class CoverWidget : GlanceAppWidget() {
+    override val sizeMode = SizeMode.Exact
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        provideContent { CoverUi(context) }
+    }
+
+    override suspend fun providePreview(context: Context, widgetCategory: Int) {
+        provideContent { CoverUi(context) }
+    }
+}
+
+/** From this height (dp) the cover-screen widget has the date over the list; lower, it is the 4×2 layout. */
+private const val COVER_HEIGHT = 300
+/** The date on the cover screen, times its size in the Today widget. */
+private const val COVER_DATE = 1.5f
+private const val COVER_ADD = 40f
+private const val COVER_GAP = 10f
+/** A Glance column shows ten children and drops the rest. */
+private const val COVER_MOST = 10
+
+/** What the cover-screen widget shows: the date's two pictures and the events that fit whole under them. */
+private class CoverPlan(val weekday: Bitmap, val date: Bitmap, val rows: List<ListItem>)
+
+/**
+ * As many of the next events as fit whole under the date, in their order, at the user's text size;
+ * the rows get the room that is left. Smaller letters (down to 11 dp) only when not even the next
+ * event fits; an event that does not fit even then is left out: no name ends in "…".
+ */
+private fun coverPlan(d: Data, context: Context, width: Float, height: Float): CoverPlan {
+    val density = context.resources.displayMetrics.density
+    val font = context.resources.configuration.fontScale
+    val room = width - 2 * LIST_SIDE - MARGIN
+    val (weekday, date) = datePage(d, COVER_DATE * density, (room - COVER_ADD - LIST_GAP) * density, INK * density)
+    val under = height - 2 * LIST_TOP - MARGIN - maxOf(date.height / density, COVER_ADD) - COVER_GAP
+    fun rows(k: Float, pad: Float): List<ListItem> {
+        var left = under + TIGHT_GAP
+        // A line that fills its row has clear room at both ends ([INK]), which the row must hold too.
+        return d.up.take(COVER_MOST).map { listItem(d, context, it, room - INK, k, pad, tall = true) }.takeWhile { r -> left -= r.height + TIGHT_GAP; r.whole && left >= 0 }
+    }
+    val most = rows(font, 5f)
+    if (most.isNotEmpty()) return CoverPlan(weekday, date, listOf(9f, 7f).firstNotNullOfOrNull { pad -> rows(font, pad).takeIf { it.size == most.size } } ?: most)
+    val least = (11 / (13 * font)).coerceAtMost(0.9f)
+    val small = (generateSequence(0.92f) { it * 0.92f }.takeWhile { it > least }.toList() + least).firstNotNullOfOrNull { k -> rows(k * font, 2f).takeIf { it.isNotEmpty() } }
+    return CoverPlan(weekday, date, small.orEmpty())
+}
+
+@Composable
+private fun CoverUi(context: Context) {
+    val size = LocalSize.current
+    val options = mainScreen()
+    if (size.height < COVER_HEIGHT.dp) ComingUpUi(context, options) else CoverDate(context, options)
+}
+
+/** The date over the list. */
+@Composable
+private fun CoverDate(context: Context, options: Bundle) {
+    // Read inside the composition: an update of a running session recomposes it.
+    val d = Data(context)
+    GlanceTheme {
+        val size = LocalSize.current
+        val density = context.resources.displayMetrics.density
+        val plan = coverPlan(d, context, size.width.value, size.height.value)
+        val side = if (d.flip) Alignment.End else Alignment.Start
+        Column(
+            GlanceModifier.fillMaxSize().background(GlanceTheme.colors.widgetBackground).cornerRadius(24.dp).padding(horizontal = LIST_SIDE.dp, vertical = LIST_TOP.dp)
+                .clickable(open(context, MainActivity.ACTION_TODAY, options = options)),
+            horizontalAlignment = side,
+        ) {
+            Line(
+                d, GlanceModifier.fillMaxWidth(),
+                {
+                    Box(
+                        GlanceModifier.defaultWeight().semantics { contentDescription = d.f.wday(d.today) + " " + d.f.persianLong(d.today) },
+                        contentAlignment = Alignment(side, Alignment.CenterVertically),
+                    ) {
+                        Picture(plan.weekday, density, dim)
+                        Picture(plan.date, density, GlanceTheme.colors.onSurface)
+                    }
+                },
+                {
+                    CircleIconButton(
+                        imageProvider = ImageProvider(R.drawable.ic_shortcut_add), contentDescription = d.f.t.editorNew,
+                        onClick = open(context, MainActivity.ACTION_NEW_EVENT, options = options),
+                        modifier = GlanceModifier.size(COVER_ADD.dp),
+                    )
+                },
+            )
+            Spacer(GlanceModifier.height(COVER_GAP.dp))
+            if (d.up.isEmpty()) Words(d, d.f.t.nothingComingUp, style = TextStyle(color = dim, fontSize = 13.sp))
+            Column(GlanceModifier.fillMaxWidth()) {
+                plan.rows.forEachIndexed { n, it ->
+                    Column(GlanceModifier.fillMaxWidth()) {
+                        if (n > 0) Spacer(GlanceModifier.height(TIGHT_GAP.dp))
+                        ListRow(d, it, context, density, options)
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** How an item is drawn: its countdown beside the name, or under it when that is what a long name needs. */
@@ -1065,5 +1197,10 @@ class MonthWidgetAction : ActionCallback {
 }
 
 class TodayWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = TodayWidget() }
+/** Offered to a Flip's outer screen only (res/xml/widget_cover.xml and samsung_cover.xml). */
+class CoverWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = CoverWidget()
+}
+
 class ComingUpWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = ComingUpWidget() }
 class MonthWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = MonthWidget() }

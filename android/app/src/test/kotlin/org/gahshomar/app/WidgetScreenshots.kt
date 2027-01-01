@@ -12,6 +12,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import kotlinx.coroutines.runBlocking
 import org.gahshomar.app.glance.ComingUpWidget
+import org.gahshomar.app.glance.CoverWidget
 import org.gahshomar.app.glance.MonthWidget
 import org.gahshomar.app.glance.TodayWidget
 import org.gahshomar.core.Lang
@@ -450,6 +451,196 @@ class ComingUpWidgetRows {
     @Test @Config(qualifiers = "w480dp-h800dp-xhdpi") fun threeEn() = three(Lang.EN)
     @Test @Config(qualifiers = "fa-rIR-ldrtl-w480dp-h800dp-xhdpi") fun threeFa() = three(Lang.FA)
     @Test @Config(qualifiers = "w480dp-h800dp-night-xhdpi") fun threeFaOnAnEnglishPhone() = three(Lang.FA, "-english-phone")
+}
+
+/**
+ * "Coming up" on a Flip's outer screen (rule android-cover-screen-widget): at about 361 x 399 dp the
+ * date over as many events as fit whole, at about half that height the 4 x 2 layout; no Gregorian
+ * date, no "…", and every tap opens the app on the phone's main screen.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w480dp-h800dp-xhdpi")
+class CoverWidgetTest {
+    /** The test events and the long name, two days from [TODAY]. */
+    private val events = SAMPLES.dropLast(1) +
+        """,{"id":"long","title":"$LONG_TITLE_FA","titleEn":"$LONG_TITLE_EN","cal":"persian","m":9,"d":29,"y":1355,"alarm":1,"note":"","sample":true}]"""
+
+    private fun pending(v: View) = v.getTag(android.content.res.Resources.getSystem().getIdentifier("pending_intent_tag", "id", "android")) as? android.app.PendingIntent
+
+    /** The display each tap of the last widget asks for (null: none), by the action it starts. */
+    private fun taps(): List<Pair<String, Int?>> = views.mapNotNull(::pending).map { p ->
+        val shadow = org.robolectric.Shadows.shadowOf(p)
+        org.junit.Assert.assertEquals(MainActivity::class.java.name, shadow.savedIntent.component?.className)
+        shadow.savedIntent.action!! to shadow.options?.takeIf { it.containsKey("android.activity.launchDisplayId") }?.getInt("android.activity.launchDisplayId")
+    }
+
+    /** Renders the widget; the events it shows, after checking every rule of the cover screen. */
+    private fun cover(name: String, lang: Lang, w: Int, h: Int, scale: Float = 1f, less: Int = 0): List<String> {
+        org.robolectric.RuntimeEnvironment.setFontScale(scale)
+        val texts = renderWidget("build/screenshots/cover/$name.png", lang, CoverWidget(), DpSize(w.dp, h.dp), events, shown = DpSize((w - less).dp, (h - less).dp))
+        val f = org.gahshomar.shared.Fmt(lang, org.gahshomar.core.MonthNames.IRANIAN)
+        val store = org.gahshomar.shared.Store.get(ApplicationProvider.getApplicationContext())
+        val said = views.mapNotNull { it.contentDescription?.toString() }
+        val all = texts + said
+        // Nothing is cut: no half row, no shrunk text, no "…".
+        val clipped = views.filter { v -> v.width > 0 && v.height > 0 && android.graphics.Rect().let { r -> !v.getLocalVisibleRect(r) || r.width() < v.width || r.height() < v.height } }
+        org.junit.Assert.assertTrue("Clipped in $name: " + clipped.map { "${it.javaClass.simpleName} ${it.width}x${it.height}" }, clipped.isEmpty())
+        val density = views.first().resources.displayMetrics.density
+        val small = views.filterIsInstance<android.widget.ImageView>().filter { v -> v.height < h * density / 2 && (v.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap?.let { it.width > v.width + 2 || it.height > v.height + 2 } == true }
+        org.junit.Assert.assertTrue("Shrunk in $name: ${small.size}", small.isEmpty())
+        org.junit.Assert.assertTrue("\"…\" in $name: $all", all.none { '…' in it })
+        val cut = views.filterIsInstance<android.widget.TextView>().filter { t -> t.layout?.let { l -> org.gahshomar.shared.breaksWord(l) || (0 until l.lineCount).any { l.getEllipsisCount(it) > 0 } || l.height > t.height + 1 } ?: false }
+        org.junit.Assert.assertTrue("Cut in $name: " + cut.map { it.text }, cut.isEmpty())
+        // The Persian date, and no Gregorian one: no month's name and no year of that calendar, in either language.
+        org.junit.Assert.assertTrue("$name says $said", said.any { f.wday(TODAY) + " " + f.persianLong(TODAY) in it })
+        val gregorian = listOf(Lang.FA, Lang.EN).flatMap { l -> org.gahshomar.shared.Fmt(l, org.gahshomar.core.MonthNames.IRANIAN).let { g -> (1..12).map { g.monthName(org.gahshomar.core.CalendarKind.GREGORIAN, it) } + g.num(2026) + g.num(2027) } } + listOf("2026", "2027")
+        org.junit.Assert.assertTrue("A Gregorian date in $name: $all", all.none { s -> gregorian.any { it in s } })
+        if (lang == Lang.FA) org.junit.Assert.assertTrue("Latin digits or \"·\" in $name: $all", all.none { s -> s.any { it in '0'..'9' } || '·' in s })
+        // "+" for a new yearly event.
+        org.junit.Assert.assertTrue("$name has no \"+\": $said", f.t.editorNew in said)
+        // The next events in their order, each with its whole name, its Persian date and the days left.
+        val up = store.book.comingUp(TODAY, true)
+        val shown = said.filter { s -> up.any { s.startsWith(f.itemTitle(it, store.book)) } }
+        up.take(shown.size).zip(shown).forEach { (i, s) ->
+            val left = listOf(f.countdownShort(TODAY, i.date), f.countdown(TODAY, i.date, true))
+            org.junit.Assert.assertTrue("$name: $s", s.startsWith(f.itemTitle(i, store.book)) && f.dm(i.date, org.gahshomar.core.CalendarKind.PERSIAN) in s && left.any(s::endsWith))
+        }
+        // Every tap opens the app on the main screen (display 0): "+", each event, and the widget itself.
+        val taps = taps()
+        org.junit.Assert.assertTrue("$name: $taps", taps.isNotEmpty() && taps.all { it.second == android.view.Display.DEFAULT_DISPLAY })
+        org.junit.Assert.assertEquals("$name: $taps", 1, taps.count { it.first == MainActivity.ACTION_NEW_EVENT })
+        org.junit.Assert.assertEquals("$name: $taps", shown.size, taps.count { it.first == MainActivity.ACTION_DAY })
+        org.junit.Assert.assertEquals("$name: $taps", 1, taps.count { it.first == MainActivity.ACTION_TODAY })
+        return shown
+    }
+
+    private fun layouts(lang: Lang, suffix: String = "") {
+        val l = lang.name.lowercase() + suffix
+        val f = org.gahshomar.shared.Fmt(lang, org.gahshomar.core.MonthNames.IRANIAN)
+        val long = if (lang == Lang.FA) LONG_TITLE_FA else LONG_TITLE_EN
+        fun heading() = views.filterIsInstance<android.widget.TextView>().any { it.text.toString() == f.t.widgetComingUp }
+        // The outer screen of a Flip, and what a launcher that counts its own margin gives of it.
+        for (less in listOf(0, 16)) {
+            val full = cover("$l-361x399" + if (less > 0) "-margin" else "", lang, 361, 399, less = less)
+            org.junit.Assert.assertTrue("$l 361 x 399: $full", full.size >= 4 && full.any { it.startsWith(long) })
+            org.junit.Assert.assertFalse("$l 361 x 399 has the date over the list, without the heading", heading())
+        }
+        // As many events as fit whole: a little lower fewer or as many, a little higher more or as many, and more in the end.
+        val counts = listOf(339, 370, 399, 430, 460).map { h -> cover("$l-${if (h == 339) 352 else 361}x$h", lang, if (h == 339) 352 else 361, h).size }
+        org.junit.Assert.assertEquals("$l: $counts", counts.sorted(), counts)
+        org.junit.Assert.assertTrue("$l: $counts", counts.first() >= 1 && counts.last() > counts.first())
+        // Half as high: the 4 x 2 Coming up widget, with its heading and the date beside the list.
+        for ((w, h) in listOf(361 to 200, 361 to 180, 352 to 170)) {
+            val half = cover("$l-${w}x$h", lang, w, h)
+            org.junit.Assert.assertTrue("$l $w x $h: $half", half.isNotEmpty() && heading())
+            val same = rowsOfTheHomeWidget(lang, w, h)
+            org.junit.Assert.assertEquals("$l $w x $h is the home screen's widget", same, half)
+        }
+        // At the largest text sizes, too.
+        for (scale in listOf(1.3f, 2f)) for (h in listOf(399, 200)) cover("$l-361x$h-${(scale * 100).toInt()}", lang, 361, h, scale).let { org.junit.Assert.assertTrue("$l 361 x $h at $scale: $it", it.isNotEmpty()) }
+    }
+
+    /** What the home screen's Coming up widget shows at this size; its taps name no display. */
+    private fun rowsOfTheHomeWidget(lang: Lang, w: Int, h: Int): List<String> {
+        renderWidget("build/screenshots/cover/home-${lang.name.lowercase()}-${w}x$h-compared.png", lang, ComingUpWidget(), DpSize(w.dp, h.dp), events)
+        val taps = taps()
+        org.junit.Assert.assertTrue("The home screen's widget: $taps", taps.isNotEmpty() && taps.all { it.second == null })
+        val f = org.gahshomar.shared.Fmt(lang, org.gahshomar.core.MonthNames.IRANIAN)
+        val store = org.gahshomar.shared.Store.get(ApplicationProvider.getApplicationContext())
+        val up = store.book.comingUp(TODAY, true)
+        return views.mapNotNull { it.contentDescription?.toString() }.filter { s -> up.any { s.startsWith(f.itemTitle(it, store.book)) } }
+    }
+
+    @Test fun layoutsEn() = layouts(Lang.EN)
+    @Test @Config(qualifiers = "w480dp-h800dp-night-xhdpi") fun layoutsEnDark() = layouts(Lang.EN, "-dark")
+    @Test @Config(qualifiers = "fa-rIR-ldrtl-w480dp-h800dp-xhdpi") fun layoutsFa() = layouts(Lang.FA)
+    @Test @Config(qualifiers = "fa-rIR-ldrtl-w480dp-h800dp-night-xhdpi") fun layoutsFaDark() = layouts(Lang.FA, "-dark")
+    /** The app in Persian on a phone in English, and the other way round: mirrored all the same. */
+    @Test fun layoutsFaOnAnEnglishPhone() = layouts(Lang.FA, "-english-phone")
+    @Test @Config(qualifiers = "fa-rIR-ldrtl-w480dp-h800dp-xhdpi") fun layoutsEnOnAPersianPhone() = layouts(Lang.EN, "-persian-phone")
+
+    /**
+     * The manifest offers the widget to the outer screen as Samsung's guide says (a second meta-data
+     * entry, display "sub_screen", for the lock screen, at least 352 x 339 dp), and the home screen's
+     * widget keeps its own minimum and is the only one a home screen lists.
+     */
+    @Test fun offeredToTheCoverScreenOnly() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val pm = ctx.packageManager
+        val ns = "http://schemas.android.com/apk/res/android"
+        fun info(c: Class<*>) = pm.getReceiverInfo(android.content.ComponentName(ctx, c), android.content.pm.PackageManager.GET_META_DATA)
+        /** The attributes of the first tag of the receiver's XML named [key]. */
+        fun tag(c: Class<*>, key: String, read: (android.content.res.XmlResourceParser) -> Unit): String {
+            val x = info(c).loadXmlMetaData(pm, key) ?: error("${c.simpleName} has no $key")
+            while (x.next() != org.xmlpull.v1.XmlPullParser.START_TAG) Unit
+            read(x)
+            return x.name
+        }
+        class Provider(val width: Float, val height: Float, val category: Int)
+        fun provider(c: Class<*>): Provider {
+            var p: Provider? = null
+            val name = tag(c, "android.appwidget.provider") { x ->
+                fun dp(a: String) = x.getAttributeValue(ns, a).takeWhile { it.isDigit() || it == '.' }.toFloat()
+                p = Provider(dp("minWidth"), dp("minHeight"), x.getAttributeIntValue(ns, "widgetCategory", 1))
+            }
+            org.junit.Assert.assertEquals("appwidget-provider", name)
+            return p!!
+        }
+        val cover = provider(org.gahshomar.app.glance.CoverWidgetReceiver::class.java)
+        org.junit.Assert.assertEquals("352 x 339 dp, lock screen only", listOf(352f, 339f, 2f), listOf(cover.width, cover.height, cover.category.toFloat()))
+        var display: String? = null
+        org.junit.Assert.assertEquals("samsung-appwidget-provider", tag(org.gahshomar.app.glance.CoverWidgetReceiver::class.java, "com.samsung.android.appwidget.provider") { display = it.getAttributeValue(null, "display") })
+        org.junit.Assert.assertEquals("sub_screen", display)
+        val home = provider(org.gahshomar.app.glance.ComingUpWidgetReceiver::class.java)
+        org.junit.Assert.assertEquals("The home screen's minimum is unchanged", listOf(250f, 110f), listOf(home.width, home.height))
+        org.junit.Assert.assertTrue("and it is a home-screen widget", home.category and 1 != 0)
+        org.junit.Assert.assertFalse("which has no entry for the outer screen", info(org.gahshomar.app.glance.ComingUpWidgetReceiver::class.java).metaData.containsKey("com.samsung.android.appwidget.provider"))
+    }
+}
+
+/**
+ * Without any event: the date, "+" and one sentence, in the cover widget and in the home screen's
+ * Coming up. The sentence's full stop is at its end, left in Persian and right in English, on a
+ * phone of the app's language and of the other (where the phone once put it before the first word).
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w480dp-h800dp-xhdpi")
+class NothingComingUpTest {
+    private fun nothing(night: String = "") {
+        org.robolectric.RuntimeEnvironment.setFontScale(1f)
+        val phoneRtl = AppLanguage.phoneRtl(ApplicationProvider.getApplicationContext())
+        for (lang in listOf(Lang.EN, Lang.FA)) {
+            val f = org.gahshomar.shared.Fmt(lang, org.gahshomar.core.MonthNames.IRANIAN)
+            val l = lang.name.lowercase() + (if (f.rtl == phoneRtl) "" else if (phoneRtl) "-persian-phone" else "-english-phone") + night
+            for ((name, w, size) in listOf(Triple("cover/$l-none", CoverWidget(), DpSize(361.dp, 399.dp)), Triple("coming-up/$l-none", ComingUpWidget(), DpSize(360.dp, 170.dp)))) {
+                renderWidget("build/screenshots/$name.png", lang, w, size, "[]", occasions = false)
+                val said = views.mapNotNull { it.contentDescription?.toString() }
+                org.junit.Assert.assertTrue("$name says $said", said.any { f.wday(TODAY) + " " + f.persianLong(TODAY) in it } && f.t.editorNew in said)
+                val sentence = f.t.nothingComingUp
+                val line = views.filterIsInstance<android.widget.TextView>().single { sentence in it.text.toString() }
+                val text = line.text.toString()
+                val layout = line.layout
+                org.junit.Assert.assertTrue("$name: the sentence is not whole on one line", layout.lineCount == 1 && layout.getEllipsisCount(0) == 0 && layout.getLineWidth(0) <= line.width)
+                // Where the full stop and the words before it are drawn.
+                fun drawn(from: Int, to: Int) = android.graphics.RectF().also { r -> android.graphics.Path().also { layout.getSelectionPath(from, to, it) }.computeBounds(r, true) }
+                val stop = text.indexOf(sentence) + sentence.length - 1
+                org.junit.Assert.assertTrue("$name: \"$sentence\" should end in a full stop", text[stop] == '.')
+                val dot = drawn(stop, stop + 1)
+                val words = drawn(text.indexOf(sentence), stop)
+                org.junit.Assert.assertTrue("$name: nothing drawn, $dot $words", dot.width() > 0 && words.width() > dot.width())
+                if (f.rtl) org.junit.Assert.assertTrue("$name: the full stop is not at the left end of the Persian sentence: stop $dot, words $words", dot.right <= words.left + 1)
+                else org.junit.Assert.assertTrue("$name: the full stop is not at the right end of the English sentence: stop $dot, words $words", dot.left >= words.right - 1)
+                // The marks that keep it so, only where the phone reads the other way.
+                org.junit.Assert.assertEquals(name, if (f.rtl == phoneRtl) sentence else (if (f.rtl) "\u2067" else "\u2066") + sentence + "\u2069", text)
+            }
+        }
+    }
+    @Test fun onAnEnglishPhone() = nothing()
+    @Test @Config(qualifiers = "w480dp-h800dp-night-xhdpi") fun onAnEnglishPhoneDark() = nothing("-dark")
+    @Test @Config(qualifiers = "fa-rIR-ldrtl-w480dp-h800dp-xhdpi") fun onAPersianPhone() = nothing()
+    @Test @Config(qualifiers = "fa-rIR-ldrtl-w480dp-h800dp-night-xhdpi") fun onAPersianPhoneDark() = nothing("-dark")
 }
 
 /** The Today widget one row high and three cells wide: day, month, and under it weekday and year. */

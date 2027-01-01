@@ -9,7 +9,19 @@ apk=$1
 out=$2
 pkg=org.gahshomar.gahshomar
 mkdir -p "$out"
-adb root > /dev/null; adb wait-for-device
+# Right after a boot adbd can refuse ("adb: unable to connect for root: closed"), and it starts again
+# for root: wait for the device and ask again, a few times, before giving up.
+adb_root() {
+  local try
+  for try in 1 2 3 4 5; do
+    adb wait-for-device
+    if adb root > /dev/null 2>&1 && adb wait-for-device && [ "$(adb shell id -u 2> /dev/null | tr -d '\r')" = 0 ]; then return 0; fi
+    sleep 3
+  done
+  echo "adb root: no root after 5 tries" >&2
+  return 1
+}
+adb_root
 
 # Wear OS sets a changed clock back from the network within a second (its own setting, beside
 # Android's): both off while this runs.

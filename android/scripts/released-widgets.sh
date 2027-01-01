@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# On a running emulator: do the widgets and the Quick Settings tile work in the released, minified app?
+# On a running emulator: do the widgets (the home screen's, and the one for a Galaxy Z Flip's outer
+# screen) and the Quick Settings tile work in the released, minified app?
 # Usage: released-widgets.sh <released APK> <out dir> [older released APK, same key]
 # With an older APK its widgets are put on a Home Screen first, and must work once the app is updated.
 # Run from android/ after :homescreen:assembleDebug :homescreen:assembleDebugAndroidTest.
@@ -43,6 +44,7 @@ if [ -n "$old" ]; then
   run put before-update
   adb install -r "$new"
   run loadedAndWorking after-update
+  run cover after-update-cover # new in the update
   adb uninstall $app
 fi
 echo "== A new installation"
@@ -50,5 +52,10 @@ install_home
 adb install "$new"
 open_app
 run loadedAndWorking new
+run cover cover
 run tile tile
+# And one put there in Persian, as Android's App languages sets it.
+adb shell cmd locale set-app-locales $app --locales fa
+open_app
+run coverInPersian cover-fa
 echo "released widgets: all passed"

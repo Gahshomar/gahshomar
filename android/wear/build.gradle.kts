@@ -16,7 +16,8 @@ android {
     defaultConfig {
         // The same id and key as the phone app: the watch then gets the phone's events.
         applicationId = "org.gahshomar.gahshomar"
-        minSdk = 30
+        // Wear OS 4: the oldest the app is run on (rule wear-os-4-minimum).
+        minSdk = 33
         targetSdk = 36
         // android/version.properties, unless CI passes -PversionCode/-PversionName (test builds).
         // The phone's code + 1 for releases; + 100000 for test builds, as before (sideloaded
