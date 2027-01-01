@@ -147,7 +147,7 @@ class ConvertView extends WatchUi.View {
         var gy = rowTop(dc, Cal.GREGORIAN);
         Txt.draw(dc, cx, gy + _rowH + _arrow + _gap * 2, Txt.S, Words.calendar(Cal.GREGORIAN), Graphics.TEXT_JUSTIFY_CENTER);
         // The weekday, on a line that parts the two dates.
-        var wy = gy - _arrow - _gap * 2 - hS;
+        var wy = middleTop(dc);
         var name = middle(dc);
         var half = Txt.width(dc, Txt.S, name) / 2 + _w / 30;
         dc.setColor(Ui.FAINT, Graphics.COLOR_TRANSPARENT);
@@ -161,6 +161,11 @@ class ConvertView extends WatchUi.View {
         drawDate(dc, Cal.PERSIAN);
         drawDate(dc, Cal.GREGORIAN);
         Hints.start(dc);
+    }
+
+    //! The top of the weekday's line: above the Gregorian date and its arrow.
+    function middleTop(dc as Dc) as Number {
+        return rowTop(dc, Cal.GREGORIAN) - _arrow - _gap * 2 - Txt.height(dc, Txt.S);
     }
 
     //! The weekday, with the day's occasion when it has one: "Monday, Yalda night".

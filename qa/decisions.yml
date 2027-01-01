@@ -957,14 +957,50 @@ rules:
     applies: [garmin]
     review: Side by side, is the Persian glance about as large as the English one, on every watch in the pictures, with nothing cut? Are the edges of the Persian letters smooth when enlarged?
 
+  - id: garmin-supported-watches
+    since: 2027-01-01
+    rule: >-
+      The Garmin app is for round watches with Connect IQ API 4.2 or newer that give a glance
+      64 KB of memory (the Persian fonts need that). A watch is added to garmin/manifest.xml
+      only when it builds and the simulator has run it in both languages. In CI
+      garmin/tools/check-devices.py reads Garmin's device files and fails the build when a
+      watch in the manifest is not round, has no resources folder for its screen or gives a
+      glance less than 64 KB, and the all-models job runs every watch in English and Persian
+      when the manifest changes, and weekly; a watch that fails is taken out again.
+    exceptions: >-
+      Instinct 3 Solar stays out: 176 px with a sub-window, and 32 KB for glances.
+    applies: [garmin]
+    auto: garmin_watches_checked_in_ci
+    review: For every watch added to the manifest, did check-devices.py pass and does the all-models run have its pictures in English and Persian, whole and not cut?
+
+  - id: garmin-watch-count-from-manifest
+    since: 2027-01-01
+    rule: >-
+      Where the website says how many Garmin watches the app runs on, in English and in
+      Persian, the number is the number of products in garmin/manifest.xml: Latin digits in
+      English, Persian digits in Persian.
+    applies: [garmin, site]
+    auto: site_garmin_watch_count
+
   # ---- Language --------------------------------------------------------------------------
   - id: language-follows-system
     since: 2026-12-18
     rule: >-
       On first run the UI follows the system or browser language (Persian or Dari gives
       Persian, anything else English); the user's later choice is remembered.
+    exceptions: >-
+      The Garmin app always starts in English (rule garmin-starts-in-english; decided 2027-01-01).
     applies: [all]
     review: Do the first-run pictures and videos in each language start in that language?
+
+  - id: garmin-starts-in-english
+    since: 2027-01-01
+    rule: >-
+      The Garmin app starts in English on every watch: Garmin has no Persian system language
+      to follow. Persian is chosen in the app's settings and is remembered.
+    applies: [garmin]
+    auto: garmin_starts_in_english
+    review: Can Persian be chosen in the watch app's settings, and is it still Persian when the app is opened again?
 
   - id: persian-digits-and-separator
     since: 2026-12-19

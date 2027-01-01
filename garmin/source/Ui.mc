@@ -82,4 +82,14 @@ module Walk {
     (:noTrace)
     function input(name as String, conv as Converter) as Void {
     }
+
+    //! All the settings, after one of them was changed.
+    (:trace)
+    function setting() as Void {
+        System.println("setting faces=" + Store.facesOn() + " occasions=" + Store.occasionsOn() + " afghan=" + Store.afghan() + " lang=" + Store.lang());
+    }
+
+    (:noTrace)
+    function setting() as Void {
+    }
 }

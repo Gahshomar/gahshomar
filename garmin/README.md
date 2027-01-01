@@ -20,16 +20,30 @@ midnight for the complication, which a setting turns off (`Publish` in `source/A
   letter forms into bitmap fonts (`resources*/fonts`) and writes
   `source/FaGlyphs.mc`; `source/Fa.mc` shapes and orders Persian text.
 - Build: `monkeyc -f monkey.jungle -d fr965 -y key.der -o gahshomar.prg`.
-  Tests: `tools/ci-test.sh fr965 key.der` (needs the simulator).
+  Tests: `tools/ci-test.sh fr965 key.der` (needs the simulator); CI runs them on
+  fr965, fr255s and venu3s.
 - CI: `.github/workflows/garmin.yml`. Its `store` job makes the store package and
   `Gahshomar-beta.iq`, the same app under its own id for private betas: Garmin
-  never turns a beta into a public release.
+  never turns a beta into a public release. `tools/check-devices.py` fails the build
+  when a watch in the manifest is not round, has no resources folder for its screen
+  or gives a glance less than 64 KB; its table is the artifact `garmin-devices`.
 - Screenshots and videos: `tools/ci-shots.sh` drives the simulator by clicking
   each watch's own buttons (`tools/sim-button.py`) and by tapping and dragging on
   touch screens; `tools/check-walk.py` fails when a press did not do what it
-  should. CI runs it for a dozen watches (every fēnix 8 among them) on every push
-  to master and for every watch weekly (`all-models` job).
+  should, in the settings too (by touch on watches without Up and Down). On fr965 it
+  also tries to fire the wake-up of midnight from the simulator's menu and writes
+  what happened to `midnight.txt`; that step never fails the run. CI runs it for a
+  dozen watches (every fēnix 8 among them) on every push to master, and for every watch weekly and whenever the manifest changes
+  (`all-models` job).
+- Watches: the products in `manifest.xml`: round, with Connect IQ API 4.2 or newer
+  and 64 KB for a glance. A new one stays only when `check-devices.py` and the
+  `all-models` job pass for it. The number on the website follows the manifest
+  (`site_garmin_watch_count` in `qa/check.py`).
 - Instinct 3 Solar (176 px with a sub-window, 32 KB for glances) is left out.
+- The app starts in English (Garmin has no Persian system language); Persian is the
+  last item of its settings.
+- Version: the package has none inside (`manifest.xml` has no version); it is typed
+  in at upload. 6.0.0 and 6.0.1 are taken (issue #353), so the next upload is 6.0.2.
 
 The launcher icon (`resources/drawables/launcher_icon.png`, 80 px) is the
 Gahshomar app icon, written by `data/icons/build.mjs`, and round like Garmin's own.

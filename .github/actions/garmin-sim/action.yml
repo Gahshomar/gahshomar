@@ -7,7 +7,7 @@ runs:
   using: composite
   steps:
     - name: Watch definitions (from the devices job's cache)
-      uses: actions/cache/restore@v4
+      uses: actions/cache/restore@v6
       with:
         path: |
           ~/.Garmin/ConnectIQ/Devices
@@ -17,7 +17,7 @@ runs:
         fail-on-cache-miss: true
     - name: Connect IQ SDK cache
       id: sdk
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: ~/ciq-sdk
         key: ciq-sdk-${{ env.SDK_VERSION }}
@@ -30,8 +30,7 @@ runs:
     - name: Simulator libraries and recording tools
       shell: bash
       run: |
-        sudo apt-get update -q
-        sudo apt-get install -y -q xvfb libwebkit2gtk-4.1-0 libsecret-1-0 libsoup-3.0-0 xdotool imagemagick ffmpeg > /dev/null
+        "$GITHUB_WORKSPACE/garmin/tools/ci-apt.sh" xvfb libwebkit2gtk-4.1-0 libsecret-1-0 libsoup-3.0-0 xdotool imagemagick ffmpeg
         echo "$HOME/ciq-sdk/bin" >> "$GITHUB_PATH"
     - name: Throwaway signing key
       shell: bash

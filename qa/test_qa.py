@@ -885,3 +885,67 @@ def test_a_widget_timeline_of_one_day_fails(tmp_path, monkeypatch):
     (tmp_path / 'ios/GahshomarKit/Sources/GahshomarKit/DayTimeline.swift').write_text('ahead: Int = 1')
     bad = check.widgets_timeline_week_ahead([])
     assert len(bad) == 4 and 'DayTimeline.days()' in bad[0] and '7 days ahead' in bad[3], bad
+
+
+def garmin_files(tmp_path, files):
+    for path, text in files.items():
+        os.makedirs(os.path.dirname(tmp_path / path), exist_ok=True)
+        (tmp_path / path).write_text(text)
+
+
+def test_a_website_with_another_number_of_garmin_watches_fails(tmp_path, monkeypatch):
+    assert check.site_garmin_watch_count(check.tracked()) == []
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    manifest = '<iq:products>\n' + ''.join(f'<iq:product id="w{i}"/>\n' for i in range(12)) + '</iq:products>\n'
+    page = "'for 12 Garmin watches: a' 'for 12 Garmin watches: b' 'for 12 Garmin watches.' 'برای ۱۲ مدل ساعت گارمین: ا' 'برای ۱۲ مدل ساعت گارمین: ب' 'برای ۱۲ مدل ساعت گارمین.'"
+    garmin_files(tmp_path, {check.GARMIN_MANIFEST: manifest, 'site/index.html': page})
+    assert check.site_garmin_watch_count([]) == []
+    # One watch more in the manifest: all six places are behind.
+    garmin_files(tmp_path, {check.GARMIN_MANIFEST: manifest.replace('</iq:products>', '<iq:product id="w12"/>\n</iq:products>')})
+    assert len(check.site_garmin_watch_count([])) == 6
+    # Latin digits in Persian, one English place left behind, and one place gone.
+    garmin_files(tmp_path, {check.GARMIN_MANIFEST: manifest,
+                            'site/index.html': page.replace('۱۲ مدل ساعت گارمین.', '12 مدل ساعت گارمین.').replace('12 Garmin watches: a', '11 Garmin watches: a')
+                                                   .replace('for 12 Garmin watches: b', 'for many Garmin watches: b')})
+    bad = check.site_garmin_watch_count([])
+    assert len(bad) == 3 and '2 times in English' in bad[0] and '"11"' in bad[1] and '"12" Garmin watches in Persian' in bad[2] and '۱۲' in bad[2], bad
+    os.remove(tmp_path / 'site/index.html')
+    assert check.site_garmin_watch_count([]) == ['site/index.html is missing']
+
+
+def test_a_garmin_app_that_starts_in_persian_fails(tmp_path, monkeypatch):
+    assert check.garmin_starts_in_english(check.tracked()) == []
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    store = '(:defaultEn)\n    function defaultLang() as String {\n        return "en";\n    }\n(:defaultFa)\n    function defaultLang() as String {\n        return "fa";\n    }\n'
+    garmin_files(tmp_path, {check.GARMIN_MANIFEST: '<iq:languages>\n<iq:language>eng</iq:language>\n</iq:languages>\n',
+                            'garmin/monkey.jungle': 'project.manifest = manifest.xml\nbase.excludeAnnotations = defaultFa;trace;pictureDay\n',
+                            'garmin/source/Store.mc': store})
+    assert check.garmin_starts_in_english([]) == []
+    garmin_files(tmp_path, {check.GARMIN_MANIFEST: '<iq:language>eng</iq:language><iq:language>ara</iq:language>',
+                            'garmin/monkey.jungle': 'base.excludeAnnotations = defaultEn;trace;pictureDay\n',
+                            'garmin/source/Store.mc': store.replace('return "en"', 'return "fa"')})
+    bad = check.garmin_starts_in_english([])
+    assert len(bad) == 3 and 'manifest.xml' in bad[0] and 'monkey.jungle' in bad[1] and 'Store.mc' in bad[2], bad
+    garmin_files(tmp_path, {'garmin/monkey.jungle': 'base.excludeAnnotations = trace;pictureDay\n'})
+    assert 'monkey.jungle' in check.garmin_starts_in_english([])[1]
+
+
+def test_a_garmin_watch_list_without_its_gates_fails(tmp_path, monkeypatch):
+    assert check.garmin_watches_checked_in_ci(check.tracked()) == []
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    files = {path: '\n'.join(words) for path, words in check.GARMIN_WATCH_GATES.items()}
+    files[check.GARMIN_MANIFEST] = '<iq:application minApiLevel="4.2.0">\n<iq:product id="instinct3amoled45mm"/>\n<iq:product id="fr965"/>\n'
+    garmin_files(tmp_path, files)
+    assert check.garmin_watches_checked_in_ci([]) == []
+    garmin_files(tmp_path, {check.GARMIN_MANIFEST: '<iq:application minApiLevel="3.4.0">\n<iq:product id="instinct3solar45mm"/>\n',
+                            '.github/workflows/garmin.yml': "devices=$(grep -oP 'product id=\"\\K[^\"]+' garmin/manifest.xml | awk\n",
+                            'garmin/tools/check-devices.py': 'GLANCE_BYTES = 32768\nelif shape != "round":\nelif glance[0] < GLANCE_BYTES:\n'})
+    bad = check.garmin_watches_checked_in_ci([])
+    assert len(bad) == 5 and 'minApiLevel' in bad[0] and 'instinct3solar45mm' in bad[1] and 'check-devices.py' in bad[2] and 'all=true' in bad[3] and '65536' in bad[4], bad
+
+
+def test_the_garmin_device_check_knows_a_bad_watch():
+    # Its own cases: invented device files in the layouts Garmin uses, good and bad.
+    done = subprocess.run([sys.executable, os.path.join(check.ROOT, 'garmin/tools/check-devices.py'), '--self-test'],
+                          capture_output=True, text=True)
+    assert done.returncode == 0, done.stdout + done.stderr

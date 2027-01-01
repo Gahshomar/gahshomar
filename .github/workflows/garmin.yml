@@ -36,7 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
@@ -51,11 +51,11 @@ jobs:
     timeout-minutes: 20
     environment: garmin
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: garmin/manifest.xml
       - id: cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           # Only the watch definitions: the login token (sdkmanager-config.ini) is never cached.
           path: |
@@ -65,7 +65,7 @@ jobs:
           restore-keys: garmin-devices-v1-${{ hashFiles('garmin/manifest.xml') }}-
           lookup-only: ${{ github.event_name != 'schedule' }}
       - if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version: stable
           cache: false
@@ -89,12 +89,18 @@ jobs:
     needs: devices
     runs-on: ubuntu-latest
     # The screenshots took 29 minutes on 2026-12-25 and more than 36 on 2026-12-30, when 45 cut the job off.
-    timeout-minutes: 60
+    # The long steps have limits of their own (55 for the screenshots, 10 for each run of the unit
+    # tests): a step that reaches its limit fails, and the steps after it with always() still run, so
+    # the pictures taken so far are uploaded. A job that reaches this limit is cancelled as a whole;
+    # GitHub's documentation promises later steps nothing then (a cancelled run gets five minutes at
+    # most), so this one is longer than the steps' limits together: 55 + 3 x 10, and 30 for the rest
+    # (3 as a rule; 22 at most when the package servers are slow, see garmin/tools/ci-apt.sh).
+    timeout-minutes: 115
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Watch definitions (from the devices job's cache)
         id: devices
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           # Only the watch definitions: the login token (sdkmanager-config.ini) is never cached.
           path: |
@@ -106,7 +112,7 @@ jobs:
           fail-on-cache-miss: true
       - name: Connect IQ SDK cache
         id: sdk
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/ciq-sdk
           key: ciq-sdk-${{ env.SDK_VERSION }}
@@ -115,12 +121,20 @@ jobs:
         run: |
           curl -fsSLo /tmp/sdk.zip "https://developer.garmin.com/downloads/connect-iq/sdks/$SDK_ZIP"
           unzip -q /tmp/sdk.zip -d ~/ciq-sdk
-      - name: Simulator libraries
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q xvfb libwebkit2gtk-4.1-0 libsecret-1-0 libsoup-3.0-0 > /dev/null
+      - name: Simulator libraries and recording tools
+        run: garmin/tools/ci-apt.sh xvfb libwebkit2gtk-4.1-0 libsecret-1-0 libsoup-3.0-0 xdotool imagemagick ffmpeg
       - name: Throwaway signing key
         run: openssl genrsa 4096 2>/dev/null | openssl pkcs8 -topk8 -inform PEM -outform DER -nocrypt -out /tmp/key.der
+      # Before the long steps: every watch in the manifest is round, has a resources folder for
+      # its screen and gives the glance the 64 KB it needs.
+      - name: What Garmin says about every watch
+        run: python3 garmin/tools/check-devices.py --out garmin-devices.txt
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() }}
+        with:
+          name: garmin-devices
+          path: garmin-devices.txt
+          if-no-files-found: ignore
       - name: Build for every watch
         run: |
           export PATH=~/ciq-sdk/bin:$PATH
@@ -133,25 +147,40 @@ jobs:
       # Screenshots run first, on a simulator the unit tests have not written to.
       - name: Screenshots (simulator)
         if: ${{ (!cancelled()) }}
+        timeout-minutes: 55
         run: |
           export PATH=~/ciq-sdk/bin:$PATH
-          sudo apt-get install -y -q xdotool imagemagick ffmpeg > /dev/null
           FILMS=film-shots xvfb-run -a -s "-screen 0 1600x1200x24" garmin/tools/ci-shots.sh /tmp/key.der shots fr965 venu3s fr255 instinct3amoled45mm fenix9pro51mm fenix847mm
-      - name: Unit tests (simulator)
+      # The unit tests on three watches: a large screen, the smallest one, and a touch watch
+      # without Up and Down buttons. A step each, so the run's page says which watch failed.
+      - name: Unit tests (simulator, fr965)
         if: ${{ (!cancelled()) }}
+        timeout-minutes: 10
         run: |
           export PATH=~/ciq-sdk/bin:$PATH
           xvfb-run -a garmin/tools/ci-test.sh fr965 /tmp/key.der
-      - uses: actions/upload-artifact@v4
+      - name: Unit tests (simulator, fr255s)
         if: ${{ (!cancelled()) }}
+        timeout-minutes: 10
+        run: |
+          export PATH=~/ciq-sdk/bin:$PATH
+          xvfb-run -a garmin/tools/ci-test.sh fr255s /tmp/key.der
+      - name: Unit tests (simulator, venu3s)
+        if: ${{ (!cancelled()) }}
+        timeout-minutes: 10
+        run: |
+          export PATH=~/ciq-sdk/bin:$PATH
+          xvfb-run -a garmin/tools/ci-test.sh venu3s /tmp/key.der
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() }}
         with:
           name: garmin-screenshots
           path: shots/
           if-no-files-found: ignore
       # The glance on the day of the how-to films and the store pictures. Made only for them, so
       # these go after a while (rule store-materials-not-on-github).
-      - uses: actions/upload-artifact@v4
-        if: ${{ (!cancelled()) }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() }}
         with:
           name: garmin-film-shots
           path: film-shots/
@@ -165,13 +194,13 @@ jobs:
           for f in venu3s-{fa,en}-1-today instinct3amoled45mm-{fa,en}-2-coming fr965-{fa,en}-3-dates fenix9pro51mm-{fa,en}-0-glance; do
             cp "shots/$f.png" website/garmin/
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         with:
           name: website-shots
           path: website/
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ (always()) }}
         with:
           name: garmin-build
@@ -185,42 +214,81 @@ jobs:
     needs: devices
     if: ${{ !cancelled() && needs.devices.result != 'failure' && github.event_name == 'push' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # Six watches take 30 minutes. The limit is on the pictures' step and the job's is longer,
+    # so the pictures are uploaded when time runs out (see the build job).
+    timeout-minutes: 75
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/garmin-sim
       - name: Screenshots
+        timeout-minutes: 45
         run: xvfb-run -a -s "-screen 0 1600x1200x24" garmin/tools/ci-shots.sh /tmp/key.der shots fenix843mm fenix8pro47mm fenix8solar47mm fenix8solar51mm fr255s vivoactive6
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() }}
         with:
           name: garmin-screenshots-more
           path: shots/
           if-no-files-found: ignore
 
+  plan:
+    # For all-models: whether it runs, and in how many shares.
+    name: Which watches get pictures
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      all: ${{ steps.plan.outputs.all }}
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: plan
+        env:
+          BEFORE: ${{ github.event.before }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          # Weekly, and when a push changes the list of watches: a new watch stays in the
+          # manifest only after the simulator has shown it in both languages.
+          # An unknown previous commit (a rewritten branch) counts as a change.
+          if [ "$EVENT" = schedule ] || ! git diff --quiet "$BEFORE" HEAD -- garmin/manifest.xml; then all=true; else all=false; fi
+          echo "all=$all" | tee -a "$GITHUB_OUTPUT"
+          # At most 8 watches in a share.
+          n=$(grep -oP 'product id="\K[^"]+' garmin/manifest.xml | wc -l)
+          [ "$n" -gt 0 ] || { echo "::error::no watches in garmin/manifest.xml"; exit 1; }
+          echo "shards=[$(seq -s , 0 $(((n + 7) / 8 - 1)))]" | tee -a "$GITHUB_OUTPUT"
+
   all-models:
     # Every watch in the manifest, each screen in English and Persian plus a
-    # video, for visual review across models. Weekly (it takes a while).
-    name: Screenshots of every watch (${{ matrix.shard }}/5)
-    needs: devices
-    if: ${{ !cancelled() && needs.devices.result != 'failure' && github.event_name == 'schedule' }}
+    # video, for visual review across models. Weekly (it takes a while), and on a
+    # push that changes the manifest (the plan job).
+    name: Screenshots of every watch (${{ matrix.shard }}/${{ strategy.job-total }})
+    needs: [devices, plan]
+    if: ${{ !cancelled() && needs.devices.result != 'failure' && needs.plan.outputs.all == 'true' }}
     runs-on: ubuntu-latest
-    # One share of the watches needed more than 60 on 2026-12-28.
-    timeout-minutes: 90
+    # A watch takes about 5 minutes (10 watches: 46 to 51 minutes on 2026-12-28; 6 watches: 30),
+    # so the 8 of a share take about 40, and 75 leave room for most of them to be taken twice.
+    # That limit is on the pictures' step, and the job's is longer by what comes before and after
+    # it, so the pictures are uploaded when time runs out (see the build job).
+    timeout-minutes: 105
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4]
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/garmin-sim
       - name: Screenshots
+        timeout-minutes: 75
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ strategy.job-total }}
         run: |
-          devices=$(grep -oP 'product id="\K[^"]+' garmin/manifest.xml | awk -v s=${{ matrix.shard }} '(NR - 1) % 5 == s')
+          devices=$(grep -oP 'product id="\K[^"]+' garmin/manifest.xml | awk -v s="$SHARD" -v n="$SHARDS" '(NR - 1) % n == s')
           echo $devices
+          [ -n "$devices" ] || { echo "::error::no watches in share $SHARD of $SHARDS"; exit 1; }
           xvfb-run -a -s "-screen 0 1600x1200x24" garmin/tools/ci-shots.sh /tmp/key.der shots $devices
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() }}
         with:
           name: garmin-all-models-${{ matrix.shard }}
           path: shots/
@@ -236,7 +304,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/garmin-sim
       - name: Release key
         id: key
@@ -272,7 +340,7 @@ jobs:
           7z e -so store/Gahshomar.iq manifest.xml > store/iq-manifest.xml || true
           7z e -so store/Gahshomar-beta.iq manifest.xml > store/iq-beta-manifest.xml || true
           ls -la store
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: steps.key.outputs.ok == 'true'
         with:
           name: garmin-store
