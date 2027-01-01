@@ -3,15 +3,9 @@
     <iq:application id="4a1f6c0e-9b3d-4e57-8a2c-6d1e0f5b7c93" type="watch-app" name="@Strings.AppName" entry="GahshomarApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="4.2.0">
         <iq:products>
             <iq:product id="approachs50"/>
-            <iq:product id="approachs7042mm"/>
-            <iq:product id="approachs7047mm"/>
-            <iq:product id="approachs7243mm"/>
-            <iq:product id="approachs7247mm"/>
             <iq:product id="d2airx10"/>
             <iq:product id="d2mach1"/>
-            <iq:product id="d2mach2"/>
             <iq:product id="d2mach2pro"/>
-            <iq:product id="descentg2"/>
             <iq:product id="descentmk343mm"/>
             <iq:product id="descentmk351mm"/>
             <iq:product id="epix2"/>
