@@ -75,6 +75,72 @@ class WidgetScreenshots {
     }
 }
 
+/**
+ * From Android 13 the app's process has the language written to App languages, while the launcher
+ * lays the widgets out in the phone's. A widget in Persian on an English phone is mirrored all the
+ * same, and so is one in English on a Persian phone.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = PHONE)
+class WidgetsInTheAppsLanguage {
+    /** What Android does to the app's resources (and not to the launcher's) for a language in App languages. */
+    private fun inTheAppsLanguage(lang: Lang): (Context) -> Context = { app ->
+        val own = android.content.res.Configuration(app.resources.configuration).apply { setLocale(java.util.Locale.forLanguageTag(if (lang == Lang.FA) "fa" else "en")) }
+        app.createConfigurationContext(own).also {
+            org.junit.Assert.assertEquals(lang == Lang.FA, it.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL)
+        }
+    }
+
+    /** Where everything of the last widget is on the screen, with its text. */
+    private fun places() = views.map { v ->
+        val at = IntArray(2).also { v.getLocationOnScreen(it) }
+        "${v.javaClass.simpleName} ${at[0]},${at[1]} ${v.width}x${v.height} ${(v as? android.widget.TextView)?.text ?: ""}"
+    }
+
+    /** The one-letter texts of the last widget's week, from left to right. */
+    private fun week(letters: Set<String>) = views.filterIsInstance<android.widget.TextView>().filter { it.text.toString() in letters }
+        .map { v -> IntArray(2).also { v.getLocationOnScreen(it) }[0] to v.text.toString() }.sortedBy { it.first }.map { it.second }
+
+    private fun check(lang: Lang, phoneRtl: Boolean) {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        org.junit.Assert.assertEquals("the phone's own direction", phoneRtl, AppLanguage.phoneRtl(ctx))
+        org.junit.Assert.assertEquals("and through the app's own resources", phoneRtl, AppLanguage.phoneRtl(inTheAppsLanguage(lang)(ctx)))
+        val f = org.gahshomar.shared.Fmt(lang, org.gahshomar.core.MonthNames.IRANIAN)
+        val l = lang.name.lowercase()
+        for ((name, w, size) in listOf(Triple("month", MonthWidget(), DpSize(360.dp, 380.dp)), Triple("coming", ComingUpWidget(), DpSize(360.dp, 170.dp)), Triple("today", TodayWidget(), DpSize(178.dp, 178.dp)))) {
+            renderWidget("build/screenshots/app-language/widget-$name-$l-phone-language.png", lang, w, size)
+            val phone = places()
+            val shown = renderWidget("build/screenshots/app-language/widget-$name-$l-app-language.png", lang, w, size, app = inTheAppsLanguage(lang))
+            org.junit.Assert.assertEquals("$name-$l: the same with the app's own language in its resources", phone.joinToString("\n"), places().joinToString("\n"))
+            if (w is MonthWidget) {
+                // The week and the row of buttons run in the app's direction, not the phone's.
+                val week = (if (lang == Lang.FA) 19..25 else 21..27).map { f.wshort("2026-12-$it").take(1) }
+                org.junit.Assert.assertEquals("$name-$l: the week runs in the app's direction", if (f.rtl) week.reversed() else week, week(week.toSet()))
+                // Mixed texts keep their order: the marks that isolate them are there.
+                org.junit.Assert.assertTrue("$name-$l: $shown", shown.any { it.startsWith(if (f.rtl) "\u2067" else "\u2066") })
+            }
+        }
+    }
+
+    @Test fun persianOnAnEnglishPhone() = check(Lang.FA, phoneRtl = false)
+    @Test @Config(qualifiers = "+fa-rIR-ldrtl") fun englishOnAPersianPhone() = check(Lang.EN, phoneRtl = true)
+    /** The developer option "Force RTL layout direction" turns the launcher of an English phone too, whatever the app's language. */
+    @Test fun anEnglishPhoneForcedRightToLeft() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        org.junit.Assert.assertFalse(AppLanguage.phoneRtl(ctx))
+        org.robolectric.shadows.ShadowSystemProperties.override("debug.force_rtl", "true")
+        org.junit.Assert.assertTrue("the phone's own direction", AppLanguage.phoneRtl(ctx))
+        for (tag in listOf("fa", "en")) {
+            val own = ctx.createConfigurationContext(android.content.res.Configuration(ctx.resources.configuration).apply { setLocale(java.util.Locale.forLanguageTag(tag)) })
+            org.junit.Assert.assertTrue("and through the app's own resources in $tag", AppLanguage.phoneRtl(own))
+        }
+    }
+    /** Before Android 13 there is no language of the app's own. */
+    @Test @Config(sdk = [31]) fun persianOnAnEnglishPhoneOlderAndroid() = check(Lang.FA, phoneRtl = false)
+    @Test @Config(sdk = [31], qualifiers = "+fa-rIR-ldrtl") fun englishOnAPersianPhoneOlderAndroid() = check(Lang.EN, phoneRtl = true)
+}
+
 /** Long event names wrap in the widgets instead of ending in "…", on a phone in either language. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -501,10 +567,10 @@ private fun texts(v: android.view.View): List<String> =
 /** Renders a widget from its real RemoteViews on a wallpaper-like frame into [path]; returns its texts. */
 @OptIn(ExperimentalGlanceRemoteViewsApi::class)
 /** Draws [w] made for [size], in a view of size [shown]: what a launcher says and what it gives can differ. */
-fun renderWidget(path: String, lang: Lang, w: GlanceAppWidget, size: DpSize, events: String = SAMPLES, state: androidx.datastore.preferences.core.Preferences? = null, day: String = TODAY, shown: DpSize = size, occasions: Boolean = true): List<String> {
+fun renderWidget(path: String, lang: Lang, w: GlanceAppWidget, size: DpSize, events: String = SAMPLES, state: androidx.datastore.preferences.core.Preferences? = null, day: String = TODAY, shown: DpSize = size, occasions: Boolean = true, app: (Context) -> Context = { it }): List<String> {
     clock = { day }
     testState(lang, events, occasions = occasions)
-    val ctx = ApplicationProvider.getApplicationContext<Context>()
+    val ctx = app(ApplicationProvider.getApplicationContext<Context>())
     val rv = runBlocking { w.compose(ctx, size = size, state = state) }
     runCatching { screen?.pause()?.stop()?.destroy() }
     val activity = Robolectric.buildActivity(android.app.Activity::class.java).setup().also { screen = it }.get()

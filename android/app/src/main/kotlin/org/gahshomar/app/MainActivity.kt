@@ -44,6 +44,8 @@ class MainActivity : ComponentActivity() {
      *  windows of their own, which would otherwise draw their first frame the other way round. */
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
+        // A language chosen in Android's App languages while the app was closed: take it before the direction.
+        AppLanguage.fromSystem(base)
         val rtl = Store.get(base).prefs.lang == Lang.FA
         applyOverrideConfiguration(Configuration().apply { setLayoutDirection(Locale.forLanguageTag(if (rtl) "fa" else "en")) })
     }
@@ -52,6 +54,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val store = Store.get(this)
+        // The screen state outlives the activity, and the language may have changed in between.
+        state.reloadPrefs()
         // After a rotation the launch intent was handled already.
         if (savedInstanceState == null) handle(intent)
         // The date changes at midnight while the app is open.
@@ -77,6 +81,19 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /**
+     * A change of language comes here and does not start the window again by itself (configChanges
+     * in the manifest): the app's own copy written to Android at the first start changes nothing on
+     * screen, and a restart then once closed the first run's tour before it opened. A language
+     * chosen in Android's App languages is taken over here, and the new direction starts the
+     * window again once, as a change in the app's settings does (setContent above).
+     */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        AppLanguage.fromSystem(this)
+        state.reloadPrefs()
     }
 
     override fun onNewIntent(intent: Intent) {

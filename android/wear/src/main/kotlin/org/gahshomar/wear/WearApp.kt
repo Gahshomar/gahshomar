@@ -1,6 +1,12 @@
 package org.gahshomar.wear
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -20,7 +26,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.AppScaffold
@@ -63,14 +72,46 @@ import org.gahshomar.shared.itemColor
 import org.gahshomar.shared.today
 
 class WearActivity : ComponentActivity() {
+    /** The day on screen: read again on every resume, at midnight, and when the clock or the time zone is changed. */
+    private var day by mutableStateOf(today())
+    private val handler = Handler(Looper.getMainLooper())
+    private val atMidnight = Runnable { readDay() }
+    private val clockChanged = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = readDay()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { WearApp(Store.get(this)) }
+        setContent { WearApp(Store.get(this), day) }
+    }
+
+    /** Reads the day and waits for the next midnight, counted from the clock as it is now. */
+    private fun readDay() {
+        day = today()
+        handler.removeCallbacks(atMidnight)
+        handler.postDelayed(atMidnight, millisToMidnight())
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // The system's own midnight notice too: the timer above stands still while the watch sleeps.
+        val changes = IntentFilter().apply {
+            addAction(Intent.ACTION_DATE_CHANGED); addAction(Intent.ACTION_TIME_CHANGED); addAction(Intent.ACTION_TIMEZONE_CHANGED)
+        }
+        ContextCompat.registerReceiver(this, clockChanged, changes, ContextCompat.RECEIVER_NOT_EXPORTED)
+        readDay()
     }
 
     override fun onResume() {
         super.onResume()
+        readDay()
         pullPhoneState(this)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        unregisterReceiver(clockChanged)
+        handler.removeCallbacks(atMidnight)
     }
 }
 
@@ -96,9 +137,11 @@ fun WearApp(store: Store, day: String = today(), start: String = "today") {
         // The clock in the UI language's digits (Persian digits in Persian).
         AppScaffold(timeText = { WearTimeText(fmt) }) {
             val nav = rememberSwipeDismissableNavController()
+            // Read inside the screens: a screen that is already open has to see the new day too.
+            val now by rememberUpdatedState(day)
             SwipeDismissableNavHost(navController = nav, startDestination = start) {
-                composable("today") { TodayScreen(store, fmt, day, rev) { nav.navigate("convert/$it") } }
-                composable("convert/{date}") { ConverterScreen(fmt, it.arguments?.getString("date") ?: day) }
+                composable("today") { TodayScreen(store, fmt, now, rev) { nav.navigate("convert/$it") } }
+                composable("convert/{date}") { ConverterScreen(fmt, it.arguments?.getString("date") ?: now, now) }
             }
         }
     }

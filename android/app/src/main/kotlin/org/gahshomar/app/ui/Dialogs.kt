@@ -117,8 +117,7 @@ import org.gahshomar.core.maxMonthLength
 import org.gahshomar.core.normalizeDigits
 import org.gahshomar.core.occurrences
 import org.gahshomar.core.validateEvent
-import org.gahshomar.shared.defaultWeek
-import org.gahshomar.shared.mainCalendar
+import org.gahshomar.shared.withLang
 import java.io.File
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
@@ -287,7 +286,7 @@ fun EventEditor(s: AppState, editing: Editing, fullScreen: Boolean) {
             },
             fieldWidth((1..12).map { f.monthName(evCal, it) }, drop = true) to { size ->
                 DropField(t.month, f.monthName(evCal, m), size) { close ->
-                    MonthGrid12(f, evCal, m, Modifier.width(312.dp).padding(horizontal = 8.dp)) { m = it; close() }
+                    MonthGrid12(f, evCal, m) { m = it; close() }
                 }
             },
             fieldWidth(listOf(f.num(1405), f.num(2026)), drop = false) to { size ->
@@ -571,7 +570,7 @@ fun SettingsScreen(s: AppState) {
     when (choose) {
         "lang" -> ChoiceDialog(t.language, listOf("فارسی", "English"), if (p.lang == Lang.FA) 0 else 1, { choose = null }) { i ->
             val l = if (i == 0) Lang.FA else Lang.EN
-            if (l != p.lang) s.updatePrefs(p.copy(lang = l, calendar = mainCalendar(l), week = defaultWeek(l)))
+            if (l != p.lang) s.updatePrefs(p.withLang(l))
         }
         "week" -> ChoiceDialog(t.weekStart, t.weekDays, weekIndex(p.week), { choose = null }) { i ->
             s.updatePrefs(p.copy(week = listOf(Weekday.SATURDAY, Weekday.SUNDAY, Weekday.MONDAY)[i]))

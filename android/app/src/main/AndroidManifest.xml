@@ -15,10 +15,12 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Gahshomar">
         <!-- The app lays itself out again on its own when its window changes (a fold, a rotation,
-             a desktop window being dragged larger), so nothing on screen is lost or flickers. -->
+             a desktop window being dragged larger), so nothing on screen is lost or flickers.
+             A change of language comes to it too (MainActivity.onConfigurationChanged): Android
+             must not start it again when the app writes its language to App languages at the first start. -->
         <activity
             android:name=".MainActivity"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|locale|layoutDirection"
             android:exported="true"
             android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize">
@@ -46,6 +48,8 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <!-- Sent to the app too when its language is chosen in Android's App languages. -->
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
             </intent-filter>
         </receiver>
         <!-- Functions for assistants such as Gemini (AppFunctions, Android 16+); the class is

@@ -1,5 +1,6 @@
 package org.gahshomar.app.ui
 
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.BringIntoViewSpec
@@ -10,6 +11,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.zIndex
@@ -100,7 +103,9 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.focusable
@@ -225,7 +230,7 @@ private fun Phone(s: AppState, snack: SnackbarHostState, short: Boolean = false,
                     selected = s.tab == Tab.Pinned, onClick = { s.tab = Tab.Pinned },
                     modifier = Modifier.tourTarget(s, TourStep.Pins),
                     icon = {
-                        BadgedBox(badge = { if (s.pins.isNotEmpty()) Badge { Text(f.num(s.pins.size)) } }) {
+                        BadgedBox(badge = { if (s.pins.isNotEmpty()) TabCount(f.num(s.pins.size)) }) {
                             Icon(if (s.tab == Tab.Pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin, null)
                         }
                     },
@@ -421,7 +426,7 @@ private fun PhoneRail(s: AppState) {
             selected = s.tab == Tab.Pinned, onClick = { s.tab = Tab.Pinned },
             modifier = Modifier.tourTarget(s, TourStep.Pins),
             icon = {
-                BadgedBox(badge = { if (s.pins.isNotEmpty()) Badge { Text(f.num(s.pins.size)) } }) {
+                BadgedBox(badge = { if (s.pins.isNotEmpty()) TabCount(f.num(s.pins.size)) }) {
                     Icon(if (s.tab == Tab.Pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin, null)
                 }
             },
@@ -544,15 +549,64 @@ internal fun PinsCard(s: AppState, modifier: Modifier, big: Boolean = false, con
     val f = s.fmt
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(if (big) 24.dp else 16.dp), modifier = modifier.tourTarget(s, TourStep.Pins)) {
         Column(Modifier.padding(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            val style = if (big) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall
+            val measurer = rememberTextMeasurer()
+            val direction = LocalLayoutDirection.current
+            val beside = with(LocalDensity.current) { 16.dp.roundToPx() }
+            // The title's width once it is on several lines: its longest line and the room beside it.
+            val wrapped = { max: Int ->
+                val r = measurer.measure(f.t.pins, style, constraints = Constraints(maxWidth = (max - beside).coerceAtLeast(0)), layoutDirection = direction)
+                kotlin.math.ceil((0 until r.lineCount).maxOf { r.getLineRight(it) - r.getLineLeft(it) }).toInt() + beside
+            }
+            TitleAndAction(wrapped) {
                 Icon(Icons.Outlined.PushPin, null, Modifier.padding(start = 8.dp).size(if (big) 20.dp else 18.dp), tint = MaterialTheme.colorScheme.primary)
-                Text(f.t.pins, Modifier.padding(horizontal = 8.dp), style = if (big) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall)
-                if (s.pins.isNotEmpty()) Badge(containerColor = MaterialTheme.colorScheme.secondaryContainer) { Text(f.num(s.pins.size)) }
-                Spacer(Modifier.weight(1f))
-                if (s.pins.isNotEmpty()) TextButton(onClick = { s.setPinOrder(emptyList()) }) { Text(f.t.clearAll) }
+                Text(f.t.pins, Modifier.padding(horizontal = 8.dp), style = style)
+                Box { if (s.pins.isNotEmpty()) Badge(containerColor = MaterialTheme.colorScheme.secondaryContainer) { Text(f.num(s.pins.size)) } }
+                Box { if (s.pins.isNotEmpty()) TextButton(onClick = { s.setPinOrder(emptyList()) }) { Text(f.t.clearAll) } }
             }
             content()
         }
+    }
+}
+
+/**
+ * A line of four: an icon, a title and a badge at its start, a button at its end, as a row lays them out
+ * while all fit. When they do not (large text in a narrow pane), the button's label goes on to the next line
+ * between its words, then the title does: neither is squeezed until it breaks inside a word. A title on
+ * several lines is as wide as its longest line, which [wrapped] tells from the room it may have: a text
+ * that wraps takes all the room it was offered, and the badge would stand far from it.
+ */
+@Composable
+private fun TitleAndAction(wrapped: (Int) -> Int, content: @Composable () -> Unit) {
+    Layout(content, Modifier.fillMaxWidth()) { (icon, title, badge, action), c ->
+        val width = c.maxWidth
+        val i = icon.measure(Constraints(maxWidth = width))
+        val b = badge.measure(Constraints(maxWidth = width - i.width))
+        val rest = (width - i.width - b.width).coerceAtLeast(0)
+        // The title as wide as it likes, as long as the button keeps the room of its longest word.
+        val most = maxOf(rest - action.minIntrinsicWidth(c.maxHeight), title.minIntrinsicWidth(c.maxHeight)).coerceIn(0, rest)
+        val t = title.measure(Constraints(maxWidth = if (title.maxIntrinsicWidth(c.maxHeight) > most) wrapped(most).coerceIn(0, most) else most))
+        val a = action.measure(Constraints(maxWidth = rest - t.width))
+        val height = maxOf(i.height, t.height, b.height, a.height)
+        fun y(p: Placeable) = Alignment.CenterVertically.align(p.height, height)
+        layout(width, height) {
+            i.placeRelative(0, y(i))
+            t.placeRelative(i.width, y(t))
+            b.placeRelative(i.width + t.width, y(b))
+            a.placeRelative(width - a.width, y(a))
+        }
+    }
+}
+
+/** The largest text size the count on the Pinned tab's icon follows: beyond it the badge covers the pin. */
+internal const val TAB_COUNT_LARGEST = 1.3f
+
+/** The number of pinned dates on the Pinned tab's icon, in the bottom bar and in the rail. */
+@Composable
+private fun TabCount(text: String) {
+    Badge(Modifier.testTag("tab-count")) {
+        val d = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides if (d.fontScale > TAB_COUNT_LARGEST) Density(d.density, TAB_COUNT_LARGEST) else d) { Text(text) }
     }
 }
 

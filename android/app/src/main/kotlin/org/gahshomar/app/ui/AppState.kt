@@ -108,6 +108,14 @@ class AppState(val store: Store, private val clock: () -> String = ::deviceToday
         view = monthOf(p.calendar, sel)
     }
 
+    /** Picks up settings changed outside the screens (the language, in Android's App languages). */
+    fun reloadPrefs() {
+        val p = store.prefs
+        if (p == prefs) return
+        prefs = p
+        view = monthOf(p.calendar, sel)
+    }
+
     fun togglePin(iso: String = sel) {
         store.togglePin(iso)
         pins = store.pins

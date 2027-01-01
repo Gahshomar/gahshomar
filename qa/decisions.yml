@@ -660,6 +660,28 @@ rules:
     applies: [all]
     review: In the width sweep pictures, is any control crushed, overlapping, clipped or cut off, especially at tablet-portrait widths?
 
+  - id: android-long-names-whole
+    since: 2027-01-01
+    rule: >-
+      In the Android app a long event name on the Pinned tab goes on to the next line between
+      words and its row grows; it does not end in "…". The 3x4 grid of months keeps its width,
+      since a phone has no room for a wider one (as month-names-one-size has it on iPhone, Mac
+      and web): with large text all twelve names get smaller together, only as far as the longest
+      ("Ordibehesht", «اردیبهشت», "September") needs to stand whole in its button, and never one
+      name alone. At the usual text size the names have their usual size. The layout sweep runs
+      all its checks at twice the text size too (the largest Android offers), in every window.
+      Two numbers that sit inside a picture stop growing at 1.3 times, so that they stay whole
+      and leave the picture to see: the day number in the Today button and the count on the
+      Pinned tab. In the pinned table the Events column is at least as wide as the longest word
+      of the names it shows, so no name breaks inside a word.
+    applies: [android]
+    auto: android_long_names_whole
+    review: >-
+      In the pictures of the Pinned tab with a long event name, in Persian and English at phone
+      width, is the whole name there on its lines, with the handle and the remove button still
+      beside the row? In the month grid at the largest text size, in both languages, are all
+      twelve names whole and of one size?
+
   - id: glance-persian-only
     since: 2026-12-19
     rule: >-
@@ -912,6 +934,20 @@ rules:
     applies: [wear]
     review: Do the tile and the watch app's pictures show the longest dates whole on the small and the large watch in both languages, and does the tile leave out the app's name?
 
+  - id: wear-turns-at-midnight
+    since: 2027-01-01
+    rule: >-
+      The Wear OS app shows the new day by itself: it reads the day again each time it comes to
+      the front, at midnight while it is open, and when the watch's clock or time zone is changed.
+      Today, Coming up and the days left follow. The converter follows only while it still stands
+      on the old today; a date that was chosen or turned stays. Nothing runs while the app is not
+      on screen.
+    applies: [wear]
+    auto: wear_reads_the_day_again
+    review: >-
+      Do the tests or a recording show the watch app left open over midnight, and brought back
+      after midnight, with the new weekday and date and without a touch, in Persian and English?
+
   - id: events-on-the-watch
     since: 2026-12-24
     rule: >-
@@ -1013,6 +1049,24 @@ rules:
       The Garmin app always starts in English (rule garmin-starts-in-english; decided 2027-01-01).
     applies: [all]
     review: Do the first-run pictures and videos in each language start in that language?
+
+  - id: android-app-languages
+    since: 2027-01-01
+    rule: >-
+      On Android 13 and later the language in the app's settings and the one in Android's own
+      "App languages" are one choice. Choosing Persian or English there changes the app as the
+      setting in the app does (calendar and first day of the week too; widgets, the tile and the
+      watch follow), and a change in the app shows there. "System default" there keeps the app's
+      language and shows it. The store stays the place that keeps the choice. Older Android
+      versions have no such screen and only the setting in the app. A widget is mirrored when
+      the app's language runs the other way than the phone's; for that it asks the phone's own
+      language, not the app's.
+    applies: [android]
+    auto: android_language_with_system
+    review: >-
+      On an Android 13+ emulator or phone: after choosing the other language in Settings, Apps,
+      Gahshomar, Language, does the app open in it, and after changing it in the app does that
+      screen show the new one?
 
   - id: garmin-starts-in-english
     since: 2027-01-01

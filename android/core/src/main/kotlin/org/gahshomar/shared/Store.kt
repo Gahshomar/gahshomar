@@ -42,6 +42,9 @@ fun detectLang(tags: List<String>): Pair<Lang, MonthNames> {
 fun mainCalendar(lang: Lang) = if (lang == Lang.FA) CalendarKind.PERSIAN else CalendarKind.GREGORIAN
 fun defaultWeek(lang: Lang) = if (lang == Lang.FA) Weekday.SATURDAY else Weekday.MONDAY
 
+/** A new language brings its calendar and first day of the week; the month names stay. */
+fun Prefs.withLang(lang: Lang) = copy(lang = lang, calendar = mainCalendar(lang), week = defaultWeek(lang))
+
 /** Today's ISO date. Tests set [clock] to a fixed day. */
 fun today(): String = clock()
 var clock: () -> String = { LocalDate.now().toString() }

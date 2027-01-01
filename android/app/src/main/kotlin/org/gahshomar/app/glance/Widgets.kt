@@ -66,6 +66,7 @@ import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import kotlin.math.ceil
+import org.gahshomar.app.AppLanguage
 import org.gahshomar.app.MainActivity
 import org.gahshomar.app.R
 import org.gahshomar.core.CalendarKind
@@ -110,7 +111,7 @@ private class Data(ctx: Context) {
     fun title(it: Item) = f.itemTitle(it, store.book)
 
     /** The app's language reads the other way than the phone's, which is what Glance lays out by. */
-    val flip = f.rtl != (ctx.resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL)
+    val flip = f.rtl != AppLanguage.phoneRtl(ctx)
     val start get() = if (flip) Alignment.End else Alignment.Start
 }
 

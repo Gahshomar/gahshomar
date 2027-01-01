@@ -57,7 +57,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import org.gahshomar.core.pinRows
@@ -149,7 +148,8 @@ fun PinnedList(s: AppState, board: Boolean, modifier: Modifier = Modifier, split
                                     line.forEach { (it, t) ->
                                         Box(Modifier.size(8.dp).background(dotColor(it.kind), CircleShape))
                                         Spacer(Modifier.width(6.dp))
-                                        Text(t, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        // A long name goes on to the next line, whole; the row grows with it.
+                                        Text(t, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         Spacer(Modifier.width(12.dp))
                                     }
                                 }
@@ -161,7 +161,7 @@ fun PinnedList(s: AppState, board: Boolean, modifier: Modifier = Modifier, split
                         columns.other?.let { Text(f.long(r.date, s.cal.other()), Modifier.width(it), style = MaterialTheme.typography.bodyLarge) }
                         if (columns.events) {
                             Column(Modifier.weight(1f)) {
-                                items.take(2).forEach { it ->
+                                items.take(EVENTS_SHOWN).forEach { it ->
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Box(Modifier.size(8.dp).background(dotColor(it.kind), CircleShape))
                                         Spacer(Modifier.width(6.dp))
@@ -170,7 +170,8 @@ fun PinnedList(s: AppState, board: Boolean, modifier: Modifier = Modifier, split
                                 }
                             }
                         }
-                        columns.previous?.let {
+                        // The first row of a phone's list has no days to say: its dates and event name take that room too.
+                        columns.previous?.takeIf { gone != null || columns.events }?.let {
                             Text(
                                 gone ?: "", Modifier.width(it),
                                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -203,6 +204,15 @@ private class PinColumns(val date: Dp?, val other: Dp?, val events: Boolean, val
 /** The narrowest useful column of event names, in dp at normal text size. */
 private const val EVENTS_MIN = 88f
 
+/** How many events a row of the table names. */
+private const val EVENTS_SHOWN = 2
+
+/** The coloured dot before an event's name, with the space after it. */
+private val EVENT_DOT = 14.dp
+
+/** Where a name may go on to the next line. */
+private val WORD_GAP = Regex("\\s+")
+
 @Composable
 private fun pinColumns(s: AppState, width: Dp, board: Boolean, split: Boolean): PinColumns {
     val f = s.fmt
@@ -221,7 +231,10 @@ private fun pinColumns(s: AppState, width: Dp, board: Boolean, split: Boolean): 
     // The drag handle and the button to remove a date, one at each end.
     val room = width - 96.dp
     val previous = maxOf(gone, head) + 16.dp
-    val events = with(density) { EVENTS_MIN.sp.toDp() }
+    // The Events column is never narrower than the longest word of the names in it, beside their dot: a
+    // narrower one broke the name inside its words ("Grandmothe/r"), at large text after every few letters.
+    val word = widest(type.bodyMedium, dates.flatMap { d -> s.itemsOn(d).take(EVENTS_SHOWN).flatMap { f.itemTitle(it, s.store.book).split(WORD_GAP) } }) + EVENT_DOT
+    val events = maxOf(with(density) { EVENTS_MIN.sp.toDp() }, word)
     val gap = 16.dp
     val first = maxOf(own, wday, if (board) widest(type.labelMedium, listOf(f.calName(s.cal))) else 0.dp)
     val merged = maxOf(own, both, if (board) widest(type.labelMedium, listOf(f.calName(s.cal) + " / " + f.calName(s.cal.other()))) else 0.dp)

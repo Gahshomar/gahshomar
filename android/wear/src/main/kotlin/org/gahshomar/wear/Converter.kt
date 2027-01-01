@@ -87,8 +87,14 @@ internal fun scaleOf(screenWidthDp: Int) = ((screenWidthDp - 192) / 35f).coerceI
  * then turn the crown or bezel, or slide a finger on it; the other date follows at once.
  */
 @Composable
-fun ConverterScreen(fmt: Fmt, day: String) {
+fun ConverterScreen(fmt: Fmt, day: String, today: String = day) {
     var date by rememberSaveable { mutableStateOf(day.coerceIn(FIRST, LAST)) }
+    // A new day moves the date along only while it is still on the old today (as the phone app's selected day does).
+    var was by rememberSaveable { mutableStateOf(today) }
+    LaunchedEffect(today) {
+        if (date == was) date = today.coerceIn(FIRST, LAST)
+        was = today
+    }
     var chosen by rememberSaveable { mutableIntStateOf(0) } // 0 to 2 the Persian date's parts, 3 to 5 the Gregorian one's
     val k = scaleOf(LocalConfiguration.current.screenWidthDp)
     // Large text grows the dates; the small lines around them grow only where the clock leaves room.

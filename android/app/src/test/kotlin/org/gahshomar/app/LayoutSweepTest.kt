@@ -35,9 +35,10 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Every main screen at window sizes from a small phone to a big tablet, portrait and landscape,
- * in Persian and English, at normal and large text. Fails when a control is squashed, two
- * controls overlap, text breaks inside a word, or text is cut down to a few letters. Pictures
- * land in app/build/screenshots/sweep/ for the visual review.
+ * in Persian and English, at normal text, at large text and at the largest Android has (2.0).
+ * Fails when a control is squashed, two controls overlap, text breaks inside a word, or text is
+ * cut. One pinned date has an event with a long name, which shows whole. Every check runs at
+ * every size. Pictures land in app/build/screenshots/sweep/ for the visual review.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -89,7 +90,7 @@ class LayoutSweepTest {
     data class Case(val win: Win, val lang: Lang, val scale: Float, val tab: Tab)
 
     @Test fun noSquashedOrClippedControls() {
-        val states = listOf(Lang.FA, Lang.EN).associateWith { testState(it, pins = listOf(TODAY, "2026-12-21", "2027-03-21", LONGEST)) }
+        val states = listOf(Lang.FA, Lang.EN).associateWith { testState(it, events = SAMPLES_AND_LONG, pins = listOf(LONGEST, TODAY, "2026-12-21", "2027-03-21")) }
         var case by mutableStateOf(Case(windows[0], Lang.EN, 1f, Tab.Calendar))
         rule.setContent {
             val c = case
@@ -102,17 +103,22 @@ class LayoutSweepTest {
             }
         }
         val problems = mutableListOf<String>()
-        for (win in windows) for (lang in Lang.entries) for (scale in listOf(1f, 1.3f)) for (tab in Tab.entries) {
+        val countAtLarge = mutableMapOf<Case, Int>()
+        for (win in windows) for (lang in Lang.entries) for (scale in listOf(1f, 1.3f, 2f)) for (tab in Tab.entries) {
             val c = Case(win, lang, scale, tab)
             rule.runOnIdle { states.getValue(lang).tab = tab; case = c }
             rule.waitForIdle()
             val name = "${win.name}-${lang.name.lowercase()}-${(scale * 100).toInt()}-${tab.name.lowercase()}"
             val frame = rule.onNodeWithTag("frame").fetchSemanticsNode()
-            problems += check(frame, lang).map { "$name: $it" }
             val unmerged = rule.onNodeWithTag("frame", useUnmergedTree = true).fetchSemanticsNode()
+            problems += todayNumberWhole(unmerged).map { "$name: $it" }
+            problems += tabCountLeavesTheIcon(unmerged, scale, countAtLarge.getOrPut(c.copy(scale = 0f)) { -1 }) { countAtLarge[c.copy(scale = 0f)] = it }.map { "$name: $it" }
+            problems += check(frame, unmerged, lang).map { "$name: $it" }
             problems += pinsShowBothDates(unmerged, states.getValue(lang), oneLine = scale == 1f).map { "$name: $it" }
+            problems += longNameWhole(unmerged, if (lang == Lang.FA) LONG_TITLE_FA else LONG_TITLE_EN).map { "$name: $it" }
             rule.onNodeWithTag("frame").captureRoboImage("build/screenshots/sweep/$name.png")
         }
+        assertTrue("no window showed the Pinned tab's count at text size 1.3", countAtLarge.values.any { it > 0 })
         assertTrue("Layout problems:\n" + problems.joinToString("\n"), problems.isEmpty())
     }
 
@@ -140,6 +146,58 @@ class LayoutSweepTest {
         return out
     }
 
+    /** The day number in the Today button's small calendar page: all of it on one line, no wider than the page inside
+     *  its outline, and of one size from text size 1.3 on. [TodayGlyphTest] looks at the drawn number itself. */
+    private fun todayNumberWhole(frame: SemanticsNode): List<String> {
+        val out = mutableListOf<String>()
+        val density = rule.density.density
+        for (n in all(frame).filter { it.config.getOrNull(SemanticsProperties.TestTag) == "today-number" && it.boundsInRoot.overlaps(frame.boundsInRoot) }) {
+            val r = mutableListOf<TextLayoutResult>().also { n.config[SemanticsActions.GetTextLayoutResult].action?.invoke(it) }.single()
+            val t = r.layoutInput.text.text
+            val page = n.parent!!.boundsInRoot
+            val width = r.getLineRight(0) - r.getLineLeft(0)
+            if (r.lineCount != 1 || r.getLineEnd(0) < t.length || r.isLineEllipsized(0)) out += "the Today button's day number \"$t\" is cut: ${r.lineCount} lines"
+            if (width > r.size.width + 0.5f || width > page.width - 4 * density) out += "the Today button's day number \"$t\" is $width wide in a page of ${page.width}"
+            // Letters as at text size 1.3 at most: 0.48 of the page there.
+            val letters = with(r.layoutInput.density) { r.layoutInput.style.fontSize.toPx() }
+            if (letters > page.width * 0.48f * 1.3f + 0.5f) out += "the Today button's day number \"$t\" has letters of $letters in a page of ${page.width}"
+        }
+        return out
+    }
+
+    /** The count on the Pinned tab's icon, in the bar or in the rail: at text size 2.0 it is as high
+     *  as at 1.3 ([atLarge], kept with [keep]): its number grows with the text size up to 1.3 and no further.
+     *  At 2.0 it covered the pin. */
+    private fun tabCountLeavesTheIcon(frame: SemanticsNode, scale: Float, atLarge: Int, keep: (Int) -> Unit): List<String> {
+        val counts = all(frame).filter { it.config.getOrNull(SemanticsProperties.TestTag) == "tab-count" }
+        // A window wide enough for the board has no tabs.
+        if (counts.isEmpty()) return emptyList()
+        if (counts.size != 1) return listOf("${counts.size} counts on the Pinned tab's icon")
+        val out = mutableListOf<String>()
+        val n = counts.single()
+        if (scale == 1.3f) keep(n.size.height)
+        if (scale > 1.3f && n.size.height != atLarge) out += "the Pinned tab's count is ${n.size.height} px high, and $atLarge px at text size 1.3"
+        for (r in all(n).flatMap { c -> mutableListOf<TextLayoutResult>().also { if (c.config.contains(SemanticsActions.GetTextLayoutResult)) c.config[SemanticsActions.GetTextLayoutResult].action?.invoke(it) } }) {
+            if (r.layoutInput.density.fontScale > org.gahshomar.app.ui.TAB_COUNT_LARGEST + 0.001f) out += "the Pinned tab's count follows text size ${r.layoutInput.density.fontScale}"
+        }
+        return out
+    }
+
+    /** Wherever pinned dates show, the long event name of the longest date is there whole: on as
+     *  many lines as it needs, none ending in "…" and none left out. */
+    private fun longNameWhole(frame: SemanticsNode, title: String): List<String> {
+        val pins = all(frame).firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == "pins" } ?: return emptyList()
+        val results = all(pins).flatMap { n ->
+            mutableListOf<TextLayoutResult>().also { if (n.config.contains(SemanticsActions.GetTextLayoutResult)) n.config[SemanticsActions.GetTextLayoutResult].action?.invoke(it) }
+        }.filter { it.layoutInput.text.text == title }
+        if (results.isEmpty()) return listOf("the pinned date's long event name does not show")
+        // The lines, not hasVisualOverflow: that one is also true for a text narrower than the room it was given.
+        return results.filter { r ->
+            (0 until r.lineCount).any { r.isLineEllipsized(it) } || r.getLineEnd(r.lineCount - 1) < title.length ||
+                (0 until r.lineCount).any { r.getLineRight(it) - r.getLineLeft(it) > r.size.width + 2f } || r.multiParagraph.height > r.size.height + 0.5f
+        }.map { "the pinned date's long event name is cut: on ${it.lineCount} lines" }
+    }
+
     private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
 
     private fun label(n: SemanticsNode) =
@@ -147,13 +205,15 @@ class LayoutSweepTest {
             ?: n.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString()
             ?: n.config.getOrNull(SemanticsProperties.TestTag) ?: "?").take(40)
 
-    private fun check(frame: SemanticsNode, lang: Lang): List<String> {
+    /** The controls of the frame, and every text in it. The texts are read from the [unmerged] tree: a row that
+     *  can be pressed hands on only its first text in the merged one, and its other texts went unchecked. */
+    private fun check(frame: SemanticsNode, unmerged: SemanticsNode, lang: Lang): List<String> {
         val out = mutableListOf<String>()
         val density = rule.density.density
         val area = frame.boundsInRoot
         val nodes = all(frame).filter { it.boundsInRoot.overlaps(area) }
-        for (n in nodes) {
-            val b = n.boundsInRoot
+        // Every text, also one scrolled out of the frame: it is laid out as it will show.
+        for (n in all(unmerged)) {
             // Text: no break inside a word, no ellipsis that leaves only a few letters.
             val texts = n.config.getOrNull(SemanticsProperties.Text)
             if (texts != null && n.config.contains(SemanticsActions.GetTextLayoutResult)) {
@@ -176,13 +236,19 @@ class LayoutSweepTest {
                     // Cut off without an ellipsis ("Gregoria"): the text is wider than its box.
                     val widest = (0 until r.lineCount).maxOfOrNull { r.getLineRight(it) - r.getLineLeft(it) } ?: 0f
                     val cutLines = last >= 0 && r.getLineEnd(last) < t.trimEnd().length
-                    if ((widest > r.size.width + 2f || cutLines) && (0 until r.lineCount).none { r.isLineEllipsized(it) }) {
+                    // Cut from below: the last line's letters, with what hangs under the line, reach past the
+                    // box. The empty part of a tall line may.
+                    val cutBelow = r.lineCount > 0 && r.lastBaseline + 0.2f * with(r.layoutInput.density) { r.layoutInput.style.fontSize.toPx() } > r.size.height + 0.5f
+                    if ((widest > r.size.width + 2f || cutLines || cutBelow) && (0 until r.lineCount).none { r.isLineEllipsized(it) }) {
                         out += "text clipped: \"${t.take(40)}\""
                     }
                     // Names and dates are never shortened with "…": they wrap (rule no-overlap-any-width).
                     if ((0 until r.lineCount).any { r.isLineEllipsized(it) }) out += "text shortened with an ellipsis: \"${t.take(40)}\""
                 }
             }
+        }
+        for (n in nodes) {
+            val b = n.boundsInRoot
             // Controls: not squashed, and not under each other.
             if (n.config.contains(SemanticsActions.OnClick) && b.width > 0f) {
                 // Measured size, not the part left visible at a scroll edge.

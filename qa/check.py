@@ -827,6 +827,126 @@ def garmin_watches_checked_in_ci(files):
     return bad
 
 
+APP_KT = 'android/app/src/main/kotlin/org/gahshomar/app/'
+APP_TESTS = 'android/app/src/test/kotlin/org/gahshomar/app/'
+WEAR_KT = 'android/wear/src/main/kotlin/org/gahshomar/wear/WearApp.kt'
+WEAR_DAY_TEST = 'android/wear/src/test/kotlin/org/gahshomar/wear/DayChangeTest.kt'
+
+
+def has_words(table):
+    """The problems of a table of path -> words that the file must have."""
+    bad = []
+    for path, words in table.items():
+        text = read_or_none(path)
+        if text is None:
+            bad.append(f'{path} is missing')
+            continue
+        bad += [f'{path}: no {w}' for w in words if w not in text]
+    return bad
+
+
+# The sweep runs all its checks at every text size: the line that calls them has no condition before it.
+LONG_NAME_TESTS = {APP_TESTS + 'LayoutSweepTest.kt': ['longNameWhole(unmerged', 'listOf(1f, 1.3f, 2f)', '\n            problems += check(frame, unmerged, lang)'],
+                   APP_TESTS + 'PinnedTabTest.kt': ['aLongEventNameShowsWholeFa', 'aLongEventNameShowsWholeEn'],
+                   APP_TESTS + 'MonthGridTest.kt': ['check(Lang.FA, 2f)', 'check(Lang.EN, 2f)']}
+
+
+def android_long_names_whole(files):
+    """The Pinned tab shortens no text with "…"; the grid of months draws its names with one
+    style and no "…"; the sweep and the grid's test look at a long name and at the largest text."""
+    bad = []
+    pinned = read_or_none(APP_KT + 'ui/Pinned.kt')
+    if pinned is None:
+        bad.append(f'{APP_KT}ui/Pinned.kt is missing')
+    else:
+        bad += [f'{APP_KT}ui/Pinned.kt:{n}: shortens a text; names and dates on the Pinned tab wrap'
+                for n, line in enumerate(pinned.splitlines(), 1) if 'TextOverflow.' in line]
+    parts = read_or_none(APP_KT + 'ui/CalendarParts.kt') or ''
+    grid = re.search(r'\nfun MonthGrid12\(.*?\n\}\n', parts, re.S)
+    if not grid:
+        bad.append(f'{APP_KT}ui/CalendarParts.kt: no MonthGrid12')
+    else:
+        if 'Ellipsis' in grid.group(0):
+            bad.append(f'{APP_KT}ui/CalendarParts.kt: MonthGrid12 shortens a month name with "…"')
+        if not re.search(r'Text\(\s*names\[m - 1\], maxLines = 1, softWrap = false, style = style,', grid.group(0)):
+            bad.append(f'{APP_KT}ui/CalendarParts.kt: MonthGrid12 does not draw every name on one line with the one common style')
+    return bad + has_words(LONG_NAME_TESTS)
+
+
+WEAR_DAY_ACTIONS = ['Intent.ACTION_DATE_CHANGED', 'Intent.ACTION_TIME_CHANGED', 'Intent.ACTION_TIMEZONE_CHANGED']
+WEAR_DAY_TESTS = {WEAR_DAY_TEST: ['fun openOverMidnightEn()', 'fun openOverMidnightFa()', 'fun stoppedOverMidnightEn()',
+                                  'fun stoppedOverMidnightFa()', 'fun theSystemSaysTheDayChanged()', 'fun nothingRunsWhileStopped()']}
+
+
+def wear_reads_the_day_again(files):
+    """The watch's activity reads the day on resume, at midnight and on a changed clock, stops
+    both when it leaves the screen, and has its tests."""
+    text = read_or_none(WEAR_KT)
+    body = re.search(r'\nclass WearActivity\b.*?\n\}\n', text or '', re.S)
+    if not body:
+        return [f'{WEAR_KT}: no WearActivity']
+    bad = []
+
+    def fun(name):
+        m = re.search(r'\n    (?:override |private )?fun ' + name + r'\(\) \{\n(.*?)\n    \}\n', body.group(0), re.S)
+        return m.group(1) if m else ''
+    read = fun('readDay')
+    if 'day = today()' not in read or 'postDelayed(atMidnight, millisToMidnight())' not in read:
+        bad.append(f'{WEAR_KT}: readDay() does not read today() and wait for the next midnight')
+    if 'readDay()' not in fun('onResume'):
+        bad.append(f'{WEAR_KT}: onResume() does not read the day again')
+    start = fun('onStart')
+    bad += [f'{WEAR_KT}: onStart() does not listen for {a}' for a in WEAR_DAY_ACTIONS if a not in start]
+    stop = fun('onStop')
+    if 'unregisterReceiver(clockChanged)' not in stop or 'removeCallbacks(atMidnight)' not in stop:
+        bad.append(f'{WEAR_KT}: onStop() leaves the receiver or the midnight timer running')
+    return bad + has_words(WEAR_DAY_TESTS)
+
+
+APP_LANGUAGE = APP_KT + 'AppLanguage.kt'
+APP_LANGUAGE_WORDS = {APP_KT + 'GahshomarApplication.kt': ['AppLanguage.toSystem(this)', 'AppLanguage.fromSystem(this)', 'override fun onConfigurationChanged('],
+                      APP_KT + 'MainActivity.kt': ['AppLanguage.fromSystem(base)', 'state.reloadPrefs()', 'override fun onConfigurationChanged(', 'AppLanguage.fromSystem(this)'],
+                      APP_KT + 'ui/Dialogs.kt': ['s.updatePrefs(p.withLang(l))'],
+                      'android/core/src/main/kotlin/org/gahshomar/shared/Store.kt': ['fun Prefs.withLang(lang: Lang)'],
+                      'android/app/src/main/AndroidManifest.xml': ['android:localeConfig="@xml/locales_config"', '|locale|layoutDirection"'],
+                      'android/app/src/main/res/xml/locales_config.xml': ['android:name="en"', 'android:name="fa"'],
+                      # The launcher lays widgets out in the phone's language, not in the app's own.
+                      APP_KT + 'glance/Widgets.kt': ['val flip = f.rtl != AppLanguage.phoneRtl(ctx)'],
+                      APP_TESTS + 'WidgetScreenshots.kt': ['class WidgetsInTheAppsLanguage', 'fun persianOnAnEnglishPhone()', 'fun englishOnAPersianPhone()'],
+                      APP_TESTS + 'AppLanguageTest.kt': ['fun aChoiceInTheSystemIsTakenOverLikeOneInTheApp()', 'fun aChangeInTheAppReachesTheSystem()',
+                                                         'fun systemDefaultKeepsTheChoiceAndShowsIt()', '@Config(sdk = [31])',
+                                                         'fun androidLeavesTheWindowOpenForALanguage()', 'fun theAppsOwnLanguageComingBackChangesNothing()']}
+
+
+def android_language_with_system(files):
+    """Android's per-app language is read and written in AppLanguage alone, behind a check of
+    the Android version; the app, its window and the setting go through it; it has its tests.
+    Widgets take the phone's reading direction from there too: the app's own resources are in
+    the app's language."""
+    bad = []
+    text = read_or_none(APP_LANGUAGE)
+    if text is None:
+        bad.append(f'{APP_LANGUAGE} is missing')
+    else:
+        for name in ('fromSystem', 'toSystem'):
+            if not re.search(r'fun ' + name + r'\([^\n]*\) \{\n\s*if \(Build\.VERSION\.SDK_INT < 33\) return\n', text):
+                bad.append(f'{APP_LANGUAGE}: {name}() does not leave at once below Android 13')
+        if not re.search(r'fun phoneRtl\([^\n]*\): Boolean \{\n\s*val phone = if \(Build\.VERSION\.SDK_INT >= 33\) [^\n]*\.systemLocales\b[^\n]* else null\n', text):
+            bad.append(f'{APP_LANGUAGE}: phoneRtl() does not ask Android 13 and later for the phone\'s own languages')
+        for name in re.findall(r'\n    fun (\w+)\(', text):
+            if name not in ('fromSystem', 'toSystem', 'phoneRtl'):
+                bad.append(f'{APP_LANGUAGE}: {name}() is open to callers without the check of the Android version')
+    top = os.path.join(ROOT, 'android/app/src/main')
+    for folder, _, names in sorted(os.walk(top)):
+        for name in sorted(names):
+            path = os.path.relpath(os.path.join(folder, name), ROOT)
+            if name.endswith('.kt') and path != APP_LANGUAGE and re.search(r'\bLocaleManager\b|applicationLocales', text_of(path) or ''):
+                bad.append(f'{path}: uses Android\'s per-app language itself; AppLanguage does that, behind its check of the version')
+            if '/glance/' in path and re.search(r'configuration\s*\.\s*(layoutDirection|locales?\b|getLayoutDirection)', text_of(path) or ''):
+                bad.append(f'{path}: reads the phone\'s direction or language from the app\'s own resources, which are in the app\'s language; AppLanguage.phoneRtl() tells it')
+    return bad + has_words(APP_LANGUAGE_WORDS)
+
+
 def ci_runs_what_changed(files):
     import ci_paths
     return ci_paths.missing()
@@ -840,7 +960,8 @@ CHECKS = {f.__name__: f for f in [ci_runs_what_changed, icons_match_canonical, m
                                   months_of_1290_to_1303_one_table, clear_all_beside_title,
                                   lock_line_between_dates, windows_no_agent_registry,
                                   web_offline_by_workbox, web_labels_from_strings, widgets_timeline_week_ahead,
-                                  site_garmin_watch_count, garmin_starts_in_english, garmin_watches_checked_in_ci]}
+                                  site_garmin_watch_count, garmin_starts_in_english, garmin_watches_checked_in_ci,
+                                  android_long_names_whole, wear_reads_the_day_again, android_language_with_system]}
 
 # Rules that need the full git history or a slow tool; CI runs them, `--quick` skips them.
 SLOW = {'site_pictures_current'}

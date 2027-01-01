@@ -413,7 +413,9 @@ jobs:
           working-directory: android
           script: |
             sleep 60
-            r=0; bash scripts/watch-sync.sh || r=1; bash scripts/released-watch.sh ../out/gahshomar-wear-os.apk ../watch || r=1; exit $r
+            # The midnight check moves the clock and puts it back; it comes before the released app's
+            # check, which compares the tile with the host's date.
+            r=0; bash scripts/watch-sync.sh || r=1; bash scripts/watch-midnight.sh ../out/gahshomar-wear-os.apk ../watch || r=1; bash scripts/released-watch.sh ../out/gahshomar-wear-os.apk ../watch || r=1; exit $r
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: watch, path: watch/ }
