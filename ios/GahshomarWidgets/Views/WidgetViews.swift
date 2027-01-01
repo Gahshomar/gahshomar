@@ -12,20 +12,20 @@ struct DayEntry: TimelineEntry {
     let iso: String
 }
 
-/// One entry per day, switching at each local midnight.
+/// Today and the next seven days, each from its local midnight (DayTimeline), so that a widget
+/// the system reloads late does not keep yesterday's date.
 struct DayProvider: TimelineProvider {
     func placeholder(in context: Context) -> DayEntry { entry(Date()) }
     func getSnapshot(in context: Context, completion: @escaping (DayEntry) -> Void) { completion(entry(Date())) }
     func getTimeline(in context: Context, completion: @escaping (Timeline<DayEntry>) -> Void) {
-        let cal = Calendar.current
-        let start = cal.startOfDay(for: Date())
-        // One entry for today and a new timeline at midnight, which is also when the Control
-        // Center control (which has no timeline of its own) is told to show the new day.
-        let midnight = cal.date(byAdding: .day, value: 1, to: start) ?? Date().addingTimeInterval(86_400)
+        let days = DayTimeline.days()
+        // A new timeline at midnight all the same: that is also when the Control Center control
+        // (which has no timeline of its own) is told to show the new day.
+        let midnight = days.count > 1 ? days[1].date : Date().addingTimeInterval(86_400)
         #if os(iOS)
         if #available(iOS 18.0, *) { ControlCenter.shared.reloadAllControls() }
         #endif
-        completion(Timeline(entries: [entry(Date())], policy: .after(midnight)))
+        completion(Timeline(entries: days.map { DayEntry(date: $0.date, iso: $0.iso) }, policy: .after(midnight)))
     }
 
     func entry(_ d: Date) -> DayEntry {

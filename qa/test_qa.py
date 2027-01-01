@@ -869,3 +869,19 @@ def test_a_fixed_english_label_in_the_web_app_fails(tmp_path, monkeypatch):
     (tmp_path / 'web/src/A.tsx').write_text('<button aria-label="Next month" />\n<Drop aria="Year" />\n<input placeholder="Year" />\n')
     bad = check.web_labels_from_strings([])
     assert len(bad) == 3 and 'A.tsx:1' in bad[0] and 'aria="Year"' in bad[1], bad
+
+
+
+def test_a_widget_timeline_of_one_day_fails(tmp_path, monkeypatch):
+    assert check.widgets_timeline_week_ahead(check.tracked()) == []
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    os.makedirs(tmp_path / 'ios/GahshomarWidgets/Views')
+    os.makedirs(tmp_path / 'ios/GahshomarKit/Sources/GahshomarKit')
+    (tmp_path / 'ios/GahshomarKit/Sources/GahshomarKit/DayTimeline.swift').write_text('days(from now: Date = Date(), ahead: Int = 7, in zone')
+    provider = 'struct DayProvider: TimelineProvider {\n%s\n}\n'
+    (tmp_path / check.WIDGET_VIEWS).write_text(provider % '\n'.join(check.WIDGET_TIMELINE))
+    assert check.widgets_timeline_week_ahead([]) == []
+    (tmp_path / check.WIDGET_VIEWS).write_text(provider % 'completion(Timeline(entries: [entry(Date())], policy: .after(midnight)))')
+    (tmp_path / 'ios/GahshomarKit/Sources/GahshomarKit/DayTimeline.swift').write_text('ahead: Int = 1')
+    bad = check.widgets_timeline_week_ahead([])
+    assert len(bad) == 4 and 'DayTimeline.days()' in bad[0] and '7 days ahead' in bad[3], bad

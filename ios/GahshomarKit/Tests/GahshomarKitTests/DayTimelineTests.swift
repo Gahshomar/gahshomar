@@ -1,0 +1,94 @@
+import Foundation
+import Testing
+@testable import GahshomarKit
+
+/// The widgets' timeline (DayTimeline): today and the next seven days, each from its first moment.
+struct DayTimelineTests {
+    private func at(_ text: String) -> Date { ISO8601DateFormatter().date(from: text)! }
+    private func calendar(_ zone: TimeZone) -> Calendar {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = zone
+        return c
+    }
+    /// The eight days from `first`, counted without a time zone.
+    private func eight(_ first: String) -> [String] {
+        let utc = calendar(TimeZone(identifier: "UTC")!)
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withFullDate]
+        let start = f.date(from: first)!
+        return (0..<8).map { f.string(from: utc.date(byAdding: .day, value: $0, to: start)!) }
+    }
+
+    /// Now first, then each next day from its first moment; the days follow each other without a gap.
+    private func check(_ days: [DayTimeline.Day], now: Date, first: String, zone: TimeZone) {
+        let cal = calendar(zone)
+        #expect(days.map(\.iso) == eight(first))
+        #expect(days.first?.date == now)
+        for (i, d) in days.enumerated().dropFirst() {
+            #expect(d.date == cal.startOfDay(for: d.date), "\(d.iso) does not start the day")
+            #expect(d.date > days[i - 1].date)
+            // the moment before belongs to the day before
+            let before = cal.dateComponents([.day], from: d.date.addingTimeInterval(-1)).day
+            #expect(before == cal.dateComponents([.day], from: days[i - 1].date).day)
+        }
+    }
+
+    @Test func clocksGoForward() {
+        // Berlin, 28 March 2027: the day has 23 hours.
+        let zone = TimeZone(identifier: "Europe/Berlin")!, now = at("2027-03-26T14:30:00Z")
+        let days = DayTimeline.days(from: now, in: zone)
+        check(days, now: now, first: "2027-03-26", zone: zone)
+        #expect(days[3].date.timeIntervalSince(days[2].date) == 23 * 3600)
+        #expect(calendar(zone).component(.hour, from: days[3].date) == 0)
+    }
+
+    @Test func clocksGoBack() {
+        // New York, 7 November 2027: the day has 25 hours.
+        let zone = TimeZone(identifier: "America/New_York")!, now = at("2027-11-05T03:10:00Z")
+        let days = DayTimeline.days(from: now, in: zone)
+        // 3:10 UTC is still the evening of the 4th there.
+        check(days, now: now, first: "2027-11-04", zone: zone)
+        #expect(days[4].date.timeIntervalSince(days[3].date) == 25 * 3600)
+    }
+
+    @Test func aDayWithoutMidnight() {
+        // Havana puts its clocks forward at midnight: 14 March 2027 starts at 1:00.
+        let zone = TimeZone(identifier: "America/Havana")!, now = at("2027-03-12T18:00:00Z")
+        check(DayTimeline.days(from: now, in: zone), now: now, first: "2027-03-12", zone: zone)
+    }
+
+    @Test func lateInTheEveningAndJustAfterMidnight() {
+        let zone = TimeZone(identifier: "Asia/Tehran")!
+        // 23:59:30 and 00:00:30 in Tehran (UTC+3:30)
+        for (now, first) in [(at("2027-01-29T20:29:30Z"), "2027-01-29"), (at("2027-01-29T20:30:30Z"), "2027-01-30")] {
+            let days = DayTimeline.days(from: now, in: zone)
+            check(days, now: now, first: first, zone: zone)
+            // over the end of January
+            #expect(days.map(\.iso).contains("2027-02-01"))
+        }
+    }
+
+    /// Over the end of the Persian year 1405, each entry's day gives what the widgets draw from it:
+    /// the Persian date, the days left to Nowruz and the day marked in the month.
+    @Test func persianYearEnd() throws {
+        let zone = TimeZone(identifier: "Asia/Tehran")!, now = at("2027-03-17T08:00:00Z")
+        let days = DayTimeline.days(from: now, in: zone)
+        check(days, now: now, first: "2027-03-17", zone: zone)
+        #expect(try ymdOf(iso: days[3].iso, calendar: .persian) == Ymd(year: 1405, month: 12, day: 29))
+        #expect(try ymdOf(iso: days[4].iso, calendar: .persian) == Ymd(year: 1406, month: 1, day: 1))
+        let data = GlanceData(store: MemoryStore(), languages: ["en-US"])
+        for (i, d) in days.enumerated() {
+            let left = data.upcoming(from: d.iso, count: .max).first { $0.title == "Nowruz" }?.days
+            #expect(left == (i <= 4 ? 4 - i : nil), "days to Nowruz on \(d.iso)")
+            let month = try monthOf(calendar: .persian, iso: d.iso)
+            let grid = try data.book.monthGrid(month: month, weekStart: data.weekStart, today: d.iso, occasions: data.occasions)
+            #expect(grid.days.filter(\.isToday).map(\.date) == [d.iso])
+            #expect(WidgetMonth.load(MemoryStore(), today: d.iso).month == Int(month.month))
+        }
+    }
+
+    @Test func onlyToday() {
+        let now = at("2027-01-01T00:00:00Z")
+        #expect(DayTimeline.days(from: now, ahead: 0, in: TimeZone(identifier: "UTC")!) == [.init(date: now, iso: "2027-01-01")])
+    }
+}

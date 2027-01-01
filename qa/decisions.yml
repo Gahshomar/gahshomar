@@ -680,6 +680,17 @@ rules:
     applies: [ios, mac, android, windows, gnome, kde, linux]
     review: In the pictures of the large month widget, the Mac's menu bar panel, Windows' tray pop-up and the months of the Linux panels, before and after a tap on a day, does the selected day stand in both calendars, whole, and do both dates belong to the same day?
 
+  - id: widgets-week-ahead
+    since: 2027-01-01
+    rule: >-
+      The iPhone, iPad and Mac widgets get today and the next seven days in one timeline, each day
+      from its local midnight (DayTimeline, as the Apple Watch complications have it), so that a
+      widget the system reloads late turns to the new day by itself. Each entry draws its date,
+      Coming up, the days left and the month from its own day, never from the clock. The timeline
+      is still made again after midnight: that is when the Control Center control gets the new day.
+    applies: [ios, ipad, mac]
+    auto: widgets_timeline_week_ahead
+
   - id: small-widget-coming-up
     since: 2026-12-26
     rule: >-
