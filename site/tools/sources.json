@@ -192,7 +192,7 @@
         "kde/model",
         "kde/data"
       ],
-      "commit": "18c729ec5a88762be233e1ea44180d9f2ccf974c",
+      "commit": "c5dae0b3ffd65e163e5da699bc0b461b26fda2d0",
       "shots": [
         "kde-fa",
         "kde-en"
