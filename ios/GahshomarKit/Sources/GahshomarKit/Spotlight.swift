@@ -54,6 +54,67 @@ public enum Spotlight {
         record.filter { !deleted.contains($0) || newest.contains($0) }
     }
 
+    /// What the last call of `index` asked of the device's search, and the answers.
+    public struct Report: Equatable, Sendable {
+        /// Which call of `index` this is about, counted since the app was opened; 0 before the first.
+        public private(set) var call = 0
+        /// The titles it asked to write; none before the first call.
+        public private(set) var asked: [String] = []
+        /// "none" (not asked), "waiting", "ok" or "failed" with the error.
+        public private(set) var write = "none"
+        public private(set) var deletion = "none"
+        /// The newest write's number. Only its own answer counts: one of an earlier write can come late.
+        private var newestWrite = 0
+
+        public init() {}
+
+        /// A new call of `index`: nothing is asked yet, and answers to earlier calls no longer count.
+        mutating func begin() {
+            call += 1
+            newestWrite += 1
+            asked = []
+            write = "none"
+            deletion = "none"
+        }
+
+        /// Said where the write is asked for, not before: an app that waits with it has asked for nothing.
+        /// Returns the write's number, for its answer.
+        mutating func ask(_ titles: [String]) -> Int {
+            newestWrite += 1
+            asked = titles
+            write = "waiting"
+            return newestWrite
+        }
+
+        /// The answer to the write with this number.
+        mutating func written(_ number: Int, _ answer: String) {
+            if number == newestWrite { write = answer }
+        }
+
+        /// Returns the number of the call that the deletion belongs to, for its answer.
+        mutating func askDeletion() -> Int {
+            deletion = "waiting"
+            return call
+        }
+
+        /// The answer to the deletion of this call.
+        mutating func deleted(_ number: Int, _ answer: String) {
+            if number == call { deletion = answer }
+        }
+
+        /// "call=1 asked=1 write=ok deletion=waiting query=0": how many of the titles have `word`, the answers,
+        /// and what the app finds itself. The UI test reads it (testSearch).
+        public func line(for word: String, query: String) -> String {
+            "call=\(call) asked=\(asked.filter { $0.contains(word) }.count) write=\(write) deletion=\(deletion) query=\(query)"
+                .replacingOccurrences(of: "\n", with: " ")
+        }
+
+        static func answer(_ error: Error?) -> String { error.map { "failed (\($0))" } ?? "ok" }
+    }
+
+    /// Only for the UI test of the search, which sets it; nil for everyone else, and then nothing is kept.
+    @MainActor public static var report: Report?
+
     #if canImport(CoreSpotlight)
     public static let activityType = CSSearchableItemActionType
     private static let domain = "org.gahshomar.events"
@@ -81,12 +142,19 @@ public enum Spotlight {
         // record only once it has left the index; if that fails or the app ends first, the next time does it.
         let now = found.map(\.uniqueIdentifier)
         newest = now
+        report?.begin()
+        let titles = found.compactMap(\.attributeSet.title)
         // `done` waits for both the write and the deletion.
         let both = DispatchGroup()
         both.enter()
-        let write: @Sendable (String) -> Void = { when in
+        // `number` is the write's in the report, nil without one.
+        let write: @Sendable (String, Int?) -> Void = { when, number in
             index.indexSearchableItems(found) { error in
                 log.notice("search has \(found.count) items (\(when, privacy: .public)), error: \(String(describing: error), privacy: .public)")
+                if let number {
+                    let answer = Report.answer(error)
+                    Task { @MainActor in report?.written(number, answer) }
+                }
                 both.leave()
             }
         }
@@ -100,8 +168,11 @@ public enum Spotlight {
             // for before any later call can write the same item again, not after.
             if !out.isEmpty {
                 both.enter()
+                let call = report?.askDeletion()
                 index.deleteSearchableItems(withIdentifiers: out) { error in
+                    let answer = Report.answer(error)
                     Task { @MainActor in
+                        if let call { report?.deleted(call, answer) }
                         if let error { log.error("search keeps deleted items: \(error, privacy: .public)") } else {
                             let kept = UserDefaults.standard
                             kept.set(record(kept.stringArray(forKey: recordKey) ?? [], without: out, newest: newest), forKey: recordKey)
@@ -110,7 +181,7 @@ public enum Spotlight {
                     }
                 }
             }
-            write("asked with the deletion")
+            write("asked with the deletion", report?.ask(titles))
         } else {
             // The same the first time: the write is asked for straight after the deletion, not only in
             // the deletion's answer. The app is left by then, and if that answer came after iOS had taken
@@ -124,18 +195,21 @@ public enum Spotlight {
             // writes its own again, and these could hold an event deleted in between.
             log.notice("search: first time, all of the app's items make way for \(found.count)")
             both.enter()
+            let call = report?.askDeletion()
             index.deleteSearchableItems(withDomainIdentifiers: [domain]) { error in
                 log.notice("search: the old items made way, error: \(String(describing: error), privacy: .public)")
+                let answer = Report.answer(error)
                 Task { @MainActor in
+                    if let call { report?.deleted(call, answer) }
                     if error == nil, newest == now {
                         UserDefaults.standard.set(now, forKey: recordKey)
                         both.enter()
-                        write("again, after the old items made way")
+                        write("again, after the old items made way", report?.ask(titles))
                     }
                     both.leave()
                 }
             }
-            write("asked with the deletion")
+            write("asked with the deletion", report?.ask(titles))
         }
         both.notify(queue: .main) { done() }
     }

@@ -21,9 +21,10 @@ final class GahshomarUITests: XCTestCase {
 
     override func tearDown() {
         endClip() // the test's video clip ends here, before the app is closed
-        // Should XCTest have ended the test inside `openApp`, what was kept back there is said now.
-        if opening {
+        // Should XCTest have ended the test inside `openApp` or `bringBack`, what was kept back there is said now.
+        if opening || bringing {
             opening = false
+            bringing = false
             for issue in keptBack { super.record(issue) }
         }
         super.tearDown()
@@ -57,9 +58,9 @@ final class GahshomarUITests: XCTestCase {
         // Xcode sends the app's log through a slow terminal, XCTest's own lines about every element
         // included: up to 400,000 lines a test. On iOS 27 queries waited for that until they timed out
         // (testPins, testTabletKeptAfterReopening, 2026-12-25). watch-sync-test.sh reads the app's own lines.
-        // It also keeps the app's own lines out of the simulator's log. testSearch opens the app by its icon
-        // to get them: with the log on, iOS 27 took three minutes to find the event's field and the test
-        // stopped there (ios.yml run 52893144998, 2026-12-31).
+        // It also keeps the app's own lines out of the simulator's log. testSearch cannot have them either: with
+        // the log on, iOS 27 took three minutes to find the event's field and the test stopped there (ios.yml
+        // run 52893144998, 2026-12-31). It reads on screen what the app asked of the search (SearchProbe.swift).
         if !name.contains("WatchSync") { app.launchEnvironment["OS_ACTIVITY_MODE"] = "disable" }
         endClip() // the previous launch's clip ends before this app replaces it
         self.lang = lang
@@ -90,17 +91,25 @@ final class GahshomarUITests: XCTestCase {
     /// started and idle, iOS not yet saying that it runs, and the Mac, with 7 GB, busy making room in
     /// its memory (ios/project.yml turns off one cause of that).
     static let simulatorLost = ["does not have a process ID", "Failed to terminate"]
+    /// What XCTest says when the app, still running, is not brought back to the front within its minute
+    /// (iOS 27, ios.yml run 53070762920, 2027-01-01: "current state: Running Background").
+    /// An app that no longer runs is not meant: that is a failure as always.
+    static let notBroughtBack = ["Failed to activate application", "current state: Running"]
     private var opening = false
+    private var bringing = false
     private var keptBack: [XCTIssue] = []
     private var failedWhileOpening = false
 
-    /// While the app is being opened, the two messages above are kept back for `openApp` to decide on.
+    /// While the app is being opened, the two messages above are kept back for `openApp` to decide on, and
+    /// while testSearch brings it back, the third for `bringBack`.
     /// Everything else, at any time, is a failure as always.
     override func record(_ issue: XCTIssue) {
         if opening, Self.simulatorLost.contains(where: { issue.compactDescription.contains($0) }) {
             keptBack.append(issue)
+        } else if bringing, Self.notBroughtBack.allSatisfy({ issue.compactDescription.contains($0) }) {
+            keptBack.append(issue)
         } else {
-            failedWhileOpening = failedWhileOpening || opening
+            failedWhileOpening = failedWhileOpening || opening || bringing
             super.record(issue)
         }
     }
@@ -108,7 +117,7 @@ final class GahshomarUITests: XCTestCase {
     /// Closes the app if it runs and opens it with its launch arguments. XCTest gives the simulator one
     /// minute for each and has no setting for it. When the simulator lets that minute pass, the app is
     /// closed and opened once more, in the same test, and GitHub's page of the run gets a warning that
-    /// says so. No test is run again: this one goes on from where it was. A second loss, and any other
+    /// says so. The test is not run again: it goes on from where it was. A second loss, and any other
     /// failure, fails the test with all that was said.
     ///
     /// Whether the test goes on after a failure is the test's own choice and is the same after this as
@@ -138,6 +147,43 @@ final class GahshomarUITests: XCTestCase {
         for issue in said { super.record(issue) } // all of them, so still without stopping at the first
         continueAfterFailure = false // without an app there is nothing more to check, in a test that goes on too
         XCTFail("the app did not open")
+    }
+
+    /// Brings the app, left by testSearch and still running, to the front again. As in `openApp`, one lost
+    /// minute of the simulator is said as a warning and asked for once more; a second one fails the test.
+    /// An app that no longer runs is not brought back: XCTest would start it anew, without its event
+    /// (`-GahshomarReset`), and what it says then would be held against its writing to the search.
+    func bringBack() {
+        func ended() -> Bool {
+            guard app.state == .notRunning else { return false }
+            continueAfterFailure = false
+            XCTFail("the app no longer runs: it was ended in the background, by iOS or by a crash. "
+                + "The test cannot go on; this says nothing about what the app wrote to the search.")
+            return true
+        }
+        let goesOn = continueAfterFailure
+        var said: [XCTIssue] = []
+        for attempt in 1...2 {
+            keptBack = []
+            failedWhileOpening = false
+            if ended() { return }
+            bringing = true
+            continueAfterFailure = true // or XCTest ends the test inside activate()
+            app.activate()
+            bringing = false
+            said += keptBack
+            if failedWhileOpening || (attempt == 2 && !keptBack.isEmpty) { break }
+            continueAfterFailure = goesOn
+            if keptBack.isEmpty { return }
+            let words = keptBack.map(\.compactDescription).joined(separator: "; ").replacingOccurrences(of: "\n", with: " ")
+            keptBack = []
+            print("::warning title=The simulator did not bring the app back::\(name): \(words). Waiting for it, then asking once more.")
+            if app.wait(for: .runningForeground, timeout: 60) { return }
+        }
+        keptBack = []
+        for issue in said { super.record(issue) }
+        continueAfterFailure = false
+        XCTFail("the app did not come back to the front")
     }
 
     /// The twelve buttons of the month grid are equal (Amir, 2026-12-25: "Ordibehesht" was smaller).
@@ -882,7 +928,20 @@ final class GahshomarUITests: XCTestCase {
 
     /// The iPhone's search finds an event and an occasion by name; choosing one opens its day. A
     /// deleted event is gone from it (qa/decisions.yml search-finds-events).
+    ///
+    /// The only test that may repeat what it did (qa/decisions.yml only-test-search-repeats, 2027-01-01):
+    /// the simulator's search took from seconds to more than ten minutes to have the app's entries, and
+    /// sometimes never did. First the test waits until the app finds its event in the index itself. An app
+    /// that did not ask for the write, or was refused, is at fault: the test fails. One that asked and has
+    /// no answer yet is waited for, as the search is then slow. If what the app says cannot be read, it is
+    /// not known: the test neither waits nor repeats on it but fails with that reason. When the simulator's
+    /// search gives nothing, or its screen does not work, the search is ended and made again, four times at most and none begun
+    /// after 20 minutes, each time with a warning in the log. Opening a search without a field again, and
+    /// the app's second call to the front (`bringBack`), come on top and are warnings too. A wrong date is
+    /// never asked again, and the deleted event is looked for five times in one search.
     func testSearch() {
+        // In no other test: another test's event, left in the index, must not pass for this one's.
+        let word = "Viola", title = "Viola exam"
         let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let spotlight = XCUIApplication(bundleIdentifier: "com.apple.Spotlight")
         func spotlightField() -> XCUIElement {
@@ -897,6 +956,7 @@ final class GahshomarUITests: XCTestCase {
         /// Empties the field, which can still have the last words, and types these.
         func enter(_ words: String) {
             let field = spotlightField()
+            guard field.exists else { return print("Search: the field is gone before typing \(words)") }
             if !spotlight.keyboards.firstMatch.exists { field.tap() }
             let clear = spotlight.buttons["Clear text"].firstMatch
             if clear.exists { clear.tap() }
@@ -904,7 +964,70 @@ final class GahshomarUITests: XCTestCase {
             sleep(3)
             if !holds(words) { print("Search: the field has \(field.value ?? "nothing") after typing \(words)") }
         }
-        func search(_ words: String) -> XCUIElement {
+        /// The app's own line about the index (SearchProbe.swift), as read just now. Nil when it cannot be read:
+        /// then what the app says is not known, and an earlier line never stands in for it.
+        var index: String?
+        /// Which of the app's calls of the index the line named when the app was last left for a search, to
+        /// tell a write asked for since from an older one. Nil: not known.
+        var callBefore: Int? = 0
+        /// From then on the app rightly writes its items without the event.
+        var deleted = false
+        func callNumber(_ line: String?) -> Int? {
+            guard let line, let found = line.range(of: "call=[0-9]+", options: .regularExpression) else { return nil }
+            return Int(line[found].dropFirst("call=".count))
+        }
+        func readIndex() {
+            let line = el("searchProbe")
+            guard line.exists else {
+                index = nil
+                print("Search: the app's line cannot be read: what the app says of the index is not known")
+                return
+            }
+            let now = line.label
+            if now != index { print("Search: the app says \(now)") }
+            index = now
+        }
+        /// The app finds the event in the index, and it is the app that asked for it to be written.
+        func indexHasEvent() -> Bool {
+            guard let line = index else { return false }
+            return line.contains("asked=1 ") && line.range(of: "query=[1-9]", options: .regularExpression) != nil
+        }
+        /// Reads the line anew: did the app, since it was left for the last search, ask for the write without
+        /// being refused? Without an answer yet it did: then the search is slow. If it did not, the app is at
+        /// fault and the test fails. If the line cannot be read, that is not known: the test fails too, and
+        /// says so. The line is up to two seconds old, and a busy simulator can tell the app late that it was
+        /// left: so 20 seconds for it.
+        func appAsked() -> Bool {
+            for i in 1...5 {
+                readIndex()
+                if let line = index, let call = callNumber(line), let before = callBefore, call > before {
+                    let event = line.contains("asked=1 ") || (deleted && line.contains("asked=0 "))
+                    if event, line.contains("write=waiting") || line.contains("write=ok") { return true }
+                }
+                if i < 5 { sleep(5) }
+            }
+            guard let line = index, let call = callNumber(line), let before = callBefore else {
+                XCTFail("not known whether Gahshomar wrote its event to the device's search: its line could not be read "
+                    + (callBefore == nil ? "before the app was left" : "now") + ", so the search is not made again")
+                return false
+            }
+            if call < before {
+                XCTFail("the app was started anew while the test was in the search, so what it wrote before is not known (\(line))")
+                return false
+            }
+            XCTFail("the app is at fault: Gahshomar did not write its event to the device's search when it was left (\(line))")
+            return false
+        }
+        /// Why the last search gave nothing.
+        var trouble = ""
+        /// How often the search was opened again because it had no field, in the whole test.
+        var reopened = 0
+        /// Opens the search and types. Nil when its screen does not work.
+        func search(_ words: String) -> XCUIElement? {
+            // The app is in front here. Only a write asked for after this reading counts for a repeat.
+            _ = el("searchProbe").waitForExistence(timeout: 5)
+            readIndex()
+            callBefore = callNumber(index)
             XCUIDevice.shared.press(.home) // leaving the app writes the index
             sleep(4)
             step("Search the iPhone: \(words)", "جستجو در آیفون: \(words)")
@@ -912,6 +1035,7 @@ final class GahshomarUITests: XCTestCase {
             // The simulator's search can open without its field, or lose it when XCTest brings the search to
             // the front to type (iPhone SE and iOS 27, 2026-12-25). It stayed so six times when it was only
             // closed: end it, open the app in between, and open it again.
+            var without = 0
             for i in 1...6 {
                 XCUIDevice.shared.press(.home)
                 sleep(1)
@@ -929,17 +1053,30 @@ final class GahshomarUITests: XCTestCase {
                     sleep(1)
                     if field.exists { break }
                 }
-                print("Search: opened without a field, try \(i)")
-                if i == 6 { break } // the message of the check below shows the search as it is
+                without = i
+                print("Search: opened without a field, try \(i) of 6")
+                if i == 6 { break } // what is printed after it shows the search as it is
                 XCUIDevice.shared.press(.home)
                 spotlight.terminate()
-                app.activate()
+                bringBack()
                 sleep(2)
             }
-            XCTAssertTrue(field.waitForExistence(timeout: 5), spotlight.debugDescription)
+            if without > 0 {
+                let times = min(without, 5)
+                reopened += times
+                print("::warning title=testSearch opened the search again::testSearch on \(UIDevice.current.name): the search opened without its field "
+                    + "and was opened again, \(times) of at most 5 times for \(words), \(reopened) in this test so far.")
+            }
+            guard field.waitForExistence(timeout: 5) else {
+                trouble = "the search opened without its field"
+                return nil
+            }
             enter(words)
             if !holds(words) { enter(words) } // what was typed can get lost
-            XCTAssertTrue(holds(words), "the search field has \(spotlightField().value ?? "nothing")")
+            guard holds(words) else {
+                trouble = "the search field does not have the words typed"
+                return nil
+            }
             return spotlight.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '30 Azar 1405'")).firstMatch
         }
         /// The app's results can be below those of the web, and are not there for the test until then.
@@ -988,7 +1125,7 @@ final class GahshomarUITests: XCTestCase {
         }
         /// Whether it is among the results. What was just put into the index can come late (on iOS 27 after
         /// half a minute), and results on screen are not renewed: the last letter is typed again.
-        func shows(_ result: XCUIElement, for words: String, tries: Int = 6) -> Bool {
+        func shows(_ result: XCUIElement, for words: String, tries: Int) -> Bool {
             for i in 1...tries {
                 if result.waitForExistence(timeout: 15) { print("Search: found on try \(i)"); return true }
                 scroll(to: result)
@@ -1002,55 +1139,95 @@ final class GahshomarUITests: XCTestCase {
             if result.waitForExistence(timeout: 15) { print("Search: found after the last typing"); return true }
             return false
         }
-        launch(.en, demo: false)
+        /// In the open app, until it finds the event in the index itself, and at most this long. Opening and
+        /// leaving the app again and again instead only gives the search more to do: each time the app is
+        /// left it writes everything anew.
+        func waitForIndex(atMost seconds: TimeInterval) {
+            let start = Date()
+            while true {
+                guard appAsked() else { return }
+                let waited = Date().timeIntervalSince(start)
+                if indexHasEvent() { return print("Search: the index has the event after \(Int(waited)) s") }
+                if waited > seconds { break }
+                endClip() // the wait is not for the video
+                sleep(5)
+            }
+            print("::warning title=The app's index is late::testSearch on \(UIDevice.current.name): the app asked for its event to be written, "
+                + "but does not find it in the index after \(Int(seconds)) s (\(index ?? "not known")). Searching all the same.")
+        }
+        /// The app's entry with another date than it should have: an answer, and a wrong one.
+        func wrongDate(_ words: String) -> XCUIElement? {
+            let other = "(label CONTAINS '· Yearly event' OR label CONTAINS '· Occasion') AND NOT (label CONTAINS '30 Azar 1405')"
+            let whole = spotlight.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND " + other, words)).firstMatch
+            if whole.exists { return whole }
+            let parts = spotlight.cells.containing(NSPredicate(format: "label CONTAINS %@", words)).containing(NSPredicate(format: other)).firstMatch
+            return parts.exists ? parts : nil
+        }
+        let most = 4
+        var repeats = 0
+        let began = Date()
+        /// Whether the search may be made again, and if so, goes back to the app and says it in the log and on
+        /// the run's page. What the app says of its index is read anew before it is decided; without
+        /// that, no repeat.
+        func mayRepeat() -> Bool {
+            guard repeats < most, Date().timeIntervalSince(began) < 20 * 60 else {
+                print("Search: \(trouble); no more repeats after \(repeats) of \(most) and \(Int(Date().timeIntervalSince(began))) s")
+                return false
+            }
+            endClip()
+            XCUIDevice.shared.press(.home)
+            spotlight.terminate()
+            bringBack()
+            sleep(3) // the line is renewed every two seconds
+            guard appAsked() else { return false }
+            repeats += 1
+            print("::warning title=testSearch repeats its search::testSearch on \(UIDevice.current.name), repeat \(repeats) of \(most): "
+                + "\(trouble). The app asked for the write when it was left and was not refused (\(index ?? "not known")).")
+            return true
+        }
+        /// Searches, and again as `mayRepeat` allows. With `shown` false only the search's screen has to
+        /// work: what it shows is the caller's to judge, and is never asked for again here.
+        func find(_ words: String, shown: Bool = true) -> XCUIElement? {
+            while true {
+                if let result = search(words) {
+                    if !shown || shows(result, for: words, tries: 3) { return result }
+                    if let wrong = wrongDate(words) {
+                        XCTFail("the app is at fault: the search has \(words) with a wrong date: \(wrong.label)\n\(spotlight.debugDescription)")
+                        return nil
+                    }
+                    trouble = "the search gave nothing for \(words)"
+                }
+                print("Search: \(trouble)\n\(spotlight.debugDescription)")
+                guard mayRepeat() else { return nil }
+                // Time for the search, without giving it more to do.
+                sleep(30)
+                if !deleted { waitForIndex(atMost: 150) }
+            }
+        }
+        func notFound(_ words: String) -> String {
+            "\(trouble) (\(words)), after \(repeats) repeats. Before the last search the app said: \(index ?? "not known")"
+        }
+
+        launch(.en, demo: false, extra: ["-GahshomarSearchProbe", word])
         tap("day-2026-12-21")
         tap("newEvent")
         XCTAssertTrue(el("eventTitle").waitForExistence(timeout: 3))
-        el("eventTitle").typeText("Violin exam")
+        el("eventTitle").typeText(title)
         tap("save")
         sleep(1)
         tap("today")
 
-        let asked = Date()
-        var event = search("Violin exam")
-        var found = shows(event, for: "Violin exam")
-        // The newest iOS had the event after 5.5 minutes in one run and nothing of the app after 11.7 in
-        // another (ios.yml runs 52894549735 and 52925385140, 2026-12-31; in the second its search named
-        // the app only 24 minutes after the tests began). The app writes the index each time it is left:
-        // it is opened and left again until the event is there or 15 minutes have passed, and the run's
-        // page says so.
-        var warned = false
-        while !found, Date().timeIntervalSince(asked) < 15 * 60 {
-            if !warned {
-                print("::warning title=The search found an event late::testSearch on \(UIDevice.current.name): the new event was not found "
-                    + "until the app was opened and left again, or not at all.")
-                warned = true
-            }
-            app.activate()
-            sleep(3)
-            event = search("Violin exam")
-            found = shows(event, for: "Violin exam")
-        }
+        // Leaving the app writes the index. Then the app is opened again, to say when it is there.
+        XCUIDevice.shared.press(.home)
+        _ = app.wait(for: .runningBackground, timeout: 10)
+        sleep(4)
+        bringBack()
+        XCTAssertTrue(el("searchProbe").waitForExistence(timeout: 30), "the app does not say what it asked of the search")
+        waitForIndex(atMost: 5 * 60)
+
+        let first = find(title)
         snap("search-event")
-        if !found {
-            let elements = spotlight.debugDescription
-            // Why? The app is opened by its icon, as XCTest's own launch switches its log off: ios.yml then
-            // prints whether it wrote the index and what the search answered. Without the test's launch
-            // arguments it has the real day, so the year is another. And is it this event, or everything of
-            // the app? The occasions are written together with it.
-            app.terminate()
-            homeScreenIcon().tap()
-            sleep(5)
-            for words in ["Violin exam", "Yalda night"] {
-                _ = search(words)
-                let hit = spotlight.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '30 Azar 14'")).firstMatch
-                let seen = shows(hit, for: words, tries: 2)
-                print("Search: with the app opened by its icon, \(words) is \(seen ? "found" : "not found")")
-            }
-            snap("search-occasion")
-            XCTFail("the search did not find the event\n\(elements)")
-            return
-        }
+        guard let event = first else { return XCTFail(notFound(title)) }
         step("Open it", "باز کردن آن")
         choose(event)
         XCTAssertTrue(el("selectedDay").waitForExistence(timeout: 10))
@@ -1064,8 +1241,7 @@ final class GahshomarUITests: XCTestCase {
         // Return puts the keyboard away. With it open the simulator's search came without its field, every
         // time in two runs (2026-12-25).
         el("eventTitle").typeText("Half written\n")
-        let again = search("Violin exam")
-        XCTAssertTrue(shows(again, for: "Violin exam"), spotlight.debugDescription)
+        guard let again = find(title) else { return XCTFail(notFound(title)) }
         choose(again)
         sleep(3)
         snap("search-editor-stays")
@@ -1073,11 +1249,12 @@ final class GahshomarUITests: XCTestCase {
         tap("cancel")
         sleep(1)
 
-        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'row-' AND label CONTAINS 'Violin exam'")).firstMatch
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'row-' AND label CONTAINS %@", title)).firstMatch
         row.tap()
         tap("deleteEvent")
+        deleted = true
         sleep(1)
-        let gone = search("Violin exam")
+        guard let gone = find(title, shown: false) else { return XCTFail(notFound(title)) }
         // A look counts once the search shows what it has for these words. Just after typing it can
         // still show its first page, which never has the event: the check found it gone four times
         // within five seconds, and then it came with the results (ios.yml run 52725719787, 2026-12-30).
@@ -1087,7 +1264,7 @@ final class GahshomarUITests: XCTestCase {
         // words in a text of its own, on the first page as well (iOS 18, the search's elements in
         // run 52742943537), so "any text with the word" was there at once and waited for nothing.
         // With no line at all the results have the heading of the apps to search in.
-        let line = spotlight.cells.matching(NSPredicate(format: "label CONTAINS[c] 'violin'")).firstMatch
+        let line = spotlight.cells.matching(NSPredicate(format: "label CONTAINS[c] %@", word)).firstMatch
         let heading = spotlight.descendants(matching: .any).matching(NSPredicate(format: "label == 'Search in Apps'")).firstMatch
         func answered(within seconds: TimeInterval) -> Bool {
             let end = Date().addingTimeInterval(seconds)
@@ -1113,16 +1290,16 @@ final class GahshomarUITests: XCTestCase {
             // It can be there for some seconds more, and results on screen are not renewed: asked for anew.
             print("Search: the deleted event is still there, try \(i); the field has \(spotlightField().value ?? "nothing")")
             sleep(10)
-            typeAgain("Violin exam")
+            typeAgain(title)
             sleep(3)
         }
         snap("search-deleted-further-down")
         XCTAssertFalse(gone.exists, "a deleted event is still found")
-        XCTAssertTrue(holds("Violin exam"), "the search was for \(spotlightField().value ?? "nothing")")
+        XCTAssertTrue(holds(title), "the search was for \(spotlightField().value ?? "nothing")")
 
-        app.activate()
-        let yalda = search("Yalda night")
-        XCTAssertTrue(shows(yalda, for: "Yalda night"), spotlight.debugDescription)
+        bringBack()
+        sleep(3) // the line is renewed every two seconds
+        guard find("Yalda night") != nil else { return XCTFail(notFound("Yalda night")) }
         snap("search-occasion")
         XCUIDevice.shared.press(.home)
     }

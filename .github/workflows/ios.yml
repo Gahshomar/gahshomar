@@ -46,7 +46,9 @@ jobs:
     name: ${{ matrix.suite }}
     runs-on: macos-15
     # The longest of them took up to 45 minutes (`ui`, before SYSTEM_TESTS got a Mac of their own).
-    timeout-minutes: 60
+    # `small` takes up to 33 without testSearch, and that test may wait for the simulator's search and
+    # repeat its own search: about 35 minutes at worst, an estimate (TESTING.md).
+    timeout-minutes: 85
     strategy:
       fail-fast: false
       matrix:
@@ -353,7 +355,8 @@ jobs:
               -resultBundlePath ios/NewestResults.xcresult 2>&1 | tee test.log
           }
           # A Mac that is still busy with a fresh simulator can time out before the first test. Only
-          # then try once more; a failed test is never run again.
+          # then try once more; a failed test is never run again. (testSearch may repeat its search inside
+          # itself: TESTING.md, rule only-test-search-repeats. xcodebuild starts it once.)
           ok=0
           run || { ! grep -q "^Test Case .* started" test.log && echo "No test started: trying once more" && run; } || ok=1
           exit $ok
