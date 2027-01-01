@@ -40,8 +40,10 @@ midnight for the complication, which a setting turns off (`Publish` in `source/A
   (`all-models` job).
 - Watches: the products in `manifest.xml`: round, with Connect IQ API 4.2 or newer
   and 64 KB for a glance. A new one stays only when `check-devices.py` and the
-  `all-models` job pass for it; the 21 added on 2027-01-01 (issue #353) are in on that
-  condition. Then it is written into
+  `all-models` job pass for it; of the 21 tried on 2027-01-01 (issue #353) 15 passed and
+  stayed; Approach S70 42 and 47 mm, Approach S72 43 and 47 mm, D2 Mach 2 and Descent G2
+  were taken out, because the walk-through's presses and touches did not do the right
+  thing on them in the simulator (the screens were drawn). Then it is written into
   `tested-watches.txt`; the `store` job makes no package while a watch of the manifest
   is not in that file. The number on the website is the number of watches of the package
   that is public in the store, never more than the manifest has

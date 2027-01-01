@@ -1,17 +1,26 @@
 # Watches that have passed garmin/tools/check-devices.py and the all-models job (both languages)
 # in a run on master. A new watch is written here after such a run; the store job makes a
 # package only when every watch of garmin/manifest.xml is here (rule garmin-supported-watches).
+approachs50
+d2airx10
+d2mach1
+d2mach2pro
+descentmk343mm
+descentmk351mm
 enduro3
+enduro4
 epix2
 epix2pro42mm
 epix2pro47mm
 epix2pro51mm
 fenix7
 fenix7pro
+fenix7pronowifi
 fenix7s
 fenix7spro
 fenix7x
 fenix7xpro
+fenix7xpronowifi
 fenix843mm
 fenix847mm
 fenix8pro47mm
@@ -27,6 +36,8 @@ fenix9prosolar51mm
 fenixe
 fr165
 fr165m
+fr170
+fr170m
 fr255
 fr255m
 fr255s
@@ -35,6 +46,7 @@ fr265
 fr265s
 fr57042mm
 fr57047mm
+fr70
 fr955
 fr965
 fr970
@@ -44,6 +56,9 @@ instinctcrossoveramoled
 marq2
 marq2aviator
 marq3
+venu2
+venu2plus
+venu2s
 venu3
 venu3s
 venu441mm
