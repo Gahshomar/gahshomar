@@ -16,7 +16,8 @@ film_x
 sleep 0.5
 step "Omarchy 4: today's Persian date after the clock on its bar" "Omarchy 4: تاریخ شمسی امروز پس از ساعت در نوار آن"
 sleep 3.5
-DATE=$((W / 2 + 50))
+# On the date whatever the weekday in the clock before it and the length of the month's name.
+DATE=$((W / 2 + 57))
 step "Clicking the date opens the month, your own events and what's coming" "با زدن تاریخ، ماه و رویدادهای خودتان و آنچه در پیش است باز می‌شود"
 click "$DATE" 13
 sleep 0.7

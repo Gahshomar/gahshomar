@@ -21,15 +21,17 @@ docker image inspect "$IMAGE" >/dev/null 2>&1 || docker build -t "$IMAGE" "$ROOT
 RAW=${RAW_DIR:-$(mktemp -d)}
 mkdir -p "$OUT" "$RAW"
 FAILS=0
+# The stills and the log go to OUT, of a film that failed too: they show where it stopped.
+keep() { mv "$RAW/$1"*.png "$RAW/$1".{steps.json,log,ui.txt} "$OUT/" 2>/dev/null || true; }
 for film in "${FILMS[@]}"; do
   for lang in fa en; do
     echo "== $film $lang"
     if ! timeout 600 docker run --rm -v "$ROOT:/src:ro" -v "$BIN:/bin-gahshomar:ro" -v "$RAW:/out" -w /src "$IMAGE" \
          "linux/tests/desktops/$film.sh" "$lang" /out /bin-gahshomar; then
-      echo "FAIL: $film $lang"; FAILS=$((FAILS + 1)); continue
+      echo "FAIL: $film $lang"; FAILS=$((FAILS + 1)); keep "$film-$lang"; continue
     fi
     python3 "$ROOT/qa/caption_video.py" "$RAW/$film-$lang.raw.mkv" "$RAW/$film-$lang.steps.json" "$OUT/$film-$lang.mp4" --lang "$lang"
-    mv "$RAW/$film-$lang"*.png "$RAW/$film-$lang".{steps.json,log,ui.txt} "$OUT/" 2>/dev/null || true
+    keep "$film-$lang"
   done
 done
 cat "$OUT"/*.ui.txt > "$OUT/ui.txt" 2>/dev/null || true
