@@ -7,6 +7,8 @@ import org.gahshomar.shared.Store
 class GahshomarApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        // Before anything draws a widget. Never a reason not to start.
+        runCatching { Surfaces.settleWidgetWork(this) }
         // Widgets, the Quick Settings tile and the watch follow every change, and so does
         // Android's App languages screen.
         Store.get(this).onChange { AppLanguage.toSystem(this); Surfaces.refresh(this) }

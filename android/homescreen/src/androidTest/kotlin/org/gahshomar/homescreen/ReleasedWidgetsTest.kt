@@ -4,6 +4,7 @@ import android.app.Activity
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
 import android.content.Context
 import android.icu.util.Calendar
@@ -18,6 +19,7 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.RemoteViews
 import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -53,6 +55,9 @@ class ReleasedWidgetsTest {
     private val kept = ctx.getSharedPreferences("spots", Context.MODE_PRIVATE)
     private val views = mutableMapOf<String, AppWidgetHostView>()
 
+    /** Each time a widget that showed today's date stopped showing it: to whoever looks at it, it flickers. */
+    private val lost = mutableListOf<String>()
+
     /** This Persian year as the app writes it: every widget says it, on screen or to a screen reader. */
     private val year = Calendar.getInstance(ULocale("en@calendar=persian")).get(Calendar.YEAR).toString()
     private val yearFa = year.map { '۰' + (it - '0') }.joinToString("")
@@ -67,6 +72,21 @@ class ReleasedWidgetsTest {
     private fun said(v: View) = tree(v).flatMap { listOfNotNull((it as? TextView)?.text?.toString(), it.contentDescription?.toString()) }
     private fun loading(v: View) = tree(v).any { it is ProgressBar }
     private fun loaded(v: View) = !loading(v) && said(v).any { year in it || yearFa in it }
+    private fun shown(v: View) = if (loading(v)) "still loading" else "shows ${said(v)}"
+
+    /** A widget as a launcher holds it, which notes when Android or the app takes today's date away again. */
+    private inner class Watched(context: Context) : AppWidgetHostView(context) {
+        override fun updateAppWidget(remoteViews: RemoteViews?) {
+            val before = loaded(this)
+            super.updateAppWidget(remoteViews)
+            if (before && !loaded(this)) {
+                val key = views.entries.firstOrNull { it.value === this }?.key ?: "widget $appWidgetId"
+                val how = if (remoteViews == null) "Android put its first layout back" else "the app sent it"
+                Log.i(TAG, "$key: showed today's date, now ${shown(this)} ($how)")
+                lost += "$key: showed today's date, then was ${if (loading(this)) "loading again" else shown(this)} ($how)"
+            }
+        }
+    }
 
     /** Texts and pictures that are not whole on the screen, or end in "…". */
     private fun cut(v: View) = tree(v).filter { it is TextView || it is ImageView }.filter { t ->
@@ -87,7 +107,11 @@ class ReleasedWidgetsTest {
     /** Opens the Home Screen with every widget on it: the ones already there, or new ones. */
     private fun home(spots: List<Spot> = this.spots, then: () -> Unit) {
         device.executeShellCommand("appwidget grantbind --package ${ctx.packageName} --user 0")
-        val host = main { AppWidgetHost(ctx, 1) }
+        val host = main {
+            object : AppWidgetHost(ctx, 1) {
+                override fun onCreateView(context: Context, appWidgetId: Int, appWidget: AppWidgetProviderInfo?): AppWidgetHostView = Watched(context)
+            }
+        }
         ActivityScenario.launch(Activity::class.java).use { scenario ->
             scenario.onActivity { a ->
                 val density = a.resources.displayMetrics.density
@@ -131,12 +155,21 @@ class ReleasedWidgetsTest {
         views.forEach { (k, v) -> Log.i(TAG, "$k: " + main { if (loaded(v)) "loaded" else if (loading(v)) "STILL LOADING" else "shows ${said(v)}" }) }
     }
 
-    /** Every widget shows today's date, and the Month widget's buttons work. */
-    @Test fun loadedAndWorking() = home {
-        waitFor(90_000) { views.values.all(::loaded) }
-        val bad = main { views.filterValues { !loaded(it) }.map { (k, v) -> "$k: " + (if (loading(v)) "still loading" else "shows ${said(v)}") } }
+    /**
+     * Every widget on the screen shows today's date within [ms], and then keeps showing it: one that
+     * goes back to its spinner, even for a moment, fails (a new installation's first widgets did,
+     * a second after they were put there). Seen as it happens, not at the moments this test looks.
+     */
+    private fun loadedForGood(ms: Long, ready: () -> Boolean = { true }) {
+        waitFor(ms) { views.values.all(::loaded) && ready() }
+        Thread.sleep(STEADY) // and laid out and drawn
+        val bad = main { views.filterValues { !loaded(it) }.map { (k, v) -> "$k: ${shown(v)}" } + lost }
         assertTrue(bad.joinToString("\n"), bad.isEmpty())
-        Thread.sleep(1500) // laid out and drawn
+    }
+
+    /** Every widget shows today's date and keeps it, and the Month widget's buttons work. */
+    @Test fun loadedAndWorking() = home {
+        loadedForGood(90_000)
         val clipped = main { views.mapValues { cut(it.value) }.filterValues { it.isNotEmpty() } }
         assertTrue("Cut off: $clipped", clipped.isEmpty())
         val month = views.getValue("month")
@@ -161,9 +194,7 @@ class ReleasedWidgetsTest {
 
     private fun cover(key: String, plus: Set<String>) = home(listOf(Spot(key, "CoverWidgetReceiver", 361, 399))) {
         val cover = views.getValue(key)
-        waitFor(90_000) { loaded(cover) && said(cover).any { it in plus } }
-        assertTrue("cover: " + main { if (loading(cover)) "still loading" else "shows ${said(cover)}" }, main { loaded(cover) })
-        Thread.sleep(1500) // laid out and drawn
+        loadedForGood(90_000) { said(cover).any { it in plus } }
         val shown = main { said(cover) }
         Log.i(TAG, "cover: shows $shown")
         assertTrue("No \"+\" for a new yearly event ($plus): $shown", shown.any { it in plus })
@@ -187,5 +218,8 @@ class ReleasedWidgetsTest {
     private companion object {
         const val APP = "org.gahshomar.gahshomar"
         const val TAG = "HomeScreen"
+
+        /** How long the widgets are watched after they showed today's date; the first ones of a new installation lost it within 3 s. */
+        const val STEADY = 6_000L
     }
 }

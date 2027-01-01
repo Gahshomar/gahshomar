@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.service.quicksettings.TileService
 import androidx.glance.appwidget.updateAll
 import kotlinx.coroutines.CoroutineScope
@@ -57,6 +58,26 @@ object Surfaces {
         runCatching { TileService.requestListeningState(ctx, ComponentName(ctx, TodayTileService::class.java)) }
         syncWatch(ctx)
     }
+
+    /**
+     * Keeps a new installation's first widget from going back to its spinner. The widgets are
+     * drawn through WorkManager, which switches this receiver of its own on when it is first given
+     * work: as the first widget is put on a Home Screen. Android takes that change to the package
+     * as a reason to put every widget's first layout back, a second after it showed today's date.
+     * Switched on at the app's start, it changes while there is no widget to see it, and
+     * WorkManager finds it as it wants it. (It hears the start of the phone and a change of the
+     * clock, as [DayChangeReceiver] does anyway.)
+     */
+    fun settleWidgetWork(context: Context) {
+        val pm = context.packageManager
+        val receiver = ComponentName(context, WORK_RESCHEDULE_RECEIVER)
+        if (pm.getComponentEnabledSetting(receiver) != PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
+            pm.setComponentEnabledSetting(receiver, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
+        }
+    }
+
+    /** WorkManager's receiver that puts its work back after a restart of the phone; not public there, so by name. */
+    const val WORK_RESCHEDULE_RECEIVER = "androidx.work.impl.background.systemalarm.RescheduleReceiver"
 
     /** Sends the events and preferences to a paired watch (see [WatchSync]: the Play build
      *  reaches Wear OS watches; the F-Droid build has no watch app). */
