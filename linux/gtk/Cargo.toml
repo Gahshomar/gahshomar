@@ -5,7 +5,8 @@ description = "Gahshomar for GNOME and other GTK desktops: the Persian (شمسی
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-rust-version.workspace = true
+# gahshomar-linux (jiff) needs 1.85.
+rust-version = "1.85"
 publish = false
 
 [[bin]]

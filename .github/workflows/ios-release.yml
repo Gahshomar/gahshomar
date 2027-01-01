@@ -7,6 +7,10 @@
 # A second line in that file names the master commit to build (all 40 characters); without one it
 # builds the commit that changed the file.
 #
+# Nothing is built, signed or uploaded before the job `tested` has found that ios.yml passed on
+# master for the app that is built (rule release-needs-passing-tests; .github/scripts/release_gate.py
+# says which run counts, and what to do when GitHub had no Mac for the tests).
+#
 # Until these repository secrets exist it only builds and checks the archive (Settings > Secrets and variables > Actions):
 #   APPLE_TEAM_ID       the 10-character Team ID (developer.apple.com > Account > Membership details)
 #   ASC_KEY_ID          an App Store Connect API key's Key ID (App Store Connect > Users and Access >
@@ -42,9 +46,39 @@ env:
   DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
 
 jobs:
+  # First of all: the tests of the app that is released have passed on master. No secret is here.
+  tested:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read # the runs of ios.yml and their jobs
+    outputs:
+      commit: ${{ steps.commit.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+      # For uploading the last tested app while a newer one on master still waits for its tests.
+      - name: Which commit is built (the version file's second line names one, or this one)
+        id: commit
+        run: |
+          commit=$GITHUB_SHA
+          if [ "$GITHUB_REF" = refs/heads/master ]; then
+            named=$(sed -n 2p ios/testflight-version.txt)
+            if [ -n "$named" ]; then
+              [[ "$named" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::The second line of ios/testflight-version.txt is not a commit's 40 characters."; exit 1; }
+              commit=$named
+            fi
+          fi
+          echo "commit=$commit" | tee -a "$GITHUB_OUTPUT"
+      - name: The tests of this app passed on master
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ steps.commit.outputs.commit }}
+        run: python3 .github/scripts/release_gate.py ios.yml --commit "$COMMIT"
   # Asks Apple in seconds, on a cheap Linux machine, whether the key works: Xcode only finds out after
   # the whole build, and then says "Authentication failed" without the reason.
   key:
+    needs: tested
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -68,25 +102,26 @@ jobs:
             echo "ok=true" >> "$GITHUB_OUTPUT"
           fi
   release:
-    needs: key
+    needs: [tested, key]
     # Xcode 27 runs only on Apple silicon.
     runs-on: xcode-27
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
-      # For uploading the last tested app while a newer one on master still waits for its tests.
-      - name: Go to the commit named on the version file's second line, if there is one
-        if: github.ref == 'refs/heads/master'
+      # The commit whose tests the job `tested` looked at, and no other.
+      - name: Go to the commit that was tested, if it is not this one
+        env:
+          COMMIT: ${{ needs.tested.outputs.commit }}
         run: |
           version=$(sed -n 1p ios/testflight-version.txt)
-          commit=$(sed -n 2p ios/testflight-version.txt)
-          if [ -n "$commit" ]; then
-            [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
-            git fetch --depth 1 origin "$commit"
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          if [ "$COMMIT" != "$(git rev-parse HEAD)" ]; then
+            git fetch --depth 1 origin "$COMMIT"
             git checkout --detach FETCH_HEAD
             echo "$version" > ios/testflight-version.txt
           fi
-          echo "Building $version from $(git rev-parse HEAD)"
+          test "$(git rev-parse HEAD)" = "$COMMIT"
+          echo "Building $version from $COMMIT"
       # Before the build, so that a problem at Apple shows in a minute.
       - name: Make the certificate and profiles
         if: needs.key.outputs.ok == 'true'

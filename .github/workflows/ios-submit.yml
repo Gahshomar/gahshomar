@@ -30,6 +30,11 @@
 #     in: the newer change's run only prepares, so a new change to the file is needed. The submit
 #     job asks the same once more before it sends anything, because it may have waited for an approval.
 #
+# A version is handed in only when ios.yml passed on master for the app its build was made from: the
+# job `tested` asks .github/scripts/release_gate.py before `submit` starts (rule
+# release-needs-passing-tests). `prepare` hands nothing in and does not wait for it; its pictures need
+# the passing UI tests named below.
+#
 # The submit job names the GitHub environment `app-store`. It pauses for an approval only if that
 # environment has required reviewers (Settings > Environments > app-store); without them it goes
 # straight on, and the merged change to submit.txt is the only confirmation.
@@ -66,7 +71,7 @@ on:
   push:
     branches: [master]
     # The listing, and everything that reads or draws it. A change to the apps starts nothing here.
-    paths: ['ios/appstore/**', 'ios/scripts/asc-submit.py', 'ios/scripts/asc-sign.py', 'ios/scripts/asc-key.py', 'ios/scripts/appstore-pictures.py', 'site/tools/frame.py', 'site/tools/fetch-apple-bezels.sh', 'site/fonts/estedad-latin-wght-normal.woff2', '.github/workflows/ios-submit.yml']
+    paths: ['ios/appstore/**', 'ios/scripts/asc-submit.py', 'ios/scripts/asc-sign.py', 'ios/scripts/asc-key.py', 'ios/scripts/appstore-pictures.py', '.github/scripts/release_gate.py', 'site/tools/frame.py', 'site/tools/fetch-apple-bezels.sh', 'site/fonts/estedad-latin-wght-normal.woff2', '.github/workflows/ios-submit.yml']
 
 permissions:
   contents: read
@@ -121,6 +126,8 @@ jobs:
     permissions:
       contents: read
       actions: read  # to fetch the screenshots of ios.yml
+    outputs:
+      built: ${{ steps.shots.outputs.built }}
     env:
       # The folder and the cache of site.yml, which frames the website's pictures with the same device pictures.
       APPLE_BEZELS: ${{ github.workspace }}/../apple-bezels
@@ -184,9 +191,29 @@ jobs:
           P8: ${{ secrets.ASC_KEY_P8 }}
         run: python3 ios/scripts/asc-submit.py prepare --submission "$SUBMISSION" --pictures "$RUNNER_TEMP/app-store-pictures"
 
+  # Before a version is handed in: the whole of ios.yml passed on master for the app the build is.
+  # The pictures' job asks only for the three jobs whose screenshots it takes. No secret is here.
+  tested:
+    name: The build's tests passed
+    needs: [status, pictures]
+    if: needs.status.outputs.submit == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read # the runs of ios.yml and their jobs
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tests of this app passed on master
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # The commit the build named in submit.txt was made from (ios/scripts/appstore-pictures.py).
+          COMMIT: ${{ needs.pictures.outputs.built }}
+        run: python3 .github/scripts/release_gate.py ios.yml --commit "$COMMIT"
+
   submit:
     name: Submit for review
-    needs: [status, prepare]
+    needs: [status, prepare, tested]
     if: needs.status.outputs.submit == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10

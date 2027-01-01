@@ -1,0 +1,49 @@
+# cargo-deny: the licences and the known security problems of every crate in Cargo.lock.
+# core.yml runs `cargo deny check advisories licenses sources` (rule dependencies-checked in
+# qa/decisions.yml); qa/local-ci.sh runs the same when cargo-deny is installed.
+# It covers the root workspace. kde/ and linux/cosmic/ have lock files of their own.
+
+[graph]
+# Every feature and every platform: the apps for Apple, Android and Windows link these crates too.
+all-features = true
+
+[advisories]
+# Vulnerable, unsound and yanked crates fail wherever they are in the tree; a crate that is no longer
+# maintained fails when one of this workspace's own crates uses it directly.
+unmaintained = "workspace"
+unsound = "all"
+yanked = "deny"
+# Nothing is ignored. An entry here needs its reason and a date beside it.
+ignore = []
+
+[licenses]
+# The project is MIT (rule licence-mit). Allowed: licences that let an MIT program use the crate
+# and be given on under MIT, with no more than a notice to keep.
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "Unicode-3.0",
+    "Unlicense",
+]
+confidence-threshold = 0.93
+# MPL-2.0 asks that the source of its own files stays available, changed or not. It is allowed for
+# UniFFI only, which is used unchanged from crates.io (ffi/: the Apple, Android and Windows apps).
+exceptions = [
+    { allow = ["MPL-2.0"], crate = "uniffi" },
+    { allow = ["MPL-2.0"], crate = "uniffi_bindgen" },
+    { allow = ["MPL-2.0"], crate = "uniffi_core" },
+    { allow = ["MPL-2.0"], crate = "uniffi_internal_macros" },
+    { allow = ["MPL-2.0"], crate = "uniffi_macros" },
+    { allow = ["MPL-2.0"], crate = "uniffi_meta" },
+    { allow = ["MPL-2.0"], crate = "uniffi_parse_rs" },
+    { allow = ["MPL-2.0"], crate = "uniffi_pipeline" },
+    { allow = ["MPL-2.0"], crate = "uniffi_udl" },
+]
+
+[sources]
+# Crates come from crates.io only: no other registry and no git repository.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

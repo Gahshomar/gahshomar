@@ -2,6 +2,10 @@
 # to App Store Connect, where it goes to TestFlight and no further: nothing here submits to the App
 # Store. It runs only when a new version is merged in ios/mac-testflight-version.txt.
 #
+# Nothing is built, signed or uploaded before the job `tested` has found that macos.yml passed on
+# master for the app that is built (rule release-needs-passing-tests; .github/scripts/release_gate.py
+# says which run counts, and what to do when GitHub had no Mac for the tests).
+#
 # The Mac app shares the iPhone app's App Store Connect record, bundle IDs, App Group and the four
 # repository secrets described in ios-release.yml. Until the secrets exist it only builds and
 # checks. As there, the archive is signed "to run locally", which only records the entitlements, and
@@ -27,9 +31,23 @@ env:
   DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
 
 jobs:
+  # First of all: the tests of the app that is released have passed on master. No secret is here.
+  tested:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read # the runs of macos.yml and their jobs
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tests of this app passed on master
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/release_gate.py macos.yml
   # Asks Apple in seconds, on a cheap Linux machine, whether the key works: Xcode only finds out after
   # the whole build, and then says "Authentication failed" without the reason.
   key:
+    needs: tested
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -53,7 +71,7 @@ jobs:
             echo "ok=true" >> "$GITHUB_OUTPUT"
           fi
   release:
-    needs: key
+    needs: [tested, key]
     # An Intel Mac: GitHub is short of Apple silicon ones and dropped this job
     # before it started (December 2026). Nothing here runs the app.
     runs-on: macos-15-intel

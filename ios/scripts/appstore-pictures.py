@@ -552,7 +552,9 @@ def choose_run(o):
     target = os.environ.get('GITHUB_OUTPUT')
     if target:
         with open(target, 'a', encoding='utf-8') as f:
-            f.write(f'run={int(run["id"])}\nsame={str(same).lower()}\n')
+            # built: the build's commit when it is known, for the job that hands the version in
+            # (.github/scripts/release_gate.py asks for the tests of that commit).
+            f.write(f'run={int(run["id"])}\nsame={str(same).lower()}\nbuilt={built or ""}\n')
 
 
 def main(args):
