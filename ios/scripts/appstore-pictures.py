@@ -396,7 +396,8 @@ def compose_all(folders, out, bezels, pictures=None):
 # What ios.yml watches that is no part of the app: its tests, what drives and films the simulator, and
 # the workflow itself. A change to these changes what is tested or how, and not what the pictures show.
 NOT_THE_APP = ('ios/GahshomarUITests/**', 'ios/GahshomarWatchUITests/**', 'ios/scripts/simulator.sh', 'ios/scripts/record.sh',
-               'ios/scripts/caption_recordings.py', 'ios/scripts/watch-pages.sh', 'ios/scripts/watch-sync-test.sh', 'qa/**', '.github/**')
+               'ios/scripts/caption_recordings.py', 'ios/scripts/watch-pages.sh', 'ios/scripts/watch-sync-test.sh',
+               'ios/scripts/midnight-test.sh', 'qa/**', '.github/**')
 
 
 def watched(workflow=None):

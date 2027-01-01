@@ -30,4 +30,19 @@ public enum DayTimeline {
         }
         return out
     }
+
+    /// When a widget asks for its next timeline, in minutes after the day's start. Each request also reloads
+    /// the Control Center control, which has no timeline. iOS may run a reload late or drop it, so there are
+    /// a few more in the same night. WidgetKit wants them at least about five minutes apart.
+    public static let reloadMinutes = [0, 10, 30, 120, 360]
+
+    /// The next of those moments after `now`.
+    public static func nextReload(after now: Date = Date(), in zone: TimeZone = .current) -> Date {
+        let coming = days(from: now, ahead: 1, in: zone)
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = zone
+        let starts = [cal.startOfDay(for: now)] + coming.dropFirst().map(\.date)
+        let moments = starts.flatMap { start in reloadMinutes.map { start.addingTimeInterval(Double($0) * 60) } }
+        return moments.first { $0 > now } ?? now.addingTimeInterval(86_400)
+    }
 }

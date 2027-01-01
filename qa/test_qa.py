@@ -595,7 +595,7 @@ def test_only_test_search_repeats(tmp_path, monkeypatch):
         assert 'a loop starts the same tests again' in broken(wf, once, loop), loop
     assert 'only after a failure' in broken(wf, "if: matrix.suite == 'ui-system'\n", "if: failure() && matrix.suite == 'ui-system'\n")
     assert 'its tests may fail' in broken(wf, "if: matrix.suite == 'ui-system'\n", "if: matrix.suite == 'ui-system'\n        continue-on-error: true\n")
-    assert 'its tests may fail' in broken(wf, '    timeout-minutes: 80\n', '    timeout-minutes: 80\n    continue-on-error: true\n')
+    assert 'its tests may fail' in broken(wf, '    timeout-minutes: 95\n', '    timeout-minutes: 95\n    continue-on-error: true\n')
     # The UI tests, of the iPhone and of the Mac.
     pins = '    func testPins() {\n'
     assert 'outside testSearch' in broken(ui, pins, pins + '        bringBack()\n')
@@ -661,6 +661,7 @@ def test_ios_jobs_share_the_phone_tests_without_losing_one():
     system = wf['env']['SYSTEM_TESTS'].split()
     swift = open(os.path.join(ROOT, 'ios/GahshomarUITests/GahshomarUITests.swift'), encoding='utf-8').read()
     tests = re.findall(r'^    func (test\w+)\(', swift, re.M)
+    assert 'name.contains("testMidnight") != midnightRun' in swift  # the other jobs leave it out: it needs the Mac's clock set
     assert system == ['testSearch', 'testControlCenter', 'testLockScreen', 'testQuickActions', 'testShortcuts', 'testAddToCalendar',
                       'testSettings', 'testKeptAfterReopening']
     assert set(system) <= set(tests), 'SYSTEM_TESTS names a test that the UI tests do not have'
@@ -975,10 +976,182 @@ def test_a_widget_timeline_of_one_day_fails(tmp_path, monkeypatch):
     provider = 'struct DayProvider: TimelineProvider {\n%s\n}\n'
     (tmp_path / check.WIDGET_VIEWS).write_text(provider % '\n'.join(check.WIDGET_TIMELINE))
     assert check.widgets_timeline_week_ahead([]) == []
+    # As it was before issue #344 (one day) and before issue #378 (one reload a night).
     (tmp_path / check.WIDGET_VIEWS).write_text(provider % 'completion(Timeline(entries: [entry(Date())], policy: .after(midnight)))')
     (tmp_path / 'ios/GahshomarKit/Sources/GahshomarKit/DayTimeline.swift').write_text('ahead: Int = 1')
     bad = check.widgets_timeline_week_ahead([])
-    assert len(bad) == 4 and 'DayTimeline.days()' in bad[0] and '7 days ahead' in bad[3], bad
+    assert len(bad) == 5 and 'DayTimeline.days()' in bad[0] and 'nextReload()' in bad[2] and '7 days ahead' in bad[4], bad
+
+
+def test_a_control_with_fewer_ways_to_the_new_day_fails(tmp_path, monkeypatch):
+    assert check.control_turns_after_midnight(check.tracked()) == []
+    wf = '.github/workflows/ios.yml'
+    for f in (check.DAY_TIMELINE, check.IOS_APP, check.MIDNIGHT_TEST, check.MIDNIGHT_SCRIPT, wf):
+        (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(os.path.join(ROOT, f), tmp_path / f)
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    assert check.control_turns_after_midnight([]) == []
+
+    def broken(f, old, new):
+        path = tmp_path / f
+        text = path.read_text(encoding='utf-8')
+        assert old in text, f'{f} no longer has {old!r}: this test must follow the code'
+        path.write_text(text.replace(old, new, 1), encoding='utf-8')
+        said = check.control_turns_after_midnight([])
+        path.write_text(text, encoding='utf-8')
+        assert len(said) == 1, said
+        return said[0]
+    for minutes in ('0', '0, 2, 4', '10, 30, 120'):
+        assert 'reloadMinutes' in broken(check.DAY_TIMELINE, '[0, 10, 30, 120, 360]', f'[{minutes}]'), minutes
+    assert 'comes back' in broken(check.IOS_APP, 'significantTimeChangeNotification', 'didBecomeActiveNotification')
+    assert 'next night' in broken(check.IOS_APP, '            MidnightRefresh.schedule()\n            MidnightRefresh.reload()\n', '            MidnightRefresh.reload()\n')
+    assert 'stays on the old day' in broken(check.MIDNIGHT_TEST, 'XCTAssertTrue(left.isEmpty', 'print(left.isEmpty')
+    assert 'clock right' in broken(check.MIDNIGHT_SCRIPT, 'trap restore EXIT\n', '')
+    assert 'clock right' in broken(check.MIDNIGHT_SCRIPT, '  sudo systemsetup -setusingnetworktime on', '  sudo sntp -sS time.apple.com; sudo systemsetup -setusingnetworktime on')
+    assert 'job ios' in broken(wf, 'ios/scripts/midnight-test.sh iPhone', 'true')
+    assert 'job newest' in broken(wf, 'ios/scripts/midnight-test.sh newest', 'true')
+    assert 'job ios has no step' in broken(wf, "if: always() && matrix.suite == 'ui-system'", "if: matrix.suite == 'ui-system'")
+    assert 'job newest has no step' in broken(wf, "if: always() && matrix.system == 'only'", "if: matrix.system == 'only'")
+    assert 'job ios has no step' in broken(wf, 'run: ios/scripts/midnight-test.sh restore', 'run: true')
+
+
+def test_the_macs_clock_is_right_after_the_midnight_test(tmp_path):
+    """ios/scripts/midnight-test.sh with stand-ins for everything that touches the Mac (`sudo` only writes down what
+    it was asked), however the test ends: each time the real time is set, network time is on and nothing runs on."""
+    import datetime
+    import signal
+    import subprocess
+    import time
+    script = os.path.join(ROOT, check.MIDNIGHT_SCRIPT)
+    real = {name: shutil.which(name) for name in ('date', 'sleep')}
+    tools = {
+        'sudo': 'echo "$*" >> "$CALLS"; case "$*" in "$SUDO_FAILS"*) exit 1;; esac',
+        'date': f'case "$*" in -v-1d*) echo 123123452026.00;; *) exec {real["date"]} "$@";; esac',
+        'sleep': f'exec {real["sleep"]} 0.05',  # the script counts its sleeps: a second passes faster here
+        'xcrun': f'''case "$*" in
+            *"list devices"*) echo '{{"devices": {{"com.apple.CoreSimulator.SimRuntime.iOS-26-2": [{{"name": "iPhone 16", "udid": "SIM"}}]}}}}';;
+            *"log stream"*) exec {real["sleep"]} 60;;
+            esac''',
+        'xcodebuild': f'echo $$ > "$STARTED.new"; mv "$STARTED.new" "$STARTED"; echo "MIDNIGHT: stand-in"; case $XCODEBUILD in hangs) exec {real["sleep"]} 60;; stubborn) trap "" TERM; while :; do {real["sleep"]} 0.1; done;; *) exit $XCODEBUILD;; esac',
+    }
+    (tmp_path / 'bin').mkdir()
+    for name, body in tools.items():
+        (tmp_path / 'bin' / name).write_text('#!/bin/bash\n' + body + '\n')
+        (tmp_path / 'bin' / name).chmod(0o755)
+
+    class Mac:
+        def __init__(self, name, xcodebuild, sudo_fails='-', limit='2000'):
+            self.dir = tmp_path / name
+            self.dir.mkdir()
+            self.calls, self.started, self.state = self.dir / 'calls', self.dir / 'started', self.dir / 'gahshomar-midnight-clock'
+            self.env = {**os.environ, 'PATH': f'{tmp_path}/bin:{os.environ["PATH"]}', 'RUNNER_TEMP': str(self.dir), 'TMPDIR': str(self.dir), 'CALLS': str(self.calls),
+                        'STARTED': str(self.started), 'XCODEBUILD': xcodebuild, 'SUDO_FAILS': sudo_fails, 'MIDNIGHT_LIMIT': limit, 'GITHUB_STEP_SUMMARY': ''}
+
+        def start(self, *before):
+            return subprocess.Popen([*before, script, 'iPhone', str(self.dir), '-scheme', 'x'], env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+
+        def ends(self):
+            p = self.start()
+            out = p.communicate(timeout=60)[0]
+            return p.returncode, out
+
+        def always_step(self, **env):
+            p = subprocess.run([script, 'restore'], env={**self.env, **env}, capture_output=True, text=True, timeout=60)
+            assert p.returncode == 0, p.stdout + p.stderr
+            return p.stdout
+
+        def until_xcodebuild_runs(self):
+            end = time.monotonic() + 30
+            while not self.started.exists():
+                assert time.monotonic() < end, 'the stand-in for xcodebuild did not start'
+                time.sleep(0.05)
+
+        def is_right(self, times=1):
+            calls = self.calls.read_text().splitlines()
+            assert calls[:2] == ['systemsetup -setusingnetworktime off', 'date 123123452026.00'], calls
+            assert [c.split()[0] for c in calls[2:]] == ['date', 'systemsetup'] * times and calls[-1].endswith('networktime on'), calls
+            at = datetime.datetime.strptime(calls[-2], 'date -u %m%d%H%M%Y.%S').replace(tzinfo=datetime.timezone.utc)
+            assert abs((datetime.datetime.now(datetime.timezone.utc) - at).total_seconds()) < 30, calls
+            assert not self.state.exists()
+            if self.started.exists():
+                with pytest.raises(ProcessLookupError):
+                    for _ in range(100):  # one that lost its parent is cleared away a moment later
+                        os.kill(int(self.started.read_text()), 0)
+                        time.sleep(0.05)
+            before = len(calls)
+            assert 'Nothing to do' in self.always_step() and len(self.calls.read_text().splitlines()) == before
+
+    passes = Mac('passes', '0')
+    code, out = passes.ends()
+    assert code == 0 and 'MIDNIGHT: stand-in' in out and '::warning' not in out, out
+    passes.is_right()
+
+    fails = Mac('fails', '65')
+    assert fails.ends()[0] == 65
+    fails.is_right()
+
+    for how in ('hangs', 'stubborn'):  # the second does not end when it is asked to
+        hangs = Mac(how, how, limit='30')
+        code, out = hangs.ends()
+        assert code == 124 and 'MIDNIGHT: stopped' in out, out
+        hangs.is_right()
+
+    # The clock cannot be set: network time is switched on all the same, and the next step tries again.
+    no_date = Mac('no-date', '0', sudo_fails='date -u')
+    code, out = no_date.ends()
+    assert code == 0 and "::warning title=MIDNIGHT: the Mac's clock is not right" in out, out
+    assert no_date.calls.read_text().endswith('networktime on\n') and no_date.state.exists()
+    no_date.always_step(SUDO_FAILS='-')
+    no_date.is_right(times=2)
+
+    # Killed by GitHub: the script with the step's shell, or the shell alone, which leaves the script running.
+    killed = Mac('killed', 'hangs')
+    p = killed.start()
+    killed.until_xcodebuild_runs()
+    p.send_signal(signal.SIGKILL)
+    p.wait()
+    assert 'date -u' not in killed.calls.read_text() and killed.state.exists()
+    killed.always_step()
+    killed.is_right()
+
+    orphan = Mac('orphan', 'hangs')
+    p = orphan.start('bash', '-c', '"$@"; exit $?', 'step')
+    orphan.until_xcodebuild_runs()
+    p.send_signal(signal.SIGKILL)
+    p.wait()
+    assert 'still running' in orphan.always_step()
+    orphan.is_right()
+
+    # Asked to end, as GitHub does first.
+    asked = Mac('asked', 'hangs')
+    p = asked.start()
+    asked.until_xcodebuild_runs()
+    p.send_signal(signal.SIGINT)
+    p.communicate(timeout=60)
+    assert p.returncode == 1
+    asked.is_right()
+
+
+def test_what_the_midnight_test_says_turned_the_control(tmp_path):
+    """The last part of ios/scripts/midnight-test.sh reads the two logs and says which way the control turned."""
+    import re
+    import subprocess
+    script = open(os.path.join(ROOT, check.MIDNIGHT_SCRIPT), encoding='utf-8').read()
+    report = re.search(r"<<'PY'\n(.*?)\nPY\n", script, re.S).group(1)
+    (tmp_path / 'test.log').write_text('MIDNIGHT: control before, at 23:53:10: Thursday (2026-12-31)\nMIDNIGHT: first look on 2027-01-01 at 00:02:03\n')
+
+    def says(*lines):
+        line = '{} Df GahshomarWidgets[71:1f] [org.gahshomar.Gahshomar:midnight] {}\n'
+        (tmp_path / 'ios.log').write_text('Filtering the log data\n' + ''.join(line.format(*l) for l in lines))
+        return subprocess.run([sys.executable, '-c', report, tmp_path / 'ios.log', tmp_path / 'test.log'], check=True, capture_output=True, text=True).stdout
+    old = ('2026-12-31 23:52:00.100', 'control 2026-12-31')
+    timeline, control = 'timeline 2027-01-01', 'control 2027-01-01'
+    out = says(old, ('2027-01-01 00:00:02.100', timeline), ('2027-01-01 00:00:03.200', control), ('2027-01-01 00:02:09.000', control))
+    assert "at 00:00:02; the control was given the new day at 00:00:03; first look at 00:02:03" in out and "path: a widget's timeline" in out, out
+    assert 'path: iOS, before any widget asked' in says(old, ('2027-01-01 00:00:02.100', control), ('2027-01-01 00:00:05.100', timeline))
+    assert '::warning title=MIDNIGHT: the control was NOT seen to turn by itself::NOT SHOWN' in says(old, ('2027-01-01 00:00:02.100', timeline), ('2027-01-01 00:02:08.100', control))
+    out = says(old)
+    assert 'at no time that it wrote down' in out and 'not covered: the background refresh' in out, out
 
 
 def garmin_files(tmp_path, files):

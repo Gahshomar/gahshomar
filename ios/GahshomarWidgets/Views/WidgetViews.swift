@@ -2,6 +2,7 @@ import GahshomarKit
 import SwiftUI
 import AppIntents
 import WidgetKit
+import os
 
 // The widgets' views, also compiled into the app for its widget gallery (UI test screenshots),
 // and shared by the iPhone and Mac widgets.
@@ -19,13 +20,14 @@ struct DayProvider: TimelineProvider {
     func getSnapshot(in context: Context, completion: @escaping (DayEntry) -> Void) { completion(entry(Date())) }
     func getTimeline(in context: Context, completion: @escaping (Timeline<DayEntry>) -> Void) {
         let days = DayTimeline.days()
-        // A new timeline at midnight all the same: that is also when the Control Center control
-        // (which has no timeline of its own) is told to show the new day.
-        let midnight = days.count > 1 ? days[1].date : Date().addingTimeInterval(86_400)
+        // Only the day: shows in the device's log when iOS asked, and for testMidnight which way the control turned.
+        Logger(subsystem: "org.gahshomar.Gahshomar", category: "midnight").notice("timeline \(days[0].iso, privacy: .public)")
+        // A new timeline at midnight and a few times more that night all the same: that is also when the
+        // Control Center control (which has no timeline of its own) is told to show the new day.
         #if os(iOS)
         if #available(iOS 18.0, *) { ControlCenter.shared.reloadAllControls() }
         #endif
-        completion(Timeline(entries: days.map { DayEntry(date: $0.date, iso: $0.iso) }, policy: .after(midnight)))
+        completion(Timeline(entries: days.map { DayEntry(date: $0.date, iso: $0.iso) }, policy: .after(DayTimeline.nextReload())))
     }
 
     func entry(_ d: Date) -> DayEntry {

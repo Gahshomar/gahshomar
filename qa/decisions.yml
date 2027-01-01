@@ -723,9 +723,27 @@ rules:
       from its local midnight (DayTimeline, as the Apple Watch complications have it), so that a
       widget the system reloads late turns to the new day by itself. Each entry draws its date,
       Coming up, the days left and the month from its own day, never from the clock. The timeline
-      is still made again after midnight: that is when the Control Center control gets the new day.
+      is still made again at midnight and a few times more that night, for the Control Center control
+      (control-turns-after-midnight).
     applies: [ios, ipad, mac]
     auto: widgets_timeline_week_ahead
+
+  - id: control-turns-after-midnight
+    since: 2027-01-01
+    rule: >-
+      The Control Center control gets the new day after midnight in every way that iOS offers without a
+      server: each widget's timeline, asked for at midnight and again 10 and 30 minutes, 2 and 6 hours
+      later, reloads it; a background refresh is asked for from midnight on; and the app reloads it
+      when it is opened, and when it comes back or is open on a new day. None of these is guaranteed.
+      Apple: a control is reloaded only when it is used, when the app asks or by a push (WidgetKit,
+      "Updating controls locally and remotely"); a timeline policy and a background task give the
+      earliest time, not the time (TimelineReloadPolicy.after, BGTaskRequest.earliestBeginDate). So the
+      control can be late, longest without a Gahshomar widget in use; no text of ours may promise
+      otherwise. Decided (issue #378, comment 8291737950): it keeps its date and may sometimes be late;
+      its look does not change for this. ios.yml lives through a midnight on two iOS versions
+      (testMidnight). Controls on the Mac and the Apple Watch (issue #349) need the same.
+    applies: [ios, ipad]
+    auto: control_turns_after_midnight
 
   - id: small-widget-coming-up
     since: 2026-12-26
