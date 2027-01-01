@@ -900,15 +900,19 @@ def test_a_website_with_another_number_of_garmin_watches_fails(tmp_path, monkeyp
     page = "'for 12 Garmin watches: a' 'for 12 Garmin watches: b' 'for 12 Garmin watches.' 'برای ۱۲ مدل ساعت گارمین: ا' 'برای ۱۲ مدل ساعت گارمین: ب' 'برای ۱۲ مدل ساعت گارمین.'"
     garmin_files(tmp_path, {check.GARMIN_MANIFEST: manifest, 'site/index.html': page})
     assert check.site_garmin_watch_count([]) == []
-    # One watch more in the manifest: all six places are behind.
+    # One watch more in the manifest: the website may be behind (the store's package counts).
     garmin_files(tmp_path, {check.GARMIN_MANIFEST: manifest.replace('</iq:products>', '<iq:product id="w12"/>\n</iq:products>')})
-    assert len(check.site_garmin_watch_count([])) == 6
+    assert check.site_garmin_watch_count([]) == []
+    # One watch fewer: all six places say more than the manifest has.
+    garmin_files(tmp_path, {check.GARMIN_MANIFEST: manifest.replace('<iq:product id="w11"/>\n', '')})
+    bad = check.site_garmin_watch_count([])
+    assert len(bad) == 6 and all('has only 11' in b for b in bad), bad
     # Latin digits in Persian, one English place left behind, and one place gone.
     garmin_files(tmp_path, {check.GARMIN_MANIFEST: manifest,
                             'site/index.html': page.replace('۱۲ مدل ساعت گارمین.', '12 مدل ساعت گارمین.').replace('12 Garmin watches: a', '11 Garmin watches: a')
                                                    .replace('for 12 Garmin watches: b', 'for many Garmin watches: b')})
     bad = check.site_garmin_watch_count([])
-    assert len(bad) == 3 and '2 times in English' in bad[0] and '"11"' in bad[1] and '"12" Garmin watches in Persian' in bad[2] and '۱۲' in bad[2], bad
+    assert len(bad) == 3 and '2 times in English' in bad[0] and 'not in Persian digits' in bad[1] and 'not the same everywhere: [11, 12]' in bad[2], bad
     os.remove(tmp_path / 'site/index.html')
     assert check.site_garmin_watch_count([]) == ['site/index.html is missing']
 
@@ -941,7 +945,9 @@ def test_a_garmin_watch_list_without_its_gates_fails(tmp_path, monkeypatch):
                             '.github/workflows/garmin.yml': "devices=$(grep -oP 'product id=\"\\K[^\"]+' garmin/manifest.xml | awk\n",
                             'garmin/tools/check-devices.py': 'GLANCE_BYTES = 32768\nelif shape != "round":\nelif glance[0] < GLANCE_BYTES:\n'})
     bad = check.garmin_watches_checked_in_ci([])
-    assert len(bad) == 5 and 'minApiLevel' in bad[0] and 'instinct3solar45mm' in bad[1] and 'check-devices.py' in bad[2] and 'all=true' in bad[3] and '65536' in bad[4], bad
+    assert len(bad) == 7 and 'minApiLevel' in bad[0] and 'instinct3solar45mm' in bad[1] and 'check-devices.py' in bad[2] and 'all=true' in bad[3], bad
+    # The store package waits for watches that have not passed on master.
+    assert 'tested-watches.txt' in bad[4] and "needs.plan.outputs.tested == 'true'" in bad[5] and '65536' in bad[6], bad
 
 
 def test_the_garmin_device_check_knows_a_bad_watch():

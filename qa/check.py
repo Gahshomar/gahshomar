@@ -749,19 +749,29 @@ def read_or_none(path):
 
 
 def site_garmin_watch_count(files):
-    """The number of Garmin watches on the website is the number of products in the manifest,
-    in Latin digits in English and Persian digits in Persian."""
+    """The number of Garmin watches on the website is one number in all its places, in Latin digits
+    in English and Persian digits in Persian, and never more than the manifest has products. It may
+    be less: the website counts the watches of the package that is public in the store."""
     manifest, page = read_or_none(GARMIN_MANIFEST), read_or_none('site/index.html')
     if manifest is None or page is None:
         return [f'{p} is missing' for p, t in ((GARMIN_MANIFEST, manifest), ('site/index.html', page)) if t is None]
     n = len(GARMIN_PRODUCT.findall(manifest))
     bad = []
+    said = set()
     for language, (rx, digits) in SITE_WATCH_COUNT.items():
-        want = ''.join(digits[int(d)] for d in str(n))
         found = rx.findall(page)
         if len(found) != 3:
             bad.append(f'site/index.html: the number of Garmin watches stands {len(found)} times in {language}, not 3')
-        bad += [f'site/index.html: "{f}" Garmin watches in {language}; {GARMIN_MANIFEST} has {n}, written {want}' for f in found if f != want]
+        for f in found:
+            if any(d not in digits for d in f):
+                bad.append(f'site/index.html: "{f}" Garmin watches in {language} is not in {language} digits')
+                continue
+            value = int(''.join(str(digits.index(d)) for d in f))
+            said.add(value)
+            if value > n:
+                bad.append(f'site/index.html: "{f}" Garmin watches in {language}; {GARMIN_MANIFEST} has only {n}')
+    if len(said) > 1:
+        bad.append(f'site/index.html: the number of Garmin watches is not the same everywhere: {sorted(said)}')
     return bad
 
 
@@ -789,7 +799,9 @@ def garmin_starts_in_english(files):
 
 GARMIN_WATCH_GATES = {'.github/workflows/garmin.yml': ['python3 garmin/tools/check-devices.py',
                                                         '! git diff --quiet "$BEFORE" HEAD -- garmin/manifest.xml; then all=true',
-                                                        "devices=$(grep -oP 'product id=\"\\K[^\"]+' garmin/manifest.xml"],
+                                                        "devices=$(grep -oP 'product id=\"\\K[^\"]+' garmin/manifest.xml",
+                                                        "comm -23 - <(grep -v '^#' garmin/tested-watches.txt | sort)",
+                                                        "needs.plan.outputs.tested == 'true'"],
                       'garmin/tools/check-devices.py': ['GLANCE_BYTES = 65536', 'elif shape != "round":', 'elif glance[0] < GLANCE_BYTES:']}
 
 
