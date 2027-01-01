@@ -270,7 +270,7 @@ module Words {
             case :subtitle: return fa ? "تقویم شمسی" : "Persian Calendar";
             case :upcoming: return fa ? "پیش رو" : "Coming up";
             case :nothing: return fa ? "مناسبتی نیست" : "Nothing coming up";
-            case :afghan: return fa ? "نام ماه‌های افغانی" : "Afghan month names";
+            case :afghan: return fa ? "نام ماه‌های افغانستان" : "Afghan month names";
             case :language: return fa ? "زبان" : "Language";
             case :occasions: return fa ? "مناسبت‌ها" : "Occasions";
             case :faces: return fa ? "همگام‌سازی صفحه‌ساعت" : "Watch face sync";

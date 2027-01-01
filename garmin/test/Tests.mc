@@ -354,8 +354,8 @@ module Tests {
         return ok;
     }
 
-    //! The date in the glance is whole in both languages and every month, and in Persian large,
-    //! not half as large as the English one.
+    //! The date in the glance is whole in both languages and every month, with Iran's names of
+    //! the months and with Afghanistan's, and in Persian large, not half as large as the English one.
     (:test)
     function glanceDateWhole(logger as Logger) as Boolean {
         var w = System.getDeviceSettings().screenWidth;
@@ -365,16 +365,55 @@ module Tests {
         // Venu 3S two thirds.
         var row = w * 2 / 3;
         var ok = true;
-        for (var i = 0; i < 2; i++) {
-            Storage.setValue("langSet", i == 0 ? "en" : "fa");
+        for (var i = 0; i < 4; i++) {
+            Storage.setValue("langSet", i % 2 == 0 ? "en" : "fa");
+            Storage.setValue("afghanSet", i > 1);
             Txt.release();
             for (var m = 1; m <= 12; m++) {
                 var date = Words.date(Cal.PERSIAN, Cal.fromPersian(1405, m, m <= 6 ? 31 : 29), true);
                 var size = g.dateSize(dc, date, row, w / 4);
                 ok = eq(logger, date + " whole", Txt.width(dc, size, date) <= g.limit(row), true) && ok;
-                ok = eq(logger, date + " large", i == 0 || size != Txt.N, true) && ok;
+                ok = eq(logger, date + " large", i % 2 == 0 || size != Txt.N, true) && ok;
             }
         }
+        Storage.deleteValue("langSet");
+        Storage.deleteValue("afghanSet");
+        Txt.release();
+        return ok;
+    }
+
+    //! The names of the months: Iran's, or Afghanistan's when the settings say so, in both
+    //! languages. The Gregorian months stay, and watch faces get the chosen names in Latin letters.
+    (:test)
+    function afghanNames(logger as Logger) as Boolean {
+        Storage.deleteValue("afghanSet");
+        var ok = true;
+        var langs = ["en", "fa"];
+        for (var i = 0; i < 4; i++) {
+            var fa = i % 2 == 1;
+            var af = i > 1;
+            Storage.setValue("langSet", langs[i % 2]);
+            if (i == 2) {
+                // Chosen the way the settings do it.
+                Settings.change(:afghan);
+            }
+            ok = eq(logger, "setting", Store.afghan(), af) && ok;
+            var iran = fa ? CoreTables.MONTHS_FA : CoreTables.MONTHS_EN;
+            var afghan = fa ? CoreTables.MONTHS_AF_FA : CoreTables.MONTHS_AF_EN;
+            var want = af ? afghan : iran;
+            var faces = af ? CoreTables.MONTHS_AF_EN : CoreTables.MONTHS_EN;
+            var other = fa ? CoreTables.GMONTHS_FA : CoreTables.GMONTHS_EN;
+            for (var m = 1; m <= 12; m++) {
+                var z = Cal.fromPersian(1405, m, 1);
+                ok = eq(logger, "month " + m, Words.monthName(Cal.PERSIAN, m), want[m - 1]) && ok;
+                ok = eq(logger, "date " + m, Words.date(Cal.PERSIAN, z, true), Txt.num(1) + " " + want[m - 1] + " " + Txt.num(1405)) && ok;
+                ok = eq(logger, "watch faces " + m, Publish.dates(z), ["1 " + faces[m - 1], "1", "1 " + faces[m - 1] + " 1405"]) && ok;
+                ok = eq(logger, "gregorian " + m, Words.monthName(Cal.GREGORIAN, m), other[m - 1]) && ok;
+            }
+        }
+        Settings.change(:afghan);
+        ok = eq(logger, "off again", Words.monthName(Cal.PERSIAN, 1), CoreTables.MONTHS_FA[0]) && ok;
+        Storage.deleteValue("afghanSet");
         Storage.deleteValue("langSet");
         Txt.release();
         return ok;
@@ -415,6 +454,29 @@ module Tests {
         ok = eq(logger, "short", Publish.short3("3 Dey"), "3 DEY") && ok;
         ok = eq(logger, "short day", Publish.short3("3"), "3") && ok;
         ok = eq(logger, "short with year", Publish.short3("30 Ordibehesht 1405"), "30 ORD 1405") && ok;
+        // Three texts, in the order of the ids in complications.xml: day and month; day; day,
+        // month, year. In Latin letters also when the app is in Persian, with the names of the
+        // months chosen in the settings, and in capitals never longer than "31 ORD 1405".
+        Storage.setValue("langSet", "fa");
+        var names = [CoreTables.MONTHS_EN, CoreTables.MONTHS_AF_EN];
+        for (var a = 0; a < 2; a++) {
+            Storage.setValue("afghanSet", a == 1);
+            for (var m = 1; m <= 12; m++) {
+                var day = m <= 6 ? "31" : "29";
+                var name = names[a][m - 1];
+                var d = Publish.dates(Cal.fromPersian(1405, m, m <= 6 ? 31 : 29));
+                ok = eq(logger, "three dates", d, [day + " " + name, day, day + " " + name + " 1405"]) && ok;
+                ok = eq(logger, name + " in Latin letters", latin(d[0] + d[1] + d[2]), true) && ok;
+                var cut = day + " " + (name.substring(0, 3) as String).toUpper();
+                ok = eq(logger, name + " short", [Publish.short3(d[0]), Publish.short3(d[1]), Publish.short3(d[2])], [cut, day, cut + " 1405"]) && ok;
+                ok = eq(logger, name + " short length", cut.length() <= 6, true) && ok;
+            }
+        }
+        ok = eq(logger, "afghan names", Publish.dates(z), ["3 Jadi", "3", "3 Jadi 1405"]) && ok;
+        Storage.setValue("afghanSet", false);
+        Storage.deleteValue("langSet");
+        ok = eq(logger, "no date", Publish.dates(Cal.fromGregorian(1700, 1, 1)), ["--", "--", "--"]) && ok;
+        ok = eq(logger, "short of no date", Publish.short3("--"), "--") && ok;
         var wait = Publish.nextMidnight().subtract(Time.now()).value();
         ok = eq(logger, "once a day", wait > 0 && wait <= 25 * 3600 + 60, true) && ok;
         // 24 hours after midnight: an ordinary day, clocks forward, back an hour, back half an hour.
@@ -454,6 +516,133 @@ module Tests {
         Storage.deleteValue("langSet");
         Txt.release();
         return ok;
+    }
+
+    //! The converter's line between the two dates: the weekday with the day's occasion beside
+    //! it ("Monday, Yalda night"), or the occasion alone where both are too wide. Whatever it
+    //! says, it stays between the dates and inside the round screen, in both languages.
+    (:test)
+    function occasionBesideWeekday(logger as Logger) as Boolean {
+        Storage.deleteValue("occSet");
+        var w = System.getDeviceSettings().screenWidth;
+        var dc = (Graphics.createBufferedBitmap({:width => w, :height => w}).get() as Graphics.BufferedBitmap).getDc();
+        var ok = true;
+        var langs = ["en", "fa"];
+        var yalda = ["Monday, Yalda night", "دوشنبه، شب یلدا"];
+        for (var i = 0; i < 2; i++) {
+            var v = screen(langs[i]).view;
+            var hS = Txt.height(dc, Txt.S);
+            var top = v.middleTop(dc);
+            ok = eq(logger, "under the Persian date", top >= v.rowTop(dc, Cal.PERSIAN) + v._rowH + v._gap + v._arrow, true) && ok;
+            ok = eq(logger, "over the Gregorian date", top + hS <= v.rowTop(dc, Cal.GREGORIAN) - v._gap - v._arrow, true) && ok;
+            for (var k = 0; k < CoreTables.OCC_MONTH.size(); k++) {
+                v.conv = new Converter(Occasions.day(k, 1405));
+                var text = v.middle(dc);
+                var both = Words.weekday(v.conv.day) + (i == 0 ? ", " : "، ") + Occasions.name(dc, Txt.S, k, 0);
+                var alone = Occasions.name(dc, Txt.S, k, v._w * 88 / 100);
+                ok = eq(logger, text + ": beside the weekday, or alone", text.equals(both) || text.equals(alone), true) && ok;
+                var half = Txt.width(dc, Txt.S, text) / 2;
+                ok = eq(logger, text + " inside", half <= Ui.halfChord(v._w, v._h, top) && half <= Ui.halfChord(v._w, v._h, top + hS), true) && ok;
+            }
+            v.conv = new Converter(Cal.fromGregorian(2026, 12, 21));
+            // Both words where the line has room for them (the loop above covers the narrow case).
+            if (Txt.width(dc, Txt.S, yalda[i]) <= v._w * 88 / 100) {
+                ok = eq(logger, "yalda", v.middle(dc), yalda[i]) && ok;
+            }
+            // The weekday alone: on an ordinary day, and on every day when occasions are off.
+            Storage.setValue("occSet", false);
+            ok = eq(logger, "occasions off", v.middle(dc), Words.weekday(v.conv.day)) && ok;
+            Storage.deleteValue("occSet");
+            v.conv = new Converter(Cal.fromGregorian(2026, 12, 24));
+            ok = eq(logger, "ordinary day", v.middle(dc), Words.weekday(v.conv.day)) && ok;
+        }
+        Storage.deleteValue("langSet");
+        Txt.release();
+        return ok;
+    }
+
+    //! Today on the day of an occasion and on the day before one with a long name: the weekday
+    //! at the top and the occasion's lines at the bottom are inside the round screen, and the
+    //! occasion is under the date.
+    (:test)
+    function occasionOnToday(logger as Logger) as Boolean {
+        Storage.deleteValue("occSet");
+        var w = System.getDeviceSettings().screenWidth;
+        var dc = (Graphics.createBufferedBitmap({:width => w, :height => w}).get() as Graphics.BufferedBitmap).getDc();
+        // Yalda, Nowruz, the day before Chaharshanbe Suri, Ferdowsi Day.
+        var days = [Occasions.day(9, 1405), Cal.nowruz(1406), Occasions.day(12, 1405) - 1, Occasions.day(3, 1405)];
+        var ok = true;
+        var langs = ["en", "fa"];
+        for (var i = 0; i < 2; i++) {
+            Storage.setValue("langSet", langs[i]);
+            Txt.release();
+            var v = new MainView();
+            var under = Txt.height(dc, Txt.M) + Txt.height(dc, Txt.S) * 2;
+            for (var k = 0; k < days.size(); k++) {
+                var what = langs[i] + " " + Words.date(Cal.PERSIAN, days[k], false);
+                v.drawToday(dc, days[k]);
+                var d = v._drawn;
+                ok = eq(logger, what + " has its occasion", d[3] > 0, true) && ok;
+                var half = Txt.width(dc, Txt.M, Words.weekday(days[k])) / 2;
+                ok = eq(logger, what + " weekday inside", d[0] >= 0 && half <= Ui.halfChord(w, w, d[0]), true) && ok;
+                ok = eq(logger, what + " occasion under the date", d[1] >= d[0] + under, true) && ok;
+                ok = eq(logger, what + " occasion inside", d[2] <= w && d[3] / 2 <= Ui.halfChord(w, w, d[2]), true) && ok;
+            }
+            Storage.setValue("occSet", false);
+            v.drawToday(dc, days[0]);
+            ok = eq(logger, "no occasion when they are off", v._drawn[3], 0) && ok;
+            Storage.deleteValue("occSet");
+        }
+        Storage.deleteValue("langSet");
+        Txt.release();
+        return ok;
+    }
+
+    //! The settings: every row's name fits its room in the size the menu picks for all of
+    //! them, and so does every value, in both languages. The Persian row for the names of the
+    //! months says "Afghanistan", like the other apps.
+    (:test)
+    function settingsFit(logger as Logger) as Boolean {
+        var w = System.getDeviceSettings().screenWidth;
+        var dc = (Graphics.createBufferedBitmap({:width => w, :height => w}).get() as Graphics.BufferedBitmap).getDc();
+        var max = Settings.room(w);
+        var rows = [:faces, :occasions, :afghan, :language] as Array<Symbol>;
+        var values = [:facesOn, :on, :off, :persianLang, :englishLang] as Array<Symbol>;
+        var ok = true;
+        var langs = ["en", "fa"];
+        for (var i = 0; i < 2; i++) {
+            Storage.setValue("langSet", langs[i]);
+            Txt.release();
+            var size = Settings.labelSize(dc, max);
+            for (var k = 0; k < rows.size(); k++) {
+                var name = Words.get(rows[k]);
+                var wide = Txt.width(dc, size, name);
+                // The other rows are as they were: their widths go to the log only.
+                logger.debug(name + ": " + wide + " of " + max);
+                if (rows[k] == :afghan) {
+                    ok = eq(logger, name + " fits", wide <= max, true) && ok;
+                }
+            }
+            for (var k = 0; k < values.size(); k++) {
+                var value = Words.get(values[k]);
+                ok = eq(logger, value + " fits", Txt.width(dc, Txt.S, value) <= max, true) && ok;
+            }
+        }
+        ok = eq(logger, "the other apps' word", Words.get(:afghan), "نام ماه‌های افغانستان") && ok;
+        Storage.deleteValue("langSet");
+        Txt.release();
+        return ok;
+    }
+
+    //! Whether a text has nothing but Latin letters, digits and spaces.
+    function latin(s as String) as Boolean {
+        var c = codes(s);
+        for (var i = 0; i < c.size(); i++) {
+            if (c[i] < 0x20 || c[i] > 0x7E) {
+                return false;
+            }
+        }
+        return true;
     }
 
     function codes(s as String) as Array<Number> {

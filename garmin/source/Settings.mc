@@ -50,7 +50,25 @@ module Settings {
                 Txt.release();
                 break;
         }
+        Walk.setting();
         WatchUi.requestUpdate();
+    }
+
+    //! Room for a row's text inside the round screen, at the side the text starts from.
+    function room(w as Number) as Number {
+        return w * 66 / 100;
+    }
+
+    //! One size for every row: medium when all the labels fit, else small.
+    function labelSize(dc as Dc, max as Number) as Number {
+        var big = Txt.M;
+        var all = [:faces, :occasions, :afghan, :language] as Array<Symbol>;
+        for (var i = 0; i < all.size(); i++) {
+            if (Txt.width(dc, Txt.M, Words.get(all[i])) > max) {
+                big = Txt.S;
+            }
+        }
+        return big;
     }
 }
 
@@ -83,16 +101,7 @@ class SettingsItem extends WatchUi.CustomMenuItem {
         var w = dc.getWidth();
         var h = dc.getHeight();
         var id = getId() as Symbol;
-        // Room inside the round screen, at the side the text starts from.
-        var max = w * 66 / 100;
-        // One size for every row: medium when all the labels fit, else small.
-        var big = Txt.M;
-        var all = [:faces, :occasions, :afghan, :language] as Array<Symbol>;
-        for (var i = 0; i < all.size(); i++) {
-            if (Txt.width(dc, Txt.M, Words.get(all[i])) > max) {
-                big = Txt.S;
-            }
-        }
+        var big = Settings.labelSize(dc, Settings.room(w));
         var hb = Txt.height(dc, big);
         var y = (h - hb - Txt.height(dc, Txt.S)) / 2;
         // Some watches keep the left of the screen for their own mark: there a row begins

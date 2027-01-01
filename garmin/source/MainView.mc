@@ -5,6 +5,9 @@ import Toybox.WatchUi;
 //! The app's two first pages: Today and Coming up. Down from Coming up opens the converter.
 class MainView extends WatchUi.View {
     var page as Number = 0;
+    // Where Today last drew, for the tests: the top of the weekday, the top and the bottom of
+    // the occasion's lines, and how wide they are with their dot (0 without an occasion).
+    var _drawn as Array<Number> = [0, 0, 0, 0] as Array<Number>;
 
     function initialize() {
         View.initialize();
@@ -20,7 +23,7 @@ class MainView extends WatchUi.View {
     function onUpdate(dc as Dc) as Void {
         Ui.clear(dc);
         if (page == 0) {
-            drawToday(dc);
+            drawToday(dc, Cal.today());
         } else {
             drawUpcoming(dc);
         }
@@ -28,10 +31,9 @@ class MainView extends WatchUi.View {
         Hints.start(dc);
     }
 
-    function drawToday(dc as Dc) as Void {
+    function drawToday(dc as Dc, today as Number) as Void {
         var w = dc.getWidth();
         var h = dc.getHeight();
-        var today = Cal.today();
         var p = Cal.toPersian(today);
         if (p == null) {
             return;
@@ -91,6 +93,7 @@ class MainView extends WatchUi.View {
         }
         var y = (h - total) / 2;
         var cx = w / 2;
+        _drawn = [y, 0, 0, 0] as Array<Number>;
         dc.setColor(Ui.DIM, Graphics.COLOR_TRANSPARENT);
         Txt.draw(dc, cx, y, Txt.M, Words.weekday(today), Graphics.TEXT_JUSTIFY_CENTER);
         y += hS;
@@ -110,6 +113,7 @@ class MainView extends WatchUi.View {
             }
             var startX = cx - (tw + dot * 3) / 2;
             var first = lines.size() == 1 ? y + (hS - lh) / 2 : y;
+            _drawn = [_drawn[0], first, first + lines.size() * lh, tw + dot * 3] as Array<Number>;
             dc.setColor(Ui.OCCASION, Graphics.COLOR_TRANSPARENT);
             dc.fillCircle(fa ? startX + tw + dot * 2 : startX + dot, first + lh / 2, dot);
             dc.setColor(Ui.FG, Graphics.COLOR_TRANSPARENT);

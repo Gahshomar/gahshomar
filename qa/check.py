@@ -737,6 +737,84 @@ def widgets_timeline_week_ahead(files):
     return bad
 
 
+GARMIN_MANIFEST = 'garmin/manifest.xml'
+GARMIN_PRODUCT = re.compile(r'<iq:product id="([^"]+)"')
+# The website says the number three times in each language (the card, the page's lede and its button).
+SITE_WATCH_COUNT = {'English': (re.compile(r'([0-9۰-۹]+) Garmin watches'), '0123456789'),
+                    'Persian': (re.compile(r'([0-9۰-۹]+) مدل ساعت گارمین'), '۰۱۲۳۴۵۶۷۸۹')}
+
+
+def read_or_none(path):
+    return text_of(path) if os.path.exists(os.path.join(ROOT, path)) else None
+
+
+def site_garmin_watch_count(files):
+    """The number of Garmin watches on the website is the number of products in the manifest,
+    in Latin digits in English and Persian digits in Persian."""
+    manifest, page = read_or_none(GARMIN_MANIFEST), read_or_none('site/index.html')
+    if manifest is None or page is None:
+        return [f'{p} is missing' for p, t in ((GARMIN_MANIFEST, manifest), ('site/index.html', page)) if t is None]
+    n = len(GARMIN_PRODUCT.findall(manifest))
+    bad = []
+    for language, (rx, digits) in SITE_WATCH_COUNT.items():
+        want = ''.join(digits[int(d)] for d in str(n))
+        found = rx.findall(page)
+        if len(found) != 3:
+            bad.append(f'site/index.html: the number of Garmin watches stands {len(found)} times in {language}, not 3')
+        bad += [f'site/index.html: "{f}" Garmin watches in {language}; {GARMIN_MANIFEST} has {n}, written {want}' for f in found if f != want]
+    return bad
+
+
+GARMIN_ENGLISH = {'garmin/monkey.jungle': r'^base\.excludeAnnotations *= *(?=[^\n]*\bdefaultFa\b)(?![^\n]*\bdefaultEn\b)',
+                  'garmin/source/Store.mc': r'\(:defaultEn\)\s*function defaultLang\(\) as String \{\s*return "en";\s*\}'}
+
+
+def garmin_starts_in_english(files):
+    """The watch app's only language for Garmin is English, and the build that ships is the one
+    whose first language is English."""
+    bad = []
+    manifest = read_or_none(GARMIN_MANIFEST)
+    if manifest is None:
+        bad.append(f'{GARMIN_MANIFEST} is missing')
+    elif re.findall(r'<iq:language>\s*(\w+)\s*</iq:language>', manifest) != ['eng']:
+        bad.append(f'{GARMIN_MANIFEST}: its languages are not just eng; Garmin has no Persian, and Persian is chosen in the app')
+    for path, rx in GARMIN_ENGLISH.items():
+        text = read_or_none(path)
+        if text is None:
+            bad.append(f'{path} is missing')
+        elif not re.search(rx, text, re.M):
+            bad.append(f'{path}: the app that ships does not start in English (defaultFa left out of the build, defaultLang "en")')
+    return bad
+
+
+GARMIN_WATCH_GATES = {'.github/workflows/garmin.yml': ['python3 garmin/tools/check-devices.py',
+                                                        '! git diff --quiet "$BEFORE" HEAD -- garmin/manifest.xml; then all=true',
+                                                        "devices=$(grep -oP 'product id=\"\\K[^\"]+' garmin/manifest.xml"],
+                      'garmin/tools/check-devices.py': ['GLANCE_BYTES = 65536', 'elif shape != "round":', 'elif glance[0] < GLANCE_BYTES:']}
+
+
+def garmin_watches_checked_in_ci(files):
+    """The manifest asks for Connect IQ 4.2 or newer and has no Instinct 3 Solar; CI still asks
+    Garmin's device files about every watch and runs every watch when the list changes."""
+    bad = []
+    manifest = read_or_none(GARMIN_MANIFEST)
+    if manifest is None:
+        bad.append(f'{GARMIN_MANIFEST} is missing')
+    else:
+        api = re.search(r'minApiLevel="(\d+)\.(\d+)', manifest)
+        if not api or (int(api.group(1)), int(api.group(2))) < (4, 2):
+            bad.append(f'{GARMIN_MANIFEST}: minApiLevel is not 4.2 or newer')
+        bad += [f'{GARMIN_MANIFEST}: {d}: Instinct 3 Solar is left out (a sub-window, 32 KB for glances)'
+                for d in GARMIN_PRODUCT.findall(manifest) if d.startswith('instinct3solar')]
+    for path, words in GARMIN_WATCH_GATES.items():
+        text = read_or_none(path)
+        if text is None:
+            bad.append(f'{path} is missing')
+            continue
+        bad += [f'{path}: no {w}' for w in words if w not in text]
+    return bad
+
+
 def ci_runs_what_changed(files):
     import ci_paths
     return ci_paths.missing()
@@ -749,7 +827,8 @@ CHECKS = {f.__name__: f for f in [ci_runs_what_changed, icons_match_canonical, m
                                   occasion_dates_match_the_core, typed_dates_read_by_the_core, dates_claimed_as_known,
                                   months_of_1290_to_1303_one_table, clear_all_beside_title,
                                   lock_line_between_dates, windows_no_agent_registry,
-                                  web_offline_by_workbox, web_labels_from_strings, widgets_timeline_week_ahead]}
+                                  web_offline_by_workbox, web_labels_from_strings, widgets_timeline_week_ahead,
+                                  site_garmin_watch_count, garmin_starts_in_english, garmin_watches_checked_in_ci]}
 
 # Rules that need the full git history or a slow tool; CI runs them, `--quick` skips them.
 SLOW = {'site_pictures_current'}

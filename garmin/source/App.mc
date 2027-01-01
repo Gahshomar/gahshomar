@@ -86,6 +86,7 @@ module Publish {
     }
 
     function publish(texts as Array<String>) as Void {
+        trace("published=" + texts[2]);
         try {
             for (var i = 0; i < texts.size(); i++) {
                 // The short label is for faces that write in capitals around a dial: "4 DEY 1405".
@@ -107,6 +108,17 @@ module Publish {
         var name = (j == null ? month : month.substring(0, j)) as String;
         return text.substring(0, i + 1) + (name.substring(0, 3) as String).toUpper() + (j == null ? "" : month.substring(j, month.length()));
     }
+
+    //! The walk-through build prints what it published and its wake-up, so that ci-shots.sh
+    //! can tell whether the simulator's wake-up reached the app.
+    (:trace)
+    function trace(what as String) as Void {
+        System.println(what);
+    }
+
+    (:noTrace)
+    function trace(what as String) as Void {
+    }
 }
 
 (:background)
@@ -117,6 +129,7 @@ class Midnight extends System.ServiceDelegate {
 
     //! The date was published in onStart.
     function onTemporalEvent() as Void {
+        Publish.trace("midnight=woke");
         Background.exit(null);
     }
 }
