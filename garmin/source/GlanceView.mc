@@ -62,10 +62,14 @@ class DateGlance extends WatchUi.GlanceView {
     }
 
     //! The largest size in which the date fits the row, so that it is not cut short.
+    //! Persian has one more size before the smallest: without it the longest dates would be
+    //! little more than half as large as the others on watches whose row is under the edge.
     function dateSize(dc as Dc, date as String, w as Number, h as Number) as Number {
-        var sizes = [Txt.G, Txt.K, Txt.H];
+        var sizes = Store.isFa() ? [Txt.G, Txt.K, Txt.H, Txt.J] : [Txt.G, Txt.K, Txt.H];
         for (var i = 0; i < sizes.size(); i++) {
-            if (Txt.width(dc, sizes[i], date) <= room(w) && Txt.height(dc, sizes[i]) <= h) {
+            // That size's letters are low, so it may be as wide as the smallest may (limit).
+            var max = sizes[i] == Txt.J ? limit(w) : room(w);
+            if (Txt.width(dc, sizes[i], date) <= max && Txt.height(dc, sizes[i]) <= h) {
                 return sizes[i];
             }
             Txt.drop(sizes[i]);

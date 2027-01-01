@@ -19,6 +19,9 @@ midnight for the complication, which a setting turns off (`Publish` in `source/A
 - Garmin's fonts have no Persian. `tools/fonts.py` renders Vazirmatn's joined
   letter forms into bitmap fonts (`resources*/fonts`) and writes
   `source/FaGlyphs.mc`; `source/Fa.mc` shapes and orders Persian text.
+  The glance's date takes the largest of its sizes that fits (`GlanceView.mc`): 0.1 of
+  the screen's width, 0.084, 0.072 and, in Persian, 0.069 for the
+  longest dates on watches without a Down button, whose row is under the round edge.
 - Build: `monkeyc -f monkey.jungle -d fr965 -y key.der -o gahshomar.prg`.
   Tests: `tools/ci-test.sh fr965 key.der` (needs the simulator); CI runs them on
   fr965, fr255s and venu3s.

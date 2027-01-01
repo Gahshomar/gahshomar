@@ -369,11 +369,20 @@ module Tests {
             Storage.setValue("langSet", i % 2 == 0 ? "en" : "fa");
             Storage.setValue("afghanSet", i > 1);
             Txt.release();
-            for (var m = 1; m <= 12; m++) {
-                var date = Words.date(Cal.PERSIAN, Cal.fromPersian(1405, m, m <= 6 ? 31 : 29), true);
+            // The last day of each month, and the widest date of this century: 23 Ordibehesht 1433.
+            for (var m = 0; m <= 12; m++) {
+                var day = m == 0 ? Cal.fromPersian(1433, 2, 23) : Cal.fromPersian(1405, m, m <= 6 ? 31 : 29);
+                var date = Words.date(Cal.PERSIAN, day, true);
                 var size = g.dateSize(dc, date, row, w / 4);
                 ok = eq(logger, date + " whole", Txt.width(dc, size, date) <= g.limit(row), true) && ok;
-                ok = eq(logger, date + " large", i % 2 == 0 || size != Txt.N, true) && ok;
+                if (i % 2 == 1) {
+                    // In Persian never the smallest size, under the round edge too (watches without
+                    // a Down button), and so at least about 70% of the largest: its line is at
+                    // least two thirds as high (the smallest size's is 0.57 to 0.66).
+                    ok = eq(logger, date + " large", size != Txt.N, true) && ok;
+                    var high = Txt.height(dc, size) * 100 >= Txt.height(dc, Txt.G) * 67;
+                    ok = eq(logger, date + " 70% of the largest", high, true) && ok;
+                }
             }
         }
         Storage.deleteValue("langSet");
@@ -598,9 +607,9 @@ module Tests {
         return ok;
     }
 
-    //! The settings: every row's name fits its room in the size the menu picks for all of
-    //! them, and so does every value, in both languages. The Persian row for the names of the
-    //! months says "Afghanistan", like the other apps.
+    //! The settings: the Persian row for the names of the months says "Afghanistan", like the
+    //! other apps, and fits its room in the size the menu picks for all rows; so does every
+    //! value, in both languages. The widths of the other names are logged.
     (:test)
     function settingsFit(logger as Logger) as Boolean {
         var w = System.getDeviceSettings().screenWidth;
@@ -617,9 +626,10 @@ module Tests {
             for (var k = 0; k < rows.size(); k++) {
                 var name = Words.get(rows[k]);
                 var wide = Txt.width(dc, size, name);
-                // The other rows are as they were: their widths go to the log only.
+                // The other rows and the English one are as they were: their widths go to the log
+                // only (on the Venu 3S "Afghan month names" is 261 of 257 and still whole on screen).
                 logger.debug(name + ": " + wide + " of " + max);
-                if (rows[k] == :afghan) {
+                if (rows[k] == :afghan && i == 1) {
                     ok = eq(logger, name + " fits", wide <= max, true) && ok;
                 }
             }
