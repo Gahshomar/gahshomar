@@ -273,7 +273,7 @@ midnight() {
   # windows; so this only reports, in the log and in midnight.txt, and never fails the run.
   local w log=$outdir/$device-app-$lang.log before d dlg="" name why="" X=0 Y=0 WIDTH=0 HEIGHT=0
   w=$(win)
-  before=$(grep -c '^published=' "$log")
+  before=$(grep -cE '^(Background: )?published=' "$log")
   step "The simulator fires the wake-up of midnight" "شبیه‌ساز بیدارباش نیمه‌شب را می‌فرستد"
   xdotool mousemove --window "$w" 150 12
   xdotool click 1
@@ -299,9 +299,9 @@ midnight() {
     xdotool mousemove "$((X + WIDTH - 70))" "$((Y + HEIGHT - 35))"
     xdotool click 1
     sleep 6
-    if grep -q '^midnight=woke' "$log" && [ "$(grep -c '^published=' "$log")" -gt "$before" ]; then
+    if grep -qE '^(Background: )?midnight=woke' "$log" && [ "$(grep -cE '^(Background: )?published=' "$log")" -gt "$before" ]; then
       :
-    elif grep -q '^midnight=woke' "$log"; then
+    elif grep -qE '^(Background: )?midnight=woke' "$log"; then
       why="the app woke but did not publish the date again"
     else
       why="the app did not wake after OK in the window \"$name\" (see $device-$lang-midnight-window.png)"
