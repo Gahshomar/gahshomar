@@ -2,7 +2,8 @@
 // menu with the Persian/Gregorian switch, month (3x4 grid) and year, the month,
 // and what is coming up. It works on its own (dates and cultural occasions come
 // from cal.js); with the Gahshomar app installed it also shows the user's yearly
-// events, through the app's D-Bus service, and offers to open the app.
+// events and follows the app's settings, through the app's D-Bus service (so also
+// when the app is a Flatpak), and offers to open the app.
 
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
@@ -18,54 +19,11 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import * as C from './cal.js';
+import {AppSettings, BUS_NAME, OBJ_PATH, IFACE} from './settings.js';
 
 const APP_ID = 'org.gahshomar.Gahshomar';
-const BUS_NAME = 'org.gahshomar.Gahshomar.Service';
-const OBJ_PATH = '/org/gahshomar/Gahshomar/Service';
-const IFACE = 'org.gahshomar.Gahshomar.Service1';
 const COMING_DAYS = 60;
 const COMING_SHOWN = 3;
-
-/// The app's settings file (shared by the GTK and KDE apps and the command line).
-function prefsFile() {
-    const home = GLib.getenv('GAHSHOMAR_HOME');
-    return home ? Gio.File.new_for_path(`${home}/prefs.json`)
-        : Gio.File.new_for_path(GLib.build_filenamev([GLib.get_user_config_dir(), 'gahshomar', 'prefs.json']));
-}
-
-/// The desktop's language when the app has not saved one.
-function localeLang() {
-    const tag = (GLib.get_language_names()[0] || '').toLowerCase();
-    const afghan = tag.startsWith('prs') || /^fa[_-]af/.test(tag);
-    return {lang: /^(fa|per|prs)/.test(tag) ? 'fa' : 'en', afghan};
-}
-
-function readPrefs() {
-    const loc = localeLang();
-    const p = {lang: loc.lang, calendar: C.PERSIAN, weekStart: loc.lang === 'fa' ? 'saturday' : 'monday',
-        monthNames: loc.afghan ? 'afghan' : 'iranian', occasions: true, panelStyle: 'short'};
-    try {
-        const [ok, bytes] = prefsFile().load_contents(null);
-        if (ok) {
-            const j = JSON.parse(new TextDecoder().decode(bytes));
-            if (j.lang === 'fa' || j.lang === 'en') {
-                p.lang = j.lang;
-                p.weekStart = j.lang === 'fa' ? 'saturday' : 'monday';
-            }
-            if (['saturday', 'sunday', 'monday'].includes(j.weekStart))
-                p.weekStart = j.weekStart;
-            if (j.monthNames === 'afghan' || j.monthNames === 'iranian')
-                p.monthNames = j.monthNames;
-            if (typeof j.occasions === 'boolean')
-                p.occasions = j.occasions;
-            if (C.PANEL_STYLES.includes(j.panelStyle))
-                p.panelStyle = j.panelStyle;
-        }
-    } catch (e) {
-        // No settings yet, or unreadable: the defaults above.
-    }
-    return p;
-}
 
 /// The app's service, if the app is installed (D-Bus starts it when needed).
 function callService(method, args, cancellable = null) {
@@ -113,7 +71,9 @@ class GahshomarIndicator extends PanelMenu.Button {
     _init(ext) {
         super._init(0.5, 'Gahshomar');
         this._ext = ext;
-        this._prefs = readPrefs();
+        // The app's settings, or this user's own without the app: language, names, week start, panel style.
+        this._appSettings = new AppSettings(() => this._prefsChanged());
+        this._prefs = this._appSettings.prefs;
         this._today = today();
         this._label = new St.Label({y_align: Clutter.ActorAlign.CENTER, style_class: 'gahshomar-label'});
         this.add_child(this._label);
@@ -139,17 +99,6 @@ class GahshomarIndicator extends PanelMenu.Button {
             }
             return GLib.SOURCE_CONTINUE;
         });
-        // The app's settings change: language, names, week start, panel style.
-        try {
-            const dir = prefsFile().get_parent();
-            this._monitor = dir.monitor_directory(Gio.FileMonitorFlags.NONE, null);
-            this._monitor.connect('changed', (_m, file) => {
-                if (file.get_basename() === 'prefs.json')
-                    this._prefsChanged();
-            });
-        } catch (e) {
-            this._monitor = null;
-        }
         // The app's events change.
         this._sub = Gio.DBus.session.signal_subscribe(BUS_NAME, IFACE, 'EventsChanged', OBJ_PATH, null,
             Gio.DBusSignalFlags.NONE, () => {
@@ -163,7 +112,7 @@ class GahshomarIndicator extends PanelMenu.Button {
         if (this._tick)
             GLib.source_remove(this._tick);
         this._tick = 0;
-        this._monitor?.cancel();
+        this._appSettings.destroy();
         if (this._sub)
             Gio.DBus.session.signal_unsubscribe(this._sub);
         this._sub = 0;
@@ -172,13 +121,14 @@ class GahshomarIndicator extends PanelMenu.Button {
     }
 
     _prefsChanged() {
-        const before = JSON.stringify(this._prefs);
-        this._prefs = readPrefs();
-        if (JSON.stringify(this._prefs) === before)
-            return;
+        this._prefs = this._appSettings.prefs;
         this._buildMenu();
         this._updateLabel();
-        this._render();
+        // An open menu asks the app again: its events come in the language asked for.
+        if (this.menu.isOpen)
+            this._refresh();
+        else
+            this._render();
     }
 
     get _lang() {

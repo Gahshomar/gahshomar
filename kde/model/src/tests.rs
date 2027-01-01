@@ -60,6 +60,75 @@ fn navigation_and_calendar_switch() {
     std::fs::remove_dir_all(dir).ok();
 }
 
+/// As in the GTK app: 5 Dey becomes 5 Bahman, so switching calendars stays there.
+#[test]
+fn the_selected_day_moves_with_the_month() {
+    let (mut a, dir) = app("fa");
+    let at = |a: &App| {
+        let v = a.view();
+        let marked: Vec<_> = v["days"].as_array().unwrap().iter().filter(|d| d["sel"] == true).collect();
+        assert_eq!(marked.len(), 1, "the selected day is in the month on screen");
+        assert_eq!((&marked[0]["iso"], &marked[0]["inMonth"]), (&v["sel"]["iso"], &json!(true)));
+        let text = |x: &Value| x.as_str().unwrap().to_string();
+        (text(&v["sel"]["long"]), text(&v["month"]["title"]))
+    };
+    let is = |d: &str, m: &str| (d.to_string(), m.to_string());
+    a.act("setPref", &json!({"key": "lang", "value": "en"}));
+    a.act("select", &json!("2026-12-26"));
+    assert_eq!(at(&a), is("5 Dey 1405", "Dey 1405"));
+    a.act("next", &Value::Null);
+    assert_eq!(at(&a), is("5 Bahman 1405", "Bahman 1405"));
+    // the case of issue 347: the other calendar shows that day's month, not the old one, and back
+    a.act("setCal", &json!("gregorian"));
+    assert_eq!(at(&a), is("January 25, 2027", "January 2027"));
+    a.act("setCal", &json!("persian"));
+    assert_eq!(at(&a), is("5 Bahman 1405", "Bahman 1405"));
+    a.act("prev", &Value::Null);
+    a.act("setMonth", &json!(1));
+    assert_eq!(at(&a), is("5 Farvardin 1405", "Farvardin 1405"));
+    a.act("setYear", &json!(1400));
+    assert_eq!(at(&a), is("5 Farvardin 1400", "Farvardin 1400"));
+    a.act("setCal", &json!("gregorian"));
+    assert_eq!(at(&a), is("March 25, 2021", "March 2021"));
+    a.act("today", &Value::Null);
+    assert_eq!(at(&a), is("December 18, 2026", "December 2026"));
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[test]
+fn the_selected_day_stays_inside_a_shorter_month() {
+    let (mut a, dir) = app("en");
+    a.act("setCal", &json!("persian"));
+    let sel = |a: &App| a.view()["sel"]["long"].as_str().unwrap().to_string();
+    let iso = |y, m, d| json!(Day::from_persian(y, m, d).unwrap().to_iso());
+    a.act("select", &iso(1405, 6, 31));
+    a.act("next", &Value::Null);
+    assert_eq!(sel(&a), "30 Mehr 1405");
+    // the 31st is not remembered, as in the GTK app
+    a.act("prev", &Value::Null);
+    assert_eq!(sel(&a), "30 Shahrivar 1405");
+    a.act("select", &iso(1405, 1, 31));
+    a.act("setMonth", &json!(12));
+    assert_eq!(sel(&a), "29 Esfand 1405");
+    // 30 Esfand of a leap year, in a common year
+    a.act("select", &iso(1403, 12, 30));
+    a.act("setYear", &json!(1404));
+    assert_eq!(sel(&a), "29 Esfand 1404");
+    a.act("select", &json!("2028-02-29"));
+    a.act("setCal", &json!("gregorian"));
+    a.act("setYear", &json!(2027));
+    assert_eq!(sel(&a), "February 28, 2027");
+    // at the ends of the calendar nothing moves
+    a.act("select", &json!(Day::MAX.to_iso()));
+    let end = sel(&a);
+    a.act("next", &Value::Null);
+    assert_eq!(sel(&a), end);
+    a.act("setMonth", &json!(13));
+    a.act("setYear", &json!(99999));
+    assert_eq!(sel(&a), end);
+    std::fs::remove_dir_all(dir).ok();
+}
+
 #[test]
 fn coming_up_counts_from_selected_day() {
     let (mut a, dir) = app("en");

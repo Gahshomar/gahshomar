@@ -1272,6 +1272,56 @@ rules:
     applies: [linux, mac, windows]
     review: In the macOS and Windows terminal films, does `gahshomar upcoming` list the events the app saved (Sara's birthday, Baba Bozorg's memorial) and does `gahshomar` start from a plain terminal?
 
+  - id: outside-parts-with-a-flatpak-app
+    since: 2027-01-01
+    rule: >-
+      The parts a desktop installs outside the app work when the app is a Flatpak, whose command
+      is not on PATH and whose files are under ~/.var/app: they reach the app only through its
+      D-Bus service and its launcher. The GNOME extension takes the app's settings from the service
+      (Settings) and follows them while it runs (SettingsChanged). The service, not the app, tells
+      a change, so the extension starts the service when the GTK or the KDE app opens (its own name
+      comes on the session bus): a setting changed in a running app always shows. With no app
+      running it starts nothing for its settings, since a top bar starts no program at login; the
+      menu starts the service when it is opened, as before. So that the top bar is right from the login on, it remembers the app's settings in
+      the user's cache folder when they are not what the user's own settings file says, and forgets
+      them once the app is removed. Without the app it works alone, from the desktop's language and
+      that file. The Cinnamon applet opens the app on a day through the service (OpenApp), and New
+      Event and Settings through the launcher's actions, as the GNOME extension does. It gives a
+      Flatpak's slow first start a minute, and uses the launcher for a day only when the service
+      cannot be started or refuses, so that the app never opens twice or on the wrong day. The Plasma widget opens all three through
+      the service (OpenApp also takes a new event, on a day too, and the settings). None of them
+      runs a `gahshomar` or `gahshomar-kde` command.
+    applies: [gnome, kde, linux]
+    auto: outside_parts_reach_the_app_by_dbus
+    review: In the logs or pictures of the GNOME Shell, Cinnamon and Plasma widget tests, does the top bar show the settings of a service that lives in another home folder, then a change of them, and do Open, New Event and Settings start the app with no gahshomar command on PATH?
+
+  - id: flatpak-krunner-search
+    since: 2027-01-01
+    rule: >-
+      Plasma's search (KRunner) finds events, occasions and dates with the Flatpak too: it exports
+      the plugin file and the D-Bus service that starts the search in the sandbox. It starts off
+      there, as Flatpak leaves out the key that turns a plugin on; the user turns it on in System
+      Settings. The Plasma widget cannot come with a Flatpak.
+    applies: [kde, linux]
+    auto: flatpak_has_krunner_search
+
+  - id: kde-month-change-moves-day
+    since: 2027-01-01
+    rule: >-
+      In the KDE app the selected day moves along when another month or year is opened by the
+      arrows, the month and year picks or a trackpad, as in the GTK app: 5 Dey becomes 5 Bahman,
+      and the last day of a shorter month where the new month has no such day; that day then
+      counts (31 Shahrivar, 30 Mehr, back to 30 Shahrivar). Switching calendars afterwards stays
+      with that day.
+    applies: [kde]
+    review: After a step with the arrows and a switch of calendar, does the KDE app show the month of the day that moved along, not the month it started in?
+
+  - id: persian-name-half-space
+    since: 2027-01-01
+    rule: The Persian name is گاه‌شمار, with the half-space (U+200C) after گاه, everywhere it is written.
+    applies: [all]
+    auto: persian_name_with_half_space
+
   - id: publish-after-reviewed-videos
     since: 2026-12-19
     rule: >-

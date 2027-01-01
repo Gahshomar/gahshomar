@@ -4,6 +4,7 @@
 #   on overlapping, spilling or cut-short text, for the app and for the applet;
 # - screenshots of every screen in light and dark, and of the applet;
 # - the key flows filmed with captions (app and applet), for review;
+# - the applet's buttons open an app that is not on PATH and not running, as with a Flatpak;
 # - the KRunner runner called over D-Bus as KRunner calls it;
 # - the app closed and killed, and opened again with everything kept;
 # - pinned rows moved to every place by mouse, touch and keyboard;
@@ -82,6 +83,9 @@ jobs:
         run: |
           scripts/ui-env.sh light normal scripts/drive.sh plasmoid "$OUT/applet-light"
           scripts/ui-env.sh dark large scripts/drive.sh plasmoid "$OUT/applet-dark-large"
+      - name: Plasma applet opens an app that is not on PATH and not running, as with a Flatpak
+        working-directory: kde
+        run: scripts/ui-env.sh light normal tests/applet-open.sh ../target/debug/gahshomar target/debug/gahshomar-kde
       - name: KRunner runner
         working-directory: kde
         run: scripts/ui-env.sh light normal tests/krunner-smoke.sh "$PWD/target/debug/gahshomar-kde" "$OUT/krunner"

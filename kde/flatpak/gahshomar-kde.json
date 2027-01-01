@@ -9,7 +9,10 @@
     },
     "build-commands": [
         "cd kde && cargo --offline build --release -p gahshomar-kde",
-        "install -Dm755 kde/target/release/gahshomar-kde /app/bin/gahshomar-kde"
+        "install -Dm755 kde/target/release/gahshomar-kde /app/bin/gahshomar-kde",
+        "install -Dm644 -t /app/share/krunner/dbusplugins kde/data/org.gahshomar.Gahshomar.KRunner.desktop",
+        "install -d /app/share/dbus-1/services",
+        "sed 's|@BINDIR@|/app/bin|' kde/data/org.gahshomar.Gahshomar.KRunner.service.in > /app/share/dbus-1/services/org.gahshomar.Gahshomar.KRunner.service"
     ],
     "sources": [
         {

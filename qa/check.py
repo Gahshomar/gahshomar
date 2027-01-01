@@ -1069,6 +1069,116 @@ def wear_os_4_minimum(files):
     return bad
 
 
+# The parts a desktop installs outside the app, which may be a Flatpak: its command is not on PATH
+# and its files are under ~/.var/app.
+PLASMA_APPLET = 'kde/plasmoid/org.gahshomar.gahshomar.applet'
+OUTSIDE_PARTS = {'linux/gnome-shell/gahshomar@gahshomar.org': 'the GNOME extension',
+                 'linux/cinnamon/gahshomar@gahshomar.org': 'the Cinnamon applet',
+                 PLASMA_APPLET: 'the Plasma widget'}
+# The last two: the Plasma widget's command, and the data engine that runs commands for it.
+RUNS_THE_COMMAND = re.compile(r"""\[\s*['"`]gahshomar['"`]\s*[,\]]|['"`]gahshomar (?:open|service|panel|applet)\b|['"`]gahshomar-kde\b|engine:\s*['"]executable['"]""")
+PLASMA_SERVICE = PLASMA_APPLET + '/contents/ui/Service.qml'
+KDE_WORKFLOW = '.github/workflows/kde.yml'
+GNOME_SETTINGS = 'linux/gnome-shell/gahshomar@gahshomar.org/settings.js'
+CINNAMON_OPEN = 'linux/cinnamon/gahshomar@gahshomar.org/open.js'
+# Where the GTK app and the KDE app say the name they own on the session bus (a Flatpak's is the same).
+APP_BUS_NAMES = {'linux/gtk/src/main.rs': re.compile(r'APP_ID: &str = "([^"]+)"'),
+                 'kde/app/src/start.cpp': re.compile(r'kBus = QStringLiteral\("([^"]+)"\)')}
+SERVICE_XML = 'linux/dbus/org.gahshomar.Gahshomar.Service1.xml'
+LINUX_WORKFLOW = '.github/workflows/linux.yml'
+
+
+def outside_parts_reach_the_app_by_dbus(files):
+    """The GNOME extension, the Cinnamon applet and the Plasma widget never run the app's command; the extension
+    reads the settings file only in settings.js, which asks the service (Settings, SettingsChanged)
+    and starts it only when the GTK or the KDE app's own name comes on the bus; the applet opens the app through OpenApp and the launcher's actions, the
+    widget through OpenApp; the service publishes them; and CI runs the tests with the app as a Flatpak has it."""
+    bad = []
+    for folder, what in OUTSIDE_PARTS.items():
+        top = os.path.join(ROOT, folder)
+        if not os.path.isdir(top):
+            bad.append(f'{folder} is missing')
+            continue
+        for path in sorted(os.path.relpath(os.path.join(d, name), ROOT) for d, _, names in os.walk(top) for name in names):
+            if not path.endswith(('.js', '.qml')):
+                continue
+            for n, line in enumerate((text_of(path) or '').splitlines(), 1):
+                if RUNS_THE_COMMAND.search(line) and not line.lstrip().startswith('//'):
+                    bad.append(f'{path}:{n}: {what} runs the gahshomar command, which a Flatpak does not put on PATH: use the D-Bus service or the launcher\'s actions')
+                if 'prefs.json' in line and path != GNOME_SETTINGS and not line.lstrip().startswith('//'):
+                    bad.append(f'{path}:{n}: {what} reads the settings file itself; a Flatpak keeps it elsewhere: the settings come through settings.js')
+    settings = read_or_none(GNOME_SETTINGS)
+    if settings is None:
+        bad.append(f'{GNOME_SETTINGS} is missing')
+    else:
+        bad += [f'{GNOME_SETTINGS}: no {w}, so the top bar does not follow the settings of an app that is a Flatpak'
+                for w in ("'Settings'", "'SettingsChanged'") if w not in settings]
+        starting = 'start ? Gio.DBusCallFlags.NONE : Gio.DBusCallFlags.NO_AUTO_START'
+        if 'DBusCallFlags.NONE' in settings.replace(starting, '') or 'start = false' not in settings or len(re.findall(r'_ask\([^()]*, true\)', settings)) > 1:
+            bad.append(f'{GNOME_SETTINGS}: a call that can start the service without the app running; the top bar must not start a program at login for its settings')
+        watched = re.search(r'APP_NAMES = \[(.*?)\]', settings, re.S)
+        for path, pattern in APP_BUS_NAMES.items():
+            name = pattern.search(read_or_none(path) or '')
+            if not name:
+                bad.append(f'{path}: no bus name of the app found')
+            elif not watched or f"'{name.group(1)}'" not in watched.group(1) or not re.search(r'APP_NAMES\.map\(.*?_ask\(null, true\)', settings, re.S):
+                bad.append(f'{GNOME_SETTINGS}: does not start the service when {name.group(1)} ({path}) opens, so a setting changed in it does not show')
+    opening = read_or_none(CINNAMON_OPEN)
+    if opening is None:
+        bad.append(f'{CINNAMON_OPEN} is missing')
+    else:
+        bad += [f'{CINNAMON_OPEN}: no {w}, so the applet cannot open an app that is a Flatpak' for w in ("'OpenApp'", 'launch_action') if w not in opening]
+    if 'member: "OpenApp"' not in (read_or_none(PLASMA_SERVICE) or ''):
+        bad.append(f'{PLASMA_SERVICE}: no OpenApp, so the Plasma widget cannot open an app that is a Flatpak')
+    xml = read_or_none(SERVICE_XML) or ''
+    bad += [f'{SERVICE_XML}: the service has no {w}' for w in ('<method name="Settings">', '<signal name="SettingsChanged">', '<method name="OpenApp">') if w not in xml]
+    workflow = read_or_none(LINUX_WORKFLOW) or ''
+    bad += [f'{LINUX_WORKFLOW}: does not run {t}' for t in ('linux/tests/extension-settings.sh', 'linux/tests/cinnamon-open.sh', 'linux/tests/cinnamon.sh', 'linux/tests/gnome-shell.sh')
+            if t not in workflow]
+    if 'tests/applet-open.sh' not in (read_or_none(KDE_WORKFLOW) or ''):
+        bad.append(f'{KDE_WORKFLOW}: does not run tests/applet-open.sh')
+    return bad
+
+
+KDE_FLATPAK = 'kde/flatpak/gahshomar-kde.json'
+FLATPAK_MANIFEST = 'linux/packaging/flatpak/org.gahshomar.Gahshomar.json'
+KRUNNER_PLUGIN = 'kde/data/org.gahshomar.Gahshomar.KRunner.desktop'
+KRUNNER_SERVICE = 'kde/data/org.gahshomar.Gahshomar.KRunner.service.in'
+PACKAGES_WORKFLOW = '.github/workflows/linux-packages.yml'
+
+
+def flatpak_has_krunner_search(files):
+    """The Flatpak installs KRunner's plugin file and the D-Bus service that starts it, where Flatpak
+    exports them from; both carry a name below the app id, the only ones Flatpak exports and lets the
+    app own; and CI checks the installed Flatpak (kde/flatpak/krunner-smoke.sh)."""
+    bad = []
+    try:
+        commands = '\n'.join(json.loads(read_or_none(KDE_FLATPAK) or '{}').get('build-commands', []))
+        app_id = json.loads(read_or_none(FLATPAK_MANIFEST) or '{}').get('id', '')
+    except ValueError as e:
+        return [f'{KDE_FLATPAK} or {FLATPAK_MANIFEST}: does not parse: {e}']
+    for source, place in ((KRUNNER_PLUGIN, '/app/share/krunner/dbusplugins'), (KRUNNER_SERVICE, '/app/share/dbus-1/services')):
+        if not any(source in c and place in c for c in commands.splitlines()):
+            bad.append(f'{KDE_FLATPAK}: does not install {source} into {place}, so Plasma\'s search finds nothing of the Flatpak')
+    for path, key in ((KRUNNER_PLUGIN, 'X-Plasma-DBusRunner-Service'), (KRUNNER_SERVICE, 'Name')):
+        m = re.search(rf'^{key}=(.*)$', read_or_none(path) or '', re.M)
+        if not m or not app_id or not m.group(1).startswith(app_id + '.') or not os.path.basename(path).startswith(m.group(1) + '.'):
+            bad.append(f'{path}: {key} must be the file\'s own name and start with the app id, or Flatpak does not export it')
+    if 'kde/flatpak/krunner-smoke.sh' not in (read_or_none(PACKAGES_WORKFLOW) or ''):
+        bad.append(f'{PACKAGES_WORKFLOW}: does not run kde/flatpak/krunner-smoke.sh')
+    return bad
+
+
+# The Persian name without its half-space (U+200C). Written in two parts, so that this file has it nowhere.
+NAME_RUN_TOGETHER = '\u06af\u0627\u0647' + '\u0634\u0645\u0627\u0631'
+
+
+def persian_name_with_half_space(files):
+    """The name is written with the half-space everywhere: interface, metadata, documents and tests."""
+    return [f'{p}:{n}: the Persian name without its half-space (U+200C); it is گاه\u200cشمار'
+            for p in files for n, line in enumerate((text_of(p) or '').splitlines(), 1) if NAME_RUN_TOGETHER in line]
+
+
 def ci_runs_what_changed(files):
     import ci_paths
     return ci_paths.missing()
@@ -1670,7 +1780,9 @@ CHECKS = {f.__name__: f for f in [ci_runs_what_changed, release_needs_passing_te
                                   testing_lists_every_workflow, persian_and_english_only, no_snap_package,
                                   crates_not_published, no_bazaar_or_myket, assistant_actions_fixed,
                                   linux_panel_fixed_forms, version_5_bus_name_gone, privacy_covers_every_app,
-                                  android_widgets_stay_loaded, only_test_search_repeats]}
+                                  android_widgets_stay_loaded, only_test_search_repeats,
+                                  outside_parts_reach_the_app_by_dbus, flatpak_has_krunner_search,
+                                  persian_name_with_half_space]}
 
 # Rules that need the full git history or a slow tool; CI runs them, `--quick` skips them.
 SLOW = {'site_pictures_current'}

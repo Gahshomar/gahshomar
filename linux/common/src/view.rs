@@ -195,6 +195,30 @@ pub fn labels_view(ctx: &Ctx) -> LabelsView {
     }
 }
 
+/// The settings a top bar or panel follows, as `prefs.json` names them. The GNOME Shell
+/// extension asks for these: it cannot read the file of an app that is a Flatpak.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SettingsView {
+    pub lang: Lang,
+    pub calendar: CalendarKind,
+    pub week_start: Weekday,
+    pub month_names: MonthNames,
+    pub occasions: bool,
+    pub panel_style: crate::panel::PanelStyle,
+}
+
+pub fn settings_view(p: &Prefs) -> SettingsView {
+    SettingsView {
+        lang: p.lang,
+        calendar: p.cal,
+        week_start: p.week_start,
+        month_names: p.month_names,
+        occasions: p.occasions,
+        panel_style: p.panel_style,
+    }
+}
+
 /// One cell of a month.
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -398,6 +422,25 @@ mod tests {
 
     fn ctx(lang: Lang) -> Ctx {
         Ctx::new(&Prefs::for_lang(lang, false))
+    }
+
+    /// The same names and values as `prefs.json`, so that one reader serves both.
+    #[test]
+    fn settings_as_the_file_names_them() {
+        let mut p = Prefs::for_lang(Lang::Fa, true);
+        p.occasions = false;
+        p.panel_style = crate::panel::PanelStyle::Weekday;
+        let sent: serde_json::Value = serde_json::to_value(settings_view(&p)).unwrap();
+        let file: serde_json::Value = serde_json::from_str(&p.to_json()).unwrap();
+        let keys = ["lang", "calendar", "weekStart", "monthNames", "occasions", "panelStyle"];
+        assert_eq!(sent.as_object().unwrap().len(), keys.len());
+        for k in keys {
+            assert_eq!(sent[k], file[k], "{k}");
+        }
+        assert_eq!(sent["lang"], "fa");
+        assert_eq!(sent["monthNames"], "afghan");
+        assert_eq!(sent["panelStyle"], "weekday");
+        assert_eq!(sent["occasions"], false);
     }
 
     #[test]

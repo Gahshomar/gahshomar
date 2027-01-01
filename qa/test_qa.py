@@ -1470,3 +1470,71 @@ def test_a_widget_that_may_go_back_to_loading_fails(tmp_path, monkeypatch):
     assert check.APP_TESTS + 'WidgetWorkTest.kt is missing' in check.android_widgets_stay_loaded([])
     os.remove(tmp_path / check.APP_START)
     assert check.android_widgets_stay_loaded([])[0] == check.APP_START + ' is missing'
+
+
+def test_an_extension_or_applet_that_needs_the_app_on_path_fails(tmp_path, monkeypatch):
+    assert check.outside_parts_reach_the_app_by_dbus(check.tracked()) == []
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    gnome, cinnamon, plasma = list(check.OUTSIDE_PARTS)
+    xml = '<method name="OpenApp">\n<method name="Settings">\n<signal name="SettingsChanged">\n'
+    workflow = 'linux/tests/extension-settings.sh\nlinux/tests/cinnamon-open.sh\nlinux/tests/cinnamon.sh\nlinux/tests/gnome-shell.sh\n'
+    settings = ("// prefs.json\nexport const APP_NAMES = ['org.example.App', 'org.example.App.Kde'];\nsubscribe('SettingsChanged');\nAPP_NAMES.map(name => watch(name, () => this._ask(null, true)));\n"
+                "_ask(otherwise = null, start = false) {\nbus.call(NAME, 'Settings', start ? Gio.DBusCallFlags.NONE : Gio.DBusCallFlags.NO_AUTO_START);\n")
+    gtk, kde = list(check.APP_BUS_NAMES)
+    good = {check.GNOME_SETTINGS: settings, gtk: 'pub const APP_ID: &str = "org.example.App";\n', kde: 'static const auto kBus = QStringLiteral("org.example.App.Kde");\n',
+            f'{gnome}/extension.js': "super._init(0.5, 'Gahshomar');\nthis._app?.launch_action(name, 0, -1);\nstyle_class: 'gahshomar-label'\n",
+            check.CINNAMON_OPEN: "call(...SERVICE, 'OpenApp', iso);\napp.launch_action(action, context);\n",
+            f'{cinnamon}/applet.js': "const APPLET_NAME = 'org.gahshomar.Gahshomar.Applet';\nOpen.launch(what, context, failed);\n",
+            check.PLASMA_SERVICE: 'DBus.SessionBus.asyncCall({ service: service, member: "OpenApp", arguments: [arg] })\n',
+            f'{plasma}/contents/ui/main.qml': 'onTriggered: svc.openApp("--new")\n',
+            check.SERVICE_XML: xml, check.LINUX_WORKFLOW: workflow, check.KDE_WORKFLOW: 'tests/applet-open.sh\n'}
+    garmin_files(tmp_path, good)
+    assert check.outside_parts_reach_the_app_by_dbus([]) == []
+    # As they were: the applet ran the command, the extension read the file itself, the service had no Settings.
+    garmin_files(tmp_path, {f'{cinnamon}/applet.js': "Gio.Subprocess.new(['gahshomar', 'open', what], Gio.SubprocessFlags.NONE);\n",
+                            f'{gnome}/extension.js': "GLib.build_filenamev([GLib.get_user_config_dir(), 'gahshomar', 'prefs.json']);\n",
+                            check.GNOME_SETTINGS: "bus.call(NAME, PATH, IFACE, 'Settings', null, null, Gio.DBusCallFlags.NONE);\n",
+                            check.SERVICE_XML: '<method name="OpenApp">\n', check.LINUX_WORKFLOW: 'linux/tests/cinnamon.sh\nlinux/tests/gnome-shell.sh\n'})
+    os.remove(tmp_path / check.CINNAMON_OPEN)
+    bad = check.outside_parts_reach_the_app_by_dbus([])
+    assert len(bad) == 11, bad
+    assert 'extension.js:1' in bad[0] and 'reads the settings file itself' in bad[0] and 'applet.js:1' in bad[1] and 'runs the gahshomar command' in bad[1], bad
+    assert "no 'SettingsChanged'" in bad[2] and 'can start the service' in bad[3] and 'when org.example.App (' in bad[4] and 'when org.example.App.Kde (' in bad[5] and bad[6] == check.CINNAMON_OPEN + ' is missing', bad
+    assert 'no <method name="Settings">' in bad[7] and 'SettingsChanged' in bad[8] and 'extension-settings.sh' in bad[9] and 'cinnamon-open.sh' in bad[10], bad
+    # The service started for the settings at login too; the KDE app under another name, which the extension does not know.
+    garmin_files(tmp_path, {**good, check.GNOME_SETTINGS: settings + 'this._ask(null, true);\n', kde: 'kBus = QStringLiteral("org.example.App.Qt");\n'})
+    bad = check.outside_parts_reach_the_app_by_dbus([])
+    assert len(bad) == 2 and 'without the app running' in bad[0] and 'when org.example.App.Qt (' in bad[1], bad
+    # The Plasma widget as it was: the KDE app's command, by the data engine that runs commands.
+    garmin_files(tmp_path, {**good, check.PLASMA_SERVICE: 'runner.connectSource("gahshomar-kde" + arg)\nengine: "executable"\n', check.KDE_WORKFLOW: 'tests/krunner-smoke.sh\n'})
+    bad = check.outside_parts_reach_the_app_by_dbus([])
+    assert len(bad) == 4 and 'Service.qml:1: the Plasma widget runs' in bad[0] and 'Service.qml:2' in bad[1] and 'no OpenApp' in bad[2] and 'applet-open.sh' in bad[3], bad
+    # A command in a sentence, or the app's name in a style class, is no command run.
+    assert not check.RUNS_THE_COMMAND.search("// without a `gahshomar` command on PATH") and not check.RUNS_THE_COMMAND.search("style_class: 'gahshomar-label'")
+    assert check.RUNS_THE_COMMAND.search('Util.spawnCommandLine("gahshomar open --new")') and check.RUNS_THE_COMMAND.search("GLib.spawn_async(null, ['gahshomar'], null)")
+
+
+def test_a_flatpak_without_krunner_search_fails(tmp_path, monkeypatch):
+    assert check.flatpak_has_krunner_search(check.tracked()) == []
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    name = 'org.gahshomar.Gahshomar.KRunner'
+    install = [f'install -Dm644 -t /app/share/krunner/dbusplugins {check.KRUNNER_PLUGIN}', f"sed 's|@BINDIR@|/app/bin|' {check.KRUNNER_SERVICE} > /app/share/dbus-1/services/{name}.service"]
+    garmin_files(tmp_path, {check.KDE_FLATPAK: json.dumps({'build-commands': install}), check.FLATPAK_MANIFEST: '{"id": "org.gahshomar.Gahshomar"}',
+                            check.KRUNNER_PLUGIN: f'[Desktop Entry]\nX-Plasma-DBusRunner-Service={name}\n', check.KRUNNER_SERVICE: f'[D-BUS Service]\nName={name}\n',
+                            check.PACKAGES_WORKFLOW: 'run: kde/flatpak/krunner-smoke.sh\n'})
+    assert check.flatpak_has_krunner_search([]) == []
+    # As it was: only the program was installed; and a bus name that Flatpak would not export.
+    garmin_files(tmp_path, {check.KDE_FLATPAK: '{"build-commands": ["install -Dm755 gahshomar-kde /app/bin/gahshomar-kde"]}',
+                            check.KRUNNER_SERVICE: '[D-BUS Service]\nName=org.kde.Gahshomar\n', check.PACKAGES_WORKFLOW: ''})
+    bad = check.flatpak_has_krunner_search([])
+    assert len(bad) == 4 and 'dbusplugins' in bad[0] and 'dbus-1/services' in bad[1] and bad[2].startswith(check.KRUNNER_SERVICE) and 'krunner-smoke.sh' in bad[3], bad
+
+
+def test_the_persian_name_without_its_half_space_fails(tmp_path, monkeypatch):
+    assert check.persian_name_with_half_space(check.tracked()) == []
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    right = 'گاه\u200cشمار'
+    wrong = right.replace('\u200c', '')
+    garmin_files(tmp_path, {'kde/metadata.json': f'{{\n"Name[fa]": "{wrong}"\n}}\n', 'site/index.html': f'<b>{right}</b>\n'})
+    bad = check.persian_name_with_half_space(['kde/metadata.json', 'site/index.html'])
+    assert len(bad) == 1 and bad[0].startswith('kde/metadata.json:2:'), bad

@@ -9,6 +9,9 @@
 //!   (CI films it), each checked against the app's state. Pictures of each step,
 //!   and of each tour step.
 //!
+//! - `panes`: where the divider between the month and the side column is, for
+//!   `linux/tests/gtk.sh drag`, which drags it with the mouse in the app as people run it.
+//!
 //! Pictures go to `GAHSHOMAR_TEST_OUT` (default `test-out`), drawn at
 //! `GAHSHOMAR_TEST_SCALE` (default 1). Problems are printed as `FAIL ...` lines
 //! and make the app exit with status 1.
@@ -79,6 +82,7 @@ pub fn run_if_asked(ui: &Rc<Ui>) -> bool {
             "restart-change" => restart_change(&ui, &run).await,
             "restart-check" => restart_check(&ui, &run).await,
             "restart-empty" => restart_empty(&ui, &run).await,
+            "panes" => panes(&ui, &run).await,
             other => run.fail(format!("unknown test {other}")),
         }
         let n = run.fails.borrow().len();
@@ -1141,6 +1145,24 @@ async fn tour(ui: &Rc<Ui>, run: &Run) {
         run.check(shown == want, || format!("{ln}: tour showed {shown} of {want} steps"));
         run.check(ui.st.borrow().prefs.tour_seen, || "finishing the tour did not mark it seen".into());
     }
+}
+
+// ---- where the divider is, for the drag test ----
+
+/// Prints where the divider of the two panes is and how wide the side column is, on screen
+/// and in the settings: `PANES handle=<x> y=<y> side=<width> saved=<width>`, the place from
+/// the X window's corner. The window keeps the size it opens with, as for a user.
+async fn panes(ui: &Rc<Ui>, run: &Run) {
+    wait(700).await;
+    let Some(p) = find(&win(ui), |w| w.is::<gtk::Paned>()).and_downcast::<gtk::Paned>() else {
+        return run.fail(format!("no divider: the window is {} wide, not two panes", ui.win.width()));
+    };
+    let at = p.compute_point(&ui.win, &graphene::Point::new(p.position() as f32, p.height() as f32 / 2.0));
+    let Some(at) = at else { return run.fail("the divider has no place in the window".into()) };
+    let (m, side, saved) = (margin(ui), p.width() - p.position(), ui.st.borrow().prefs.side);
+    println!("PANES handle={} y={} side={side} saved={saved}", at.x().round() as i32 + m, at.y().round() as i32 + m);
+    run.check(side == saved, || format!("the side column is {side} wide, the settings say {saved}"));
+    screen_shot(ui, run, &format!("panes-{side}"));
 }
 
 // ---- the restart test: what the user entered is there when the app opens again ----

@@ -507,10 +507,15 @@ fn open(date: Option<&str>, flags: &[&str]) -> i32 {
     let mut tried = Vec::new();
     for cand in [local.map(|p| p.into_os_string()), Some(bin.into()), Some(fallback.into())].into_iter().flatten() {
         let mut c = Command::new(&cand);
-        if let Some(d) = date {
-            c.arg(d);
+        match date {
+            // The KDE app takes one argument: a new event on a day is `--new=DAY` there.
+            Some(d) if flags == ["--new"] && std::path::Path::new(&cand).ends_with("gahshomar-kde") => {
+                c.arg(format!("--new={d}"));
+            }
+            _ => {
+                c.args(date).args(flags);
+            }
         }
-        c.args(flags);
         // The app outlives this command: it must not hold a pipe the caller reads to its end.
         // Its start-up errors still show in a terminal.
         c.stdin(Stdio::null()).stdout(Stdio::null());

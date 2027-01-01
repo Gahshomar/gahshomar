@@ -57,6 +57,8 @@ pub struct Ui {
     pages: gtk::Stack,
     /// Set while widgets are being filled in, so their change signals do nothing.
     pub filling: Cell<bool>,
+    /// A pane's width was changed and is not in the settings file yet.
+    unsaved: Cell<bool>,
     /// The window is short (landscape phone): the Pinned tab's grid shows one week.
     pub short: Cell<bool>,
     /// There, the user asked for the whole month.
@@ -167,6 +169,7 @@ impl Ui {
             me: RefCell::new(Weak::new()),
             pages,
             filling: Cell::new(false),
+            unsaved: Cell::new(false),
             short: Cell::new(false),
             whole_month: Cell::new(false),
         });
@@ -286,6 +289,13 @@ impl Ui {
             st.save();
         }
         self.refresh();
+    }
+
+    /// Writes a pane's width once the handle, or the key that moves it, is let go of.
+    fn save_dragged(&self) {
+        if self.unsaved.replace(false) {
+            self.st.borrow().save();
+        }
     }
 
     pub fn toast(&self, text: &str) {
@@ -504,9 +514,26 @@ impl Ui {
             if let Some(ui) = w.upgrade() {
                 if !ui.filling.get() {
                     save(&mut ui.st.borrow_mut().prefs, v);
+                    ui.unsaved.set(true);
                 }
             }
         });
+        // The mouse button, the finger or the key (F8, then the arrows) lets go of the handle:
+        // the width is written now, not with the next thing the user does, so it is kept when
+        // the app is closed right after.
+        let released = gtk::EventControllerLegacy::new();
+        released.set_propagation_phase(gtk::PropagationPhase::Capture);
+        let w = self.me.borrow().clone();
+        released.connect_event(move |_, event| {
+            use gtk::gdk::EventType::{ButtonRelease, KeyRelease, TouchEnd};
+            if matches!(event.event_type(), ButtonRelease | TouchEnd | KeyRelease) {
+                if let Some(ui) = w.upgrade() {
+                    ui.save_dragged();
+                }
+            }
+            glib::Propagation::Proceed
+        });
+        p.add_controller(released);
         p
     }
 

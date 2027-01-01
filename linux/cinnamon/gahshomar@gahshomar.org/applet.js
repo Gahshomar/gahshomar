@@ -1,7 +1,8 @@
 // Gahshomar on the Cinnamon panel: today's Persian month over its day, and a menu
 // with the month, the Persian/Gregorian switch, the 3x4 months, the years and what is
 // coming up. All dates, events and words come from the app's D-Bus service
-// (linux/dbus/org.gahshomar.Gahshomar.Service1.xml), which D-Bus starts when needed.
+// (linux/dbus/org.gahshomar.Gahshomar.Service1.xml), which D-Bus starts when needed; the app
+// is opened through that service and its launcher (open.js), so also when it is a Flatpak.
 
 const Applet = imports.ui.applet;
 const Cairo = imports.cairo;
@@ -12,6 +13,8 @@ const Pango = imports.gi.Pango;
 const PangoCairo = imports.gi.PangoCairo;
 const PopupMenu = imports.ui.popupMenu;
 const St = imports.gi.St;
+
+const Open = require('./open');
 
 const BUS_NAME = 'org.gahshomar.Gahshomar.Service';
 const OBJECT_PATH = '/org/gahshomar/Gahshomar/Service';
@@ -73,7 +76,7 @@ class GahshomarApplet extends Applet.Applet {
         });
 
         this._settings = new PopupMenu.PopupIconMenuItem('', 'xsi-preferences', St.IconType.SYMBOLIC);
-        this._settings.connect('activate', () => this._open('--settings'));
+        this._settings.connect('activate', () => this._open('settings'));
         this._applet_context_menu.addMenuItem(this._settings);
         this._settings.actor.hide();
 
@@ -352,7 +355,7 @@ class GahshomarApplet extends Applet.Applet {
             this.menu.addMenuItem(i);
         };
         item('openApp', () => this._iso);
-        item('newEvent', () => '--new');
+        item('newEvent', () => 'new-event');
 
         this._dress(this.menu.actor);
         this._dress(this._settings.actor);
@@ -428,13 +431,15 @@ class GahshomarApplet extends Applet.Applet {
         this._refresh();
     }
 
+    /// Opens the app on a day (YYYY-MM-DD), or with its launcher's action `what`.
     _open(what) {
         this.menu.close();
-        try {
-            Gio.Subprocess.new(['gahshomar', 'open', what], Gio.SubprocessFlags.NONE);
-        } catch (e) {
-            global.logError(e);
-        }
+        const context = global.create_app_launch_context();
+        const failed = e => global.logError(`Gahshomar: cannot open the app: ${e.message}`);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(what))
+            Open.openDay(what, context, failed);
+        else
+            Open.launch(what, context, failed);
     }
 
     // ---- drawing ----

@@ -1,9 +1,8 @@
 // The applet's link to Gahshomar: the D-Bus service for dates (`gahshomar service`, which
-// D-Bus starts on demand and which reads the same events and settings as the app), and the
-// app itself (`gahshomar-kde`) for buttons. Kept apart from main.qml so tests can run the
-// views without a Plasma shell.
+// D-Bus starts on demand and which reads the same events and settings as the app) and for
+// opening the app. No command is run from here: an app that is a Flatpak puts none on PATH.
+// Kept apart from main.qml so tests can run the views without a Plasma shell.
 import QtQuick
-import org.kde.plasma.plasma5support as P5Support
 import org.kde.plasma.workspace.dbus as DBus
 
 Item {
@@ -57,20 +56,16 @@ Item {
     signal dateChanged()
 
     // Shows the app: on a day (YYYY-MM-DD), with "--new" or "--new=YYYY-MM-DD" for the
-    // event editor, or with "--settings". A running app is asked over D-Bus; otherwise it is started with the argument.
-    // (While a started app runs, its command stays connected below, so asking again by the same
-    // command would do nothing.)
+    // event editor, or with "--settings". A running app is asked over D-Bus; otherwise the
+    // service, which D-Bus starts when needed, starts it.
     function openApp(arg) {
         DBus.SessionBus.asyncCall({ service: "org.gahshomar.Gahshomar.Kde", path: "/org/gahshomar/Gahshomar/Kde",
                                     iface: "org.gahshomar.Gahshomar.Kde1", member: "Activate", arguments: [arg] },
             () => {},
-            () => runner.connectSource("gahshomar-kde" + (arg ? " " + arg : "")))
+            () => DBus.SessionBus.asyncCall({ service: service, path: objectPath, iface: iface, member: "OpenApp", arguments: [arg] },
+                () => {},
+                reply => console.warn("gahshomar: cannot open the app:", reply.error.message)))
         root.opened()
-    }
-    P5Support.DataSource {
-        id: runner
-        engine: "executable"
-        onNewData: source => disconnectSource(source)
     }
 
     // The service says when the day turns (midnight, resume, time zone) and when events or

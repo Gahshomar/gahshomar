@@ -74,7 +74,7 @@ final class GahshomarUITests: XCTestCase {
             step("Home Screen quick action: \(extra[i + 1])", "میان‌بر صفحه اصلی: رویداد تازه")
         } else {
             step("Gahshomar in " + (lang == .fa ? "Persian" : "English") + (dark ? ", dark mode" : ""),
-                 "گاهشمار به " + (lang == .fa ? "فارسی" : "انگلیسی") + (dark ? "، حالت تیره" : ""))
+                 "گاه‌شمار به " + (lang == .fa ? "فارسی" : "انگلیسی") + (dark ? "، حالت تیره" : ""))
         }
         if recording { sleep(1) } // a moment on the opened app before the test acts
         return lang.strings

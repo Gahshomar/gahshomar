@@ -3,7 +3,8 @@
 #   linux/tests/gnome-shell.sh OUT_DIR path/to/gahshomar [--no-service]
 # Without the app (dates and occasions only), then with the app's D-Bus service
 # running on the same bus (events, and its results in the Activities search), in English and
-# Persian. The extension and
+# Persian, then with that service in a home of its own, as a Flatpak's (its settings are
+# followed). The extension and
 # the shell's clock both use the real date, so every picture shows one today;
 # the expected texts come from `gahshomar panel --format json`. Each step is checked
 # through the shell's Eval and photographed; the pictures are also joined into a
@@ -185,6 +186,27 @@ JSON
   search fa-search-gregorian 2026-12-21 'دوشنبه ۳۰ آذر ۱۴۰۵'
   search fa-search-event سارا 'تولد سارا'
   ev 'Main.overview.searchEntry.set_text(""); Main.overview.hide(); "ok"' >/dev/null
+
+  # The app as a Flatpak: its service has a home of its own, whose settings file the shell
+  # cannot read. The top bar follows that service's settings, and a change of them.
+  kill $SVC_PID
+  for _ in $(seq 50); do gdbus introspect --session -d org.gahshomar.Gahshomar.Service -o /org/gahshomar/Gahshomar/Service >/dev/null 2>&1 || break; sleep 0.1; done
+  EN_NUMERIC=$(GAHSHOMAR_HOME=$(mktemp -d) "$CLI" --lang en panel --style numeric)
+  FA_DATE=$(GAHSHOMAR_HOME=$(mktemp -d) "$CLI" --lang fa panel --style date)
+  mkdir -p "$HOME/flatpak"
+  echo '{"lang":"en","panelStyle":"numeric"}' > "$HOME/flatpak/prefs.json"
+  GAHSHOMAR_HOME="$HOME/flatpak" "$APP/bin/gahshomar" service & SVC_PID=$!
+  label_is() { for _ in $(seq 80); do [ "$(ev "$X._label.text === '$1'" 2>/dev/null)" = true ] && break; sleep 0.1; done; }
+  label_is "$EN_NUMERIC"
+  check "the top bar follows the settings of an app in another home (a Flatpak)" "$X._label.text === '$EN_NUMERIC'"
+  echo '{"lang":"fa","panelStyle":"date"}' > "$HOME/flatpak/prefs.json"
+  label_is "$FA_DATE"
+  check "and a change of them" "$X._label.text === '$FA_DATE'"
+  ev "$X.menu.open(); 'ok'" >/dev/null
+  sleep 1
+  check "its menu is in that language" "$X._box.get_text_direction() === 2 && $X._todayBtn.label === 'امروز'"
+  shot fa-flatpak-settings
+  ev "$X.menu.close(); 'ok'" >/dev/null
 fi
 check "extension had no errors" "Main.extensionManager.lookup('gahshomar@gahshomar.org').error === ''"
 if grep -iE "gahshomar.*(error|exception)|JS ERROR" "$OUT/shell.log" \

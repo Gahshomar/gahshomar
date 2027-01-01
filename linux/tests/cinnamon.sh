@@ -2,7 +2,8 @@
 # The panel applet in a real Cinnamon, on virtual X screens, with the app's D-Bus service:
 #   linux/tests/cinnamon.sh OUT_DIR path/to/gahshomar
 # In English and Persian, in the theme's dark and light form, and Persian on an English
-# desktop. The app's tray icon must step aside for the applet. Every control is pressed through the shell's Eval, checked and photographed;
+# desktop. The app is there as a Flatpak's is: not on PATH, opened through its D-Bus service
+# and its launcher. The app's tray icon must step aside for the applet. Every control is pressed through the shell's Eval, checked and photographed;
 # fails on cut text, on anything sticking out, and on any error of the applet in the log.
 # Runs as root in the image of linux/tests/desktops/Dockerfile (needs cinnamon, Xvfb,
 # ImageMagick). The date is fixed: 2026-12-18, 27 Azar 1405.
@@ -125,11 +126,12 @@ inner() { # LANG THEME, on a session bus and screen of its own
   }
   press "a day" "$(day 2026-12-12)"
   check "the day is picked" "$A._title.text === '$(w "Saturday 21 Azar 1405" "شنبه ۲۱ آذر ۱۴۰۵")'"
-  opens "the app opens on the picked day" "$A.menu._getMenuItems().slice(-2)[0]" "open 2026-12-12"
-  opens "opened again, on today" "$A.menu._getMenuItems().slice(-2)[0]" "open 2026-12-18"
+  if command -v gahshomar >/dev/null; then echo "FAIL $name: gahshomar is on PATH, so opening the app shows nothing about a Flatpak"; FAILS=$((FAILS + 1)); fi
+  opens "the app opens on the picked day, with no gahshomar on PATH" "$A.menu._getMenuItems().slice(-2)[0]" "2026-12-12"
+  opens "opened again, on today" "$A.menu._getMenuItems().slice(-2)[0]" "2026-12-18"
   check "and the menu closes" "!$A.menu.isOpen"
-  opens "a new event" "$A.menu._getMenuItems().slice(-1)[0]" "open --new"
-  opens "its settings" "$A._settings" "open --settings"
+  opens "a new event" "$A.menu._getMenuItems().slice(-1)[0]" "--new"
+  opens "its settings" "$A._settings" "--settings"
   # The app's language changes; then the service stops, as in an update.
   echo "{\"lang\":\"$(w fa en)\"}" > "$GAHSHOMAR_HOME/prefs.json"
   check "a changed language shows at once" "$A._applet_tooltip_text.includes('$(w "جمعه ۲۷ آذر ۱۴۰۵" "Friday 27 Azar 1405")')"
@@ -164,14 +166,18 @@ inner() { # LANG THEME, on a session bus and screen of its own
 one() { # LANG NAME THEME DESKTOP-LOCALE SCREEN [DATE]
   local h x ok=0
   h=$(mktemp -d)
-  mkdir -p "$h/bin" "$h/run" "$h/gahshomar" "$h/.local/share/cinnamon/applets" "$h/share/dbus-1/services"
+  mkdir -p "$h/app/bin" "$h/run" "$h/gahshomar" "$h/.local/share/cinnamon/applets" "$h/share/dbus-1/services" "$h/share/applications"
   chmod 700 "$h/run"
   cp -r "$HERE/../cinnamon/gahshomar@gahshomar.org" "$h/.local/share/cinnamon/applets/"
-  printf '#!/bin/sh\necho $$ > "%s/gahshomar/service.pid"\nexec "%s" service\n' "$h" "$CLI" > "$h/bin/service"
-  # Opening the app is only noted.
-  printf '#!/bin/sh\necho "$@" > "%s/gahshomar/opened"\n' "$h" > "$h/bin/gahshomar"
-  chmod +x "$h"/bin/*
-  printf '[D-BUS Service]\nName=org.gahshomar.Gahshomar.Service\nExec=%s\n' "$h/bin/service" > "$h/share/dbus-1/services/org.gahshomar.Gahshomar.Service.service"
+  # The app as a Flatpak has it: no command on PATH, only a D-Bus service file and a launcher
+  # whose commands are whole paths. Beside the command line, a stand-in for the app's window
+  # notes how it is started.
+  cp "$CLI" "$h/app/bin/gahshomar"
+  printf '#!/bin/sh\necho $$ > "%s/gahshomar/service.pid"\nexec "%s/app/bin/gahshomar" service\n' "$h" "$h" > "$h/app/bin/service"
+  printf '#!/bin/sh\necho "$@" > "%s/gahshomar/opened"\n' "$h" > "$h/app/bin/gahshomar-gtk"
+  chmod +x "$h"/app/bin/*
+  printf '[D-BUS Service]\nName=org.gahshomar.Gahshomar.Service\nExec=%s\n' "$h/app/bin/service" > "$h/share/dbus-1/services/org.gahshomar.Gahshomar.Service.service"
+  sed "s|^Exec=gahshomar |Exec=$h/app/bin/gahshomar |" "$HERE/../data/org.gahshomar.Gahshomar.desktop" > "$h/share/applications/org.gahshomar.Gahshomar.desktop"
   echo "{\"lang\":\"$1\"}" > "$h/gahshomar/prefs.json"
   local sara="Sara\\u0027s birthday" long="Grandfather\\u0027s and grandmother\\u0027s wedding anniversary, with the whole family"
   if [ "$1" = fa ]; then sara="تولد سارا" long="سالگرد ازدواج پدربزرگ و مادربزرگ، همراه با همهٔ خانواده"; fi
@@ -182,7 +188,7 @@ JSON
   Xvfb ":$5" -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & x=$!
   for _ in $(seq 50); do [ -e "/tmp/.X11-unix/X$5" ] && break; sleep 0.1; done
   env HOME="$h" XDG_RUNTIME_DIR="$h/run" GAHSHOMAR_HOME="$h/gahshomar" GAHSHOMAR_TODAY="${6:-2026-12-18}" LANG="$4" LC_ALL="$4" \
-    PATH="$h/bin:$PATH" XDG_DATA_DIRS="$h/share:/usr/local/share:/usr/share" DISPLAY=":$5" XDG_CURRENT_DESKTOP=X-Cinnamon \
+    XDG_DATA_DIRS="$h/share:/usr/local/share:/usr/share" DISPLAY=":$5" XDG_CURRENT_DESKTOP=X-Cinnamon \
     XDG_SESSION_TYPE=x11 LIBGL_ALWAYS_SOFTWARE=1 NO_AT_BRIDGE=1 RTL_DESKTOP="$( [ "$4" = fa_IR.UTF-8 ] && echo 1 || echo 0)" \
     timeout 150 dbus-run-session -- "$0" --inner "$OUT" "$CLI" "$1" "$2" "$3" 2>"$h/bus.log" || ok=1
   kill "$x"
