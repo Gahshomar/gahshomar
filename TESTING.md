@@ -92,20 +92,30 @@ it from the times kept in a file. If that fails too, a warning says so.
 
 `testMidnight` puts the 2 x 2 widget on the Home Screen, closes the app and waits. From 00:02 it looks at
 the Control Center controls, the Home Screen widget and the Lock Screen's line, until 00:12 at most. One
-still on the old day then fails the test, and so does a clock that was put right in between. That takes 20
-to 30 minutes.
+still on the old day then fails the test, and so does a clock that was put right in between. The step took
+18 minutes in `ui-system`, and the whole job 49 (run 53206837608).
 
 - In the log, the lines that start with `MIDNIGHT` are the result: what each showed before and after and
   when, and the path: whether the control was given the new day before Control Center was opened. The
   widgets' and controls' own lines (category `midnight`, only the day) and iOS's are above them.
-- **A green job does not yet mean that the control turns by itself.** When it was given the new day only
-  once the test opened Control Center, the job passes with a warning between two lines of `#` and on the
-  run's page: nobody has seen yet whether a reload asked for by a widget reaches the control. Once a run
-  on master has shown a line `MIDNIGHT: path:`, make this warning a failure (the end of
-  `midnight-test.sh`).
+- **The control has to turn by itself.** Seen on iOS 26 (run 53206837608, `MIDNIGHT: path: a widget's
+  timeline`): the control had the new day at 00:00:46, and Control Center was opened only after the first
+  look at 00:02:02. So when the log says that it was given the new day only after the test began to open
+  Control Center (`MIDNIGHT: opening Control Center`, printed just before), or at no time, the job fails,
+  with the reason between two lines of `#` and on the run's page. No run on iOS 27 had got this far when
+  this was written.
+- That line proves it for **at least one of the two controls**, the small or the large one: both write the
+  same line into the log. Nor does the test see it when the other one turned only as Control Center was
+  opened, because it looks at them after that.
+- A log with a gap is not a control that is late. When the simulator's log does not reach from before
+  midnight to the opening of Control Center, or iOS says that it dropped messages, the same place says "NOT KNOWN"
+  with what is missing. That is a warning and the job passes. When iOS's lines are there and only ours are
+  missing, the log is whole and the job fails.
 - **Read the lines even when the job is green.** Whatever could not be placed is a warning, "not checked",
-  and without the control the test is skipped. On iOS 27 `testLockScreen` does not find our line yet, so
-  the Lock Screen is checked on iOS 26 only.
+  and without the control the test is skipped. `testLockScreen` places the Lock Screen's line. It used to
+  touch the date while iOS's editor was still opening, in the run above and in five runs on iOS 27, and was
+  skipped then. It now waits for the editor, and touches the date once more when no list opens. That is one
+  more touch inside the test, not the test again. No run has shown yet that this is enough on iOS 27.
 - It does not cover the background refresh, which a simulator never runs, nor an iPhone without a
   Gahshomar widget, nor how long iOS lets a locked iPhone wait or how it limits reloads. No test can
   promise that a real iPhone's control turns at midnight, as iOS does not.

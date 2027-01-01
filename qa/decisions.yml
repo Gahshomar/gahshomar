@@ -741,7 +741,8 @@ rules:
       control can be late, longest without a Gahshomar widget in use; no text of ours may promise
       otherwise. Decided (issue #378, comment 8291737950): it keeps its date and may sometimes be late;
       its look does not change for this. ios.yml lives through a midnight on two iOS versions
-      (testMidnight). Controls on the Mac and the Apple Watch (issue #349) need the same.
+      (testMidnight), and fails when the control was not given the new day before Control Center was
+      opened; a simulator's log with a gap is a warning. Controls on the Mac and the Apple Watch (issue #349) need the same.
     applies: [ios, ipad]
     auto: control_turns_after_midnight
 

@@ -695,12 +695,13 @@ final class GahshomarUITests: XCTestCase {
         XCUIDevice.shared.press(.home)
     }
 
-    func openControlCenter(_ system: XCUIApplication) {
+    func openControlCenter(_ system: XCUIApplication, justBefore: () -> Void = {}) {
         sleep(1)
         step("Open Control Center", "باز کردن مرکز کنترل")
         // From the top right corner; an iPhone with a Home button opens it from the bottom.
         let homeButton = XCUIScreen.main.screenshot().image.size.height < 700
         let from = CGVector(dx: homeButton ? 0.5 : 0.93, dy: homeButton ? 0.999 : 0.004)
+        justBefore()
         system.coordinate(withNormalizedOffset: from).press(
             forDuration: 0.05, thenDragTo: system.coordinate(withNormalizedOffset: CGVector(dx: from.dx, dy: homeButton ? 0.4 : 0.6)))
         sleep(2)
@@ -725,11 +726,33 @@ final class GahshomarUITests: XCTestCase {
             sleep(2)
             XCUIDevice.shared.press(.home)
         }
-        func find(_ what: String, _ e: XCUIElement) throws {
-            if e.waitForExistence(timeout: 8) { return }
+        func stopped(_ what: String) -> XCTSkip {
             snap("lock-screen-stopped")
             print("Lock Screen: no \(what)\n\(system.debugDescription)")
-            throw XCTSkip("the Lock Screen has no \(what) here")
+            return XCTSkip("the Lock Screen has no \(what) here")
+        }
+        func find(_ what: String, _ e: XCUIElement) throws {
+            if !e.waitForExistence(timeout: 8) { throw stopped(what) }
+        }
+        // Only for a screen that stands still: while one moves, asking `isHittable` may fail the test.
+        func canTap(_ e: XCUIElement) -> Bool { e.exists && !e.frame.isEmpty && e.isHittable }
+        func within(_ seconds: TimeInterval, _ ready: () -> Bool) -> Bool {
+            let end = Date().addingTimeInterval(seconds)
+            while Date() < end {
+                if ready() { return true }
+                usleep(500_000)
+            }
+            return ready()
+        }
+        // Waits until it is there and was at the same place twice, half a second apart.
+        func standsStill(_ e: XCUIElement, atMost seconds: TimeInterval) -> Bool {
+            var last = CGRect.zero
+            return within(seconds) {
+                let now = e.exists ? e.frame : CGRect.zero
+                let still = !now.isEmpty && now == last
+                last = now
+                return still
+            }
         }
         func item(_ format: String) -> XCUIElement {
             system.descendants(matching: .any).matching(NSPredicate(format: format)).firstMatch
@@ -750,13 +773,36 @@ final class GahshomarUITests: XCTestCase {
         // Some versions first ask which of the two screens to change.
         let which = item("elementType == 9 AND label CONTAINS[c] 'Lock Screen'")
         if which.exists { touch(which); sleep(3) }
+        // The editor can still be opening now, and then a touch on the date is lost: on iOS 26 (ios.yml run
+        // 53206837608) and in five runs on iOS 27 until 2027-01-01. Its Done button comes first, the box
+        // around the date, which takes the touch, a moment later.
+        let done = item("elementType == 9 AND label ==[c] 'Done'")
+        if !standsStill(done, atMost: 30) {
+            try find("Done button: the editor did not open", done)
+            print("Lock Screen: the Done button did not stand still; going on, since it is there")
+        }
+        let date = item("elementType == 9 AND identifier == 'inline-widget-reticle-view'")
+        _ = standsStill(date, atMost: 10)
+        sleep(2)
         snap("lock-screen-3-editor")
-        // The date stands right above the clock.
-        system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.105)).tap()
-        sleep(3)
-        snap("lock-screen-4-choices")
+        func touchDate() {
+            // Without that name: the date stands right above the clock.
+            if date.exists { touch(date) } else { system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.105)).tap() }
+        }
         // Not the app's card in the app switcher, which the small iPhone tapped (ios.yml run 52925385140).
         let ours = item("(label CONTAINS[c] 'Gahshomar' OR label CONTAINS 'گاه' OR label CONTAINS '۱۴۰') AND NOT (identifier BEGINSWITH 'card:')")
+        let title = item("label ==[c] 'Choose Widget'")
+        touchDate()
+        var listed = within(10) { ours.exists || title.exists }
+        // The list covers Done. Where Done can still be tapped, the touch did nothing: once more, and only once.
+        if !listed && canTap(done) {
+            print("Lock Screen: the list of choices did not open; touching the date once more")
+            touchDate()
+            listed = within(10) { ours.exists || title.exists }
+        }
+        if !listed && canTap(done) { throw stopped("list of choices") }
+        sleep(2)
+        snap("lock-screen-4-choices")
         for _ in 0..<6 where !ours.exists { system.swipeUp() }
         try find("line of Gahshomar", ours)
         step("Choose Gahshomar's line", "انتخاب گاه‌شمار")
@@ -764,8 +810,7 @@ final class GahshomarUITests: XCTestCase {
         sleep(4)
         snap("lock-screen-5-chosen")
         // The list lies over the editor: a tap beside it closes it.
-        let done = item("elementType == 9 AND label ==[c] 'Done'")
-        if !(done.exists && done.isHittable) { system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)).tap(); sleep(2) }
+        if !canTap(done) { system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)).tap(); sleep(2) }
         try find("Done button", done)
         touch(done)
         sleep(3)

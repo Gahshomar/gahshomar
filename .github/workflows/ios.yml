@@ -45,10 +45,10 @@ jobs:
   ios:
     name: ${{ matrix.suite }}
     runs-on: macos-15
-    # The longest of them took up to 45 minutes (`ui`, before SYSTEM_TESTS got a Mac of their own).
-    # `small` takes up to 33 without testSearch, and that test may wait for the simulator's search and
-    # repeat its own search: about 35 minutes at worst, an estimate (TESTING.md). `ui-system` took 28
-    # without the midnight test, which takes about 20 to 30 and is stopped after about 36.
+    # The longest of them is `ui-system`: 49 minutes with the midnight test (run 53206837608), which took
+    # 18 of them and is stopped after about 36. `small` takes up to 33 without testSearch, and that test
+    # may wait for the simulator's search and repeat its own search: about 35 minutes at worst, an
+    # estimate (TESTING.md).
     timeout-minutes: 95
     strategy:
       fail-fast: false
@@ -390,8 +390,8 @@ jobs:
           # What the simulator's own search said about the app's items in the same time.
           xcrun simctl spawn booted log show --last 90m --style compact \
             --predicate 'eventMessage CONTAINS "org.gahshomar" AND (process == "searchd" OR process CONTAINS[c] "spotlight")' | tail -n 200 || true
-      # As in `ui-system` above. The Lock Screen's line is not placed on iOS 27 yet (testLockScreen is skipped
-      # there), so a warning says that it is not checked.
+      # As in `ui-system` above. Where testLockScreen was skipped, as in five runs on iOS 27 until 2027-01-01,
+      # a warning says that the Lock Screen's line is not checked.
       - name: Over midnight (Control Center, Home Screen, Lock Screen)
         if: matrix.system == 'only'
         timeout-minutes: 45

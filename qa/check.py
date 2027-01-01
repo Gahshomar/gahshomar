@@ -746,7 +746,8 @@ MIDNIGHT_SCRIPT = 'ios/scripts/midnight-test.sh'
 def control_turns_after_midnight(files):
     """The three ways to the Control Center control's new day without a server, and the test that lives
     through a midnight, on both iOS versions, with a step after it that always runs and puts the Mac's
-    clock right if the test's own end did not (what the script does is tested in qa/test_qa.py)."""
+    clock right if the test's own end did not. The script also fails when the control had the new day only
+    once Control Center was opened (what it does is tested in qa/test_qa.py)."""
     def read(path):
         return (text_of(os.path.join(ROOT, path)) or '') if os.path.exists(os.path.join(ROOT, path)) else ''
     bad = []
@@ -761,9 +762,13 @@ def control_turns_after_midnight(files):
         bad.append(f'{IOS_APP}: the background refresh does not ask for the next night and reload the control')
     if 'func testMidnight()' not in read(MIDNIGHT_TEST) or 'XCTAssertTrue(left.isEmpty' not in read(MIDNIGHT_TEST):
         bad.append(f'{MIDNIGHT_TEST}: no testMidnight that fails when a surface stays on the old day')
+    if 'print("MIDNIGHT: opening Control Center on ' not in read(MIDNIGHT_TEST):
+        bad.append(f'{MIDNIGHT_TEST}: does not say when it opens Control Center, which {MIDNIGHT_SCRIPT} compares with')
     script = read(MIDNIGHT_SCRIPT)
     if '\ntrap restore EXIT\n' not in script.partition('sudo date "')[0] or 'sudo date -u' not in script or re.search(r'^[^#\n]*\bsntp\b', script, re.M):
         bad.append(f'{MIDNIGHT_SCRIPT}: does not put the Mac\'s clock right at its end, without a time server')
+    if '\nsys.exit(failed)\nPY\n' not in script or not script.endswith('\nif [ "$status" = 0 ]; then status=$turned; fi\nexit "$status"\n'):
+        bad.append(f'{MIDNIGHT_SCRIPT}: passes when the control turns only once Control Center is opened')
     jobs = (yaml.safe_load(read('.github/workflows/ios.yml')) or {}).get('jobs') or {}
     for job, only in (('ios', "matrix.suite == 'ui-system'"), ('newest', "matrix.system == 'only'")):
         steps = (jobs.get(job) or {}).get('steps') or []
