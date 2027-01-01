@@ -67,7 +67,7 @@ class DateGlance extends WatchUi.GlanceView {
     function dateSize(dc as Dc, date as String, w as Number, h as Number) as Number {
         var sizes = Store.isFa() ? [Txt.G, Txt.K, Txt.H, Txt.J] : [Txt.G, Txt.K, Txt.H];
         for (var i = 0; i < sizes.size(); i++) {
-            // That size's letters are low too, so it may come as close to the edge as the smallest.
+            // That size's letters are low, so it may be as wide as the smallest may (limit).
             var max = sizes[i] == Txt.J ? limit(w) : room(w);
             if (Txt.width(dc, sizes[i], date) <= max && Txt.height(dc, sizes[i]) <= h) {
                 return sizes[i];

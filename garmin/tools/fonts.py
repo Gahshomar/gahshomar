@@ -34,8 +34,8 @@ SIZES = {
     "k": (0.084, 18, "Bold"),  # for longer dates
     "h": (0.072, 14, "Bold"),  # for the longest dates
     # Where the round edge leaves the row little room (watches without a Down button) and the
-    # longest dates do not fit in "h": about 70% of "g", and lighter, which is narrower.
-    "j": (0.069, 14, "Regular"),
+    # longest dates do not fit in "h": about 70% of "g".
+    "j": (0.069, 14, "Bold"),
 }
 PUA = 0xE000
 ZWJ = "\u200d"

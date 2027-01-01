@@ -15,8 +15,7 @@ module Txt {
     const G = 4;
     const K = 5; // a long date
     const H = 6; // the longest dates
-    // Persian only, for the longest dates in a row under the round edge: about 70% of G, and
-    // lighter, which is narrower.
+    // Persian only, for the longest dates in a row under the round edge: about 70% of G.
     const J = 7;
     const N = 8; // where even those do not fit: narrower than any English font of the watch
 
