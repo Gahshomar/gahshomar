@@ -955,3 +955,78 @@ def test_the_garmin_device_check_knows_a_bad_watch():
     done = subprocess.run([sys.executable, os.path.join(check.ROOT, 'garmin/tools/check-devices.py'), '--self-test'],
                           capture_output=True, text=True)
     assert done.returncode == 0, done.stdout + done.stderr
+
+
+def kotlin_files(tmp_path, table, more=None):
+    garmin_files(tmp_path, {**{path: '\n'.join(words) for path, words in table.items()}, **(more or {})})
+
+
+def test_a_shortened_name_on_androids_pinned_tab_or_month_grid_fails(tmp_path, monkeypatch):
+    assert check.android_long_names_whole(check.tracked()) == []
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    grid = '@Composable\nfun MonthGrid12(f: Fmt) {\n    Text(\n        names[m - 1], maxLines = 1, softWrap = false, style = style,\n    )\n}\n'
+    kotlin_files(tmp_path, check.LONG_NAME_TESTS, {check.APP_KT + 'ui/Pinned.kt': 'Text(t, style = small)\n',
+                                                   check.APP_KT + 'ui/CalendarParts.kt': grid})
+    assert check.android_long_names_whole([]) == []
+    # The name on one line ending in "…" again, the months each in the usual style, and the sweep without the largest text.
+    garmin_files(tmp_path, {check.APP_KT + 'ui/Pinned.kt': 'Row {\nText(t, maxLines = 1, overflow = TextOverflow.Ellipsis)\n',
+                            check.APP_KT + 'ui/CalendarParts.kt': grid.replace('softWrap = false, style = style', 'overflow = TextOverflow.Ellipsis, style = labelLarge'),
+                            check.APP_TESTS + 'LayoutSweepTest.kt': 'longNameWhole(unmerged\nlistOf(1f, 1.3f)\n            problems += check(frame, unmerged, lang)'})
+    bad = check.android_long_names_whole([])
+    assert len(bad) == 4 and 'Pinned.kt:2' in bad[0] and '"…"' in bad[1] and 'one common style' in bad[2] and '2f' in bad[3], bad
+    # The sweep's checks only for some text sizes again.
+    garmin_files(tmp_path, {check.APP_TESTS + 'LayoutSweepTest.kt': 'longNameWhole(unmerged\nlistOf(1f, 1.3f, 2f)\n            if (scale < 2f) problems += check(frame, unmerged, lang)'})
+    assert 'problems += check(frame, unmerged, lang)' in check.android_long_names_whole([])[-1]
+    os.remove(tmp_path / (check.APP_TESTS + 'MonthGridTest.kt'))
+    assert check.android_long_names_whole([])[-1] == check.APP_TESTS + 'MonthGridTest.kt is missing'
+
+
+def test_a_watch_app_that_keeps_yesterday_fails(tmp_path, monkeypatch):
+    assert check.wear_reads_the_day_again(check.tracked()) == []
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    activity = ('\nclass WearActivity : ComponentActivity() {\n'
+                '    private fun readDay() {\n        day = today()\n        handler.postDelayed(atMidnight, millisToMidnight())\n    }\n\n'
+                '    override fun onStart() {\n        ' + '; '.join(f'addAction({a})' for a in check.WEAR_DAY_ACTIONS) + '\n        readDay()\n    }\n\n'
+                '    override fun onResume() {\n        super.onResume()\n        readDay()\n    }\n\n'
+                '    override fun onStop() {\n        unregisterReceiver(clockChanged)\n        handler.removeCallbacks(atMidnight)\n    }\n}\n')
+    kotlin_files(tmp_path, check.WEAR_DAY_TESTS, {check.WEAR_KT: activity})
+    assert check.wear_reads_the_day_again([]) == []
+    # As it was: the day read once, when the activity is made.
+    garmin_files(tmp_path, {check.WEAR_KT: '\nclass WearActivity : ComponentActivity() {\n    override fun onResume() {\n        super.onResume()\n        pullPhoneState(this)\n    }\n}\n'})
+    bad = check.wear_reads_the_day_again([])
+    assert len(bad) == 6 and 'midnight' in bad[0] and 'onResume()' in bad[1] and 'ACTION_DATE_CHANGED' in bad[2] and 'onStop()' in bad[5], bad
+    # A timer that is never stopped, and the tests gone.
+    garmin_files(tmp_path, {check.WEAR_KT: activity.replace('        handler.removeCallbacks(atMidnight)\n', '')})
+    os.remove(tmp_path / check.WEAR_DAY_TEST)
+    bad = check.wear_reads_the_day_again([])
+    assert len(bad) == 2 and 'onStop()' in bad[0] and bad[1] == check.WEAR_DAY_TEST + ' is missing', bad
+    garmin_files(tmp_path, {check.WEAR_KT: 'fun WearApp() {}\n'})
+    assert check.wear_reads_the_day_again([]) == [check.WEAR_KT + ': no WearActivity']
+
+
+def test_androids_app_language_outside_its_version_check_fails(tmp_path, monkeypatch):
+    assert check.android_language_with_system(check.tracked()) == []
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    language = ('object AppLanguage {\n'
+                '    fun fromSystem(context: Context, store: Store = Store.get(context)) {\n        if (Build.VERSION.SDK_INT < 33) return\n        val lm = context.getSystemService(LocaleManager::class.java)\n    }\n\n'
+                '    fun toSystem(context: Context, store: Store = Store.get(context)) {\n        if (Build.VERSION.SDK_INT < 33) return\n    }\n\n'
+                '    fun phoneRtl(context: Context): Boolean {\n        val phone = if (Build.VERSION.SDK_INT >= 33) runCatching { context.getSystemService(LocaleManager::class.java)?.systemLocales?.get(0) }.getOrNull() else null\n        return phone != null\n    }\n\n'
+                '    private fun write(lm: LocaleManager, lang: Lang) {\n    }\n}\n')
+    kotlin_files(tmp_path, check.APP_LANGUAGE_WORDS, {check.APP_LANGUAGE: language})
+    assert check.android_language_with_system([]) == []
+    # A widget that takes the phone's direction from the app's own resources, and the phone's direction read from them on every Android.
+    widgets = check.APP_KT + 'glance/Widgets.kt'
+    garmin_files(tmp_path, {widgets: 'val flip = f.rtl != (ctx.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL)\n',
+                            check.APP_LANGUAGE: language.replace('if (Build.VERSION.SDK_INT >= 33) runCatching { context.getSystemService(LocaleManager::class.java)?.systemLocales?.get(0) }.getOrNull() else null', 'null')})
+    bad = check.android_language_with_system([])
+    assert len(bad) == 3 and 'phoneRtl()' in bad[0] and 'Widgets.kt: reads' in bad[1] and 'AppLanguage.phoneRtl(ctx)' in bad[2], bad
+    kotlin_files(tmp_path, check.APP_LANGUAGE_WORDS, {check.APP_LANGUAGE: language})
+    assert check.android_language_with_system([]) == []
+    # No check of the version in one, a way round it, the system's language used elsewhere, and the setting with its own copy.
+    garmin_files(tmp_path, {check.APP_LANGUAGE: language.replace('        if (Build.VERSION.SDK_INT < 33) return\n    }', '    }').replace('private fun write', 'fun write'),
+                            check.APP_KT + 'ui/Settings.kt': 'getSystemService(LocaleManager::class.java).applicationLocales = list\n',
+                            check.APP_KT + 'ui/Dialogs.kt': 's.updatePrefs(p.copy(lang = l))\n'})
+    bad = check.android_language_with_system([])
+    assert len(bad) == 4 and 'toSystem()' in bad[0] and 'write()' in bad[1] and 'Settings.kt' in bad[2] and 'withLang' in bad[3], bad
+    os.remove(tmp_path / check.APP_LANGUAGE)
+    assert check.android_language_with_system([])[0] == check.APP_LANGUAGE + ' is missing'

@@ -26,14 +26,15 @@ private const val A = TODAY
 private const val B = "2027-01-03"
 private const val C = "2027-01-11"
 private const val NAMED = "2026-12-21" // an occasion, whose name makes the row taller on a phone
+private const val LONG = "2026-05-21" // the day of the event with the long name, on a phone a row of several lines
 
 /** Moving a pinned date: the row stays under the finger however slow, still or long the drag
  *  is, nothing hangs between two places, and the row lands where it was let go. */
 abstract class PinDragTests(private val tab: Tab, private val lang: Lang, private val dark: Boolean = false) {
     @get:Rule val rule = createComposeRule()
 
-    private fun open(pins: List<String> = listOf(A, B, C)): AppState {
-        val s = testState(lang, pins = pins)
+    private fun open(pins: List<String> = listOf(A, B, C), events: String = SAMPLES): AppState {
+        val s = testState(lang, events = events, pins = pins)
         s.tab = tab
         rule.setContent { GahshomarTheme(rtl = lang == Lang.FA, dark = dark) { GahshomarApp(s) } }
         rule.waitForIdle()
@@ -221,6 +222,18 @@ abstract class PinDragTests(private val tab: Tab, private val lang: Lang, privat
         down(handle(A)); follow(A, end, 50); up()
         assertEquals(listOf(NAMED, C, "2027-01-05", A), s.pins)
         atRest(NAMED, C, "2027-01-05", A)
+    }
+
+    /** A row made tall by a long event name: others pass it, and it passes others, by the handle. */
+    @Test fun aRowWithALongEventName() {
+        val s = open(listOf(A, LONG, C), SAMPLES_AND_LONG)
+        if (tab == Tab.Pinned) assertTrue("the long name makes its row taller: ${row(LONG)} / ${row(A)}", row(LONG).height > row(A).height + 10f)
+        down(handle(A)); follow(A, row(C).bottom - row(A).bottom, 50); up()
+        assertEquals(listOf(LONG, C, A), s.pins)
+        atRest(LONG, C, A)
+        down(handle(LONG)); follow(LONG, row(C).height * 0.7f, 20); up()
+        assertEquals(listOf(C, LONG, A), s.pins)
+        atRest(C, LONG, A)
     }
 }
 

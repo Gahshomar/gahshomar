@@ -55,6 +55,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,6 +67,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -76,7 +79,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.layout
@@ -111,6 +114,18 @@ fun CalendarSwitch(s: AppState, modifier: Modifier = Modifier) {
     val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
     androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
     val roomy = maxWidth.value / scale >= 250f
+    // The labels step down to 10 sp. Where even that is wider than half the switch (the largest text, in a
+    // narrow pane with Today beside the switch), the smallest size is the one at which "Gregorian" is whole.
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val label = MaterialTheme.typography.labelLarge
+    val names = listOf(CalendarKind.PERSIAN, CalendarKind.GREGORIAN).map { f.calName(it) }
+    val half = with(LocalDensity.current) { (maxWidth / 2 - SWITCH_PADDING * 2).toPx() }
+    val smallest = remember(measurer, label, names, half, roomy) {
+        fun fits(size: Float) = names.all { measurer.measure(it, label.copy(fontSize = size.sp), softWrap = false, maxLines = 1).size.width <= half }
+        var size = SWITCH_SMALLEST
+        if (!roomy) while (size > 1f && !fits(size)) size -= 0.25f
+        size.sp
+    }
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().tourTarget(s, TourStep.Calendar)) {
         listOf(CalendarKind.PERSIAN, CalendarKind.GREGORIAN).forEachIndexed { i, c ->
             SegmentedButton(
@@ -118,18 +133,27 @@ fun CalendarSwitch(s: AppState, modifier: Modifier = Modifier) {
                 onClick = { s.setCalendar(c) },
                 shape = SegmentedButtonDefaults.itemShape(i, 2),
                 icon = { if (roomy) SegmentedButtonDefaults.Icon(s.cal == c) },
-                contentPadding = if (roomy) SegmentedButtonDefaults.ContentPadding else androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp),
+                contentPadding = if (roomy) SegmentedButtonDefaults.ContentPadding else androidx.compose.foundation.layout.PaddingValues(horizontal = SWITCH_PADDING),
             ) {
                 // Large text on a small phone: the label steps down a little rather than being cut.
                 Text(
                     f.calName(c), maxLines = 1, softWrap = false,
-                    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = MaterialTheme.typography.labelLarge.fontSize),
+                    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = smallest, maxFontSize = MaterialTheme.typography.labelLarge.fontSize),
                 )
             }
         }
     }
     }
 }
+
+/** The smallest size of the calendar switch's labels, in sp, where they fit at it. */
+private const val SWITCH_SMALLEST = 10f
+
+/** The room beside a label of the calendar switch in a narrow row. */
+private val SWITCH_PADDING = 6.dp
+
+/** The largest text size the day number of the "today" icon follows: beyond it two digits leave the page. */
+private const val TODAY_GLYPH_LARGEST = 1.3f
 
 /** The "today" icon: a small calendar page with today's day number. */
 @Composable
@@ -139,7 +163,12 @@ fun TodayGlyph(s: AppState, size: Dp = 22.dp) {
         Modifier.size(size).border(2.dp, MaterialTheme.colorScheme.onSurfaceVariant, RoundedCornerShape(4.dp)),
         contentAlignment = Alignment.Center,
     ) {
-        Text(s.fmt.num(n), fontSize = (size.value * 0.48f).sp, fontWeight = FontWeight.Bold, lineHeight = (size.value * 0.5f).sp)
+        // Part of an icon: the number grows with the text size as far as the page has room (1.3)
+        // and no further. At Android's largest text (2.0) it was cut.
+        val d = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides if (d.fontScale > TODAY_GLYPH_LARGEST) Density(d.density, TODAY_GLYPH_LARGEST) else d) {
+            Text(s.fmt.num(n), Modifier.testTag("today-number"), fontSize = (size.value * 0.48f).sp, fontWeight = FontWeight.Bold, lineHeight = (size.value * 0.5f).sp)
+        }
     }
 }
 
@@ -216,28 +245,50 @@ fun QuickNav(s: AppState, modifier: Modifier = Modifier, narrowArrows: Boolean =
 @Composable
 fun MonthGridMenu(open: Boolean, dismiss: () -> Unit, f: Fmt, calendar: CalendarKind, year: Int, selected: Int, pick: (Int) -> Unit) {
     DropdownMenu(expanded = open, onDismissRequest = dismiss) {
-        MonthGrid12(f, calendar, selected, Modifier.width(312.dp).padding(horizontal = 8.dp), pick)
+        MonthGrid12(f, calendar, selected, pick)
     }
 }
 
+/** All twelve names in one size: the usual one, or with large text the largest at which the longest
+ *  name ("Ordibehesht", «اردیبهشت», "September") still stands whole in its cell. */
 @Composable
-fun MonthGrid12(f: Fmt, calendar: CalendarKind, selected: Int, modifier: Modifier = Modifier, pick: (Int) -> Unit) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+fun MonthGrid12(f: Fmt, calendar: CalendarKind, selected: Int, pick: (Int) -> Unit) {
+    // A set width and not a measured one: a menu asks its content how wide it would like to be.
+    val width = 312.dp
+    val edge = 8.dp
+    val gap = 4.dp
+    val high = 44.dp
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val usual = MaterialTheme.typography.labelLarge
+    val names = (1..12).map { f.monthName(calendar, it) }
+    val style = remember(names, usual, density) {
+        // A little clear of the cell's round ends.
+        val room = with(density) { ((width - edge * 2 - gap * 2) / 3 - 8.dp).toPx() }
+        val tall = with(density) { high.toPx() }
+        fun at(k: Float) = if (k < 1f) usual.copy(fontSize = usual.fontSize * k, lineHeight = usual.lineHeight * k) else usual
+        /** How much of its cell the name that needs most takes at this size: over 1 does not fit. */
+        fun need(k: Float) = names.maxOf { measurer.measure(it, at(k), softWrap = false, maxLines = 1).size.let { s -> maxOf(s.width / room, s.height / tall) } }
+        var k = minOf(1f, 1f / need(1f))
+        // Letters do not shrink exactly in step with the size.
+        while (k > 0.3f && need(k) > 1f) k *= 0.98f
+        at(k)
+    }
+    Column(Modifier.width(width).padding(horizontal = edge), verticalArrangement = Arrangement.spacedBy(gap)) {
         for (r in 0 until 4) {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                 for (c in 0 until 3) {
                     val m = r * 3 + c + 1
                     val on = m == selected
                     Box(
-                        Modifier.weight(1f).height(44.dp).clip(CircleShape)
+                        Modifier.weight(1f).height(high).clip(CircleShape)
                             .background(if (on) MaterialTheme.colorScheme.primary else Color.Transparent)
                             .clickable(role = Role.Button) { pick(m) }
                             .semantics { this.selected = on },
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            f.monthName(calendar, m), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.labelLarge,
+                            names[m - 1], maxLines = 1, softWrap = false, style = style,
                             color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                         )
                     }
@@ -271,6 +322,9 @@ fun YearMenu(open: Boolean, dismiss: () -> Unit, f: Fmt, year: Int, pick: (Int) 
  *  weeks are cut, down to the selected day's week alone. */
 @Composable
 fun MonthGridView(s: AppState, cellHeight: Dp = 46.dp, modifier: Modifier = Modifier, tapPins: Boolean = false, less: (() -> Float)? = null) {
+    // A week is never lower than a day number's line: at the largest text the low weeks of a short window cut the numbers.
+    @Suppress("NAME_SHADOWING")
+    val cellHeight = maxOf(cellHeight, with(LocalDensity.current) { MaterialTheme.typography.bodyLarge.lineHeight.toDp() })
     @Suppress("UNUSED_VARIABLE") val r = s.rev
     val f = s.fmt
     val grid = s.grid()

@@ -50,7 +50,7 @@ fun openApp(context: Context): PendingIntent = PendingIntent.getActivity(
     PendingIntent.FLAG_IMMUTABLE,
 )
 
-private fun millisToMidnight(): Long {
+internal fun millisToMidnight(): Long {
     val zone = ZoneId.systemDefault()
     val next = LocalDate.now(zone).plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
     return next - System.currentTimeMillis() + 5_000
