@@ -717,6 +717,26 @@ def web_labels_from_strings(files):
     return bad
 
 
+WIDGET_VIEWS = 'ios/GahshomarWidgets/Views/WidgetViews.swift'
+WIDGET_TIMELINE = ['DayTimeline.days()', 'entries: days.map', 'policy: .after(midnight)', 'ControlCenter.shared.reloadAllControls()']
+
+
+def widgets_timeline_week_ahead(files):
+    """The widgets' provider gives the days of DayTimeline (today and seven more), still asks for a
+    new timeline after midnight and reloads the control then; the kit's default is seven days ahead."""
+    bad = []
+    path = os.path.join(ROOT, WIDGET_VIEWS)
+    text = text_of(path) if os.path.exists(path) else ''
+    body = re.search(r'struct DayProvider: TimelineProvider \{.*?\n\}\n', text, re.S)
+    if not body:
+        return [f'{WIDGET_VIEWS}: no DayProvider']
+    bad += [f'{WIDGET_VIEWS}: DayProvider has no {w}' for w in WIDGET_TIMELINE if w not in body.group(0)]
+    kit = os.path.join(ROOT, 'ios/GahshomarKit/Sources/GahshomarKit/DayTimeline.swift')
+    if not os.path.exists(kit) or 'ahead: Int = 7' not in text_of(kit):
+        bad.append('ios/GahshomarKit/Sources/GahshomarKit/DayTimeline.swift: days() does not look 7 days ahead by default')
+    return bad
+
+
 def ci_runs_what_changed(files):
     import ci_paths
     return ci_paths.missing()
@@ -729,7 +749,7 @@ CHECKS = {f.__name__: f for f in [ci_runs_what_changed, icons_match_canonical, m
                                   occasion_dates_match_the_core, typed_dates_read_by_the_core, dates_claimed_as_known,
                                   months_of_1290_to_1303_one_table, clear_all_beside_title,
                                   lock_line_between_dates, windows_no_agent_registry,
-                                  web_offline_by_workbox, web_labels_from_strings]}
+                                  web_offline_by_workbox, web_labels_from_strings, widgets_timeline_week_ahead]}
 
 # Rules that need the full git history or a slow tool; CI runs them, `--quick` skips them.
 SLOW = {'site_pictures_current'}
