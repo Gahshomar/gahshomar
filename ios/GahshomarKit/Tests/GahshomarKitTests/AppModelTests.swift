@@ -442,15 +442,32 @@ struct AppModelTests {
     @Test func searchReport() {
         #expect(Spotlight.report == nil)
         var r = Spotlight.Report()
-        #expect(r.line(for: "Violin", query: "none") == "asked=0 write=none deletion=none query=none")
-        r.ask(["Yalda night", "Violin exam"])
-        #expect(r.line(for: "Violin", query: "0") == "asked=1 write=waiting deletion=none query=0")
-        r.write = Spotlight.Report.answer(nil)
-        r.deletion = "waiting"
-        #expect(r.line(for: "Violin", query: "1") == "asked=1 write=ok deletion=waiting query=1")
+        #expect(r.line(for: "Violin", query: "none") == "call=0 asked=0 write=none deletion=none query=none")
+        r.begin()
+        let first = r.ask(["Yalda night", "Violin exam"])
+        #expect(r.line(for: "Violin", query: "0") == "call=1 asked=1 write=waiting deletion=none query=0")
+        r.written(first, Spotlight.Report.answer(nil))
+        let deletion = r.askDeletion()
+        #expect(r.line(for: "Violin", query: "1") == "call=1 asked=1 write=ok deletion=waiting query=1")
         struct Refused: Error, CustomStringConvertible { var description: String { "no\nspace" } }
-        r.write = Spotlight.Report.answer(Refused())
-        #expect(r.line(for: "Violin", query: "0") == "asked=1 write=failed (no space) deletion=waiting query=0")
+        // The same items once more in the same call: only the newest write's own answer counts.
+        let second = r.ask(["Yalda night", "Violin exam"])
+        r.written(first, "ok")
+        #expect(r.write == "waiting")
+        r.written(second, Spotlight.Report.answer(Refused()))
+        #expect(r.line(for: "Violin", query: "0") == "call=1 asked=1 write=failed (no space) deletion=waiting query=0")
+        // A new call: late answers to the one before it do not fill its report.
+        r.begin()
+        r.written(second, "ok")
+        r.deleted(deletion, "ok")
+        #expect(r.line(for: "Violin", query: "none") == "call=2 asked=0 write=none deletion=none query=none")
+        let third = r.ask(["Yalda night"]), deletionNow = r.askDeletion()
+        r.written(second, "failed")
+        r.deleted(deletion, "failed")
+        #expect(r.line(for: "Violin", query: "none") == "call=2 asked=0 write=waiting deletion=waiting query=none")
+        r.written(third, "ok")
+        r.deleted(deletionNow, "ok")
+        #expect(r.line(for: "Violin", query: "0") == "call=2 asked=0 write=ok deletion=ok query=0")
     }
 
     /// Every name and phrase of the Shortcuts actions is in Persian too.

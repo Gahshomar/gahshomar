@@ -16,20 +16,34 @@ final class SearchProbe {
     @ObservationIgnored private var query: CSSearchQuery?
     @ObservationIgnored private var number = 0
     @ObservationIgnored private var asked = Date.distantPast
+    /// The call of `Spotlight.index` that `found` belongs to.
+    @ObservationIgnored private var call = 0
 
     init(_ word: String) {
         self.word = word
         Spotlight.report = Spotlight.Report()
     }
 
-    /// Asks anew every two seconds, as long as the app is on screen.
+    /// Asks anew every two seconds, as long as the app is on screen. With the event editor open there are two
+    /// lines and two of these loops; they share the one question.
     func watch() async {
         while !Task.isCancelled {
+            forgetOldAnswer()
             // One question at a time; one without an answer for half a minute is given up.
             if query == nil || Date().timeIntervalSince(asked) > 30 { ask() }
             show()
             try? await Task.sleep(for: .seconds(2))
         }
+    }
+
+    /// Once the app has written its items anew, what it found before that no longer counts.
+    private func forgetOldAnswer() {
+        guard let now = Spotlight.report?.call, now != call else { return }
+        call = now
+        found = "none"
+        query?.cancel()
+        query = nil
+        number += 1 // an answer still under way is not taken
     }
 
     private func show() {
@@ -48,7 +62,8 @@ final class SearchProbe {
     }
 
     private func take(_ answer: String, of question: Int) {
-        guard question == number else { return } // given up meanwhile
+        forgetOldAnswer()
+        guard question == number else { return } // given up meanwhile, or asked before the newest write
         found = answer
         query = nil
         show()
@@ -74,7 +89,8 @@ final class SearchProbe {
     }
 }
 
-/// The line itself. Clear, so that it is in no picture; the test reads it by its identifier.
+/// The line itself, over the app and once more over the event editor, which covers the first. Clear,
+/// so that it is in no picture; the test reads it by its identifier.
 struct SearchProbeLine: View {
     let probe: SearchProbe
 

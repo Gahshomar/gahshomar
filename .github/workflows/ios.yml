@@ -47,7 +47,7 @@ jobs:
     runs-on: macos-15
     # The longest of them took up to 45 minutes (`ui`, before SYSTEM_TESTS got a Mac of their own).
     # `small` takes up to 33 without testSearch, and that test may wait for the simulator's search and
-    # repeat its own search: about 35 minutes at worst (TESTING.md).
+    # repeat its own search: about 35 minutes at worst, an estimate (TESTING.md).
     timeout-minutes: 85
     strategy:
       fail-fast: false

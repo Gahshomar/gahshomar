@@ -92,10 +92,14 @@ every iPhone release. It repeats its search inside itself; no job and no other t
    most, until the app finds the event in the index itself (`-GahshomarSearchProbe`, a launch argument
    that only this test gives). If the app does not say within about 20 seconds that it asked for the
    event to be written, or the write was refused, the test fails and says that the app is at fault. If it
-   asked and has no answer yet, the simulator's search is slow: the test goes on.
+   asked and has no answer yet, the simulator's search is slow: the test goes on. An answer counts only
+   for the write it belongs to. If what the app says cannot be read, or not which write it is about, that
+   is not known: the log says so, an older reading never stands in for it, and where the test needs to
+   know it (during this wait, and before a repeat) it fails with that reason. The app says it over the event editor too, which the second search leaves open.
 2. It searches, and looks at the results of a search for a minute or more, typing the last letter again.
    Only when they have nothing for the words, or the search's screen does not work, it ends the search,
-   goes back to the app and reads anew that the app asked for the write and was not refused. Then it
+   goes back to the app and reads anew that the app, since it was left for this search, asked for the
+   write and was not refused. If that cannot be read there is no repeat, and the test fails. Then it
    waits half a minute, and while the app does not find the event in the index up to two and a half
    minutes more, and searches again: four times at most in the whole test, and none is begun once
    20 minutes have passed.
@@ -105,12 +109,14 @@ every iPhone release. It repeats its search inside itself; no job and no other t
    search that opens without its field is closed and opened again, five times at most for each search
    ("testSearch opened the search again", with the count). When the simulator does not bring the running
    app back to the front within XCTest's minute, it is asked once more (`bringBack`, "The simulator did
-   not bring the app back"); a second loss fails the test.
+   not bring the app back"); a second loss fails the test. An app that iOS ended meanwhile, or that
+   crashed, is not started again: the test fails and says that the app no longer runs, not that it
+   failed to write to the search.
 5. A wrong date fails at once. The deleted event may stay in the results for some seconds: it is looked
    for five times in the same search, and if it is still there the test fails. When the last repeat
    finds nothing the test fails, the job is red, and the release gate stops as for any other test.
 
-At worst the test takes about 35 minutes; the limits of the jobs that run it (`ui-system`, `small`,
+At worst the test takes about 35 minutes, by an estimate that no run has measured yet; the limits of the jobs that run it (`ui-system`, `small`,
 `newest (iphone-system)` and the iPhones of `devices.yml`) leave room for that. The rule's check reads the
 texts of the workflows, scripts and UI tests and finds the usual ways to repeat a test, not every one.
 

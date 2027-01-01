@@ -7,6 +7,8 @@ import SwiftUI
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(Tour.self) private var tour
+    /// Only for the UI test of the search; nil for everyone else.
+    @Environment(SearchProbe.self) private var searchProbe: SearchProbe?
     @State private var sheet: Sheet?
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @State private var tab = PhoneTab.calendar
@@ -51,7 +53,11 @@ struct RootView: View {
                 switch s {
                 case .export: ExportView()
                 case .settings: SettingsView()
-                case let .editor(e, isNew): EventEditor(event: e, isNew: isNew)
+                case let .editor(e, isNew):
+                    EventEditor(event: e, isNew: isNew)
+                        .overlay(alignment: .bottom) {
+                            if let searchProbe { SearchProbeLine(probe: searchProbe) }
+                        }
                 }
             }
             .inLanguage(model.prefs.lang)

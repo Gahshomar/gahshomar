@@ -1352,12 +1352,15 @@ rules:
       simulator's search has the app's entries only after minutes, or never, and that must not block
       every iPhone release). First it waits until the app finds its event, whose title no other test
       uses, in the index itself. An app that did not ask for the write, or was refused, is at fault
-      and the test fails; one that asked and has no answer yet is waited for. It repeats only when the
-      simulator's search gives nothing or its screen does not work, and what the app says of the write
-      is read anew before each repeat: four times at most, none begun after 20 minutes, each a warning
+      and the test fails; one that asked and has no answer yet is waited for. What the app says and
+      cannot be read is not known: an older reading never stands in for it, the log says so, and the
+      test fails rather than wait or repeat on it. It repeats only when the simulator's search gives nothing or its
+      screen does not work, and only once it has read anew that the app asked for the write after it was
+      left for that search, and was not refused: four times at most, none begun after 20 minutes, each a warning
       in the log with its number and reason. Two things are asked for again beside these, each with a
       warning: a search that opened without its field is opened again, five times at most, and the
-      running app is called to the front once more when the simulator lost the first call (bringBack).
+      running app is called to the front once more when the simulator lost the first call (bringBack);
+      an app that no longer runs is not, and the test fails with that reason.
       A wrong date is never asked for again; a deleted event is looked for five times in one search
       and fails the test if it is still there. When the last repeat fails, the job is red and the
       release gate stops as for every other test. The check reads texts: it holds testSearch to these

@@ -1601,6 +1601,8 @@ def only_test_search_repeats(files):
         # Once more, with a warning, and then the test fails.
         if not own or 'for attempt in 1...2 {' not in own.group(0) or 'print("::warning title=' not in own.group(0) or 'XCTFail(' not in own.group(0):
             bad.append(f'{IOS_UI_TESTS}: {name.partition("(")[0]} does not ask just once more, with a warning')
+        elif name == 'bringBack()' and not 0 < own.group(0).find('if ended() { return }') < own.group(0).find('app.activate()'):
+            bad.append(f'{IOS_UI_TESTS}: bringBack starts an app anew that no longer runs')
         rest = rest.replace(own.group(0), '\n') if own else rest
     bad += ui_test_repeats(IOS_UI_TESTS, rest)
     for name in ('mayRepeat(', 'bringBack()'):
@@ -1617,10 +1619,22 @@ def only_test_search_repeats(files):
         bad.append('testSearch: its repeats are not limited to four within 20 minutes')
     if not 0 < may.find('bringBack()') < may.find('guard appAsked() else { return false }') < may.find('repeats += 1') or 'readIndex()' not in asked:
         bad.append('testSearch: repeats without reading anew that the app asked for the write')
-    if 'index.contains("write=waiting") || index.contains("write=ok")' not in asked or 'index.contains("asked=1 ")' not in asked \
+    # What cannot be read is not known. Only the reading itself sets `index`, and to nothing else when there is no line.
+    read, given = part('readIndex() {'), re.findall(r'(?<![\w.])index = ([^\n]*)', body)
+    if given != ['nil', 'now'] or not re.search(r'guard line\.exists else \{\n\s*index = nil\n\s*print\("[^"\n]*not known"\)\n\s*return\n', read) \
+            or read.count('let now = line.label\n') != 1 or '        var index: String?\n' not in body \
+            or re.search(r'\bindex \?\? (?!"not known")', body) or re.search(r'\b(?:let|var) \w+(?:: String\??)? = index\b(?! (?:else )?\{|,)', body) \
+            or 'guard let line = index else { return false }' not in has:
+        bad.append('testSearch: an older reading stands in for a line of the app that cannot be read')
+    if 'if let line = index, let call = callNumber(line), let before = callBefore, call > before {' not in asked \
+            or re.findall(r'callBefore(?:: Int\?)? = ([^\n]*)', body.replace('before = callBefore', '')) != ['0', 'callNumber(index)'] \
+            or not 0 < search.find('readIndex()\n            callBefore = callNumber(index)\n') < search.find('.press(.home)'):
+        bad.append('testSearch: takes a write from before the search for one asked since')
+    if 'line.contains("write=waiting") || line.contains("write=ok")' not in asked or 'line.contains("asked=1 ")' not in asked \
             or 'XCTFail("the app is at fault: Gahshomar did not write its event' not in asked:
         bad.append('testSearch: does not tell an app that did not write from a search that has not answered')
-    if 'index.contains("asked=1 ") && ' not in has:
+    wait = part('waitForIndex(')
+    if 'line.contains("asked=1 ") && ' not in has or not 0 < wait.find('guard appAsked() else { return }') < wait.find('if indexHasEvent() {'):
         bad.append('testSearch: takes an entry for proof that the app did not ask for')
     said = may.partition('repeats += 1')[2]
     if not re.search(r'print\("::warning title=[^"]*repeat \\\(repeats\) of \\\(most\)', said) or '\\(trouble)' not in said:

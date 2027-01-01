@@ -72,6 +72,7 @@ struct GahshomarApp: App {
             }
                 .environment(model)
                 .environment(tour)
+                .environment(searchProbe)
                 .inLanguage(model.prefs.lang)
                 .preferredColorScheme(appearance)
                 .onChange(of: model.prefs.lang, initial: true) { _, l in
