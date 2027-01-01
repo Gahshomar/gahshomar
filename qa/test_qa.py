@@ -1342,3 +1342,37 @@ def test_a_privacy_page_that_leaves_an_app_out_fails(tmp_path, monkeypatch):
     _write(tmp_path, {check.PRIVACY_PAGE: page.replace('Mac, Garmin, Windows and Linux apps', 'Garmin and Windows apps').replace('دستیار', 'یاور')})
     bad = check.privacy_covers_every_app([])
     assert len(bad) == 3 and '"Mac"' in bad[0] and '"Linux"' in bad[1] and 'fa part' in bad[2], bad
+
+
+APP_ONCREATE = ('class GahshomarApplication : Application() {\n    override fun onCreate() {\n        super.onCreate()\n'
+                '        // Before anything draws a widget.\n        runCatching { Surfaces.settleWidgetWork(this) }\n'
+                '        Store.get(this).onChange { Surfaces.refresh(this) }\n    }\n}\n')
+
+
+def test_a_widget_that_may_go_back_to_loading_fails(tmp_path, monkeypatch):
+    assert check.android_widgets_stay_loaded(check.tracked()) == []
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    released = '\n'.join(check.WIDGETS_STAY[check.RELEASED_WIDGETS]) + '\n        const val STEADY = 6_000L\n'
+    kotlin_files(tmp_path, check.WIDGETS_STAY, {check.APP_START: APP_ONCREATE, check.RELEASED_WIDGETS: released})
+    assert check.android_widgets_stay_loaded([]) == []
+    # As it was: nothing at the app's start, and a test that looks once and is content.
+    garmin_files(tmp_path, {check.APP_START: APP_ONCREATE.replace('        runCatching { Surfaces.settleWidgetWork(this) }\n', ''),
+                            check.RELEASED_WIDGETS: '@Test fun loadedAndWorking() = home {\n        waitFor(90_000) { views.values.all(::loaded) }\n        Thread.sleep(1500)\n'})
+    bad = check.android_widgets_stay_loaded([])
+    assert len(bad) == 2 + len(check.WIDGETS_STAY[check.RELEASED_WIDGETS]) and 'does not call Surfaces.settleWidgetWork' in bad[0] and 'no const val STEADY' in bad[1], bad
+    # Switched on after the widgets were asked to draw, and watched for less long than they took to lose the date.
+    late = APP_ONCREATE.replace('        runCatching { Surfaces.settleWidgetWork(this) }\n', '').replace('    }\n}', '        runCatching { Surfaces.settleWidgetWork(this) }\n    }\n}')
+    garmin_files(tmp_path, {check.APP_START: late, check.RELEASED_WIDGETS: released.replace('6_000L', '1_500L')})
+    bad = check.android_widgets_stay_loaded([])
+    assert len(bad) == 2 and 'does something before' in bad[0] and '1_500 ms' in bad[1], bad
+    # The losses noted and never asked for, the receiver under another name, and the app not opened before its widgets.
+    surfaces = check.APP_KT + 'Surfaces.kt'
+    garmin_files(tmp_path, {check.APP_START: APP_ONCREATE, check.RELEASED_WIDGETS: released.replace('+ lost }', '}'),
+                            surfaces: (tmp_path / surfaces).read_text().replace('systemalarm.RescheduleReceiver', 'RescheduleReceiver'),
+                            'android/scripts/released-widgets.sh': 'run loadedAndWorking new\nrun loadedAndWorking after-update\n'})
+    bad = check.android_widgets_stay_loaded([])
+    assert len(bad) == 3 and 'WORK_RESCHEDULE_RECEIVER' in bad[0] and '+ lost }' in bad[1] and 'open_app' in bad[2], bad
+    os.remove(tmp_path / (check.APP_TESTS + 'WidgetWorkTest.kt'))
+    assert check.APP_TESTS + 'WidgetWorkTest.kt is missing' in check.android_widgets_stay_loaded([])
+    os.remove(tmp_path / check.APP_START)
+    assert check.android_widgets_stay_loaded([])[0] == check.APP_START + ' is missing'

@@ -848,6 +848,31 @@ rules:
     applies: [android, wear]
     review: Does the evidence, or for CI-made evidence the pending list, include the widgets on a Home Screen from the released APK, new and as an update?
 
+  - id: android-widgets-stay-loaded
+    since: 2027-01-01
+    rule: >-
+      An Android widget that has shown today's date does not go back to its loading layout, not
+      even for a moment. The widgets are drawn through WorkManager, which switches a receiver of
+      its own on when it is first given work, as the first widget is placed; Android takes that
+      change to the package as a reason to put every widget's first layout back, about a second
+      after it showed the date (in CI a widget was still loading when the released build's test
+      looked). So the app switches that receiver on itself when it starts: placing the first
+      widget then changes nothing in the package. The released build's test (rule
+      released-build-is-tested) watches every widget it places for some seconds after it showed
+      today's date, and fails when one stops showing it.
+    exceptions: >-
+      A widget placed before the app was ever started (installed, never opened, and the widget
+      put on a screen first) can still go back to loading once, for a moment: the app's first
+      start is then the widget's own, and the switch comes while it is drawn. So can the widgets
+      of a version before this rule, when the first one is placed.
+    applies: [android]
+    auto: android_widgets_stay_loaded
+    review: >-
+      Do the logs of the released build's widgets test, new and as an update, show every widget
+      loaded with no line of one that showed today's date and lost it after the new build was
+      installed? Does the evidence say what was not tried (a widget placed before the app was
+      first opened, a real launcher)?
+
   - id: android-icon-sized-widget
     since: 2026-12-24
     rule: >-
