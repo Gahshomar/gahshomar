@@ -369,8 +369,10 @@ module Tests {
             Storage.setValue("langSet", i % 2 == 0 ? "en" : "fa");
             Storage.setValue("afghanSet", i > 1);
             Txt.release();
-            for (var m = 1; m <= 12; m++) {
-                var date = Words.date(Cal.PERSIAN, Cal.fromPersian(1405, m, m <= 6 ? 31 : 29), true);
+            // The last day of each month, and the widest date of this century: 23 Ordibehesht 1433.
+            for (var m = 0; m <= 12; m++) {
+                var day = m == 0 ? Cal.fromPersian(1433, 2, 23) : Cal.fromPersian(1405, m, m <= 6 ? 31 : 29);
+                var date = Words.date(Cal.PERSIAN, day, true);
                 var size = g.dateSize(dc, date, row, w / 4);
                 ok = eq(logger, date + " whole", Txt.width(dc, size, date) <= g.limit(row), true) && ok;
                 if (i % 2 == 1) {
