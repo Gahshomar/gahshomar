@@ -961,8 +961,12 @@ rules:
     since: 2027-01-01
     rule: >-
       The Garmin app is for round watches with Connect IQ API 4.2 or newer that give a glance
-      64 KB of memory (the Persian fonts need that). A watch is added to garmin/manifest.xml
-      only when it builds and the simulator has run it in both languages. In CI
+      64 KB of memory (the Persian fonts need that). A watch stays in garmin/manifest.xml
+      only when it builds and the simulator has run it in both languages; the first run on
+      master after it is added shows that (device files need Garmin's login, which only CI
+      has). garmin/tested-watches.txt lists the watches that have passed the device check and
+      the run of every watch on master; a new watch is written there after such a run, and the
+      store job makes no package while a watch of the manifest is not in that list. In CI
       garmin/tools/check-devices.py reads Garmin's device files and fails the build when a
       watch in the manifest is not round, has no resources folder for its screen or gives a
       glance less than 64 KB, and the all-models job runs every watch in English and Persian
@@ -977,8 +981,11 @@ rules:
     since: 2027-01-01
     rule: >-
       Where the website says how many Garmin watches the app runs on, in English and in
-      Persian, the number is the number of products in garmin/manifest.xml: Latin digits in
-      English, Persian digits in Persian.
+      Persian, it is one number in all places, Latin digits in English and Persian digits in
+      Persian, and never more than the number of products in garmin/manifest.xml. It is the
+      number of watches of the package that is public in the Connect IQ Store, so it stays
+      below the manifest's while newly added watches wait for the next store package
+      (decided 2027-01-01, issue #353).
     applies: [garmin, site]
     auto: site_garmin_watch_count
 

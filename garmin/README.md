@@ -40,7 +40,11 @@ midnight for the complication, which a setting turns off (`Publish` in `source/A
   (`all-models` job).
 - Watches: the products in `manifest.xml`: round, with Connect IQ API 4.2 or newer
   and 64 KB for a glance. A new one stays only when `check-devices.py` and the
-  `all-models` job pass for it. The number on the website follows the manifest
+  `all-models` job pass for it; the 21 added on 2027-01-01 (issue #353) are in on that
+  condition. Then it is written into
+  `tested-watches.txt`; the `store` job makes no package while a watch of the manifest
+  is not in that file. The number on the website is the number of watches of the package
+  that is public in the store, never more than the manifest has
   (`site_garmin_watch_count` in `qa/check.py`).
 - Instinct 3 Solar (176 px with a sub-window, 32 KB for glances) is left out.
 - The app starts in English (Garmin has no Persian system language); Persian is the

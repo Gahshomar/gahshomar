@@ -238,6 +238,7 @@ jobs:
     outputs:
       all: ${{ steps.plan.outputs.all }}
       shards: ${{ steps.plan.outputs.shards }}
+      tested: ${{ steps.plan.outputs.tested }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -256,6 +257,10 @@ jobs:
           n=$(grep -oP 'product id="\K[^"]+' garmin/manifest.xml | wc -l)
           [ "$n" -gt 0 ] || { echo "::error::no watches in garmin/manifest.xml"; exit 1; }
           echo "shards=[$(seq -s , 0 $(((n + 7) / 8 - 1)))]" | tee -a "$GITHUB_OUTPUT"
+          # The store package waits for watches that have not passed on master yet.
+          untested=$(grep -oP 'product id="\K[^"]+' garmin/manifest.xml | sort | comm -23 - <(grep -v '^#' garmin/tested-watches.txt | sort) | xargs)
+          if [ -z "$untested" ]; then tested=true; else tested=false; echo "::notice::no store package: not yet passed on master: $untested"; fi
+          echo "tested=$tested" | tee -a "$GITHUB_OUTPUT"
 
   all-models:
     # Every watch in the manifest, each screen in English and Persian plus a
@@ -297,10 +302,13 @@ jobs:
   store:
     # What the Connect IQ Store upload needs: Gahshomar.iq and the private beta
     # Gahshomar-beta.iq, signed with the permanent release key. Master
-    # pushes only, so pull requests (and forks) never see the key.
+    # pushes only, so pull requests (and forks) never see the key. No package while
+    # a watch of the manifest is not in garmin/tested-watches.txt (rule
+    # garmin-supported-watches): a new watch is written there after a run on master
+    # in which the device check and the run of every watch passed for it.
     name: Store package
-    needs: devices
-    if: ${{ !cancelled() && needs.devices.result != 'failure' && github.event_name == 'push' && github.ref == 'refs/heads/master' }}
+    needs: [devices, plan]
+    if: ${{ !cancelled() && needs.devices.result != 'failure' && needs.plan.outputs.tested == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/master' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
