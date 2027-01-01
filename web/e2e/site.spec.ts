@@ -348,6 +348,27 @@ test('Android is offered through the test on Google Play, the group first, in bo
   }
 });
 
+// The public beta, until the app is in the App Store. The Mac app is not part of it.
+test('iPhone and iPad are offered through the public TestFlight beta, in both languages', async ({ page }, info) => {
+  desktopOnly(info);
+  const beta = 'https://testflight.apple.com/join/9sggzpdq';
+  for (const lang of LANGS) {
+    const errors = await open(page, lang, tehran(DAYS[0].at));
+    await expect(page.locator('#devs .pill[href*="testflight"]')).toHaveCount(1);
+    const card = page.locator('#devs .dev', { has: page.locator('.more[href="apple/"]') });
+    await expect(card.locator('.pill')).toHaveAttribute('href', beta);
+    await expect(card).toContainText('TestFlight');
+    await card.locator('.more').click();
+    await expect(page).toHaveURL(SITE + 'apple/');
+    for (const part of ['.phero', '.pget']) {
+      await expect(page.locator(`#plat ${part} .cta .pill`)).toHaveCount(1);
+      await expect(page.locator(`#plat ${part} .cta .pill`)).toHaveAttribute('href', beta);
+    }
+    await expect(page.locator('a[href*="apps.apple.com"]')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  }
+});
+
 test.describe('Support page', () => {
   test('says in English and Persian where to get help, and names no person', async ({ page }, info) => {
     desktopOnly(info);
