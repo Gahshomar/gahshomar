@@ -45,15 +45,26 @@
       <arg type="s" direction="out"/>
     </method>
     <!--
-     Opens the app, on a day when `iso` is a date.
+     The settings a top bar or panel follows, as `prefs.json` names them: {lang, calendar, weekStart, monthNames, occasions, panelStyle}.
+     -->
+    <method name="Settings">
+      <arg type="s" direction="out"/>
+    </method>
+    <!--
+     Opens the app: on a day when `what` is a date (YYYY-MM-DD), on a new event or the settings when it is that option of `gahshomar open` (new=YYYY-MM-DD: an event on that day), else on today.
      -->
     <method name="OpenApp">
-      <arg name="iso" type="s" direction="in"/>
+      <arg name="what" type="s" direction="in"/>
     </method>
     <signal name="DayChanged">
       <arg name="iso" type="s"/>
     </signal>
     <signal name="EventsChanged">
+    </signal>
+    <!--
+     A setting of `Settings` changed.
+     -->
+    <signal name="SettingsChanged">
     </signal>
     <!--
      The saved language ("fa" or "en").

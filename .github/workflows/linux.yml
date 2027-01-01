@@ -87,6 +87,9 @@ jobs:
       - name: Pins, events and settings survive a kill and a restart
         if: ${{ !cancelled() }}
         run: linux/tests/gtk.sh restart "$RUNNER_TEMP/gtk/restart"
+      - name: A pane's width dragged with the mouse survives stopping the app at once
+        if: ${{ !cancelled() }}
+        run: linux/tests/gtk.sh drag "$RUNNER_TEMP/gtk/drag"
       - name: Flows and tour (filmed)
         if: ${{ !cancelled() }}
         run: linux/tests/gtk.sh flows "$RUNNER_TEMP/gtk/flows" "$RUNNER_TEMP/gtk/gtk-flows.webm"
@@ -98,14 +101,17 @@ jobs:
             ${{ runner.temp }}/gtk/sweep
             ${{ runner.temp }}/gtk/flows
             ${{ runner.temp }}/gtk/restart
+            ${{ runner.temp }}/gtk/drag
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
           name: gtk-recordings
           path: ${{ runner.temp }}/gtk/gtk-flows.webm
 
-  # The GNOME Shell top-bar extension: its date logic under gjs, then the extension
-  # in a real, headless GNOME Shell, alone and with the app's service.
+  # The GNOME Shell top-bar extension: its date logic and its settings code under gjs (the
+  # settings with the app's service in another home, as with a Flatpak), then the extension
+  # in a real, headless GNOME Shell, alone and with the app's service. The Cinnamon applet's
+  # code that opens the app runs under gjs here too (the applet itself runs in `desktops`).
   gnome-shell:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -127,6 +133,10 @@ jobs:
       - name: Date logic (gjs)
         run: gjs -m linux/gnome-shell/tests/test-cal.js
       - run: cargo build -p gahshomar-cli
+      - name: Settings from the app's service in another home, as with a Flatpak (gjs)
+        run: linux/tests/extension-settings.sh "$PWD/target/debug/gahshomar"
+      - name: The Cinnamon applet opens an app that is not on PATH, as with a Flatpak (gjs)
+        run: linux/tests/cinnamon-open.sh "$PWD/target/debug/gahshomar"
       - name: Extension in GNOME Shell (pictures and film)
         run: linux/tests/gnome-shell.sh "$RUNNER_TEMP/gnome-shell" "$PWD/target/debug/gahshomar"
       - uses: actions/upload-artifact@v4

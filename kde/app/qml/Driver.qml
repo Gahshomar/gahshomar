@@ -647,7 +647,7 @@ Item {
         hold()
         step("ماه بعد", "Next month")
         press("nextBtn")
-        then(() => expect(root.v.month.num === 2, "next month"))
+        then(() => expect(root.v.month.num === 2 && root.v.days.some(d => d.sel && d.inMonth), "next month, and the selected day moves along"))
         hold()
         step("دو ماه قبل، به سال پیش", "Two months back, into last year")
         press("prevBtn")

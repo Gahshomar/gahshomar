@@ -12,7 +12,8 @@
 - `omarchy/`: the plugin for Omarchy 4's bar, in QML, from the same service (through `gahshomar applet`,
   as the shell cannot call D-Bus itself).
 - `gnome-shell/`: the GNOME top-bar extension. It works on its own (date, month,
-  occasions); with the app installed it also shows your events.
+  occasions); with the app installed it also shows your events and follows the app's
+  settings, through the D-Bus service, so also when the app is a Flatpak.
 
 Panels show the Persian date only; the Gregorian date, the month and what is
 coming up are in the tooltip or menu. Everything follows the app's settings
@@ -129,7 +130,8 @@ app on the day. Tested with Omarchy 4.6.3. To open it from a key: `omarchy-shell
 It shows today's Persian month over the day (only the day where the month has no room); the tooltip has the date and
 clicking it opens the month with your events. *Settings* in its right-click menu opens the app's. The
 package installs it; by hand, copy `cinnamon/gahshomar@gahshomar.org` to
-`~/.local/share/cinnamon/applets/` (it needs the `gahshomar` command and its D-Bus service).
+`~/.local/share/cinnamon/applets/` (it needs the app, from a package or as a Flatpak: its D-Bus
+service, and its launcher for *Open*, *New Event* and *Settings*; no `gahshomar` command on `PATH`).
 
 **Polybar**:
 

@@ -117,11 +117,17 @@ if runs linux.yml; then
   if have dbus-run-session; then
     check "linux: D-Bus smoke" bash -c 'cargo build -q -p gahshomar-cli && dbus-run-session -- linux/tests/dbus-smoke.sh target/debug/gahshomar'
     check "linux: tray smoke" bash -c 'cargo build -q -p gahshomar-cli && linux/tests/tray-smoke.sh target/debug/gahshomar "$1"' _ "$OUT/tray"
+    if have gjs; then
+      check "linux: extension follows the settings of an app in another home" bash -c 'cargo build -q -p gahshomar-cli && linux/tests/extension-settings.sh target/debug/gahshomar'
+      check "linux: Cinnamon applet opens an app that is not on PATH" bash -c 'cargo build -q -p gahshomar-cli && linux/tests/cinnamon-open.sh target/debug/gahshomar'
+    else skip "linux: extension settings and Cinnamon opening under gjs" "needs gjs"; fi
   else skip "linux: D-Bus smoke" "needs dbus-run-session"; fi
   check "linux: GNOME tables current" bash -c 'cargo run -q -p gahshomar-linux --example gnome_tables > "linux/gnome-shell/gahshomar@gahshomar.org/tables.js" && git diff --exit-code -- linux/gnome-shell'
   if pkg-config --exists gtk4 libadwaita-1 2>/dev/null && have Xvfb; then
     check "linux: GTK clippy + build" bash -c 'cargo clippy -p gahshomar-gtk --all-targets -- -D warnings && cargo build -p gahshomar-gtk'
     check "linux: GTK restart keeps everything" linux/tests/gtk.sh restart "$OUT/gtk-restart"
+    if have xdotool; then check "linux: GTK keeps a dragged pane width" linux/tests/gtk.sh drag "$OUT/gtk-drag"
+    else skip "linux: GTK keeps a dragged pane width" "needs xdotool"; fi
     check "linux: GTK width sweep" linux/tests/gtk.sh sweep "$OUT/gtk-sweep"
     # CI has Fedora's newest GTK, which lays out differently from an older one here.
     if docker image inspect gahshomar-desktops >/dev/null 2>&1; then

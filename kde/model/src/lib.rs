@@ -440,6 +440,14 @@ impl App {
 
     // ---------- actions ----------
 
+    /// Shows another month and keeps the selection on the same day of month there (the last day
+    /// of a shorter month), as the GTK app does.
+    fn show_month(&mut self, m: Month) {
+        let dom = self.sel.ymd(m.calendar).day;
+        self.view = m;
+        self.sel = m.clamp_day(dom);
+    }
+
     /// Does one user action. `arg` is the action's argument (a string, number or object).
     /// Returns `{"ok": true}` or `{"ok": false, "msg": "..."}`, plus any result.
     pub fn act(&mut self, name: &str, arg: &Value) -> Value {
@@ -471,7 +479,7 @@ impl App {
             "prev" | "next" => {
                 let m = if name == "prev" { self.view.prev() } else { self.view.next() };
                 if let Ok(m) = m {
-                    self.view = m;
+                    self.show_month(m);
                 }
             }
             "today" => {
@@ -482,12 +490,12 @@ impl App {
             }
             "setMonth" => {
                 if let Ok(m) = Month::new(self.prefs.calendar, self.view.year, n as u8) {
-                    self.view = m;
+                    self.show_month(m);
                 }
             }
             "setYear" => {
                 if let Ok(m) = self.view.with_year(n as i32) {
-                    self.view = m;
+                    self.show_month(m);
                 }
             }
             "togglePin" => {

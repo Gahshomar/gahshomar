@@ -185,25 +185,22 @@ impl ksni::Tray for Tray {
     }
 }
 
-/// Opens the app through `gahshomar open`, on a day if given. The error is the
-/// caller's to report: the GNOME extension starts the app itself after one.
-pub fn open(iso: Option<&str>) -> std::io::Result<()> {
+/// Opens the app through `gahshomar open` with these arguments (none: on today). The error
+/// is the caller's to report: the GNOME extension starts the app itself after one.
+pub fn open(args: &[&str]) -> std::io::Result<()> {
     // After an update this program's own file can be gone: then the one on PATH.
     let me = std::env::current_exe().ok().filter(|p| p.exists()).unwrap_or_else(|| "gahshomar".into());
     let mut c = std::process::Command::new(me);
-    c.arg("open");
-    if let Some(d) = iso {
-        c.arg(d);
-    }
+    c.arg("open").args(args);
     // It hands over to the app and exits; reap it so no zombie stays.
     let mut child = c.spawn()?;
     std::thread::spawn(move || child.wait());
     Ok(())
 }
 
-/// [`open`] where nobody waits for an answer (the tray, a search result).
+/// [`open`], on a day if given, where nobody waits for an answer (the tray, a search result).
 pub fn open_or_log(iso: Option<&str>) {
-    if let Err(e) = open(iso) {
+    if let Err(e) = open(iso.as_slice()) {
         eprintln!("gahshomar: cannot open the app: {e}");
     }
 }
