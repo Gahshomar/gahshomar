@@ -28,7 +28,7 @@
         "ios/GahshomarWidgets",
         "ios/GahshomarKit/Sources"
       ],
-      "commit": "743bd6cee60e9f5c5955570217c9591083323729",
+      "commit": "b0e8ab55971d4805abd1defb2c330525776e20fa",
       "shots": [
         "iphone-fa",
         "iphone-en",
@@ -46,7 +46,7 @@
         "ios/GahshomarWidgets",
         "ios/GahshomarKit/Sources"
       ],
-      "commit": "743bd6cee60e9f5c5955570217c9591083323729",
+      "commit": "b0e8ab55971d4805abd1defb2c330525776e20fa",
       "shots": [
         "ipad-en"
       ]
@@ -206,7 +206,7 @@
         "ios/GahshomarWidgets",
         "ios/Gahshomar"
       ],
-      "commit": "743bd6cee60e9f5c5955570217c9591083323729",
+      "commit": "b0e8ab55971d4805abd1defb2c330525776e20fa",
       "shots": [
         "w/lineup-iphone-fa-l",
         "w/lineup-iphone-fa-d",
@@ -227,7 +227,7 @@
         "ios/GahshomarWidgets/Views/WidgetViews.swift",
         "ios/GahshomarKit/Sources/GahshomarKit/Shared.swift"
       ],
-      "commit": "743bd6cee60e9f5c5955570217c9591083323729",
+      "commit": "b0e8ab55971d4805abd1defb2c330525776e20fa",
       "shots": [
         "w/lock-fa-l",
         "w/lock-fa-d",
