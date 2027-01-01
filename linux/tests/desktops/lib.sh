@@ -59,7 +59,11 @@ if [ -z "${FIRST_RUN:-}" ]; then
 JSON
 fi
 PIDS=()
-cleanup() { for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null || true; done; }
+# A film that fails leaves the screen as it was then.
+cleanup() {
+  [ $? = 0 ] || [ -z "${DISPLAY:-}" ] || shot_root "$OUT/$NAME-failed.png" 2>/dev/null || true
+  for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null || true; done
+}
 trap cleanup EXIT
 bg() { "$@" >>"$OUT/$NAME.log" 2>&1 & PIDS+=($!); }
 
@@ -75,6 +79,25 @@ shot_root() { import -window root "$1"; }
 click() { xdotool mousemove "$1" "$2"; sleep 0.4; xdotool click "${3:-1}"; }
 hover() { xdotool mousemove "$1" "$2"; }
 key() { xdotool key "$@"; }
+# A window's place, as "x y w h".
+geom() {
+  local X Y WIDTH HEIGHT WINDOW SCREEN shell
+  shell=$(xdotool getwindowgeometry --shell "$1") || { echo "FAIL: window $1 is gone" >&2; return 1; }
+  eval "$shell"
+  echo "$X $Y $WIDTH $HEIGHT"
+}
+# The month opened from a panel, as "x y w h", once it is there (waits up to 10 s).
+popup_geom() {
+  local w=
+  for _ in $(seq 100); do
+    w=$(xdotool search --onlyvisible --name '^Gahshomar Persian Calendar$' 2>/dev/null | tail -1) || true
+    [ -n "$w" ] && break
+    sleep 0.1
+  done
+  [ -n "$w" ] || { echo "FAIL: the month is not open: no such window within 10 s of the click" >&2; return 1; }
+  sleep 0.5
+  geom "$w"
+}
 # The window whose class matches, as "x y w h", once it is mapped.
 win_geom() {
   local w
@@ -83,8 +106,7 @@ win_geom() {
     sleep 0.1
   done
   [ -n "$w" ] || { echo "no window $1" >&2; return 1; }
-  eval "$(xdotool getwindowgeometry --shell "$w")"
-  echo "$X $Y $WIDTH $HEIGHT"
+  geom "$w"
 }
 
 # Waits for the compositor just started; pictures and films then come from it.
@@ -176,6 +198,29 @@ for x, on in enumerate(cols):
         last = x
 if start is not None: items.append((start, last))
 print(' '.join(f'{a}:{b}' for a, b in items))
+PY
+  rm -f "$f"
+}
+
+# Where to click the date on a panel that has it beside the clock at its end (the right in English,
+# the left in Persian), with nothing in the tray: 20 px in from the innermost thing drawn there in
+# the rows Y0 to Y1. That is on the date in every month and at every hour, while the date's own
+# place moves with the width of the clock and its own. Needs no more than 12 px of handle before it.
+date_x() { # date_x Y0 Y1
+  local f; f=$(mktemp --suffix .png)
+  shot_root "$f"
+  python3 - "$f" "$LANGC" "$1" "$2" <<'PY' || { rm -f "$f"; return 1; }
+import sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert('L'); w, px = im.width, im.load()
+fa = sys.argv[2] == 'fa'; end = range(w * 3 // 10) if fa else range(w * 7 // 10, w)
+on = set()
+for y in range(int(sys.argv[3]), int(sys.argv[4])):
+    bg = sorted(px[x, y] for x in end)[len(end) // 2]
+    on.update(x for x in end if abs(px[x, y] - bg) > 40)
+if not on:
+    sys.exit('FAIL: no date at the end of the panel')
+print(max(on) - 20 if fa else min(on) + 20)
 PY
   rm -f "$f"
 }

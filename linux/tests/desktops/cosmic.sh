@@ -18,7 +18,8 @@ film_x
 sleep 0.5
 step "COSMIC: today's Persian date at the end of the panel; the desktop's own clock is in the middle" "COSMIC: تاریخ شمسی امروز در انتهای پنل؛ ساعت خود میزکار در وسط است"
 sleep 3.5
-DATE=$((W - 85))
+# The date ends 53 from the screen's edge; the shortest (۱ آذر) is about 22 wide.
+DATE=$((W - 62))
 step "Clicking the date opens the month, your own events and what's coming" "با زدن تاریخ، ماه و رویدادهای خودتان و آنچه در پیش است باز می‌شود"
 click "$DATE" 16
 sleep 3.5

@@ -19,8 +19,7 @@ sleep 0.5
 step "MATE: the panel shows today's Persian date, beside the desktop's own clock" "MATE: تاریخ شمسی امروز در پنل، کنار ساعت خود میزکار"
 sleep 3.5
 # The clock is at the panel's end and the date beside it.
-if [ "$LANGC" = fa ]; then DATE=170; else DATE=$((W - 160)); fi
-popup_geom() { sleep 0.5; eval "$(xdotool getwindowgeometry --shell "$(xdotool search --onlyvisible --name '^Gahshomar Persian Calendar$' | tail -1)")"; echo "$X $Y $WIDTH $HEIGHT"; }
+DATE=$(date_x 8 22)
 step "Clicking the date opens the month, your own events and what's coming" "با زدن تاریخ، ماه و رویدادهای خودتان و آنچه در پیش است باز می‌شود"
 click "$DATE" 14
 read -r PX PY PW PH < <(popup_geom)

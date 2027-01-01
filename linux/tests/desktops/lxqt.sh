@@ -17,8 +17,7 @@ sleep 0.5
 step "LXQt: the panel shows today's Persian date, beside the desktop's own clock" "LXQt: تاریخ شمسی امروز در پنل، کنار ساعت خود میزکار"
 sleep 3.5
 # The clock is at the panel's end and the date beside it.
-if [ "$LANGC" = fa ]; then DATE=90; else DATE=$((W - 90)); fi
-popup_geom() { sleep 0.5; eval "$(xdotool getwindowgeometry --shell "$(xdotool search --onlyvisible --name '^Gahshomar Persian Calendar$' | tail -1)")"; echo "$X $Y $WIDTH $HEIGHT"; }
+DATE=$(date_x $((H - 22)) $((H - 10)))
 step "Clicking the date opens the month, your own events and what's coming" "با زدن تاریخ، ماه و رویدادهای خودتان و آنچه در پیش است باز می‌شود"
 click "$DATE" $((H - 16))
 read -r PX PY PW PH < <(popup_geom)
@@ -38,6 +37,8 @@ step "The same day in the Gregorian month, and back" "همان روز در ما�
 click "$(at $GREG)" $((PY + SWITCH))
 sleep 3
 still gregorian
+# The month stands on the panel, so its top moves with the number of weeks.
+read -r PX PY PW PH < <(popup_geom)
 click "$(at 60)" $((PY + SWITCH))
 sleep 1.5
 key Escape

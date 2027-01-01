@@ -16,7 +16,6 @@ read -r -a ITEMS <<< "$(bar_items 0 32 9)"
 echo "panel items: ${ITEMS[*]}"
 n=${#ITEMS[@]}
 DATE=${ITEMS[$((n-2))]}
-popup_geom() { sleep 0.5; eval "$(xdotool getwindowgeometry --shell "$(xdotool search --onlyvisible --name '^Gahshomar Persian Calendar$' | tail -1)")"; echo "$X $Y $WIDTH $HEIGHT"; }
 mid() { echo $(( (${1%:*} + ${1#*:}) / 2 )); }
 step "Clicking the date opens the month, your own events and what's coming" "با زدن تاریخ، ماه و رویدادهای خودتان و آنچه در پیش است باز می‌شود"
 click "$(mid "$DATE")" 16
