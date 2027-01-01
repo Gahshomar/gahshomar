@@ -52,9 +52,13 @@ struct DayTimelineTests {
     }
 
     @Test func aDayWithoutMidnight() {
-        // Havana puts its clocks forward at midnight: 14 March 2027 starts at 1:00.
-        let zone = TimeZone(identifier: "America/Havana")!, now = at("2027-03-12T18:00:00Z")
-        check(DayTimeline.days(from: now, in: zone), now: now, first: "2027-03-12", zone: zone)
+        // Havana put its clocks forward at midnight: 9 March 2025 started at 1:00. A day in the past, as
+        // countries change their plans: Cuba keeps its summer time through the winter of 2026 (tzdata 2026f).
+        let zone = TimeZone(identifier: "America/Havana")!, now = at("2025-03-07T18:00:00Z")
+        let days = DayTimeline.days(from: now, in: zone)
+        check(days, now: now, first: "2025-03-07", zone: zone)
+        #expect(days[2].date == at("2025-03-09T05:00:00Z"))
+        #expect(calendar(zone).component(.hour, from: days[2].date) == 1)
     }
 
     @Test func lateInTheEveningAndJustAfterMidnight() {
@@ -99,10 +103,10 @@ struct DayTimelineTests {
                             ("2027-01-02T05:00:00Z", "2027-01-02T23:00:00Z")] { // 6:00: the next midnight
             #expect(DayTimeline.nextReload(after: at(now), in: zone) == at(next), "after \(now)")
         }
-        // Havana, 14 March 2027, starts at 1:00 (5:00 UTC).
+        // Havana, 9 March 2025, started at 1:00 (5:00 UTC).
         let havana = TimeZone(identifier: "America/Havana")!
-        #expect(DayTimeline.nextReload(after: at("2027-03-13T18:00:00Z"), in: havana) == at("2027-03-14T05:00:00Z"))
-        #expect(DayTimeline.nextReload(after: at("2027-03-14T05:00:00Z"), in: havana) == at("2027-03-14T05:10:00Z"))
+        #expect(DayTimeline.nextReload(after: at("2025-03-08T18:00:00Z"), in: havana) == at("2025-03-09T05:00:00Z"))
+        #expect(DayTimeline.nextReload(after: at("2025-03-09T05:00:00Z"), in: havana) == at("2025-03-09T05:10:00Z"))
         let m = DayTimeline.reloadMinutes
         #expect(m.first == 0)
         for (a, b) in zip(m, m.dropFirst()) { #expect(b - a >= 5) }

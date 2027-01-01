@@ -41,11 +41,23 @@ extension GahshomarUITests {
         if missing != nil { home() }
         app.terminate()
 
+        // When Control Center is opened for the first time after midnight, in the form of the simulator's log:
+        // midnight-test.sh compares it with the time at which the control was given the new day.
+        let exact = DateFormatter()
+        exact.locale = clock.locale
+        exact.dateFormat = "HH:mm:ss.SSS"
+        var opened = false
+        func sayOpening() {
+            if opened || Date() < midnight { return }
+            opened = true
+            print("MIDNIGHT: opening Control Center on \(new) at \(exact.string(from: Date()))")
+        }
+
         let all = system.descendants(matching: .any)
-        let control = Surface(name: "control", open: { home(); self.openControlCenter(system) }, showing: { day in
+        let control = Surface(name: "control", open: { home(); self.openControlCenter(system, justBefore: sayOpening) }, showing: { day in
             all.matching(anything("identifier == 'org.gahshomar.control' AND label CONTAINS[c] %@", f.weekday(day))).firstMatch
         })
-        let large = Surface(name: "large control", open: { home(); self.openControlCenter(system) }, showing: { day in
+        let large = Surface(name: "large control", open: { home(); self.openControlCenter(system, justBefore: sayOpening) }, showing: { day in
             all.matching(anything("identifier == 'org.gahshomar.control.large' AND label CONTAINS[c] %@", f.weekday(day))).firstMatch
         })
         // An icon whose value is "Widget" (iOS 27, ios-howto.yml run 52911801182).

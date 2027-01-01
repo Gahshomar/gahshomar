@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Lets the iPhone simulator live through a midnight, with the app closed, and looks whether the Control
 # Center control, the Home Screen widget and the line on the Lock Screen turn to the new day
-# (testMidnight, qa/decisions.yml control-turns-after-midnight). For a Mac of GitHub's only: it sets the
+# (testMidnight, qa/decisions.yml control-turns-after-midnight), and whether the control did so before
+# anybody opened Control Center; it fails when one of them does not. For a Mac of GitHub's only: it sets the
 # Mac's clock back to 23:45 of the day before, and right again at the end.
 # It needs the control and the Lock Screen's line in place: testControlCenter and testLockScreen put them
 # there, on the same simulator.
@@ -169,29 +170,56 @@ echo "== What iOS said of them around and after midnight"
 grep "chronod" "$work/ios.log" | grep -E "^[0-9-]+ (23:59|00:)" | tail -n 200 || echo "none"
 echo "== Result"
 grep -E "^(::warning title=)?MIDNIGHT" "$work/test.log" || echo "MIDNIGHT: the test said nothing"
-python3 - "$work/ios.log" "$work/test.log" <<'PY'
+# Fails (1) when the control was not given the new day before Control Center was opened. A log that has a gap
+# there says nothing about the control: that is a warning and does not fail.
+turned=0
+python3 - "$work/ios.log" "$work/test.log" <<'PY' || turned=$?
 import os, re, sys
-ours = [m.groups() for m in re.finditer(r'^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d)\S* .*org\.gahshomar\.Gahshomar:midnight\] (timeline|control) (\S+)',
-                                        open(sys.argv[1], encoding='utf-8', errors='replace').read(), re.M)]
-look = re.search(r'MIDNIGHT: first look on (\S+) at (\S+)', open(sys.argv[2], encoding='utf-8', errors='replace').read())
+log = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+ours = [m.groups() for m in re.finditer(r'^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d(?:\.\d+)?)\S* .*org\.gahshomar\.Gahshomar:midnight\] (timeline|control) (\S+)', log, re.M)]
+every = re.findall(r'^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d(?:\.\d+)?)', log, re.M) # iOS's own lines too
+failed = False
+test = open(sys.argv[2], encoding='utf-8', errors='replace').read()
+# The moment before the finger opens Control Center. The line "first look" is some seconds older: the test goes
+# to the Home Screen in between, and the control can turn then. It counts only when the other is missing.
+opening = re.search(r'MIDNIGHT: opening Control Center on (\S+) at (\S+)', test)
+look = opening or re.search(r'MIDNIGHT: first look on (\S+) at (\S+)', test)
 if look:
     day, at = look.groups()
+    what = 'Control Center opened' if opening else 'first look (the test did not say when it opened Control Center)'
+    def by_then(t): return t[:len(at)] <= at # as exact as `at` is: the first look has no parts of a second
     # The first line about the new day, of each kind: the control's value, and a widget's timeline.
     control, timeline = (next((t for d, t, kind, iso in ours if kind == k and iso == day and d == day), None) for k in ('control', 'timeline'))
-    print(f'MIDNIGHT: a widget asked for its next timeline at {timeline or "no time"}; the control was given the new day at {control or "no time"}; first look at {at}')
-    if control and control < at:
+    print(f'MIDNIGHT: a widget asked for its next timeline at {timeline or "no time"}; the control was given the new day at {control or "no time"}; {what} at {at}')
+    # Whether the log reaches from before midnight to the opening. In run 53206837608 opening Control Center made
+    # iOS write lines, so a log without any from then on is taken as one that had ended before.
+    gap = ('it has no line from before midnight' if not any(d < day for d, t in every) else
+           f'its last line is from before Control Center was opened ({at})' if not any(d == day and t[:len(at)] >= at for d, t in every) else
+           'iOS left lines out of it ("Messages dropped")' if re.search('messages dropped', log, re.I) else None)
+    if control and by_then(control):
         by = "a widget's timeline, which reloads the control" if timeline and timeline <= control else 'iOS, before any widget asked'
-        print(f'MIDNIGHT: path: {by}, with the app closed and before Control Center was opened')
+        print(f'MIDNIGHT: path: {by}, with the app closed and before Control Center was opened. This is at least one of the two controls: both write the same line')
     else:
-        when = f'only at {control}, when the test had begun to open Control Center ({at})' if control else 'at no time that it wrote down'
-        text = (f'NOT SHOWN: that the control turns by itself after midnight. It was given the new day {when}. Opening Control Center may be all '
-                'that turned it, and then a person sees yesterday until they open it. This is a warning only until a run has shown that a reload '
-                'at midnight reaches the control (TESTING.md, "The iPhone over midnight").')
+        failed = not gap
+        if gap:
+            kind, title = 'warning', 'not known whether the control turned by itself'
+            text = (f'NOT KNOWN: whether the control turns by itself after midnight. The simulator\'s log cannot say it: {gap}. '
+                    'This says nothing about the control and does not fail the job (TESTING.md, "The iPhone over midnight").')
+        else:
+            kind, title = 'error', 'the control did NOT turn by itself'
+            when = (f'only at {control}, after the test had begun to open Control Center ({at})' if control else
+                    'at no time that it wrote down' if ours else 'at no time that it wrote down, and the widgets and controls wrote no line at all, while iOS did')
+            text = (f'NOT SHOWN: that the control turns by itself after midnight. It was given the new day {when}. Opening Control Center may be all '
+                    'that turned it, and then a person sees yesterday until they open it. On iOS 26 it has turned within a minute of midnight '
+                    '(ios.yml run 53206837608; TESTING.md, "The iPhone over midnight").')
         print('MIDNIGHT: ' + '#' * 90 + f'\nMIDNIGHT: {text}\nMIDNIGHT: ' + '#' * 90)
-        print(f'::warning title=MIDNIGHT: the control was NOT seen to turn by itself::{text}')
+        print(f'::{kind} title=MIDNIGHT: {title}::{text}')
         if os.environ.get('GITHUB_STEP_SUMMARY'): # the run's own page
             with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as page:
-                page.write(f'## Over midnight: the control was NOT seen to turn by itself\n\n{text}\n')
+                page.write(f'## Over midnight: {title}\n\n{text}\n')
 print("MIDNIGHT: not covered: the background refresh (a simulator never runs it), a locked iPhone's delays, iOS's limits on reloads, an iPhone without a Gahshomar widget")
+sys.exit(failed)
 PY
+# The test's own failure comes first.
+if [ "$status" = 0 ]; then status=$turned; fi
 exit "$status"

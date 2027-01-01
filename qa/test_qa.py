@@ -1006,8 +1006,11 @@ def test_a_control_with_fewer_ways_to_the_new_day_fails(tmp_path, monkeypatch):
     assert 'comes back' in broken(check.IOS_APP, 'significantTimeChangeNotification', 'didBecomeActiveNotification')
     assert 'next night' in broken(check.IOS_APP, '            MidnightRefresh.schedule()\n            MidnightRefresh.reload()\n', '            MidnightRefresh.reload()\n')
     assert 'stays on the old day' in broken(check.MIDNIGHT_TEST, 'XCTAssertTrue(left.isEmpty', 'print(left.isEmpty')
+    assert 'when it opens Control Center' in broken(check.MIDNIGHT_TEST, 'MIDNIGHT: opening Control Center on', 'MIDNIGHT: now')
     assert 'clock right' in broken(check.MIDNIGHT_SCRIPT, 'trap restore EXIT\n', '')
     assert 'clock right' in broken(check.MIDNIGHT_SCRIPT, '  sudo systemsetup -setusingnetworktime on', '  sudo sntp -sS time.apple.com; sudo systemsetup -setusingnetworktime on')
+    assert 'only once Control Center' in broken(check.MIDNIGHT_SCRIPT, 'sys.exit(failed)\n', '')
+    assert 'only once Control Center' in broken(check.MIDNIGHT_SCRIPT, 'then status=$turned; fi', 'then true; fi')
     assert 'job ios' in broken(wf, 'ios/scripts/midnight-test.sh iPhone', 'true')
     assert 'job newest' in broken(wf, 'ios/scripts/midnight-test.sh newest', 'true')
     assert 'job ios has no step' in broken(wf, "if: always() && matrix.suite == 'ui-system'", "if: matrix.suite == 'ui-system'")
@@ -1030,9 +1033,9 @@ def test_the_macs_clock_is_right_after_the_midnight_test(tmp_path):
         'sleep': f'exec {real["sleep"]} 0.05',  # the script counts its sleeps: a second passes faster here
         'xcrun': f'''case "$*" in
             *"list devices"*) echo '{{"devices": {{"com.apple.CoreSimulator.SimRuntime.iOS-26-2": [{{"name": "iPhone 16", "udid": "SIM"}}]}}}}';;
-            *"log stream"*) exec {real["sleep"]} 60;;
+            *"log stream"*) echo "$IOS_LOG"; exec {real["sleep"]} 60;;
             esac''',
-        'xcodebuild': f'echo $$ > "$STARTED.new"; mv "$STARTED.new" "$STARTED"; echo "MIDNIGHT: stand-in"; case $XCODEBUILD in hangs) exec {real["sleep"]} 60;; stubborn) trap "" TERM; while :; do {real["sleep"]} 0.1; done;; *) exit $XCODEBUILD;; esac',
+        'xcodebuild': f'echo $$ > "$STARTED.new"; mv "$STARTED.new" "$STARTED"; echo "${{SAYS:-MIDNIGHT: stand-in}}"; case $XCODEBUILD in hangs) exec {real["sleep"]} 60;; stubborn) trap "" TERM; while :; do {real["sleep"]} 0.1; done;; *) exit $XCODEBUILD;; esac',
     }
     (tmp_path / 'bin').mkdir()
     for name, body in tools.items():
@@ -1090,6 +1093,16 @@ def test_the_macs_clock_is_right_after_the_midnight_test(tmp_path):
     assert fails.ends()[0] == 65
     fails.is_right()
 
+    # The test passes, but the control turned only once Control Center was opened. The test's own failure comes first.
+    late = {'SAYS': 'MIDNIGHT: first look on 2027-01-01 at 00:02:03\nMIDNIGHT: opening Control Center on 2027-01-01 at 00:02:08.500',
+            'IOS_LOG': '\n'.join(f'{at}.100 Df GahshomarWidgets[71:1f] [org.gahshomar.Gahshomar:midnight] control {at[:10]}' for at in ('2026-12-31 23:52:00', '2027-01-01 00:02:11'))}
+    for xcodebuild, ends in (('0', 1), ('65', 65)):
+        mac = Mac(f'late-{xcodebuild}', xcodebuild)
+        mac.env.update(late)
+        code, out = mac.ends()
+        assert code == ends and '::error title=MIDNIGHT: the control did NOT turn by itself' in out, out
+        mac.is_right()
+
     for how in ('hangs', 'stubborn'):  # the second does not end when it is asked to
         hangs = Mac(how, how, limit='30')
         code, out = hangs.ends()
@@ -1133,25 +1146,69 @@ def test_the_macs_clock_is_right_after_the_midnight_test(tmp_path):
 
 
 def test_what_the_midnight_test_says_turned_the_control(tmp_path):
-    """The last part of ios/scripts/midnight-test.sh reads the two logs and says which way the control turned."""
+    """The last part of ios/scripts/midnight-test.sh reads the two logs and says which way the control turned. Only a
+    control that had the new day too late fails; a log with a gap is a warning."""
     import re
     import subprocess
     script = open(os.path.join(ROOT, check.MIDNIGHT_SCRIPT), encoding='utf-8').read()
-    report = re.search(r"<<'PY'\n(.*?)\nPY\n", script, re.S).group(1)
-    (tmp_path / 'test.log').write_text('MIDNIGHT: control before, at 23:53:10: Thursday (2026-12-31)\nMIDNIGHT: first look on 2027-01-01 at 00:02:03\n')
+    report = re.search(r"<<'PY' \|\| turned=\$\?\n(.*?)\nPY\n", script, re.S).group(1)
+    first_look = 'MIDNIGHT: control before, at 23:53:10: Thursday (2026-12-31)\nMIDNIGHT: first look on 2027-01-01 at 00:02:03\n'
+    opening = first_look + 'MIDNIGHT: opening Control Center on 2027-01-01 at 00:02:08.500\n'
+    page = tmp_path / 'page.md'
 
-    def says(*lines):
-        line = '{} Df GahshomarWidgets[71:1f] [org.gahshomar.Gahshomar:midnight] {}\n'
-        (tmp_path / 'ios.log').write_text('Filtering the log data\n' + ''.join(line.format(*l) for l in lines))
-        return subprocess.run([sys.executable, '-c', report, tmp_path / 'ios.log', tmp_path / 'test.log'], check=True, capture_output=True, text=True).stdout
-    old = ('2026-12-31 23:52:00.100', 'control 2026-12-31')
+    def says(*lines, test=opening):
+        ours = '{} Df GahshomarWidgets[71:1f] [org.gahshomar.Gahshomar:midnight] {}\n'
+        ios = '{} Df chronod[66:4f] [com.apple.chrono:controlSession] [org.gahshomar.control:-] {}\n'
+        (tmp_path / 'ios.log').write_text('Filtering the log data\n' + ''.join(
+            l if isinstance(l, str) else (ours if re.match('control|timeline', l[1]) else ios).format(*l) for l in lines))
+        (tmp_path / 'test.log').write_text(test)
+        page.write_text('')
+        p = subprocess.run([sys.executable, '-c', report, tmp_path / 'ios.log', tmp_path / 'test.log'], capture_output=True, text=True,
+                           env={**os.environ, 'GITHUB_STEP_SUMMARY': str(page)})
+        assert p.stderr == '' and 'not covered: the background refresh' in p.stdout, p.stdout + p.stderr
+        return p.returncode, p.stdout
+    old, opened = ('2026-12-31 23:52:00.100', 'control 2026-12-31'), ('2027-01-01 00:02:10.880', 'Visibility did change: VisibleSettled')
     timeline, control = 'timeline 2027-01-01', 'control 2027-01-01'
-    out = says(old, ('2027-01-01 00:00:02.100', timeline), ('2027-01-01 00:00:03.200', control), ('2027-01-01 00:02:09.000', control))
-    assert "at 00:00:02; the control was given the new day at 00:00:03; first look at 00:02:03" in out and "path: a widget's timeline" in out, out
-    assert 'path: iOS, before any widget asked' in says(old, ('2027-01-01 00:00:02.100', control), ('2027-01-01 00:00:05.100', timeline))
-    assert '::warning title=MIDNIGHT: the control was NOT seen to turn by itself::NOT SHOWN' in says(old, ('2027-01-01 00:00:02.100', timeline), ('2027-01-01 00:02:08.100', control))
-    out = says(old)
-    assert 'at no time that it wrote down' in out and 'not covered: the background refresh' in out, out
+
+    code, out = says(old, ('2027-01-01 00:00:02.100', timeline), ('2027-01-01 00:00:03.200', control), ('2027-01-01 00:02:09.000', control))
+    assert code == 0 and "at 00:00:02.100; the control was given the new day at 00:00:03.200; Control Center opened at 00:02:08.500" in out and "path: a widget's timeline" in out, out
+    assert 'at least one of the two controls' in out
+    code, out = says(old, ('2027-01-01 00:00:02.100', control), ('2027-01-01 00:00:05.100', timeline))  # shown, though the log ends early
+    assert code == 0 and 'path: iOS, before any widget asked' in out and '::' not in out and page.read_text() == '', out
+
+    # After the first look, while the test was still going to the Home Screen: Control Center was not open yet.
+    between = (old, ('2027-01-01 00:02:04.000', timeline), ('2027-01-01 00:02:04.100', control), opened)
+    code, out = says(*between)
+    assert code == 0 and "path: a widget's timeline" in out and '::' not in out, out
+    for at, ends in (('00:02:08.499', 0), ('00:02:08.501', 1)):
+        assert says(old, (f'2027-01-01 {at}', control), opened)[0] == ends, at
+    # Without that line the first look counts, to the second.
+    code, out = says(*between, test=first_look)
+    assert code == 1 and 'first look (the test did not say when it opened Control Center) at 00:02:03' in out, out
+    for at, ends in (('00:02:03.900', 0), ('00:02:04.000', 1)):
+        assert says(old, (f'2027-01-01 {at}', control), opened, test=first_look)[0] == ends, at
+
+    # Late, never, and never with no line of ours at all: the log is whole, so the control is what is wrong.
+    for lines, when in (((old, ('2027-01-01 00:00:02.100', timeline), opened, ('2027-01-01 00:02:11.100', control)), 'only at 00:02:11'),
+                        ((old, ('2027-01-01 00:00:02.100', timeline), opened), 'at no time that it wrote down. '),
+                        ((('2026-12-31 23:52:00.100', 'Reload'), opened), 'wrote no line at all, while iOS did')):
+        code, out = says(*lines)
+        assert code == 1 and '::error title=MIDNIGHT: the control did NOT turn by itself::NOT SHOWN' in out and when in out and '::warning' not in out, out
+        assert 'did NOT turn by itself' in page.read_text()
+
+    # A gap in the log: nobody knows.
+    for lines, gap in (((), 'no line from before midnight'),
+                       ((opened, ('2027-01-01 00:02:11.100', control)), 'no line from before midnight'),
+                       ((old,), 'before Control Center was opened (00:02:08.500)'),
+                       ((old, ('2027-01-01 00:00:02.100', timeline)), 'before Control Center was opened (00:02:08.500)'),
+                       ((old, '=== Messages dropped during live streaming (use `log show` to see what they were)\n', opened), 'Messages dropped')):
+        code, out = says(*lines)
+        assert code == 0 and '::warning title=MIDNIGHT: not known' in out and 'NOT KNOWN' in out and gap in out and '::error' not in out, out
+        assert 'not known' in page.read_text()
+
+    # The test did not get to its first look: it has said why itself.
+    code, out = says(old, test='MIDNIGHT: control before\n')
+    assert code == 0 and 'NOT' not in out, out
 
 
 def garmin_files(tmp_path, files):
