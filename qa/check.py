@@ -677,6 +677,46 @@ def windows_no_agent_registry(files):
     return bad
 
 
+WEB_OFFLINE = {'web/package.json': ['"vite-plugin-pwa"'],
+               'web/vite.config.ts': ['VitePWA(', 'skipWaiting: true', 'clientsClaim: true', 'cleanupOutdatedCaches: true', 'manifest: false'],
+               'web/src/main.tsx': ["serviceWorker.register('./sw.js')"],
+               'web/e2e/offline.spec.ts': ['setOffline(true)', 'controllerchange']}
+# Words of a bar or a question about an update, which the app does not show.
+WEB_UPDATE_WORDS = re.compile(r'update available|new version|needRefresh|به‌روزرسانی|نسخهٔ تازه', re.I)
+WEB_FIXED_LABEL = re.compile(r'\b(aria-label|aria-description|aria|title|placeholder|alt)="([^"]*[A-Za-z][^"]*)"')
+
+
+def web_offline_by_workbox(files):
+    """The web app's worker comes from vite-plugin-pwa, takes over by itself, is registered beside
+    the page, has its offline and update tests, and the app has no words about an update."""
+    bad = []
+    for path, words in WEB_OFFLINE.items():
+        full = os.path.join(ROOT, path)
+        text = text_of(full) if os.path.exists(full) else None
+        if text is None:
+            bad.append(f'{path} is missing')
+            continue
+        bad += [f'{path}: no {w}' for w in words if w not in text]
+    src = os.path.join(ROOT, 'web/src')
+    for name in sorted(os.listdir(src)) if os.path.isdir(src) else []:
+        if name.endswith(('.ts', '.tsx')):
+            m = WEB_UPDATE_WORDS.search(text_of(os.path.join(src, name)))
+            if m:
+                bad.append(f'web/src/{name}: "{m.group(0)}": the app shows nothing about an update')
+    return bad
+
+
+def web_labels_from_strings(files):
+    """No aria-label, title, placeholder or alt in the web app's code is fixed text."""
+    bad = []
+    src = os.path.join(ROOT, 'web/src')
+    for name in sorted(os.listdir(src)) if os.path.isdir(src) else []:
+        if name.endswith('.tsx'):
+            for n, line in enumerate(text_of(os.path.join(src, name)).splitlines(), 1):
+                bad += [f'web/src/{name}:{n}: {m.group(1)}="{m.group(2)}" is fixed text, not from i18n.ts' for m in WEB_FIXED_LABEL.finditer(line)]
+    return bad
+
+
 def ci_runs_what_changed(files):
     import ci_paths
     return ci_paths.missing()
@@ -688,7 +728,8 @@ CHECKS = {f.__name__: f for f in [ci_runs_what_changed, icons_match_canonical, m
                                   store_materials_not_on_github, site_date_from_core, support_page,
                                   occasion_dates_match_the_core, typed_dates_read_by_the_core, dates_claimed_as_known,
                                   months_of_1290_to_1303_one_table, clear_all_beside_title,
-                                  lock_line_between_dates, windows_no_agent_registry]}
+                                  lock_line_between_dates, windows_no_agent_registry,
+                                  web_offline_by_workbox, web_labels_from_strings]}
 
 # Rules that need the full git history or a slow tool; CI runs them, `--quick` skips them.
 SLOW = {'site_pictures_current'}

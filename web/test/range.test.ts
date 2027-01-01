@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { core, type Cal, type Month } from '../src/core';
-import { hasBoth, monthIn, monthInYear, neighbours, showable } from '../src/range';
+import { dayIn, hasBoth, monthIn, monthInYear, neighbours, showable } from '../src/range';
 import { readPins } from '../src/storage';
 
 beforeAll(() => {
@@ -185,6 +185,60 @@ describe('the month and year pickers', () => {
         expect(m).toEqual(last);
       }
     }
+  });
+});
+
+// The selected day when another month is opened, as in the other apps (the core's clamp_day).
+describe('the selected day in another month', () => {
+  const P = (y: number, m: number, d: number) => core.fromYmd('persian', y, m, d);
+  const pm = (y: number, m: number) => monthIn('persian', y, m)!, gm = (y: number, m: number) => monthIn('gregorian', y, m)!;
+  it('keeps its number, in the calendar of that month', () => {
+    expect(dayIn(pm(1405, 11), P(1405, 10, 5))).toBe(P(1405, 11, 5));
+    expect(dayIn(pm(1405, 9), P(1405, 10, 5))).toBe(P(1405, 9, 5));
+    expect(dayIn(pm(1300, 10), P(1405, 10, 5))).toBe(P(1300, 10, 5));
+    // 18 December 2026 is 27 Azar 1405: the 18th of a Gregorian month, the 27th of a Persian one
+    expect(dayIn(gm(2027, 1), NOW)).toBe('2027-01-18');
+    expect(dayIn(pm(1405, 10), NOW)).toBe(P(1405, 10, 27));
+    // and a day of the month itself stays
+    for (const cal of CALS) expect(dayIn(core.monthOf(cal, NOW), NOW)).toBe(NOW);
+  });
+  it('is the last day of a shorter month', () => {
+    // 31 Farvardin, 30 Mehr, then 29 Esfand, or 30 in a leap year (1403)
+    expect(dayIn(pm(1405, 7), P(1405, 1, 31))).toBe(P(1405, 7, 30));
+    expect(dayIn(pm(1405, 12), P(1405, 7, 30))).toBe(P(1405, 12, 29));
+    expect(dayIn(pm(1403, 12), P(1405, 7, 30))).toBe(P(1403, 12, 30));
+    expect(dayIn(pm(1405, 12), P(1405, 1, 31))).toBe(P(1405, 12, 29));
+    // 31 January, then 28 February, or 29 in a leap year
+    expect(dayIn(gm(2027, 2), '2027-01-31')).toBe('2027-02-28');
+    expect(dayIn(gm(2028, 2), '2027-01-31')).toBe('2028-02-29');
+    expect(dayIn(gm(2027, 4), '2027-01-31')).toBe('2027-04-30');
+    // 32 Khordad 1302 (months had 29 to 32 days then): the last day of Tir, and the 31st of today's months
+    const tir = pm(1302, 4);
+    expect(dayIn(tir, '1923-06-22')).toBe(plus(tir.firstDay, tir.length - 1));
+    expect(dayIn(pm(1405, 3), '1923-06-22')).toBe(P(1405, 3, 31));
+  });
+  it('is a day the app covers, the nearest one, in the first and the last month', () => {
+    for (const cal of CALS) {
+      for (const m of [ends[cal].first, ends[cal].last]) {
+        const covered = daysOf(m).map((d, i) => (hasBoth(d) ? i + 1 : 0)).filter(Boolean);
+        for (const from of [...daysOf(monthIn(cal, YEAR[cal], 1)!), firstDay, lastDay]) {
+          const want = Math.min(core.ymdOf(from, cal).day, m.length);
+          const got = dayIn(m, from)!;
+          expect(hasBoth(got), `${cal} ${from} -> ${got}`).toBe(true);
+          expect(core.monthOf(cal, got)).toEqual(m);
+          const far = Math.abs(core.ymdOf(got, cal).day - want);
+          expect(far, `${cal} ${from} -> ${got}`).toBe(Math.min(...covered.map((d) => Math.abs(d - want))));
+        }
+      }
+    }
+    // the first and the last day stay where their own month is opened (a core may have no page for that month)
+    for (const day of [firstDay, lastDay]) {
+      for (const m of CALS.map((cal) => core.monthOf(cal, day))) if (daysOf(m).includes(day)) expect(dayIn(m, day)).toBe(day);
+    }
+  });
+  it('is none for a text that is not a day the core has', () => {
+    const m = core.monthOf('persian', NOW);
+    for (const s of ['', 'x', '2026-13-40', NEVER.before, NEVER.after]) expect(dayIn(m, s), s).toBeUndefined();
   });
 });
 

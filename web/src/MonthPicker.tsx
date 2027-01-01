@@ -10,6 +10,7 @@ interface Props {
   sel: string;
   grid: MonthGrid;
   setCal(c: Cal): void;
+  /** Opens another month; the selected day moves to the same day of it (range.ts, dayIn). Pins nothing. */
   setView(m: Month): void;
   /** Selects a day and opens its month; false for a day the app does not cover. */
   select(iso: string): boolean;
@@ -151,7 +152,7 @@ export function MonthPicker({ view, sel, grid: mg, setCal, setView, select, narr
   }
 
   const calSeg = (
-    <div id="calSeg" role="group" aria-label="Calendar">
+    <div id="calSeg" role="group" aria-label={t.tabCal}>
       {(['persian', 'gregorian'] as Cal[]).map((k) => (
         <button key={k} aria-pressed={cal === k} onClick={() => setCal(k)}>{f.calName(k)}</button>
       ))}
@@ -169,9 +170,9 @@ export function MonthPicker({ view, sel, grid: mg, setCal, setView, select, narr
   // Wide windows put Today between the arrows, as a tablet's calendar does.
   const arrows = (
     <div id="arrows">
-      <button className="rb" id="prevBtn" aria-label="Previous month" disabled={!prev} onClick={() => stepMonth(-1)}><IPrev /></button>
+      <button className="rb" id="prevBtn" aria-label={t.prevMonth} disabled={!prev} onClick={() => stepMonth(-1)}><IPrev /></button>
       {!narrow && <button className="tint" id="todayBtn" onClick={() => select(today)}>{t.today}</button>}
-      <button className="rb" id="nextBtn" aria-label="Next month" disabled={!next} onClick={() => stepMonth(1)}><INext /></button>
+      <button className="rb" id="nextBtn" aria-label={t.nextMonth} disabled={!next} onClick={() => stepMonth(1)}><INext /></button>
     </div>
   );
 

@@ -37,7 +37,7 @@ export function Settings(p: Props) {
   }, [p]);
 
   return (
-    <div className="pop open" ref={pop} role="dialog" aria-label="Settings" style={pos}>
+    <div className="pop open" ref={pop} role="dialog" aria-label={t.more} style={pos}>
       <label className="h">{t.lang}</label>
       <div className="seg">
         {LANGS.map((l) => <button key={l.code} lang={l.code} aria-pressed={p.prefs.lang === l.code} onClick={() => p.setLang(l.code)}>{l.name}</button>)}

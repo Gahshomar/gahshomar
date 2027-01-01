@@ -70,10 +70,11 @@ export function MonthDrop({ id, cal, month, pick, can, className }: {
   id: string; cal: 'persian' | 'gregorian'; month: number; pick(m: number): void; can?(m: number): boolean; className?: string;
 }) {
   const { f, rtl } = useApp();
+  const t = f.t;
   const [open, setOpen] = useState(false);
   return (
-    <Drop id={id} label={f.monthName(cal, month)} aria="Month" open={open} setOpen={setOpen} className={className}>
-      <div className="g34" role="listbox" aria-label="Month" onKeyDown={(e) => gridKeys(e, rtl)}>
+    <Drop id={id} label={f.monthName(cal, month)} aria={t.month} open={open} setOpen={setOpen} className={className}>
+      <div className="g34" role="listbox" aria-label={t.month} onKeyDown={(e) => gridKeys(e, rtl)}>
         {Array.from({ length: 12 }, (_, i) => (
           <button type="button" key={i} role="option" aria-selected={i + 1 === month} tabIndex={i + 1 === month ? 0 : -1}
             disabled={open && can ? !can(i + 1) : false}
@@ -99,6 +100,7 @@ function typedYear(text: string): number {
  */
 export function YearDrop({ id, year, pick, can }: { id: string; year: number; pick(y: number): boolean; can(y: number): boolean }) {
   const { f, rtl } = useApp();
+  const t = f.t;
   const [open, setOpen] = useState(false);
   const [start, setStart] = useState(year - 4);
   const [text, setText] = useState<string | null>(null);
@@ -118,11 +120,11 @@ export function YearDrop({ id, year, pick, can }: { id: string; year: number; pi
   const ok = new Set(open ? years.filter(can) : years);
   const earlier = open && page(start - 12).some(can), later = open && page(start + 12).some(can);
   return (
-    <Drop id={id} label={f.num(year)} aria="Year" open={open} setOpen={toggle}>
+    <Drop id={id} label={f.num(year)} aria={t.yearP} open={open} setOpen={toggle}>
       <div className="ypick">
-        <button type="button" className="ib" aria-label="Earlier years" disabled={!earlier} onClick={() => setStart(start - 12)}><IPrev /></button>
+        <button type="button" className="ib" aria-label={t.yEarlier} disabled={!earlier} onClick={() => setStart(start - 12)}><IPrev /></button>
         <input
-          type="text" inputMode="numeric" aria-label="Type a year" placeholder={f.num(year)}
+          type="text" inputMode="numeric" aria-label={t.yType} placeholder={f.num(year)}
           maxLength={4} autoComplete="off" value={text ?? ''} aria-invalid={bad || undefined}
           onChange={(e) => {
             // The iPhone number pad has no Enter key, so a full four-digit year goes there at once.
@@ -138,9 +140,9 @@ export function YearDrop({ id, year, pick, can }: { id: string; year: number; pi
             setBad(!(y > 0 && done(y)));
           }}
         />
-        <button type="button" className="ib" aria-label="Later years" disabled={!later} onClick={() => setStart(start + 12)}><INext /></button>
+        <button type="button" className="ib" aria-label={t.yLater} disabled={!later} onClick={() => setStart(start + 12)}><INext /></button>
       </div>
-      <div className="g34" role="listbox" aria-label="Year" onKeyDown={(e) => gridKeys(e, rtl)}>
+      <div className="g34" role="listbox" aria-label={t.yearP} onKeyDown={(e) => gridKeys(e, rtl)}>
         {years.map((y, i) => (
           // The year shown is the one to tab to; on a page without it, the first year is.
           <button type="button" key={y} role="option" aria-selected={y === year} tabIndex={y === year || (!years.includes(year) && i === 0) ? 0 : -1} disabled={!ok.has(y)} onClick={() => done(y)}>

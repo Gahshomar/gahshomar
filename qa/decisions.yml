@@ -385,6 +385,38 @@ rules:
     applies: [windows, mcp, site]
     auto: windows_no_agent_registry
 
+  - id: web-opens-offline
+    since: 2027-01-01
+    rule: >-
+      After one visit the web app opens and works without a connection, also from a Home Screen.
+      The build writes its service worker with Workbox (vite-plugin-pwa); no cache is written by
+      hand. A new deploy is fetched in the background and is what opens next: nobody stays on an
+      old version for good. An open page is not reloaded, and nothing on the screen tells of an
+      update or asks about one. The worker serves the app's own folder only, not the website's
+      other pages.
+    applies: [web]
+    auto: web_offline_by_workbox
+
+  - id: web-month-change-moves-day
+    since: 2027-01-01
+    rule: >-
+      In the web app the selected day moves along when another month or year is opened by the
+      arrows, the month and year picks, a swipe or a trackpad, as in the iPhone, Android, Windows
+      and GTK apps: 5 Dey becomes 5 Bahman, and the last day of a shorter month where the new
+      month has no such day. Switching calendars afterwards stays with that day. In the Pinned
+      view a month change pins nothing.
+    applies: [web]
+    review: After two steps with the arrows and a switch of calendar, does the web app show the month of the day that moved along, not the month it started in?
+
+  - id: web-labels-in-the-language
+    since: 2027-01-01
+    rule: >-
+      What a screen reader reads out in the web app is in the language of the interface: every
+      aria-label, title and placeholder comes from the strings (web/src/i18n.ts) or from the core,
+      none is fixed English text in the code.
+    applies: [web]
+    auto: web_labels_from_strings
+
   - id: coming-up-60-days
     since: 2026-12-19
     rule: >-

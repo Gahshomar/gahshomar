@@ -84,6 +84,8 @@ for (const pins of [['2026-12-18', '2027-03-21'], ['2026-12-18']]) for (const [l
     const bad: string[] = [];
     for (const w of WIDTHS) {
       await page.setViewportSize({ width: w, height: 1000 });
+      // The layout follows the width a moment later: measure when the phone's tabs have come or gone.
+      await expect(page.locator('#tabs')).toHaveCount(w < 720 ? 1 : 0);
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
       for (const p of await problems(page, [...cals])) bad.push(`${w}px: ${p}`);
       // on phones the pinned dates are on their own tab
@@ -200,9 +202,9 @@ for (const lang of ['fa', 'en'] as const) {
         });
         seen += r.n; shortened += r.short;
         for (const t of r.out) bad.add(`${w}px: ${t}`);
-        await page.getByLabel('Next month').click();
+        await page.locator('#nextBtn').click();
       }
-      for (let m = 0; m < 12; m++) await page.getByLabel('Previous month').click();
+      for (let m = 0; m < 12; m++) await page.locator('#prevBtn').click();
     }
     expect(seen, 'titles were shown in the day boxes').toBeGreaterThan(0);
     expect(shortened, 'some titles were too long for their box (so the check ran)').toBeGreaterThan(0);

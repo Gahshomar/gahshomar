@@ -10,7 +10,7 @@ import { LANGS } from './i18n';
 import { ICal, IMore, IPin, IPlus } from './icons';
 import { SideHandle, THREE, threeWidths, useMedia, useNarrow, useWinWidth } from './layout';
 import { MonthPicker } from './MonthPicker';
-import { hasBoth } from './range';
+import { dayIn, hasBoth } from './range';
 import { Pins } from './Pins';
 import { Settings } from './Settings';
 import { loadSaved, MONTH3, saveState, SIDE3, type Prefs } from './storage';
@@ -99,6 +99,9 @@ export function App() {
     setSel(iso); setView(core.monthOf(cal, iso));
     return true;
   };
+  // Another month by the arrows, the month and year picks, a swipe or a trackpad: the selected day
+  // moves along (5 Dey to 5 Bahman), so the other calendar then opens on the month being viewed.
+  const showMonth = (m: Month) => { setView(m); const d = dayIn(m, sel); if (d) setSel(d); };
   const setCal = (c: Cal) => { const m = core.monthOf(c, sel); setPrefs({ ...prefs, cal: c }); setView(m); };
   const newEvent = () => {
     const p = core.ymdOf(sel, 'persian');
@@ -118,7 +121,7 @@ export function App() {
   );
   const picker = (pinMode: boolean) => (
     <MonthPicker
-      view={view} sel={sel} grid={grid} setCal={setCal} setView={setView} select={select} narrow={narrow}
+      view={view} sel={sel} grid={grid} setCal={setCal} setView={showMonth} select={select} narrow={narrow}
       labels={narrow ? undefined : labels}
       pins={pinMode ? { list: pins, toggle: togglePin } : undefined}
       top={narrow && (

@@ -843,3 +843,29 @@ def test_a_package_or_website_that_names_the_agent_registry_fails(tmp_path, monk
     bad = check.windows_no_agent_registry([])
     assert len(bad) == 4 and 'Package.appxmanifest' in bad[0] and 'mcp/README.md' in bad[3], bad
 
+
+
+
+def test_a_web_app_without_its_worker_or_with_an_update_bar_fails(tmp_path, monkeypatch):
+    assert check.web_offline_by_workbox(check.tracked()) == []
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    for path, words in check.WEB_OFFLINE.items():
+        os.makedirs(os.path.dirname(tmp_path / path), exist_ok=True)
+        (tmp_path / path).write_text('\n'.join(words))
+    assert check.web_offline_by_workbox([]) == []
+    (tmp_path / 'web/vite.config.ts').write_text('VitePWA( manifest: false, clientsClaim: true, cleanupOutdatedCaches: true')
+    (tmp_path / 'web/src/App.tsx').write_text('<div>Update available</div>')
+    os.remove(tmp_path / 'web/e2e/offline.spec.ts')
+    bad = check.web_offline_by_workbox([])
+    assert len(bad) == 3 and 'skipWaiting' in bad[0] and 'offline.spec.ts is missing' in bad[1] and 'App.tsx' in bad[2], bad
+
+
+def test_a_fixed_english_label_in_the_web_app_fails(tmp_path, monkeypatch):
+    assert check.web_labels_from_strings(check.tracked()) == []
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    os.makedirs(tmp_path / 'web/src')
+    (tmp_path / 'web/src/A.tsx').write_text('<button id="prevBtn" className="rb" aria-label={t.prevMonth} title={f.num(5)} />\n')
+    assert check.web_labels_from_strings([]) == []
+    (tmp_path / 'web/src/A.tsx').write_text('<button aria-label="Next month" />\n<Drop aria="Year" />\n<input placeholder="Year" />\n')
+    bad = check.web_labels_from_strings([])
+    assert len(bad) == 3 and 'A.tsx:1' in bad[0] and 'aria="Year"' in bad[1], bad
