@@ -5,7 +5,7 @@
   APPLE_BEZELS=DIR python3 site/tools/cutouts.py RAW
 
 RAW holds the unpacked artifacts of green master runs: RAW/ios = ios-screenshots-ui, RAW/android =
-screenshots (android.yml).
+screenshots (android.yml), RAW/ios-system = ios-screenshots-newest-iphone-system.
 
 Not run by CI: the pieces are found by their place on the screen, which moves when a layout changes, so
 somebody must look at the result. check_sync.py warns when these pictures are older than the apps. After a
@@ -69,6 +69,23 @@ write(apple(IPH, rgb(RAW + 'ios/editor-edit-en-dark.png'), 1240), 'editor-en-d',
 persian = on_pixel(rgb(SCREENS + 'phone-editor-fa-year-light.png'))
 for s in 'ld':  # the dark Persian capture is an empty form
     write(persian, f'editor-fa-{s}', 620)
+
+# ---- Control Center, the iPhone's own screen with the app's two controls -------------------
+# The simulator cannot turn its clock, so the controls show the real day of the run.
+for L, name in (('en', '7-done'), ('fa', '8-persian')):
+    control = apple(IPH, rgb(RAW + f'ios-system/newest/control-center-{name}.png'), 1240)
+    for s in 'ld':
+        write(control, f'control-{L}-{s}', 620)
+
+# ---- an open foldable: the border between the two panes lies on the fold (FoldTest.kt) ------
+for L in LANGS:
+    im = rgb(SCREENS + f'fold/book-{L}-100.png')
+    h = im.height + 110  # the status bar, which the camera stands in
+    w = round(h * 2076 / 2152)
+    screen = Image.new('RGB', (w, h), im.getpixel((4, 4)))
+    screen.paste(im, ((w - im.width) // 2, 110))
+    for s in 'ld':
+        write(android('pixel_10_pro_fold/default', screen, 2000), f'fold-{L}-{s}', 1100)
 
 # ---- the two phones at the top of the front page ------------------------------------------
 def tall_on_pixel(im, bar=120):
