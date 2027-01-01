@@ -991,6 +991,45 @@ def android_cover_screen_widget(files):
     return bad + has_words(COVER_XML)
 
 
+APP_START = APP_KT + 'GahshomarApplication.kt'
+WIDGET_STEADY_MS = 3000  # a new installation's first widgets lost the date within 3 s
+WIDGETS_STAY = {APP_KT + 'Surfaces.kt': ['fun settleWidgetWork(context: Context)',
+                                         'const val WORK_RESCHEDULE_RECEIVER = "androidx.work.impl.background.systemalarm.RescheduleReceiver"',
+                                         'ComponentName(context, WORK_RESCHEDULE_RECEIVER)',
+                                         'pm.setComponentEnabledSetting(receiver, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)'],
+                APP_TESTS + 'WidgetWorkTest.kt': ['fun theReceiverIsWorkManagersAndOffUntilSwitchedOn()', 'fun theAppsStartSwitchesItOn()'],
+                # Every widget the test places is one that notes a lost date, and what it notes fails the test.
+                RELEASED_WIDGETS: ['private inner class Watched(context: Context) : AppWidgetHostView(context)', 'if (before && !loaded(this)) {',
+                                   '): AppWidgetHostView = Watched(context)', 'Thread.sleep(STEADY)', '+ lost }',
+                                   '@Test fun loadedAndWorking() = home {\n        loadedForGood(', '\n        loadedForGood(90_000) { said(cover).any { it in plus } }'],
+                'android/scripts/released-widgets.sh': ['open_app\nrun loadedAndWorking new\n', 'run loadedAndWorking after-update\n']}
+
+
+def android_widgets_stay_loaded(files):
+    """The app switches WorkManager's reschedule receiver on as the first thing of its start, so
+    that placing the first widget changes nothing in the package (Android puts every widget's
+    first layout back when it does); and the released build's test watches its widgets after they
+    showed today's date, long enough, and fails when one loses it."""
+    bad = []
+    start = read_or_none(APP_START)
+    if start is None:
+        bad.append(f'{APP_START} is missing')
+    else:
+        body = re.search(r'override fun onCreate\(\) \{\n(.*?)\n    \}', start, re.S)
+        lines = [line.strip() for line in (body.group(1) if body else '').split('\n') if line.strip() and not line.strip().startswith('//')]
+        if 'runCatching { Surfaces.settleWidgetWork(this) }' not in lines:
+            bad.append(f'{APP_START}: onCreate() does not call Surfaces.settleWidgetWork(this), in runCatching')
+        elif lines[:2] != ['super.onCreate()', 'runCatching { Surfaces.settleWidgetWork(this) }']:
+            bad.append(f'{APP_START}: onCreate() does something before Surfaces.settleWidgetWork(this); a widget may be drawn by then')
+    released = read_or_none(RELEASED_WIDGETS) or ''
+    steady = re.search(r'const val STEADY = ([\d_]+)L', released)
+    if not steady:
+        bad.append(f'{RELEASED_WIDGETS}: no const val STEADY, the time the widgets are watched')
+    elif int(steady.group(1).replace('_', '')) < WIDGET_STEADY_MS:
+        bad.append(f'{RELEASED_WIDGETS}: the widgets are watched for {steady.group(1)} ms, under {WIDGET_STEADY_MS}: they lost the date up to 3 s after they were placed')
+    return bad + has_words(WIDGETS_STAY)
+
+
 WEAR_GRADLE = 'android/wear/build.gradle.kts'
 WEAR_MIN = 33  # Wear OS 4
 WEAR_MATRIX = '.github/workflows/devices.yml'
@@ -1437,7 +1476,8 @@ CHECKS = {f.__name__: f for f in [ci_runs_what_changed, release_needs_passing_te
                                   android_cover_screen_widget, wear_os_4_minimum,
                                   testing_lists_every_workflow, persian_and_english_only, no_snap_package,
                                   crates_not_published, no_bazaar_or_myket, assistant_actions_fixed,
-                                  linux_panel_fixed_forms, version_5_bus_name_gone, privacy_covers_every_app]}
+                                  linux_panel_fixed_forms, version_5_bus_name_gone, privacy_covers_every_app,
+                                  android_widgets_stay_loaded]}
 
 # Rules that need the full git history or a slow tool; CI runs them, `--quick` skips them.
 SLOW = {'site_pictures_current'}
