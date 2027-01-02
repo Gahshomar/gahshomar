@@ -538,6 +538,35 @@ def site_date_from_core(files):
             bad.append(f'web/vite.config.ts: should write the front page\'s part of the core: {want}')
     if 'web/src/site.ts' not in files:
         bad.append('web/src/site.ts is missing: the front page takes its date from it')
+    return bad + web_new_day()
+
+
+WEB_APP = 'web/src/App.tsx'
+WEB_CLOCK = 'web/e2e/real-clock.sh'
+
+
+def web_new_day():
+    """site-date-from-core, the new day: the web app and the front page look at the day every 30 seconds and when
+    they are shown again, and web.yml ends with the test on the real clock and the step that puts the clock right."""
+    bad = []
+    app, page = text_of(WEB_APP) or '', text_of('site/index.html') or ''
+    if 'setInterval(check, 30000)' not in app or 'setInterval(tick, 30000)' not in page:
+        bad.append(f'{WEB_APP}, site/index.html: one of them does not look at the day every 30 seconds')
+    if "if (document.visibilityState === 'visible') check();" not in app or "document.addEventListener('visibilitychange', shown)" not in app \
+            or "\n    addEventListener('pageshow', check)" not in app:
+        bad.append(f'{WEB_APP}: does not look at the day when it is shown again (visibilitychange and pageshow)')
+    if "document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); })" not in page:
+        bad.append('site/index.html: does not look at the day when it is shown again (visibilitychange)')
+    # Nothing that needs the right time may come after the clock was set: an upload, a download, another test.
+    wf = '.github/workflows/web.yml'
+    steps = ((yaml.safe_load(text_of(wf) or '') or {}).get('jobs', {}).get('build') or {}).get('steps') or []
+    last = [(s.get('run'), s.get('if')) for s in steps[-2:]]
+    if last != [('npm run e2e:clock', None), (WEB_CLOCK + ' restore', 'always()')]:
+        bad.append(f'{wf}: does not end with the test on the real clock and the step that always puts the clock right')
+    script = text_of(WEB_CLOCK) or ''
+    guard = script.find('if [ "${GITHUB_ACTIONS:-}" != true ] || [ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]; then')
+    if not 0 < guard < script.find('sudo '):
+        bad.append(f'{WEB_CLOCK}: would set the clock of a computer that is not one of GitHub\'s runners')
     return bad
 
 

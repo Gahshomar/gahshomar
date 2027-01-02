@@ -81,3 +81,13 @@ jobs:
           name: playwright-report
           path: web/playwright-report
           retention-days: 7
+      # The new day without a made-up clock (rule site-date-from-core): this computer's clock is set to just
+      # before midnight, eight hours on and to another time zone, with the runner's own Chrome open. Last, as the
+      # clock is wrong meanwhile: nothing but the step that puts it right may come after it, no upload either.
+      - name: The new day on the real clock (web app and front page)
+        timeout-minutes: 6
+        working-directory: web
+        run: npm run e2e:clock
+      - name: Put the clock and the time zone back
+        if: always()
+        run: web/e2e/real-clock.sh restore

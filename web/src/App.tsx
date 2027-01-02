@@ -52,15 +52,25 @@ export function App() {
     document.title = f.t.full;
   }, [lang, lg.dir, f]);
 
-  // The date changes at midnight without a reload.
+  // The date changes at midnight without a reload. Timers of a page in the background are slowed or
+  // stop, so the day is read again at once when the page is shown again, also from the browser's
+  // memory of pages (pageshow).
   useEffect(() => {
-    const h = setInterval(() => {
+    const check = () => {
       const n = core.todayLocal();
       if (n === today) return;
       if (sel === today) { setSel(n); setView(core.monthOf(cal, n)); }
       setToday(n);
-    }, 30000);
-    return () => clearInterval(h);
+    };
+    const shown = () => { if (document.visibilityState === 'visible') check(); };
+    const h = setInterval(check, 30000);
+    document.addEventListener('visibilitychange', shown);
+    addEventListener('pageshow', check);
+    return () => {
+      clearInterval(h);
+      document.removeEventListener('visibilitychange', shown);
+      removeEventListener('pageshow', check);
+    };
   }, [today, sel, cal]);
 
   // A first visit opens the guided tour once (after the first paint, so its targets exist).

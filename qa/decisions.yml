@@ -140,8 +140,13 @@ rules:
       (app/site-core.js, built from web/src/site.ts), so that it says what the apps say. The page
       has no calendar rules, no occasion dates and no list of occasions of its own, and it does not
       ask the browser's own calendar. The core is loaded after the first paint. Until it is there,
-      and when it cannot be loaded, the page shows no date: none is better than a wrong one. The
-      date changes at local midnight without a reload.
+      and when it cannot be loaded, the page shows no date: none is better than a wrong one. On
+      the front page and in the web app the date changes at local midnight, and after a change of
+      the time zone, without a reload: within half a minute on a page that is open. Since 2027-01-02
+      (issue #379) also at once when a page that was in the background, its timers slowed or
+      stopped, is shown again. In the web app a selected day that stood on the old today goes
+      along, with Coming up and the days left; a day that was picked stays. web.yml shows both on a
+      real clock, as its last test.
     applies: [site, web]
     auto: site_date_from_core
     review: On the front page, are the date, the next occasion and its days those the apps show on the same day, in Persian and English, and is every occasion of the apps listed?
