@@ -149,7 +149,7 @@
         "win-tray-fa",
         "win-tray-en"
       ],
-      "commit": "85b54a755d575ba1c56d2f66bf674940e4d51e6c"
+      "commit": "f26df1e856eb2e2654b7586fb432e569a9dfe90c"
     },
     "linux-real": {
       "from": "the panels of real Linux desktops: master run 52892908460 of linux.yml (3575530), stills of the artifact desktop-films (NAME-LANG-menu, -popup, -tooltip or -month; gshell is gnome there, waybar is sway, omarchy is omarchy4) cropped to the panel; the GNOME app from linux/data/screenshots, whose windows #321 did not change; a person or Claude session makes them and looks at the result, so check_sync.py only warns",
