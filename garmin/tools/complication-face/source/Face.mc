@@ -20,6 +20,8 @@ class FaceApp extends Application.AppBase {
 class FaceView extends WatchUi.WatchFace {
     const LABELS = ["Persian day", "Persian day and month", "Persian day, month, year"];
     var ids as Array<Complications.Id?> = [null, null, null] as Array<Complications.Id?>;
+    // What was printed last, for tools/ci-midnight.sh: "face=30 Azar 1405".
+    var _said as String = "";
 
     function initialize() {
         WatchFace.initialize();
@@ -58,6 +60,10 @@ class FaceView extends WatchUi.WatchFace {
                     var b = icon as BitmapReference;
                     dc.drawBitmap(w / 8, y - b.getHeight() / 2, b);
                 }
+            }
+            if (i == 2 && !value.equals(_said)) {
+                _said = value;
+                System.println("face=" + value);
             }
             // The longest date does not fit the round screen in the larger sizes.
             var fonts = [Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY] as Array<FontDefinition>;

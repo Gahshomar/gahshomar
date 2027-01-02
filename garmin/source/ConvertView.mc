@@ -6,6 +6,7 @@ import Toybox.WatchUi;
 //! The converter: the Persian date above, the Gregorian one below, the weekday between.
 class ConvertView extends WatchUi.View {
     var conv as Converter;
+    var days as DayTimer = new DayTimer();
 
     // Measured once per language: the font, the row height and the middle of each column.
     var _for as String? = null;
@@ -23,7 +24,35 @@ class ConvertView extends WatchUi.View {
 
     function initialize() {
         View.initialize();
-        conv = new Converter(Cal.today());
+        conv = new Converter(days.day);
+    }
+
+    //! Looks at once too: a new day may have begun under the settings.
+    function onShow() as Void {
+        look();
+        days.start(method(:look));
+    }
+
+    function onHide() as Void {
+        days.stop();
+    }
+
+    function look() as Void {
+        newDay(Cal.today());
+    }
+
+    //! A new day takes the date along only while it still stands on the old today; one that
+    //! was picked stays.
+    function newDay(today as Number) as Boolean {
+        var was = days.day;
+        if (!days.turned(today)) {
+            return false;
+        }
+        if (conv.day == was) {
+            conv.day = today;
+            WatchUi.requestUpdate();
+        }
+        return true;
     }
 
     //! Space around the text of a selected part.
@@ -161,6 +190,7 @@ class ConvertView extends WatchUi.View {
         drawDate(dc, Cal.PERSIAN);
         drawDate(dc, Cal.GREGORIAN);
         Hints.start(dc);
+        Seen.shown("convert", conv.day, null);
     }
 
     //! The top of the weekday's line: above the Gregorian date and its arrow.

@@ -1488,6 +1488,155 @@ def test_a_garmin_watch_list_without_its_gates_fails(tmp_path, monkeypatch):
     assert 'tested-watches.txt' in bad[4] and "needs.plan.outputs.tested == 'true'" in bad[5] and '65536' in bad[6], bad
 
 
+def test_garmin_turns_to_the_new_day(tmp_path, monkeypatch):
+    """Rule garmin-battery, issue #379: the app and the glance stayed on yesterday while they were open."""
+    wf, night = '.github/workflows/garmin.yml', check.GARMIN_NIGHT
+    views = [f'{check.GARMIN_SRC}{v}.mc' for v in ('MainView', 'ConvertView', 'GlanceView')]
+    garmin_files(tmp_path, {f: check.text_of(f) for f in (wf, night, check.GARMIN_SRC + 'Day.mc', *views)})
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    assert check.garmin_new_day() == []
+
+    def broken(f, old, new):
+        text = (tmp_path / f).read_text(encoding='utf-8')
+        assert text.count(old) == 1, (f, old)
+        (tmp_path / f).write_text(text.replace(old, new), encoding='utf-8')
+        said = check.garmin_new_day()
+        (tmp_path / f).write_text(text, encoding='utf-8')
+        assert len(said) == 1, said
+        return said[0]
+
+    assert 'every 30 seconds' in broken(check.GARMIN_SRC + 'Day.mc', '30 * 1000', '3600 * 1000')
+    for view in views:
+        assert f'{view}: stays on the old day' in broken(view, 'days.start(method(:look));', '')
+        assert f'{view}: stays on the old day' in broken(view, 'newDay(Cal.today());', '')
+        text = check.text_of(view)
+        new_day = text[text.index('    function newDay('):]
+        new_day = new_day[:new_day.index('\n    }\n')]
+        assert f'{view}: does not ask for a drawing' in broken(view, new_day, new_day.replace('WatchUi.requestUpdate();', ''))
+        assert f'{view}: its timer goes on' in broken(view, 'days.stop();', '')
+    at_end = 'does not live through a midnight at its end'
+    assert at_end in broken(wf, night + ' /tmp/key.der midnight fr965', 'true')
+    assert at_end in broken(wf, 'if: always()\n        run: web/e2e/real-clock.sh restore', 'run: web/e2e/real-clock.sh restore')
+    assert at_end in broken(wf, 'run: web/e2e/real-clock.sh restore\n', 'run: web/e2e/real-clock.sh restore\n      - run: garmin/tools/ci-test.sh fr965 /tmp/key.der\n')
+    assert at_end in broken(wf, 'name: The new day on a real clock (app, glance, watch face)\n', 'name: The new day\n        continue-on-error: true\n')
+    assert 'not one of GitHub' in broken(night, '|| [ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]', '')
+
+
+# What stands in for the runner in the next test: a clock in a file that only `sleep` and `sudo date` move, and a
+# simulator whose lines come when that clock reaches their time. $SAYS is the log of the program that is open.
+NIGHT_STAND_INS = {
+    'date': 'case " $* " in *" -d "*) exec "$DATE" "$@" ;; esac; exec "$DATE" -u -d "@$(<clock)" "$@"',
+    'sudo': 'echo "$*" >> calls; if [ "$1 $2 $3" = "date -u -s" ]; then "$DATE" -u -d "$4" +%s > clock; fi',
+    'timedatectl': 'case "$*" in *Timezone*) echo Etc/UTC ;; *) echo yes ;; esac',
+    'simulator': 'rm -f asked',
+    'monkeyc': 'true', 'pkill': 'true', 'find': 'true', 'import': 'true',
+    'stdbuf': 'shift; exec "$@"',
+    'python3': 'echo key 5 5 0',
+    'say': 'echo "$*" >> "$(<says)"',
+    'drew': '[ "${CRASH:-}" != "$1 ${2%% *}" ] || { say "Error: Unexpected Type Error"; say "Encountered app crash."; }; next=; [ "$1" != today ] || case $2 in 29*) next=" next=1" ;; *) next=" next=${LEFT:-0}" ;; esac; say "shown=$1 $2$next at=${3:-$("$DATE" -u -d "@$(($(<clock) + ${OFF:-0}))" +%T)}"',
+    'wake': '[ "${CRASH:-}" != wake ] || { say "Background: Error: Unexpected Type Error"; exit; }; [ "${WAKE:-}" = never ] || { say "Background: published=${PUBLISHES:-30 Azar 1405}"; say "Background: wake=2026-12-22 00:01"; say "Background: midnight=woke"; }',
+    'monkeydo': """readlink /proc/$$/fd/1 > says
+view=$(basename "$1" .prg)
+case $view in
+  face) [ "${CRASH:-}" != face ] || say "Error: Unexpected Type Error"; [ "${CRASH:-}" = face ] || say "face=${FACE:-30 Azar 1405}"; rm -f view; : > started; exit ;;
+  app) view=today; say "published=29 Azar 1405"; say "wake=2026-12-21 ${WAKES_AT:-00:01}" ;;
+esac
+echo "$view" > view; drew "$view" "29 Azar 1405"; : > started
+""",
+    'sleep': """if [ "$1" = 6 ]; then until [ -e started ]; do "$SLEEP" 0.01; done; rm started; fi  # the script waits this long for monkeydo
+was=$(<clock); now=$((was + ($1 == 1 ? 5 : $1)));  # fewer looks than in real life
+midnight=1797811200; echo "$now" > clock
+passed() { [ "$was" -lt $((midnight + $1)) ] && [ "$now" -ge $((midnight + $1)) ]; }
+[ -f view ] || exit 0
+view=$(<view)
+if passed 17; then
+  case " ${STALE:-} " in *" $view "*) ;; *)
+    [ "${BY_ITSELF:-}" = "$view" ] || say "turned=30 Azar 1405 at=00:00:17"
+    [ "${FROZEN:-}" = "$view" ] || drew "$view" "30 Azar 1405" 00:00:17 ;;
+  esac
+fi
+if passed 62 && [ "$view" = today ] && [ -z "${WAKE:-}" ]; then wake; fi
+""",
+    'xdotool': """case "$*" in
+  *"--name .") echo 1; [ -f asked ] && [ "${MENU:-}" != shut ] && echo 7 ;;
+  search*) echo 1 ;;
+  "getwindowname 1") echo CIQ Simulator ;;
+  "getwindowname 7") echo Background Events ;;
+  getwindowgeometry*) printf 'X=100\\nY=100\\nWIDTH=200\\nHEIGHT=100\\n' ;;
+  *" 5 5 click 1") echo convert > view; drew convert "29 Azar 1405" ;;
+  *" 170 157 click 1") : > asked ;;
+  *"mousemove 230 165 click 1") rm -f asked; wake ;;
+esac""",
+}
+
+
+def test_what_the_garmin_midnight_test_says(tmp_path):
+    """garmin/tools/ci-midnight.sh with stand-ins for the clock, the simulator and everything else that it starts: no
+    clock is changed here. Without GitHub's two variables it does nothing."""
+    bin_, home = tmp_path / 'bin', tmp_path / 'repo'
+    bin_.mkdir()
+    for tool in ('bash', 'awk', 'basename', 'cat', 'dirname', 'grep', 'head', 'mkdir', 'mktemp', 'readlink', 'rm', 'sed', 'tail', 'tee'):
+        os.symlink(shutil.which(tool), bin_ / tool)
+    for name, text in NIGHT_STAND_INS.items():
+        (bin_ / name).write_text(f'#!{shutil.which("bash")}\ncd "$WORLD" || exit 9\n{text}\n')
+        (bin_ / name).chmod(0o755)
+    for f in (check.GARMIN_NIGHT, check.WEB_CLOCK, check.GARMIN_MANIFEST, 'garmin/tools/complication-face/manifest.in.xml'):
+        os.makedirs(os.path.dirname(home / f), exist_ok=True)
+        shutil.copy(os.path.join(ROOT, f), home / f)
+    world, out = tmp_path / 'world', tmp_path / 'out'
+
+    def run(**more):
+        for d in (world, out):
+            shutil.rmtree(d, ignore_errors=True)
+            d.mkdir()
+        (world / 'clock').write_text('1798900000')
+        env = {'PATH': str(bin_), 'DATE': shutil.which('date'), 'SLEEP': shutil.which('sleep'), 'WORLD': str(world), 'RUNNER_TEMP': str(tmp_path), 'TMPDIR': str(world), 'LC_ALL': 'C.UTF-8',
+               'GITHUB_ACTIONS': 'true', 'RUNNER_ENVIRONMENT': 'github-hosted', **more}
+        r = subprocess.run([shutil.which('bash'), str(home / check.GARMIN_NIGHT), 'key', str(out), 'fr965'], capture_output=True, text=True, env=env)
+        calls = (world / 'calls').read_text().splitlines() if (world / 'calls').exists() else []
+        if r.returncode != 2:
+            # However it ends, the clock is right again and no build file stays behind.
+            assert calls[-3].startswith('date -u -s @1798900') and calls[-1] == 'timedatectl set-ntp true', calls
+            assert not list(home.glob('garmin/*.jungle')) and not (tmp_path / 'gahshomar-real-clock').exists()
+        return r.returncode, [l.removeprefix('::error title=NEW DAY on Garmin::') for l in r.stdout.splitlines() if l.startswith('::error')], r.stdout, calls
+
+    for github in ({'GITHUB_ACTIONS': ''}, {'RUNNER_ENVIRONMENT': 'self-hosted'}):
+        assert run(**github)[::3] == (2, []), github
+    code, bad, said, calls = run()
+    assert code == 0 and bad == [], said
+    assert [c for c in calls if c.startswith('date -u -s 2')] == ['date -u -s 2026-12-20T23:58:15Z'] * 3
+    for line in ('today: before midnight 29 Azar 1405 23:58:', 'today: after midnight 30 Azar 1405, 17 seconds late', 'which came by itself',
+                 'the watch face shows 30 Azar 1405', 'converter: after midnight 30 Azar 1405, 17', 'glance: after midnight 30 Azar 1405, 17'):
+        assert line in said, said
+
+    def one(**more):
+        code, bad, said, _ = run(**more)
+        assert code == 1 and len(bad) == 1, (more, said)
+        return bad[0]
+    # Each place on yesterday is said by its name; the others are still looked at.
+    for view, name in (('today', 'today'), ('convert', 'converter'), ('glance', 'glance')):
+        assert one(STALE=view).startswith(f'{name}: the date is stale: 29 Azar 1405 23:58:')
+    # A drawing that the app did not ask for does not pass.
+    assert one(BY_ITSELF='glance').startswith('glance: the date is stale')
+    assert one(FROZEN='convert') == 'converter: the new day was seen but not drawn (by the app or the simulator)'
+    # A crash is said as one, whenever it comes: in the first drawing, in the new day's, in the wake-up, and in the watch face.
+    for when, name, who in (('glance 29', 'glance', 'the app crashed'), ('convert 30', 'converter', 'the app crashed'), ('wake', 'faces', 'the app crashed: Background'), ('face', 'faces', "the test's watch face crashed")):
+        assert one(CRASH=when).startswith(f'{name}: {who}: Error: Unexpected Type Error (see fr965-'), when
+    assert one(LEFT='1') == 'today: the days left to the next occasion did not go from 1 to 0'
+    assert one(PUBLISHES='29 Azar 1405') == 'faces: the date is stale: the wake-up published 29 Azar 1405'
+    assert one(FACE='29 Azar 1405') == 'faces: the date is stale: the watch face shows 29 Azar 1405'
+    assert one(FACE='no complication') == 'faces: the simulator did not give the watch face a date: no complication'
+    assert one(WAKES_AT='03:01') == 'faces: the app did not ask for a wake-up at 00:01'
+    # The wake-up from the simulator's menu, and a menu that does nothing.
+    code, bad, said, _ = run(WAKE='menu')
+    assert code == 0 and "from the simulator's menu" in said, said
+    assert one(WAKE='never').startswith('faces: the simulator did not wake the app')
+    assert one(WAKE='menu', MENU='shut').startswith('faces: the simulator did not open its window')
+    # A simulator with a clock of its own.
+    code, bad, said, _ = run(OFF='3600')
+    assert code == 1 and "today: the simulator did not take this computer's clock: 29 Azar 1405 00:58:" in bad[0], said
+
+
 def test_the_garmin_device_check_knows_a_bad_watch():
     # Its own cases: invented device files in the layouts Garmin uses, good and bad.
     done = subprocess.run([sys.executable, os.path.join(check.ROOT, 'garmin/tools/check-devices.py'), '--self-test'],
@@ -1675,7 +1824,7 @@ def test_a_job_that_releases_without_waiting_for_the_tests_fails():
     def garmin_as_it_was(w):
         jobs(w, 'garmin.yml')['store'].update({'needs': ['devices', 'plan'], 'if': "${{ !cancelled() && needs.devices.result != 'failure' && needs.plan.outputs.tested == 'true' }}"})
     bad = problems(garmin_as_it_was)
-    assert 'releases without waiting for tables, build, more-models, all-models' in bad[0], bad
+    assert 'releases without waiting for tables, build, midnight, more-models, all-models' in bad[0], bad
     assert any("does not ask for needs.build.result == 'success'" in b for b in bad) and 'another result than success' in bad[-1], bad
     cond = jobs(_workflows(), 'garmin.yml')['store']['if']
     for spoiled in (cond.replace("needs.more-models.result == 'success'", "needs.more-models.result != 'failure'"),
