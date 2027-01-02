@@ -232,10 +232,12 @@ eight hours and over a change of the time zone, once in English with its window 
 closed. The window's today, its first Coming up item with the days left, the notification-area icon's name, the Jump
 List's picture (`today-<date>.png`) and the taskbar badge (compared with the badges of the three days) must say the
 old day before and the new one within 45 s after: the app looks every 20 s. What a closed window and its badge say is
-looked at when it is opened again. The next step always runs and puts the zone, the clock and the time services right;
+looked at when it is opened again. The icon's name must hold no other day either: Windows 11 puts the tooltip an icon
+appeared with before every later one. The next step always runs and puts the zone, the clock and the time services right;
 if it cannot, the job fails, so nothing is released.
 
 - The lines `NEW DAY` in the step's log say how late each place was. `STALE` names a place on the old day and fails.
+  The lines with `InitialTooltip` only say what Windows has written down for the icon; they never fail.
   `NOT CHECKED` is a warning and never a pass; only the badge may be that, and only when there was none at the start;
   one that is gone when the window is opened again fails.
 - The board and the palette go over midnight at the end of their jobs in `windows-widgets.yml`: with the app

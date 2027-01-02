@@ -893,6 +893,7 @@ def apple_watch_turns_at_midnight(files):
 
 WINDOWS_HOST = 'windows/Gahshomar/AppHost.cs'
 WINDOWS_APP = 'windows/Gahshomar/App.xaml.cs'
+WINDOWS_TRAY = 'windows/Gahshomar/Glance/TrayIcon.cs'
 WINDOWS_MIDNIGHT = 'windows/Gahshomar.UITests/MidnightTests.cs'
 WINDOWS_CLOCK = '.github/scripts/windows-clock/clock.ps1'
 WINDOWS_DRIVERS = {'board': 'Board.cs', 'palette': 'CommandPalette.cs'}
@@ -908,7 +909,13 @@ def windows_turns_at_midnight(files):
         bad.append(f'{WINDOWS_HOST}: the running app does not look at the day every 20 seconds')
     if 'Glances.WindowShown();' not in (read_or_none(WINDOWS_APP) or ''):
         bad.append(f'{WINDOWS_APP}: a window that is opened again does not get the badge of its new taskbar button')
+    tray = read_or_none(WINDOWS_TRAY) or ''
+    if not (re.search(r'if \(failed \|\| icon\.ToolTipText != tip\)\s*\{\s*icon\.TrayIcon\.TryRemove\(\);\s*icon\.ToolTipText = "";\s*\}', tray)
+            and re.search(r'icon\.ForceCreate\(false\);\s*icon\.ToolTipText = tip;', tray) and tray.count('ToolTipText = ') == 2):
+        bad.append(f'{WINDOWS_TRAY}: does not add the icon anew, without a tooltip, for a new day, so Windows keeps the old day in its name')
     test = read_or_none(WINDOWS_MIDNIGHT) or ''
+    if '&& OthersIn(s, day) is []' not in test or 'Where(x => x != DayWords.Persian(lang, d))' not in test:
+        bad.append(f'{WINDOWS_MIDNIGHT}: another day in the name of the notification-area icon does not fail the test')
     if 'InlineData("en", false), InlineData("fa", true)' not in test or 'new App(lang, today: null,' not in test:
         bad.append(f'{WINDOWS_MIDNIGHT}: does not run on the computer\'s own clock with the window open and closed')
     if any(f'Cross("{what}", untouched, ' not in test for what in ('midnight', 'a jump of 8 hours', 'a change of the time zone')):

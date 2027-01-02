@@ -56,10 +56,9 @@ public sealed class TrayIcon : IDisposable
     {
         try
         {
-            // The tooltip is only sent when it changes: one that was refused is sent again.
-            if (failed) icon.ToolTipText = "";
-            Draw();
+            var tip = Draw();
             icon.ForceCreate(false);
+            icon.ToolTipText = tip;
             failed = false;
         }
         catch (Exception e)
@@ -71,7 +70,8 @@ public sealed class TrayIcon : IDisposable
         }
     }
 
-    void Draw()
+    /// <summary>The icon's picture and menu; returns the tooltip it gets once it is there.</summary>
+    string Draw()
     {
         var m = host.Model;
         var g = host.Glance();
@@ -80,11 +80,19 @@ public sealed class TrayIcon : IDisposable
         add.Text = t.NewEvent;
         quit.Text = t.Quit;
         // Tray labels show only the Persian date (the clock already shows the Gregorian one).
-        icon.ToolTipText = t.App + "\n" + g.PersianDate(m.Today);
+        // Windows 11 puts the tooltip an icon appeared with before every later one in the icon's name, so a screen
+        // reader would read an old day first (issue #379). So for a new tooltip the icon is taken away, and Update adds
+        // it again without one and sets the new one right after. After a failure too: Windows may have refused it.
+        var tip = t.App + "\n" + g.PersianDate(m.Today);
+        if (failed || icon.ToolTipText != tip)
+        {
+            icon.TrayIcon.TryRemove();
+            icon.ToolTipText = "";
+        }
         var glyph = DayGlyph.For(m.Today, m.Prefs.Lang);
         var light = DateIcon.TaskbarIsLight();
         var key = $"{glyph}|{light}|{DateIcon.TraySize()}";
-        if (key == drawn) return;
+        if (key == drawn) return tip;
         drawn = key;
         using var bmp = DateIcon.Day(glyph, DateIcon.TraySize(), light);
         var h = bmp.GetHicon();
@@ -95,6 +103,7 @@ public sealed class TrayIcon : IDisposable
         }
         if (hicon != IntPtr.Zero) DestroyIcon(hicon);
         hicon = h;
+        return tip;
     }
 
     public void ShowFlyout()
