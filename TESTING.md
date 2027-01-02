@@ -402,6 +402,9 @@ texts of the workflows, scripts and UI tests and finds the usual ways to repeat 
   with no timeout; once that hung for 13 minutes. `.github/actions/wasm-tools` installs
   wasm-pack, the wasm-bindgen CLI that matches `Cargo.lock`, and `wasm-opt` (cached) up front,
   and builds run `wasm-pack build --mode no-install`, which fails instead of downloading.
+- **Gradle asks longer for a file.** When Maven Central answered "429 Too Many Requests", the Android build gave up after
+  three seconds, before any test had begun. Now it asks seven times within about a minute (`android/gradle.properties`).
+  That repeats a download, never a test.
 - **Jobs have a time limit** (`timeout-minutes`), so a hang fails instead of holding the queue.
   Each is set to what the job needs: 5 minutes for the smallest (`requeue`, Garmin's `plan`, the
   `key` jobs), 15 for the quick Linux ones (`core.yml`, `ics.yml`, `cli` in `linux.yml`), up to
