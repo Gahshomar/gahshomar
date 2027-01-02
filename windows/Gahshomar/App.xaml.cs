@@ -76,10 +76,20 @@ public partial class App : Application
         if (quitting) return;
         quitting = true;
         Glances.End().ContinueWith(_ => Queue.TryEnqueue(Leave), TaskScheduler.Default);
+        // Whatever holds the windows or WinUI up, a person can quit: three seconds for the list, five for the rest.
+        Task.Delay(TimeSpan.FromSeconds(8)).ContinueWith(_ =>
+        {
+            Crash.Log(new TimeoutException($"Quit did not end the app by itself: {stage}"));
+            Environment.Exit(0);
+        }, TaskScheduler.Default);
     }
+
+    /// <summary>How far Quit came, for the log.</summary>
+    volatile string stage = "the windows were not being closed yet";
 
     void Leave()
     {
+        stage = "the icon or a window did not close, or WinUI went on after Exit";
         tray?.Dispose();
         WidgetServer.Stop();
         PaletteServer.Stop();

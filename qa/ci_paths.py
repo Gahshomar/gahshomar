@@ -52,7 +52,7 @@ WORKFLOWS = {
     # Weekly only: android.yml and ios.yml test the apps on every change.
     'devices.yml': {'crates': [], 'reads': []},
     # Packs gahshomar-cli.exe into the MSIX and films it; captions on Linux.
-    'windows.yml': {'crates': ['ffi', 'linux/cli'], 'reads': ['windows/**', 'qa/caption_video.py', 'qa/media.py',
+    'windows.yml': {'crates': ['ffi', 'linux/cli'], 'reads': ['windows/**', '.cargo/config.toml', 'qa/caption_video.py', 'qa/media.py',
                                                              '.github/scripts/windows-clock/**']},
     # Takes the package windows.yml built, so app changes do not start it.
     'windows-widgets.yml': {'crates': [], 'reads': ['.github/scripts/widgets-board/**', '.github/scripts/windows-clock/**']},

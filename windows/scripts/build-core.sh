@@ -49,5 +49,7 @@ for rid in "$@"; do
   # Not gahshomar.exe: the app is Gahshomar.exe and Windows ignores case. The package's
   # App Execution Alias makes it `gahshomar` in a terminal.
   cp "target/$triple/$PROFILE/gahshomar.exe" "windows/native/$rid/gahshomar-cli.exe"
+  # .cargo/config.toml puts the C runtime into them; RUSTFLAGS in the environment would undo that.
+  python windows/scripts/needs_no_runtime.py "windows/native/$rid/"*.dll "windows/native/$rid/"*.exe
 done
 echo "Built $HOSTLIB and the C# bindings${*:+ and the core for $*}."

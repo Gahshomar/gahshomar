@@ -933,6 +933,8 @@ def windows_turns_at_midnight(files):
     if not (re.search(r'if \(failed \|\| icon\.ToolTipText != tip\)\s*\{\s*icon\.TrayIcon\.TryRemove\(\);\s*icon\.ToolTipText = "";\s*\}', tray)
             and re.search(r'icon\.ForceCreate\(false\);\s*icon\.ToolTipText = tip;', tray) and tray.count('ToolTipText = ') == 2):
         bad.append(f'{WINDOWS_TRAY}: does not add the icon anew, without a tooltip, for a new day, so Windows keeps the old day in its name')
+    if '.Click +=' in tray or any(f'{item}.Command = new Command(' not in tray for item in ('open', 'add', 'quit')):
+        bad.append(f'{WINDOWS_TRAY}: an entry of the icon\'s menu has no Command; H.NotifyIcon never raises Click there, so Quit would do nothing')
     test = read_or_none(WINDOWS_MIDNIGHT) or ''
     if '&& OthersIn(s, day) is []' not in test or 'Where(x => x != DayWords.Persian(lang, d))' not in test:
         bad.append(f'{WINDOWS_MIDNIGHT}: another day in the name of the notification-area icon does not fail the test')
@@ -967,6 +969,24 @@ def windows_turns_at_midnight(files):
             bad.append(f'.github/scripts/widgets-board/{driver}: does not go over midnight')
         if len(at) != 1 or not put_back((of[at[0] + 1:] or [{}])[0]):
             bad.append(f'.github/workflows/windows-widgets.yml: job {job} has no step right after its test that always puts the clock right')
+    return bad
+
+
+def windows_needs_no_runtime(files):
+    """Every Windows build of the Rust code has the C runtime inside, and both build scripts look at what they made."""
+    import tomllib
+    bad = []
+    targets = tomllib.loads(read_or_none('.cargo/config.toml') or '').get('target', {})
+    flags = targets.get('cfg(all(windows, target_env = "msvc"))', {}).get('rustflags', [])
+    if 'target-feature=+crt-static' not in flags:
+        bad.append('.cargo/config.toml: a Windows build does not put the C runtime in, so it needs VCRUNTIME140.dll')
+    for f in ('windows/scripts/build-core.sh', 'windows/scripts/package.sh'):
+        if not re.search(r'(?m)^ *python (windows/)?scripts/needs_no_runtime\.py "', read_or_none(f) or ''):
+            bad.append(f'{f}: does not check that what it built needs no Visual C++ runtime')
+    for f in ('windows/scripts/build-core.sh', 'windows/scripts/package.sh', '.github/workflows/windows.yml', '.github/workflows/windows-release.yml'):
+        text = re.sub(r'(?m)#.*$', '', read_or_none(f) or '')
+        if 'RUSTFLAGS' in text:
+            bad.append(f'{f}: sets RUSTFLAGS, which replaces the flags of .cargo/config.toml')
     return bad
 
 
@@ -2177,7 +2197,7 @@ CHECKS = {f.__name__: f for f in [ci_runs_what_changed, release_needs_passing_te
                                   months_of_1290_to_1303_one_table, clear_all_beside_title,
                                   lock_line_between_dates, windows_no_agent_registry,
                                   web_offline_by_workbox, web_labels_from_strings, widgets_timeline_week_ahead, control_turns_after_midnight, apple_watch_turns_at_midnight,
-                                  windows_turns_at_midnight, mac_turns_at_midnight, linux_turns_at_midnight,
+                                  windows_turns_at_midnight, windows_needs_no_runtime, mac_turns_at_midnight, linux_turns_at_midnight,
                                   site_garmin_watch_count, garmin_starts_in_english, garmin_watches_checked_in_ci,
                                   android_long_names_whole, wear_reads_the_day_again, android_language_with_system,
                                   android_cover_screen_widget, wear_os_4_minimum,

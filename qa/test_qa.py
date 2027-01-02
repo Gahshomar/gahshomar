@@ -1234,6 +1234,8 @@ def test_windows_turns_to_the_new_day(tmp_path, monkeypatch):
         assert 'after Quit, after a new start' in broken(check.WINDOWS_SHELL, old, '_ = (1 == 1, "')
     assert 'keeps the old day' in broken(check.WINDOWS_TRAY, 'icon.TrayIcon.TryRemove();', '')
     assert 'keeps the old day' in broken(check.WINDOWS_TRAY, 'icon.ToolTipText = "";', 'icon.ToolTipText = tip;')
+    for item in ('open', 'add', 'quit'):
+        assert 'would do nothing' in broken(check.WINDOWS_TRAY, f'{item}.Command = new Command(() => ', f'{item}.Click += ((_, _) => ')
     assert 'another day' in broken(check.WINDOWS_MIDNIGHT, ' && OthersIn(s, day) is []', '')
     assert 'own clock' in broken(check.WINDOWS_MIDNIGHT, 'today: null, ', '')
     assert 'own clock' in broken(check.WINDOWS_MIDNIGHT, ', InlineData("fa", true)', '')
@@ -1250,6 +1252,27 @@ def test_windows_turns_to_the_new_day(tmp_path, monkeypatch):
     assert 'job board' in broken(widgets, '        if: always()\n        run: .github/scripts/windows-clock/clock.ps1 restore\n', '')
     for f in drivers:
         assert 'does not go over midnight' in broken(f, 'OverMidnight(En, closed: false)', 'Settle(0)')
+
+
+def test_windows_needs_no_runtime(tmp_path, monkeypatch):
+    """Rule windows-needs-no-runtime, issue #396: the app ended at its start on a Windows without VCRUNTIME140.dll."""
+    config, build, pack, wf = '.cargo/config.toml', 'windows/scripts/build-core.sh', 'windows/scripts/package.sh', '.github/workflows/windows.yml'
+    for f in (config, build, pack, wf, '.github/workflows/windows-release.yml'):
+        (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(os.path.join(ROOT, f), tmp_path / f)
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    assert check.windows_needs_no_runtime([]) == []
+    for f, old, new, said in ((config, '+crt-static', '-crt-static', 'does not put the C runtime in'),
+                              (config, 'cfg(all(windows, target_env = "msvc"))', 'x86_64-pc-windows-msvc', 'does not put the C runtime in'),
+                              (build, '  python windows/scripts/needs_no_runtime.py', '  # python', 'does not check'),
+                              (pack, 'python scripts/needs_no_runtime.py', 'true', 'does not check'),
+                              (wf, '\nenv:\n', '\nenv:\n  RUSTFLAGS: "-D warnings"\n', 'sets RUSTFLAGS')):
+        text = (tmp_path / f).read_text(encoding='utf-8')
+        assert old in text
+        (tmp_path / f).write_text(text.replace(old, new, 1), encoding='utf-8')
+        found = check.windows_needs_no_runtime([])
+        (tmp_path / f).write_text(text, encoding='utf-8')
+        assert len(found) == 1 and said in found[0], found
 
 
 def test_linux_turns_to_the_new_day(tmp_path, monkeypatch):

@@ -827,6 +827,19 @@ rules:
     applies: [windows]
     auto: windows_turns_at_midnight
 
+  - id: windows-needs-no-runtime
+    since: 2027-01-02
+    rule: >-
+      What we give out for Windows starts on a clean Windows, where nothing else was installed. Our Rust code (the
+      core's DLL, the gahshomar command and the MCP server, x64 and ARM64) has Microsoft's C runtime inside:
+      .cargo/config.toml says so for every Windows build, and no Windows build sets RUSTFLAGS, which would replace it.
+      windows/scripts/needs_no_runtime.py reads the import tables of what build-core.sh built and of every program in
+      the finished packages, and stops the build when one needs a file of the Visual C++ runtime (vcruntime140,
+      msvcp140 and the like) that is not in the package. GitHub's runners have that runtime, so no test there shows that it is
+      missing (issue #396: the app ended at its start on a clean Windows 11).
+    applies: [windows, ci]
+    auto: windows_needs_no_runtime
+
   - id: linux-turns-at-midnight
     since: 2027-01-02
     rule: >-

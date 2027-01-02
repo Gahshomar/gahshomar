@@ -12,7 +12,7 @@ name: Windows app
 on:
   push:
     branches: [master]
-    paths: ['core/**', 'ffi/**', 'windows/**', 'linux/cli/**', 'linux/common/**', 'mcp/**', 'Cargo.toml', 'Cargo.lock', 'qa/caption_video.py', 'qa/media.py', '.github/scripts/windows-clock/**', '.github/scripts/release_gate.py', '.github/workflows/windows.yml']
+    paths: ['core/**', 'ffi/**', 'windows/**', 'linux/cli/**', 'linux/common/**', 'mcp/**', 'Cargo.toml', 'Cargo.lock', '.cargo/config.toml', 'qa/caption_video.py', 'qa/media.py', '.github/scripts/windows-clock/**', '.github/scripts/release_gate.py', '.github/workflows/windows.yml']
 
 permissions:
   contents: read
