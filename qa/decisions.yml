@@ -821,6 +821,24 @@ rules:
     applies: [windows]
     auto: windows_turns_at_midnight
 
+  - id: linux-turns-at-midnight
+    since: 2027-01-02
+    rule: >-
+      On Linux every place that shows today turns to the new day by itself, without a touch: the GTK and
+      the KDE app, the GNOME extension (also its menu when it was left open on today), the Plasma widget,
+      the panel applets, the tray icon, the output for bars, GNOME's search and the D-Bus service whose signal
+      DayChanged the applets follow. They read the clock and the time zone anew every 2 to 30 seconds, so
+      midnight, a sleep, a changed clock and a changed zone are the same to them; the time zone is never
+      taken from jiff's five-minute memory, and in a Flatpak from the file in which Flatpak keeps the computer's
+      current one (linux/common/src/clock.rs, kde/app/src/bridge.rs). The one exception is `gahshomar mcp`, which
+      shows nothing by itself: after a changed zone its answers may keep the old one for up to five minutes. linux.yml and kde.yml show it on the real clock
+      (linux/tests/new-day.py) and must pass: over midnight, eight hours on at once and a change of the
+      time zone there and back; a place still on the old day fails, and one that could not be looked at
+      is said and fails too. The applets of Xfce, MATE, Cinnamon, Budgie, LXQt, COSMIC and Omarchy are
+      not in that test yet, only the signal they follow (issue #379).
+    applies: [linux, gnome, kde]
+    auto: linux_turns_at_midnight
+
   - id: today-is-today
     since: 2026-12-19
     rule: >-

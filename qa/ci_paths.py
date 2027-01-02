@@ -58,9 +58,10 @@ WORKFLOWS = {
     'windows-widgets.yml': {'crates': [], 'reads': ['.github/scripts/widgets-board/**', '.github/scripts/windows-clock/**']},
     # The terminal command on macOS: Homebrew formula and films.
     'cli.yml': {'crates': ['linux/cli'], 'reads': ['HomebrewFormula/**', 'qa/caption_video.py', 'qa/media.py']},
-    'linux.yml': {'crates': ['linux/cli', 'linux/gtk'], 'reads': ['linux/**', 'rustfmt.toml']},
+    'linux.yml': {'crates': ['linux/cli', 'linux/gtk'], 'reads': ['linux/**', 'rustfmt.toml', 'web/e2e/real-clock.sh']},
     # The Plasma applet talks to the D-Bus service of linux/cli, built in the same job.
-    'kde.yml': {'crates': ['kde/app', 'linux/cli'], 'reads': ['kde/**', 'linux/dbus/**', 'linux/data/**']},
+    'kde.yml': {'crates': ['kde/app', 'linux/cli'], 'reads': ['kde/**', 'linux/dbus/**', 'linux/data/**', 'linux/tests/new-day.py',
+                                                            'linux/tests/new-day.sh', 'web/e2e/real-clock.sh']},
     # What shapes a package; weekly for the rest (linux.yml and kde.yml test the apps on every change).
     'linux-packages.yml': {'crates': [],
                            'reads': ['linux/packaging/**', 'linux/install.sh', 'linux/data/**', 'linux/dbus/**',

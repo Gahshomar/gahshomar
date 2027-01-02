@@ -6,7 +6,7 @@ name: Linux
 on:
   push:
     branches: [master]
-    paths: ['core/**', 'mcp/**', 'linux/**', 'Cargo.toml', 'Cargo.lock', 'rustfmt.toml', 'qa/media.py', 'qa/caption_video.py', '.github/workflows/linux.yml']
+    paths: ['core/**', 'mcp/**', 'linux/**', 'Cargo.toml', 'Cargo.lock', 'rustfmt.toml', 'qa/media.py', 'qa/caption_video.py', 'web/e2e/real-clock.sh', '.github/workflows/linux.yml']
 
 permissions:
   contents: read
@@ -82,6 +82,11 @@ jobs:
       - run: cargo fmt --check -p gahshomar-gtk
       - run: cargo clippy -p gahshomar-gtk --all-targets -- -D warnings
       - run: cargo build -p gahshomar-gtk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: new-day-gtk
+          path: target/debug/gahshomar-gtk
+          retention-days: 7
       - name: Width sweep
         run: linux/tests/gtk.sh sweep "$RUNNER_TEMP/gtk/sweep"
       - name: Pins, events and settings survive a kill and a restart
@@ -133,6 +138,11 @@ jobs:
       - name: Date logic (gjs)
         run: gjs -m linux/gnome-shell/tests/test-cal.js
       - run: cargo build -p gahshomar-cli
+      - uses: actions/upload-artifact@v4
+        with:
+          name: new-day-cli
+          path: target/debug/gahshomar
+          retention-days: 7
       - name: Settings from the app's service in another home, as with a Flatpak (gjs)
         run: linux/tests/extension-settings.sh "$PWD/target/debug/gahshomar"
       - name: The Cinnamon applet opens an app that is not on PATH, as with a Flatpak (gjs)
@@ -149,6 +159,46 @@ jobs:
         with:
           name: gnome-shell-recordings
           path: ${{ runner.temp }}/gnome-shell/gnome-shell.webm
+
+  # The new day without a made-up date (rule linux-turns-at-midnight, issue #379): the D-Bus service and its
+  # signal, GNOME's search, the output for bars, the tray icon, the GTK app and the GNOME extension, all at once,
+  # left alone over midnight, over eight hours at once and over a change of the time zone. A job of its own, so that
+  # nothing else meets the wrong time: the container may not set the clock, so this runner does (new-day.sh). The
+  # step after the test always puts it right, and only then are the logs uploaded.
+  new-day:
+    name: The new day on a real clock
+    needs: [gtk, gnome-shell]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: new-day-*
+          merge-multiple: true
+          path: new-day-apps
+      - name: A Fedora container, as the jobs that built the apps have
+        run: |
+          chmod +x new-day-apps/*
+          mkdir -p "$RUNNER_TEMP/new-day"   # by this user: Docker would make it root's
+          docker run -d --name new-day -v "$PWD:/src:ro" -v "$RUNNER_TEMP/new-day:/out" fedora:latest sleep infinity
+          docker exec new-day dnf -y -q install gnome-shell gtk4 libadwaita dbus-daemon glib2 python3 tzdata xorg-x11-server-Xvfb adwaita-sans-fonts vazirmatn-fonts
+      - name: The new day on a real clock
+        timeout-minutes: 12
+        run: >
+          linux/tests/new-day.sh new-day "$RUNNER_TEMP/new-day"
+          /src/linux/tests/new-day.py /out /src/new-day-apps service signal search panel tray gtk gnome-shell stopped
+      - name: Put the clock back
+        if: always()
+        run: web/e2e/real-clock.sh restore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: new-day
+          path: |
+            ${{ runner.temp }}/new-day/*.txt
+            ${{ runner.temp }}/new-day/*.log
+          if-no-files-found: ignore
 
   # The oldest libraries the app is built for: GTK 4.14 and libadwaita 1.5 (Ubuntu 24.04).
   gtk-oldest:

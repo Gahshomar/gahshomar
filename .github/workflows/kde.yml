@@ -8,7 +8,8 @@
 # - the KRunner runner called over D-Bus as KRunner calls it;
 # - the app closed and killed, and opened again with everything kept;
 # - pinned rows moved to every place by mouse, touch and keyboard;
-# - the installed applet loaded by Plasma's own plasmoidviewer.
+# - the installed applet loaded by Plasma's own plasmoidviewer;
+# - in a job of its own, the app and the applet over midnight on a real clock.
 # The applet reads the D-Bus service from linux/ (`gahshomar service`), built here too.
 # On master the app's website pictures are uploaded as `website-shots` (see site/tools/app_shots.py).
 name: KDE app
@@ -16,7 +17,7 @@ name: KDE app
 on:
   push:
     branches: [master]
-    paths: ['kde/**', 'core/**', 'linux/**', '!linux/gtk/**', '!linux/gnome-shell/**', '!linux/packaging/**', '!linux/tests/**', 'mcp/**', 'qa/caption_video.py', 'qa/media.py', 'Cargo.toml', 'Cargo.lock', '.github/workflows/kde.yml']
+    paths: ['kde/**', 'core/**', 'linux/**', '!linux/gtk/**', '!linux/gnome-shell/**', '!linux/packaging/**', '!linux/tests/**', 'linux/tests/new-day.*', 'web/e2e/real-clock.sh', 'mcp/**', 'qa/caption_video.py', 'qa/media.py', 'Cargo.toml', 'Cargo.lock', '.github/workflows/kde.yml']
 
 permissions:
   contents: read
@@ -63,6 +64,12 @@ jobs:
         run: |
           (cd kde && cargo build -p gahshomar-kde)
           cargo build -p gahshomar-cli
+          mkdir -p "$OUT/new-day-apps" && cp kde/target/debug/gahshomar-kde target/debug/gahshomar "$OUT/new-day-apps/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: new-day-kde
+          path: ${{ env.OUT }}/new-day-apps
+          retention-days: 7
       - name: Width sweep
         working-directory: kde
         env:
@@ -141,3 +148,42 @@ jobs:
         with:
           name: website-shots
           path: ${{ env.OUT }}/website/*.png
+
+  # The new day without a made-up date (rule linux-turns-at-midnight, issue #379): the app and the applet in Plasma's
+  # plasmoidviewer are left alone over midnight, over eight hours at once, over a change of the time zone, and over a
+  # midnight just before which the D-Bus service was ended. A job of its own, as in linux.yml, where it is explained.
+  new-day:
+    name: The new day on a real clock
+    needs: kde
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: new-day-kde
+          path: new-day-apps
+      - name: An Arch container, as the job that built the app has
+        run: |
+          chmod +x new-day-apps/*
+          mkdir -p "$RUNNER_TEMP/new-day"   # by this user: Docker would make it root's
+          docker run -d --name new-day -v "$PWD:/src:ro" -v "$RUNNER_TEMP/new-day:/out" archlinux:latest sleep infinity
+          docker exec new-day pacman -Syu --noconfirm --needed dbus xorg-server-xvfb xorg-xsetroot python glib2 tzdata \
+            qt6-base qt6-declarative qt6-svg qt6-tools kirigami kirigami-addons qqc2-desktop-style plasma-integration \
+            breeze breeze-icons noto-fonts plasma-workspace plasma-desktop plasma-sdk krunner
+      - name: The new day on a real clock
+        timeout-minutes: 18
+        run: >
+          linux/tests/new-day.sh new-day "$RUNNER_TEMP/new-day" /src/kde/scripts/ui-env.sh light normal
+          /src/linux/tests/new-day.py /out /src/new-day-apps service kde plasma stopped
+      - name: Put the clock back
+        if: always()
+        run: web/e2e/real-clock.sh restore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: new-day
+          path: |
+            ${{ runner.temp }}/new-day/*.txt
+            ${{ runner.temp }}/new-day/*.log
+          if-no-files-found: ignore

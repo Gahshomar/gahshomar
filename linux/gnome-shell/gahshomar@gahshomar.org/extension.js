@@ -90,21 +90,15 @@ class GahshomarIndicator extends PanelMenu.Button {
         });
         // Midnight, a resume or a time-zone change: check every 30 s, cheaply.
         this._tick = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 30, () => {
-            const t = today();
-            if (t !== this._today) {
-                this._today = t;
-                this._updateLabel();
-                if (this.menu.isOpen)
-                    this._refresh();
-            }
+            this._newDay();
             return GLib.SOURCE_CONTINUE;
         });
-        // The app's events change.
-        this._sub = Gio.DBus.session.signal_subscribe(BUS_NAME, IFACE, 'EventsChanged', OBJ_PATH, null,
-            Gio.DBusSignalFlags.NONE, () => {
-                if (this.menu.isOpen)
+        // The app's events change, or its day: asked before its own new day, it still counts from the old one.
+        this._subs = ['EventsChanged', 'DayChanged'].map(signal => Gio.DBus.session.signal_subscribe(
+            BUS_NAME, IFACE, signal, OBJ_PATH, null, Gio.DBusSignalFlags.NONE, () => {
+                if (!this._newDay() && this.menu.isOpen)
                     this._refresh();
-            });
+            }));
         this._app = Shell.AppSystem.get_default().lookup_app(`${APP_ID}.desktop`);
     }
 
@@ -113,9 +107,8 @@ class GahshomarIndicator extends PanelMenu.Button {
             GLib.source_remove(this._tick);
         this._tick = 0;
         this._appSettings.destroy();
-        if (this._sub)
-            Gio.DBus.session.signal_unsubscribe(this._sub);
-        this._sub = 0;
+        this._subs.forEach(id => Gio.DBus.session.signal_unsubscribe(id));
+        this._subs = [];
         this._cancel?.cancel();
         super.destroy();
     }
@@ -143,6 +136,27 @@ class GahshomarIndicator extends PanelMenu.Button {
         const p = this._prefs;
         this._label.text = C.inRange(this._today) ? C.panelText(this._today, p.panelStyle, p.lang, p.monthNames) : '';
         setTextLang(this._label, p.lang);
+    }
+
+    /// Draws the new day when today is another than on screen, and returns whether it is.
+    _newDay() {
+        const old = this._today, t = today();
+        if (t === old)
+            return false;
+        this._today = t;
+        this._updateLabel();
+        // An open menu that is on today stays on today, and its month goes along when it is the old today's.
+        if (this._sel === old) {
+            this._sel = t;
+            const was = C.ymd(old, this._cal), now = C.ymd(t, this._cal);
+            if (this._y === was.y && this._m === was.m) {
+                this._y = now.y;
+                this._m = now.m;
+            }
+        }
+        if (this.menu.isOpen)
+            this._refresh();
+        return true;
     }
 
     /// Back to today's Persian month (glance surfaces open on the Persian date).

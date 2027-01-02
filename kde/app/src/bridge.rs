@@ -53,7 +53,7 @@ pub mod qobject {
 
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
-use cxx_qt_lib::{QString, QUrl};
+use cxx_qt_lib::{QByteArray, QDateTime, QString, QTimeZone, QUrl};
 use gahshomar_core::Day;
 use gahshomar_kde_model::{store::Store, App};
 use serde_json::Value;
@@ -75,9 +75,25 @@ pub fn today() -> Day {
     if let Some(d) = std::env::var("GAHSHOMAR_TODAY").ok().and_then(|s| Day::parse_iso(&s).ok()) {
         return d;
     }
+    if let Some(d) = flatpak_today() {
+        return d;
+    }
     let n = chrono::Local::now().date_naive();
     let s = n.format("%Y-%m-%d").to_string();
     Day::parse_iso(&s).expect("today's date")
+}
+
+/// Today in the computer's time zone as Flatpak tells it to a running app: in there /etc/localtime stays what it was
+/// when the app started. None outside a Flatpak. linux/common/src/clock.rs does the same.
+fn flatpak_today() -> Option<Day> {
+    if std::env::var_os("TZ").is_some() || !std::path::Path::new("/.flatpak-info").exists() {
+        return None;
+    }
+    let name = std::fs::read_to_string("/run/host/monitor/timezone").ok()?;
+    let zone = QTimeZone::from_iana(&QByteArray::from(name.trim()));
+    let zone = zone.as_ref().filter(|z| z.is_valid())?;
+    let d = QDateTime::current_date_time_utc().to_time_zone(zone).date();
+    Day::from_gregorian(d.year(), d.month() as u8, d.day() as u8).ok()
 }
 
 pub fn locale() -> String {

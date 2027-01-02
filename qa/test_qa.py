@@ -1,4 +1,5 @@
 """Tests that the decision checks catch the mistakes they exist for.  python3 -m pytest qa"""
+import importlib.util
 import json
 import os
 import shutil
@@ -1160,6 +1161,118 @@ def test_windows_turns_to_the_new_day(tmp_path, monkeypatch):
     assert 'job board' in broken(widgets, '        if: always()\n        run: .github/scripts/windows-clock/clock.ps1 restore\n', '')
     for f in drivers:
         assert 'does not go over midnight' in broken(f, 'OverMidnight(En, closed: false)', 'Settle(0)')
+
+
+def test_linux_turns_to_the_new_day(tmp_path, monkeypatch):
+    """Rule linux-turns-at-midnight, issue #379: after a change of the time zone the Linux apps kept the old zone's day
+    for up to five minutes, and a menu of the GNOME extension left open stayed on yesterday."""
+    linux, kde = '.github/workflows/linux.yml', '.github/workflows/kde.yml'
+    for f in (check.LINUX_CLOCK, check.KDE_CLOCK, check.LINUX_NEW_DAY, check.LINUX_NEW_DAY_HOST, check.GNOME_EXTENSION, 'linux/cli/src/tray.rs', linux, kde):
+        (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(os.path.join(ROOT, f), tmp_path / f)
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    rust = [check.LINUX_CLOCK, 'linux/cli/src/tray.rs']
+    assert check.linux_turns_at_midnight(rust) == []
+
+    def broken(f, old, new):
+        path = tmp_path / f
+        text = path.read_text(encoding='utf-8')
+        assert old in text, f'{f} no longer has {old!r}: this test must follow the code'
+        path.write_text(text.replace(old, new, 1), encoding='utf-8')
+        said = check.linux_turns_at_midnight(rust)
+        path.write_text(text, encoding='utf-8')
+        assert len(said) == 1, said
+        return said[0]
+
+    assert 'memory' in broken(check.LINUX_CLOCK, 'jiff::tz::reset_system_time_zone_cache();', '')
+    assert 'memory' in broken(check.LINUX_CLOCK, 'let now = now();', 'let now = jiff::ZonedDateTime::now();')
+    assert 'tray.rs: reads the date past' in broken('linux/cli/src/tray.rs', 'clock::today()', 'jiff::ZonedDateTime::now()')
+    for f in (check.LINUX_CLOCK, check.KDE_CLOCK):
+        assert 'Flatpak' in broken(f, 'run/host/monitor/timezone', 'etc/timezone')
+    assert 'menu left open' in broken(check.GNOME_EXTENSION, 'this._sel = t;', '')
+    assert 'menu left open' in broken(check.GNOME_EXTENSION, "'EventsChanged', 'DayChanged'", "'EventsChanged'")
+    assert 'leaves out' in broken(check.LINUX_NEW_DAY, "phase('eight hours on at once'", "print('eight hours on at once'")
+    for old in ("{differs(seen, want)}', bad=True)", "NOT CHECKED: {error}', bad=True)"):
+        assert 'does not fail' in broken(check.LINUX_NEW_DAY, old, old.replace(', bad=True', ''))
+    assert 'past web/e2e' in broken(check.LINUX_NEW_DAY_HOST, '"$CLOCK" set "$time" Etc/UTC', 'sudo date -u -s "$time"')
+    restore = '        if: always()\n        run: web/e2e/real-clock.sh restore\n'
+    for wf, places in ((linux, ' gtk gnome-shell stopped'), (kde, ' kde plasma stopped')):
+        assert 'no required job' in broken(wf, places, '')
+        assert 'no required job' in broken(wf, '    name: The new day on a real clock\n', '    name: The new day on a real clock\n    continue-on-error: true\n')
+        assert 'always puts' in broken(wf, restore, restore.replace('        if: always()\n', ''))
+        assert 'always puts' in broken(wf, '      - name: Put the clock back\n', '      - uses: actions/upload-artifact@v4\n      - name: Put the clock back\n')
+
+
+def test_what_the_linux_new_day_test_says(monkeypatch, capsys):
+    """linux/tests/new-day.py with places made up here: one that turned, one still on the old day, one that cannot be
+    read. Only the first passes, each of the others is said and fails the test."""
+    spec = importlib.util.spec_from_file_location('new_day', os.path.join(ROOT, check.LINUX_NEW_DAY))
+    new_day = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(new_day)
+
+    class Place:
+        limit, alone = 0.1, 0.1
+
+        def __init__(self, *days):
+            self.days = list(days)
+
+        def read(self):
+            day = self.days.pop(0) if len(self.days) > 1 else self.days[0]
+            if day is None:
+                raise RuntimeError('it ended')
+            return {'iso': day}
+
+    monkeypatch.setattr(new_day, 'clock', type('Clock', (), {'held': lambda self: True})(), raising=False)
+    old, new = {'iso': '2026-12-29', 'long': 'Tuesday'}, {'iso': '2026-12-30', 'long': 'Wednesday'}
+    places = {'tray': Place('2026-12-29', '2026-12-30'), 'gtk': Place('2026-12-29'), 'panel': Place('2026-12-29', None), 'kde': Place(None)}
+    new_day.phase('midnight', places, old, new, lambda _: new_day.time.monotonic())
+    said = capsys.readouterr().out
+    assert 'NEW DAY: midnight: the tray icon: Wednesday, 0.0 s late' in said
+    assert "the GTK app: STALE after 0 s: iso is '2026-12-29', not '2026-12-30'" in said
+    assert 'midnight: gahshomar panel --watch: NOT CHECKED: it ended' in said
+    assert 'midnight, before: the KDE app: NOT CHECKED: it ended' in said and 'midnight: the KDE app' not in said
+    assert len(new_day.failed) == 3 and said.count('late') == 1
+    # A clock that something else sets makes the whole part worth nothing.
+    monkeypatch.setattr(new_day.clock.__class__, 'held', lambda self: False)
+    new_day.phase('again', {'tray': Place('2026-12-29', '2026-12-30')}, old, new, lambda _: new_day.time.monotonic())
+    said = capsys.readouterr().out
+    assert 'NOT CHECKED: something else set the clock' in said and 'late' not in said and len(new_day.failed) == 4
+
+
+def test_the_linux_new_day_test_sets_the_clock_only_through_the_script(tmp_path):
+    """linux/tests/new-day.sh with stand-ins for Docker and for the script that sets the clock: it starts nothing where
+    that script refuses, passes on each time the container asks for, and fails when the test in it does."""
+    for f in (check.LINUX_NEW_DAY_HOST, check.WEB_CLOCK, 'bin/docker'):
+        (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy(os.path.join(ROOT, check.LINUX_NEW_DAY_HOST), tmp_path / check.LINUX_NEW_DAY_HOST)
+    calls, out = tmp_path / 'calls', tmp_path / 'out'
+    out.mkdir()
+    (tmp_path / check.WEB_CLOCK).write_text('#!/usr/bin/env bash\necho "clock $*" >> "$CALLS"; exit "${REFUSES:-0}"\n')
+    (tmp_path / 'bin/docker').write_text('''#!/usr/bin/env bash
+echo "docker $*" >> "$CALLS"
+for t in 2026-12-29T23:58:45Z 2026-12-31T00:30:05Z; do
+  echo "$t" > "$OUT/clock/ask.part"; mv "$OUT/clock/ask.part" "$OUT/clock/ask"
+  for _ in $(seq 100); do [ -e "$OUT/clock/done" ] && break; sleep 0.05; done
+  rm "$OUT/clock/done" || exit 9
+done
+echo "midnight: the tray icon: 1.0 s late" > "$OUT/new-day.txt"
+exit "${FAILS:-0}"
+''')
+    for f in (check.WEB_CLOCK, 'bin/docker'):
+        (tmp_path / f).chmod(0o755)
+
+    def run(**env):
+        calls.write_text('')
+        r = subprocess.run([tmp_path / check.LINUX_NEW_DAY_HOST, 'box', out, 'new-day.py', 'tray'], capture_output=True, text=True, timeout=60,
+                           env={**os.environ, 'PATH': f'{tmp_path}/bin:{os.environ["PATH"]}', 'CALLS': str(calls), 'OUT': str(out),
+                                'GITHUB_STEP_SUMMARY': str(tmp_path / 'summary'), **env})
+        return r.returncode, calls.read_text().splitlines()
+
+    assert run(REFUSES='2') == (2, ['clock now'])
+    asked = ['clock now', 'docker exec box new-day.py tray', 'clock set 2026-12-29T23:58:45Z Etc/UTC', 'clock set 2026-12-31T00:30:05Z Etc/UTC']
+    assert run() == (0, asked)
+    assert run(FAILS='1') == (1, asked)
+    assert '- midnight: the tray icon: 1.0 s late' in (tmp_path / 'summary').read_text()
 
 
 @pytest.mark.skipif(not shutil.which('pwsh'), reason='needs PowerShell, which GitHub\'s runners have')

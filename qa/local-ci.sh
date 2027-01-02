@@ -160,6 +160,11 @@ if runs linux.yml; then
   else skip "linux: GTK app + sweep" "needs gtk4/libadwaita dev files and Xvfb; CI uses a Fedora container"; fi
 fi
 
+# ---- The new day on Linux (linux.yml, kde.yml) ------------------------------------------
+if runs linux.yml || runs kde.yml; then
+  cionly "linux, kde: the new day on a real clock" "it sets the computer's clock; linux/tests/new-day.sh refuses anywhere but on GitHub's runners (new-day.py --rehearse runs with a made-up one)"
+fi
+
 # ---- KDE (kde.yml) ----------------------------------------------------------------------
 if runs kde.yml || runs linux-packages.yml; then
   check "kde: flatpak cargo sources current" python3 kde/flatpak/cargo_sources.py --check
