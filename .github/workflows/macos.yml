@@ -2,7 +2,7 @@
 # and its widgets from ios/mac.yml, then runs its UI tests on the runner's desktop in Persian and
 # English, light and dark, which also take the screenshots for the visual review (`mac-screenshots-*`)
 # while the screen is recorded (`mac-videos-*`). One job builds; two test that build side by side:
-# `ui` (behaviour, every screen, menu bar panel, widgets) on macOS 27, the newest, and `layout` on
+# `ui` (behaviour, every screen, menu bar panel, widgets, over midnight) on macOS 27, the newest, and `layout` on
 # macOS 15: the same tests, then window widths from the minimum to a large display, failing on
 # overlapping or clipped controls.
 # Signed to run locally only: mac-release.yml makes the TestFlight build.
@@ -14,7 +14,7 @@ on:
     # Everything in ios/ except what only the iPhone, iPad and Watch apps use, scripts not used here and the App Store
     # page of the iPhone app (ios-submit.yml); the last ios/ entries are the files the Mac app shares with them
     # (sources in ios/mac.yml).
-    paths: ['core/**', 'ffi/**', 'ios/**', '!ios/scripts/**', 'ios/scripts/build-core.sh', 'ios/scripts/mac-*', 'ios/scripts/install-xcodegen.sh', 'ios/scripts/record-mac.sh', 'ios/scripts/xcresult-shots.py', '!ios/project.yml', '!ios/*testflight-version.txt', '!ios/appstore/**', '!ios/GahshomarUITests/**', '!ios/GahshomarWatch/**', '!ios/GahshomarWatchWidgets/**', '!ios/GahshomarWatchUITests/**', '!ios/GahshomarWidgets/**', '!ios/Gahshomar/**', 'ios/GahshomarWidgets/Views/**', 'ios/Gahshomar/Intents.swift', 'ios/Gahshomar/*.lproj/**', 'ios/Gahshomar/PrivacyInfo.xcprivacy', 'ios/GahshomarWidgets/PrivacyInfo.xcprivacy', 'Cargo.toml', 'Cargo.lock', 'qa/caption_video.py', '.github/workflows/macos.yml']
+    paths: ['core/**', 'ffi/**', 'ios/**', '!ios/scripts/**', 'ios/scripts/build-core.sh', 'ios/scripts/mac-*', 'ios/scripts/install-xcodegen.sh', 'ios/scripts/record-mac.sh', 'ios/scripts/midnight-test.sh', 'ios/scripts/xcresult-shots.py', '!ios/project.yml', '!ios/*testflight-version.txt', '!ios/appstore/**', '!ios/GahshomarUITests/**', '!ios/GahshomarWatch/**', '!ios/GahshomarWatchWidgets/**', '!ios/GahshomarWatchUITests/**', '!ios/GahshomarWidgets/**', '!ios/Gahshomar/**', 'ios/GahshomarWidgets/Views/**', 'ios/Gahshomar/Intents.swift', 'ios/Gahshomar/*.lproj/**', 'ios/Gahshomar/PrivacyInfo.xcprivacy', 'ios/GahshomarWidgets/PrivacyInfo.xcprivacy', 'Cargo.toml', 'Cargo.lock', 'qa/caption_video.py', '.github/workflows/macos.yml']
 
 permissions:
   contents: read
@@ -97,6 +97,8 @@ jobs:
         # The tests pretend today is 18 December 2026 (-GahshomarToday); the menu bar clock in the
         # pictures and videos must say the same (rule today-is-today).
         run: |
+          # For midnight-test.sh, which puts the clock right: the real time, and a clock that setting the time does not move.
+          python3 -c 'import time; print(time.time(), time.clock_gettime(time.CLOCK_MONOTONIC_RAW))' > "$RUNNER_TEMP/gahshomar-real-time"
           sudo systemsetup -setusingnetworktime off > /dev/null || true
           sudo date 121812002026
           date
@@ -143,6 +145,17 @@ jobs:
             -destination "platform=macOS" \
             -only-testing:GahshomarMacUITests/MacUITests/testLayouts -resultBundlePath ios/MacLayout.xcresult \
             2>&1 | ios/scripts/mac-captions.py stamp ios/videos/raw/mac-layout.log
+      # The last test, as it sets the Mac's clock and time zone. It needs only the build.
+      - name: Over midnight (window, menu bar, Dock)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.suite == 'ui' }}
+        timeout-minutes: 16
+        run: |
+          ios/scripts/midnight-test.sh mac "$PWD/ios/screenshots/mac" \
+            -xctestrun Products/*.xctestrun -resultBundlePath ios/MacMidnight.xcresult
+      - name: The Mac's clock right again (if the midnight test did not get to it)
+        if: always() && matrix.suite == 'ui'
+        timeout-minutes: 5
+        run: ios/scripts/midnight-test.sh restore
       - name: Captions on the videos
         if: always()
         run: |
@@ -169,6 +182,7 @@ jobs:
           ios/scripts/xcresult-shots.py ios/MacResults.xcresult ios/screenshots/mac
           ios/scripts/xcresult-shots.py ios/MacDark.xcresult ios/screenshots/mac
           ios/scripts/xcresult-shots.py ios/MacLayout.xcresult ios/screenshots/mac-layout
+          ios/scripts/xcresult-shots.py ios/MacMidnight.xcresult ios/screenshots/mac
       - name: Website pictures
         if: matrix.suite == 'layout' && github.ref == 'refs/heads/master'
         run: |

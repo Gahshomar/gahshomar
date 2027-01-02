@@ -1052,7 +1052,7 @@ def test_a_widget_timeline_of_one_day_fails(tmp_path, monkeypatch):
     (tmp_path / check.WIDGET_VIEWS).write_text(provider % 'completion(Timeline(entries: [entry(Date())], policy: .after(midnight)))')
     (tmp_path / 'ios/GahshomarKit/Sources/GahshomarKit/DayTimeline.swift').write_text('ahead: Int = 1')
     bad = check.widgets_timeline_week_ahead([])
-    assert len(bad) == 5 and 'DayTimeline.days()' in bad[0] and 'nextReload()' in bad[2] and '7 days ahead' in bad[4], bad
+    assert len(bad) == 6 and 'DayTimeline.days()' in bad[0] and 'nextReload()' in bad[3] and '7 days ahead' in bad[5], bad
 
 
 def test_a_control_with_fewer_ways_to_the_new_day_fails(tmp_path, monkeypatch):
@@ -1208,6 +1208,34 @@ exit $LASTEXITCODE
     assert 'Nothing to do' in run('restore')[1]
 
 
+def test_a_mac_app_that_stays_on_the_old_day_fails(tmp_path, monkeypatch):
+    assert check.mac_turns_at_midnight(check.tracked()) == []
+    wf = '.github/workflows/macos.yml'
+    for f in (*check.MAC_NEW_DAY, wf):
+        (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(os.path.join(ROOT, f), tmp_path / f)
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    assert check.mac_turns_at_midnight([]) == []
+
+    def broken(f, old, new):
+        path = tmp_path / f
+        text = path.read_text(encoding='utf-8')
+        assert old in text, f'{f} no longer has {old!r}: this test must follow the code'
+        path.write_text(text.replace(old, new), encoding='utf-8')
+        said = check.mac_turns_at_midnight([])
+        path.write_text(text, encoding='utf-8')
+        assert len(said) == 1 and said[0].startswith(f), said
+        return said[0]
+    for f, words in check.MAC_NEW_DAY.items():
+        for word, wrong in words:
+            assert wrong in broken(f, word, '')
+    assert 'fixed day' in broken(check.MAC_MIDNIGHT, '"-GahshomarReset", "YES"', '"-GahshomarToday", "2026-12-18"')
+    for old, new in (('midnight-test.sh mac ', 'midnight-test.sh iPhone '), ("always() && matrix.suite == 'ui'", "matrix.suite == 'ui'"),
+                     ('      - name: Captions on the videos\n', '      - run: xcodebuild test-without-building\n      - name: Captions on the videos\n')):
+        assert 'job ui' in broken(wf, old, new)
+    assert 'real time' in broken(wf, '> "$RUNNER_TEMP/gahshomar-real-time"', '')
+
+
 def test_the_macs_clock_is_right_after_the_midnight_test(tmp_path):
     """ios/scripts/midnight-test.sh with stand-ins for everything that touches the Mac (`sudo` only writes down what
     it was asked), however the test ends: each time the real time is set, network time is on and nothing runs on."""
@@ -1221,13 +1249,15 @@ def test_the_macs_clock_is_right_after_the_midnight_test(tmp_path):
         'sudo': 'echo "$*" >> "$CALLS"; case "$*" in "$SUDO_FAILS"*) exit 1;; esac',
         'date': f'case "$*" in -v-1d*) echo 123123402026.00;; -v-2d*) echo 123023502026.00;; +%z) if grep -q settimezone "$CALLS"; then echo -1000; else echo +0000; fi;; *) exec {real["date"]} "$@";; esac',
         'sleep': f'exec {real["sleep"]} 0.05',  # the script counts its sleeps: a second passes faster here
+        'log': f'echo "no simulator: $1" >> "$CALLS-log"; exec {real["sleep"]} 60',  # the Mac's own log
         'pgrep': 'exit 1',  # no app here, whatever else this computer runs
         'xcrun': f'''case "$*" in
             *"list devices"*) echo '{{"devices": {{"com.apple.CoreSimulator.SimRuntime.iOS-26-2": [{{"name": "iPhone 16", "udid": "SIM"}}], "com.apple.CoreSimulator.SimRuntime.watchOS-26-2": [{{"name": "Apple Watch Series 10 (46mm)", "udid": "WATCH"}}]}}}}';;
             *"log stream"*) echo "$IOS_LOG"; exec {real["sleep"]} 60;;
+            *"shutdown all"*) echo >> "$CALLS-shutdown";;
             *"erase all"*) touch "$RUNNER_TEMP/erased"; exit ${{ERASE:-0}};;
             esac''',
-        'xcodebuild': f'[ -d "$TEST_RUNNER_MIDNIGHT_APP" ] || exit 9; [ "$XCODEBUILD" = asks ] || echo $$ > "$STARTED.new"; [ "$XCODEBUILD" = asks ] || mv "$STARTED.new" "$STARTED"; echo "${{SAYS:-MIDNIGHT: stand-in}}"; case $XCODEBUILD in hangs) exec {real["sleep"]} 60;; asks) cd "$TEST_RUNNER_MIDNIGHT_APP"; echo "$*" > "$STARTED-with"; touch clock; while [ ! -e clock.done ]; do {real["sleep"]} 0.05; done; touch zone; while [ ! -e zone.done ]; do {real["sleep"]} 0.05; done; [ "$THEN" != hangs ] || {{ echo $$ > "$STARTED"; exec {real["sleep"]} 60; }};; stubborn) trap "" TERM; while :; do {real["sleep"]} 0.1; done;; *) for _ in {{1..200}}; do [ ! -e "$TEST_RUNNER_MIDNIGHT_APP/app" ] || break; {real["sleep"]} 0.05; done; exit $XCODEBUILD;; esac',  # a real test also runs longer than the first look for the app
+        'xcodebuild': f'[ -d "$TEST_RUNNER_MIDNIGHT_APP" ] || exit 9; case $XCODEBUILD in asks|steps) ;; *) echo $$ > "$STARTED.new"; mv "$STARTED.new" "$STARTED";; esac; echo "${{SAYS:-MIDNIGHT: stand-in}}"; case $XCODEBUILD in hangs) exec {real["sleep"]} 60;; asks) cd "$TEST_RUNNER_MIDNIGHT_APP"; echo "$*" > "$STARTED-with"; touch clock; while [ ! -e clock.done ]; do {real["sleep"]} 0.05; done; touch zone; while [ ! -e zone.done ]; do {real["sleep"]} 0.05; done; [ "$THEN" != hangs ] || {{ echo $$ > "$STARTED"; exec {real["sleep"]} 60; }};; steps) echo "$*" > "$STARTED-with"; for a in clock-1 clock-2 zone; do echo "    t =     1.50s MIDNIGHT asks for $a"; while [ ! -e "$TEST_RUNNER_MIDNIGHT_APP/$a.done" ]; do {real["sleep"]} 0.05; done; done; {real["sleep"]} 0.5; [ "$THEN" != hangs ] || {{ echo $$ > "$STARTED.new"; mv "$STARTED.new" "$STARTED"; exec {real["sleep"]} 60; }};; stubborn) trap "" TERM; while :; do {real["sleep"]} 0.1; done;; *) for _ in {{1..200}}; do [ ! -e "$TEST_RUNNER_MIDNIGHT_APP/app" ] || break; {real["sleep"]} 0.05; done; exit $XCODEBUILD;; esac',  # a real test also runs longer than the first look for the app
     }
     (tmp_path / 'bin').mkdir()
     for name, body in tools.items():
@@ -1372,6 +1402,49 @@ def test_the_macs_clock_is_right_after_the_midnight_test(tmp_path):
         assert sorted(c.split()[0] for c in calls[5:]) == ['ln', 'systemsetup'] and f'ln -sfn {os.readlink("/etc/localtime")} /etc/localtime' in calls, calls
         assert not watch.state.exists() and not (watch.dir / 'gahshomar-midnight-clock-zone').exists()
         assert (watch.dir / 'erased').exists() and not (orphan.dir / 'erased').exists()
+
+    # The Mac app's, without a simulator. macos.yml has set the clock to the tests' day before, so the right time comes
+    # from what it wrote down then: here, a real time of 1000 seconds ago on the steady clock of now.
+    places = ('window open: the window is on', 'window open: the menu bar is on', 'window open: the Dock is on', 'window closed: the menu bar is on',
+              'window closed: the Dock is on', 'another time zone: the menu bar is on')
+    steps = [f'    t =    12.34s MIDNIGHT: {p} 2026-12-17, seen 1 s later' for p in places]
+    unchecked = [f'    t =    12.34s ::warning title=MIDNIGHT: {w} is not checked::x' for w in ('the Dock', 'the time zone')]
+
+    def mac_app(name, said, then=''):
+        mac = Mac(name, 'steps')
+        mac.kind = 'mac'
+        mac.env.update(THEN=then, SAYS='\n'.join(said))
+        (mac.dir / 'gahshomar-real-time').write_text(f'{time.time() - 1000} {time.clock_gettime(time.CLOCK_MONOTONIC_RAW)}\n')
+        return mac
+    for name, said, fine in (('all', steps, True), ('warned', [steps[0], steps[1], steps[3], *unchecked], True), ('nothing', [], False),
+                             *((f'without-{i}', steps[:i] + steps[i + 1:], False) for i in range(len(steps)))):
+        mac = mac_app(f'mac-{name}', said)
+        code, out = mac.ends()
+        assert (code == 0) == fine and ('nothing was tested' in out) == (not fine), out
+        assert ('\n::warning title=MIDNIGHT: the Dock is not checked' in out) == (name == 'warned'), out
+    mac = mac_app('mac-killed', steps, then='hangs')
+    p = mac.start()
+    mac.until_xcodebuild_runs()
+    p.send_signal(signal.SIGKILL)
+    p.wait()
+    mac.always_step()
+    for m in (mac, mac_app('mac-ends', steps)):
+        if not m.calls.exists():
+            assert m.ends()[0] == 0
+        calls = m.calls.read_text().splitlines()
+        assert calls[:2] == ['systemsetup -setusingnetworktime off', 'date 123023502026.00'] and '2358' in calls[2] and '2358' in calls[3], calls
+        assert calls[4] == 'systemsetup -settimezone Pacific/Honolulu' and f'ln -sfn {os.readlink("/etc/localtime")} /etc/localtime' in calls, calls
+        at = datetime.datetime.strptime(calls[5], 'date -u %m%d%H%M%Y.%S').replace(tzinfo=datetime.timezone.utc)
+        assert abs((datetime.datetime.now(datetime.timezone.utc) - at).total_seconds() - 1000) < 30, calls
+        assert not m.state.exists() and not (m.dir / 'gahshomar-midnight-clock-zone').exists()
+        with_ = (m.dir / 'started-with').read_text()
+        assert '-destination platform=macOS ' in with_ and '-only-testing:GahshomarMacUITests/MacUITests/testMidnight' in with_
+        assert 'no simulator: stream' in (m.dir / 'calls-log').read_text()
+        assert not (m.dir / 'calls-shutdown').exists() and (passes.dir / 'calls-shutdown').exists()
+    unknown = Mac('mac-unknown', 'steps')
+    unknown.kind = 'mac'
+    code, out = unknown.ends()
+    assert code == 1 and 'the real time is not known' in out and not unknown.calls.exists(), out
 
     # Nowhere but at GitHub.
     home = Mac('home', '0')

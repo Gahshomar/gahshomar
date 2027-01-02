@@ -640,6 +640,12 @@ struct AppModelTests {
         m.refreshToday()
         #expect(m.today == "2026-12-19")
         #expect(m.selected == "2026-12-19")
+        // A day that was picked stays over midnight, and so does its month.
+        m.select("2027-02-03")
+        now = "2026-12-20"
+        m.refreshToday()
+        #expect(m.today == "2026-12-20")
+        #expect(m.selected == "2027-02-03" && m.month.month == 2)
     }
 
     @Test func stringsAreComplete() {

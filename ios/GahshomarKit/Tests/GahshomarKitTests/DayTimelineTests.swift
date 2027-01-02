@@ -112,8 +112,8 @@ struct DayTimelineTests {
         for (a, b) in zip(m, m.dropFirst()) { #expect(b - a >= 5) }
     }
 
-    /// The Apple Watch's complications (WatchProvider) ask again at the next midnight of the zone they were made
-    /// in. After a journey that is at most a day later, and the days are then the new zone's.
+    /// The Apple Watch's complications (WatchProvider) and the Mac's widgets (DayProvider) ask again at the next
+    /// midnight of the zone they were made in. After a journey that is at most a day later, and the days are then the new zone's.
     @Test func aJourneyHealsWithinADay() {
         let now = at("2027-01-01T17:00:00Z")
         for (from, to, first) in [("Asia/Tehran", "Pacific/Honolulu", "2027-01-01"), ("Pacific/Honolulu", "Pacific/Kiritimati", "2027-01-03")] {

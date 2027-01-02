@@ -11,8 +11,13 @@
 # the iPhone sent in watch-sync-test.sh: watchOS hands that over again at each launch. That test lives through
 # two midnights, so the clock starts at 23:50 of two days before, and it asks for the second one and for
 # another time zone (`serve_watch`).
+# With the word "mac" it is the Mac app, on the Mac itself (testMidnight in ios/GahshomarMacUITests, qa/decisions.yml
+# mac-turns-at-midnight). No simulator is used. The clock starts at 23:00 of two days before, and the test asks for
+# 23:58 twice, when it is ready, and for another time zone (`serve_mac`). macos.yml has changed the clock before:
+# the real time is taken from the file that it wrote then (REAL).
 # Usage: midnight-test.sh <simulator.sh's word, "iPhone" for none> <folder for pictures> <xcodebuild's arguments: what was built>
 #        midnight-test.sh watch <folder for pictures> <xcodebuild's arguments: what was built>
+#        midnight-test.sh mac <folder for pictures> <xcodebuild's arguments: what was built>
 #        midnight-test.sh restore
 # The last is for a step of its own that always runs: GitHub kills a step that is over its time or
 # cancelled, and then the end of this script may not run. It ends what is left of the first and sets the
@@ -26,6 +31,8 @@ fi
 STATE=${RUNNER_TEMP:-${TMPDIR:-/tmp}}/gahshomar-midnight-clock
 # The Mac's own time zone, there only while another one is set (a link: what /etc/localtime leads to).
 ZONE=$STATE-zone
+# The real time and the steady clock from before macos.yml set the Mac's clock to the tests' day.
+REAL=${RUNNER_TEMP:-${TMPDIR:-/tmp}}/gahshomar-real-time
 # Where the app is watched: `close` is testMidnight's wish to have it closed, `app` what the Mac sees of it.
 APP=$STATE-app
 # The app's own process, not its widgets' (GahshomarWidgets, in Gahshomar.app/PlugIns).
@@ -49,7 +56,7 @@ stop() {
   kill -KILL -- "-$1" 2> /dev/null || true
 }
 
-note() { echo "$real $steady $$ $group $logger" > "$STATE.new" && mv "$STATE.new" "$STATE"; }
+note() { echo "$real $steady $$ $group $logger $KIND" > "$STATE.new" && mv "$STATE.new" "$STATE"; }
 
 # limited <seconds> <command...>: its exit status, or 124 when it had to be ended. macOS has no `timeout`.
 # It counts sleeps, because the clock jumps, and runs the command in the background, because bash runs a
@@ -120,6 +127,29 @@ watch_app() {
   done
 }
 
+# Two minutes before the next midnight. Never in the future: the clock started two days back.
+set_2358() { sudo date "$(date +%m%d2358%Y.00)" && echo "The Mac's clock for the next midnight: $(date)"; }
+
+set_honolulu() {
+  [ -s "$ZONE" ] || readlink /etc/localtime > "$ZONE"
+  [ -s "$ZONE" ] && sudo systemsetup -settimezone Pacific/Honolulu
+  echo "The Mac's time zone: $(date)"
+}
+
+# What the Mac's testMidnight asks for, each once. Its runner is in a sandbox and can write no file here, so it
+# says it in xcodebuild's output; it sees for itself when it is done.
+serve_mac() {
+  set +e
+  local asked
+  while sleep 1; do
+    for asked in clock-1 clock-2 zone; do
+      if [ -e "$APP/$asked.done" ] || ! grep -q "MIDNIGHT asks for $asked" "$work/test.log"; then continue; fi
+      touch "$APP/$asked.done"
+      if [ "$asked" = zone ]; then set_honolulu; else set_2358; fi
+    done
+  done
+}
+
 # What the watch's testMidnight asks for with a file in $APP: `clock`, two minutes before the next midnight, and
 # `zone`, another time zone. `<name>.done` says that it is so.
 serve_watch() {
@@ -127,14 +157,11 @@ serve_watch() {
   while sleep 1; do
     if [ -e "$APP/clock" ] && [ ! -e "$APP/clock.done" ]; then
       # Forward by a day at most, and still not in the future: the clock started two days back.
-      sudo date "$(date +%m%d2358%Y.00)" && touch "$APP/clock.done"
-      echo "The Mac's clock for the second midnight: $(date)"
+      set_2358 && touch "$APP/clock.done"
     fi
     if [ -e "$APP/zone" ] && [ ! -e "$APP/zone.done" ]; then
-      [ -s "$ZONE" ] || readlink /etc/localtime > "$ZONE"
-      [ -s "$ZONE" ] && sudo systemsetup -settimezone Pacific/Honolulu
+      set_honolulu
       if [ "$(date +%z)" = -1000 ]; then touch "$APP/zone.done"; fi
-      echo "The Mac's time zone: $(date)"
     fi
   done
 }
@@ -172,14 +199,14 @@ restore() {
   stop "$g"
   stop "$l"
   group=0 logger=0
-  limited 60 xcrun simctl shutdown all || echo "::warning title=MIDNIGHT: simulator::It could not be shut down"
+  if [ "$KIND" != mac ]; then limited 60 xcrun simctl shutdown all || echo "::warning title=MIDNIGHT: simulator::It could not be shut down"; fi
   # Kept after a failure: the step that always runs then tries again.
   if [ "$right" = 1 ]; then rm -f "$STATE"; fi
 }
 
 if [ "${1:-}" = restore ]; then
   if [ ! -f "$STATE" ]; then echo "Nothing to do: the Mac's clock was not changed, or is right again: $(date)"; exit 0; fi
-  read -r real steady script group logger < "$STATE"
+  read -r real steady script group logger KIND < "$STATE"
   # Still running: its own end sets the clock right.
   if ps -p "$script" -o command= | grep -q midnight-test; then
     echo "Ending the midnight test that is still running"
@@ -190,7 +217,7 @@ if [ "${1:-}" = restore ]; then
     done
     kill -KILL "$script" 2> /dev/null || true
     if [ ! -f "$STATE" ]; then echo "It set the Mac's clock right: $(date)"; exit 0; fi
-    read -r real steady script group logger < "$STATE"
+    read -r real steady script group logger KIND < "$STATE"
   fi
   stop "$group"
   stop "$logger"
@@ -202,21 +229,30 @@ fi
 KIND=$1
 PICTURES=$2
 shift 2
-BACK=1 START=2340 PLATFORM=iOS TEST=GahshomarUITests/GahshomarUITests/testMidnight
+BACK=1 START=2340 PLATFORM=iOS SYSTEM=iOS TEST=GahshomarUITests/GahshomarUITests/testMidnight
 if [ "$KIND" = watch ]; then
   BACK=2 START=2350 PLATFORM=watchOS TEST=GahshomarWatchUITests/WatchUITests/testMidnight
   # 10 minutes until midnight and about 6 after it.
   LIMIT=${MIDNIGHT_LIMIT:-1260}
+elif [ "$KIND" = mac ]; then
+  BACK=2 START=2300 SYSTEM=macOS TEST=GahshomarMacUITests/MacUITests/testMidnight
+  # Twice 2 minutes until midnight, and about 4 for the rest; on a slow Mac more.
+  LIMIT=${MIDNIGHT_LIMIT:-780}
 fi
 work=$(mktemp -d)
 here=$(cd "$(dirname "$0")" && pwd)
-limited 60 xcrun simctl shutdown all || true
+if [ "$KIND" != mac ]; then limited 60 xcrun simctl shutdown all || true; fi
 if [ "$KIND" = watch ] && ! limited 180 xcrun simctl erase all; then
   echo "::error title=MIDNIGHT: simulators not erased::The app could show events from the iPhone instead of the test's"
   exit 1
 fi
 
-read -r real steady < <(python3 -c 'import time; print(time.time(), time.clock_gettime(time.CLOCK_MONOTONIC_RAW))')
+if [ "$KIND" != mac ]; then
+  read -r real steady < <(python3 -c 'import time; print(time.time(), time.clock_gettime(time.CLOCK_MONOTONIC_RAW))')
+elif ! read -r real steady 2> /dev/null < "$REAL" || [ -z "$steady" ]; then
+  echo "::error title=MIDNIGHT: the real time is not known::$REAL is missing, and the clock could not be set right afterwards"
+  exit 1
+fi
 note
 trap restore EXIT
 trap 'exit 1' INT TERM
@@ -228,21 +264,29 @@ echo "The Mac's clock for this test: $(date)"
 
 # Started only now, so that iOS plans its updates with this clock.
 used=0
-if ! limited "$LIMIT" "$here/simulator.sh" "$KIND" > "$work/sim"; then
-  echo "::error title=MIDNIGHT: no simulator::It did not start, or not within $LIMIT seconds"
-  exit 1
+if [ "$KIND" = mac ]; then
+  DESTINATION=platform=macOS
+  spawn=()
+else
+  if ! limited "$LIMIT" "$here/simulator.sh" "$KIND" > "$work/sim"; then
+    echo "::error title=MIDNIGHT: no simulator::It did not start, or not within $LIMIT seconds"
+    exit 1
+  fi
+  SIM=$(cat "$work/sim")
+  DESTINATION="platform=$PLATFORM Simulator,id=$SIM"
+  spawn=(xcrun simctl spawn "$SIM")
+  xcrun simctl status_bar "$SIM" clear || true # the pictures show the real time
 fi
-SIM=$(cat "$work/sim")
-xcrun simctl status_bar "$SIM" clear || true # the pictures show the real time
 # The widgets' and controls' own lines (category midnight), and what iOS says of them. In the same process
-# group, so that they end together: the look at the app's process, or what the watch's test asks for.
+# group, so that they end together: the look at the app's process, or what the watch's and the Mac's test ask for.
 rm -rf "$APP"
 mkdir "$APP"
+touch "$work/test.log"
 set -m
 {
   set +m
-  if [ "$KIND" = watch ]; then serve_watch > "$work/app.log" 2>&1 & else watch_app > "$work/app.log" 2>&1 & fi
-  exec xcrun simctl spawn "$SIM" log stream --style compact --predicate \
+  case $KIND in watch) serve_watch ;; mac) serve_mac ;; *) watch_app ;; esac > "$work/app.log" 2>&1 &
+  exec ${spawn[@]+"${spawn[@]}"} log stream --style compact --predicate \
     '(subsystem == "org.gahshomar.Gahshomar" AND category == "midnight") OR (process == "chronod" AND eventMessage CONTAINS[c] "gahshomar")' \
     > "$work/ios.log" 2>&1
 } &
@@ -252,11 +296,10 @@ note
 
 over_midnight() {
   TEST_RUNNER_MIDNIGHT=1 TEST_RUNNER_MIDNIGHT_APP=$APP TEST_RUNNER_SCREENSHOT_DIR=$PICTURES xcodebuild test-without-building "$@" \
-    -destination "platform=$PLATFORM Simulator,id=$SIM" \
+    -destination "$DESTINATION" \
     "-only-testing:$TEST" 2>&1 | tee "$work/test.log"
 }
 status=0
-touch "$work/test.log"
 limited $((LIMIT - used)) over_midnight "$@" || status=$?
 if [ "$status" = 124 ]; then echo "::error title=MIDNIGHT: stopped::The test was not done within $LIMIT seconds"; fi
 sleep 2
@@ -266,18 +309,33 @@ note
 
 echo "== The widgets' and controls' own lines"
 grep "org.gahshomar.Gahshomar:midnight" "$work/ios.log" | tail -n 200 || echo "none"
-echo "== What iOS said of them around and after midnight"
+echo "== What $SYSTEM said of them around and after midnight"
 grep "chronod" "$work/ios.log" | grep -E "^[0-9-]+ (23:59|00:)" | tail -n 200 || echo "none"
-if [ "$KIND" = watch ]; then echo "== What the test asked for"; else echo "== The app's process, as the Mac saw it once the test wanted it closed"; fi
+if [ "$KIND" = watch ] || [ "$KIND" = mac ]; then echo "== What the test asked for"; else echo "== The app's process, as the Mac saw it once the test wanted it closed"; fi
 cat "$work/app.log" || true
 echo "== Result"
-grep -E "^(::warning title=)?MIDNIGHT" "$work/test.log" || echo "MIDNIGHT: the test said nothing"
+# The Mac's test says its lines as steps ("    t =    12.34s MIDNIGHT: ..."): only those are known to come at once.
+if [ "$KIND" = mac ]; then
+  sed -nE 's/^ +t = +[0-9.]+s +((::warning title=)?MIDNIGHT: )/\1/p' "$work/test.log" > "$work/said"
+else
+  grep -E "^(::warning title=)?MIDNIGHT" "$work/test.log" > "$work/said" || true
+fi
+if [ -s "$work/said" ]; then cat "$work/said"; else echo "MIDNIGHT: the test said nothing"; fi
+needed=()
 if [ "$KIND" = watch ]; then
   echo "MIDNIGHT: not covered: the complications on a watch face, the wrist down (Always On), sleep, a real watch"
+  needed=("MIDNIGHT: open and untouched: the new day was seen"
+          "MIDNIGHT: (shown again after midnight: the new day was seen|the background is not checked)")
+elif [ "$KIND" = mac ]; then
+  echo "MIDNIGHT: not covered: the desktop widgets themselves, sleep, the app after Quit"
+  needed=("MIDNIGHT: window open: the window is on" "MIDNIGHT: window open: the menu bar is on" "MIDNIGHT: window closed: the menu bar is on"
+          "MIDNIGHT: (window open: the Dock is on|the Dock is not checked)" "MIDNIGHT: (window closed: the Dock is on|the Dock is not checked)"
+          "MIDNIGHT: (another time zone: the menu bar is on|the time zone is not checked)")
+fi
+if [ "${#needed[@]}" != 0 ]; then
   # A test that was skipped or not found passes for xcodebuild.
-  for said in "MIDNIGHT: open and untouched: the new day was seen" \
-              "MIDNIGHT: (shown again after midnight: the new day was seen|the background is not checked)"; do
-    if [ "$status" = 0 ] && ! grep -qE "^(::warning title=)?$said" "$work/test.log"; then
+  for said in "${needed[@]}"; do
+    if [ "$status" = 0 ] && ! grep -qE "^(::warning title=)?$said" "$work/said"; then
       echo "::error title=MIDNIGHT: nothing was tested::The test passed without the line \"$said\""
       status=1
     fi

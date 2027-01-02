@@ -15,6 +15,8 @@ final class MacUITests: XCTestCase {
         // the whole Mac dark.
         let env = ProcessInfo.processInfo.environment
         let layoutRun = env["LAYOUT"] == "1", darkRun = env["SYSTEM_DARK"] == "1"
+        // testMidnight needs the Mac's clock set (ios/scripts/midnight-test.sh).
+        try XCTSkipIf(name.contains("testMidnight") != (env["MIDNIGHT"] == "1"), "runs in the midnight CI step")
         try XCTSkipIf(name.contains("testLayouts") != layoutRun, "runs in the other CI step")
         try XCTSkipIf(name.contains("testSystemDark") != darkRun, "runs in the system-dark CI step")
     }
