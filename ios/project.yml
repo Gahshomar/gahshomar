@@ -176,6 +176,7 @@ targets:
       - path: GahshomarWatchUITests
     dependencies:
       - target: GahshomarWatch
+      - package: GahshomarKit
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.gahshomar.GahshomarWatchUITests

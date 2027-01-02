@@ -1040,6 +1040,25 @@ rules:
       Do the tests or a recording show the watch app left open over midnight, and brought back
       after midnight, with the new weekday and date and without a touch, in Persian and English?
 
+  - id: apple-watch-turns-at-midnight
+    since: 2027-01-02
+    rule: >-
+      The Apple Watch app shows the new day by itself (issue #379): at midnight while it stays open,
+      also with the wrist down (Always On) as far as watchOS draws it then, after a change of the time
+      zone or the clock, and each time it comes to the front. Today, Coming up and the days left
+      follow, and the converter is on today again. No timer runs and nothing wakes the app: the coming
+      midnights are given to the system (TimelineView), which also tells of a new day, time zone or
+      clock. Then the complications are asked to reload. They have today and the next seven days, each from its local midnight
+      (DayTimeline), and ask for a new timeline at each midnight, so that a change of the time zone is
+      right on them at the next midnight of the old zone at the latest, or when the app is opened.
+      Apple promises the exact time of neither. ios.yml lives through two midnights with the app open
+      and in the background, and a stale date fails it.
+    applies: [watch]
+    auto: apple_watch_turns_at_midnight
+    review: >-
+      Do the pictures midnight-1-open-before, -after and midnight-2-shown-again show the new weekday,
+      date and days left, and does the log say that the time zone was checked?
+
   - id: events-on-the-watch
     since: 2026-12-24
     rule: >-

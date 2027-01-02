@@ -1,4 +1,5 @@
 import GahshomarKit
+import OSLog
 import SwiftUI
 import WidgetKit
 
@@ -18,15 +19,18 @@ struct WatchEntry: TimelineEntry {
     let iso: String
 }
 
+/// Today and the next seven days, each from its local midnight (DayTimeline), so that a reload that comes
+/// late does not keep yesterday's date. A new timeline is asked for at each midnight all the same: these
+/// midnights are the ones of the time zone the watch was in, and after a journey they are wrong.
 struct WatchProvider: TimelineProvider {
     func placeholder(in context: Context) -> WatchEntry { entry(Date()) }
     func getSnapshot(in context: Context, completion: @escaping (WatchEntry) -> Void) { completion(entry(Date())) }
     func getTimeline(in context: Context, completion: @escaping (Timeline<WatchEntry>) -> Void) {
-        let cal = Calendar.current
-        let start = cal.startOfDay(for: Date())
-        var entries = [entry(Date())]
-        for i in 1...7 { if let d = cal.date(byAdding: .day, value: i, to: start) { entries.append(entry(d)) } }
-        completion(Timeline(entries: entries, policy: .atEnd))
+        let days = DayTimeline.days()
+        // Only the day: shows in the watch's log when watchOS asked.
+        Logger(subsystem: "org.gahshomar.Gahshomar", category: "midnight").notice("timeline \(days[0].iso, privacy: .public)")
+        completion(Timeline(entries: days.map { WatchEntry(date: $0.date, iso: $0.iso) },
+                            policy: days.count > 1 ? .after(days[1].date) : .atEnd))
     }
     func entry(_ d: Date) -> WatchEntry {
         let c = Calendar(identifier: .gregorian).dateComponents(in: .current, from: d)

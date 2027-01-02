@@ -1093,6 +1093,32 @@ def test_a_control_with_fewer_ways_to_the_new_day_fails(tmp_path, monkeypatch):
     assert 'job ios has no step' in broken(wf, 'run: ios/scripts/midnight-test.sh restore', 'run: true')
 
 
+def test_an_apple_watch_that_stays_on_the_old_day_fails(tmp_path, monkeypatch):
+    assert check.apple_watch_turns_at_midnight(check.tracked()) == []
+    wf = '.github/workflows/ios.yml'
+    for f in (*check.WATCH_NEW_DAY, wf):
+        (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(os.path.join(ROOT, f), tmp_path / f)
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    assert check.apple_watch_turns_at_midnight([]) == []
+
+    def broken(f, old, new):
+        path = tmp_path / f
+        text = path.read_text(encoding='utf-8')
+        assert old in text, f'{f} no longer has {old!r}: this test must follow the code'
+        path.write_text(text.replace(old, new), encoding='utf-8')
+        said = check.apple_watch_turns_at_midnight([])
+        path.write_text(text, encoding='utf-8')
+        assert len(said) == 1 and said[0].startswith(f), said
+        return said[0]
+    for f, words in check.WATCH_NEW_DAY.items():
+        for word, wrong in words:
+            assert wrong in broken(f, word, '')
+    assert 'battery' in broken(check.WATCH_APP, 'private func lookAtTheClock() {', 'private func lookAtTheClock() { // Timer')
+    for old, new in (('midnight-test.sh watch ', 'midnight-test.sh iPad '), ("always() && matrix.suite == 'watch'", "matrix.suite == 'watch'")):
+        assert 'job watch' in broken(wf, old, new)
+
+
 def test_the_macs_clock_is_right_after_the_midnight_test(tmp_path):
     """ios/scripts/midnight-test.sh with stand-ins for everything that touches the Mac (`sudo` only writes down what
     it was asked), however the test ends: each time the real time is set, network time is on and nothing runs on."""
@@ -1104,14 +1130,15 @@ def test_the_macs_clock_is_right_after_the_midnight_test(tmp_path):
     real = {name: shutil.which(name) for name in ('date', 'sleep')}
     tools = {
         'sudo': 'echo "$*" >> "$CALLS"; case "$*" in "$SUDO_FAILS"*) exit 1;; esac',
-        'date': f'case "$*" in -v-1d*) echo 123123402026.00;; *) exec {real["date"]} "$@";; esac',
+        'date': f'case "$*" in -v-1d*) echo 123123402026.00;; -v-2d*) echo 123023502026.00;; +%z) if grep -q settimezone "$CALLS"; then echo -1000; else echo +0000; fi;; *) exec {real["date"]} "$@";; esac',
         'sleep': f'exec {real["sleep"]} 0.05',  # the script counts its sleeps: a second passes faster here
         'pgrep': 'exit 1',  # no app here, whatever else this computer runs
         'xcrun': f'''case "$*" in
-            *"list devices"*) echo '{{"devices": {{"com.apple.CoreSimulator.SimRuntime.iOS-26-2": [{{"name": "iPhone 16", "udid": "SIM"}}]}}}}';;
+            *"list devices"*) echo '{{"devices": {{"com.apple.CoreSimulator.SimRuntime.iOS-26-2": [{{"name": "iPhone 16", "udid": "SIM"}}], "com.apple.CoreSimulator.SimRuntime.watchOS-26-2": [{{"name": "Apple Watch Series 10 (46mm)", "udid": "WATCH"}}]}}}}';;
             *"log stream"*) echo "$IOS_LOG"; exec {real["sleep"]} 60;;
+            *"erase all"*) touch "$RUNNER_TEMP/erased"; exit ${{ERASE:-0}};;
             esac''',
-        'xcodebuild': f'[ -d "$TEST_RUNNER_MIDNIGHT_APP" ] || exit 9; echo $$ > "$STARTED.new"; mv "$STARTED.new" "$STARTED"; echo "${{SAYS:-MIDNIGHT: stand-in}}"; case $XCODEBUILD in hangs) exec {real["sleep"]} 60;; stubborn) trap "" TERM; while :; do {real["sleep"]} 0.1; done;; *) for _ in {{1..200}}; do [ ! -e "$TEST_RUNNER_MIDNIGHT_APP/app" ] || break; {real["sleep"]} 0.05; done; exit $XCODEBUILD;; esac',  # a real test also runs longer than the first look for the app
+        'xcodebuild': f'[ -d "$TEST_RUNNER_MIDNIGHT_APP" ] || exit 9; [ "$XCODEBUILD" = asks ] || echo $$ > "$STARTED.new"; [ "$XCODEBUILD" = asks ] || mv "$STARTED.new" "$STARTED"; echo "${{SAYS:-MIDNIGHT: stand-in}}"; case $XCODEBUILD in hangs) exec {real["sleep"]} 60;; asks) cd "$TEST_RUNNER_MIDNIGHT_APP"; echo "$*" > "$STARTED-with"; touch clock; while [ ! -e clock.done ]; do {real["sleep"]} 0.05; done; touch zone; while [ ! -e zone.done ]; do {real["sleep"]} 0.05; done; [ "$THEN" != hangs ] || {{ echo $$ > "$STARTED"; exec {real["sleep"]} 60; }};; stubborn) trap "" TERM; while :; do {real["sleep"]} 0.1; done;; *) for _ in {{1..200}}; do [ ! -e "$TEST_RUNNER_MIDNIGHT_APP/app" ] || break; {real["sleep"]} 0.05; done; exit $XCODEBUILD;; esac',  # a real test also runs longer than the first look for the app
     }
     (tmp_path / 'bin').mkdir()
     for name, body in tools.items():
@@ -1119,15 +1146,17 @@ def test_the_macs_clock_is_right_after_the_midnight_test(tmp_path):
         (tmp_path / 'bin' / name).chmod(0o755)
 
     class Mac:
+        kind = 'iPhone'
+
         def __init__(self, name, xcodebuild, sudo_fails='-', limit='2000'):
             self.dir = tmp_path / name
             self.dir.mkdir()
             self.calls, self.started, self.state = self.dir / 'calls', self.dir / 'started', self.dir / 'gahshomar-midnight-clock'
             self.env = {**os.environ, 'PATH': f'{tmp_path}/bin:{os.environ["PATH"]}', 'RUNNER_TEMP': str(self.dir), 'TMPDIR': str(self.dir), 'CALLS': str(self.calls),
-                        'STARTED': str(self.started), 'XCODEBUILD': xcodebuild, 'SUDO_FAILS': sudo_fails, 'MIDNIGHT_LIMIT': limit, 'GITHUB_STEP_SUMMARY': ''}
+                        'STARTED': str(self.started), 'XCODEBUILD': xcodebuild, 'SUDO_FAILS': sudo_fails, 'MIDNIGHT_LIMIT': limit, 'GITHUB_STEP_SUMMARY': '', 'GITHUB_ACTIONS': 'true', 'THEN': ''}
 
         def start(self, *before):
-            return subprocess.Popen([*before, script, 'iPhone', str(self.dir), '-scheme', 'x'], env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            return subprocess.Popen([*before, script, self.kind, str(self.dir), '-scheme', 'x'], env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 
         def ends(self):
             p = self.start()
@@ -1216,6 +1245,50 @@ def test_the_macs_clock_is_right_after_the_midnight_test(tmp_path):
     p.wait()
     assert 'still running' in orphan.always_step()
     orphan.is_right()
+
+    # The Apple Watch's: it starts a day earlier, and its test asks for a second midnight and another time zone,
+    # which is the Mac's own again at the end, also when GitHub killed the script.
+    # A test that passes without having looked at the two midnights fails. What the iPhone sent before is erased.
+    parts = ['MIDNIGHT: open and untouched: the new day was seen 1 s after midnight', 'MIDNIGHT: shown again after midnight: the new day was seen 1 s later']
+    warned = '::warning title=MIDNIGHT: the background is not checked::x'
+    for name, said, fine in (('none', [], 0), ('one', parts[:1], 0), ('other', parts[1:], 0), ('warned', [parts[0], warned], 1)):
+        watch = Mac(f'watch-says-{name}', 'asks')
+        watch.kind = 'watch'
+        watch.env['SAYS'] = '\n'.join(said)
+        code, out = watch.ends()
+        assert (code == 0) == bool(fine) and ('nothing was tested' in out) == (not fine), out
+    full = Mac('watch-not-erased', 'asks')
+    full.kind = 'watch'
+    full.env['ERASE'] = '1'
+    code, out = full.ends()
+    assert code == 1 and 'simulators not erased' in out and not full.calls.exists(), out
+    for then in ('', 'hangs'):
+        watch = Mac(f'watch-{then}', 'asks')
+        watch.kind = 'watch'
+        watch.env.update(THEN=then, SAYS='\n'.join(parts))
+        if then:
+            p = watch.start()
+            watch.until_xcodebuild_runs()
+            p.send_signal(signal.SIGKILL)
+            p.wait()
+            watch.always_step()
+        else:
+            code, out = watch.ends()
+            assert code == 0 and 'not covered: the complications' in out and '::warning' not in out and 'background refresh' not in out, out
+        with_ = (watch.dir / 'started-with').read_text()
+        assert 'platform=watchOS Simulator,id=WATCH' in with_ and '-only-testing:GahshomarWatchUITests/WatchUITests/testMidnight' in with_
+        calls = watch.calls.read_text().splitlines()
+        assert calls[:2] == ['systemsetup -setusingnetworktime off', 'date 123023502026.00'] and '2358' in calls[2], calls
+        assert calls[3] == 'systemsetup -settimezone Pacific/Honolulu' and calls[4].startswith('date -u '), calls
+        assert sorted(c.split()[0] for c in calls[5:]) == ['ln', 'systemsetup'] and f'ln -sfn {os.readlink("/etc/localtime")} /etc/localtime' in calls, calls
+        assert not watch.state.exists() and not (watch.dir / 'gahshomar-midnight-clock-zone').exists()
+        assert (watch.dir / 'erased').exists() and not (orphan.dir / 'erased').exists()
+
+    # Nowhere but at GitHub.
+    home = Mac('home', '0')
+    home.env['GITHUB_ACTIONS'] = ''
+    code, out = home.ends()
+    assert code == 2 and "only on GitHub's Macs" in out and not home.calls.exists(), out
 
     # Asked to end, as GitHub does first.
     asked = Mac('asked', 'hangs')
