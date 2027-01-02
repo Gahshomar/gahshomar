@@ -308,8 +308,10 @@ rules:
       result in the other, and nothing else on the watch says which calendar the result is in.
       The Wear OS converter names the calendar over each of its two rows: they are the labels of
       two inputs, either of which can be set.
+      The Garmin converter does the same above its Persian date and below its Gregorian one, for
+      the same reason (the approved design of 2026-12-24; kept 2027-01-02).
     applies: [all]
-    review: Does a date beside the same day's other date carry "Persian", "Gregorian", شمسی or میلادی? (The line above the Apple Watch converter's result and the labels of the Wear OS converter's two rows may.)
+    review: Does a date beside the same day's other date carry "Persian", "Gregorian", شمسی or میلادی? (The line above the Apple Watch converter's result and the labels of the two dates in the Wear OS and Garmin converters may.)
 
   - id: no-holidays
     since: 2026-12-17
