@@ -107,6 +107,13 @@ under "The app's process".
 The clock starts at 23:40 because that Mac needed 6 minutes 21 until XCTest gave up, and closing the app and
 looking at the four places can take 6 more; the places have to be read by 23:58:30.
 
+**When no test began, xcodebuild is started once more**, for the iPhone, the watch and the Mac. In run 53271518401
+XCTest's own runner crashed before the first test, at 23:44:59. A test that began is never run again. The clock is not set
+back for the second start, because the simulator has planned its updates with it. So there is one only before 23:47
+for the iPhone, 23:56 for the watch and 23:05 for the Mac, and the step takes no longer than its limit. The result
+has a line that says it ("no test began at the first start"); the result bundle is the second start's. When no test
+began in the end, the step fails with "nothing was tested" and the reason.
+
 - In the log, the lines that start with `MIDNIGHT` are the result: what each showed before and after and
   when, and the path: whether the control was given the new day before Control Center was opened. The
   widgets' and controls' own lines (category `midnight`, only the day) and iOS's are above them.
@@ -137,12 +144,12 @@ looking at the four places can take 6 more; the places have to be read by 23:58:
 `ios/scripts/midnight-test.sh watch` (rule `apple-watch-turns-at-midnight`, issue #379) is the last test step of
 `watch`. It erases the simulators, so that no events from the iPhone are left on the watch, sets the Mac's clock to 23:50 of two days before and starts `testMidnight` of
 `ios/GahshomarWatchUITests` on the 46 mm watch. The clock, and the time zone, are right again at its end or in the
-step after it, as for the iPhone. It should take about 16 minutes (an estimate; stopped after 21). A stale date fails it:
+step after it, as for the iPhone. It took 13 minutes in run 53271518401, the first that passed (stopped after 21). A stale date fails it:
 
 1. **Open and untouched.** Today is on the screen, last touched about 45 seconds before midnight. The app has to
    be in front still when the new day is seen.
-2. **In the background.** Home is pressed, again if the app stays in front, and as a last way the watch's Settings are
-   opened; the picture `midnight-2-away` shows what is there then. An app that is in front 3 seconds before midnight, or
+2. **In the background.** Home is pressed, again if the app stays in front (in run 53271518401 the second press put it
+   away), and as a last way the watch's Settings are opened; the picture `midnight-2-away` shows what is there then. An app that is in front 3 seconds before midnight, or
    20 seconds after it, fails it.
    The clock goes to 23:58 of the same day, midnight passes, and the app is shown again.
    When watchOS ended the app meanwhile, this is a warning, "the background is not checked", and not a failure.
@@ -307,6 +314,7 @@ A failed test is never run again: it is fixed. Since 2027-01-01 there is one exc
 the iPhone app (rule `only-test-search-repeats`, decided in issue #354), because the simulator's own
 search sometimes has the app's entries only after ten minutes, or not at all, and one such job stopped
 every iPhone release. It repeats its search inside itself; no job and no other test is started again.
+(When no test began at all, the newest iOS's job and `midnight-test.sh` start xcodebuild once more: that repeats no test.)
 
 1. It saves an event that no other test has, leaves the app, opens it again and waits, five minutes at
    most, until the app finds the event in the index itself (`-GahshomarSearchProbe`, a launch argument

@@ -1892,6 +1892,9 @@ STARTS_TESTS = re.compile(r'\bxcodebuild\s(?:[^|;&]*\s)?test(?:-without-building
                           r'|\b(?:watch-sync-test|record-flows|midnight-test)\.sh\b(?! restore\b)')
 # A Mac that started no test may be asked once more (ios.yml, job newest).
 NONE_STARTED = 'run || { ! grep -q "^Test Case .* started" test.log && echo "No test started: trying once more" && run; } || ok=1'
+# The same in ios/scripts/midnight-test.sh, which has to look at the time as well: the midnight does not wait.
+MIDNIGHT_ONCE_MORE = ('begun() { grep -q "^Test Case .* started" "$work/test.log"; }\n', 'if ! begun && [ "$status" != 124 ]; then\n  at=$(date +%H%M)\n',
+                      '  if [ "$at" -ge "$START" ] && [ "$at" -lt "$LATEST" ]; then', '  echo "::error title=MIDNIGHT: nothing was tested::$why"\n  if [ "$status" = 0 ]; then status=1; fi\n')
 # Test steps that may fail, and why: (workflow, step).
 MAY_FAIL = {('windows.yml', 'Pictures of every step for the how-to video'): 'material for a film, not a check of the app'}
 # Steps that start the same tests twice, and why.
@@ -2000,6 +2003,11 @@ def only_test_search_repeats(files):
             bad += [f'{f}: a loop starts the same tests again ({head})' for head in loops]
             if len(set(lines)) < len(lines):
                 bad.append(f'{f}: starts the same tests more than once')
+            if f == MIDNIGHT_SCRIPT:
+                starts = [m.start() for m in re.finditer(r'\bover_midnight (?!\()|\bover_midnight$', text, re.M)]
+                places = [text.find(s) for s in MIDNIGHT_ONCE_MORE]
+                if len(starts) != 2 or -1 in places or sorted([*places, *starts]) != [places[0], starts[0], places[1], places[2], starts[1], places[3]]:
+                    bad.append(f'{f}: does not start xcodebuild just once more, only when no test began and there is time before midnight')
     for f in files:
         if f != IOS_UI_TESTS and re.fullmatch(r'ios/\w*UITests/\w+\.swift', f):
             bad += ui_test_repeats(f, text_of(f) or '')

@@ -633,7 +633,8 @@ def test_only_test_search_repeats(tmp_path, monkeypatch):
     """Rule only-test-search-repeats: testSearch alone may repeat its search, a limited number of times, while
     the app is not at fault, each time with a warning in the log; the usual ways to repeat another test are found."""
     ui, wf, play, pad = check.IOS_UI_TESTS, '.github/workflows/ios.yml', 'web/playwright.config.ts', 'ios/GahshomarMacUITests/MacUITests.swift'
-    tree = [ui, wf, play, pad]
+    night = check.MIDNIGHT_SCRIPT
+    tree = [ui, wf, play, pad, night]
     assert check.only_test_search_repeats(check.tracked()) == []
     for f in tree:
         (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
@@ -669,6 +670,11 @@ def test_only_test_search_repeats(tmp_path, monkeypatch):
     assert 'only after a failure' in broken(wf, "if: matrix.suite == 'ui-system'\n", "if: failure() && matrix.suite == 'ui-system'\n")
     assert 'its tests may fail' in broken(wf, "if: matrix.suite == 'ui-system'\n", "if: matrix.suite == 'ui-system'\n        continue-on-error: true\n")
     assert 'its tests may fail' in broken(wf, '    timeout-minutes: 95\n', '    timeout-minutes: 95\n    continue-on-error: true\n')
+    # The midnight test: once more only when no test began and there is time.
+    second = '    status=0\n    limited $((LIMIT - used)) over_midnight "$@" || status=$?\n'
+    for old, new in ((second, second * 2), (second, ''), ('if ! begun && [ "$status" != 124 ]; then', 'if [ "$status" != 0 ]; then'),
+                     (' && [ "$at" -lt "$LATEST" ]', ''), ('if [ "$status" = 0 ]; then status=1; fi\n', 'true\n')):
+        assert 'just once more' in broken(night, old, new), new
     # The UI tests, of the iPhone and of the Mac.
     pins = '    func testPins() {\n'
     assert 'outside testSearch' in broken(ui, pins, pins + '        bringBack()\n')
@@ -1363,7 +1369,7 @@ def test_the_macs_clock_is_right_after_the_midnight_test(tmp_path):
     real = {name: shutil.which(name) for name in ('date', 'sleep')}
     tools = {
         'sudo': 'echo "$*" >> "$CALLS"; case "$*" in "$SUDO_FAILS"*) exit 1;; esac',
-        'date': f'case "$*" in -v-1d*) echo 123123402026.00;; -v-2d*) echo 123023502026.00;; +%z) if grep -q settimezone "$CALLS"; then echo -1000; else echo +0000; fi;; *) exec {real["date"]} "$@";; esac',
+        'date': f'case "$*" in -v-1d*) echo 123123402026.00;; -v-2d*) echo 123023502026.00;; +%H%M) echo "$AT";; +%z) if grep -q settimezone "$CALLS"; then echo -1000; else echo +0000; fi;; *) exec {real["date"]} "$@";; esac',
         'sleep': f'exec {real["sleep"]} 0.05',  # the script counts its sleeps: a second passes faster here
         'log': f'echo "no simulator: $1" >> "$CALLS-log"; exec {real["sleep"]} 60',  # the Mac's own log
         'pgrep': 'exit 1',  # no app here, whatever else this computer runs
@@ -1374,7 +1380,11 @@ def test_the_macs_clock_is_right_after_the_midnight_test(tmp_path):
             *" launch "*) echo "$*" > "$RUNNER_TEMP/launched"; exec {real["sleep"]} 60;;  # it may hang
             *"erase all"*) touch "$RUNNER_TEMP/erased"; exit ${{ERASE:-0}};;
             esac''',
-        'xcodebuild': f'[ -d "$TEST_RUNNER_MIDNIGHT_APP" ] || exit 9; case $XCODEBUILD in asks|steps) ;; *) echo $$ > "$STARTED.new"; mv "$STARTED.new" "$STARTED";; esac; echo "${{SAYS:-MIDNIGHT: stand-in}}"; case $XCODEBUILD in hangs) exec {real["sleep"]} 60;; asks) cd "$TEST_RUNNER_MIDNIGHT_APP"; echo "$*" > "$STARTED-with"; touch away; while [ ! -e away.done ]; do {real["sleep"]} 0.05; done; touch clock; while [ ! -e clock.done ]; do {real["sleep"]} 0.05; done; touch zone; while [ ! -e zone.done ]; do {real["sleep"]} 0.05; done; [ "$THEN" != hangs ] || {{ echo $$ > "$STARTED"; exec {real["sleep"]} 60; }};; steps) echo "$*" > "$STARTED-with"; for a in clock-1 clock-2 zone; do echo "    t =     1.50s MIDNIGHT asks for $a"; while [ ! -e "$TEST_RUNNER_MIDNIGHT_APP/$a.done" ]; do {real["sleep"]} 0.05; done; done; {real["sleep"]} 0.5; [ "$THEN" != hangs ] || {{ echo $$ > "$STARTED.new"; mv "$STARTED.new" "$STARTED"; exec {real["sleep"]} 60; }};; stubborn) trap "" TERM; while :; do {real["sleep"]} 0.1; done;; *) for _ in {{1..200}}; do [ ! -e "$TEST_RUNNER_MIDNIGHT_APP/app" ] || break; {real["sleep"]} 0.05; done; exit $XCODEBUILD;; esac',  # a real test also runs longer than the first look for the app
+        'xcodebuild': r'''[ -d "$TEST_RUNNER_MIDNIGHT_APP" ] || exit 9
+            bundle=$(sed -n 's/.*-resultBundlePath \([^ ]*\).*/\1/p' <<< "$*"); [ ! -e "$bundle" ] || exit 64; mkdir "$bundle"  # as xcodebuild does
+            echo >> "$STARTED-times"; [ "$(wc -l < "$STARTED-times")" -gt "$NONE" ] || { echo 'Testing failed: the runner crashed'; exit $NONE_ENDS; }  # no test begins
+            echo "Test Case '-[x testMidnight]' started."
+            ''' + f'case $XCODEBUILD in asks|steps) ;; *) echo $$ > "$STARTED.new"; mv "$STARTED.new" "$STARTED";; esac; echo "${{SAYS:-MIDNIGHT: stand-in}}"; case $XCODEBUILD in hangs) exec {real["sleep"]} 60;; asks) cd "$TEST_RUNNER_MIDNIGHT_APP"; echo "$*" > "$STARTED-with"; touch away; while [ ! -e away.done ]; do {real["sleep"]} 0.05; done; touch clock; while [ ! -e clock.done ]; do {real["sleep"]} 0.05; done; touch zone; while [ ! -e zone.done ]; do {real["sleep"]} 0.05; done; [ "$THEN" != hangs ] || {{ echo $$ > "$STARTED"; exec {real["sleep"]} 60; }};; steps) echo "$*" > "$STARTED-with"; for a in clock-1 clock-2 zone; do echo "    t =     1.50s MIDNIGHT asks for $a"; while [ ! -e "$TEST_RUNNER_MIDNIGHT_APP/$a.done" ]; do {real["sleep"]} 0.05; done; done; {real["sleep"]} 0.5; [ "$THEN" != hangs ] || {{ echo $$ > "$STARTED.new"; mv "$STARTED.new" "$STARTED"; exec {real["sleep"]} 60; }};; stubborn) trap "" TERM; while :; do {real["sleep"]} 0.1; done;; *) for _ in {{1..200}}; do [ ! -e "$TEST_RUNNER_MIDNIGHT_APP/app" ] || break; {real["sleep"]} 0.05; done; exit $XCODEBUILD;; esac',  # a real test also runs longer than the first look for the app
     }
     (tmp_path / 'bin').mkdir()
     for name, body in tools.items():
@@ -1389,10 +1399,11 @@ def test_the_macs_clock_is_right_after_the_midnight_test(tmp_path):
             self.dir.mkdir()
             self.calls, self.started, self.state = self.dir / 'calls', self.dir / 'started', self.dir / 'gahshomar-midnight-clock'
             self.env = {**os.environ, 'PATH': f'{tmp_path}/bin:{os.environ["PATH"]}', 'RUNNER_TEMP': str(self.dir), 'TMPDIR': str(self.dir), 'CALLS': str(self.calls),
-                        'STARTED': str(self.started), 'XCODEBUILD': xcodebuild, 'SUDO_FAILS': sudo_fails, 'MIDNIGHT_LIMIT': limit, 'GITHUB_STEP_SUMMARY': '', 'GITHUB_ACTIONS': 'true', 'THEN': ''}
+                        'STARTED': str(self.started), 'XCODEBUILD': xcodebuild, 'SUDO_FAILS': sudo_fails, 'MIDNIGHT_LIMIT': limit, 'GITHUB_STEP_SUMMARY': '', 'GITHUB_ACTIONS': 'true', 'THEN': '',
+                        'NONE': '0', 'NONE_ENDS': '65', 'AT': '2345'}
 
         def start(self, *before):
-            return subprocess.Popen([*before, script, self.kind, str(self.dir), '-scheme', 'x'], env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            return subprocess.Popen([*before, script, self.kind, str(self.dir), '-scheme', 'x', '-resultBundlePath', str(self.dir / 'r.xcresult')], env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 
         def ends(self):
             p = self.start()
@@ -1449,6 +1460,37 @@ def test_the_macs_clock_is_right_after_the_midnight_test(tmp_path):
         code, out = mac.ends()
         assert code == ends and '::error title=MIDNIGHT: the control did NOT turn by itself' in out, out
         mac.is_right()
+
+    # No test began (NONE: at so many starts): once more, with the clock as it is, and only with enough time before
+    # midnight. A test that began and failed is not started again.
+    def none_began(kind, name, xcodebuild, **env):
+        mac = Mac(f'none-{kind}-{name}', xcodebuild)
+        mac.kind = kind
+        mac.env.update(env)
+        if kind == 'mac':
+            (mac.dir / 'gahshomar-real-time').write_text(f'{time.time()} {time.clock_gettime(time.CLOCK_MONOTONIC_RAW)}\n')
+        code, out = mac.ends()
+        return mac, code, out, len((mac.dir / 'started-times').read_text())
+    line = 'MIDNIGHT: no test began at the first start, so xcodebuild was started once more, at '
+    for kind, in_time, late, xcodebuild, said in (
+            ('iPhone', '2346', '2347', '0', 'MIDNIGHT: stand-in'),
+            ('watch', '2355', '2356', 'asks', 'MIDNIGHT: open and untouched: the new day was seen\nMIDNIGHT: shown again after midnight: the new day was seen'),
+            ('mac', '2304', '2305', 'steps', '\n'.join(f'    t =     1.00s MIDNIGHT: {p} is on' for p in (
+                'window open: the window', 'window open: the menu bar', 'window open: the Dock', 'window closed: the menu bar', 'window closed: the Dock', 'another time zone: the menu bar')))):
+        mac, code, out, starts = none_began(kind, 'then-passes', xcodebuild, NONE='1', AT=in_time, SAYS=said)
+        assert (code, starts) == (0, 2) and line in out.partition('== Result')[2] and '::error' not in out, out
+        sets = [c for c in mac.calls.read_text().splitlines() if c.startswith('date ') and not c.startswith('date -u') and '2358' not in c]
+        assert len(sets) == 1 and not mac.state.exists(), sets
+        for ends in ('65', '0'):  # xcodebuild may also pass without a test
+            mac, code, out, starts = none_began(kind, f'twice-{ends}', xcodebuild, NONE='2', NONE_ENDS=ends, AT=in_time)
+            assert (code, starts) == (int(ends) or 1, 2) and line in out and 'nothing was tested::No test began, at neither of two starts' in out, out
+            assert not mac.state.exists()
+        for at in (late, '0005'):
+            mac, code, out, starts = none_began(kind, f'at-{at}', xcodebuild, NONE='1', AT=at)
+            assert (code, starts) == (65, 1) and f'nothing was tested::No test began, and at {at} it was too late for a second start' in out and line not in out, out
+            assert not mac.state.exists()
+    _, code, out, starts = none_began('iPhone', 'but-failed', '65')
+    assert (code, starts) == (65, 1) and line not in out and 'nothing was tested' not in out, out
 
     for how in ('hangs', 'stubborn'):  # the second does not end when it is asked to
         hangs = Mac(how, how, limit='30')
