@@ -5,6 +5,7 @@ import shutil
 import re
 import subprocess
 import sys
+import time
 
 import numpy as np
 import pytest
@@ -251,6 +252,7 @@ def test_front_page_with_its_own_dates_fails(tmp_path, monkeypatch):
     """The front page once worked the date out with the browser's calendar and knew five occasions."""
     assert check.site_date_from_core(check.tracked()) == []
     monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    monkeypatch.setattr(check, 'web_new_day', lambda: [])  # the next test's
     for d in ('site', 'web/src'):
         os.makedirs(tmp_path / d)
     (tmp_path / 'web/src/site.ts').write_text('export {};\n')
@@ -271,6 +273,76 @@ def test_front_page_with_its_own_dates_fails(tmp_path, monkeypatch):
     (tmp_path / 'web/vite.config.ts').write_text("build: { target: 'es2022' },\n")
     assert len(check.site_date_from_core(files)) == 2
     assert any('web/src/site.ts is missing' in b for b in check.site_date_from_core(files[:2]))
+
+
+def test_web_turns_to_the_new_day(tmp_path, monkeypatch):
+    """Rule site-date-from-core, issue #379: the web app waited up to 30 seconds after it was shown again."""
+    wf = '.github/workflows/web.yml'
+    for f in (check.WEB_APP, 'site/index.html', wf, check.WEB_CLOCK):
+        os.makedirs(os.path.dirname(tmp_path / f), exist_ok=True)
+        shutil.copy(os.path.join(ROOT, f), tmp_path / f)
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    assert check.web_new_day() == []
+
+    def broken(f, old, new):
+        text = (tmp_path / f).read_text(encoding='utf-8')
+        assert text.count(old) == 1, (f, old)
+        (tmp_path / f).write_text(text.replace(old, new), encoding='utf-8')
+        said = check.web_new_day()
+        (tmp_path / f).write_text(text, encoding='utf-8')
+        assert len(said) == 1, said
+        return said[0]
+
+    assert 'every 30 seconds' in broken(check.WEB_APP, 'setInterval(check, 30000)', '0')
+    assert 'every 30 seconds' in broken('site/index.html', 'setInterval(tick, 30000);', '')
+    for line in ("document.addEventListener('visibilitychange', shown);", "    addEventListener('pageshow', check);"):
+        assert 'App.tsx: does not look at the day when it is shown again' in broken(check.WEB_APP, line, '')
+    assert 'index.html: does not look' in broken('site/index.html', "document.addEventListener('visibilitychange'", "document.addEventListener('x'")
+    assert 'does not end with' in broken(wf, 'run: npm run e2e:clock', 'run: true')
+    assert 'does not end with' in broken(wf, '        if: always()\n        run: web/e2e/real-clock.sh restore', '        run: web/e2e/real-clock.sh restore')
+    assert 'does not end with' in broken(wf, 'run: web/e2e/real-clock.sh restore\n', 'run: web/e2e/real-clock.sh restore\n      - uses: actions/upload-artifact@v4\n')
+    assert 'not one of GitHub' in broken(check.WEB_CLOCK, '|| [ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]', '')
+
+
+def test_the_runners_clock_is_right_after_the_web_test(tmp_path):
+    """web/e2e/real-clock.sh with stand-ins: `sudo` only writes down what it would do, and no other is in its PATH,
+    so this changes no clock. It refuses without GitHub's two variables, stops network time before the first time it
+    sets the clock, and puts back the right time, the zone and network time."""
+    script, calls = os.path.join(ROOT, check.WEB_CLOCK), tmp_path / 'calls'
+    bin_ = tmp_path / 'bin'
+    bin_.mkdir()
+    for tool in ('bash', 'awk', 'date', 'rm'):
+        os.symlink(shutil.which(tool), bin_ / tool)
+    for name, text in {'sudo': 'echo "$*" >> "$CALLS"; [ "$1" != "${FAILS:-}" ]',
+                       'timedatectl': 'case "$*" in "show -p Timezone --value") echo Europe/Oslo ;; "show -p NTP --value") echo "${NTP:-yes}" ;; *) exit 9 ;; esac'}.items():
+        (bin_ / name).write_text(f'#!{shutil.which("bash")}\n{text}\n')
+        (bin_ / name).chmod(0o755)
+    github = {'GITHUB_ACTIONS': 'true', 'RUNNER_ENVIRONMENT': 'github-hosted'}
+
+    def run(*args, env=github, **more):
+        calls.write_text('')
+        r = subprocess.run([shutil.which('bash'), script, *args], capture_output=True, text=True,
+                           env={'PATH': str(bin_), 'RUNNER_TEMP': str(tmp_path), 'CALLS': str(calls), **env, **more})
+        return r.returncode, r.stdout, calls.read_text().splitlines()
+
+    for env in ({}, {'GITHUB_ACTIONS': 'true'}, {**github, 'RUNNER_ENVIRONMENT': 'self-hosted'}):
+        for args in (('now',), ('set', '2026-12-29T23:59:00Z', 'Etc/UTC'), ('zone', 'Asia/Tokyo'), ('restore',)):
+            assert run(*args, env=env) == (2, '', []), (env, args)
+    code, out, did = run('restore')
+    assert code == 0 and 'Nothing to do' in out and did == []
+    for ntp in ('yes', 'no'):
+        first = ['timedatectl set-timezone Etc/UTC', 'date -u -s 2026-12-29T23:59:00Z']
+        assert run('set', '2026-12-29T23:59:00Z', 'Etc/UTC', NTP=ntp)[2] == ['timedatectl set-ntp false', *first]
+        assert run('set', '2026-12-29T23:59:00Z', 'Etc/UTC')[2] == first
+        assert run('zone', 'Asia/Tokyo')[2] == ['timedatectl set-timezone Asia/Tokyo']
+        assert abs(float(run('now')[1]) - time.time()) < 5
+        # A step that fails keeps what is needed to try again, and does not keep the others from running.
+        code, out, did = run('restore', FAILS='date')
+        assert code == 1 and '::error' in out and did[1] == 'timedatectl set-timezone Europe/Oslo'
+        code, out, did = run('restore')
+        assert code == 0 and did[1:] == ['timedatectl set-timezone Europe/Oslo'] + ['timedatectl set-ntp true'] * (ntp == 'yes')
+        assert did[0].startswith('date -u -s @') and abs(float(did[0].split('@')[1]) - time.time()) < 5
+        assert 'Nothing to do' in run('restore')[1]
 
 
 def test_support_page_is_checked(tmp_path, monkeypatch):

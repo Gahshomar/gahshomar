@@ -670,6 +670,71 @@ test('rolls over to the next day at midnight without a reload', async ({ page },
   await expect(page.locator('#grid .day.today')).toHaveAttribute('data-d', '2026-12-19');
 });
 
+// A tab or the installed app that was in the background over midnight, its timers stopped: the first
+// look at it shows the new day, without the wait for the next round of the 30 seconds' timer.
+for (const event of ['visibilitychange', 'pageshow'] as const) {
+  test(`shows the new day when it is looked at again (${event})`, async ({ page }, info) => {
+    logicOnly(info);
+    const errors: string[] = [];
+    await open(page, LANGS[1], errors);
+    const day = (cls: string) => page.locator('#grid .day.' + cls);
+    const left = (title: string) => page.locator('#evList .ur', { hasText: title }).locator('.cd');
+    const wake = async (iso: string) => {
+      // Hidden first; the clock goes on while the page stands still.
+      await page.evaluate(() => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await page.clock.setFixedTime(new Date(iso));
+      await page.evaluate((event) => {
+        delete (document as { visibilityState?: string }).visibilityState;
+        if (event === 'pageshow') dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+        else document.dispatchEvent(new Event('visibilitychange'));
+      }, event);
+    };
+    const icons = () => page.evaluate(() => [...document.querySelectorAll<HTMLLinkElement>('link[rel*=icon]')].map((l) => l.href));
+    const icon = await icons();
+
+    await expect(day('today')).toHaveAttribute('data-d', '2026-12-18');
+    await expect(left("Sara's birthday")).toHaveText('Tomorrow');
+    await expect(left('Yalda night')).toHaveText('in 3 days');
+
+    // The selected day stood on the old today: it goes along, and with it the date in both calendars,
+    // Coming up and the days left.
+    await wake('2026-12-19T07:00:00');
+    await expect(day('today')).toHaveAttribute('data-d', '2026-12-19');
+    await expect(day('sel')).toHaveAttribute('data-d', '2026-12-19');
+    await expect(page.locator('#big')).toContainText('December 19, 2026');
+    await expect(page.locator('#altDate')).toContainText('28 Azar 1405');
+    await expect(left("Sara's birthday")).toHaveText('Today');
+    await expect(left('Yalda night')).toHaveText('in 2 days');
+
+    // A day that was picked stays; the mark of today, the Today button and an event's next date follow.
+    await pickDay(page, '2026-12-25');
+    await wake('2026-12-20T07:00:00');
+    await expect(day('today')).toHaveAttribute('data-d', '2026-12-20');
+    await expect(day('sel')).toHaveAttribute('data-d', '2026-12-25');
+    await expect(page.locator('#big')).toContainText('December 25, 2026');
+    await page.locator('#todayBtn').click();
+    await expect(day('sel')).toHaveAttribute('data-d', '2026-12-20');
+    await expect(left('Yalda night')).toHaveText('Tomorrow');
+
+    // With another month on screen and the event's form open, over the month's end.
+    await wake('2027-01-01T07:00:00');
+    await expectTitle(page, 'January 2027');
+    await expect(day('sel')).toHaveAttribute('data-d', '2027-01-01');
+    await page.locator('#newBtn').click();
+    await expect(page.locator('dialog[open]')).toContainText('(today)');
+    await wake('2027-01-02T07:00:00');
+    await expect(page.locator('dialog[open]')).toContainText('(in 364 days)');
+
+    // The title and the icon carry no date, so nothing in them can be a day behind.
+    await expect(page).toHaveTitle(LANGS[1].full);
+    expect(await icons()).toEqual(icon);
+    expect(errors).toEqual([]);
+  });
+}
+
 test('keeps a copy of saved data it cannot read, instead of overwriting it', async ({ page }, info) => {
   logicOnly(info);
   await page.clock.setFixedTime(TODAY);

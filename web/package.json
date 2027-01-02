@@ -9,6 +9,7 @@
     "typecheck": "tsc -p .",
     "test": "vitest run",
     "e2e": "playwright test",
+    "e2e:clock": "playwright test -c e2e/real-clock.config.ts",
     "videos": "RECORD=1 playwright test e2e/flows.spec.ts"
   },
   "license": "MIT",

@@ -108,6 +108,7 @@ if runs web.yml; then
     # anti-aliasing differ on any other machine, so those tests only mean something in CI.
     check "web: Playwright e2e (except visual)" bash -c 'cd web && npx playwright test $(cd e2e && ls *.spec.ts | grep -vx visual.spec.ts)'
     cionly "web: Playwright visual baselines" "pixel baselines are rendered on GitHub's runner; review its visual-baselines/<branch> diff after CI"
+    cionly "web: the new day on the real clock" "it sets the computer's clock and time zone; web/e2e/real-clock.sh refuses anywhere but on GitHub's runners"
   else skip "web: all" "needs wasm-pack and npm; see .github/actions/wasm-tools for the versions"; fi
 fi
 
