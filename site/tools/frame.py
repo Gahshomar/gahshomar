@@ -47,11 +47,8 @@ def android(dev,shot,out_w,layout=0):
     if 'bezel' in bimg: pass
     return fin(can,out_w)
 
-def apple(path,shot,out_w,turn=0):
-    # turn: degrees to turn the device picture by, counter-clockwise (90: a landscape iPad stood upright)
-    bz=Image.open(AP+path).convert('RGBA')
-    if turn: bz=bz.rotate(turn,expand=True)
-    A=bz.getchannel('A')
+def apple(path,shot,out_w):
+    bz=Image.open(AP+path).convert('RGBA'); A=bz.getchannel('A')
     b=A.point(lambda v:255 if v<128 else 0); ImageDraw.floodfill(b,(bz.width//2,bz.height//2),128)
     hole=b.point(lambda v:255 if v==128 else 0); box=hole.getbbox()
     W,H=box[2]-box[0],box[3]-box[1]
@@ -124,8 +121,7 @@ def rounded(im, r, inset=0):
 
 # ---- iPhone widgets, cut out of the widget test screen (widgets-<language>-<light|dark>.png, 1178 px wide) ----
 # Where each widget is on that screen in English; in Persian the screen is mirrored. Found by their place,
-# which moves when the test screen's layout changes: site/tools/cutouts.py is run by hand for that reason,
-# and ios/scripts/appstore-pictures.py checks the places before it cuts.
+# which moves when the test screen's layout changes: site/tools/cutouts.py is run by hand for that reason.
 IOS_WIDGETS = {'small': (53, 249, 510, 510), 'medium': (45, 813, 1089, 509), 'large': (44, 1376, 1092, 1147)}
 
 def neutral(im, dark):

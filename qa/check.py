@@ -16,11 +16,13 @@ question for the reviewer, qa/review.md); a rule with neither fails the run.
 """
 import fnmatch
 import hashlib
+import html
 import json
 import os
 import re
 import subprocess
 import sys
+import urllib.parse
 
 import yaml
 
@@ -328,7 +330,6 @@ FULL_NAME = {
     'site/code-signing/index.html': [f'| {FULL_EN}</title>'],
     'ios/GahshomarKit/Sources/GahshomarKit/Strings.swift': [f'fullName: "{FULL_EN}"', f'fullName: "{FULL_FA}"'],
     'ios/GahshomarMac/Commands.swift': ['.applicationName: t.fullName'],
-    'ios/appstore/settings.json': [f'"name": "{FULL_EN}"'],  # the name on the App Store page
     'windows/Gahshomar/Package.appxmanifest': [f'<DisplayName>{FULL_EN}</DisplayName>'],
     'linux/data/org.gahshomar.Gahshomar.metainfo.xml': ['<name>Gahshomar Persian Calendar</name>', '<name xml:lang="fa">گاه‌شمار، تقویم شمسی</name>'],
     'linux/common/src/i18n.rs': ['app_full: "Gahshomar Persian Calendar"', 'app_full: "گاه‌شمار، تقویم شمسی"'],
@@ -342,32 +343,18 @@ def full_app_name(files):
 
 
 # Folders and file names that store texts, store art and films have had, here and in the collection outside.
-STORE_FOLDERS = re.compile(r'(^|/)(fastlane|app-store|google-play|microsoft-store|garmin-store|store-pages|store-listing|youtube|garmin/store|windows/store|flathub/(en-US|fa-IR)|screenshots-(english|persian))/', re.I)
-STORE_FILES = re.compile(r'(^|/)((title|(full|short)[-_]?description|description-(en|fa)|tagline[^/]*|title-and-tagline|summary-(en|fa)|captions-(en|fa)'
-                         r'|screenshot_captions|search_terms|[^/]*promotional[-_]text|keywords|subtitle|whats_new|youtube[^/]*)\.txt'
-                         r'|([^/]*[-_])?hero([-_]?\d+x\d+)?\.(png|jpe?g|webp)|feature[-_]?graphic[^/]*|icon-\d+\.png|brand-colours\.txt|channel-picture[^/]*|[^/]*-thumbnail\.(png|jpe?g|webp))$', re.I)
+STORE_FOLDERS = re.compile(r'(^|/)(fastlane|app[-_ ]?store[^/]*|ios/store|(iphone|ipad|watch|mac)-[\d.]+-inch|google-play|microsoft-store|garmin-store|store-pages|store-listing|youtube|garmin/store|windows/store|flathub/(en-US|fa-IR)|screenshots-(english|persian))/', re.I)
+STORE_FILES = re.compile(r'(^|/)((title|(full|short)[-_]?description|description(-(en|fa))?|tagline[^/]*|title-and-tagline|summary-(en|fa)|captions-(en|fa)'
+                         r'|screenshot_captions|search_terms|[^/]*promotional[-_]text|keywords|subtitle|whats_new|release_notes|name|youtube[^/]*)\.txt'
+                         r'|(en-US|fa(-IR)?)/pictures\.json|([^/]*[-_])?hero([-_]?\d+x\d+)?\.(png|jpe?g|webp)|feature[-_]?graphic[^/]*|icon-\d+\.png|brand-colours\.txt|channel-picture[^/]*|[^/]*-thumbnail\.(png|jpe?g|webp))$', re.I)
 FILMS = re.compile(r'\.(mp4|m4v|mov|webm|mkv|avi)$', re.I)
-
-
-# What a store reads from here (decided 2026-12-30): ios-submit.yml sends the App Store page of the iPhone
-# app from ios/appstore/, with ios/scripts/asc-submit.py and ios/scripts/appstore-pictures.py. These are all
-# the files they read there, and the page that explains them: the settings, the file that names the version
-# to hand in, and the English texts and the headlines of the store pictures. English only: Apple has no
-# Persian listing, and the rule names no other language. The pictures themselves are made in the workflow
-# and are not kept, so nothing else belongs in that folder: no picture, and no other app's texts.
-APP_STORE_LISTING = re.compile(r'ios/appstore/(README\.md|settings\.json|submit\.txt'
-                               r'|en-US/((subtitle|keywords|promotional_text|description|whats_new)\.txt|pictures\.json))')
 
 
 def store_materials_not_on_github(files):
     """The website's own pictures (site/, web/) are no store materials; a film is one anywhere."""
     bad = []
     for p in files:
-        if p.startswith('ios/appstore/') and not FILMS.search(p):
-            if not APP_STORE_LISTING.fullmatch(p):
-                bad.append(f'{p}: ios/appstore holds only what ios-submit.yml reads for the App Store page (settings.json, submit.txt, and in '
-                           'en-US the texts and pictures.json) and its README.md; other store texts and all store pictures are kept outside this repository')
-        elif FILMS.search(p) or not p.startswith(('site/', 'web/')) and (STORE_FOLDERS.search(p) or STORE_FILES.search(p)):
+        if FILMS.search(p) or not p.startswith(('site/', 'web/')) and (STORE_FOLDERS.search(p) or STORE_FILES.search(p)):
             bad.append(f'{p}: store texts, store art and promotional videos are kept outside this repository')
     return bad
 
@@ -607,9 +594,12 @@ def web_new_day():
     return bad
 
 
-SUPPORT_URL = 'https://gahshomar.org/support/'
+# The one address that people can write to (decided 2027-01-02), and the only way it may stand on the
+# page: as a link to itself, kept left to right, so that it reads rightly inside the Persian text.
+SUPPORT_EMAIL = 'dingoes.host-0n@icloud.com'
+SUPPORT_LINK = f'<a href="mailto:{SUPPORT_EMAIL}" dir="ltr">{SUPPORT_EMAIL}</a>'
 # An email address, a mail or phone link, or a phone number (eight digits or more, with the usual signs between them).
-CONTACT = re.compile(r'[\w.+-]+@[\w-]+\.[\w.-]+|mailto:|tel:|\+?[0-9۰-۹][0-9۰-۹ ().-]{6,}[0-9۰-۹]')
+CONTACT = re.compile(r'[\w.+-]+@[\w-]+\.[\w.-]+|mailto:|tel:|\+?[0-9۰-۹][0-9۰-۹ ().-]{6,}[0-9۰-۹]', re.I)
 
 
 def support_page(files):
@@ -620,8 +610,9 @@ def support_page(files):
     bad = []
     # Only what a visitor reads or follows: the style sheet's code points and sizes are no phone numbers.
     body = re.sub(r'(?s)<style>.*?</style>', '', page)
-    for m in CONTACT.finditer(body):
-        bad.append(f'{p}: "{m.group(0)}": the Support page gives no email address and no phone number')
+    # Read as a browser does, so that an address written with &#64; or %40 is seen too.
+    for m in CONTACT.finditer(urllib.parse.unquote(html.unescape(body.replace(SUPPORT_LINK, '')))):
+        bad.append(f'{p}: "{m.group(0)}": the Support page gives no phone number, and no email address but SUPPORT_LINK (qa/check.py)')
     for lang in ('en', 'fa'):
         m = re.search(rf'(?s)<section lang="{lang}"[^>]*>(.*?)</section>', body)
         if not m:
@@ -630,16 +621,13 @@ def support_page(files):
         for href, what in (('https://github.com/Gahshomar/gahshomar/issues', 'where a problem is reported'), ('../privacy/', 'the privacy page')):
             if f'href="{href}"' not in m.group(1):
                 bad.append(f'{p}: the {"English" if lang == "en" else "Persian"} part does not link to {what} ({href})')
+        # Email first: it needs no GitHub account and is not public.
+        if SUPPORT_LINK not in re.split(r'(?i)github|گیت‌هاب', m.group(1))[0]:
+            bad.append(f'{p}: the {"English" if lang == "en" else "Persian"} part does not name the email address (SUPPORT_LINK) before GitHub')
     if "'support'" not in (text_of('site/tools/build_site.py') or ''):
         bad.append('site/tools/build_site.py: does not copy the Support page into the built site')
     if 'href="support/"' not in (text_of('site/index.html') or ''):
         bad.append('site/index.html: the footer does not lead to the Support page')
-    try:
-        url = json.loads(text_of('ios/appstore/settings.json') or '{}').get('supportUrl')
-    except ValueError:
-        url = None
-    if url != SUPPORT_URL:
-        bad.append(f'ios/appstore/settings.json: supportUrl is {url}, should be {SUPPORT_URL}')
     return bad
 
 
@@ -1527,9 +1515,9 @@ def ci_runs_what_changed(files):
 WORKFLOW_DIR = '.github/workflows'
 RELEASE_GATE = '.github/scripts/release_gate.py'
 # Release workflows that a version file or a tag starts: the app's own test workflow, which
-# release_gate.py asks about before anything is signed, uploaded or handed in.
+# release_gate.py asks about before anything is signed or uploaded.
 RELEASE_TESTS = {'ios-release.yml': 'ios.yml', 'mac-release.yml': 'macos.yml',
-                 'windows-release.yml': 'windows.yml', 'ios-submit.yml': 'ios.yml'}
+                 'windows-release.yml': 'windows.yml'}
 # Jobs that publish from the run that tests: they wait for every other job of the run, except the
 # ones named here with the reason.
 SAME_RUN = {('android.yml', 'release'): {'reproducible': 'runs on tags and weekly only, so a master run has none; play waits for it'},
@@ -1545,8 +1533,6 @@ NO_RELEASE = {
     ('garmin.yml', 'devices'): 'logs in to Garmin for the watch definitions the tests need',
     ('ios-release.yml', 'arrived'): 'runs only when `key` said ok, which waits for `tested`; it waits for Apple and revokes the certificate',
     ('mac-release.yml', 'arrived'): 'runs only when `key` said ok, which waits for `tested`; it waits for Apple and revokes the certificates',
-    ('ios-submit.yml', 'status'): 'only reads what Apple has',
-    ('ios-submit.yml', 'prepare'): 'sends the App Store page and attaches a build that is at Apple already; it hands nothing in',
     ('site.yml', 'pictures'): 'commits the website\'s pictures, and starts for an app only after a green run of its tests',
 }
 # The maintainer's answers that let one commit out although a test that may fail did not pass.
@@ -1866,7 +1852,7 @@ def crates_not_published(files):
 
 
 IRAN_STORES = re.compile(r'cafe[\s-]?bazaar|\bbazaar\b|\bmyket\b|com\.farsitel\.bazaar|ir\.mservices\.market|کافه[\s\u200c]?بازار|مایکت', re.I)
-STORE_PLACES = ['android/**', 'site/**', '.github/**', 'README.md', 'TESTING.md', 'ios/appstore/**']
+STORE_PLACES = ['android/**', 'site/**', '.github/**', 'README.md', 'TESTING.md']
 STORE_SKIP = ('.png', '.webp', '.jpg', '.jar', '.ttf', '.otf', '.woff2', '.keystore', '.jks')
 
 

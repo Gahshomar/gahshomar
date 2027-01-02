@@ -375,8 +375,8 @@ def test_a_commit_that_git_cannot_compare_stops_the_release():
 def test_the_apps_files_are_the_test_workflows_paths(tmp_path):
     paths = gate.watched(ROOT / '.github/workflows/ios.yml')
     assert gate.matches(paths, 'ios/Gahshomar/RootView.swift') and gate.matches(paths, 'core/src/lib.rs') and gate.matches(paths, 'Cargo.lock')
-    # The version file that starts the release, the App Store page and the Mac app are not the iPhone app.
-    for other in ('ios/testflight-version.txt', 'ios/appstore/settings.json', 'ios/GahshomarMac/MainView.swift', 'TESTING.md', 'site/index.html'):
+    # The version file that starts the release and the Mac app are not the iPhone app.
+    for other in ('ios/testflight-version.txt', 'ios/GahshomarMac/MainView.swift', 'TESTING.md', 'site/index.html'):
         assert not gate.matches(paths, other), other
     assert gate.matches(gate.watched(ROOT / '.github/workflows/macos.yml'), 'ios/GahshomarMac/MainView.swift')
     assert gate.matches(gate.watched(ROOT / '.github/workflows/windows.yml'), 'windows/Gahshomar/App.xaml.cs')
@@ -414,7 +414,7 @@ def test_two_commits_are_compared_by_their_files(tmp_path):
 def test_the_script_says_why_it_stopped(monkeypatch, capsys):
     monkeypatch.setenv('GITHUB_REPOSITORY', 'someone/something')
     monkeypatch.delenv('GITHUB_SHA', raising=False)
-    # The commit of the build that is handed in was not found: nothing is asked, nothing goes on.
+    # The commit that is released is not known: nothing is asked, nothing goes on.
     assert gate.main(['ios.yml', '--commit', '']) == 1
     out = capsys.readouterr().out
     assert out.startswith('::error title=Not released: ios.yml has not passed for this app::') and 'is not known' in out
