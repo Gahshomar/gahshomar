@@ -46,9 +46,9 @@ jobs:
     name: ${{ matrix.suite }}
     runs-on: macos-15
     # The longest of them is `ui-system`: 49 minutes with the midnight test (run 53206837608), which took
-    # 18 of them and is stopped after about 36. `small` takes up to 33 without testSearch, and that test
-    # may wait for the simulator's search and repeat its own search: about 35 minutes at worst, an
-    # estimate (TESTING.md).
+    # 18 of them, takes about 5 more since it starts at 23:40, and is stopped after about 38. `small` takes
+    # up to 33 without testSearch, and that test may wait for the simulator's search and repeat its own
+    # search: about 35 minutes at worst, an estimate (TESTING.md).
     timeout-minutes: 95
     strategy:
       fail-fast: false

@@ -764,6 +764,11 @@ def control_turns_after_midnight(files):
         bad.append(f'{MIDNIGHT_TEST}: no testMidnight that fails when a surface stays on the old day')
     if 'print("MIDNIGHT: opening Control Center on ' not in read(MIDNIGHT_TEST):
         bad.append(f'{MIDNIGHT_TEST}: does not say when it opens Control Center, which {MIDNIGHT_SCRIPT} compares with')
+    swift = read(MIDNIGHT_TEST)
+    places = [swift.find(s) for s in ('guard closing == "closed" else {\n            XCTFail(', '// Before: each of them says the old day.',
+                                      'while Date() < midnight', 'guard over == "closed" else {\n            XCTFail(', 'print("MIDNIGHT: first look on ')]
+    if -1 in places or places != sorted(places) or 'TEST_RUNNER_MIDNIGHT_APP=$APP ' not in read(MIDNIGHT_SCRIPT):
+        bad.append(f'{MIDNIGHT_TEST}: does not fail when the Mac still has, or has again, a process of the app')
     script = read(MIDNIGHT_SCRIPT)
     if '\ntrap restore EXIT\n' not in script.partition('sudo date "')[0] or 'sudo date -u' not in script or re.search(r'^[^#\n]*\bsntp\b', script, re.M):
         bad.append(f'{MIDNIGHT_SCRIPT}: does not put the Mac\'s clock right at its end, without a time server')

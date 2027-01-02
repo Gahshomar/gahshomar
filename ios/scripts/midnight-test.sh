@@ -3,7 +3,7 @@
 # Center control, the Home Screen widget and the line on the Lock Screen turn to the new day
 # (testMidnight, qa/decisions.yml control-turns-after-midnight), and whether the control did so before
 # anybody opened Control Center; it fails when one of them does not. For a Mac of GitHub's only: it sets the
-# Mac's clock back to 23:45 of the day before, and right again at the end.
+# Mac's clock back to 23:40 of the day before, and right again at the end.
 # It needs the control and the Lock Screen's line in place: testControlCenter and testLockScreen put them
 # there, on the same simulator.
 # Usage: midnight-test.sh <simulator.sh's word, "iPhone" for none> <folder for pictures> <xcodebuild's arguments: what was built>
@@ -14,9 +14,14 @@
 set -euo pipefail
 # What the clock is set right from, and what runs: there from before the clock is changed until it is right.
 STATE=${RUNNER_TEMP:-${TMPDIR:-/tmp}}/gahshomar-midnight-clock
-# Seconds for the simulator's start and the test. Well below the step's limit in ios.yml (45 minutes), so
-# that this script ends by itself. The test needs about 30 minutes at most.
-LIMIT=${MIDNIGHT_LIMIT:-2160}
+# Where the app is watched: `close` is testMidnight's wish to have it closed, `app` what the Mac sees of it.
+APP=$STATE-app
+# The app's own process, not its widgets' (GahshomarWidgets, in Gahshomar.app/PlugIns).
+APP_PROCESS='/Gahshomar\.app/Gahshomar( |$)'
+# Seconds for the simulator's start and the test. Below the step's limit in ios.yml (45 minutes), so
+# that this script ends by itself. The two need about 36 minutes at most:
+# 20 until midnight, 12 after it, and the last look.
+LIMIT=${MIDNIGHT_LIMIT:-2280}
 used=0
 group=0
 logger=0
@@ -60,6 +65,47 @@ limited() {
   group=0
   if [ -f "$STATE" ]; then note; fi
   return "$status"
+}
+
+# Says every second in $APP/app, with the time, whether the Mac has a process of the app: running, gone,
+# never-seen, and once testMidnight wants it closed: closed, or for good `again` when it ran after that.
+# `closed` needs the app to have been seen first, or a wrong APP_PROCESS would look like a closed app.
+# XCTest is not always able to close it (iOS 27, ios.yml run 53218519912). So an app that still runs is ended
+# from here, from the mildest way to the surest. None of them waits for the one before: each may hang.
+watch_app() {
+  set +e
+  local seen='' asked='' closed='' again='' told='' n=0 word pids found
+  while sleep 1; do
+    if [ -e "$APP/close" ]; then asked=1; fi # before the look, so that the look is later than the wish
+    pids=$(pgrep -f "$APP_PROCESS")
+    found=$?
+    case $found in
+      0) seen=1 word=running
+         if [ -n "$closed" ] && [ -z "$again" ]; then again=1; echo "$(date +%T) it runs again: $pids"; fi ;;
+      1) word=never-seen
+         if [ -n "$seen" ]; then word=gone; fi
+         if [ -n "$asked" ] && [ -n "$seen" ]; then
+           if [ -z "$closed" ]; then closed=1; echo "$(date +%T) it is closed"; fi
+           word=closed
+         fi
+         if [ "$asked$word" = 1never-seen ] && [ -z "$told" ]; then
+           told=1
+           echo "$(date +%T) it was never seen running. What there is:"
+           ps -axo pid,args | grep -i 'gahshomar\.app' | cut -c1-300
+         fi ;;
+      *) continue ;; # not known: what `app` says grows old, and the test takes that for nothing
+    esac
+    if [ -n "$again" ]; then word=again; fi
+    echo "$word $(date +%s)" > "$APP/app.new" && mv "$APP/app.new" "$APP/app"
+    if [ -n "$asked" ] && [ "$word" = running ]; then
+      n=$((n + 1))
+      case $n in
+        10) echo "$(date +%T) it still runs: simctl terminate"; xcrun simctl terminate "$SIM" org.gahshomar.Gahshomar & ;;
+        30) echo "$(date +%T) it still runs: kill $pids"; kill -TERM $pids ;;
+        40) echo "$(date +%T) it still runs: kill -KILL $pids"; kill -KILL $pids ;;
+      esac
+    fi
+  done
 }
 
 # Each step for itself: one that fails must not keep the next from running.
@@ -130,7 +176,7 @@ trap 'exit 1' INT TERM
 echo "The Mac's clock: $(date)"
 sudo systemsetup -setusingnetworktime off > /dev/null || echo "::warning title=MIDNIGHT: network time::It could not be switched off and may correct the clock during the test"
 # Back and not forward: a time in the future could end the Mac's sign-in at GitHub.
-sudo date "$(date -v-1d +%m%d2345%Y.00)"
+sudo date "$(date -v-1d +%m%d2340%Y.00)"
 echo "The Mac's clock for this test: $(date)"
 
 # Started only now, so that iOS plans its updates with this clock.
@@ -141,17 +187,24 @@ if ! limited "$LIMIT" "$here/simulator.sh" "$KIND" > "$work/sim"; then
 fi
 SIM=$(cat "$work/sim")
 xcrun simctl status_bar "$SIM" clear || true # the pictures show the real time
-# The widgets' and controls' own lines (category midnight), and what iOS says of them.
+# The widgets' and controls' own lines (category midnight), and what iOS says of them. In the same process
+# group, so that they end together: the look at the app's process.
+rm -rf "$APP"
+mkdir "$APP"
 set -m
-xcrun simctl spawn "$SIM" log stream --style compact --predicate \
-  '(subsystem == "org.gahshomar.Gahshomar" AND category == "midnight") OR (process == "chronod" AND eventMessage CONTAINS[c] "gahshomar")' \
-  > "$work/ios.log" 2>&1 &
+{
+  set +m
+  watch_app > "$work/app.log" 2>&1 &
+  exec xcrun simctl spawn "$SIM" log stream --style compact --predicate \
+    '(subsystem == "org.gahshomar.Gahshomar" AND category == "midnight") OR (process == "chronod" AND eventMessage CONTAINS[c] "gahshomar")' \
+    > "$work/ios.log" 2>&1
+} &
 logger=$!
 set +m
 note
 
 over_midnight() {
-  TEST_RUNNER_MIDNIGHT=1 TEST_RUNNER_SCREENSHOT_DIR=$PICTURES xcodebuild test-without-building "$@" \
+  TEST_RUNNER_MIDNIGHT=1 TEST_RUNNER_MIDNIGHT_APP=$APP TEST_RUNNER_SCREENSHOT_DIR=$PICTURES xcodebuild test-without-building "$@" \
     -destination "platform=iOS Simulator,id=$SIM" \
     -only-testing:GahshomarUITests/GahshomarUITests/testMidnight 2>&1 | tee "$work/test.log"
 }
@@ -168,6 +221,8 @@ echo "== The widgets' and controls' own lines"
 grep "org.gahshomar.Gahshomar:midnight" "$work/ios.log" | tail -n 200 || echo "none"
 echo "== What iOS said of them around and after midnight"
 grep "chronod" "$work/ios.log" | grep -E "^[0-9-]+ (23:59|00:)" | tail -n 200 || echo "none"
+echo "== The app's process, as the Mac saw it once the test wanted it closed"
+cat "$work/app.log" || true
 echo "== Result"
 grep -E "^(::warning title=)?MIDNIGHT" "$work/test.log" || echo "MIDNIGHT: the test said nothing"
 # Fails (1) when the control was not given the new day before Control Center was opened. A log that has a gap
