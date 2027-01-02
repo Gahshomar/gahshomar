@@ -58,4 +58,5 @@ run tile tile
 adb shell cmd locale set-app-locales $app --locales fa
 open_app
 run coverInPersian cover-fa
+run inPersian home-fa
 echo "released widgets: all passed"

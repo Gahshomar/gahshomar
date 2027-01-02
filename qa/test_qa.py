@@ -2628,6 +2628,95 @@ def test_a_widget_that_may_go_back_to_loading_fails(tmp_path, monkeypatch):
     assert check.android_widgets_stay_loaded([])[0] == check.APP_START + ' is missing'
 
 
+def test_an_android_place_that_may_stay_on_yesterday_fails(tmp_path, monkeypatch):
+    assert check.android_turns_at_midnight(check.tracked()) == []
+    wf = check.ANDROID_WORKFLOW
+    for f in (*check.NEW_DAY, check.APP_MANIFEST, check.PHONE_MIDNIGHT, wf):
+        (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(os.path.join(ROOT, f), tmp_path / f)
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    assert check.android_turns_at_midnight([]) == []
+
+    def broken(f, old, new):
+        path = tmp_path / f
+        text = path.read_text(encoding='utf-8')
+        assert old in text, f'{f} no longer has {old!r}: this test must follow the code'
+        path.write_text(text.replace(old, new, 1), encoding='utf-8')
+        said = check.android_turns_at_midnight([])
+        path.write_text(text, encoding='utf-8')
+        assert len(said) == 1, said
+        return said[0]
+    surfaces, tile = check.APP_KT + 'Surfaces.kt', check.APP_KT + 'TodayTileService.kt'
+    # As it was: one alarm with an hour's room, a widget that skips the day when it was just drawn, a tile that is not asked again.
+    assert 'setWindow' in broken(surfaces, 'am.setWindow(AlarmManager.RTC, at, 10 * 60_000L, alarm(0))', 'am.set(AlarmManager.RTC, at, alarm(0))')
+    assert 'setAndAllowWhileIdle' in broken(surfaces, '        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm(1))\n', '')
+    assert 'readWidgetsAgain' in broken(surfaces, '        readWidgetsAgain()\n', '')
+    # A start after midnight sets the alarms for the next night, and would leave the widgets on yesterday.
+    assert 'turnToToday(this)' in broken(check.APP_START, ' else Surfaces.turnToToday(this)', '')
+    assert 'GlanceAppWidget' in broken(check.APP_RULES, '-keep class * extends androidx.glance.appwidget.GlanceAppWidget', '')
+    assert 'CoverWidget()' in broken(surfaces, 'redrawEach(ctx, CoverWidget(), CoverWidgetReceiver::class.java)', 'runCatching { CoverWidget().updateAll(ctx) }')
+    assert 'delay(1000)' in broken(surfaces, '        delay(1000)\n        readWidgetsAgain()\n', '')
+    assert 'redraws.intValue' in broken(check.WIDGETS_KT, '    redraws.intValue\n', '')
+    assert 'not data(context)' in broken(check.WIDGETS_KT, 'val d = data(context)', 'val d = Data(context)')
+    assert 'TIME_TICK' in broken(tile, 'Intent.ACTION_TIME_TICK, ', '')
+    assert 'does not hear TIMEZONE_CHANGED' in broken(check.APP_MANIFEST, 'android.intent.action.TIMEZONE_CHANGED', 'android.intent.action.DATE_CHANGED')
+    assert 'exact alarms' in broken(check.APP_MANIFEST, '<application', '<uses-permission android:name="android.permission.USE_EXACT_ALARM" />\n    <application')
+    assert 'job released' in broken(wf, 'python3 scripts/phone-midnight.py', 'true')
+    for line in ("f'cmd alarm set-timezone {zone}',\n", '    finally:\n', 'signal.SIGTERM'):
+        assert 'back however it ends' in broken(check.PHONE_MIDNIGHT, line, ''), line
+
+
+def test_the_phones_midnight_test_is_right_on_every_day_of_the_year():
+    """scripts/phone-midnight.py went red on right widgets from two days before an occasion on, and in the
+    weeks without one. Here with the texts that the places had on a device, for each day of two years."""
+    spec = importlib.util.spec_from_file_location('phone_midnight', os.path.join(ROOT, 'android/scripts/phone-midnight.py'))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    core = check.text_of('core/src/occasions.rs')
+    fixed = re.findall(r'en: "([^"]+)", fa: "[^"]+", rule: Rule::Fixed\((\d+), (\d+)\)', core)
+    assert {(int(a), int(b)): name for name, a, b in fixed} == m.OCCASIONS
+    assert set(re.findall(r'en: "([^"]+)"', core)) == {*m.OCCASIONS.values(), m.SURI}
+    assert f'COMING_UP_DAYS: u32 = {m.AHEAD};' in check.text_of('core/src/events.rs')
+    for year, iso in re.findall(r'on\((\d+), key\), "([\d-]+)"', core):  # the core's own dates of Chaharshanbe Suri
+        day = m.dt.date.fromisoformat(iso)
+        assert m.occasion(day) == m.SURI and m.persian(day).endswith(year)
+        assert all(m.occasion(day + n * m.DAY) != m.SURI for n in range(-20, 21) if n)
+    for y, iso in re.findall(r'\((1[34]\d\d), "(20\d\d-\d\d-\d\d)"\)', check.text_of('core/tests/golden.rs')):
+        assert m.persian(m.dt.date.fromisoformat(iso)) == f'1 Farvardin {y}'
+
+    def says(place, day, up):
+        """The texts as a device had them on 29 and 30 January 2027; [up]: [(name, its day, days left)]."""
+        date = f'{day:%A} {m.persian(day)}'
+        long, short = ((lambda n: {0: 'Today', 1: 'Tomorrow'}.get(n, form.format(n))) for form in ('in {} days', '{}d'))
+        dm = lambda d: m.persian(d).rsplit(' ', 1)[0]
+        if place == 'cover':
+            return ['Coming up (cover screen)', date, 'New yearly event'] + [f'{n} · {dm(d)} · {long(k)}' for n, d, k in up[:4]]
+        if place == 'coming':
+            return ['Coming up', date, 'Coming up', 'New yearly event'] + [f'{n} · {dm(d)} · {short(k)}' for n, d, k in up[:3]]
+        if place == 'month':
+            if day.day % 3 == 0 and up:  # no room for the list, as in most months of six weeks: the first one is under the date
+                return ['Month', date, f'{up[0][0]}\xa0· {long(up[0][2])}', 'Persian', 'Previous month', 'Next month', 'Today', 'M', '28', '30']
+            return ['Month', date, 'Previous month', 'Next month', 'Today', 'M', '28', '30'] + (['Coming up'] if up else []) + [t for n, _, k in up[:2] for t in (n, short(k))]
+        return ['January', '30', f'TODAY: {day:%A %B} {day.day}, {day.year}', '31', m.persian(day)] + [
+            t for n, d, k in up for t in (n, f'{d:%B} {d.day} · {d:%a} {dm(d)} · Occasion' if k else 'Occasion', long(k))] + ['Persian', 'Calendar']
+    first, none = m.dt.date(2027, 1, 1), 0
+    for day in (first + n * m.DAY for n in range(731)):
+        up = [(m.occasion(day + n * m.DAY), day + n * m.DAY, n) for n in range(61) if m.occasion(day + n * m.DAY)]
+        none += not up
+        for place in ('cover', 'coming', 'month', 'app'):
+            right = says(place, day, up)
+            assert m.wrong(place, right, day) is None, (day, place)
+            assert m.wrong(place, right, day + m.DAY), (day, place)
+            if place in ('cover', 'coming'):  # R8 had made one class of three widgets: the right day, in the wrong widget
+                assert m.wrong(place, [t for t in right if t != 'New yearly event'], day), (day, place)
+            # The new date over a list that is still yesterday's: one day too many is left, or an event is over.
+            old = says(place, day, [(n, d, k + 1) for n, d, k in up])
+            assert bool(m.wrong(place, old, day)) == bool(up), (day, place)
+            if up:
+                assert m.wrong(place, says(place, day, up[1:]), day), (day, place)
+    assert none > 60  # five weeks a year have nothing near enough
+
+
 def test_an_extension_or_applet_that_needs_the_app_on_path_fails(tmp_path, monkeypatch):
     assert check.outside_parts_reach_the_app_by_dbus(check.tracked()) == []
     monkeypatch.setattr(check, 'ROOT', str(tmp_path))

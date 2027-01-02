@@ -2,20 +2,31 @@ package org.gahshomar.app
 
 import android.app.AlarmManager
 import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.service.quicksettings.TileService
-import androidx.glance.appwidget.updateAll
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.gahshomar.app.glance.ComingUpWidget
+import org.gahshomar.app.glance.ComingUpWidgetReceiver
+import org.gahshomar.app.glance.CoverWidget
+import org.gahshomar.app.glance.CoverWidgetReceiver
 import org.gahshomar.app.glance.MonthWidget
+import org.gahshomar.app.glance.MonthWidgetReceiver
 import org.gahshomar.app.glance.TodayWidget
+import org.gahshomar.app.glance.TodayWidgetReceiver
+import org.gahshomar.app.glance.readWidgetsAgain
 import org.gahshomar.shared.Store
 import org.gahshomar.shared.Fmt
 import org.gahshomar.shared.dateGlyph
@@ -31,33 +42,88 @@ import androidx.core.graphics.drawable.IconCompat
 import java.time.LocalDate
 import java.time.ZoneId
 
-/** Keeps the glance surfaces (widgets, Quick Settings tile, the watch) up to date. */
+/** Keeps the glance surfaces (widgets, launcher shortcut, the watch) up to date. The Quick Settings tile does so itself ([TodayTileService]). */
 object Surfaces {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** One new day at a time, so that the second to come finds it drawn. */
+    private val turning = Mutex()
 
     fun refresh(context: Context, done: () -> Unit = {}) {
         val ctx = context.applicationContext
         scope.launch {
             try {
-                runCatching { TodayWidget().updateAll(ctx) }
-                runCatching { ComingUpWidget().updateAll(ctx) }
-                runCatching { org.gahshomar.app.glance.CoverWidget().updateAll(ctx) }
-                runCatching { MonthWidget().updateAll(ctx) }
-                // The widget picker and the pin dialog show the real widgets (Android 15+).
-                if (android.os.Build.VERSION.SDK_INT >= 35) {
-                    val m = androidx.glance.appwidget.GlanceAppWidgetManager(ctx)
-                    runCatching { m.setWidgetPreviews(org.gahshomar.app.glance.TodayWidgetReceiver::class) }
-                    runCatching { m.setWidgetPreviews(org.gahshomar.app.glance.ComingUpWidgetReceiver::class) }
-                    runCatching { m.setWidgetPreviews(org.gahshomar.app.glance.MonthWidgetReceiver::class) }
-                }
+                redrawWidgets(ctx)
             } finally {
                 done()
             }
         }
         runCatching { updateTodayShortcut(ctx) }
-        runCatching { TileService.requestListeningState(ctx, ComponentName(ctx, TodayTileService::class.java)) }
         syncWatch(ctx)
     }
+
+    /**
+     * Redraws as [refresh] does, but only when the widgets were last drawn on another day: at the
+     * midnight alarms, of which two can come at once, and at each start of the app. A start after
+     * midnight and before the alarms, by the Quick Settings tile for example, sets the alarms for the
+     * next night ([scheduleMidnight]), so this night's redraw is done here.
+     */
+    fun turnToToday(context: Context, done: () -> Unit = {}) {
+        val ctx = context.applicationContext
+        scope.launch {
+            try {
+                turning.withLock {
+                    if (drawnDay(ctx) != today()) {
+                        runCatching { updateTodayShortcut(ctx) }
+                        syncWatch(ctx)
+                        redrawWidgets(ctx)
+                    }
+                }
+            } finally {
+                done()
+            }
+        }
+    }
+
+    private suspend fun redrawWidgets(ctx: Context) {
+        val day = today()
+        readWidgetsAgain()
+        redrawEach(ctx, TodayWidget(), TodayWidgetReceiver::class.java)
+        redrawEach(ctx, ComingUpWidget(), ComingUpWidgetReceiver::class.java)
+        redrawEach(ctx, CoverWidget(), CoverWidgetReceiver::class.java)
+        redrawEach(ctx, MonthWidget(), MonthWidgetReceiver::class.java)
+        // After the widgets: ended before this, the app draws them again at its next start.
+        keepDrawnDay(ctx, day)
+        // The widget picker and the pin dialog show the real widgets (Android 15+).
+        if (android.os.Build.VERSION.SDK_INT >= 35) {
+            val m = GlanceAppWidgetManager(ctx)
+            runCatching { m.setWidgetPreviews(TodayWidgetReceiver::class) }
+            runCatching { m.setWidgetPreviews(ComingUpWidgetReceiver::class) }
+            runCatching { m.setWidgetPreviews(MonthWidgetReceiver::class) }
+        }
+        // Once more for a widget that was still running: Glance sometimes misses that one has changed (a few
+        // times in 1,000 updates here), and it stayed on yesterday. It can cost a widget one more drawing.
+        delay(1000)
+        readWidgetsAgain()
+    }
+
+    /**
+     * Every [widget] on a screen, as Android counts them. Glance's updateAll goes by a list of its own, which
+     * it makes anew when the app is updated, out of the widgets Android offers for the Home Screen: the one
+     * for a Flip's outer screen could be missing there, and then stayed on yesterday.
+     */
+    private suspend fun redrawEach(ctx: Context, widget: GlanceAppWidget, receiver: Class<out GlanceAppWidgetReceiver>) {
+        val ids = runCatching { AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx, receiver)) }.getOrNull() ?: return
+        for (id in ids) runCatching { widget.update(ctx, GlanceAppWidgetManager(ctx).getGlanceIdBy(id)) }
+    }
+
+    /** The day every widget was last asked to draw. Not the user's data, so not in the [Store]. */
+    private fun kept(context: Context) = context.getSharedPreferences("surfaces", Context.MODE_PRIVATE)
+
+    /** Null until the first start, which only keeps the day: a new installation has no older widget, and an update redraws them ([DayChangeReceiver]). */
+    fun drawnDay(context: Context): String? = kept(context).getString("drawn", null)
+
+    fun keepDrawnDay(context: Context, day: String) = kept(context).edit().putString("drawn", day).apply()
 
     /**
      * Keeps a new installation's first widget from going back to its spinner. The widgets are
@@ -108,15 +174,24 @@ object Surfaces {
         ShortcutManagerCompat.pushDynamicShortcut(context, sc)
     }
 
-    /** Wakes the widgets and tile just after midnight, when the date changes. */
+    /**
+     * Redraws the widgets and the shortcut just after midnight, when the date changes. An exact
+     * alarm needs a permission that is not for this, so Android may be late (rule
+     * android-turns-at-midnight). Two alarms, as neither is enough; the first to come sets both for
+     * the next night, and when both come at once the second finds the day drawn ([turnToToday]):
+     * - within ten minutes, the shortest window Android gives, but not in Doze or Battery Saver;
+     * - also in Doze and Battery Saver, but within an hour. It wakes the phone, once a night: a
+     *   sleeping one keeps an alarm that does not until its screen is on, and shows yesterday first.
+     */
     fun scheduleMidnight(context: Context) {
         val am = context.getSystemService(AlarmManager::class.java) ?: return
         val at = LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() + 5_000
-        val pi = PendingIntent.getBroadcast(
-            context, 0, Intent(context, DayChangeReceiver::class.java),
+        fun alarm(code: Int) = PendingIntent.getBroadcast(
+            context, code, Intent(context, DayChangeReceiver::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        am.set(AlarmManager.RTC, at, pi)
+        am.setWindow(AlarmManager.RTC, at, 10 * 60_000L, alarm(0))
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm(1))
     }
 }
 
@@ -126,6 +201,8 @@ class DayChangeReceiver : BroadcastReceiver() {
         // Keep the process alive until the widgets have redrawn.
         val pending = goAsync()
         Surfaces.scheduleMidnight(context)
-        Surfaces.refresh(context) { pending.finish() }
+        // The alarms have no action. After a changed clock, zone or language, a restart or an update the day alone does not tell.
+        if (intent.action == null) Surfaces.turnToToday(context) { pending.finish() }
+        else Surfaces.refresh(context) { pending.finish() }
     }
 }

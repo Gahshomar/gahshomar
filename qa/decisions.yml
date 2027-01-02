@@ -1003,9 +1003,17 @@ rules:
       Persian date under the name and the days left at the end (in a narrower widget, with large
       text or where a long name needs the width, after the date); a longer list loses events from its
       end. A long name wraps and may cost an event. Higher than wide it is the list alone, with the
-      days left in words ("in 14 days").
+      days left in words ("in 14 days"). Its heading begins at the reading side of the app's language,
+      with "+" at the other end, also on a phone whose language reads the other way.
+    exceptions: >-
+      A launcher whose manifest lacks supportsRtl, on a phone whose language is written from right to
+      left: Android itself mirrors our widgets wrongly there, and a widget cannot learn what its launcher
+      says. Every date stays right.
     applies: [android]
-    review: Do the pictures of the Coming up widget at 4 x 2 show three events with name, Persian date and days left, in both languages, with nothing cut?
+    review: >-
+      Do the pictures of the Coming up widget at 4 x 2 show three events with name, Persian date and
+      days left, in both languages, with nothing cut, and the heading over the beginning of the list,
+      also in Persian on an English phone and in English on a Persian one?
 
   - id: android-cover-screen-widget
     since: 2027-01-01
@@ -1139,6 +1147,38 @@ rules:
       Do the pictures midnight-1-open-before and -after, and those of the whole screen after midnight
       and in the other time zone, show the right day in the window, the menu bar and the Dock, and does
       the log say that the Dock and the time zone were checked?
+
+  - id: android-turns-at-midnight
+    since: 2027-01-01
+    rule: >-
+      On an Android phone or tablet every place that shows today's date turns to the new day by
+      itself: the widgets (also the one for a Flip's outer screen) and the launcher's shortcut, by two
+      alarms just after midnight, when the clock or the time zone is changed, and as the app is
+      started on another day than they were drawn on (such a start sets the alarms for the next
+      night); the Quick Settings tile, when the panel is opened and each minute while it is open; the
+      app, every 30 seconds while it is on screen and when it comes back. An update is made to read
+      the day again, also of a widget that was drawn a moment before, and is sent to every widget Android
+      has on a screen (Glance's updateAll can leave out the one for the outer screen after an update of the
+      app); that Glance never misses one is not shown. Each widget stays the one it is: the build keeps their classes apart. The phone is woken at most once a night for it,
+      and the permission for exact alarms is not asked for. So Android may be late, and no text of ours may
+      promise otherwise: a phone in use gets the day within ten minutes (AlarmManager.setWindow;
+      Android's guide, "Schedule alarms"). In Doze and Battery Saver that alarm waits; a second one
+      (setAndAllowWhileIdle) is let through there, meant for within an hour, without a promise. A
+      phone that is woken in the first ten minutes of the day can show yesterday until they are over.
+      android.yml lives through five midnights with the released APK
+      (android/scripts/phone-midnight.py).
+    exceptions: >-
+      The Quick Settings tile keeps the old day while the panel is closed, where nobody sees it, and is
+      read again as the panel opens. The previews in the list of widgets are sent again with the
+      widgets, but Android limits how often an app may do that, and no test looks at them.
+    applies: [android]
+    auto: android_turns_at_midnight
+    review: >-
+      Does the log of the released build's midnight test show every widget, the shortcut, the tile and
+      the open app with the old day before and the new one after, in use, with the app's process ended
+      and started after midnight, in Battery Saver, woken from Doze and after a change of time zone,
+      and how late each was? Does the evidence say what was not tried (a real night, a real Flip, other
+      makers' battery managers)?
 
   - id: events-on-the-watch
     since: 2026-12-24
