@@ -838,6 +838,79 @@ def test_ios_clips_separate_launches_and_languages():
     ]
 
 
+RECORDER = """#!%s
+import signal, struct, sys, time
+film, how = sys.argv[-1], %r
+def end(*_):
+    if how == 'hangs':
+        return
+    if how == 'whole':
+        time.sleep(1)  # the index comes a moment after the signal
+        with open(film, 'r+b') as f:
+            f.seek(8); f.write(struct.pack('>I', 16)); f.seek(0, 2)
+            f.write(struct.pack('>I4s', 8, b'moov'))
+    print('Wrote video to:', film, flush=True)
+    sys.exit()
+signal.signal(signal.SIGINT, end)
+open(film, 'wb').write(struct.pack('>I4s', 8, b'ftyp') + struct.pack('>I4s', 0, b'mdat') + b'12345678')
+print('Recording started', flush=True)
+while how != 'gone':
+    time.sleep(0.1)
+"""
+
+
+@pytest.mark.parametrize('how, said', [
+    ('whole', None), ('unfinished', 'no index'), ('hangs', 'was killed'), ('gone', 'no longer running')])
+def test_ios_recording_is_waited_for_and_checked(tmp_path, how, said):
+    """ios/scripts/record.sh with a stand-in for simctl: the film is whole when `stop` returns, or the log says
+    that it is not (ios.yml run 53288002769), and the step that recorded does not fail for it."""
+    (tmp_path / 'xcrun').write_text(RECORDER % (sys.executable, how))
+    (tmp_path / 'log').write_text('#!/bin/sh\necho "the Mac said: $*"\n')
+    for name in ('xcrun', 'log'):
+        (tmp_path / name).chmod(0o755)
+    env = dict(os.environ, PATH=f'{tmp_path}:{os.environ["PATH"]}', RUNNER_TEMP=str(tmp_path), RECORD_WAIT='3')
+    film = tmp_path / 'films' / 'x.mp4'
+    script = os.path.join(ROOT, 'ios/scripts/record.sh')
+    subprocess.run(['bash', script, 'start', 'SIM', str(film)], env=env, check=True)
+    pid = int((tmp_path / 'gahshomar-record.pid').read_text().split()[0])
+    if how == 'gone':
+        time.sleep(1)
+    r = subprocess.run(['bash', script, 'stop'], env=env, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    with pytest.raises(ProcessLookupError):
+        for _ in range(20):  # a killed one is gone a moment later
+            os.kill(pid, 0)
+            time.sleep(0.1)
+    if said is None:
+        assert film.read_bytes().endswith(b'moov') and 'is a whole film' in r.stdout and '::warning' not in r.stdout
+    else:
+        assert '::warning title=Recording not whole::' in r.stdout and said in r.stdout and 'the Mac said: show --start' in r.stdout
+    # Ending it once more, as the trap of the watch's step does, does nothing.
+    assert subprocess.run(['bash', script, 'stop'], env=env, capture_output=True, text=True).stdout == ''
+
+
+def test_ios_recording_that_cannot_be_read_fails_after_the_others(tmp_path, monkeypatch, capsys):
+    import runpy
+    main = runpy.run_path(os.path.join(ROOT, 'ios/scripts/caption_recordings.py'))['main']
+    for name in ('a', 'b'):
+        (tmp_path / f'{name}.mp4').write_bytes(b'')
+        (tmp_path / f'{name}.start').write_text('100')
+        (tmp_path / f'{name}.steps.jsonl').write_text('{"wall": 101, "test": "testTour", "lang": "en", "text": "Today"}\n')
+    ran = []
+
+    def run(cmd, **kw):
+        if cmd[0] == 'ffprobe':
+            if cmd[-1].endswith('a.mp4'):
+                raise subprocess.CalledProcessError(1, cmd, stderr='moov atom not found\n')
+            return subprocess.CompletedProcess(cmd, 0, stdout='{"streams": [{}], "format": {"duration": "30"}}')
+        ran.append(cmd)
+    monkeypatch.setattr(subprocess, 'run', run)
+    with pytest.raises(SystemExit, match='cannot be read: a.mp4'):
+        main(str(tmp_path), str(tmp_path / 'out'))
+    assert any('b-tour-en.mp4' in str(c) for c in ran)
+    assert '::error title=Recording cannot be read::a.mp4: moov atom not found' in capsys.readouterr().out
+
+
 def test_ios_clip_uses_video_track_time(monkeypatch):
     import runpy
     from types import SimpleNamespace

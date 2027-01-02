@@ -9,7 +9,8 @@ when the tests named their steps, X.steps.jsonl: one JSON object a line, {"wall"
 screen), or {"wall", "test", "lang", "end": true} before a relaunch and when a test ends.
 Consecutive steps of the same test and language make one clip, from its first step to its end
 marker (at most 8 s after its last step), named X-<test>-<lang>.mp4 and captioned with
-qa/caption_video.py. Recordings without steps are left out.
+qa/caption_video.py. Recordings without steps are left out. One that cannot be read (the recorder did
+not finish it; record.sh warned in the job that made it) fails this script, after the clips of the others.
 """
 from datetime import datetime
 import json
@@ -70,7 +71,7 @@ def clips(steps, start, dur):
 
 def main(src, dst):
     os.makedirs(dst, exist_ok=True)
-    made = 0
+    made, broken = 0, []
     for root, _, files in os.walk(src):
         for f in sorted(files):
             if not f.endswith('.mp4'):
@@ -80,7 +81,13 @@ def main(src, dst):
                 print(f'{f}: no steps, left out')
                 continue
             video = base + '.mp4'
-            start, dur = timeline(video, float(open(base + '.start').read()))
+            try:
+                start, dur = timeline(video, float(open(base + '.start').read()))
+            except subprocess.CalledProcessError as e:
+                broken.append(f)
+                print(f'::error title=Recording cannot be read::{f}: {" ".join(e.stderr.split())} The tests it shows have '
+                      'no clips. Their own result is in the job that made it, with a warning about this film.')
+                continue
             steps = [json.loads(line) for line in open(base + '.steps.jsonl', encoding='utf-8') if line.strip()]
             for test, lang, t0, t1, ss in clips(sorted(steps, key=lambda s: s['wall']), start, dur):
                 # e.g. iphone-ui-tests-screens-fa.mp4; a second clip of the same test and language
@@ -106,6 +113,8 @@ def main(src, dst):
                                     '--lang', lang], check=True)
                 made += 1
     print(f'{made} captioned clips in {dst}')
+    if broken:
+        sys.exit(f'cannot be read: {", ".join(broken)}')
     if made == 0:
         sys.exit('no captioned clips: did the tests write their steps?')
 
