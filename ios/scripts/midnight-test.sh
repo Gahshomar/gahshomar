@@ -234,13 +234,17 @@ fi
 KIND=$1
 PICTURES=$2
 shift 2
-BACK=1 START=2340 PLATFORM=iOS SYSTEM=iOS TEST=GahshomarUITests/GahshomarUITests/testMidnight
+# LATEST: no second start at or after this time ("Once more" below).
+# iPhone: a slow Mac needs about 11 minutes from here until the four places are read, and that must be by 23:58:30.
+BACK=1 START=2340 LATEST=2347 PLATFORM=iOS SYSTEM=iOS TEST=GahshomarUITests/GahshomarUITests/testMidnight
 if [ "$KIND" = watch ]; then
-  BACK=2 START=2350 PLATFORM=watchOS TEST=GahshomarWatchUITests/WatchUITests/testMidnight
+  # Leaves the test 3 minutes to have the app open before its last touch at 23:59:15. In three runs it began within one.
+  BACK=2 START=2350 LATEST=2356 PLATFORM=watchOS TEST=GahshomarWatchUITests/WatchUITests/testMidnight
   # 10 minutes until midnight and about 6 after it.
   LIMIT=${MIDNIGHT_LIMIT:-1260}
 elif [ "$KIND" = mac ]; then
-  BACK=2 START=2300 SYSTEM=macOS TEST=GahshomarMacUITests/MacUITests/testMidnight
+  # Midnight comes when the test asks for it. This leaves it 8 of LIMIT's 13 minutes.
+  BACK=2 START=2300 LATEST=2305 SYSTEM=macOS TEST=GahshomarMacUITests/MacUITests/testMidnight
   # Twice 2 minutes until midnight, and about 4 for the rest; on a slow Mac more.
   LIMIT=${MIDNIGHT_LIMIT:-780}
 fi
@@ -304,8 +308,27 @@ over_midnight() {
     -destination "$DESTINATION" \
     "-only-testing:$TEST" 2>&1 | tee "$work/test.log"
 }
-status=0
+begun() { grep -q "^Test Case .* started" "$work/test.log"; }
+status=0 again=''
 limited $((LIMIT - used)) over_midnight "$@" || status=$?
+# Once more, only when no test began (ios.yml run 53271518401: XCTest's runner crashed before it). A test that
+# began is never run again. The clock is not set back for it: the simulator has planned its updates with this one.
+# So the midnight, and the end, stay where they were. Nothing was asked of the helpers yet; they and the log run on.
+if ! begun && [ "$status" != 124 ]; then
+  at=$(date +%H%M)
+  if [ "$at" -ge "$START" ] && [ "$at" -lt "$LATEST" ]; then # START: after midnight it is 0000
+    again=$(date +%T)
+    echo "No test began: trying once more, at $again"
+    # xcodebuild refuses a result bundle that is there already.
+    before=''
+    for word in "$@"; do
+      if [ "$before" = -resultBundlePath ]; then rm -rf "$word"; fi
+      before=$word
+    done
+    status=0
+    limited $((LIMIT - used)) over_midnight "$@" || status=$?
+  fi
+fi
 if [ "$status" = 124 ]; then echo "::error title=MIDNIGHT: stopped::The test was not done within $LIMIT seconds"; fi
 sleep 2
 stop "$logger"
@@ -326,6 +349,14 @@ else
   grep -E "^(::warning title=)?MIDNIGHT" "$work/test.log" > "$work/said" || true
 fi
 if [ -s "$work/said" ]; then cat "$work/said"; else echo "MIDNIGHT: the test said nothing"; fi
+if [ -n "$again" ]; then echo "MIDNIGHT: no test began at the first start, so xcodebuild was started once more, at $again"; fi
+if ! begun; then
+  if [ -n "$again" ]; then why="No test began, at neither of two starts"
+  elif [ "$status" = 124 ]; then why="No test began until xcodebuild was stopped"
+  else why="No test began, and at $at it was too late for a second start"; fi
+  echo "::error title=MIDNIGHT: nothing was tested::$why"
+  if [ "$status" = 0 ]; then status=1; fi
+fi
 needed=()
 if [ "$KIND" = watch ]; then
   echo "MIDNIGHT: not covered: the complications on a watch face, the wrist down (Always On), sleep, a real watch"
