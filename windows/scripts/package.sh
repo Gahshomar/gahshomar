@@ -27,4 +27,6 @@ done
 "$(tool makeappx.exe)" bundle -o -d store/in -p "store/Gahshomar_${version}.msixbundle" -bv "$version"
 # An .msixupload is a zip holding the bundle.
 (cd store && 7z a -tzip "Gahshomar_${version}.msixupload" "Gahshomar_${version}.msixbundle" >/dev/null)
+# Everything in both packages, also Microsoft's parts: a clean Windows has no Visual C++ runtime.
+python scripts/needs_no_runtime.py "store/Gahshomar_${version}.msixupload"
 ls -l store AppPackages

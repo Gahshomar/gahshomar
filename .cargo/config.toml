@@ -1,0 +1,6 @@
+# Every Windows build of our Rust code (the core's DLL, the gahshomar command, the MCP server; x64 and ARM64; here and
+# in GitHub Actions) has Microsoft's C runtime inside. Without this it needs VCRUNTIME140.dll, which a clean Windows
+# does not have: the app ended at its start there (issue #396, rule windows-needs-no-runtime).
+# The environment variable RUSTFLAGS would replace this, so no Windows build may set it.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]

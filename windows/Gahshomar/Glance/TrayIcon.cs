@@ -23,9 +23,11 @@ public sealed class TrayIcon : IDisposable
     public TrayIcon(AppHost host)
     {
         this.host = host;
-        open.Click += (_, _) => App.Current!.Show(new Options());
-        add.Click += (_, _) => App.Current!.Show(new Options { NewEvent = true });
-        quit.Click += (_, _) => App.Current!.Quit();
+        // Commands, not Click: in this mode H.NotifyIcon shows a menu of Windows' own made from these items, and for a
+        // chosen one it only runs its Command. Click never comes, so the menu did nothing (issue #396).
+        open.Command = new Command(() => App.Current!.Show(new Options()));
+        add.Command = new Command(() => App.Current!.Show(new Options { NewEvent = true }));
+        quit.Command = new Command(() => App.Current!.Quit());
         var menu = new MenuFlyout();
         menu.Items.Add(open);
         menu.Items.Add(add);

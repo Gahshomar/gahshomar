@@ -201,7 +201,7 @@ public class MidnightTests
     }
 
     /// <summary>The app's window while it is on the screen; its tray flyout is hidden and not in this list.</summary>
-    static AutomationElement? MainWindow(App app) => app.Automation.GetDesktop()
+    internal static AutomationElement? MainWindow(App app) => app.Automation.GetDesktop()
         .FindFirstChild(cf => cf.ByProcessId(app.Process.ProcessId).And(cf.ByClassName("WinUIDesktopWin32WindowClass")));
 
     /// <summary>The selected day, which stands on today and goes along with it, as the text and as the month mark it.</summary>
@@ -218,11 +218,14 @@ public class MidnightTests
     /// list, so the one that is there alone is the one in the list.</summary>
     internal static string? JumpList()
     {
-        var package = Environment.GetEnvironmentVariable("GAHSHOMAR_AUMID")!.Split('!')[0];
-        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages", package, "LocalState", "jump");
+        var folder = JumpListFolder;
         // While the app changes it there may be two: then it is not known.
         return Directory.Exists(folder) && Directory.GetFiles(folder, "today-*.png") is [var one] ? Path.GetFileName(one) : null;
     }
+
+    /// <summary>The Jump List's pictures, in the app's own folder (LocalState).</summary>
+    internal static string JumpListFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages",
+        Environment.GetEnvironmentVariable("GAHSHOMAR_AUMID")!.Split('!')[0], "LocalState", "jump");
 
     /// <summary>The icon's name ("Gahshomar", 27 Azar 1405), on the taskbar or under "Show hidden icons".</summary>
     static string? TrayIcon(App app, string name)

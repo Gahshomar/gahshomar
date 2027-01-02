@@ -98,12 +98,65 @@ public class ShellTests
         var desktop = app.Automation.GetDesktop();
         var bar = desktop.FindFirstChild(cf => cf.ByClassName("Shell_TrayWnd"));
         if (TrayButton(bar, name) is { } visible) return visible;
-        Retry.WhileNull(() => bar.FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
-                .FirstOrDefault(b => b.Properties.AutomationId.ValueOrDefault == "SystemTrayIcon" || b.N().Contains("hidden icons", StringComparison.OrdinalIgnoreCase)),
-            TimeSpan.FromSeconds(20), throwOnTimeout: true, timeoutMessage: "no Show hidden icons button").Result!.Click(moveMouse: true);
-        App.Settle(1000);
-        return Retry.WhileNull(() => desktop.FindAllChildren().Select(w => TrayButton(w, name)).FirstOrDefault(b => b is not null),
-            TimeSpan.FromSeconds(5), throwOnTimeout: true, timeoutMessage: "no tray icon").Result!;
+        // The hidden icons may still be open from before; the button would then shut them.
+        AutomationElement? Hidden() => desktop.FindAllChildren().Where(w => w.Properties.ProcessId.ValueOrDefault != app.Process.ProcessId)
+            .Select(w => TrayButton(w, name)).FirstOrDefault(b => b is not null);
+        for (var times = 0; times < 2; times++)
+        {
+            if (Hidden() is { } open && !open.Properties.IsOffscreen.ValueOrDefault) return open;
+            Retry.WhileNull(() => bar.FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
+                    .FirstOrDefault(b => b.Properties.AutomationId.ValueOrDefault == "SystemTrayIcon" || b.N().Contains("hidden icons", StringComparison.OrdinalIgnoreCase)),
+                TimeSpan.FromSeconds(20), throwOnTimeout: true, timeoutMessage: "no Show hidden icons button").Result!.Click(moveMouse: true);
+            App.Settle(1000);
+            if (Retry.WhileNull(Hidden, TimeSpan.FromSeconds(5)).Result is { } shown) return shown;
+        }
+        app.Dump("tray-icon");
+        var there = desktop.FindAllChildren().Where(w => w.Properties.ProcessId.ValueOrDefault != app.Process.ProcessId)
+            .Select(w => $"{w.Properties.ClassName.ValueOrDefault}: {string.Join(", ", w.FindAllDescendants(cf => cf.ByControlType(ControlType.Button)).Select(b => $"“{b.N()}”"))}");
+        throw new InvalidOperationException($"no tray icon; the app {(app.Process.HasExited ? "has ended" : "runs")}; the buttons outside it: {string.Join("; ", there)}");
+    }
+
+    /// <summary>Right-clicks the icon and clicks an entry of its menu, as a person does.</summary>
+    static void Choose(App app, string icon, string entry)
+    {
+        TrayIcon(app, icon).RightClick();
+        var item = Retry.WhileNull(() => MenuEntry(app, entry), TimeSpan.FromSeconds(8)).Result;
+        if (item is null) app.Dump("tray-menu");
+        Assert.True(item is not null, $"the icon's menu has no {entry}");
+        Mouse.MoveTo(Middle(item!));
+        App.Settle(500);
+        Mouse.Click();
+    }
+
+    static AutomationElement? MenuEntry(App app, string entry) => app.Automation.GetDesktop().FindAllChildren()
+        .Select(w => w.FindFirstDescendant(cf => cf.ByControlType(ControlType.MenuItem).And(cf.ByName(entry)))).FirstOrDefault(e => e is not null);
+
+    /// <summary>Closes the window as a person does; the app goes on in the notification area.</summary>
+    static void CloseWindow(App app)
+    {
+        app.Window.SetForeground();
+        App.Settle();
+        Keyboard.TypeSimultaneously(FlaUI.Core.WindowsAPI.VirtualKeyShort.ALT, FlaUI.Core.WindowsAPI.VirtualKeyShort.F4);
+        App.Settle(1500);
+        Assert.False(app.Process.HasExited, "the app ended when its window was closed");
+        Assert.True(MidnightTests.MainWindow(app) is null, "the window is still there after Alt+F4");
+    }
+
+    /// <summary>The other two entries of the icon's menu, with the window closed: Open shows the window, New yearly event
+    /// its form.</summary>
+    [Theory, InlineData("fa"), InlineData("en")]
+    public void TrayMenu(string lang)
+    {
+        var t = lang == "fa" ? Gahshomar.Kit.Strings.Fa : Gahshomar.Kit.Strings.En;
+        using var app = new App(lang);
+        foreach (var (entry, shows) in new[] { (t.OpenApp, "TodayButton"), (t.NewEvent, "EventTitle") })
+        {
+            CloseWindow(app);
+            Choose(app, t.App, entry);
+            var shown = Retry.WhileNull(() => MidnightTests.MainWindow(app)?.FindFirstDescendant(cf => cf.ByAutomationId(shows)), TimeSpan.FromSeconds(10)).Result;
+            if (shown is null) app.Dump($"tray-menu-{lang}");
+            Assert.True(shown is not null, $"“{entry}” in the icon's menu did not show {shows}; the window is {(MidnightTests.MainWindow(app) is null ? "closed" : "open")}");
+        }
     }
 
     /// <summary>The notification-area icon and its flyout on video: every quick control in it.</summary>
@@ -187,24 +240,20 @@ public class ShellTests
         using (var app = new App(lang, pins: ScreenTests.Pins))
         {
             HasDay(app, "after the start");
-            app.Window.SetForeground();
-            App.Settle();
-            Keyboard.TypeSimultaneously(FlaUI.Core.WindowsAPI.VirtualKeyShort.ALT, FlaUI.Core.WindowsAPI.VirtualKeyShort.F4);
-            App.Settle(1500);
-            Assert.False(app.Process.HasExited, "the app ended when its window was closed");
+            CloseWindow(app);
             HasDay(app, "with the window closed");
 
-            TrayIcon(app, t.App).RightClick();
-            var quit = Retry.WhileNull(() => app.Automation.GetDesktop().FindAllChildren()
-                .Select(w => w.FindFirstDescendant(cf => cf.ByControlType(ControlType.MenuItem).And(cf.ByName(t.Quit)))).FirstOrDefault(e => e is not null),
-                TimeSpan.FromSeconds(8)).Result;
-            if (quit is null) app.Dump($"quit-{lang}");
-            Assert.True(quit is not null, "the icon's menu has no Quit");
-            quit!.Click();
+            var log = CrashLog().Length;
+            Choose(app, t.App, t.Quit);
             var ended = Retry.WhileFalse(() => app.Process.HasExited, TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(50)).Result;
             // Not waited for: it has to be saved before the process ends.
             var after = MidnightTests.JumpList();
-            Assert.True(ended, "the app still runs 15 s after Quit");
+            var said = CrashLog()[log..];
+            if (!ended) app.Dump($"quit-{lang}");
+            // The plain picture: Quit was reached. Its menu still open: the click did not choose it.
+            Assert.True(ended, $"the app still runs 15 s after Quit; the menu is {(MenuEntry(app, t.Quit) is null ? "closed" : "still open")}; the Jump List's Today is {after ?? "not known"}; the app's log: {(said == "" ? "nothing" : said)}");
+            // Also when it had to end itself after eight seconds (App.Quit).
+            Assert.True(said == "", $"the app ended after Quit, but not as it should: {said}");
             Assert.True(after == plain, $"after Quit the Jump List's Today is {after ?? "not known"}, not {plain}");
 
             Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.LWIN);
@@ -223,6 +272,13 @@ public class ShellTests
             var after = MidnightTests.JumpList();
             Assert.True(after == plain, $"after Windows said it signs out the Jump List's Today is {after ?? "not known"}, not {plain}");
         }
+    }
+
+    /// <summary>What the app has written about its errors (Crash in App.xaml.cs).</summary>
+    static string CrashLog()
+    {
+        var file = Path.Combine(Path.GetDirectoryName(MidnightTests.JumpListFolder)!, "crash.log");
+        return File.Exists(file) ? File.ReadAllText(file) : "";
     }
 
     /// <summary>Tells the app, and nobody else, what Windows tells every program when it signs out or shuts down
