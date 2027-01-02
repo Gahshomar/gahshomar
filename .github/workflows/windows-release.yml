@@ -16,7 +16,9 @@
 # A tag starts no tests, so nothing is built or submitted before the job `tested` has found that
 # windows.yml passed on master for the app the tag names: the tag's commit must be on master, and no
 # file of the app may differ between it and the commit of that run (rule release-needs-passing-tests;
-# .github/scripts/release_gate.py).
+# .github/scripts/release_gate.py). That run is green also when the Widgets board or the Command
+# Palette test failed. A release needs both: otherwise `tested` stops, asks the maintainer in an issue
+# with the label question, and only an answer recorded for this very commit lets it out.
 name: Windows release
 
 on:
@@ -39,12 +41,13 @@ jobs:
     permissions:
       contents: read
       actions: read # the runs of windows.yml and their jobs
+      issues: write # the question to the maintainer, when the Widgets board or the Command Palette test failed
     steps:
       - uses: actions/checkout@v4
       - name: The tests of this app passed on master
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 .github/scripts/release_gate.py windows.yml
+        run: python3 .github/scripts/release_gate.py windows.yml --ask "$GITHUB_REF_NAME"
   store:
     needs: tested
     runs-on: windows-2025

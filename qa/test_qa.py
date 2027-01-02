@@ -1130,7 +1130,7 @@ def test_windows_turns_to_the_new_day(tmp_path, monkeypatch):
     """Rule windows-turns-at-midnight, issue #379."""
     wf, widgets = '.github/workflows/windows.yml', '.github/workflows/windows-widgets.yml'
     drivers = [f'.github/scripts/widgets-board/{f}' for f in check.WINDOWS_DRIVERS.values()]
-    for f in (check.WINDOWS_HOST, check.WINDOWS_APP, check.WINDOWS_TRAY, check.WINDOWS_MIDNIGHT, check.WINDOWS_CLOCK, wf, widgets, *drivers):
+    for f in (check.WINDOWS_HOST, check.WINDOWS_APP, check.WINDOWS_TRAY, check.WINDOWS_GLANCES, check.WINDOWS_SHELL, check.WINDOWS_MIDNIGHT, check.WINDOWS_CLOCK, wf, widgets, *drivers):
         (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(os.path.join(ROOT, f), tmp_path / f)
     monkeypatch.setattr(check, 'ROOT', str(tmp_path))
@@ -1149,6 +1149,16 @@ def test_windows_turns_to_the_new_day(tmp_path, monkeypatch):
     for old, new in (('FromSeconds(20)', 'FromMinutes(20)'), ('if (Model.RefreshToday()) Changed?.Invoke();', ''), ('        timer.Start();', '')):
         assert 'every 20 seconds' in broken(check.WINDOWS_HOST, old, new)
     assert 'badge' in broken(check.WINDOWS_APP, 'Glances.WindowShown();', 'Glances.Update();')
+    # Issue #396: after Quit the Jump List has no number, and it is saved before the process ends.
+    saved = 'Glances.End().ContinueWith(_ => Queue.TryEnqueue(Leave), TaskScheduler.Default);'
+    for old, new in ((saved, 'Leave();'), (saved, 'Glances.End(); Leave();'), (saved, saved + ' Exit();'), ('        Window?.Close();\n        Exit();', '        Exit();')):
+        assert 'before the Jump List is saved' in broken(check.WINDOWS_APP, old, new)
+    assert 'signs out' in broken(check.WINDOWS_GLANCES, 'End().Wait()', 'End()')
+    assert 'from ending' in broken(check.WINDOWS_GLANCES, 'Task.WhenAny(last.Value, Task.Delay(Limit))', 'last.Value')
+    for old, new in (('if (ended) return;', ''), ('i with { Logo = Plain }', 'i'), ('await saving.WaitAsync();', '')):
+        assert 'plain icon last' in broken(check.WINDOWS_GLANCES, old, new)
+    for old in ('Assert.True(after == plain, $"after Quit', 'HasDay(app, "started again after Quit")', 'Assert.True(after == plain, $"after Windows said'):
+        assert 'after Quit, after a new start' in broken(check.WINDOWS_SHELL, old, '_ = (1 == 1, "')
     assert 'keeps the old day' in broken(check.WINDOWS_TRAY, 'icon.TrayIcon.TryRemove();', '')
     assert 'keeps the old day' in broken(check.WINDOWS_TRAY, 'icon.ToolTipText = "";', 'icon.ToolTipText = tip;')
     assert 'another day' in broken(check.WINDOWS_MIDNIGHT, ' && OthersIn(s, day) is []', '')
@@ -2179,6 +2189,57 @@ def _workflows():
     return copy.deepcopy({p.name: yaml.safe_load(p.read_text()) for p in (Path(ROOT) / '.github/workflows').glob('*.yml')})
 
 
+def test_a_windows_package_for_the_store_needs_the_widget_tests():
+    """Issue #396: the Widgets board and the Command Palette test may fail without master being red."""
+    assert check.windows_widgets_needed(_workflows()) == []
+
+    def problems(change):
+        workflows = _workflows()
+        change(workflows)
+        return check.windows_widgets_needed(workflows)
+
+    def store(w):
+        return w['windows.yml']['jobs']['store-package']
+    # As it was: the job that builds gave its package the Store's name before the widgets were tested.
+    def as_it_was(w):
+        step = next(s for s in w['windows.yml']['jobs']['build']['steps'] if (s.get('with') or {}).get('name') == 'windows-store-unchecked')
+        step['with']['name'] = 'windows-store'
+    bad = problems(as_it_was)
+    assert len(bad) == 1 and 'job build names a package windows-store' in bad[0], bad
+    for spoil in (lambda w: store(w)['steps'][-1].pop('if'), lambda w: store(w)['steps'][-1].update({'if': 'always()'}),
+                  lambda w: store(w)['steps'].pop(1), lambda w: store(w).update({'needs': ['build', 'widgets-board']})):
+        bad = problems(spoil)
+        assert len(bad) == 1 and 'job store-package names a package' in bad[0], bad
+    bad = problems(lambda w: w['windows.yml']['jobs'].pop('store-package'))
+    assert len(bad) == 1 and 'no job store-package' in bad[0], bad
+    # The gate finds the two jobs by their names; they may fail; and the release asks.
+    for spoil in ({'name': 'The board'}, {'if': 'false'}, {'strategy': {'matrix': {'os': [1]}}}):
+        bad = problems(lambda w: w['windows-widgets.yml']['jobs']['board'].update(spoil))
+        assert len(bad) == 1 and 'widgets-board / board' in bad[0], bad
+    bad = problems(lambda w: w['windows-widgets.yml']['jobs']['palette'].pop('continue-on-error'))
+    assert len(bad) == 1 and 'makes master red' in bad[0], bad
+    bad = problems(lambda w: w['windows-release.yml']['jobs']['tested']['permissions'].pop('issues'))
+    assert len(bad) == 1 and 'does not ask' in bad[0], bad
+
+
+def test_the_maintainers_yes_is_for_one_commit_and_links_to_the_answer():
+    here = 'https://github.com/Gahshomar/gahshomar'
+    yes = {'commit': 'c' * 40, 'failed': {'Widgets board': {here + '/actions/runs/7': 'did not pass'}}, 'answer': here + '/issues/396#issuecomment-1', 'on': '2027-01-05'}
+
+    def said(*entries):
+        return check.released_anyway(json.dumps(entries))
+    assert said() == [] and said(yes) == [] and said(yes, yes | {'commit': 'd' * 40}) == []
+    for spoil, words in (({'commit': 'c' * 9}, 'not for one commit'), ({'commit': 'master'}, 'not for one commit'), ({'failed': {}}, 'does not name the tests'),
+                         ({'failed': {'build': {here + '/actions/runs/7': 'did not pass'}}}, 'does not name the tests'), ({'failed': {'Widgets board': {}}}, 'does not name the tests'),
+                         ({'failed': {'Widgets board': [here + '/actions/runs/7']}}, 'what came of it'), ({'failed': {'Widgets board': {here + '/actions/runs/7': 'whatever'}}}, 'what came of it'),
+                         ({'answer': here + '/issues/396'}, 'no link'), ({'answer': ''}, 'no link'), ({'on': 'soon'}, 'no day'), ({'always': True}, 'not exactly')):
+        bad = said(yes | spoil)
+        assert len(bad) == 1 and words in bad[0], bad
+    assert all('not for one commit' in b for b in said(yes, yes)) and said(yes, yes)
+    for text in ('', '{}', '[1]', 'yes'):
+        assert 'not a JSON list' in check.released_anyway(text)[0]
+
+
 def test_a_job_that_releases_without_waiting_for_the_tests_fails():
     assert check.release_needs_passing_tests(check.tracked()) == []
     assert check.release_jobs_wait(_workflows()) == []
@@ -2233,6 +2294,8 @@ def test_a_job_that_releases_without_waiting_for_the_tests_fails():
     assert bad == ['.github/workflows/android.yml: job release releases without waiting for flow-apks, videos (`needs`)'], bad
     bad = problems(lambda w: jobs(w, 'windows.yml')['release'].update({'needs': ['build', 'captions']}))
     assert len(bad) == 1 and 'widgets-board, cli-films' in bad[0], bad
+    # Only the job that tests nothing is left out.
+    assert problems(lambda w: jobs(w, 'windows.yml')['release'].update({'needs': ['build', 'widgets-board', 'cli-films', 'captions', 'store-package']})) == []
     # A new job with a secret that nobody has looked at, as a Linux store upload would be.
     def linux(w):
         jobs(w, 'linux-packages.yml')['publish'] = {'runs-on': 'ubuntu-latest', 'steps': [{'run': 'upload', 'env': {'TOKEN': '${{ secrets.FLATHUB_TOKEN }}'}}]}
@@ -2248,6 +2311,8 @@ def test_a_job_that_releases_without_waiting_for_the_tests_fails():
 def test_a_release_waits_for_mac_jobs_that_are_queued_again(tmp_path, monkeypatch):
     monkeypatch.setattr(check, 'ROOT', str(tmp_path))
     shutil.copytree(os.path.join(ROOT, '.github'), tmp_path / '.github')
+    (tmp_path / 'qa').mkdir()
+    shutil.copy(os.path.join(ROOT, check.RELEASED_ANYWAY), tmp_path / check.RELEASED_ANYWAY)
     files = [os.path.relpath(os.path.join(d, f), tmp_path) for d, _, fs in os.walk(tmp_path / '.github') for f in fs]
     assert check.release_needs_passing_tests(files) == []
     requeue = tmp_path / '.github/workflows/requeue.yml'

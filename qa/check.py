@@ -898,6 +898,8 @@ def apple_watch_turns_at_midnight(files):
 
 WINDOWS_HOST = 'windows/Gahshomar/AppHost.cs'
 WINDOWS_APP = 'windows/Gahshomar/App.xaml.cs'
+WINDOWS_GLANCES = 'windows/Gahshomar/Glance/Glances.cs'
+WINDOWS_SHELL = 'windows/Gahshomar.UITests/ShellTests.cs'
 WINDOWS_TRAY = 'windows/Gahshomar/Glance/TrayIcon.cs'
 WINDOWS_MIDNIGHT = 'windows/Gahshomar.UITests/MidnightTests.cs'
 WINDOWS_CLOCK = '.github/scripts/windows-clock/clock.ps1'
@@ -906,7 +908,8 @@ WINDOWS_DRIVERS = {'board': 'Board.cs', 'palette': 'CommandPalette.cs'}
 
 def windows_turns_at_midnight(files):
     """The Windows app looks at the day every 20 seconds, windows.yml must pass the test on the real clock, and a
-    step that always runs puts the clock right after every test that sets it."""
+    step that always runs puts the clock right after every test that sets it. When the app ends, the Jump List is
+    saved without the day's number before the windows close, and a test looks at it after Quit and a new start."""
     bad = []
     host = read_or_none(WINDOWS_HOST) or ''
     if 'timer.Interval = TimeSpan.FromSeconds(20);' not in host or 'timer.Tick += (_, _) => { if (Model.RefreshToday()) Changed?.Invoke(); };' not in host \
@@ -914,6 +917,18 @@ def windows_turns_at_midnight(files):
         bad.append(f'{WINDOWS_HOST}: the running app does not look at the day every 20 seconds')
     if 'Glances.WindowShown();' not in (read_or_none(WINDOWS_APP) or ''):
         bad.append(f'{WINDOWS_APP}: a window that is opened again does not get the badge of its new taskbar button')
+    app, glances, shell = (read_or_none(f) or '' for f in (WINDOWS_APP, WINDOWS_GLANCES, WINDOWS_SHELL))
+    if 'Glances.End().ContinueWith(_ => Queue.TryEnqueue(Leave), TaskScheduler.Default);' not in app or len(re.findall(r'\bExit\(\);', app)) != 1 \
+            or not re.search(r'void Leave\(\)\s*\{[^}]*\bWindow\?\.Close\(\);\s*Exit\(\);\s*\}', app):
+        bad.append(f'{WINDOWS_APP}: ends before the Jump List is saved without the day\'s number')
+    if 'SystemEvents.SessionEnded += (_, _) => End().Wait()' not in glances:
+        bad.append(f'{WINDOWS_GLANCES}: the day\'s number stays in the Jump List when Windows signs out')
+    if 'Task.WhenAny(last.Value, Task.Delay(Limit))' not in glances:
+        bad.append(f'{WINDOWS_GLANCES}: saving the Jump List could keep the app from ending')
+    if 'i.Args == GoToday ? i with { Logo = Plain } : i' not in glances or glances.count('if (ended) return;') != 2 or glances.count('await saving.WaitAsync();') != 2:
+        bad.append(f'{WINDOWS_GLANCES}: does not save the plain icon last, so the day\'s number may stay in the Jump List after Quit')
+    if not all(w in shell for w in ('public void JumpListAfterQuit(', 'Assert.True(after == plain, $"after Quit', 'HasDay(app, "started again after Quit")', 'Assert.True(after == plain, $"after Windows said')):
+        bad.append(f'{WINDOWS_SHELL}: does not look at the Jump List after Quit, after a new start and after signing out')
     tray = read_or_none(WINDOWS_TRAY) or ''
     if not (re.search(r'if \(failed \|\| icon\.ToolTipText != tip\)\s*\{\s*icon\.TrayIcon\.TryRemove\(\);\s*icon\.ToolTipText = "";\s*\}', tray)
             and re.search(r'icon\.ForceCreate\(false\);\s*icon\.ToolTipText = tip;', tray) and tray.count('ToolTipText = ') == 2):
@@ -1500,7 +1515,7 @@ RELEASE_TESTS = {'ios-release.yml': 'ios.yml', 'mac-release.yml': 'macos.yml',
 SAME_RUN = {('android.yml', 'release'): {'reproducible': 'runs on tags and weekly only, so a master run has none; play waits for it'},
             ('android.yml', 'play'): {},
             ('garmin.yml', 'store'): {},
-            ('windows.yml', 'release'): {}}
+            ('windows.yml', 'release'): {'store-package': 'it tests nothing: it names the package for the Store, and is started again after the maintainer\'s yes'}}
 # A needed job that may be skipped, and the `if` words that say when.
 MAY_BE_SKIPPED = {('garmin.yml', 'store', 'all-models'): "(needs.all-models.result == 'skipped' && needs.plan.outputs.all != 'true')"}
 # Jobs that name a secret, an environment or the right to write, and release nothing.
@@ -1514,6 +1529,8 @@ NO_RELEASE = {
     ('ios-submit.yml', 'prepare'): 'sends the App Store page and attaches a build that is at Apple already; it hands nothing in',
     ('site.yml', 'pictures'): 'commits the website\'s pictures, and starts for an app only after a green run of its tests',
 }
+# The maintainer's answers that let one commit out although a test that may fail did not pass.
+RELEASED_ANYWAY = 'qa/windows-released-anyway.json'
 # Test workflows with Mac jobs that a release waits for.
 REQUEUED = ['ios.yml', 'macos.yml']
 ANY_RESULT = re.compile(r'\b(always|cancelled|failure)\(\)')
@@ -1599,6 +1616,79 @@ def release_jobs_wait(workflows):
     return bad
 
 
+def _gate():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('release_gate', os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), RELEASE_GATE))
+    gate = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gate)
+    return gate
+
+
+def windows_widgets_needed(workflows):
+    """The Widgets board and the Command Palette test may fail without master being red, and a release needs them:
+    the gate knows the two jobs by their names, asks the maintainer, and only a package it has let through is
+    called windows-store."""
+    bad = []
+    gate = _gate()
+    windows, widgets, release = (workflows.get(n) or {} for n in ('windows.yml', gate.ALONE['windows.yml'], 'windows-release.yml'))
+    jobs = windows.get('jobs') or {}
+    for name in gate.BESIDE['windows.yml']:
+        caller, job = name.split(' / ')
+        called = (widgets.get('jobs') or {}).get(job)
+        if (jobs.get(caller) or {}).get('uses') != f'./{WORKFLOW_DIR}/{gate.ALONE["windows.yml"]}' or not called or 'name' in called or 'name' in jobs[caller] \
+                or 'strategy' in called or called.get('if'):
+            bad.append(f'{RELEASE_GATE}: looks for the job "{name}" in a run of windows.yml, and there is none of that name in every run')
+        elif called.get('continue-on-error') is not True:
+            bad.append(f'{WORKFLOW_DIR}/{gate.ALONE["windows.yml"]}: a failure of job {job} makes master red')
+    for name, workflow in (('windows.yml', windows), ('windows-release.yml', release)):
+        for j, job in (workflow.get('jobs') or {}).items():
+            steps = job.get('steps') or []
+            for at, step in enumerate(steps):
+                if not str(step.get('uses') or '').startswith('actions/upload-artifact') or (step.get('with') or {}).get('name') != 'windows-store':
+                    continue
+                if name == 'windows-release.yml':
+                    continue  # the whole job waits for the gate (release_jobs_wait)
+                asks = [s for s in steps[:at] if f'python3 {RELEASE_GATE} windows.yml --store-package "$GITHUB_RUN_ID"' == s.get('run')]
+                if len(asks) != 1 or asks[0].get('if') or 'id' not in asks[0] or step.get('if') != f"steps.{asks[0]['id']}.outputs.checked == 'true'" \
+                        or set(_needs(job)) != set(jobs) - {j, 'release'}:
+                    bad.append(f'{WORKFLOW_DIR}/{name}: job {j} names a package windows-store, the one for the Store, without the gate\'s word that the widget tests passed')
+    if not any((s.get('with') or {}).get('name') == 'windows-store' for s in (jobs.get('store-package') or {}).get('steps') or []):
+        bad.append(f'{WORKFLOW_DIR}/windows.yml: no job store-package that names the checked package windows-store')
+    tested = (release.get('jobs') or {}).get('tested') or {}
+    if not any('windows.yml --ask "$GITHUB_REF_NAME"' in str(s.get('run')) for s in tested.get('steps') or []) or (tested.get('permissions') or {}).get('issues') != 'write':
+        bad.append(f'{WORKFLOW_DIR}/windows-release.yml: does not ask the maintainer when a widget test did not pass')
+    return bad
+
+
+def released_anyway(text):
+    """Each answer is for one exact commit, the tests and runs it was asked about, and links to the answer."""
+    gate = _gate()
+    try:
+        entries = json.loads(text)
+        assert isinstance(entries, list) and all(isinstance(e, dict) for e in entries)
+    except (ValueError, AssertionError):
+        return [f'{RELEASED_ANYWAY}: is not a JSON list of answers']
+    bad = []
+    repo = r'https://github\.com/Gahshomar/gahshomar'
+    for n, e in enumerate(entries, 1):
+        where = f'{RELEASED_ANYWAY}: answer {n}'
+        failed = e.get('failed')
+        if set(e) != {'commit', 'failed', 'answer', 'on'}:
+            bad.append(f'{where} has not exactly commit, failed, answer and on')
+            continue
+        if not re.fullmatch(r'[0-9a-f]{40}', str(e['commit'])) or [x.get('commit') for x in entries].count(e['commit']) != 1:
+            bad.append(f'{where} is not for one commit, by all its 40 characters')
+        if not isinstance(failed, dict) or not failed or not set(failed) <= set(gate.BESIDE['windows.yml'].values()) \
+                or not all(isinstance(u, dict) and u and all(re.fullmatch(repo + r'/actions/runs/\d+', x) and what in gate.NOT_PASSED for x, what in u.items())
+                           for u in failed.values()):
+            bad.append(f'{where} does not name the tests that failed, each with the addresses of its runs and what came of it there')
+        if not re.fullmatch(repo + r'/issues/\d+#issuecomment-\d+', str(e['answer'])):
+            bad.append(f'{where} has no link to the maintainer\'s comment')
+        if not re.fullmatch(r'\d{4}-\d\d-\d\d', str(e['on'])):
+            bad.append(f'{where} has no day')
+    return bad
+
+
 def release_needs_passing_tests(files):
     workflows = {}
     for path in files:
@@ -1607,6 +1697,7 @@ def release_needs_passing_tests(files):
     bad = release_jobs_wait(workflows)
     if read_or_none(RELEASE_GATE) is None:
         bad.append(f'{RELEASE_GATE} is missing')
+    bad += windows_widgets_needed(workflows) + released_anyway(read_or_none(RELEASED_ANYWAY) or '')
     requeue = ((workflows.get('requeue.yml') or {}).get(True) or {}).get('workflow_run', {}).get('workflows') or []
     for name in REQUEUED:
         # A release waits for a job that GitHub had no Mac for: requeue.yml queues it again.

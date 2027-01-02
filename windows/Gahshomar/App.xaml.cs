@@ -46,6 +46,7 @@ public partial class App : Application
         var o = Options.Parse(Options.Split(line));
         Queue.TryEnqueue(() =>
         {
+            if (quitting) return;
             if (o.Tray) tray?.ShowFlyout();
             // The Widgets board or the startup task started a second process: nothing to show.
             else if (!o.ComServer && !o.Background && e.Kind != ExtendedActivationKind.StartupTask) Show(o);
@@ -55,6 +56,7 @@ public partial class App : Application
     /// <summary>Opens (or brings to the front) the window, then does what the start asked for.</summary>
     public void Show(Options o)
     {
+        if (quitting) return;
         if (Window is null)
         {
             Window = new MainWindow(Host, Options);
@@ -65,7 +67,18 @@ public partial class App : Application
         Glances.WindowShown();
     }
 
+    bool quitting;
+
+    /// <summary>First the Jump List is saved without today's number, which takes three seconds at most. Only then are the
+    /// windows closed: with the last one WinUI ends the message loop, and the process with it.</summary>
     public void Quit()
+    {
+        if (quitting) return;
+        quitting = true;
+        Glances.End().ContinueWith(_ => Queue.TryEnqueue(Leave), TaskScheduler.Default);
+    }
+
+    void Leave()
     {
         tray?.Dispose();
         WidgetServer.Stop();

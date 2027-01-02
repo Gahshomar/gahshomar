@@ -214,11 +214,13 @@ public class MidnightTests
         return $"{Of("DayWeekday")} {Of("DayTitle")}, {Of("OtherCalendar")}, marked {marked}";
     }
 
-    static string? JumpList()
+    /// <summary>The picture of the Jump List's Today. The app deletes every other one only after Windows has saved the
+    /// list, so the one that is there alone is the one in the list.</summary>
+    internal static string? JumpList()
     {
         var package = Environment.GetEnvironmentVariable("GAHSHOMAR_AUMID")!.Split('!')[0];
         var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages", package, "LocalState", "jump");
-        // While the app changes it there may be none, and never two.
+        // While the app changes it there may be two: then it is not known.
         return Directory.Exists(folder) && Directory.GetFiles(folder, "today-*.png") is [var one] ? Path.GetFileName(one) : null;
     }
 

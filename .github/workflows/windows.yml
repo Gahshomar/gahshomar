@@ -4,13 +4,15 @@
 # videos for the visual review. The package also carries the `gahshomar` command (linux/cli):
 # CliTests runs it through its App Execution Alias, and it is filmed in Windows Terminal. On
 # master it also publishes a test-build pre-release (MSIX signed with that run's throwaway
-# certificate, shipped beside it). Nothing goes to the Store here.
+# certificate, shipped beside it). Nothing goes to the Store here. The artifact `windows-store` is the
+# package that may be submitted there, and is there only when the Widgets board and the Command Palette
+# test passed too (job store-package); `windows-store-unchecked` must not be submitted.
 name: Windows app
 
 on:
   push:
     branches: [master]
-    paths: ['core/**', 'ffi/**', 'windows/**', 'linux/cli/**', 'linux/common/**', 'mcp/**', 'Cargo.toml', 'Cargo.lock', 'qa/caption_video.py', 'qa/media.py', '.github/scripts/windows-clock/**', '.github/workflows/windows.yml']
+    paths: ['core/**', 'ffi/**', 'windows/**', 'linux/cli/**', 'linux/common/**', 'mcp/**', 'Cargo.toml', 'Cargo.lock', 'qa/caption_video.py', 'qa/media.py', '.github/scripts/windows-clock/**', '.github/scripts/release_gate.py', '.github/workflows/windows.yml']
 
 permissions:
   contents: read
@@ -238,7 +240,8 @@ jobs:
           $report.SelectNodes('//TEST') | ForEach-Object { "$($_.RESULT.InnerText)  $($_.NAME)" }
       # For Partner Center: the packages that were just tested (the Store signs them) and the
       # plain captures for the listing. The listing itself is not on GitHub (rule
-      # store-materials-not-on-github).
+      # store-materials-not-on-github). The widgets are not tested yet: job store-package gives the
+      # package the name windows-store when they passed.
       - uses: actions/upload-artifact@v4
         with:
           name: windows-store-pictures
@@ -247,7 +250,8 @@ jobs:
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: windows-store
+          name: windows-store-unchecked
+          retention-days: 30
           path: |
             windows/store/*.msixupload
             windows/store/certification.xml
@@ -262,6 +266,39 @@ jobs:
     uses: ./.github/workflows/windows-widgets.yml
     with:
       package-of-this-run: true
+
+  # May the package be submitted to the Store? The two widget jobs may fail and this run stays green, so
+  # their results are read through GitHub's API. Only when both passed is there an artifact windows-store;
+  # otherwise a warning and the run's summary say what failed. After the maintainer's yes is recorded
+  # (qa/windows-released-anyway.json), this job alone is started again: it is no test.
+  store-package:
+    needs: [build, widgets-board, cli-films, captions]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.cli-films.result == 'success' && needs.captions.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: The Widgets board and the Command Palette test passed
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/release_gate.py windows.yml --store-package "$GITHUB_RUN_ID"
+      - uses: actions/download-artifact@v4
+        if: steps.gate.outputs.checked == 'true'
+        with: { name: windows-store-unchecked, path: store }
+      - name: Its sha256
+        if: steps.gate.outputs.checked == 'true'
+        run: sha256sum store/*.msixupload | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: steps.gate.outputs.checked == 'true'
+        with:
+          name: windows-store
+          path: store
+          overwrite: true
+          if-no-files-found: error
 
   # The console films with their captions (Persian needs Vazirmatn and raqm, as on Linux).
   cli-films:
@@ -322,7 +359,9 @@ jobs:
 
   # Every Windows change on master becomes a GitHub pre-release with the tested x64 MSIX, as for
   # Android. Until the release is signed (SignPath), it needs its test certificate trusted first.
-  # Only after every other job of this run has passed (rule release-needs-passing-tests).
+  # Only after every other job of this run has passed (rule release-needs-passing-tests), except
+  # store-package, which tests nothing. It is for trying the app out, so it also comes out when the
+  # Widgets board or the Command Palette test failed.
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     needs: [build, widgets-board, cli-films, captions]

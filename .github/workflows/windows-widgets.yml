@@ -22,7 +22,8 @@ jobs:
   board:
     runs-on: windows-11-arm
     timeout-minutes: 60
-    # The board is Windows', and changes: a failure here does not make master red.
+    # The board is Windows', and changes: a failure here does not make master red. A release needs it
+    # passed all the same, and so does the package for the Store (job store-package of windows.yml).
     continue-on-error: true
     env:
       GH_TOKEN: ${{ github.token }}
@@ -85,7 +86,7 @@ jobs:
   palette:
     runs-on: windows-11-arm
     timeout-minutes: 40
-    # PowerToys changes too: a failure here does not make master red.
+    # PowerToys changes too: a failure here does not make master red, and a release needs it passed.
     continue-on-error: true
     env:
       GH_TOKEN: ${{ github.token }}
