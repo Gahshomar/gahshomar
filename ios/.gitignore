@@ -16,3 +16,4 @@ GahshomarMacWidgets/GahshomarMacWidgets.entitlements
 build/
 DerivedData/
 *.xcresult
+stalls/

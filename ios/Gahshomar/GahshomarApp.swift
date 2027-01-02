@@ -92,7 +92,7 @@ struct GahshomarApp: App {
                 }
         }
         // iOS lists "Days Until Event" once for each event, by its name. Told at once, not when the app is
-        // left: a deleted event was still found then (iOS 27).
+        // left: a deleted event was still found then (iOS 27). Later only while iOS has not answered (NameTeller).
         .onChange(of: model.events.map(model.fmt.title)) { _, _ in GahshomarShortcuts.tellNames() }
         .onChange(of: phase) { _, p in
             if p == .active { model.refreshToday() }
