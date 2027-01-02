@@ -3,6 +3,7 @@ package org.gahshomar.app
 import android.app.Application
 import android.content.res.Configuration
 import org.gahshomar.shared.Store
+import org.gahshomar.shared.today
 
 class GahshomarApplication : Application() {
     override fun onCreate() {
@@ -14,7 +15,9 @@ class GahshomarApplication : Application() {
         Store.get(this).onChange { AppLanguage.toSystem(this); Surfaces.refresh(this) }
         // After the line above, so that a language taken from the system redraws them too.
         AppLanguage.fromSystem(this)
+        // First the alarms, then the day: the other way round, a midnight between the two would be lost.
         Surfaces.scheduleMidnight(this)
+        if (Surfaces.drawnDay(this) == null) Surfaces.keepDrawnDay(this, today()) else Surfaces.turnToToday(this)
         runCatching { Surfaces.updateTodayShortcut(this) }
     }
 

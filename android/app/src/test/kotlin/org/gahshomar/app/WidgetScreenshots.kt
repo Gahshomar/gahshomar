@@ -99,6 +99,13 @@ class WidgetsInTheAppsLanguage {
         "${v.javaClass.simpleName} ${at[0]},${at[1]} ${v.width}x${v.height} ${(v as? android.widget.TextView)?.text ?: ""}"
     }
 
+    /** Texts of the last widget with a line that does not begin at the reading side of [lang] (the ones in the middle aside). */
+    private fun astray(lang: Lang) = views.filterIsInstance<android.widget.TextView>().filter { t ->
+        val l = t.layout
+        l != null && t.gravity and android.view.Gravity.HORIZONTAL_GRAVITY_MASK != android.view.Gravity.CENTER_HORIZONTAL &&
+            (0 until l.lineCount).any { n -> (if (lang == Lang.FA) l.width - l.getLineRight(n) else l.getLineLeft(n)) > 2 }
+    }.map { it.text.toString() }
+
     /** The one-letter texts of the last widget's week, from left to right. */
     private fun week(letters: Set<String>) = views.filterIsInstance<android.widget.TextView>().filter { it.text.toString() in letters }
         .map { v -> IntArray(2).also { v.getLocationOnScreen(it) }[0] to v.text.toString() }.sortedBy { it.first }.map { it.second }
@@ -114,12 +121,24 @@ class WidgetsInTheAppsLanguage {
             val phone = places()
             val shown = renderWidget("build/screenshots/app-language/widget-$name-$l-app-language.png", lang, w, size, app = inTheAppsLanguage(lang))
             org.junit.Assert.assertEquals("$name-$l: the same with the app's own language in its resources", phone.joinToString("\n"), places().joinToString("\n"))
+            org.junit.Assert.assertEquals("$name-$l: every text begins at the app's reading side", emptyList<String>(), astray(lang))
+            // A launcher without supportsRtl lays out from left to right on every phone: nothing of ours may move on an English one.
+            if (!phoneRtl) {
+                renderWidget("build/screenshots/app-language/widget-$name-$l-launcher-without-rtl.png", lang, w, size, app = inTheAppsLanguage(lang), rtlLauncher = false)
+                org.junit.Assert.assertEquals("$name-$l: the same in a launcher without right-to-left", phone.joinToString("\n"), places().joinToString("\n"))
+                org.junit.Assert.assertEquals("$name-$l: every text begins at the app's reading side, in a launcher without right-to-left", emptyList<String>(), astray(lang))
+            }
             if (w is MonthWidget) {
                 // The week and the row of buttons run in the app's direction, not the phone's.
                 val week = (if (lang == Lang.FA) 19..25 else 21..27).map { f.wshort("2026-12-$it").take(1) }
                 org.junit.Assert.assertEquals("$name-$l: the week runs in the app's direction", if (f.rtl) week.reversed() else week, week(week.toSet()))
                 // Mixed texts keep their order: the marks that isolate them are there.
                 org.junit.Assert.assertTrue("$name-$l: $shown", shown.any { it.startsWith(if (f.rtl) "\u2067" else "\u2066") })
+            }
+            if (phoneRtl) {
+                // On a Persian phone such a launcher mirrors the whole widget, and a widget cannot know: its texts go along, or the heading stands beside the "+".
+                renderWidget("build/screenshots/app-language/widget-$name-$l-launcher-without-rtl.png", lang, w, size, app = inTheAppsLanguage(lang), rtlLauncher = false)
+                org.junit.Assert.assertEquals("$name-$l: every text goes along to the right, in a launcher without right-to-left", emptyList<String>(), astray(Lang.FA))
             }
         }
     }
@@ -758,12 +777,17 @@ private fun texts(v: android.view.View): List<String> =
 /** Renders a widget from its real RemoteViews on a wallpaper-like frame into [path]; returns its texts. */
 @OptIn(ExperimentalGlanceRemoteViewsApi::class)
 /** Draws [w] made for [size], in a view of size [shown]: what a launcher says and what it gives can differ. */
-fun renderWidget(path: String, lang: Lang, w: GlanceAppWidget, size: DpSize, events: String = SAMPLES, state: androidx.datastore.preferences.core.Preferences? = null, day: String = TODAY, shown: DpSize = size, occasions: Boolean = true, app: (Context) -> Context = { it }): List<String> {
+fun renderWidget(path: String, lang: Lang, w: GlanceAppWidget, size: DpSize, events: String = SAMPLES, state: androidx.datastore.preferences.core.Preferences? = null, day: String = TODAY, shown: DpSize = size, occasions: Boolean = true, app: (Context) -> Context = { it }, rtlLauncher: Boolean = true): List<String> {
     clock = { day }
     testState(lang, events, occasions = occasions)
     val ctx = app(ApplicationProvider.getApplicationContext<Context>())
     val rv = runBlocking { w.compose(ctx, size = size, state = state) }
     runCatching { screen?.pause()?.stop()?.destroy() }
+    // The launcher's own manifest decides whether Android knows right-to-left in its views; here the launcher is the app, which does.
+    val rtl = android.content.pm.ApplicationInfo.FLAG_SUPPORTS_RTL
+    val info = ApplicationProvider.getApplicationContext<Context>().applicationInfo
+    val flags = info.flags
+    if (!rtlLauncher) info.flags = flags and rtl.inv()
     val activity = Robolectric.buildActivity(android.app.Activity::class.java).setup().also { screen = it }.get()
     val frame = FrameLayout(activity)
     val d = activity.resources.displayMetrics.density
@@ -776,6 +800,7 @@ fun renderWidget(path: String, lang: Lang, w: GlanceAppWidget, size: DpSize, eve
     // Lay out now: the capture does it only when pictures are recorded, and the checks run either way.
     org.robolectric.shadows.ShadowLooper.idleMainLooper()
     frame.captureRoboImage(path)
+    info.flags = flags
     views = all(frame)
     // A drawn text that reaches its picture's edge is cut there.
     for (b in views.filterIsInstance<android.widget.ImageView>().mapNotNull { (it.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap }) {

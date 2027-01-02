@@ -357,7 +357,7 @@ jobs:
   released:
     needs: [build, flow-apks]
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45  # about 21; each place that stays on the old day costs up to ten more
     steps:
       - uses: actions/checkout@v4
       - name: KVM
@@ -381,7 +381,9 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           working-directory: android
-          script: bash scripts/released-widgets.sh ../out/gahshomar-android.apk ../released $(ls ../out/old.apk 2>/dev/null)
+          script: |
+            # The midnight check comes last: it moves the clock (and puts it back). Both run, also when the first fails.
+            r=0; bash scripts/released-widgets.sh ../out/gahshomar-android.apk ../released $(ls ../out/old.apk 2>/dev/null) || r=1; python3 scripts/phone-midnight.py ../out/gahshomar-android.apk ../released || r=1; exit $r
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: released, path: released/ }

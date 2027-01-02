@@ -13,6 +13,8 @@ import android.os.Bundle
 import android.text.StaticLayout
 import android.view.Display
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -130,6 +132,23 @@ private class Data(ctx: Context) {
     val start get() = if (flip) Alignment.End else Alignment.Start
 }
 
+/** How often the widgets were asked to read the day, the events and the settings again. */
+internal val redraws = mutableIntStateOf(0)
+
+/**
+ * To be called before the widgets are updated. Glance keeps a widget's composition for about 45
+ * seconds after it was drawn, and an update in that time sends the same widget again: nothing tells
+ * it that the day or the events are others now. Yesterday then stayed on the Home Screen.
+ */
+fun readWidgetsAgain() = Snapshot.withMutableSnapshot { redraws.intValue++ }
+
+/** What a widget shows now, read again after each [readWidgetsAgain], also by a composition that still runs. */
+@Composable
+private fun data(context: Context): Data {
+    redraws.intValue
+    return Data(context)
+}
+
 /** A row whose [parts] run in the app's reading direction. */
 @Composable
 private fun Line(d: Data, modifier: GlanceModifier, vararg parts: @Composable RowScope.() -> Unit) {
@@ -146,10 +165,14 @@ private fun ordered(d: Data, text: String) =
 /** What ends or divides a sentence and has no direction of its own. */
 private const val SENTENCE_MARKS = ".!?:;,…؟؛،"
 
-/** Text that starts at, and is ordered from, the app's reading side. */
+/**
+ * Text that starts at, and is ordered from, the app's reading side. Persian on an English phone is set
+ * "right" and not "end": in a launcher that does not support right-to-left layouts Android takes the end
+ * from the text's own letters, and a Persian heading stood at the left.
+ */
 @Composable
 private fun Words(d: Data, text: String, style: TextStyle, modifier: GlanceModifier = GlanceModifier, maxLines: Int = Int.MAX_VALUE) {
-    Text(ordered(d, text), modifier, maxLines = maxLines, style = if (style.textAlign == null && d.flip) style.copy(textAlign = TextAlign.End) else style)
+    Text(ordered(d, text), modifier, maxLines = maxLines, style = if (style.textAlign == null && d.flip) style.copy(textAlign = if (d.f.rtl) TextAlign.Right else TextAlign.End) else style)
 }
 
 @Composable
@@ -295,8 +318,7 @@ class TodayWidget : GlanceAppWidget() {
 
 @Composable
 private fun TodayUi(context: Context) {
-    // Read inside the composition: an update of a running session recomposes it.
-    val d = Data(context)
+    val d = data(context)
     val size = LocalSize.current
     val plan = if (minOf(size.width, size.height) < EVENTS_SIZE.dp) null
         else todayPlan(d, context, size.width.value - MARGIN, size.height.value - MARGIN)
@@ -543,8 +565,7 @@ class ComingUpWidget : GlanceAppWidget() {
 
 @Composable
 private fun ComingUpUi(context: Context, options: Bundle? = null) {
-    // Read inside the composition: an update of a running session recomposes it.
-    val d = Data(context)
+    val d = data(context)
     GlanceTheme {
         val size = LocalSize.current
         val density = context.resources.displayMetrics.density
@@ -756,8 +777,7 @@ private fun CoverUi(context: Context) {
 /** The date over the list. */
 @Composable
 private fun CoverDate(context: Context, options: Bundle) {
-    // Read inside the composition: an update of a running session recomposes it.
-    val d = Data(context)
+    val d = data(context)
     GlanceTheme {
         val size = LocalSize.current
         val density = context.resources.displayMetrics.density
@@ -944,7 +964,7 @@ private fun monthSizes(context: Context, d: Data, width: Float, height: Float, d
 
 @Composable
 private fun MonthContent(context: Context, saved: Preferences) {
-    val d = Data(context)
+    val d = data(context)
     // A selection or month from an earlier day is dropped: the widget follows today again.
     val st = if (saved[K_ON] == d.today) saved else emptyPreferences().toMutablePreferences().apply { saved[K_CAL]?.let { this[K_CAL] = it } }
     val f = d.f

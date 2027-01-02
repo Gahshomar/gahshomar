@@ -1357,6 +1357,50 @@ def android_widgets_stay_loaded(files):
     return bad + has_words(WIDGETS_STAY)
 
 
+APP_MANIFEST = 'android/app/src/main/AndroidManifest.xml'
+ANDROID_WORKFLOW = '.github/workflows/android.yml'
+PHONE_MIDNIGHT = 'android/scripts/phone-midnight.py'
+WIDGETS_KT = APP_KT + 'glance/Widgets.kt'
+APP_RULES = 'android/app/proguard-rules.pro'
+NEW_DAY = {
+    APP_KT + 'Surfaces.kt': ['am.setWindow(AlarmManager.RTC, at, 10 * 60_000L, alarm(0))', 'am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm(1))',
+                             '        readWidgetsAgain()\n        redrawEach(ctx, TodayWidget(), TodayWidgetReceiver::class.java)',
+                             '        redrawEach(ctx, CoverWidget(), CoverWidgetReceiver::class.java)\n', 'getAppWidgetIds(ComponentName(ctx, receiver))',
+                             '        delay(1000)\n        readWidgetsAgain()\n',
+                             'Surfaces.scheduleMidnight(context)\n', 'if (intent.action == null) Surfaces.turnToToday(context)', 'else Surfaces.refresh(context)'],
+    APP_START: ['Surfaces.scheduleMidnight(this)\n        if (Surfaces.drawnDay(this) == null) Surfaces.keepDrawnDay(this, today()) else Surfaces.turnToToday(this)'],
+    APP_RULES: ['-keep class * extends androidx.glance.appwidget.GlanceAppWidget'],
+    WIDGETS_KT: ['    redraws.intValue\n    return Data(context)\n'],
+    APP_KT + 'TodayTileService.kt': ['Intent.ACTION_TIME_TICK', 'clock?.let(::unregisterReceiver)'],
+    APP_TESTS + 'NewDayTest.kt': ['fun twoAlarmsForTheNextMidnight', 'fun aStartAfterMidnightDrawsTheDay', 'fun aWidgetJustDrawnTurnsToo', 'fun theTileTurnsWhileThePanelIsOpen'],
+    RELEASED_WIDGETS: ['@Test fun watchTheDay()'],
+}
+NEW_DAY_ACTIONS = ['TIME_SET', 'TIMEZONE_CHANGED', 'BOOT_COMPLETED']
+
+
+def android_turns_at_midnight(files):
+    """The two alarms, neither exact; every widget reads the day through data(), which a running
+    composition follows; the tile follows an open panel; and the released job lives through midnights."""
+    bad = has_words(NEW_DAY)
+    direct = len(re.findall(r'(?<!class )\bData\(context\)', read_or_none(WIDGETS_KT) or ''))
+    if direct > 1:
+        bad.append(f'{WIDGETS_KT}: a widget reads Data(context) itself, not data(context): drawn a moment before midnight it stays on yesterday')
+    manifest = read_or_none(APP_MANIFEST) or ''
+    receiver = re.search(r'<receiver android:name="\.DayChangeReceiver".*?</receiver>', manifest, re.S)
+    bad += [f'{APP_MANIFEST}: DayChangeReceiver does not hear {a}' for a in NEW_DAY_ACTIONS if f'android.intent.action.{a}"' not in (receiver.group(0) if receiver else '')]
+    if re.search(r'permission\.(SCHEDULE|USE)_EXACT_ALARM', manifest):
+        bad.append(f'{APP_MANIFEST}: asks for the permission for exact alarms')
+    jobs = (yaml.safe_load(read_or_none(ANDROID_WORKFLOW) or '') or {}).get('jobs') or {}
+    scripts = [str((s.get('with') or {}).get('script')) for s in (jobs.get('released') or {}).get('steps') or []]
+    if not any('scripts/released-widgets.sh' in s.partition('python3 scripts/phone-midnight.py ../out/gahshomar-android.apk')[0] and 'phone-midnight.py' in s for s in scripts):
+        bad.append(f'{ANDROID_WORKFLOW}: job released does not go over midnight with the released APK after the widgets\' own test')
+    script = read_or_none(PHONE_MIDNIGHT) or ''
+    _, ends, last = script.rpartition('\n    finally:\n')
+    if not ends or 'set-timezone {zone}' not in last or 'set-time {int(time.time())' not in last or 'signal.SIGTERM' not in script:
+        bad.append(f'{PHONE_MIDNIGHT}: does not put the clock and the time zone back however it ends')
+    return bad
+
+
 WEAR_GRADLE = 'android/wear/build.gradle.kts'
 WEAR_MIN = 33  # Wear OS 4
 WEAR_MATRIX = '.github/workflows/devices.yml'
@@ -2190,7 +2234,7 @@ CHECKS = {f.__name__: f for f in [ci_runs_what_changed, release_needs_passing_te
                                   testing_lists_every_workflow, persian_and_english_only, no_snap_package,
                                   crates_not_published, no_bazaar_or_myket, assistant_actions_fixed,
                                   linux_panel_fixed_forms, version_5_bus_name_gone, privacy_covers_every_app,
-                                  android_widgets_stay_loaded, only_test_search_repeats,
+                                  android_widgets_stay_loaded, android_turns_at_midnight, only_test_search_repeats,
                                   outside_parts_reach_the_app_by_dbus, flatpak_has_krunner_search,
                                   persian_name_with_half_space]}
 

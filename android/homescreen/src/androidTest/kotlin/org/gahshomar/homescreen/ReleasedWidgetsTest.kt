@@ -1,5 +1,6 @@
 package org.gahshomar.homescreen
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
@@ -7,15 +8,19 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.icu.util.Calendar
 import android.icu.util.ULocale
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.Log
 import android.util.SizeF
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -104,8 +109,18 @@ class ReleasedWidgetsTest {
         return main(done)
     }
 
-    /** Opens the Home Screen with every widget on it: the ones already there, or new ones. */
-    private fun home(spots: List<Spot> = this.spots, then: () -> Unit) {
+    /** Texts with a line that does not begin at the right, where Persian begins (the ones in the middle aside). */
+    private fun notAtTheRight(v: View) = tree(v).filterIsInstance<TextView>().filter { t ->
+        val l = t.layout
+        l != null && t.gravity and Gravity.HORIZONTAL_GRAVITY_MASK != Gravity.CENTER_HORIZONTAL && (0 until l.lineCount).any { l.width - l.getLineRight(it) > 2 }
+    }.map { it.text.toString() }
+
+    /**
+     * Opens the Home Screen with every widget on it: the ones already there, or new ones. Without [rtl] it is a
+     * launcher whose manifest does not say supportsRtl: Android then lays out from left to right, and
+     * reads "start" and "end" of a text from its letters.
+     */
+    private fun home(spots: List<Spot> = this.spots, rtl: Boolean = true, then: () -> Unit) {
         device.executeShellCommand("appwidget grantbind --package ${ctx.packageName} --user 0")
         val host = main {
             object : AppWidgetHost(ctx, 1) {
@@ -114,6 +129,8 @@ class ReleasedWidgetsTest {
         }
         ActivityScenario.launch(Activity::class.java).use { scenario ->
             scenario.onActivity { a ->
+                val flag = ApplicationInfo.FLAG_SUPPORTS_RTL
+                a.applicationInfo.flags = if (rtl) a.applicationInfo.flags or flag else a.applicationInfo.flags and flag.inv()
                 val density = a.resources.displayMetrics.density
                 val column = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 150, 24, 0); setBackgroundColor(0xFF7C8DA6.toInt()) }
                 a.setContentView(column)
@@ -202,6 +219,20 @@ class ReleasedWidgetsTest {
         assertTrue("Cut off: $clipped", clipped.isEmpty())
     }
 
+    /**
+     * The home screen's widgets in Persian on a phone in English: every text begins at the right (rule
+     * android-coming-up-widget), in a launcher that supports right-to-left layouts and in one that does not.
+     */
+    @Test fun inPersian() {
+        for (rtl in listOf(false, true)) home(rtl = rtl) {
+            loadedForGood(90_000) { "پیش رو" in said(views.getValue("coming")) }
+            val coming = main { said(views.getValue("coming")) }
+            assertTrue("Coming up is not in Persian: $coming", "پیش رو" in coming)
+            val astray = main { views.mapValues { notAtTheRight(it.value) }.filterValues { it.isNotEmpty() } }
+            assertTrue("Not at the right, in a launcher ${if (rtl) "with" else "without"} right-to-left: $astray", astray.isEmpty())
+        }
+    }
+
     @Test fun tile() {
         device.executeShellCommand("cmd statusbar add-tile $APP/org.gahshomar.app.TodayTileService")
         Thread.sleep(2000)
@@ -214,6 +245,34 @@ class ReleasedWidgetsTest {
         assertTrue("The Quick Settings tile does not show today's Persian date", found)
         assertTrue("The Quick Settings tile says the app's name instead of the date", !name)
     }
+
+    /**
+     * For scripts/phone-midnight.py, which moves the clock: writes to the log, with the device's time,
+     * what every widget says each time it says something else, and so for the app's window and the
+     * opened Quick Settings. Goes on until the script stops this app.
+     */
+    @Test fun watchTheDay() = home(spots + Spot("cover", "CoverWidgetReceiver", 361, 399)) {
+        val ui = ins.uiAutomation
+        ui.serviceInfo = ui.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
+        val last = mutableMapOf<String, List<String>>()
+        fun note(key: String, says: List<String>) {
+            if (says.isNotEmpty() && last.put(key, says) != says) Log.i("NewDay", "$key\t${System.currentTimeMillis()}\t${says.joinToString(" | ") { it.replace('\n', ' ') }}")
+        }
+        val until = SystemClock.elapsedRealtime() + 60 * 60_000
+        while (SystemClock.elapsedRealtime() < until) {
+            main { views.mapValues { (_, v) -> if (loading(v)) listOf("loading") else said(v) } }.forEach(::note)
+            if (Build.VERSION.SDK_INT >= 34) ui.clearCache()
+            val windows = ui.windows.mapNotNull { it.root }.groupBy({ it.packageName?.toString() }, ::nodes).mapValues { it.value.flatten() }
+            // The app's texts, and the day of the month that says it is today (its name is on a node under it).
+            note("app", windows[APP].orEmpty().mapNotNull { n ->
+                if (Build.VERSION.SDK_INT >= 30 && n.stateDescription?.toString() == "Today") "TODAY: " + nodes(n).firstNotNullOfOrNull { it.contentDescription } else n.text?.toString()
+            })
+            note("tile", windows["com.android.systemui"].orEmpty().mapNotNull { it.contentDescription?.toString() }.filter { Regex("\\w+ \\d+ \\w+ 1\\d{3}").matches(it) })
+            Thread.sleep(250)
+        }
+    }
+
+    private fun nodes(n: AccessibilityNodeInfo): List<AccessibilityNodeInfo> = listOf(n) + (0 until n.childCount).mapNotNull { n.getChild(it) }.flatMap(::nodes)
 
     private companion object {
         const val APP = "org.gahshomar.gahshomar"
