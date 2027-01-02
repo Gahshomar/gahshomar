@@ -124,6 +124,38 @@ struct DayTimelineTests {
         }
     }
 
+    /// The moment that TimelineView draws for at `now`: the last one that has passed. Without one it is the first
+    /// to come, as seen on watchOS in ios.yml run 53259387268 (Apple's documentation says the current date).
+    private func drawn(_ moments: [Date], at now: Date) -> Date { moments.last { $0 <= now } ?? moments[0] }
+
+    /// The open Apple Watch app is on the clock's day: when it is opened, over the next midnights, and after a journey.
+    @Test func anOpenScreenShowsTheClocksDay() {
+        for (zone, opened, day, next) in [("UTC", "2026-12-31T23:52:20Z", "2026-12-31", "2027-01-01"),
+                                          ("UTC", "2027-01-01T00:00:00Z", "2027-01-01", "2027-01-02"),
+                                          ("Pacific/Honolulu", "2027-01-02T00:01:23Z", "2027-01-01", "2027-01-02"),
+                                          ("Asia/Tehran", "2027-01-01T20:31:00Z", "2027-01-02", "2027-01-03"),
+                                          ("America/Havana", "2025-03-08T18:00:00Z", "2025-03-08", "2025-03-09")] {
+            let zone = TimeZone(identifier: zone)!, now = at(opened), moments = DayTimeline.starts(from: now, in: zone)
+            #expect(moments[0] <= now, "the first moment is still to come")
+            #expect(moments == moments.sorted() && moments.count == 8)
+            #expect(DayTimeline.shown(at: drawn(moments, at: now), now: now, in: zone) == day, "opened at \(opened)")
+            let midnight = moments[1], before = midnight.addingTimeInterval(-1)
+            #expect(DayTimeline.shown(at: drawn(moments, at: before), now: before, in: zone) == day)
+            #expect(DayTimeline.shown(at: drawn(moments, at: midnight), now: midnight, in: zone) == next)
+            // Always On: drawn five minutes ahead for the midnight, and for the time until then.
+            let ahead = midnight.addingTimeInterval(-300)
+            #expect(DayTimeline.shown(at: midnight, now: ahead, in: zone) == next)
+            #expect(DayTimeline.shown(at: moments[0], now: ahead, in: zone) == day)
+        }
+        // Flown from Tehran to Honolulu, and the moments are still Tehran's.
+        let tehran = TimeZone(identifier: "Asia/Tehran")!, honolulu = TimeZone(identifier: "Pacific/Honolulu")!
+        let now = at("2027-01-01T21:00:00Z"), moments = DayTimeline.starts(from: now, in: tehran)
+        #expect(DayTimeline.shown(at: drawn(moments, at: now), now: now, in: tehran) == "2027-01-02")
+        #expect(DayTimeline.shown(at: drawn(moments, at: now), now: now, in: honolulu) == "2027-01-01")
+        // The tests' fixed day goes before the clock.
+        #expect(DayTimeline.shown(at: moments[1], now: now, fixed: "2026-12-18", in: tehran) == "2026-12-18")
+    }
+
     @Test func onlyToday() {
         let now = at("2027-01-01T00:00:00Z")
         #expect(DayTimeline.days(from: now, ahead: 0, in: TimeZone(identifier: "UTC")!) == [.init(date: now, iso: "2027-01-01")])

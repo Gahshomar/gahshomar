@@ -1,3 +1,4 @@
+import GahshomarKit
 import XCTest
 
 /// The Apple Watch app driven like a person would: the three pages, the converter's wheels turned with
@@ -33,11 +34,12 @@ final class WatchUITests: XCTestCase {
         }
     }
 
-    /// A picture next to the app's other watch pictures, named by the screen's width.
-    func snap(_ name: String) {
+    /// A picture next to the app's other watch pictures, named by the screen's width. `known` is that width when
+    /// the app is not in front and cannot be asked.
+    func snap(_ name: String, width known: Int? = nil) {
         guard let dir = ProcessInfo.processInfo.environment["SCREENSHOT_DIR"], !dir.isEmpty else { return }
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
-        let width = Int(app.windows.firstMatch.frame.width)
+        let width = known ?? Int(app.windows.firstMatch.frame.width)
         try? XCUIScreen.main.screenshot().pngRepresentation
             .write(to: URL(fileURLWithPath: "\(dir)/watch-\(width)-\(name)-\(fa ? "fa" : "en").png"))
     }
@@ -82,6 +84,27 @@ final class WatchUITests: XCTestCase {
         default:
             XCTAssertTrue(new.waitForNonExistence(timeout: 60), "the deleted event is still there")
         }
+    }
+
+    /// Without the tests' fixed day the app is on the clock's day, as for a person. Every other test here but
+    /// testMidnight fixes the day, and none of them could see that the app showed tomorrow (issue #379).
+    /// Runs after testWatch, whose last clip has ended.
+    func testWatchOnTheClock() throws {
+        try XCTSkipIf(ProcessInfo.processInfo.environment["SYNC"] != nil, "testSync runs then")
+        // No midnight may pass between reading the clock here and looking at the app.
+        let midnight = DayTimeline.days(ahead: 1)[1].date
+        if midnight.timeIntervalSinceNow < 180 { while Date() < midnight.addingTimeInterval(5) { sleep(1) } }
+        let days = DayTimeline.days(ahead: 1), fmt = Fmt(lang: .en, names: .iranian)
+        fa = false
+        app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-GahshomarReset", "YES", "-GahshomarDemo", "YES"]
+        app.launch()
+        let today = app.staticTexts[fmt.long(days[0].iso, .persian)].firstMatch
+        XCTAssertTrue(today.waitForExistence(timeout: 30), "the app is not on the clock's day, \(days[0].iso)")
+        XCTAssertTrue(app.staticTexts[fmt.weekday(days[0].iso)].firstMatch.exists, "not the weekday of \(days[0].iso)")
+        XCTAssertFalse(app.staticTexts[fmt.long(days[1].iso, .persian)].firstMatch.exists, "the app shows tomorrow")
+        swipeToConverter()
+        XCTAssertEqual(el("converted").label, fmt.long(days[0].iso, .gregorian), "the converter is not on the clock's day")
     }
 
     func testWatch() throws {

@@ -78,14 +78,32 @@ extension WatchUITests {
 
         // 2. In the background over the next midnight, then shown again. The clock goes to 23:58 of the same day,
         // so that change alone cannot bring the new day.
-        app.activate()
+        if app.state != .runningForeground { app.activate() }
         XCTAssertNotNil(seen(second, after: Date()), "before the background the app is not on \(second)")
-        XCUIDevice.shared.press(.home)
-        for _ in 0..<15 where app.state == .runningForeground { sleep(1) }
+        let width = Int(app.windows.firstMatch.frame.width)
+        // In ios.yml run 53259387268 one press, 0.2 s after an activate(), left the app in front for the 15 seconds
+        // that were waited. So: not right after something else, again if need be, and then another app in front.
+        for press in 1...3 where app.state == .runningForeground {
+            sleep(3)
+            XCUIDevice.shared.press(.home)
+            for _ in 0..<10 where app.state == .runningForeground { sleep(1) }
+            print("MIDNIGHT: after press \(press) of Home the app's state is \(app.state.rawValue) (4 in front)")
+        }
+        if app.state == .runningForeground, try ask("away") {
+            for _ in 0..<20 where app.state == .runningForeground { sleep(1) }
+            print("MIDNIGHT: after another app was opened the app's state is \(app.state.rawValue) (4 in front)")
+        }
+        snap("midnight-2-away", width: width)
         guard try ask("clock") else { return XCTFail("midnight-test.sh did not set the clock for the second midnight") }
         let next = DayTimeline.days(ahead: 1)
         let third = next[1].iso
         guard next[0].iso == second, Date() < next[1].date else { return XCTFail("the Mac's clock is not before the second midnight: \(Date())") }
+        // Just before midnight too: one that leaves the front only later was not in the background over midnight.
+        while Date() < next[1].date.addingTimeInterval(-3) { usleep(200_000) }
+        let eve = app.state
+        let away = eve == .runningBackground || eve == .runningBackgroundSuspended
+        print("MIDNIGHT: just before the second midnight the app's state is \(eve.rawValue) (4 in front)")
+        XCTAssertNotEqual(eve, .runningForeground, "the app was not in the background before midnight")
         while Date() < next[1].date.addingTimeInterval(20) { sleep(1) }
         XCTAssertNotEqual(app.state, .runningForeground, "the app did not stay in the background")
         // An app that was ended is started anew by activate() and reads the day then: that shows nothing.
@@ -95,10 +113,10 @@ extension WatchUITests {
         let shown = Date()
         app.activate()
         if let late = seen(third, after: shown) {
-            if waited {
+            if away && waited {
                 print("MIDNIGHT: shown again after midnight: the new day was seen \(late) s later")
             } else {
-                print("::warning title=MIDNIGHT: the background is not checked::The app did not stay in the background until after midnight (state \(state.rawValue))")
+                print("::warning title=MIDNIGHT: the background is not checked::The app did not stay in the background over midnight (state \(eve.rawValue) before, \(state.rawValue) after)")
             }
             check(third, "2-shown-again")
         } else {

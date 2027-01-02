@@ -151,13 +151,18 @@ serve_mac() {
 }
 
 # What the watch's testMidnight asks for with a file in $APP: `clock`, two minutes before the next midnight, and
-# `zone`, another time zone. `<name>.done` says that it is so.
+# `zone`, another time zone. `<name>.done` says that it is so. And `away`, the watch's Settings in front, when Home
+# did not put the app away: started only, as it may hang, and the test looks at its app's state itself.
 serve_watch() {
   set +e
   while sleep 1; do
     if [ -e "$APP/clock" ] && [ ! -e "$APP/clock.done" ]; then
       # Forward by a day at most, and still not in the future: the clock started two days back.
       set_2358 && touch "$APP/clock.done"
+    fi
+    if [ -e "$APP/away" ] && [ ! -e "$APP/away.done" ]; then
+      xcrun simctl launch "$SIM" com.apple.NanoSettings &
+      touch "$APP/away.done"
     fi
     if [ -e "$APP/zone" ] && [ ! -e "$APP/zone.done" ]; then
       set_honolulu
