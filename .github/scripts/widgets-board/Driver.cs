@@ -50,6 +50,14 @@ abstract class Driver(string output) : IDisposable
         catch (Exception e) { Console.WriteLine(e); Check(false, $"{part}: {e.Message}"); }
     }
 
+    /// <summary>The part of the test that sets the computer's clock. It is put back here, and once more by the
+    /// workflow when this did not get that far.</summary>
+    protected void NewDay(Action run)
+    {
+        try { run(); }
+        finally { Try("the clock again", RunnerClock.Restore); }
+    }
+
     /// <summary>The app with its example events, out of the way.</summary>
     protected void StartApp(string lang, string more = "")
     {

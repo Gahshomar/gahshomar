@@ -62,7 +62,7 @@ public partial class App : Application
         }
         Window.Present();
         Window.Run(o);
-        Glances.Update(); // the taskbar button's day overlay needs the window
+        Glances.WindowShown();
     }
 
     public void Quit()
