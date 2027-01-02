@@ -784,12 +784,13 @@ def web_labels_from_strings(files):
 
 
 WIDGET_VIEWS = 'ios/GahshomarWidgets/Views/WidgetViews.swift'
-WIDGET_TIMELINE = ['DayTimeline.days()', 'entries: days.map', 'policy: .after(DayTimeline.nextReload())', 'ControlCenter.shared.reloadAllControls()']
+WIDGET_TIMELINE = ['DayTimeline.days()', 'entries: days.map', 'policy: .after(again)', 'let again = DayTimeline.nextReload()\n        #else\n        let again = days[1].date',
+                   'ControlCenter.shared.reloadAllControls()']
 
 
 def widgets_timeline_week_ahead(files):
     """The widgets' provider gives the days of DayTimeline (today and seven more), still asks for a
-    new timeline after midnight and reloads the control then; the kit's default is seven days ahead."""
+    new timeline at midnight (on the iPhone and iPad more often that night) and reloads the control then; the kit's default is seven days ahead."""
     bad = []
     path = os.path.join(ROOT, WIDGET_VIEWS)
     text = text_of(path) if os.path.exists(path) else ''
@@ -939,6 +940,47 @@ def windows_turns_at_midnight(files):
             bad.append(f'.github/scripts/widgets-board/{driver}: does not go over midnight')
         if len(at) != 1 or not put_back((of[at[0] + 1:] or [{}])[0]):
             bad.append(f'.github/workflows/windows-widgets.yml: job {job} has no step right after its test that always puts the clock right')
+    return bad
+
+
+MAC_APP = 'ios/GahshomarMac/GahshomarMacApp.swift'
+MAC_MIDNIGHT = 'ios/GahshomarMacUITests/MidnightTest.swift'
+MAC_NEW_DAY = {
+    MAC_APP: [('nc.addObserver(forName: .NSCalendarDayChanged, object: nil, queue: .main) { _ in Task { @MainActor in self.refresh() } }', 'does not hear of a new day'),
+              ('for name in [NSNotification.Name.NSSystemTimeZoneDidChange, .NSSystemClockDidChange] {', 'does not hear of a new time zone or a changed clock'),
+              ('{ @MainActor in self.refresh(widgets: true) }', 'leaves the desktop widgets in the old time zone'),
+              ('NSWorkspace.didWakeNotification', 'does not read the day again on waking'),
+              ('Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { _ in Task { @MainActor in self.refresh() } }', 'does not look at the clock every minute'),
+              ('        m.refreshToday()\n        DockTile.update(m)\n', 'does not read the day again and draw it in the Dock'),
+              ('guard widgets || m.today != widgetsDay else { return }', 'does not ask the desktop widgets to reload on a new day'),
+              ('category: "midnight").notice("app \\(m.today, privacy: .public)")\n        WidgetCenter.shared.reloadAllTimelines()', 'does not ask the desktop widgets to reload')],
+    MAC_MIDNIGHT: [('func testMidnight()', 'no testMidnight'), ('passMidnight("clock-1"', 'no midnight with the window open'), ('passMidnight("clock-2"', 'no midnight with the window closed'),
+                   ('say("MIDNIGHT asks for zone")', 'no other time zone'),
+                   ('else { XCTFail(late) }', 'a place on the old day does not fail'), ('XCTAssertTrue(hasTodaysMark(iso)', 'a month that marks the old day does not fail')],
+}
+
+
+def mac_turns_at_midnight(files):
+    """What turns the Mac app to the new day and its desktop widgets with it, and the test that lives through two
+    midnights in job `ui` of macos.yml, after its other tests, with a step after it that puts the clock right."""
+    bad = []
+    for path, words in MAC_NEW_DAY.items():
+        text = read_or_none(path) or ''
+        bad += [f'{path}: {wrong}' for word, wrong in words if word not in text]
+    if '-GahshomarToday' in (read_or_none(MAC_MIDNIGHT) or ''):
+        bad.append(f'{MAC_MIDNIGHT}: the app has a fixed day, so the clock does not count')
+    wf = '.github/workflows/macos.yml'
+    steps = (((yaml.safe_load(read_or_none(wf) or '') or {}).get('jobs') or {}).get('mac') or {}).get('steps') or []
+    runs = [str(s.get('run')) for s in steps]
+    at = [i for i, r in enumerate(runs) if f'{MIDNIGHT_SCRIPT} mac ' in r]
+    after = steps[at[0] + 1] if len(at) == 1 and at[0] + 1 < len(steps) else {}
+    if after.get('run') != f'{MIDNIGHT_SCRIPT} restore' or after.get('if') != "always() && matrix.suite == 'ui'" \
+            or any('xcodebuild test' in r for r in runs[at[0]:]):
+        bad.append(f'{wf}: job ui does not go over midnight once, after its other tests, with a step right after it that always puts the clock right')
+    # The clock is on the tests' day by then: without the real time, "right" would be that day.
+    day = next((r for r in runs if 'sudo date ' in r), '')
+    if not 0 <= day.find('> "$RUNNER_TEMP/gahshomar-real-time"') < day.find('sudo date '):
+        bad.append(f'{wf}: does not keep the real time before it sets the Mac\'s clock')
     return bad
 
 
@@ -1979,7 +2021,7 @@ CHECKS = {f.__name__: f for f in [ci_runs_what_changed, release_needs_passing_te
                                   months_of_1290_to_1303_one_table, clear_all_beside_title,
                                   lock_line_between_dates, windows_no_agent_registry,
                                   web_offline_by_workbox, web_labels_from_strings, widgets_timeline_week_ahead, control_turns_after_midnight, apple_watch_turns_at_midnight,
-                                  windows_turns_at_midnight,
+                                  windows_turns_at_midnight, mac_turns_at_midnight,
                                   site_garmin_watch_count, garmin_starts_in_english, garmin_watches_checked_in_ci,
                                   android_long_names_whole, wear_reads_the_day_again, android_language_with_system,
                                   android_cover_screen_widget, wear_os_4_minimum,

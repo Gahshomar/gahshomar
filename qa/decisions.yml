@@ -735,8 +735,8 @@ rules:
       from its local midnight (DayTimeline, as the Apple Watch complications have it), so that a
       widget the system reloads late turns to the new day by itself. Each entry draws its date,
       Coming up, the days left and the month from its own day, never from the clock. The timeline
-      is still made again at midnight and a few times more that night, for the Control Center control
-      (control-turns-after-midnight).
+      is still made again at midnight, and on the iPhone and iPad a few times more that night, for the
+      Control Center control (control-turns-after-midnight).
     applies: [ios, ipad, mac]
     auto: widgets_timeline_week_ahead
 
@@ -1076,6 +1076,25 @@ rules:
     review: >-
       Do the pictures midnight-1-open-before, -after and midnight-2-shown-again show the new weekday,
       date and days left, and does the log say that the time zone was checked?
+
+  - id: mac-turns-at-midnight
+    since: 2027-01-02
+    rule: >-
+      While the Mac app runs, with its window open or closed, the window, the menu bar item and the
+      Dock's picture show the new day by themselves (issue #379): when macOS tells of a new day, time
+      zone or clock, on waking, when the app comes to the front, and by a look at the clock every minute.
+      What stood on the old today goes to the new one; a day that was picked in the window stays. On a
+      new day, and after a change of the time zone or the clock, the app also asks the desktop widgets
+      to reload. They ask by themselves once a day, at midnight (widgets-week-ahead). So with the app
+      closed a change of the time zone is right on them at the next midnight of the old zone at the
+      earliest, or when the app is opened. Apple promises the exact time of neither. macos.yml lives
+      through two midnights, with the window open and closed, and a stale date fails it.
+    applies: [mac]
+    auto: mac_turns_at_midnight
+    review: >-
+      Do the pictures midnight-1-open-before and -after, and those of the whole screen after midnight
+      and in the other time zone, show the right day in the window, the menu bar and the Dock, and does
+      the log say that the Dock and the time zone were checked?
 
   - id: events-on-the-watch
     since: 2026-12-24

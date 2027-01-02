@@ -2,6 +2,7 @@ import AppKit
 import GahshomarKit
 import SwiftUI
 import WidgetKit
+import os
 
 /// The Mac app: one main window (month, pinned dates, selected day), a Settings window, a menu bar
 /// extra that shows today's Persian date, and a Dock tile with today's Persian day while it runs.
@@ -130,15 +131,19 @@ final class WindowState {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     static var model: AppModel?
     private var timer: Timer?
+    /// The day that the desktop widgets were last asked to reload for.
+    private var widgetsDay = ""
 
     @MainActor
     func applicationDidFinishLaunching(_ notification: Notification) {
         GahshomarShortcuts.tellNames() // the events' names
         refresh()
-        // A new day: at midnight, after sleep, and when the time zone or clock changes.
+        // A new day: at midnight, after sleep, and when the time zone or clock changes (qa/decisions.yml
+        // mac-turns-at-midnight). The widgets' midnights are those of the time zone they were made in.
         let nc = NotificationCenter.default, wnc = NSWorkspace.shared.notificationCenter
-        for name in [NSNotification.Name.NSCalendarDayChanged, .NSSystemTimeZoneDidChange, .NSSystemClockDidChange] {
-            nc.addObserver(forName: name, object: nil, queue: .main) { _ in Task { @MainActor in self.refresh() } }
+        nc.addObserver(forName: .NSCalendarDayChanged, object: nil, queue: .main) { _ in Task { @MainActor in self.refresh() } }
+        for name in [NSNotification.Name.NSSystemTimeZoneDidChange, .NSSystemClockDidChange] {
+            nc.addObserver(forName: name, object: nil, queue: .main) { _ in Task { @MainActor in self.refresh(widgets: true) } }
         }
         wnc.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
             Task { @MainActor in self.refresh() }
@@ -163,10 +168,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @MainActor
-    private func refresh() {
+    private func refresh(widgets: Bool = false) {
         guard let m = Self.model else { return }
         m.refreshToday()
         DockTile.update(m)
+        guard widgets || m.today != widgetsDay else { return }
+        widgetsDay = m.today
+        // Only the day: for testMidnight (ios/scripts/midnight-test.sh).
+        Logger(subsystem: "org.gahshomar.Gahshomar", category: "midnight").notice("app \(m.today, privacy: .public)")
+        WidgetCenter.shared.reloadAllTimelines()
     }
 }
 

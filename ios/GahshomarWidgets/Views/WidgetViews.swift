@@ -22,12 +22,15 @@ struct DayProvider: TimelineProvider {
         let days = DayTimeline.days()
         // Only the day: shows in the device's log when iOS asked, and for testMidnight which way the control turned.
         Logger(subsystem: "org.gahshomar.Gahshomar", category: "midnight").notice("timeline \(days[0].iso, privacy: .public)")
-        // A new timeline at midnight and a few times more that night all the same: that is also when the
-        // Control Center control (which has no timeline of its own) is told to show the new day.
+        // A new timeline at midnight all the same. On the iPhone and iPad a few times more that night: that is
+        // also when the Control Center control (which has no timeline of its own) is told to show the new day.
         #if os(iOS)
         if #available(iOS 18.0, *) { ControlCenter.shared.reloadAllControls() }
+        let again = DayTimeline.nextReload()
+        #else
+        let again = days[1].date // the Mac has no control, and its widgets have the whole week already
         #endif
-        completion(Timeline(entries: days.map { DayEntry(date: $0.date, iso: $0.iso) }, policy: .after(DayTimeline.nextReload())))
+        completion(Timeline(entries: days.map { DayEntry(date: $0.date, iso: $0.iso) }, policy: .after(again)))
     }
 
     func entry(_ d: Date) -> DayEntry {
