@@ -24,10 +24,11 @@ final class GahshomarUITests: XCTestCase {
 
     override func tearDown() {
         endClip() // the test's video clip ends here, before the app is closed
-        // Should XCTest have ended the test inside `openApp` or `bringBack`, what was kept back there is said now.
-        if opening || bringing {
+        // Should XCTest have ended the test inside `openApp`, `bringBack` or `askToClose`, what was kept back there is said now.
+        if opening || bringing || closing {
             opening = false
             bringing = false
+            closing = false
             for issue in keptBack { super.record(issue) }
         }
         super.tearDown()
@@ -100,19 +101,22 @@ final class GahshomarUITests: XCTestCase {
     static let notBroughtBack = ["Failed to activate application", "current state: Running"]
     private var opening = false
     private var bringing = false
+    private var closing = false
     private var keptBack: [XCTIssue] = []
     private var failedWhileOpening = false
 
     /// While the app is being opened, the two messages above are kept back for `openApp` to decide on, and
-    /// while testSearch brings it back, the third for `bringBack`.
+    /// while testSearch brings it back, the third for `bringBack`. "Failed to terminate" is also kept back for `askToClose`.
     /// Everything else, at any time, is a failure as always.
     override func record(_ issue: XCTIssue) {
         if opening, Self.simulatorLost.contains(where: { issue.compactDescription.contains($0) }) {
             keptBack.append(issue)
         } else if bringing, Self.notBroughtBack.allSatisfy({ issue.compactDescription.contains($0) }) {
             keptBack.append(issue)
+        } else if closing, issue.compactDescription.contains("Failed to terminate") {
+            keptBack.append(issue)
         } else {
-            failedWhileOpening = failedWhileOpening || opening || bringing
+            failedWhileOpening = failedWhileOpening || opening || bringing || closing
             super.record(issue)
         }
     }
@@ -187,6 +191,27 @@ final class GahshomarUITests: XCTestCase {
         for issue in said { super.record(issue) }
         continueAfterFailure = false
         XCTFail("the app did not come back to the front")
+    }
+
+    /// Asks XCTest once to close the app, for testMidnight, which has another way when XCTest cannot: on iOS 27
+    /// its minute passed with "Failed to terminate" (ios.yml run 53218519912). That alone does not end the
+    /// test; it is returned, nil when XCTest said nothing. Whether the app is closed is for the caller to find out.
+    func askToClose(_ app: XCUIApplication) -> String? {
+        let goesOn = continueAfterFailure
+        keptBack = []
+        failedWhileOpening = false
+        closing = true
+        continueAfterFailure = true // or XCTest ends the test inside terminate()
+        app.terminate()
+        closing = false
+        continueAfterFailure = goesOn
+        let words = keptBack.map(\.compactDescription).joined(separator: "; ").replacingOccurrences(of: "\n", with: " ")
+        keptBack = []
+        if failedWhileOpening {
+            continueAfterFailure = false
+            XCTFail("something else failed while the app was being closed")
+        }
+        return words.isEmpty ? nil : words
     }
 
     /// The twelve buttons of the month grid are equal (Amir, 2026-12-25: "Ordibehesht" was smaller).
@@ -680,14 +705,21 @@ final class GahshomarUITests: XCTestCase {
         XCUIDevice.shared.press(.home)
 
         // The same buttons when the app is in Persian.
+        let before = AppModel.localToday()
         launch(.fa)
         XCUIDevice.shared.press(.home)
         openControlCenter(system)
         // iOS decides when it draws a control again; the log says how long it took. The control's label is
-        // the weekday and its value the year.
-        let persian = item("label == '\(Fmt(lang: .fa, names: .iranian).weekday(now))'")
+        // the weekday and its value the year. Midnight on this Mac can pass meanwhile (ios.yml run
+        // 53218519912): the day before the change and the day it is now both count, as only the language
+        // is looked at here. The day itself is testMidnight's.
+        let fa = Fmt(lang: .fa, names: .iranian)
         let start = Date()
-        let turned = persian.waitForExistence(timeout: 60)
+        var turned = false
+        while !turned, Date().timeIntervalSince(start) < 60 {
+            turned = item("label == '\(fa.weekday(before))' OR label == '\(fa.weekday(AppModel.localToday()))'")
+                .waitForExistence(timeout: 5)
+        }
         print("Control Center: \(turned ? "Persian" : "NOT Persian") after \(Int(Date().timeIntervalSince(start))) s")
         sleep(2)
         snap("control-center-8-persian")

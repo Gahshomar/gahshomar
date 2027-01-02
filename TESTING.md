@@ -85,15 +85,27 @@ which tests it anew. No list of exceptions lets a release out on tests that did 
 
 `ios/scripts/midnight-test.sh` (rule `control-turns-after-midnight`, issue #378) is the last test step of
 `ui-system` and `newest (iphone-system)`, when their other tests have passed. It restarts their
-simulator with the Mac's clock on 23:45 of the day before, and sets the clock right again at its end, also
-after a failed test, and after 36 minutes, when it stops a test that hangs. If GitHub kills the step
+simulator with the Mac's clock on 23:40 of the day before, and sets the clock right again at its end, also
+after a failed test, and after 38 minutes, when it stops a test that hangs. If GitHub kills the step
 first, or the clock could not be set, the next step (`midnight-test.sh restore`, which always runs) does
 it from the times kept in a file. If that fails too, a warning says so.
 
 `testMidnight` puts the 2 x 2 widget on the Home Screen, closes the app and waits. From 00:02 it looks at
 the Control Center controls, the Home Screen widget and the Lock Screen's line, until 00:12 at most. One
 still on the old day then fails the test, and so does a clock that was put right in between. The step took
-18 minutes in `ui-system`, and the whole job 49 (run 53206837608).
+18 minutes in `ui-system`, and the whole job 49 (run 53206837608); it began at 23:45 then, so it now takes
+about 5 more.
+
+**The app is closed for certain, or the test fails.** In run 53218519912 XCTest could not close it on iOS 27:
+"Failed to terminate" after its minute, and the test ended at 23:51. Why is not known. So `testMidnight`
+still asks XCTest first, but its failure there is only a warning. What counts is the Mac's own list of
+processes, which the script reads every second. An app that is still there about 10 seconds after XCTest has
+finished or given up is ended by the script: `simctl terminate`, 20 seconds later `kill`, 10 later
+`kill -KILL`. When the app is not gone within two minutes, was never seen running (then the script looks for
+the wrong name), or ran again before the first look after midnight, the test fails and says so. The lines are
+under "The app's process".
+The clock starts at 23:40 because that Mac needed 6 minutes 21 until XCTest gave up, and closing the app and
+looking at the four places can take 6 more; the places have to be read by 23:58:30.
 
 - In the log, the lines that start with `MIDNIGHT` are the result: what each showed before and after and
   when, and the path: whether the control was given the new day before Control Center was opened. The
@@ -115,7 +127,7 @@ still on the old day then fails the test, and so does a clock that was put right
   and without the control the test is skipped. `testLockScreen` places the Lock Screen's line. It used to
   touch the date while iOS's editor was still opening, in the run above and in five runs on iOS 27, and was
   skipped then. It now waits for the editor, and touches the date once more when no list opens. That is one
-  more touch inside the test, not the test again. No run has shown yet that this is enough on iOS 27.
+  more touch inside the test, not the test again. With that it passed on both versions in run 53218519912.
 - It does not cover the background refresh, which a simulator never runs, nor an iPhone without a
   Gahshomar widget, nor how long iOS lets a locked iPhone wait or how it limits reloads. No test can
   promise that a real iPhone's control turns at midnight, as iOS does not.

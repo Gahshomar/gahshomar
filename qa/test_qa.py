@@ -1006,6 +1006,9 @@ def test_a_control_with_fewer_ways_to_the_new_day_fails(tmp_path, monkeypatch):
     assert 'comes back' in broken(check.IOS_APP, 'significantTimeChangeNotification', 'didBecomeActiveNotification')
     assert 'next night' in broken(check.IOS_APP, '            MidnightRefresh.schedule()\n            MidnightRefresh.reload()\n', '            MidnightRefresh.reload()\n')
     assert 'stays on the old day' in broken(check.MIDNIGHT_TEST, 'XCTAssertTrue(left.isEmpty', 'print(left.isEmpty')
+    for old, new in (('guard closing == "closed"', 'guard closing != ""'), ('guard over == "closed"', 'guard over != ""')):
+        assert 'a process of the app' in broken(check.MIDNIGHT_TEST, old, new)
+    assert 'a process of the app' in broken(check.MIDNIGHT_SCRIPT, 'TEST_RUNNER_MIDNIGHT_APP=$APP ', '')
     assert 'when it opens Control Center' in broken(check.MIDNIGHT_TEST, 'MIDNIGHT: opening Control Center on', 'MIDNIGHT: now')
     assert 'clock right' in broken(check.MIDNIGHT_SCRIPT, 'trap restore EXIT\n', '')
     assert 'clock right' in broken(check.MIDNIGHT_SCRIPT, '  sudo systemsetup -setusingnetworktime on', '  sudo sntp -sS time.apple.com; sudo systemsetup -setusingnetworktime on')
@@ -1029,13 +1032,14 @@ def test_the_macs_clock_is_right_after_the_midnight_test(tmp_path):
     real = {name: shutil.which(name) for name in ('date', 'sleep')}
     tools = {
         'sudo': 'echo "$*" >> "$CALLS"; case "$*" in "$SUDO_FAILS"*) exit 1;; esac',
-        'date': f'case "$*" in -v-1d*) echo 123123452026.00;; *) exec {real["date"]} "$@";; esac',
+        'date': f'case "$*" in -v-1d*) echo 123123402026.00;; *) exec {real["date"]} "$@";; esac',
         'sleep': f'exec {real["sleep"]} 0.05',  # the script counts its sleeps: a second passes faster here
+        'pgrep': 'exit 1',  # no app here, whatever else this computer runs
         'xcrun': f'''case "$*" in
             *"list devices"*) echo '{{"devices": {{"com.apple.CoreSimulator.SimRuntime.iOS-26-2": [{{"name": "iPhone 16", "udid": "SIM"}}]}}}}';;
             *"log stream"*) echo "$IOS_LOG"; exec {real["sleep"]} 60;;
             esac''',
-        'xcodebuild': f'echo $$ > "$STARTED.new"; mv "$STARTED.new" "$STARTED"; echo "${{SAYS:-MIDNIGHT: stand-in}}"; case $XCODEBUILD in hangs) exec {real["sleep"]} 60;; stubborn) trap "" TERM; while :; do {real["sleep"]} 0.1; done;; *) exit $XCODEBUILD;; esac',
+        'xcodebuild': f'[ -d "$TEST_RUNNER_MIDNIGHT_APP" ] || exit 9; echo $$ > "$STARTED.new"; mv "$STARTED.new" "$STARTED"; echo "${{SAYS:-MIDNIGHT: stand-in}}"; case $XCODEBUILD in hangs) exec {real["sleep"]} 60;; stubborn) trap "" TERM; while :; do {real["sleep"]} 0.1; done;; *) for _ in {{1..200}}; do [ ! -e "$TEST_RUNNER_MIDNIGHT_APP/app" ] || break; {real["sleep"]} 0.05; done; exit $XCODEBUILD;; esac',  # a real test also runs longer than the first look for the app
     }
     (tmp_path / 'bin').mkdir()
     for name, body in tools.items():
@@ -1071,11 +1075,16 @@ def test_the_macs_clock_is_right_after_the_midnight_test(tmp_path):
 
         def is_right(self, times=1):
             calls = self.calls.read_text().splitlines()
-            assert calls[:2] == ['systemsetup -setusingnetworktime off', 'date 123123452026.00'], calls
+            assert calls[:2] == ['systemsetup -setusingnetworktime off', 'date 123123402026.00'], calls
             assert [c.split()[0] for c in calls[2:]] == ['date', 'systemsetup'] * times and calls[-1].endswith('networktime on'), calls
             at = datetime.datetime.strptime(calls[-2], 'date -u %m%d%H%M%Y.%S').replace(tzinfo=datetime.timezone.utc)
             assert abs((datetime.datetime.now(datetime.timezone.utc) - at).total_seconds()) < 30, calls
             assert not self.state.exists()
+            watched = self.dir / 'gahshomar-midnight-clock-app/app'
+            if watched.exists():  # nobody looks for the app any more
+                at = watched.stat().st_mtime_ns
+                time.sleep(0.3)
+                assert watched.stat().st_mtime_ns == at
             if self.started.exists():
                 with pytest.raises(ProcessLookupError):
                     for _ in range(100):  # one that lost its parent is cleared away a moment later
@@ -1086,6 +1095,7 @@ def test_the_macs_clock_is_right_after_the_midnight_test(tmp_path):
 
     passes = Mac('passes', '0')
     code, out = passes.ends()
+    assert "== The app's process" in out and (passes.dir / 'gahshomar-midnight-clock-app/app').read_text().startswith('never-seen '), out
     assert code == 0 and 'MIDNIGHT: stand-in' in out and '::warning' not in out, out
     passes.is_right()
 
@@ -1143,6 +1153,138 @@ def test_the_macs_clock_is_right_after_the_midnight_test(tmp_path):
     p.communicate(timeout=60)
     assert p.returncode == 1
     asked.is_right()
+
+
+def test_the_app_is_closed_for_certain_before_midnight(tmp_path):
+    """The part of ios/scripts/midnight-test.sh that watches the app's process and ends it, with a real process that
+    has the app's path. It says "closed" only of an app that it saw running and that is gone, and never takes that
+    back once the app ran again. A list of processes that cannot be read is not a closed app."""
+    import re
+    import signal
+    import subprocess
+    import time
+    script = open(os.path.join(ROOT, check.MIDNIGHT_SCRIPT), encoding='utf-8').read()
+    watch = re.search(r"^APP_PROCESS=.*$", script, re.M).group(0) + '\n' + re.search(r'^watch_app\(\) \{\n.*?^\}$', script, re.M | re.S).group(0)
+    pattern = re.search(r"^APP_PROCESS='(.*)'$", script, re.M).group(1)
+    bundle = '/Users/runner/Library/Developer/CoreSimulator/Devices/A/data/Containers/Bundle/Application/B/Gahshomar.app'
+    assert re.search(pattern, bundle + '/Gahshomar -GahshomarReset YES') and re.search(pattern, bundle + '/Gahshomar')
+    assert not re.search(pattern, bundle + '/PlugIns/GahshomarWidgets.appex/GahshomarWidgets')
+    (tmp_path / 'bin').mkdir()
+    sleep = shutil.which('sleep')
+    tools = {
+        'sleep': f'exec {sleep} 0.02',
+        # Only this test's own process can be found and ended here.
+        'pgrep': '[ ! -e "$APP/unreadable" ] || { echo >> "$APP/refused"; exit 3; }; pid=$(cat "$APP/pid" 2> /dev/null) || exit 1; ps -o args= -p "$pid" | grep -qE "$2" && echo "$pid"',
+        'xcrun': 'echo "$*" >> "$APP/calls"; if [ "$CLOSES" = simctl ]; then kill -TERM "$(cat "$APP/pid")"; fi',
+    }
+    for name, body in tools.items():
+        (tmp_path / 'bin' / name).write_text('#!/bin/bash\n' + body + '\n')
+        (tmp_path / 'bin' / name).chmod(0o755)
+    stubborn = "trap '' TERM; while :; do /bin/sleep 0.05; done"
+
+    class Watched:
+        def __init__(self, name, closes='simctl'):
+            self.dir, self.apps = tmp_path / name, []
+            self.dir.mkdir()
+            self.log = open(self.dir / 'log', 'w+', encoding='utf-8')
+            self.p = subprocess.Popen(['bash', '-c', watch + '\nwatch_app'], stdout=self.log, stderr=subprocess.STDOUT, start_new_session=True,
+                                      env={**os.environ, 'PATH': f'{tmp_path}/bin:{os.environ["PATH"]}', 'APP': str(self.dir), 'SIM': 'SIM', 'CLOSES': closes})
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            os.killpg(self.p.pid, signal.SIGKILL)
+            self.p.wait()
+            for app in self.apps:
+                app.kill()
+                app.wait()
+            self.log.close()
+
+        def opens(self, name='Gahshomar', body=f'exec -a "$0" {sleep} 60'):
+            app = subprocess.Popen([f'{bundle}/{name}', '-c', body, f'{bundle}/{name}'], executable=shutil.which('bash'))
+            self.apps.append(app)
+            (self.dir / 'pid').write_text(str(app.pid))
+            return app
+
+        def says(self, word):
+            end, said = time.monotonic() + 20, ''
+            while said != word:
+                assert time.monotonic() < end, f'{word!r} was not said, but {said!r}'
+                said = (self.dir / 'app').read_text().split()[0] if (self.dir / 'app').exists() else ''
+                time.sleep(0.02)
+
+        def stays(self, word):
+            at = (self.dir / 'app').stat().st_mtime_ns
+            end = time.monotonic() + 20
+            for _ in range(10):  # ten more looks
+                while (now := (self.dir / 'app').stat().st_mtime_ns) == at:
+                    assert time.monotonic() < end, 'it stopped looking'
+                    time.sleep(0.01)
+                at = now
+                assert (self.dir / 'app').read_text().split()[0] == word
+
+        def told(self):
+            self.log.flush()
+            return (self.dir / 'log').read_text()
+
+    # XCTest closed it: nothing is done from outside. Then it runs again, and is gone again.
+    with Watched('by-xctest') as w:
+        w.says('never-seen')
+        app = w.opens()
+        w.says('running')
+        app.kill()
+        app.wait()
+        w.says('gone')
+        app = w.opens()
+        w.says('running')
+        app.kill()
+        app.wait()
+        (w.dir / 'close').write_text('close')
+        w.says('closed')
+        w.stays('closed')
+        assert not (w.dir / 'calls').exists() and 'kill' not in w.told()
+        app = w.opens()
+        w.says('again')
+        app.kill()
+        app.wait()
+        w.stays('again')
+
+    for closes, body, last in (('simctl', None, 'simctl terminate'), ('no', None, 'it still runs: kill '), ('no', stubborn, 'kill -KILL')):
+        with Watched(f'by-{last[-4:]}-{closes}', closes) as w:
+            app = w.opens(**({'body': body} if body else {}))
+            w.says('running')
+            (w.dir / 'close').write_text('close')
+            w.says('closed')
+            app.wait(timeout=10)
+            assert (w.dir / 'calls').read_text() == 'simctl terminate SIM org.gahshomar.Gahshomar\n'
+            steps = [l for l in w.told().splitlines() if 'still runs' in l]
+            assert last in steps[-1] and len(steps) == {'simctl terminate': 1, 'it still runs: kill ': 2, 'kill -KILL': 3}[last], steps
+
+    # Never seen, or only its widgets: not closed, and the log says what there is.
+    with Watched('widgets') as w:
+        w.opens('PlugIns/GahshomarWidgets.appex/GahshomarWidgets')
+        (w.dir / 'close').write_text('close')
+        w.says('never-seen')
+        w.stays('never-seen')
+        assert 'never seen running' in w.told() and not (w.dir / 'calls').exists()
+
+    # The list cannot be read: what was said last grows old.
+    with Watched('unreadable') as w:
+        w.opens()
+        w.says('running')
+        (w.dir / 'unreadable').write_text('')
+        (w.dir / 'close').write_text('close')
+
+        def refused(times):
+            end = time.monotonic() + 20
+            while not (w.dir / 'refused').exists() or len((w.dir / 'refused').read_text()) < times:
+                assert time.monotonic() < end, 'it stopped looking'
+                time.sleep(0.02)
+        refused(1)
+        before = (w.dir / 'app').read_text()
+        refused(12)
+        assert (w.dir / 'app').read_text() == before and before.startswith('running')
 
 
 def test_what_the_midnight_test_says_turned_the_control(tmp_path):

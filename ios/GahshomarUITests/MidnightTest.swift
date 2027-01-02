@@ -3,7 +3,7 @@ import XCTest
 
 /// The new day after midnight, with the app closed: on the Control Center control, the Home Screen widget and
 /// the Lock Screen's line (qa/decisions.yml control-turns-after-midnight). ios/scripts/midnight-test.sh sets
-/// the Mac's clock to 23:45 and starts this alone, with MIDNIGHT=1, after testControlCenter and
+/// the Mac's clock to 23:40 and starts this alone, with MIDNIGHT=1, after testControlCenter and
 /// testLockScreen have put the control and the line in place. The days are the clock's own.
 /// Each line of the result starts with MIDNIGHT.
 extension GahshomarUITests {
@@ -16,6 +16,8 @@ extension GahshomarUITests {
 
     func testMidnight() throws {
         guard #available(iOS 18.0, *) else { throw XCTSkip("controls came with iOS 18") }
+        // Where midnight-test.sh says whether the Mac has a process of the app, and is asked to end it.
+        let folder = try XCTUnwrap(ProcessInfo.processInfo.environment["MIDNIGHT_APP"], "start this with ios/scripts/midnight-test.sh")
         let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let f = Fmt(lang: .en, names: .iranian)
         let days = DayTimeline.days(ahead: 1)
@@ -39,7 +41,29 @@ extension GahshomarUITests {
         home() // leaving the app tells the control and the widgets its language and day
         let missing = placeWidget(on: system)
         if missing != nil { home() }
-        app.terminate()
+
+        // The app has to be closed, or this shows nothing of a closed app. XCTest is asked first. What counts is
+        // the Mac's list of processes, which midnight-test.sh reads every second: XCTest's own state of the app
+        // comes from the simulator that may just have failed to answer. After 10 seconds the script ends the app itself.
+        func onTheMac() -> String {
+            let words = ((try? String(contentsOfFile: folder + "/app", encoding: .utf8)) ?? "").split(whereSeparator: { $0 == " " || $0 == "\n" })
+            guard words.count == 2, let at = TimeInterval(String(words[1])) else { return "nothing" }
+            let age = Date().timeIntervalSince1970 - at
+            return age < 60 ? String(words[0]) : "nothing for \(Int(age)) seconds"
+        }
+        if let words = askToClose(app) {
+            print("::warning title=MIDNIGHT: XCTest could not close the app::\(words). midnight-test.sh closes it if it still runs.")
+        }
+        try "close".write(toFile: folder + "/close", atomically: true, encoding: .utf8)
+        let patience = Date().addingTimeInterval(120)
+        while onTheMac() != "closed", Date() < patience { sleep(1) }
+        let closing = onTheMac()
+        guard closing == "closed" else {
+            XCTFail("the app could not be closed, so this test says nothing about midnight. The Mac says of it: \(closing)")
+            return
+        }
+        let closedAt = now()
+        print("MIDNIGHT: the app is closed, at \(closedAt): the Mac has no process of it any more")
 
         // When Control Center is opened for the first time after midnight, in the form of the simulator's log:
         // midnight-test.sh compares it with the time at which the control was given the new day.
@@ -95,13 +119,20 @@ extension GahshomarUITests {
         }
         home()
         guard left.contains(where: { $0.name == control.name }) else { throw XCTSkip("no control to check") }
-        XCTAssertLessThan(Date(), midnight.addingTimeInterval(-60), "the Mac was too slow: midnight came before the test was ready")
+        XCTAssertLessThan(Date(), midnight.addingTimeInterval(-90), "the Mac was too slow: midnight came before the test was ready")
 
         // Over midnight on the Home Screen, with nothing touched and the app closed.
         while Date() < midnight.addingTimeInterval(120) { sleep(5) }
         // Network time that puts the Mac's clock right would jump over midnight.
         let jumped = "the Mac's clock was changed during the test: it did not live through midnight"
         XCTAssertLessThan(Date(), midnight.addingTimeInterval(5 * 60), jumped)
+        // "closed" stays only while the app was never seen running again.
+        let over = onTheMac()
+        guard over == "closed" else {
+            XCTFail("the app was not closed over midnight, so this test says nothing about it. The Mac says of it: \(over)")
+            return
+        }
+        print("MIDNIGHT: the app was closed over midnight: the Mac saw no process of it from \(closedAt) to \(now())")
         print("MIDNIGHT: first look on \(new) at \(now())")
         // Until after the second reload at 00:10 (DayTimeline.reloadMinutes), about once a minute.
         while !left.isEmpty {
