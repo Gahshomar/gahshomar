@@ -1258,9 +1258,10 @@ def test_the_macs_clock_is_right_after_the_midnight_test(tmp_path):
             *"list devices"*) echo '{{"devices": {{"com.apple.CoreSimulator.SimRuntime.iOS-26-2": [{{"name": "iPhone 16", "udid": "SIM"}}], "com.apple.CoreSimulator.SimRuntime.watchOS-26-2": [{{"name": "Apple Watch Series 10 (46mm)", "udid": "WATCH"}}]}}}}';;
             *"log stream"*) echo "$IOS_LOG"; exec {real["sleep"]} 60;;
             *"shutdown all"*) echo >> "$CALLS-shutdown";;
+            *" launch "*) echo "$*" > "$RUNNER_TEMP/launched"; exec {real["sleep"]} 60;;  # it may hang
             *"erase all"*) touch "$RUNNER_TEMP/erased"; exit ${{ERASE:-0}};;
             esac''',
-        'xcodebuild': f'[ -d "$TEST_RUNNER_MIDNIGHT_APP" ] || exit 9; case $XCODEBUILD in asks|steps) ;; *) echo $$ > "$STARTED.new"; mv "$STARTED.new" "$STARTED";; esac; echo "${{SAYS:-MIDNIGHT: stand-in}}"; case $XCODEBUILD in hangs) exec {real["sleep"]} 60;; asks) cd "$TEST_RUNNER_MIDNIGHT_APP"; echo "$*" > "$STARTED-with"; touch clock; while [ ! -e clock.done ]; do {real["sleep"]} 0.05; done; touch zone; while [ ! -e zone.done ]; do {real["sleep"]} 0.05; done; [ "$THEN" != hangs ] || {{ echo $$ > "$STARTED"; exec {real["sleep"]} 60; }};; steps) echo "$*" > "$STARTED-with"; for a in clock-1 clock-2 zone; do echo "    t =     1.50s MIDNIGHT asks for $a"; while [ ! -e "$TEST_RUNNER_MIDNIGHT_APP/$a.done" ]; do {real["sleep"]} 0.05; done; done; {real["sleep"]} 0.5; [ "$THEN" != hangs ] || {{ echo $$ > "$STARTED.new"; mv "$STARTED.new" "$STARTED"; exec {real["sleep"]} 60; }};; stubborn) trap "" TERM; while :; do {real["sleep"]} 0.1; done;; *) for _ in {{1..200}}; do [ ! -e "$TEST_RUNNER_MIDNIGHT_APP/app" ] || break; {real["sleep"]} 0.05; done; exit $XCODEBUILD;; esac',  # a real test also runs longer than the first look for the app
+        'xcodebuild': f'[ -d "$TEST_RUNNER_MIDNIGHT_APP" ] || exit 9; case $XCODEBUILD in asks|steps) ;; *) echo $$ > "$STARTED.new"; mv "$STARTED.new" "$STARTED";; esac; echo "${{SAYS:-MIDNIGHT: stand-in}}"; case $XCODEBUILD in hangs) exec {real["sleep"]} 60;; asks) cd "$TEST_RUNNER_MIDNIGHT_APP"; echo "$*" > "$STARTED-with"; touch away; while [ ! -e away.done ]; do {real["sleep"]} 0.05; done; touch clock; while [ ! -e clock.done ]; do {real["sleep"]} 0.05; done; touch zone; while [ ! -e zone.done ]; do {real["sleep"]} 0.05; done; [ "$THEN" != hangs ] || {{ echo $$ > "$STARTED"; exec {real["sleep"]} 60; }};; steps) echo "$*" > "$STARTED-with"; for a in clock-1 clock-2 zone; do echo "    t =     1.50s MIDNIGHT asks for $a"; while [ ! -e "$TEST_RUNNER_MIDNIGHT_APP/$a.done" ]; do {real["sleep"]} 0.05; done; done; {real["sleep"]} 0.5; [ "$THEN" != hangs ] || {{ echo $$ > "$STARTED.new"; mv "$STARTED.new" "$STARTED"; exec {real["sleep"]} 60; }};; stubborn) trap "" TERM; while :; do {real["sleep"]} 0.1; done;; *) for _ in {{1..200}}; do [ ! -e "$TEST_RUNNER_MIDNIGHT_APP/app" ] || break; {real["sleep"]} 0.05; done; exit $XCODEBUILD;; esac',  # a real test also runs longer than the first look for the app
     }
     (tmp_path / 'bin').mkdir()
     for name, body in tools.items():
@@ -1399,6 +1400,7 @@ def test_the_macs_clock_is_right_after_the_midnight_test(tmp_path):
             assert code == 0 and 'not covered: the complications' in out and '::warning' not in out and 'background refresh' not in out, out
         with_ = (watch.dir / 'started-with').read_text()
         assert 'platform=watchOS Simulator,id=WATCH' in with_ and '-only-testing:GahshomarWatchUITests/WatchUITests/testMidnight' in with_
+        assert (watch.dir / 'launched').read_text() == 'simctl launch WATCH com.apple.NanoSettings\n'
         calls = watch.calls.read_text().splitlines()
         assert calls[:2] == ['systemsetup -setusingnetworktime off', 'date 123023502026.00'] and '2358' in calls[2], calls
         assert calls[3] == 'systemsetup -settimezone Pacific/Honolulu' and calls[4].startswith('date -u '), calls

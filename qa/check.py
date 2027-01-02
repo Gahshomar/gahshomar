@@ -856,17 +856,22 @@ def control_turns_after_midnight(files):
 WATCH_APP = 'ios/GahshomarWatch/WatchApp.swift'
 WATCH_WIDGETS = 'ios/GahshomarWatchWidgets/Complications.swift'
 WATCH_MIDNIGHT = 'ios/GahshomarWatchUITests/MidnightTest.swift'
+WATCH_UI_TEST = 'ios/GahshomarWatchUITests/WatchUITests.swift'
 WATCH_NEW_DAY = {
     WATCH_APP: [('.NSCalendarDayChanged', 'does not hear of a new day'), ('.NSSystemTimeZoneDidChange', 'does not hear of a new time zone'),
                 ('.NSSystemClockDidChange', 'does not hear of a changed clock'), ('.onReceive(Self.notices) { _ in lookAtTheClock() }', 'does nothing when it hears of a new day'),
                 ('if p == .active { lookAtTheClock() }', 'does not read the day again when it comes to the front'),
-                ('TimelineView(.explicit(DayTimeline.days().dropFirst().map(', 'does not give the coming midnights to watchOS (Always On)'),
-                ('DayTimeline.days(from: max(moment, Date()), ahead: 0)', 'does not draw the day of the moment it is drawn for'),
+                ('TimelineView(.explicit(DayTimeline.starts()))', 'does not give the start of today and the coming midnights to watchOS (Always On)'),
+                ('DayTimeline.shown(at: moment.date, ', 'does not draw the day of the moment it is drawn for'),
                 ('.onChange(of: today) { _, _ in date = nil }', 'leaves the converter on the old day'),
                 ('model.refreshToday()\n', 'does not read the day again'), ('WidgetCenter.shared.reloadAllTimelines()', 'does not ask the complications to reload')],
+    DAY_TIMELINE: [('return [cal.startOfDay(for: now)] + days(', 'gives the watch app only midnights to come, and it shows tomorrow')],
+    WATCH_UI_TEST: [('func testWatchOnTheClock()', 'no start of the watch app without the fixed day')],
     WATCH_WIDGETS: [('entries: days.map {', 'the complications do not have the days of DayTimeline'), ('.after(days[1].date)', 'the complications do not ask again at midnight')],
     WATCH_MIDNIGHT: [('func testMidnight()', 'no testMidnight'), ('after: midnight), app.state == .runningForeground {', 'an app that was put away passes for an open one'),
                      ('let waited = state == .runningBackground || state == .runningBackgroundSuspended', 'an app that was started anew passes for one in the background'),
+                     ('XCTAssertNotEqual(eve, .runningForeground', 'an app still in front just before midnight passes for one in the background'),
+                     ('if away && waited {', 'an app that left the front only after midnight passes for one in the background'),
                      ('XCTFail(app.state == .runningForeground ?', 'an open app on the old day does not fail'),
                      ('XCTFail("shown again after midnight', 'an old day after the background does not fail'), ('XCTFail("the time zone changed', 'an old time zone does not fail')],
 }

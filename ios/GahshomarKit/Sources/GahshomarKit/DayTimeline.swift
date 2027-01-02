@@ -31,6 +31,21 @@ public enum DayTimeline {
         return out
     }
 
+    /// When a screen that stays open is drawn anew (TimelineView, the Apple Watch app): the start of today and of
+    /// each of the next days. Today's comes first because it is in the past: with future dates alone, watchOS
+    /// draws the first of them at once, and the app showed tomorrow (ios.yml run 53259387268).
+    public static func starts(from now: Date = Date(), in zone: TimeZone = .current) -> [Date] {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = zone
+        return [cal.startOfDay(for: now)] + days(from: now, in: zone).dropFirst().map(\.date)
+    }
+
+    /// The day such a screen shows when it is drawn for `moment`: that moment's, which can be a few minutes ahead
+    /// (Always On), or today if the moment has passed. `fixed` is the tests' day and goes before both.
+    public static func shown(at moment: Date, now: Date = Date(), fixed: String? = nil, in zone: TimeZone = .current) -> String {
+        fixed ?? days(from: max(moment, now), ahead: 0, in: zone)[0].iso
+    }
+
     /// When a widget asks for its next timeline, in minutes after the day's start. Each request also reloads
     /// the Control Center control, which has no timeline. iOS may run a reload late or drop it, so there are
     /// a few more in the same night. WidgetKit wants them at least about five minutes apart.

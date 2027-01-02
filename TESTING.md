@@ -141,7 +141,10 @@ step after it, as for the iPhone. It should take about 16 minutes (an estimate; 
 
 1. **Open and untouched.** Today is on the screen, last touched about 45 seconds before midnight. The app has to
    be in front still when the new day is seen.
-2. **In the background.** The clock goes to 23:58 of the same day, midnight passes, and the app is shown again.
+2. **In the background.** Home is pressed, again if the app stays in front, and as a last way the watch's Settings are
+   opened; the picture `midnight-2-away` shows what is there then. An app that is in front 3 seconds before midnight, or
+   20 seconds after it, fails it.
+   The clock goes to 23:58 of the same day, midnight passes, and the app is shown again.
    When watchOS ended the app meanwhile, this is a warning, "the background is not checked", and not a failure.
 3. **Another time zone,** with the app open: Honolulu, where it is still the day before. When the Mac's zone cannot
    be changed, or the simulator does not tell its programs of it, this is a warning, "the time zone is not checked".
@@ -150,6 +153,11 @@ Each time the weekday, the date, the first item of Coming up and its days left h
 start with `MIDNIGHT` say so, and how many seconds late it was. Read them, and the warnings, also when the job is
 green. "The app is not in front any more" means that the test saw nothing of an open app. Without the result
 lines of 1 and 2 (for 2 also the warning) the step fails.
+
+The first run on master (53259387268) found that the open app showed tomorrow, at every hour: watchOS had been given
+only midnights to come, and it draws the first date of such a list at once, though Apple's documentation says that it
+takes the current date. All other watch tests had a fixed day. So `testWatchOnTheClock`, in the normal watch steps on
+both sizes, starts the app without one and compares it with the clock, and `DayTimelineTests` checks the list and the day.
 
 What it does not show:
 

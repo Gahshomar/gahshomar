@@ -53,8 +53,8 @@ struct WatchRoot: View {
         let _ = (model.today, zone)
         // With the wrist down (Always On) the app is inactive, and watchOS draws only what stands in a
         // TimelineView, up to five minutes ahead: so the day comes from the moment it is drawn for.
-        TimelineView(.explicit(DayTimeline.days().dropFirst().map(\.date))) { moment in
-            pages(today: day(at: moment.date))
+        TimelineView(.explicit(DayTimeline.starts())) { moment in
+            pages(today: DayTimeline.shown(at: moment.date, fixed: UserDefaults.standard.string(forKey: "GahshomarToday")))
         }
         .environment(\.layoutDirection, model.prefs.lang.isRTL ? .rightToLeft : .leftToRight)
         .environment(\.locale, model.prefs.lang.locale)
@@ -77,11 +77,6 @@ struct WatchRoot: View {
             }
             .tabViewStyle(.verticalPage)
         }
-    }
-
-    /// The day at a moment of the timeline, or now if that is later; the tests' fixed day if there is one.
-    private func day(at moment: Date) -> String {
-        UserDefaults.standard.string(forKey: "GahshomarToday") ?? DayTimeline.days(from: max(moment, Date()), ahead: 0)[0].iso
     }
 
     private func lookAtTheClock() {

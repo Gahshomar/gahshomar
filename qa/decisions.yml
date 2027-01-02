@@ -1072,8 +1072,10 @@ rules:
       clock. Then the complications are asked to reload. They have today and the next seven days, each from its local midnight
       (DayTimeline), and ask for a new timeline at each midnight, so that a change of the time zone is
       right on them at the next midnight of the old zone at the latest, or when the app is opened.
-      Apple promises the exact time of neither. ios.yml lives through two midnights with the app open
-      and in the background, and a stale date fails it.
+      Apple promises the exact time of neither. The list for the system begins with the start of today:
+      with only midnights to come, the open app showed tomorrow (ios.yml run 53259387268). ios.yml
+      lives through two midnights with the app open and in the background, and a stale date fails it;
+      its other watch tests start the app once without their fixed day.
     applies: [watch]
     auto: apple_watch_turns_at_midnight
     review: >-
