@@ -996,6 +996,51 @@ def mac_turns_at_midnight(files):
     return bad
 
 
+LINUX_CLOCK = 'linux/common/src/clock.rs'
+KDE_CLOCK = 'kde/app/src/bridge.rs'
+LINUX_NEW_DAY = 'linux/tests/new-day.py'
+LINUX_NEW_DAY_HOST = 'linux/tests/new-day.sh'
+GNOME_EXTENSION = 'linux/gnome-shell/gahshomar@gahshomar.org/extension.js'
+# The places each workflow's job `new-day` has to look at.
+LINUX_PLACES = {'linux.yml': 'service signal search panel tray gtk gnome-shell stopped', 'kde.yml': 'service kde plasma stopped'}
+
+
+def linux_turns_at_midnight(files):
+    """The Linux apps never take the time zone from jiff's memory nor, in a Flatpak, from their start; an open menu of
+    the GNOME extension follows today; and the job `new-day` of linux.yml and kde.yml passes the test on the real
+    clock, with a step right after it that always puts the clock right."""
+    bad = []
+    clock = read_or_none(LINUX_CLOCK) or ''
+    if 'reset_system_time_zone_cache();\n    jiff::ZonedDateTime::now()' not in clock or clock.count('ZonedDateTime::now()') != 1:
+        bad.append(f'{LINUX_CLOCK}: reads the time without clearing jiff\'s memory of the time zone first')
+    bad += [f'{f}: in a Flatpak it keeps the time zone it was started with' for f in (LINUX_CLOCK, KDE_CLOCK)
+            if not re.search(r'read_to_string\((root\.join\()?"/?run/host/monitor/timezone"\)', read_or_none(f) or '')]
+    bad += [f'{f}: reads the date past {LINUX_CLOCK}' for f in files
+            if f.startswith('linux/') and f.endswith('.rs') and f != LINUX_CLOCK and re.search(r'\bjiff::|\bZonedDateTime\b', read_or_none(f) or '')]
+    menu = read_or_none(GNOME_EXTENSION) or ''
+    if 'if (this._sel === old) {\n            this._sel = t;' not in menu or "['EventsChanged', 'DayChanged'].map(" not in menu:
+        bad.append(f'{GNOME_EXTENSION}: a menu left open stays on the old day')
+    test = read_or_none(LINUX_NEW_DAY) or ''
+    if any(what not in test for what in ("phase('midnight', ", "phase('eight hours on at once', ", "phase(f'time zone {HOME_ZONE} to {AWAY}', ", "phase(f'time zone {AWAY} to {HOME_ZONE}', ")):
+        bad.append(f'{LINUX_NEW_DAY}: leaves out midnight, the eight hours or the change of the time zone')
+    if any(not re.search(r'say\(f.*: ' + word + r'.*, bad=True\)', test) for word in ('STALE', 'NOT CHECKED: {error}')) or 'sys.exit(1 if failed else 0)' not in test:
+        bad.append(f'{LINUX_NEW_DAY}: a place on the old day, or one that could not be looked at, does not fail the test')
+    host = read_or_none(LINUX_NEW_DAY_HOST) or ''
+    if '/web/e2e/real-clock.sh\n' not in host or re.search(r'\bdate -|timedatectl', host):
+        bad.append(f'{LINUX_NEW_DAY_HOST}: sets the clock itself, past {WEB_CLOCK}, which refuses anywhere but on GitHub\'s runners')
+    for workflow, places in LINUX_PLACES.items():
+        wf = f'.github/workflows/{workflow}'
+        job = (yaml.safe_load(read_or_none(wf) or '') or {}).get('jobs', {}).get('new-day') or {}
+        steps = job.get('steps') or []
+        at = [i for i, s in enumerate(steps) if LINUX_NEW_DAY_HOST + ' ' in str(s.get('run'))]
+        if job.get('if') or job.get('continue-on-error') or len(at) != 1 or steps[at[0]].get('if') or steps[at[0]].get('continue-on-error') \
+                or not str(steps[at[0]].get('run')).strip().endswith(f'{LINUX_NEW_DAY} /out /src/new-day-apps {places}'):
+            bad.append(f'{wf}: no required job new-day that looks at {places}')
+        elif [(s.get('run'), s.get('if')) for s in steps[at[0] + 1:at[0] + 2]] != [(WEB_CLOCK + ' restore', 'always()')]:
+            bad.append(f'{wf}: no step right after the new day that always puts the clock right')
+    return bad
+
+
 GARMIN_MANIFEST = 'garmin/manifest.xml'
 GARMIN_PRODUCT = re.compile(r'<iq:product id="([^"]+)"')
 # The website says the number three times in each language (the card, the page's lede and its button).
@@ -2033,7 +2078,7 @@ CHECKS = {f.__name__: f for f in [ci_runs_what_changed, release_needs_passing_te
                                   months_of_1290_to_1303_one_table, clear_all_beside_title,
                                   lock_line_between_dates, windows_no_agent_registry,
                                   web_offline_by_workbox, web_labels_from_strings, widgets_timeline_week_ahead, control_turns_after_midnight, apple_watch_turns_at_midnight,
-                                  windows_turns_at_midnight, mac_turns_at_midnight,
+                                  windows_turns_at_midnight, mac_turns_at_midnight, linux_turns_at_midnight,
                                   site_garmin_watch_count, garmin_starts_in_english, garmin_watches_checked_in_ci,
                                   android_long_names_whole, wear_reads_the_day_again, android_language_with_system,
                                   android_cover_screen_widget, wear_os_4_minimum,

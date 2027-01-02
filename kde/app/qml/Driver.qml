@@ -10,6 +10,8 @@
 //    what each control does, and the same width checks.
 //  - restart-1 … restart-5: change everything, close or be killed, and check what a new run
 //    shows (tests/restart.sh starts, closes and kills the app).
+//  - new-day: says which day is on screen each time it is another, for linux/tests/new-day.py,
+//    which moves the clock over midnight. It only reads, and ends with the app.
 // Every check that fails prints "[drive] FAIL ..." and the app exits with status 1.
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -41,6 +43,7 @@ Item {
         const k2 = out.indexOf(":")
         if (k2 >= 0) { appletDir = out.slice(k2 + 1); out = out.slice(0, k2) }
         log("start " + script + " -> " + out)
+        if (script === "new-day") { newDay.start(); return }
         root.requestActivate() // inactive windows draw selections pale
         if (script === "shots") shots()
         else if (script === "sweep") sweep()
@@ -68,6 +71,26 @@ Item {
         tick.start()
     }
     Timer { id: tick; onTriggered: drv.next() }
+
+    // ---- the day on screen: the selected date, the day marked as today, the days left to an event ----
+    Timer {
+        id: newDay
+        interval: 300; repeat: true
+        property string seen: ""
+        onTriggered: {
+            const date = drv.find("selLong"), up = drv.find("ev-n1"), stack = [drv.find("c-grid")]
+            let mark = null
+            while (!mark && stack.length) {
+                const it = stack.pop()
+                if (it && it.objectName.startsWith("day-") && it.modelData.today) mark = it
+                else if (it) stack.push(...it.children)
+            }
+            const now = JSON.stringify({
+                date: date ? drv.find("selWday").text + " " + date.text : "", mark: mark ? mark.objectName.slice(4) : "",
+                left: up ? up.Accessible.name.split(", ").pop() : "" })
+            if (now !== seen) { seen = now; drv.log("day " + now) }
+        }
+    }
 
     // ---- finding and pressing things ----
     function find(name, from) {

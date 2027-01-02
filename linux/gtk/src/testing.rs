@@ -11,6 +11,8 @@
 //!
 //! - `panes`: where the divider between the month and the side column is, for
 //!   `linux/tests/gtk.sh drag`, which drags it with the mouse in the app as people run it.
+//! - `new-day`: the day on screen, each time it is another, for `linux/tests/new-day.py`, which
+//!   moves the clock over midnight. It only reads the window and ends with the app.
 //!
 //! Pictures go to `GAHSHOMAR_TEST_OUT` (default `test-out`), drawn at
 //! `GAHSHOMAR_TEST_SCALE` (default 1). Problems are printed as `FAIL ...` lines
@@ -83,6 +85,7 @@ pub fn run_if_asked(ui: &Rc<Ui>) -> bool {
             "restart-check" => restart_check(&ui, &run).await,
             "restart-empty" => restart_empty(&ui, &run).await,
             "panes" => panes(&ui, &run).await,
+            "new-day" => new_day(&ui).await,
             other => run.fail(format!("unknown test {other}")),
         }
         let n = run.fails.borrow().len();
@@ -1163,6 +1166,36 @@ async fn panes(ui: &Rc<Ui>, run: &Run) {
     println!("PANES handle={} y={} side={side} saved={saved}", at.x().round() as i32 + m, at.y().round() as i32 + m);
     run.check(side == saved, || format!("the side column is {side} wide, the settings say {saved}"));
     screen_shot(ui, run, &format!("panes-{side}"));
+}
+
+// ---- the new day, for the test that moves the clock ----
+
+/// Prints `DAY {"date", "mark", "left"}` whenever one of them is another on screen: the selected day's date,
+/// the day marked as today in the month, and the days left to the event `n1`. Read from the widgets: what
+/// the app knows but does not draw does not count.
+async fn new_day(ui: &Ui) {
+    let mut seen = String::new();
+    loop {
+        let w = win(ui);
+        let label = |root: &gtk::Widget, f: &dyn Fn(&gtk::Widget) -> bool| {
+            find(root, f).and_downcast::<gtk::Label>().map(|l| l.text().to_string())
+        };
+        let day = |b: &gtk::Widget| b.is::<gtk::Button>() && Day::parse_iso(&b.widget_name()).is_ok();
+        let mark = find(&w, |b| day(b) && find(b, |n| n.has_css_class("today")).is_some());
+        let left =
+            find(&w, |r| r.widget_name() == "event:n1").and_then(|r| label(&r, &|l| l.has_css_class("gs-countdown")));
+        let now = serde_json::json!({
+            "date": label(&w, &|l| l.widget_name() == "big"),
+            "mark": mark.map(|b| b.widget_name().to_string()),
+            "left": left,
+        })
+        .to_string();
+        if now != seen {
+            println!("DAY {now}");
+            seen = now;
+        }
+        wait(300).await;
+    }
 }
 
 // ---- the restart test: what the user entered is there when the app opens again ----
