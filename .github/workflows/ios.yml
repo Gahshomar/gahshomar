@@ -13,7 +13,7 @@ on:
   push:
     branches: [master]
     # Everything in ios/ except the Mac app's own files (macos.yml) and scripts not used here.
-    paths: ['core/**', 'ffi/**', 'ios/**', '!ios/GahshomarMac/**', '!ios/GahshomarMacWidgets/**', '!ios/GahshomarMacUITests/**', '!ios/mac.yml', '!ios/scripts/**', 'ios/scripts/build-core.sh', 'ios/scripts/install-xcodegen.sh', 'ios/scripts/simulator.sh', 'ios/scripts/record.sh', 'ios/scripts/caption_recordings.py', 'ios/scripts/watch-pages.sh', 'ios/scripts/watch-sync-test.sh', 'ios/scripts/midnight-test.sh', 'ios/scripts/date-symbols/**', '!ios/*testflight-version.txt', 'Cargo.toml', 'Cargo.lock', 'qa/caption_video.py', 'qa/media.py', '.github/workflows/ios.yml']
+    paths: ['core/**', 'ffi/**', 'ios/**', '!ios/GahshomarMac/**', '!ios/GahshomarMacWidgets/**', '!ios/GahshomarMacUITests/**', '!ios/mac.yml', '!ios/scripts/**', 'ios/scripts/build-core.sh', 'ios/scripts/install-xcodegen.sh', 'ios/scripts/simulator.sh', 'ios/scripts/record.sh', 'ios/scripts/sample-stalls.sh', 'ios/scripts/caption_recordings.py', 'ios/scripts/watch-pages.sh', 'ios/scripts/watch-sync-test.sh', 'ios/scripts/midnight-test.sh', 'ios/scripts/date-symbols/**', '!ios/*testflight-version.txt', 'Cargo.toml', 'Cargo.lock', 'qa/caption_video.py', 'qa/media.py', '.github/workflows/ios.yml']
 
 permissions:
   contents: read
@@ -161,12 +161,15 @@ jobs:
           xcrun simctl list devices | grep "$SIM"
           ios/scripts/record.sh start "$SIM" ios/videos/iphone-se-ui-tests.mp4
           trap 'ios/scripts/record.sh stop' EXIT
+          set -o pipefail
+          # Twice the app did not answer after testAddEditDeleteEvent had deleted the event (51718335011, 53325556152).
           xcodebuild test-without-building -project ios/Gahshomar.xcodeproj -scheme Gahshomar \
             -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath ios/DerivedData \
             -skip-testing:GahshomarUITests/GahshomarUITests/testLayouts \
-            -resultBundlePath ios/SEResults.xcresult
+            -resultBundlePath ios/SEResults.xcresult 2>&1 | ios/scripts/sample-stalls.sh ios/stalls
       # What the app itself wrote (for the device's search: when it asked for the write and what the
-      # search answered). The simulator's log in the test results cannot be read without a Mac.
+      # search answered). The simulator's whole log is in the test results too, as system.logarchive; without
+      # a Mac the Rust crate macos-unifiedlogs reads it.
       - name: The app's own log lines after a failure
         if: failure() && contains(fromJSON('["ui", "ui-system", "ipad", "small"]'), matrix.suite)
         run: |
@@ -176,6 +179,9 @@ jobs:
           # What the simulator's own search said about the app's items in the same time.
           xcrun simctl spawn booted log show --last 90m --style compact \
             --predicate 'eventMessage CONTAINS "org.gahshomar" AND (process == "searchd" OR process CONTAINS[c] "spotlight")' | tail -n 200 || true
+          # Whether iOS had read the events' names for Shortcuts after the app asked it to (NameTeller).
+          xcrun simctl spawn booted log show --last 90m --style compact \
+            --predicate 'process == "linkd" AND eventMessage CONTAINS "LNFetchAppShortcutParameters"' | tail -n 200 || true
       # After the log lines above, which are read by the clock, and only when the tests have passed: it uses
       # the control and the Lock Screen's line that they placed.
       - name: Over midnight (Control Center, Home Screen, Lock Screen)
@@ -296,6 +302,7 @@ jobs:
           path: |
             ios/TestResults.xcresult
             ios/SEResults.xcresult
+            ios/stalls
             ios/MidnightResults.xcresult
           if-no-files-found: ignore
 
@@ -390,7 +397,8 @@ jobs:
           run || { ! grep -q "^Test Case .* started" test.log && echo "No test started: trying once more" && run; } || ok=1
           exit $ok
       # What the app itself wrote (for the device's search: when it asked for the write and what the
-      # search answered). The simulator's log in the test results cannot be read without a Mac.
+      # search answered). The simulator's whole log is in the test results too, as system.logarchive; without
+      # a Mac the Rust crate macos-unifiedlogs reads it.
       # After a passing run of the system tests too: testSearch on the newest iOS did not find the app's
       # event three runs in a row (2026-12-30/31), and a pass has to show when the search answered as well.
       - name: The app's own log lines after a failure

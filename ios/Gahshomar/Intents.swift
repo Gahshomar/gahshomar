@@ -1,6 +1,7 @@
 import AppIntents
 import Foundation
 import GahshomarKit
+import OSLog
 
 // Siri, Shortcuts and Spotlight: today's Persian date, converting a date either way, and how long
 // until one of your yearly events. All answers come from the core, in the app's language.
@@ -103,7 +104,11 @@ struct EventQuery: EntityStringQuery {
     func entities(matching string: String) async throws -> [EventEntity] {
         all().filter { $0.title.localizedCaseInsensitiveContains(string) }
     }
-    func suggestedEntities() async throws -> [EventEntity] { all() }
+    func suggestedEntities() async throws -> [EventEntity] {
+        GahshomarShortcuts.names.answered() // before they are read
+        GahshomarShortcuts.log.notice("the system reads the events' names")
+        return all()
+    }
 }
 
 struct DaysUntilEventIntent: AppIntent {
@@ -131,11 +136,19 @@ struct DaysUntilEventIntent: AppIntent {
 }
 
 struct GahshomarShortcuts: AppShortcutsProvider {
-    /// Tells iOS and macOS the events' names, for "Days Until Event". Away from the main thread: Apple does
-    /// not say how long it takes, and the app did not answer after an event was deleted (2026-12-25).
-    /// One after the other, so that the last one tells the latest names.
-    static func tellNames() { queue.async { updateAppShortcutParameters() } }
+    /// Tells iOS and macOS the events' names, for "Days Until Event", one request at a time (NameTeller).
+    static func tellNames() { names.tell() }
+
+    static let names = NameTeller(
+        now: { Double(DispatchTime.now().uptimeNanoseconds) / 1e9 },
+        later: { queue.asyncAfter(deadline: .now() + $0, execute: $1) },
+        ask: {
+            log.notice("asks the system to read the events' names")
+            GahshomarShortcuts.updateAppShortcutParameters()
+        })
+    /// Away from the main thread: Apple does not say how long a request takes.
     private static let queue = DispatchQueue(label: "org.gahshomar.shortcuts", qos: .utility)
+    fileprivate static let log = Logger(subsystem: "org.gahshomar.Gahshomar", category: "shortcuts")
 
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: TodayPersianDateIntent(), phrases: [

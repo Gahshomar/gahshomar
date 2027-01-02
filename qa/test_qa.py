@@ -885,6 +885,28 @@ def test_ios_recording_is_waited_for_and_checked(tmp_path, how, said):
     assert subprocess.run(['bash', script, 'stop'], env=env, capture_output=True, text=True).stdout == ''
 
 
+@pytest.mark.parametrize('result', [0, 65])
+def test_ios_stall_is_sampled_while_it_lasts(tmp_path, result):
+    """ios/scripts/sample-stalls.sh: passes the tests' output on, samples the app when XCTest says that it is not
+    idle, and leaves xcodebuild's result as it is (the step sets pipefail)."""
+    import yaml
+    (tmp_path / 'pgrep').write_text('#!/bin/sh\necho 4711\n')
+    (tmp_path / 'sample').write_text('#!/bin/sh\necho "threads of $1" > "$5"\n')
+    for name in ('pgrep', 'sample'):
+        (tmp_path / name).chmod(0o755)
+    env = dict(os.environ, PATH=f'{tmp_path}:{os.environ["PATH"]}')
+    script, out = os.path.join(ROOT, 'ios/scripts/sample-stalls.sh'), tmp_path / 'stalls'
+    lines = ['Test Case started', '  t = 70.1s  App event loop idle notification not received, will attempt to continue.', r'a \n b', 'end']
+    r = subprocess.run(['bash', '-c', 'set -eo pipefail; (printf "%s\\n" "$@"; exit $RESULT) | "$SCRIPT" "$OUT"', 'x', *lines],
+                       env=dict(env, RESULT=str(result), SCRIPT=script, OUT=str(out)), capture_output=True, text=True)
+    assert r.returncode == result
+    said = r.stdout.splitlines()
+    assert [x for x in said if x in lines] == lines and 'threads of 4711' in said
+    assert [p.name for p in out.iterdir()] == ['stall-1.txt']
+    step = next(s['run'] for s in yaml.safe_load(check.text_of('.github/workflows/ios.yml'))['jobs']['ios']['steps'] if 'SEResults' in s.get('run', ''))
+    assert step.index('set -o pipefail') < step.index('xcodebuild') < step.index('2>&1 | ios/scripts/sample-stalls.sh ios/stalls')
+
+
 def test_ios_recording_that_cannot_be_read_fails_after_the_others(tmp_path, monkeypatch, capsys):
     import runpy
     main = runpy.run_path(os.path.join(ROOT, 'ios/scripts/caption_recordings.py'))['main']
