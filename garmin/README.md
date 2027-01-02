@@ -13,6 +13,11 @@ midnight for the complication, which a setting turns off (`Publish` in `source/A
   `source/ConvertView.mc` draws it and answers buttons, taps and moving fingers.
   A tap also calls `onSelect` and a swipe `onNextPage`: answering those hides the
   touch from `onTap` and `onSwipe`, so in the converter buttons are read in `onKey`.
+- `source/Day.mc` turns a view that stays on the screen to the new day: between `onShow` and
+  `onHide` it compares the day every 30 seconds, and asks for a drawing only when it is another
+  one. Garmin allows timers in an app and in a glance, three at a time as a rule; each of ours
+  uses one. Of all the views only the converter keeps a day, the others ask `Cal.today()` each
+  time they draw.
 - `source/CoreTables.mc` and `test/Golden.mc` are generated from the Rust core
   (`core/examples/garmin_table.rs`): Monkey C cannot run the core, so the watch
   walks its table of Persian year lengths.
@@ -38,6 +43,9 @@ midnight for the complication, which a setting turns off (`Publish` in `source/A
   what happened to `midnight.txt`; that step never fails the run. CI runs it for a
   dozen watches (every fēnix 8 among them) on every push to master, and for every watch weekly and whenever the manifest changes
   (`all-models` job).
+- The new day: `tools/ci-midnight.sh` sets the clock of GitHub's runner to just before midnight
+  and waits, on fr965, with Today, the converter and the glance open, then for the wake-up and the
+  date on a watch face. It refuses to run anywhere else. What it cannot show is in `TESTING.md`.
 - Watches: the products in `manifest.xml`: round, with Connect IQ API 4.2 or newer
   and 64 KB for a glance. A new one stays only when `check-devices.py` and the
   `all-models` job pass for it; of the 21 tried on 2027-01-01 (issue #353) 15 passed and

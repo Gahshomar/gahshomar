@@ -5,6 +5,7 @@ import Toybox.WatchUi;
 //! The app's two first pages: Today and Coming up. Down from Coming up opens the converter.
 class MainView extends WatchUi.View {
     var page as Number = 0;
+    var days as DayTimer = new DayTimer();
     // Where Today last drew, for the tests: the top of the weekday, the top and the bottom of
     // the occasion's lines, and how wide they are with their dot (0 without an occasion).
     var _drawn as Array<Number> = [0, 0, 0, 0] as Array<Number>;
@@ -18,6 +19,25 @@ class MainView extends WatchUi.View {
     function onShow() as Void {
         Occasions.upcoming(Cal.today());
         Walk.page(page.toString());
+        days.start(method(:look));
+    }
+
+    function onHide() as Void {
+        days.stop();
+    }
+
+    function look() as Void {
+        newDay(Cal.today());
+    }
+
+    //! Draws the page again when `today` is another day: Today, or Coming up with its days left.
+    function newDay(today as Number) as Boolean {
+        if (!days.turned(today)) {
+            return false;
+        }
+        Occasions.upcoming(today); // before the drawing, as in onShow
+        WatchUi.requestUpdate();
+        return true;
     }
 
     function onUpdate(dc as Dc) as Void {
@@ -50,6 +70,7 @@ class MainView extends WatchUi.View {
         var big = top;
         var mid = big < Txt.L ? Txt.L : Txt.M;
         var next = Occasions.upcoming(today);
+        Seen.shown("today", today, next.size() > 0 ? (next[0][0] as Number) - today : null);
         var dot = hS / 5;
         var f = Txt.M;
         var lines = [] as Array<String>;
@@ -144,6 +165,7 @@ class MainView extends WatchUi.View {
             count = 1;
         }
         var items = Occasions.upcoming(today);
+        Seen.shown("coming", today, items.size() > 0 ? (items[0][0] as Number) - today : null);
         if (items.size() > count) {
             items = items.slice(0, count);
         }

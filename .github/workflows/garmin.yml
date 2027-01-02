@@ -10,7 +10,7 @@ name: Garmin
 on:
   push:
     branches: [master]
-    paths: ['garmin/**', 'core/**', 'Cargo.toml', 'Cargo.lock', '.github/actions/garmin-sim/**', '.github/workflows/garmin.yml']
+    paths: ['garmin/**', 'core/**', 'Cargo.toml', 'Cargo.lock', '.github/actions/garmin-sim/**', '.github/workflows/garmin.yml', 'web/e2e/real-clock.sh']
   schedule:
     - cron: '17 4 * * 1' # weekly: refresh the watch definitions
 
@@ -207,6 +207,32 @@ jobs:
           path: out/
           if-no-files-found: ignore
 
+  midnight:
+    # The new day without a made-up date (rule garmin-battery, issue #379): this job's computer gets a clock just
+    # before midnight and the simulator lives through it, three times. A job of its own, so that nothing else
+    # meets the wrong time and a failure here costs no second hour of screenshots. The step after the night always
+    # puts the clock right, and only then are the pictures of that night uploaded.
+    name: The new day on a real clock
+    needs: devices
+    runs-on: ubuntu-latest
+    # 15 for the night, and 25 for the rest (3 as a rule; 22 when the package servers are slow, see the build job).
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/garmin-sim
+      - name: The new day on a real clock (app, glance, watch face)
+        timeout-minutes: 15
+        run: xvfb-run -a -s "-screen 0 1600x1200x24" garmin/tools/ci-midnight.sh /tmp/key.der midnight fr965
+      - name: Put the clock back
+        if: always()
+        run: web/e2e/real-clock.sh restore
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() }}
+        with:
+          name: garmin-midnight
+          path: midnight/
+          if-no-files-found: ignore
+
   more-models:
     # The other fēnix 8 sizes and the smallest screens, on every push too: the
     # widths where text runs out of room first, and the watch the app is tried on.
@@ -311,8 +337,8 @@ jobs:
     # that waits for a skipped one is skipped too unless its `if` says otherwise: so each result
     # is named here, and only all-models may be skipped, when the plan did not ask for it.
     name: Store package
-    needs: [tables, devices, build, more-models, plan, all-models]
-    if: ${{ !cancelled() && needs.tables.result == 'success' && needs.devices.result == 'success' && needs.build.result == 'success' && needs.more-models.result == 'success' && needs.plan.result == 'success' && (needs.all-models.result == 'success' || (needs.all-models.result == 'skipped' && needs.plan.outputs.all != 'true')) && needs.plan.outputs.tested == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/master' }}
+    needs: [tables, devices, build, midnight, more-models, plan, all-models]
+    if: ${{ !cancelled() && needs.tables.result == 'success' && needs.devices.result == 'success' && needs.build.result == 'success' && needs.midnight.result == 'success' && needs.more-models.result == 'success' && needs.plan.result == 'success' && (needs.all-models.result == 'success' || (needs.all-models.result == 'skipped' && needs.plan.outputs.all != 'true')) && needs.plan.outputs.tested == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/master' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:

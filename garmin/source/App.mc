@@ -51,6 +51,7 @@ module Publish {
         if (Store.facesOn()) {
             publish(dates(Cal.today()));
             Background.registerForTemporalEvent(nextMidnight());
+            traceWake();
         } else {
             Background.deleteTemporalEvent();
             // A date that no longer moves would be wrong tomorrow.
@@ -110,14 +111,28 @@ module Publish {
     }
 
     //! The walk-through build prints what it published and its wake-up, so that ci-shots.sh
-    //! can tell whether the simulator's wake-up reached the app.
+    //! and ci-midnight.sh can tell whether the simulator's wake-up reached the app.
     (:trace)
     function trace(what as String) as Void {
         System.println(what);
     }
 
+    //! The wake-up as the watch has it: "wake=2026-12-21 00:01", in local time.
+    (:trace)
+    function traceWake() as Void {
+        var t = Background.getTemporalEventRegisteredTime();
+        if (t instanceof Time.Moment) {
+            var i = Gregorian.info(t, Time.FORMAT_SHORT);
+            trace("wake=" + i.year + "-" + (i.month as Number).format("%02d") + "-" + i.day.format("%02d") + " " + i.hour.format("%02d") + ":" + i.min.format("%02d"));
+        }
+    }
+
     (:noTrace)
     function trace(what as String) as Void {
+    }
+
+    (:noTrace)
+    function traceWake() as Void {
     }
 }
 

@@ -185,6 +185,7 @@ fi
 if runs garmin.yml; then
   check "garmin: generated tables current" bash -c 'cargo run -q -p gahshomar-core --example garmin_table > garmin/source/CoreTables.mc && cargo run -q -p gahshomar-core --example garmin_table golden > garmin/test/Golden.mc && git diff --exit-code -- garmin'
   cionly "garmin: compile, simulator tests, screenshots" "watch definitions need the Garmin login secret"
+  cionly "garmin: the new day on a real clock" "it sets the computer's clock; garmin/tools/ci-midnight.sh refuses anywhere but on GitHub's runners"
 fi
 
 if runs devices.yml; then

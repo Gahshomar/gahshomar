@@ -743,4 +743,77 @@ module Tests {
         Storage.deleteValue("langSet");
         return ok;
     }
+
+    //! Issue #379: a view that is left open turns to the new day. Each asks for one drawing when
+    //! the day is another one, also an earlier one (a flight to the west), and for none otherwise.
+    (:test)
+    function newDayOnTheScreen(logger as Logger) as Boolean {
+        var main = new MainView();
+        var glance = new DateGlance();
+        var was = main.days.day;
+        var ok = eq(logger, "today at first", was, Cal.today());
+        var steps = [0, 1, 1, 2, 1] as Array<Number>;
+        for (var i = 0; i < steps.size(); i++) {
+            var want = i > 0 && steps[i] != steps[i - 1];
+            ok = eq(logger, "Today and Coming up, look " + i, main.newDay(was + steps[i]), want) && ok;
+            ok = eq(logger, "glance, look " + i, glance.newDay(was + steps[i]), want) && ok;
+        }
+        // Worked out before the drawing, which has little time for it.
+        main.newDay(was + 5);
+        ok = eq(logger, "coming up is the new day's", Occasions._for, (was + 5) + Store.lang() + Store.occasionsOn()) && ok;
+        return ok;
+    }
+
+    //! The converter follows the new day only from the old today; a day that was picked stays.
+    (:test)
+    function newDayInTheConverter(logger as Logger) as Boolean {
+        var v = new ConvertView();
+        var was = v.days.day;
+        var ok = eq(logger, "opens on today", v.conv.day, was);
+        v.newDay(was);
+        ok = eq(logger, "the same day", v.conv.day, was) && ok;
+        v.newDay(was + 1);
+        ok = eq(logger, "goes along", v.conv.day, was + 1) && ok;
+        v.newDay(was);
+        ok = eq(logger, "and back", v.conv.day, was) && ok;
+        v.conv.focus = 2;
+        v.conv.turn(1);
+        var picked = v.conv.day;
+        v.newDay(was + 1);
+        ok = eq(logger, "picked stays", v.conv.day, picked) && ok;
+        ok = eq(logger, "the part stays selected", v.conv.focus, 2) && ok;
+        v.newDay(was + 2);
+        ok = eq(logger, "picked stays the next day", v.conv.day, picked) && ok;
+        // Over midnight under the settings: right when it is shown again.
+        v = new ConvertView();
+        v.conv.day = was - 1;
+        v.days.day = was - 1;
+        v.onShow();
+        v.onHide();
+        ok = eq(logger, "shown again", v.conv.day, Cal.today()) && ok;
+        return ok;
+    }
+
+    //! The timer runs only between onShow and onHide (rule garmin-battery).
+    (:test)
+    function noTimerOffTheScreen(logger as Logger) as Boolean {
+        var main = new MainView();
+        var conv = new ConvertView();
+        var glance = new DateGlance();
+        var ok = eq(logger, "before", main.days.running() || conv.days.running() || glance.days.running(), false);
+        // One after the other, as on the watch, which has three timers for an app.
+        for (var i = 0; i < 2; i++) {
+            main.onShow();
+            ok = eq(logger, "Today shown", main.days.running(), true) && ok;
+            main.onHide();
+            conv.onShow();
+            ok = eq(logger, "converter shown", conv.days.running(), true) && ok;
+            conv.onHide();
+            glance.onShow();
+            ok = eq(logger, "glance shown", glance.days.running(), true) && ok;
+            glance.onHide();
+            ok = eq(logger, "hidden", main.days.running() || conv.days.running() || glance.days.running(), false) && ok;
+        }
+        return ok;
+    }
 }

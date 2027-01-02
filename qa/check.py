@@ -234,7 +234,44 @@ def garmin_permissions(files):
     p = 'garmin/manifest.xml'
     asked = re.findall(r'<iq:uses-permission\s+id="(\w+)"', text_of(p) or '') if p in files else []
     return [f'{p}: asks for the permission {n}; the watch app needs only the date on watch faces'
-            for n in asked if n not in ('Background', 'ComplicationPublisher')]
+            for n in asked if n not in ('Background', 'ComplicationPublisher')] + garmin_new_day()
+
+
+GARMIN_SRC = 'garmin/source/'
+GARMIN_NIGHT = 'garmin/tools/ci-midnight.sh'
+
+
+def garmin_new_day():
+    """garmin-battery, the new day: the two views and the glance look at the day only between onShow and onHide, and
+    garmin.yml lives through a midnight, in a job of its own, with the step that puts the clock right."""
+    bad = []
+    if 't.start(look, 30 * 1000, true);' not in (text_of(GARMIN_SRC + 'Day.mc') or ''):
+        bad.append(f'{GARMIN_SRC}Day.mc: does not look at the day every 30 seconds')
+    for view in ('MainView', 'ConvertView', 'GlanceView'):
+        text = text_of(f'{GARMIN_SRC}{view}.mc') or ''
+
+        def fun(name):
+            m = re.search(r'\n    function ' + name + r'\([^\n]*\) as \w+ \{\n(.*?)\n    \}\n', text, re.S)
+            return m.group(1) if m else ''
+        if 'days.start(method(:look));' not in fun('onShow') or 'newDay(Cal.today());' not in fun('look'):
+            bad.append(f'{GARMIN_SRC}{view}.mc: stays on the old day when it is open over midnight')
+        if 'WatchUi.requestUpdate();' not in fun('newDay'):
+            bad.append(f'{GARMIN_SRC}{view}.mc: does not ask for a drawing of the new day')
+        if 'days.stop();' not in fun('onHide'):
+            bad.append(f'{GARMIN_SRC}{view}.mc: its timer goes on when it is not on the screen')
+    # After the clock was set, only its repair, and then the upload of that night's pictures.
+    wf = '.github/workflows/garmin.yml'
+    steps = ((yaml.safe_load(text_of(wf) or '') or {}).get('jobs', {}).get('midnight') or {}).get('steps') or []
+    night = [i for i, s in enumerate(steps) if GARMIN_NIGHT in s.get('run', '')]
+    after = [(s.get('run'), s.get('if'), (s.get('with') or {}).get('name')) for s in steps[night[0] + 1:]] if night else []
+    if len(night) != 1 or steps[night[0]].get('continue-on-error') \
+            or after != [(f'{WEB_CLOCK} restore', 'always()', None), (None, '${{ always() }}', 'garmin-midnight')]:
+        bad.append(f'{wf}: does not live through a midnight at its end, with a step after it that always puts the clock right')
+    script = text_of(GARMIN_NIGHT) or ''
+    guard = script.find('if [ "${GITHUB_ACTIONS:-}" != true ] || [ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]; then')
+    if not 0 < guard < script.find('"$clock" set'):
+        bad.append(f'{GARMIN_NIGHT}: would set the clock of a computer that is not one of GitHub\'s runners')
+    return bad
 
 
 def site_pictures_current(files):

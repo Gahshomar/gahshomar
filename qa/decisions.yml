@@ -522,7 +522,14 @@ rules:
       The Garmin app uses as little battery as possible. Its only background work keeps the
       Persian date on other watch faces right: one wake-up a day, just after midnight, which a
       setting on the watch turns off. It gets nothing from the phone, so it asks only for the
-      permissions Background and ComplicationPublisher.
+      permissions Background and ComplicationPublisher. Since 2027-01-02 (issue #379) Today, Coming
+      up, the converter and the glance turn to the new day also while they stay on the screen, at
+      midnight and after a change of the time zone: every half minute they compare the day, and they
+      draw again only when it is another one. That stops when they leave the screen. The converter
+      follows only from the old today; a day that was picked stays. After a change of the time zone
+      the date on other watch faces is right when the app or its glance is opened, at the latest at
+      the next wake-up: that is accepted, as more wake-ups would cost battery. garmin.yml lives
+      through a midnight in the simulator, and a stale date fails it.
     applies: [garmin]
     auto: garmin_permissions
     review: Can the daily wake-up be turned off in the watch app's settings, and does nothing else run in the background?
