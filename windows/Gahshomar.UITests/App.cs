@@ -39,12 +39,13 @@ public sealed class App : IDisposable
 
     /// <param name="video">Name of a screen recording of this run (GAHSHOMAR_VIDEOS), or null.</param>
     /// <param name="videoArea">The part of the screen to record; the app's window when null.</param>
+    /// <param name="today">The day the app is told it is; null for the computer's own clock.</param>
     /// <param name="ownData">Keep the data in the app's own folder (LocalState), as for a user, instead of a
     /// test folder: what the `gahshomar` command reads.</param>
     /// <param name="reopen">Open the app again on what it saved before: in its own folder, or in this
     /// folder of an earlier run (<see cref="KeepData"/>). Nothing is reset and no setting is passed.</param>
     public App(string lang = "en", string theme = "light", int width = 1240, int height = 760,
-        bool tour = false, bool demo = true, string? pins = null, double textScale = 1, string? extra = null, string? video = null, string today = Today,
+        bool tour = false, bool demo = true, string? pins = null, double textScale = 1, string? extra = null, string? video = null, string? today = Today,
         Rectangle? videoArea = null, bool ownData = false, bool reopen = false, string? data = null)
     {
         Lang = lang;
@@ -53,7 +54,8 @@ public sealed class App : IDisposable
         KillAll();
         DataDir = data ?? Path.Combine(Path.GetTempPath(), "gahshomar-ui", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(DataDir);
-        var args = new List<string> { $"--today={today}" };
+        var args = new List<string>();
+        if (today is not null) args.Add($"--today={today}");
         if (!ownData) args.Add($"--data=\"{DataDir}\"");
         if (!reopen)
         {
@@ -114,6 +116,14 @@ public sealed class App : IDisposable
         try { foreach (var w in Process.GetAllTopLevelWindows(Automation)) Walk(w, 0);
             foreach (var w in Automation.GetDesktop().FindAllChildren(cf => cf.ByClassName("#32770"))) Walk(w, 0); } catch (Exception x) { lines.Add(x.ToString()); }
         File.WriteAllLines(Path.Combine(dir, name + ".txt"), lines);
+    }
+
+    /// <summary>Shows the running app's window again, as the Start menu does: the second start hands
+    /// itself over and ends, perhaps before it could be looked at.</summary>
+    public static void OpenAgain()
+    {
+        try { Application.LaunchStoreApp(Aumid).Dispose(); }
+        catch (ArgumentException) { }
     }
 
     public static void KillAll()

@@ -800,6 +800,24 @@ rules:
     applies: [windows]
     review: In the tray pop-up's pictures with a long name, in Persian and English, is the whole name there on its lines, and is every listed event whole, with none cut at the lower edge?
 
+  - id: windows-turns-at-midnight
+    since: 2027-01-02
+    rule: >-
+      On Windows every place that shows today (the window with Coming up and the days left, the
+      notification-area icon, the taskbar badge, the Jump List, the Widgets board and the Command
+      Palette) turns to the new day by itself, without a touch: the running app reads the clock and the
+      time zone anew every 20 seconds, also with its window closed, so midnight, a sleep, a changed
+      clock and a changed zone are the same to it. The badge is set again when a closed window is
+      opened, because a hidden window has no taskbar button to set it on. windows.yml shows it on the real clock and
+      must pass: over midnight, a jump of eight hours and a change of the time zone, with the window open
+      and closed; a place still on the old day fails, and one that could not be looked at is said, never
+      counted. The board and the palette do the same over midnight in windows-widgets.yml, whose jobs may
+      fail. Left so until the maintainer says otherwise (issue #379, question 1, the recommended
+      answer): after Quit the Jump List's Today picture keeps the last day's number until the app runs
+      again; a picture without a number would be a visible change.
+    applies: [windows]
+    auto: windows_turns_at_midnight
+
   - id: today-is-today
     since: 2026-12-19
     rule: >-

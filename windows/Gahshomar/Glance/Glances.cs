@@ -23,6 +23,15 @@ public static class Glances
         Update();
     }
 
+    /// <summary>A closed (hidden) window has no taskbar button, and Microsoft's documentation wants the button there
+    /// before its overlay is set: what was set meanwhile, such as the new day's at midnight, is set again.
+    /// MidnightTests looks at it on the opened window.</summary>
+    public static void WindowShown()
+    {
+        overlayKey = "";
+        Update();
+    }
+
     static string Dir => Path.Combine(Windows.Storage.ApplicationData.Current.LocalFolder.Path, "jump");
 
     public static async void Update()

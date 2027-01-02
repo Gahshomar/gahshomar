@@ -62,7 +62,40 @@ sealed class CommandPalette(string output) : Driver(output)
                 Check(Wait(() => OnFirstPage(w.YaldaName), 30), $"{w.Lang}, app closed: finds {w.YaldaName}");
                 Picture($"closed-{w.Lang}");
             });
+        // Last: it sets the computer's clock.
+        NewDay(() =>
+        {
+            Try("over midnight", () => OverMidnight(En, closed: false));
+            Try("over midnight, app closed", () => OverMidnight(Fa, closed: true));
+        });
         return Passed();
+    }
+
+    /// <summary>The palette stays as it is, on Gahshomar's entry, while the day changes; or it and the app are ended
+    /// just before, and the palette is opened again after midnight, which starts the app.</summary>
+    void OverMidnight(Words w, bool closed)
+    {
+        string Says(DateTime d) => $"{DayWords.Weekday(w.Lang, d)} {DayWords.Persian(w.Lang, d)}";
+        bool Entry(DateTime d) => Rows().Any(r => Has(r, Says(d)));
+        var what = closed ? "app closed" : "app running";
+        // The midnight after next, so that the clock only goes ahead, also late in the evening.
+        var midnight = DateTime.UtcNow.Date.AddDays(2);
+        RunnerClock.Set(midnight.AddHours(-1));
+        Close(Palette);
+        StartApp(w.Lang);
+        if (closed) ChooseLanguage(w.Lang);
+        Open();
+        Type(w.App);
+        Check(Wait(() => Entry(midnight.AddDays(-1))), $"before midnight, {what}: the entry says {Says(midnight.AddDays(-1))}");
+        RunnerClock.Set(midnight.AddSeconds(-30));
+        if (closed) { Close(Palette); Close("Gahshomar"); }
+        RunnerClock.WaitUntil(midnight.AddSeconds(closed ? 5 : 0));
+        if (closed) { Open(); Type(w.App); }
+        var turned = Wait(() => Entry(midnight), 45);
+        Console.WriteLine($"NEW DAY {what}: {(turned ? "the new day" : "STALE, not the new day")} {(DateTime.UtcNow - midnight).TotalSeconds:0} s after midnight");
+        Check(turned, $"after midnight, {what}: the entry says {Says(midnight)}");
+        RunnerClock.MustGoOn();
+        Picture($"midnight-{(closed ? "closed" : "running")}");
     }
 
     void Use(Words w, string theme, Film? film)

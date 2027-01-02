@@ -890,6 +890,58 @@ def apple_watch_turns_at_midnight(files):
     return bad
 
 
+WINDOWS_HOST = 'windows/Gahshomar/AppHost.cs'
+WINDOWS_APP = 'windows/Gahshomar/App.xaml.cs'
+WINDOWS_MIDNIGHT = 'windows/Gahshomar.UITests/MidnightTests.cs'
+WINDOWS_CLOCK = '.github/scripts/windows-clock/clock.ps1'
+WINDOWS_DRIVERS = {'board': 'Board.cs', 'palette': 'CommandPalette.cs'}
+
+
+def windows_turns_at_midnight(files):
+    """The Windows app looks at the day every 20 seconds, windows.yml must pass the test on the real clock, and a
+    step that always runs puts the clock right after every test that sets it."""
+    bad = []
+    host = read_or_none(WINDOWS_HOST) or ''
+    if 'timer.Interval = TimeSpan.FromSeconds(20);' not in host or 'timer.Tick += (_, _) => { if (Model.RefreshToday()) Changed?.Invoke(); };' not in host \
+            or '\n        timer.Start();' not in host:
+        bad.append(f'{WINDOWS_HOST}: the running app does not look at the day every 20 seconds')
+    if 'Glances.WindowShown();' not in (read_or_none(WINDOWS_APP) or ''):
+        bad.append(f'{WINDOWS_APP}: a window that is opened again does not get the badge of its new taskbar button')
+    test = read_or_none(WINDOWS_MIDNIGHT) or ''
+    if 'InlineData("en", false), InlineData("fa", true)' not in test or 'new App(lang, today: null,' not in test:
+        bad.append(f'{WINDOWS_MIDNIGHT}: does not run on the computer\'s own clock with the window open and closed')
+    if any(f'Cross("{what}", untouched, ' not in test for what in ('midnight', 'a jump of 8 hours', 'a change of the time zone')):
+        bad.append(f'{WINDOWS_MIDNIGHT}: leaves out midnight, the jump of eight hours or the change of the time zone')
+    if 'Must(Wait([tray], now, ' not in test or 'Must(Wait(places, now, ' not in test or 'Assert.Fail(' not in test:
+        bad.append(f'{WINDOWS_MIDNIGHT}: a place still on the old day does not fail the test')
+    if 'if (withBadge) Must(Wait([badge], second, ' not in test:
+        bad.append(f'{WINDOWS_MIDNIGHT}: a badge that is gone when the window is opened again does not fail the test')
+    script = read_or_none(WINDOWS_CLOCK) or ''
+    guard = script.find("if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {")
+    if not 0 < guard < script.find('exit 2') < script.find('tzutil /s'):
+        bad.append(f'{WINDOWS_CLOCK}: would set the clock of a computer that is not one of GitHub\'s runners')
+
+    def steps(workflow, job):
+        return ((yaml.safe_load(read_or_none(f'.github/workflows/{workflow}') or '') or {}).get('jobs', {}).get(job) or {}).get('steps') or []
+
+    def put_back(step):
+        return step.get('run') == WINDOWS_CLOCK + ' restore' and step.get('if') == 'always()' and not step.get('continue-on-error')
+    build = steps('windows.yml', 'build')
+    at = [i for i, s in enumerate(build) if '--filter-class "*.MidnightTests"' in str(s.get('run'))]
+    if len(at) != 1 or build[at[0]].get('continue-on-error') or build[at[0]].get('if') or 'GAHSHOMAR_MIDNIGHT' not in (build[at[0]].get('env') or {}):
+        bad.append('.github/workflows/windows.yml: job build has no required step for the new day on the real clock')
+    elif not put_back((build[at[0] + 1:] or [{}])[0]):
+        bad.append('.github/workflows/windows.yml: no step right after the new day that always puts the clock right')
+    for job, driver in WINDOWS_DRIVERS.items():
+        of = steps('windows-widgets.yml', job)
+        at = [i for i, s in enumerate(of) if 'driver/WidgetsBoard.exe ' + {'board': 'run', 'palette': 'palette'}[job] in str(s.get('run'))]
+        if 'OverMidnight(En, closed: false)' not in (read_or_none(f'.github/scripts/widgets-board/{driver}') or ''):
+            bad.append(f'.github/scripts/widgets-board/{driver}: does not go over midnight')
+        if len(at) != 1 or not put_back((of[at[0] + 1:] or [{}])[0]):
+            bad.append(f'.github/workflows/windows-widgets.yml: job {job} has no step right after its test that always puts the clock right')
+    return bad
+
+
 GARMIN_MANIFEST = 'garmin/manifest.xml'
 GARMIN_PRODUCT = re.compile(r'<iq:product id="([^"]+)"')
 # The website says the number three times in each language (the card, the page's lede and its button).
@@ -1927,6 +1979,7 @@ CHECKS = {f.__name__: f for f in [ci_runs_what_changed, release_needs_passing_te
                                   months_of_1290_to_1303_one_table, clear_all_beside_title,
                                   lock_line_between_dates, windows_no_agent_registry,
                                   web_offline_by_workbox, web_labels_from_strings, widgets_timeline_week_ahead, control_turns_after_midnight, apple_watch_turns_at_midnight,
+                                  windows_turns_at_midnight,
                                   site_garmin_watch_count, garmin_starts_in_english, garmin_watches_checked_in_ci,
                                   android_long_names_whole, wear_reads_the_day_again, android_language_with_system,
                                   android_cover_screen_widget, wear_os_4_minimum,

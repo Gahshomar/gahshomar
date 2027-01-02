@@ -1119,6 +1119,95 @@ def test_an_apple_watch_that_stays_on_the_old_day_fails(tmp_path, monkeypatch):
         assert 'job watch' in broken(wf, old, new)
 
 
+def test_windows_turns_to_the_new_day(tmp_path, monkeypatch):
+    """Rule windows-turns-at-midnight, issue #379."""
+    wf, widgets = '.github/workflows/windows.yml', '.github/workflows/windows-widgets.yml'
+    drivers = [f'.github/scripts/widgets-board/{f}' for f in check.WINDOWS_DRIVERS.values()]
+    for f in (check.WINDOWS_HOST, check.WINDOWS_APP, check.WINDOWS_MIDNIGHT, check.WINDOWS_CLOCK, wf, widgets, *drivers):
+        (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(os.path.join(ROOT, f), tmp_path / f)
+    monkeypatch.setattr(check, 'ROOT', str(tmp_path))
+    assert check.windows_turns_at_midnight([]) == []
+
+    def broken(f, old, new):
+        path = tmp_path / f
+        text = path.read_text(encoding='utf-8')
+        assert old in text, f'{f} no longer has {old!r}: this test must follow the code'
+        path.write_text(text.replace(old, new, 1), encoding='utf-8')
+        said = check.windows_turns_at_midnight([])
+        path.write_text(text, encoding='utf-8')
+        assert len(said) == 1, said
+        return said[0]
+
+    for old, new in (('FromSeconds(20)', 'FromMinutes(20)'), ('if (Model.RefreshToday()) Changed?.Invoke();', ''), ('        timer.Start();', '')):
+        assert 'every 20 seconds' in broken(check.WINDOWS_HOST, old, new)
+    assert 'badge' in broken(check.WINDOWS_APP, 'Glances.WindowShown();', 'Glances.Update();')
+    assert 'own clock' in broken(check.WINDOWS_MIDNIGHT, 'today: null, ', '')
+    assert 'own clock' in broken(check.WINDOWS_MIDNIGHT, ', InlineData("fa", true)', '')
+    assert 'leaves out' in broken(check.WINDOWS_MIDNIGHT, 'Cross("a jump of 8 hours"', 'Leave("a jump of 8 hours"')
+    assert 'does not fail' in broken(check.WINDOWS_MIDNIGHT, 'Must(Wait([tray], now, ', '_ = (Wait([tray], now, ')
+    assert 'badge that is gone' in broken(check.WINDOWS_MIDNIGHT, 'if (withBadge) Must(Wait([badge], ', 'if (withBadge) _ = (Wait([badge], ')
+    assert 'not one of GitHub' in broken(check.WINDOWS_CLOCK, " -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted'", '')
+    step = '      - name: The new day on the real clock\n'
+    restore = '        if: always()\n        shell: pwsh\n        run: .github/scripts/windows-clock/clock.ps1 restore\n'
+    assert 'no required step' in broken(wf, step, step + '        continue-on-error: true\n')
+    assert 'no required step' in broken(wf, step, step + '        if: failure()\n')
+    assert 'always puts' in broken(wf, restore, restore.replace('        if: always()\n', ''))
+    assert 'always puts' in broken(wf, '      - name: Put the clock and the time zone back\n', '      - uses: actions/upload-artifact@v4\n      - name: Put the clock and the time zone back\n')
+    assert 'job board' in broken(widgets, '        if: always()\n        run: .github/scripts/windows-clock/clock.ps1 restore\n', '')
+    for f in drivers:
+        assert 'does not go over midnight' in broken(f, 'OverMidnight(En, closed: false)', 'Settle(0)')
+
+
+@pytest.mark.skipif(not shutil.which('pwsh'), reason='needs PowerShell, which GitHub\'s runners have')
+def test_the_windows_clock_is_right_after_the_tests(tmp_path):
+    """clock.ps1 with stand-ins for everything that touches the computer, which only write down what they were asked.
+    It refuses without GitHub's two variables, stops what corrects the clock before it sets it the first time, and
+    puts back the zone, the right time and the services, each also when another fails."""
+    import datetime
+    calls = tmp_path / 'calls'
+    (tmp_path / 'stand-ins.ps1').write_text(r'''
+function global:tzutil { "tzutil $args" | Add-Content $env:CALLS; $global:LASTEXITCODE = 0
+  if ($args[0] -eq '/g') { 'Romance Standard Time' } elseif ($env:FAILS -eq 'tzutil') { $global:LASTEXITCODE = 1 } }
+function global:Set-Date($to) { "Set-Date $($to.ToUniversalTime().ToString('s'))" | Add-Content $env:CALLS; if ($env:FAILS -eq 'Set-Date') { throw 'no' } }
+function global:Get-Service { [pscustomobject]@{ Name = 'vmictimesync'; StartType = 'Automatic'; Status = 'Stopped' }
+  [pscustomobject]@{ Name = 'w32time'; StartType = 'Manual'; Status = 'Running' } }
+function global:Set-Service($name, $StartupType) { "Set-Service $name $StartupType" | Add-Content $env:CALLS }
+function global:Stop-Service($name, [switch]$Force) { "Stop-Service $name" | Add-Content $env:CALLS }
+function global:Start-Service($name) { "Start-Service $name" | Add-Content $env:CALLS }
+$rest = @($args | Select-Object -Skip 1)
+& $args[0] @rest
+exit $LASTEXITCODE
+''')
+    github = {'GITHUB_ACTIONS': 'true', 'RUNNER_ENVIRONMENT': 'github-hosted'}
+
+    def run(*args, env=github, **more):
+        calls.write_text('')
+        clean = {k: v for k, v in os.environ.items() if k not in github}
+        r = subprocess.run(['pwsh', '-NoProfile', '-File', str(tmp_path / 'stand-ins.ps1'), os.path.join(ROOT, check.WINDOWS_CLOCK), *args],
+                           capture_output=True, text=True, env={**clean, 'RUNNER_TEMP': str(tmp_path), 'CALLS': str(calls), **env, **more})
+        return r.returncode, r.stdout, calls.read_text().splitlines()
+
+    for env in ({}, {'GITHUB_ACTIONS': 'true'}, {**github, 'RUNNER_ENVIRONMENT': 'self-hosted'}):
+        for args in (('set', '2026-12-17T23:59:30Z', 'UTC'), ('zone', 'UTC'), ('restore',)):
+            assert run(*args, env=env) == (2, '', []), (env, args)
+    code, out, did = run('restore')
+    assert code == 0 and 'Nothing to do' in out and did == []
+    first = ['tzutil /s UTC', 'Set-Date 2026-12-17T23:59:30']
+    assert run('set', '2026-12-17T23:59:30Z', 'UTC')[2] == ['tzutil /g', 'Set-Service vmictimesync Disabled', 'Stop-Service vmictimesync',
+                                                            'Set-Service w32time Disabled', 'Stop-Service w32time', *first]
+    assert run('set', '2026-12-17T23:59:30Z', 'UTC')[2] == first
+    assert run('zone', 'Dateline Standard Time')[2] == ['tzutil /s Dateline Standard Time']
+    services = ['Set-Service vmictimesync Automatic', 'Set-Service w32time Manual', 'Start-Service w32time']
+    for fails in ('tzutil', 'Set-Date', ''):
+        code, out, did = run('restore', FAILS=fails)
+        assert code == (1 if fails else 0) and ('::error' in out) == bool(fails), out
+        assert did[0] == 'tzutil /s Romance Standard Time' and did[2:] == services, did
+        right = datetime.datetime.strptime(did[1], 'Set-Date %Y-%m-%dT%H:%M:%S').replace(tzinfo=datetime.timezone.utc).timestamp()
+        assert abs(right - time.time()) < 10
+    assert 'Nothing to do' in run('restore')[1]
+
+
 def test_the_macs_clock_is_right_after_the_midnight_test(tmp_path):
     """ios/scripts/midnight-test.sh with stand-ins for everything that touches the Mac (`sudo` only writes down what
     it was asked), however the test ends: each time the real time is set, network time is on and nothing runs on."""

@@ -22,6 +22,8 @@
   <ItemGroup>
     <!-- The day icons, drawn for every day of the month (ShellTests.EveryDaysIcon). -->
     <Compile Include="..\Gahshomar\Glance\DateIcon.cs" Link="DateIcon.cs" />
+    <!-- The runner's real clock (MidnightTests), shared with the tests of the Widgets board. -->
+    <Compile Include="..\..\.github\scripts\windows-clock\NewDay.cs" Link="NewDay.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- Only for the app's words (Strings); the core is not loaded. -->

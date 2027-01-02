@@ -25,8 +25,11 @@ sealed class Board(string output) : Driver(output)
         string CaptionBoard, string CaptionMedium, string CaptionGregorian, string CaptionNext, string CaptionPrevious, string CaptionToday, string CaptionPersian, string CaptionMonths, string CaptionPick, string CaptionDay, string CaptionNew)
     {
         static readonly System.Globalization.PersianCalendar Calendar = new();
-        static readonly DateTime Now = DateTime.Today;
-        static readonly int Y = Calendar.GetYear(Now), M = Calendar.GetMonth(Now), D = Calendar.GetDayOfMonth(Now);
+        // Read anew each time: the test goes over midnight at its end.
+        static DateTime Now => DateTime.Today;
+        static int Y => Calendar.GetYear(Now);
+        static int M => Calendar.GetMonth(Now);
+        static int D => Calendar.GetDayOfMonth(Now);
 
         string Num(int n) => Lang == "fa" ? string.Concat(n.ToString().Select(c => (char)('۰' + c - '0'))) : n.ToString();
         string GregorianTitle(DateTime d) => $"{GregorianMonths[d.Month - 1]} {Num(d.Year)} ⌄";
@@ -47,7 +50,7 @@ sealed class Board(string output) : Driver(output)
         static DateTime FirstOfMonth => new(Now.Year, Now.Month, 1);
         public string Picked => PersianMonths[M == 1 ? 1 : 0];
         public string PickedTitle => $"{Picked} {Num(Y)} ⌄";
-        static readonly int OtherDay = D == 10 ? 11 : 10;
+        static int OtherDay => D == 10 ? 11 : 10;
         static DateTime OtherNow => Now.AddDays(OtherDay - D);
         public string Other => Num(OtherDay);
         public string OtherDate => $"{Weekdays[(int)OtherNow.DayOfWeek]} {Other} {PersianMonths[M - 1]} {Num(Y)}";
@@ -126,7 +129,41 @@ sealed class Board(string output) : Driver(output)
             foreach (var name in new[] { DateName, CalendarName }) { Preview(name, "dark"); ClosePicker(); }
         });
 
+        // Last: it sets the computer's clock.
+        NewDay(() =>
+        {
+            Try("over midnight", () => OverMidnight(En, closed: false));
+            Try("over midnight, app closed", () => OverMidnight(Fa, closed: true));
+        });
+
         return Passed();
+    }
+
+    /// <summary>The board is open and nobody touches it while the day changes (the running app tells it); or the app
+    /// is ended just before, and the board is opened again after midnight, which starts the app.</summary>
+    void OverMidnight(Words w, bool closed)
+    {
+        bool Both() => Has(Date, w.Date) && Has(Calendar, w.Chosen);
+        var what = closed ? "app closed" : "app running";
+        // The midnight after next, so that the clock only goes ahead, also late in the evening.
+        var midnight = DateTime.UtcNow.Date.AddDays(2);
+        RunnerClock.Set(midnight.AddHours(-1));
+        StartApp(w.Lang);
+        if (closed) ChooseLanguage(w.Lang);
+        Open();
+        Resize(DateName, "Medium");
+        Check(Wait(Both), $"before midnight, {what}: both widgets say {w.Date}");
+        RunnerClock.Set(midnight.AddSeconds(-30));
+        if (closed) Close("Gahshomar");
+        RunnerClock.WaitUntil(midnight.AddSeconds(-3));
+        Console.WriteLine($"NEW DAY {what}, 3 s before midnight: the widgets {(Both() ? "say" : "do not say")} {w.Date}");
+        RunnerClock.WaitUntil(midnight.AddSeconds(closed ? 5 : 0));
+        if (closed) Open();
+        var turned = Wait(Both, 45);
+        Console.WriteLine($"NEW DAY {what}: {(turned ? "the new day" : "STALE, not the new day")} {(DateTime.UtcNow - midnight).TotalSeconds:0} s after midnight");
+        Check(turned, $"after midnight, {what}: both widgets say {w.Date}");
+        RunnerClock.MustGoOn();
+        Stage($"midnight-{(closed ? "closed" : "running")}");
     }
 
     /// <summary>Every button of both widgets, on video.</summary>

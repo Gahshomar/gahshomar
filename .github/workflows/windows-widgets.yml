@@ -9,7 +9,7 @@ name: Windows widgets
 on:
   push:
     branches: [master]
-    paths: ['.github/workflows/windows-widgets.yml', '.github/scripts/widgets-board/**', 'qa/caption_video.py', 'qa/media.py']
+    paths: ['.github/workflows/windows-widgets.yml', '.github/scripts/widgets-board/**', '.github/scripts/windows-clock/**', 'qa/caption_video.py', 'qa/media.py']
   workflow_call:
     inputs:
       package-of-this-run: { type: boolean, default: false }
@@ -69,6 +69,10 @@ jobs:
           # Something on the machine starts wsl.exe every 30 seconds, whose window would close the board and stand in the films.
           reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe" /v Debugger /d "$env:SystemRoot\System32\systray.exe" /f
           driver/WidgetsBoard.exe run board
+      # The test does this itself; here for one that was stopped.
+      - name: Put the clock and the time zone back
+        if: always()
+        run: .github/scripts/windows-clock/clock.ps1 restore
       - name: The app's own error log
         if: always()
         run: Get-ChildItem "$env:LOCALAPPDATA\Packages\Gahshomar.GahshomarPersianCalendar_*\LocalState\crash.log" -ErrorAction SilentlyContinue | Get-Content
@@ -119,6 +123,10 @@ jobs:
           # Something on the machine starts wsl.exe every 30 seconds, whose window would close the palette.
           reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe" /v Debugger /d "$env:SystemRoot\System32\systray.exe" /f
           driver/WidgetsBoard.exe palette palette
+      # The test does this itself; here for one that was stopped.
+      - name: Put the clock and the time zone back
+        if: always()
+        run: .github/scripts/windows-clock/clock.ps1 restore
       - name: The app's own error log, and the palette's
         if: always()
         run: |

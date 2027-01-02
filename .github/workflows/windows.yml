@@ -10,7 +10,7 @@ name: Windows app
 on:
   push:
     branches: [master]
-    paths: ['core/**', 'ffi/**', 'windows/**', 'linux/cli/**', 'linux/common/**', 'mcp/**', 'Cargo.toml', 'Cargo.lock', 'qa/caption_video.py', 'qa/media.py', '.github/workflows/windows.yml']
+    paths: ['core/**', 'ffi/**', 'windows/**', 'linux/cli/**', 'linux/common/**', 'mcp/**', 'Cargo.toml', 'Cargo.lock', 'qa/caption_video.py', 'qa/media.py', '.github/scripts/windows-clock/**', '.github/workflows/windows.yml']
 
 permissions:
   contents: read
@@ -122,6 +122,33 @@ jobs:
         run: |
           mkdir -p screenshots videos cli-films
           dotnet test --project Gahshomar.UITests
+      # The new day without a made-up clock (rule windows-turns-at-midnight): the computer's clock goes over midnight,
+      # eight hours on and to another time zone, with the app's window open and closed. Required. After the UI
+      # tests, which need the right time, and before the how-to pictures: those may be stopped and leave the screen at
+      # 150 %. The next step puts the clock back for all that follows.
+      - name: The new day on the real clock
+        timeout-minutes: 9
+        shell: pwsh
+        env:
+          GAHSHOMAR_SHOTS: ${{ github.workspace }}/windows/screenshots/midnight
+          GAHSHOMAR_MIDNIGHT: ${{ runner.temp }}/midnight.txt
+        run: |
+          cd windows
+          dotnet test --project Gahshomar.UITests --filter-class "*.MidnightTests"
+          $code = $LASTEXITCODE
+          $report = @(Get-Content $env:GAHSHOMAR_MIDNIGHT -ErrorAction SilentlyContinue)
+          foreach ($line in $report) {
+            if ($line -match ': STALE') { "::error title=NEW DAY::$line" }
+            elseif ($line -match ': NOT CHECKED') { "::warning title=NEW DAY::$line" }
+            else { "NEW DAY $line" }
+          }
+          # Once with the window open and once with it closed, or nothing was shown.
+          if (!$code -and @($report -match ': CHECKED ').Count -ne 2) { "::error title=NEW DAY::The test did not look at the app"; $code = 1 }
+          exit $code
+      - name: Put the clock and the time zone back
+        if: always()
+        shell: pwsh
+        run: .github/scripts/windows-clock/clock.ps1 restore
       # The how-to video's pictures at 150 %. By themselves: the tests above expect 100 %. Not
       # required: they are material for a film, not a check of the app.
       - name: Pictures of every step for the how-to video
