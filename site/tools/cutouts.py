@@ -32,7 +32,7 @@ def write(im, name, width=None, quality=88):
     print(name, im.size)
 
 # ---- iPhone widgets ---------------------------------------------------------------------
-# Cut and put together in frame.py, which the App Store pictures use too (ios/scripts/appstore-pictures.py).
+# Cut and put together in frame.py.
 ios = {}
 for L in LANGS:
     for scheme, s in SCHEMES:

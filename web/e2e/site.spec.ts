@@ -376,6 +376,7 @@ test.describe('Support page', () => {
     await page.locator('footer a', { hasText: 'Support' }).click();
     await expect(page).toHaveURL(SITE + 'support/');
     await expect(page).toHaveTitle('Support | Gahshomar Persian Calendar');
+    let address = '';
     for (const [lang, dir, h1] of [['en', 'ltr', 'Support'], ['fa', 'rtl', 'پشتیبانی']]) {
       const part = page.locator(`section[lang=${lang}]`);
       await expect(part).toHaveAttribute('dir', dir);
@@ -384,11 +385,20 @@ test.describe('Support page', () => {
       await expect(part.locator('a[href="https://github.com/Gahshomar/gahshomar/issues"]')).toHaveCount(1);
       await expect(part.locator('a[href="../privacy/"]')).toHaveCount(1);
       await expect(part.locator('li')).toHaveCount(5);
+      // the email address, before GitHub: a link to itself, on one line, left to right also in the Persian text
+      const mail = part.locator('a').first();
+      address = (await mail.textContent())!;
+      expect(address).toMatch(/^[\w.-]+@[\w-]+\.\w+$/);
+      await expect(mail).toHaveAttribute('href', 'mailto:' + address);
+      await expect(mail).toHaveCSS('direction', 'ltr');
+      await expect(mail).toHaveCSS('unicode-bidi', 'isolate');
+      expect(await mail.evaluate((a) => a.getClientRects().length)).toBe(1);
     }
-    // no way to reach a person directly: no email address, no phone number, no mail or phone link
-    const text = await page.locator('body').innerText();
+    // no phone number, and no address but the one in the two links (qa/check.py knows which it is)
+    await expect(page.locator('a[href^="mailto:"]')).toHaveCount(2);
+    await expect(page.locator('a[href^="tel:"]')).toHaveCount(0);
+    const text = (await page.locator('body').innerText()).replaceAll(address, '');
     expect(text).not.toMatch(/@|\+?\d[\d\s().-]{7,}\d/);
-    await expect(page.locator('a[href^="mailto:"], a[href^="tel:"]')).toHaveCount(0);
     await page.locator('section[lang=en] a[href="../privacy/"]').click();
     await expect(page).toHaveTitle('Privacy | Gahshomar Persian Calendar');
     expect(errors).toEqual([]);

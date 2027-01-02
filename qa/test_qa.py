@@ -349,35 +349,44 @@ def test_the_runners_clock_is_right_after_the_web_test(tmp_path):
 def test_support_page_is_checked(tmp_path, monkeypatch):
     assert check.support_page(check.tracked()) == []
     monkeypatch.setattr(check, 'ROOT', str(tmp_path))
-    for d in ('site/support', 'site/tools', 'ios/appstore'):
+    for d in ('site/support', 'site/tools'):
         os.makedirs(tmp_path / d)
-    files = ['site/support/index.html', 'site/index.html', 'site/tools/build_site.py', 'ios/appstore/settings.json']
+    files = ['site/support/index.html', 'site/index.html', 'site/tools/build_site.py']
     assert check.support_page(files[1:]) == ['site/support/index.html is missing']
-    part = '<section lang="{}"><a href="https://github.com/Gahshomar/gahshomar/issues">x</a> <a href="../privacy/">y</a> {}</section>'
+    part = '<section lang="{}">' + check.SUPPORT_LINK + ' <a href="https://github.com/Gahshomar/gahshomar/issues">x</a> <a href="../privacy/">y</a> {}</section>'
     # the fonts' code points and sizes in the style sheet are no phone numbers
     style = '<style>@font-face{unicode-range:U+0600-06FF,U+0750-077F,U+1EE00-1EE03}h1{font:800 32px/1.25 x}</style>'
 
     def write(en='Last updated 30 December 2026.', fa='آخرین به‌روزرسانی: ۹ دی ۱۴۰۵.', build="for d in ('privacy', 'support', 'code-signing'):",
-              foot='<a href="support/">Support</a>', url=check.SUPPORT_URL):
+              foot='<a href="support/">Support</a>'):
         (tmp_path / files[0]).write_text(style + part.format('en', en) + part.format('fa', fa), encoding='utf-8')
         (tmp_path / files[1]).write_text(foot)
         (tmp_path / files[2]).write_text(build)
-        (tmp_path / files[3]).write_text(json.dumps({'supportUrl': url}))
         return check.support_page(files)
 
     assert write() == []
-    for contact in ('Write to help@example.org.', '<a href="mailto:x">Mail</a>', 'Call +41 44 123 45 67.', '<a href="tel:1">Call</a>', 'Call 021-5550-1234'):
-        assert any('no email address and no phone number' in b for b in write(en=contact)), contact
-    assert any('no email address and no phone number' in b for b in write(fa='تلفن ۰۲۱-۵۵۵۰-۱۲۳۴'))
+    other = 'help@example.org'
+    for contact in (f'Write to {other}.', check.SUPPORT_LINK.replace(check.SUPPORT_EMAIL, other), check.SUPPORT_LINK.replace('mailto:' + check.SUPPORT_EMAIL, 'mailto:' + other),
+                    check.SUPPORT_LINK.replace('" dir', f'?cc={other}" dir'),  # somebody else gets it too
+                    f'Write to {check.SUPPORT_EMAIL}.', check.SUPPORT_LINK.replace(' dir="ltr"', ''),  # no link, or one that Persian text turns round
+                    'Write to help&#64;example.org.', '<a href="MAILTO:help%40example.org">Mail</a>',
+                    '<a href="mailto:x">Mail</a>', 'Call +41 44 123 45 67.', '<a href="tel:1">Call</a>', 'Call 021-5550-1234'):
+        assert any('no email address but' in b for b in write(en=contact)), contact
+    assert any('no phone number' in b for b in write(fa='تلفن ۰۲۱-۵۵۵۰-۱۲۳۴'))
     assert any('does not copy the Support page' in b for b in write(build="for d in ('privacy', 'code-signing'):"))
     assert any('footer' in b for b in write(foot='<a href="privacy/">Privacy</a>'))
-    bad = write(url='https://github.com/Gahshomar/gahshomar/issues')
-    assert len(bad) == 1 and 'supportUrl' in bad[0] and check.SUPPORT_URL in bad[0]
+    # the address is missing in one language, or comes after GitHub
+    assert write() == []
+    for spoiled in (part.replace(check.SUPPORT_LINK, ''), part.replace(check.SUPPORT_LINK, '').replace('{}</section>', check.SUPPORT_LINK + '{}</section>'),
+                    part.replace(check.SUPPORT_LINK, 'گیت‌هاب ' + check.SUPPORT_LINK), part.replace(check.SUPPORT_LINK, 'GitHub ' + check.SUPPORT_LINK)):
+        (tmp_path / files[0]).write_text(part.format('en', '') + spoiled.format('fa', ''), encoding='utf-8')
+        bad = check.support_page(files)
+        assert len(bad) == 1 and 'Persian part does not name the email address' in bad[0], bad
     # one language alone, or a part without the way to report a problem
     assert write() == []
     (tmp_path / files[0]).write_text(part.format('en', ''), encoding='utf-8')
     assert any('no part in Persian' in b for b in check.support_page(files))
-    (tmp_path / files[0]).write_text(part.format('en', '') + '<section lang="fa" dir="rtl"><a href="../privacy/">y</a></section>', encoding='utf-8')
+    (tmp_path / files[0]).write_text(part.format('en', '') + '<section lang="fa" dir="rtl">' + check.SUPPORT_LINK + '<a href="../privacy/">y</a></section>', encoding='utf-8')
     assert ['Persian part does not link to where a problem is reported' in b for b in check.support_page(files)] == [True]
 
 
@@ -473,13 +482,6 @@ def test_mac_runners_start_only_for_the_app_that_changed():
         ('ios/scripts/record.sh', True, False),
         ('ios/scripts/build-core.sh', True, True),
         ('ios/scripts/adhoc-sign.sh', False, False),
-        # The App Store page (ios-submit.yml) is neither app's test: a new text starts no Mac.
-        ('ios/scripts/asc-submit.py', False, False),
-        ('ios/scripts/appstore-pictures.py', False, False),
-        ('ios/appstore/settings.json', False, False),
-        ('ios/appstore/submit.txt', False, False),
-        ('ios/appstore/en-US/description.txt', False, False),
-        ('ios/appstore/en-US/pictures.json', False, False),
         ('ios/GahshomarKit/Sources/GahshomarKit/Prefs.swift', True, True),
         ('ios/GahshomarWidgets/Views/Month.swift', True, True),
         ('ios/Gahshomar/Intents.swift', True, True),
@@ -731,7 +733,7 @@ def test_starts_of_tests_in_a_shell_script():
 
 def test_ios_jobs_share_the_phone_tests_without_losing_one():
     """ios.yml runs the phone's UI tests in two jobs on each iOS: SYSTEM_TESTS in a job of their own, the
-    rest in the job that the website's and the App Store's pictures come from. Every test still runs
+    rest in the job that the website's pictures come from. Every test still runs
     once on each device, every recording is captioned, and each job builds the app for itself."""
     import re
     import yaml
@@ -765,9 +767,6 @@ def test_ios_jobs_share_the_phone_tests_without_losing_one():
     assert sim == {'ui': '', 'ui-system': '', 'small': 'small-oldest'}  # the same iPhone for both halves
     assert [picked(step[suite]) for suite in ('ui', 'ui-system', 'small')] == ['skip', 'only', 'all']
     assert '-only-testing' not in step['ui'] and '-skip-testing' not in step['ui-system']
-    # The job with the tests that `ui` leaves out must be green too before a run's pictures go to the App Store.
-    gate = open(os.path.join(ROOT, 'ios/scripts/appstore-pictures.py'), encoding='utf-8').read()
-    assert "\nALSO_TESTED = ('ui-system',)\n" in gate and 'job in green or job not in there for job in ALSO_TESTED' in gate
     assert '-skip-testing:GahshomarUITests/GahshomarUITests/testLayouts' in step['small'] and '-only-testing' not in step['small']
     # Both halves are filmed and keep their results; the logic tests and the website's pictures stay in `ui`.
     for suite, film in (('ui', 'iphone-ui-tests'), ('ui-system', 'iphone-system-ui-tests')):
@@ -788,12 +787,9 @@ def test_ios_jobs_share_the_phone_tests_without_losing_one():
         assert f'if [ "$SYSTEM" = {how} ]; then pick+=("-{how}-testing:GahshomarUITests/GahshomarUITests/$t"); fi' in runs
     assert '"${pick[@]}"' in runs
 
-    # No picture that the website or the App Store page takes comes from a test that left `ui`.
+    # No picture that the website takes comes from a test that left `ui`.
     wanted = set(re.findall(r'^[a-z-]+ ([a-z-]+-(?:fa|en)-(?:light|dark))$', '\n'.join(s.get('run', '') for s in ios['steps']), re.M))
     assert 'main-fa-light' in wanted and len(wanted) == 8, wanted
-    listing = json.load(open(os.path.join(ROOT, 'ios/appstore/en-US/pictures.json'), encoding='utf-8'))
-    for picture in listing['iphone']:
-        wanted |= {picture['screenshot']} | ({picture['other-language']} if 'other-language' in picture else set())
     wanted |= {'editor-edit-en-dark'} | {f'widgets-{lang}-{mode}' for lang in ('en', 'fa') for mode in ('light', 'dark')}  # site/tools/cutouts.py
     bodies = dict(zip(tests, re.split(r'^    func test\w+\(', swift, flags=re.M)[1:]))
     for name in sorted(wanted):
@@ -1052,26 +1048,18 @@ def test_store_materials_stay_off_github():
             'windows/Gahshomar/Assets/StoreLogo.scale-100.png', 'site/hero.png']
     assert [m.split(':')[0] for m in check.store_materials_not_on_github(bad + fine)] == bad
     assert check.store_materials_not_on_github(check.tracked()) == []
-    # The App Store page of the iPhone app is read from ios/appstore by ios-submit.yml (decided 2026-12-30):
-    # exactly what the workflow reads is kept there, and neither a picture nor another app's texts.
-    read = ['ios/appstore/settings.json', 'ios/appstore/submit.txt', 'ios/appstore/README.md', 'ios/appstore/en-US/subtitle.txt',
+    # The App Store page of the iPhone app was here until 2027-01-02 (issue #397): none of its files comes back.
+    gone = ['ios/appstore/settings.json', 'ios/appstore/submit.txt', 'ios/appstore/README.md', 'ios/appstore/en-US/subtitle.txt',
             'ios/appstore/en-US/keywords.txt', 'ios/appstore/en-US/promotional_text.txt', 'ios/appstore/en-US/description.txt',
-            'ios/appstore/en-US/whats_new.txt', 'ios/appstore/en-US/pictures.json']
-    kept_out = ['ios/appstore/iphone-6.9-inch/1-calendar.png', 'ios/appstore/en-US/1-calendar.png', 'ios/appstore/en-US/hero.png',
-                'ios/appstore/mac/en-US/description.txt', 'ios/appstore/en-US/mac-description.txt', 'ios/appstore/en-US/name.txt',
-                # The Mac app's texts, which asc-submit.py would take for a language of the iPhone's page, and
-                # other languages: the rule allows the English page of the iPhone app.
-                'ios/appstore/mac/description.txt', 'ios/appstore/fa/description.txt', 'ios/appstore/de-DE/pictures.json',
-                'ios/appstore/en-GB/subtitle.txt', 'ios/appstore/en/keywords.txt',
-                'ios/appstore/en-US/preview.mp4', 'ios/appstore/copyright.txt', 'ios/appstore/en-US/notes/keywords.txt',
-                # The same names anywhere else are store texts as before.
-                'ios/en-US/keywords.txt', 'appstore/en-US/subtitle.txt', 'android/appstore/en-US/whats_new.txt', 'ios/app-store/en-US/description.txt']
-    assert [m.split(':')[0] for m in check.store_materials_not_on_github(read + kept_out)] == kept_out
-    # Every file that is there now is one the scripts read.
-    import pathlib
-    for path in (pathlib.Path(ROOT) / 'ios/appstore').rglob('*'):
-        if path.is_file():
-            assert check.APP_STORE_LISTING.fullmatch(path.relative_to(ROOT).as_posix()), path
+            'ios/appstore/en-US/whats_new.txt', 'ios/appstore/en-US/pictures.json', 'ios/appstore/en-US/1-calendar.png',
+            'ios/appstore/en-US/preview.mp4', 'ios/appstore/fa/description.txt',
+            # nor in another folder
+            'appstore/mac/settings.json', 'ios/AppStore/en-US/name.txt', 'ios/app-store/en-US/description.txt', 'ios/en-US/description.txt',
+            'ios/en-US/keywords.txt', 'android/en-US/whats_new.txt',
+            'ios/app_store/en-US/a.txt', 'ios/appstore-listing/settings.json', 'ios/store/1-calendar.png', 'ios/en-US/pictures.json',
+            'ios/en-US/name.txt', 'ios/en-US/release_notes.txt', 'ios/iphone-6.9-inch/1-calendar.png']
+    assert [m.split(':')[0] for m in check.store_materials_not_on_github(gone)] == gone
+    assert check.store_materials_not_on_github(['ios/GahshomarKit/Sources/GahshomarKit/AppModel.swift', 'ios/scripts/asc-sign.py', 'ios/scripts/asc-key.py']) == []
 
 
 def test_a_package_or_website_that_names_the_agent_registry_fails(tmp_path, monkeypatch):
@@ -2369,9 +2357,6 @@ def test_a_job_that_releases_without_waiting_for_the_tests_fails():
         assert len(bad) == 1 and 'windows-release.yml: job store' in bad[0], bad
     bad = problems(lambda w: jobs(w, 'windows-release.yml')['tested'].pop('permissions'))
     assert len(bad) == 1 and 'job store' in bad[0], bad
-    # Handing a version to App Review without the gate.
-    bad = problems(lambda w: jobs(w, 'ios-submit.yml')['submit'].update({'needs': ['status', 'prepare']}))
-    assert len(bad) == 1 and 'ios-submit.yml: job submit' in bad[0], bad
     # As it was: the Garmin store package waited for the watch definitions only, and a red one did not stop it.
     def garmin_as_it_was(w):
         jobs(w, 'garmin.yml')['store'].update({'needs': ['devices', 'plan'], 'if': "${{ !cancelled() && needs.devices.result != 'failure' && needs.plan.outputs.tested == 'true' }}"})

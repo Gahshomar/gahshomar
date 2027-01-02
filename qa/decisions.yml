@@ -155,13 +155,15 @@ rules:
     since: 2026-12-30
     rule: >-
       gahshomar.org/support/ says, in English and in Persian, how to get help: where a problem is
-      reported (the list of issues on GitHub), what to write there, that the app has no account
-      and keeps its data on the device, and where the privacy page is. It names no person and
-      gives no phone number or email address. The website's footer leads to it, and it is the
-      support address of the App Store page (ios/appstore/settings.json).
-    applies: [site, ios]
+      reported (by email, or as an issue on GitHub), what to write there, that the app has no account
+      and keeps its data on the device, and where the privacy page is. Since 2027-01-02 (issue #397)
+      people can write to one email address, the one in qa/check.py (SUPPORT_EMAIL). It is named first,
+      because an email needs no GitHub account and is not public, and it is a mailto: link that reads rightly
+      inside the Persian text. The page gives no other address, names no person and gives no phone
+      number. The website's footer leads to it.
+    applies: [site]
     auto: support_page
-    review: Does the Support page say the same in both languages, and does it name a person, a phone number or an email address anywhere?
+    review: Does the Support page say the same in both languages, with the email address before GitHub and readable inside the Persian text, and does it name a person, a phone number or another address anywhere?
 
   - id: web-platform-look
     since: 2026-12-19
@@ -1327,16 +1329,9 @@ rules:
       store or a build reads from here stays: the Linux app's metainfo, with the plain window captures
       in linux/data/screenshots that Flathub loads from a public address. The website's own pictures
       are not store materials. F-Droid could read its texts and pictures from here; they are left out
-      all the same. A workflow output made only for a listing or a film is kept 14 days at most.
-    exceptions: >-
-      The App Store page of the iPhone app (decided 2026-12-30): its listing text and settings are in
-      ios/appstore/, because a store reads them from here: ios-submit.yml sends them to Apple. That is
-      settings.json, the English texts in en-US (subtitle, keywords, promotional text, description,
-      what's new), the headlines of the store pictures in pictures.json, submit.txt, which names the
-      version to hand in, and README.md, which explains these files. Nothing else is kept there, and
-      no other language. The store pictures themselves are still not kept: the workflow makes them
-      from the tests' screenshots in each run, sends them to Apple, and keeps them 14 days as a
-      workflow output. The Mac app's App Store texts, which no workflow reads, stay outside.
+      all the same. A workflow output made only for a listing or a film is kept 14 days at most. Since
+      2027-01-02 (issue #397) this holds for the App Store page of the iPhone app too: its texts and
+      settings are filled in elsewhere, and no workflow sends them.
     applies: [all]
     auto: store_materials_not_on_github
     review: Does the change add a store text, store art, a promotional video or its texts to the repository, a release or a workflow's output?
@@ -1502,8 +1497,8 @@ rules:
       workflow has passed on master for the same app files. Where the tests and the release are one
       run (android.yml, garmin.yml, the test builds of windows.yml), the releasing job needs every
       other job of the run, and a failed, cancelled or skipped one leaves it out. Where a version
-      file or a tag starts the release (ios-release.yml, mac-release.yml, windows-release.yml, and
-      the hand-in of ios-submit.yml), a job without any secret runs
+      file or a tag starts the release (ios-release.yml, mac-release.yml, windows-release.yml),
+      a job without any secret runs
       .github/scripts/release_gate.py first: the release commit must be on master, and the run of
       the test workflow that counts is the newest one for a push to master whose commit has the
       same app files (the files under that workflow's `paths:`) and that had a machine for every
@@ -1531,8 +1526,7 @@ rules:
       the test build does not wait for it.
       The Android build job signs the APKs before the tests, because the tests run the very
       APKs that are released (rule released-build-is-tested); they leave the run only through
-      the release and play jobs. ios-submit.yml's prepare job sends the App Store page and
-      attaches a build that is at Apple already; only handing a version in waits for the gate.
+      the release and play jobs.
       qa/check.py lists every job that names a secret and releases nothing, with the reason.
     applies: [all]
     auto: release_needs_passing_tests
