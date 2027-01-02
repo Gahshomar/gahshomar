@@ -166,6 +166,88 @@ public class ShellTests
         App.Settle(2000);
     }
 
+    /// <summary>The Jump List's Today (issue #396): the app's day while it runs, also with its window closed; the app's
+    /// icon without a number as soon as it has ended by Quit, or Windows has said that it signs out; the day again
+    /// after a start. Known by the picture's file (<see cref="MidnightTests.JumpList"/>). Start's search, which shows
+    /// the list of an app that does not run, is only pictured.</summary>
+    [Theory, InlineData("fa", true), InlineData("en", false)]
+    public void JumpListAfterQuit(string lang, bool dark)
+    {
+        using var mode = new WindowsMode(dark);
+        var t = lang == "fa" ? Gahshomar.Kit.Strings.Fa : Gahshomar.Kit.Strings.En;
+        var day = $"today-{App.Today}-{(dark ? "d" : "l")}.png";
+        const string plain = "today-plain.png";
+        void HasDay(App app, string when)
+        {
+            var shown = Retry.While(MidnightTests.JumpList, p => p != day, TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(200)).Result;
+            if (shown != day) app.Dump($"jumplist-{lang}");
+            Assert.True(shown == day, $"{when} the Jump List's Today is {shown ?? "not known"}, not {day}");
+        }
+
+        using (var app = new App(lang, pins: ScreenTests.Pins))
+        {
+            HasDay(app, "after the start");
+            app.Window.SetForeground();
+            App.Settle();
+            Keyboard.TypeSimultaneously(FlaUI.Core.WindowsAPI.VirtualKeyShort.ALT, FlaUI.Core.WindowsAPI.VirtualKeyShort.F4);
+            App.Settle(1500);
+            Assert.False(app.Process.HasExited, "the app ended when its window was closed");
+            HasDay(app, "with the window closed");
+
+            TrayIcon(app, t.App).RightClick();
+            var quit = Retry.WhileNull(() => app.Automation.GetDesktop().FindAllChildren()
+                .Select(w => w.FindFirstDescendant(cf => cf.ByControlType(ControlType.MenuItem).And(cf.ByName(t.Quit)))).FirstOrDefault(e => e is not null),
+                TimeSpan.FromSeconds(8)).Result;
+            if (quit is null) app.Dump($"quit-{lang}");
+            Assert.True(quit is not null, "the icon's menu has no Quit");
+            quit!.Click();
+            var ended = Retry.WhileFalse(() => app.Process.HasExited, TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(50)).Result;
+            // Not waited for: it has to be saved before the process ends.
+            var after = MidnightTests.JumpList();
+            Assert.True(ended, "the app still runs 15 s after Quit");
+            Assert.True(after == plain, $"after Quit the Jump List's Today is {after ?? "not known"}, not {plain}");
+
+            Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.LWIN);
+            App.Settle(1500);
+            Keyboard.Type("Gahshomar");
+            App.Settle(4000);
+            Capture.Screen().ToFile(Path.Combine(App.Shots, $"shell-start-after-quit-{lang}.png"));
+            Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.ESCAPE);
+            App.Settle(600);
+        }
+
+        using (var app = new App(lang, pins: ScreenTests.Pins))
+        {
+            HasDay(app, "started again after Quit");
+            SignOut(app.Process.ProcessId);
+            var after = MidnightTests.JumpList();
+            Assert.True(after == plain, $"after Windows said it signs out the Jump List's Today is {after ?? "not known"}, not {plain}");
+        }
+    }
+
+    /// <summary>Tells the app, and nobody else, what Windows tells every program when it signs out or shuts down
+    /// (WM_ENDSESSION), at the window .NET has for such messages. When the answer is there, Windows may end the app.</summary>
+    static void SignOut(int process)
+    {
+        var windows = new List<IntPtr>();
+        EnumWindows((window, data) =>
+        {
+            var name = new System.Text.StringBuilder(256);
+            _ = GetClassName(window, name, name.Capacity);
+            _ = GetWindowThreadProcessId(window, out var of);
+            if (of == process && name.ToString().StartsWith(".NET-BroadcastEventWindow")) windows.Add(window);
+            return true;
+        }, IntPtr.Zero);
+        Assert.True(windows.Count == 1, $"{windows.Count} windows of the app hear that Windows signs out");
+        Assert.True(SendMessageTimeout(windows[0], 0x0016, 1, 0, 0, 5000, out _) != 0, "the app did not answer within the 5 s that Windows gives it");
+    }
+
+    delegate bool EachWindow(IntPtr window, IntPtr data);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool EnumWindows(EachWindow each, IntPtr data);
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern int GetClassName(IntPtr window, System.Text.StringBuilder name, int size);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out int process);
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SendMessageTimeoutW")] static extern nint SendMessageTimeout(IntPtr window, uint message, nint wParam, nint lParam, uint flags, uint timeout, out nint result);
+
     static Point Middle(AutomationElement e) =>
         new(e.BoundingRectangle.Left + e.BoundingRectangle.Width / 2, e.BoundingRectangle.Top + e.BoundingRectangle.Height / 2);
 

@@ -133,6 +133,234 @@ def test_a_failed_test_that_was_run_again_never_counts():
     assert 'The tests did not pass' in text and 'ui did not pass' in text and 'run again' not in text
 
 
+# ---- Windows: the Widgets board and the Command Palette test may fail without the run being red ----
+BOARD, PALETTE = 'widgets-board / board', 'widgets-board / palette'
+YES = {'commit': RELEASE, 'failed': {'Widgets board': {'https://github.example/runs/7': 'did not pass'}}, 'answer': 'https://github.example/issues/1#issuecomment-2', 'on': '2027-01-05'}
+
+
+def windows_jobs(*others):
+    """A run of windows.yml in which everything else passed."""
+    return [job('build'), job('cli-films'), job('captions'), job('widgets-board / captions'), job('store-package'), job('release'), *others]
+
+
+def windows(jobs, conclusion='success', alone=(), entries=(), sha=TESTED, commit=RELEASE):
+    asked = []
+
+    def later(since):
+        asked.append(since)
+        return list(alone)
+    said = gate.decide('windows.yml', commit, True, [run(7, sha, conclusion)], lambda s: s in (RELEASE, TESTED), lambda r: jobs, later, lambda: list(entries))
+    assert asked, 'the runs of windows-widgets.yml by itself were not looked at'
+    return said
+
+
+def windows_asks(*args, **kwargs):
+    with pytest.raises(gate.Ask) as stop:
+        windows(*args, **kwargs)
+    text = str(stop.value)
+    assert 'Ask the maintainer' in text and 'label question' in text and RELEASE[:9] in text and '\n' not in text, text
+    return text, stop.value.failed
+
+
+def test_a_windows_release_needs_both_widget_tests():
+    said = windows(windows_jobs(job(BOARD), job(PALETTE)))
+    assert 'The tests passed' in said and 'yes' not in said
+    # Run 53203251865 of windows.yml (2027-01-01): green, and GitHub's answer for the board's job is failure.
+    text, failed = windows_asks(windows_jobs(job(BOARD, 'failure'), job(PALETTE)))
+    assert 'Widgets board did not pass in https://github.example/runs/7' in text and 'Command Palette did' not in text
+    assert failed == [('Widgets board', 'did not pass', 'https://github.example/runs/7')]
+    text, failed = windows_asks(windows_jobs(job(BOARD, 'timed_out'), job(PALETTE, 'failure')))
+    assert [f[0] for f in failed] == ['Widgets board', 'Command Palette']
+    # Run again after it failed: the first result stays, and only the maintainer can let it out.
+    text, failed = windows_asks(windows_jobs(job(BOARD, 'failure'), job(PALETTE), job(BOARD, attempt=2)))
+    assert [f[:2] for f in failed] == [('Widgets board', 'did not pass')]
+    # Another app's runs are as before: a job that may fail is not asked about there.
+    assert 'The tests passed' in decide([run(7, TESTED)], {7: [job('ui'), job(BOARD, 'failure')]})
+
+
+def test_a_widget_test_that_did_not_run_has_not_passed():
+    for conclusion in ('success', 'cancelled', 'failure'):
+        text, failed = windows_asks(windows_jobs(no_mac(BOARD), job(PALETTE)), conclusion)
+        assert failed == [('Widgets board', 'did not run to its end', 'https://github.example/runs/7')], conclusion
+    # The call was skipped as a whole, so neither job is there (run 52892908356).
+    text, failed = windows_asks(windows_jobs(job('widgets-board', 'skipped', machine=False)))
+    assert [f[0] for f in failed] == ['Widgets board', 'Command Palette']
+    assert [f[0] for f in windows_asks(windows_jobs(job(BOARD, 'skipped', machine=False), job(PALETTE)))[1]] == ['Widgets board']
+    # It never had a machine, and was queued again: that is its first result.
+    assert 'The tests passed' in windows(windows_jobs(no_mac(BOARD), job(PALETTE), job(BOARD, attempt=2)))
+
+
+def test_the_other_windows_tests_stop_a_release_that_no_yes_lets_out():
+    everything = {'commit': RELEASE, 'failed': {t: {'https://github.example/runs/7': 'did not pass'} for t in gate.BESIDE['windows.yml'].values()}, 'answer': 'x', 'on': ''}
+    for bad in ([job('build', 'failure')], [job('captions', 'failure'), job('captions', attempt=2)], [no_mac('cli-films')]):
+        with pytest.raises(gate.Stop) as stop:
+            gate.decide('windows.yml', RELEASE, True, [run(7, TESTED, 'failure')], lambda s: True, lambda r: [*bad, job(BOARD, 'failure'), job(PALETTE)], lambda since: [], lambda: [everything])
+        assert not isinstance(stop.value, gate.Ask), stop.value
+    # Red, and no job says why: also not when both widget tests passed.
+    with pytest.raises(gate.Stop) as stop:
+        gate.decide('windows.yml', RELEASE, True, [run(7, TESTED, 'failure')], lambda s: True, lambda r: windows_jobs(job(BOARD), job(PALETTE)), lambda since: [], lambda: [everything])
+    assert 'red without a job' in str(stop.value)
+    # The job that only names the package is no test: it may fail on a download and be started again.
+    jobs = [j for j in windows_jobs(job(BOARD), job(PALETTE)) if j['name'] != 'store-package'] + [job('store-package', 'failure'), job('store-package', attempt=2)]
+    assert 'The tests passed' in windows(jobs)
+
+
+def test_a_later_failure_of_the_widget_tests_alone_counts():
+    """windows-widgets.yml by itself tests the package of the last green run of windows.yml."""
+    good = windows_jobs(job(BOARD), job(PALETTE))
+    text, failed = windows_asks(good, alone=[(run(9, TESTED), [job('board'), job('palette', 'failure')])])
+    assert failed == [('Command Palette', 'did not pass', 'https://github.example/runs/9')]
+    assert 'The tests passed' in windows(good, alone=[(run(9, TESTED), [job('board'), job('palette')])])
+    # A later pass does not make a failure good.
+    assert windows_asks(windows_jobs(job(BOARD, 'failure'), job(PALETTE)), alone=[(run(9, TESTED), [job('board'), job('palette')])])
+    assert gate.first_end([job('a'), job('b', attempt=2)]) == job('a')['completed_at']
+
+
+def test_the_maintainers_yes_lets_out_one_commit_and_no_other():
+    bad = windows_jobs(job(BOARD, 'failure'), job(PALETTE))
+    said = windows(bad, entries=[YES])
+    assert 'The maintainer said yes to this commit' in said and YES['answer'] in said and 'Widgets board did not pass' in said
+    # Not for another commit, also one with the same app; not for another run, another test, or a shortened commit.
+    windows_asks(bad, entries=[YES | {'commit': TESTED}])
+    windows_asks(bad, entries=[YES | {'commit': RELEASE[:9]}])
+    windows_asks(bad, entries=[YES | {'failed': {'Widgets board': {'https://github.example/runs/5': 'did not pass'}}}])
+    windows_asks(bad, entries=[YES | {'failed': {'Command Palette': {'https://github.example/runs/7': 'did not pass'}}}])
+    windows_asks(windows_jobs(job(BOARD, 'failure'), job(PALETTE, 'failure')), entries=[YES])
+    windows_asks(bad, entries=[YES], alone=[(run(9, TESTED), [job('board', 'failure')])])
+    # Said yes to a test that had no machine: not to its failure once it was queued again, nor the other way round.
+    unrun = YES | {'failed': {'Widgets board': {'https://github.example/runs/7': 'did not run to its end'}}}
+    assert 'The maintainer said yes' in windows(windows_jobs(no_mac(BOARD), job(PALETTE)), entries=[unrun])
+    windows_asks(windows_jobs(no_mac(BOARD), job(PALETTE), job(BOARD, 'failure', attempt=2)), entries=[unrun])
+    windows_asks(windows_jobs(no_mac(BOARD), job(PALETTE)), entries=[YES])
+
+
+def test_the_widget_films_captions_stop_nothing():
+    """`widgets-board / captions` fails with "No job made films" when neither widget test had a machine."""
+    name = 'widgets-board / captions'
+    others = [j for j in windows_jobs() if j['name'] != name]
+    again = [*others, no_mac(BOARD), no_mac(PALETTE), job(name, 'failure'), job(BOARD, attempt=2), job(PALETTE, attempt=2), job(name, attempt=2)]
+    assert 'The tests passed' in windows(again)
+    # GitHub ended that run as cancelled: the two tests are asked about, and the captions are not named.
+    text, failed = windows_asks([*others, no_mac(BOARD), no_mac(PALETTE), job(name, 'failure')], 'cancelled')
+    assert [f[:2] for f in failed] == [('Widgets board', 'did not run to its end'), ('Command Palette', 'did not run to its end')] and 'captions' not in text
+    # It does not stand in for a test either, and the captions of the app's own films still count.
+    windows_asks([*others, job(BOARD, 'failure'), job(PALETTE), job(name)])
+    with pytest.raises(gate.Stop) as stop:
+        windows(windows_jobs(job(BOARD), job(PALETTE), job('captions', 'failure'), job('captions', attempt=2)))
+    assert 'A failed test was run again' in str(stop.value)
+
+
+@pytest.fixture
+def github(monkeypatch, tmp_path):
+    """GitHub's answers for windows.yml; `state` is changed by the test."""
+    state = {'jobs': windows_jobs(job(BOARD, 'failure'), job(PALETTE)), 'yes': [], 'issues': [], 'posted': [], 'attempt': 1, 'conclusion': 'success', 'alone': []}
+    monkeypatch.setenv('GITHUB_REPOSITORY', 'someone/something')
+    monkeypatch.setenv('GITHUB_SHA', RELEASE)
+    for name in ('GITHUB_OUTPUT', 'GITHUB_STEP_SUMMARY'):
+        monkeypatch.setenv(name, str(tmp_path / name))
+
+    def gh(*args):
+        path = next(a for a in args if a.startswith('repos/'))
+        if '/compare/' in path:
+            return 'ahead\n'
+        if '/contents/' in path:
+            assert path.endswith('/contents/qa/windows-released-anyway.json?ref=master')
+            if state['yes'] is None:
+                raise gate.subprocess.CalledProcessError(1, 'gh')
+            return json.dumps(state['yes'])
+        if '/issues' in path:
+            if 'POST' not in args:
+                assert 'labels=question' in path and 'state=open' in path
+                return json.dumps(state['issues'])
+            fields = dict(a.split('=', 1) for a in args if '=' in a)
+            assert fields['labels[]'] == 'question'
+            state['posted'].append(fields)
+            state['issues'].append({'title': fields['title'], 'body': fields['body'], 'html_url': 'https://github.example/issues/1'})
+            return json.dumps(state['issues'][-1])
+        if '/jobs?' in path:
+            return ''.join(json.dumps(j) + '\n' for j in ([job('board', 'failure')] if '/runs/9/' in path else state['jobs']))
+        if path.endswith('windows-widgets.yml/runs'):
+            return json.dumps({'workflow_runs': state['alone']})
+        if path.endswith('windows.yml/runs'):
+            return json.dumps({'workflow_runs': [run(7, RELEASE, state['conclusion'])]})
+        assert path == 'repos/someone/something/actions/runs/7', path
+        return json.dumps(run(7, RELEASE, status='in_progress') | {'run_attempt': state['attempt']})
+    monkeypatch.setattr(gate, 'gh', gh)
+    monkeypatch.setattr(gate, 'differing', lambda a, b, root=None: [])
+    state['output'], state['summary'] = tmp_path / 'GITHUB_OUTPUT', tmp_path / 'GITHUB_STEP_SUMMARY'
+    return state
+
+
+def test_a_stopped_windows_release_asks_the_maintainer_once(github, capsys):
+    release = ['windows.yml', '--ask', 'windows-v6.0.1']
+    assert gate.main(['windows.yml']) == 1 and github['posted'] == []
+    assert gate.main(release) == 1
+    out = capsys.readouterr().out
+    assert 'Widgets board did not pass' in out and 'The maintainer is asked: https://github.example/issues/1' in out
+    question = github['posted'][0]
+    assert 'windows-v6.0.1' in question['title'] and RELEASE in question['body'] and '**Widgets board** did not pass: https://github.example/runs/7' in question['body']
+    # Started again without an answer: still stopped, and not asked a second time.
+    assert gate.main(release) == 1 and len(github['posted']) == 1
+    github['yes'] = [YES]
+    assert gate.main(release) == 0 and len(github['posted']) == 1
+    # Answers that cannot be read are no yes.
+    github['yes'] = None
+    capsys.readouterr()
+    assert gate.main(release) == 1 and 'could not be read' in capsys.readouterr().out
+    github['yes'] = [YES]
+    # A build that failed is no question: it is fixed.
+    github['jobs'][0], github['conclusion'] = job('build', 'failure'), 'failure'
+    assert gate.main(release) == 1 and len(github['posted']) == 1
+
+
+def test_a_run_of_later_date_by_itself_is_found(github):
+    github['jobs'] = windows_jobs(job(BOARD), job(PALETTE))
+    github['alone'] = [run(9, RELEASE) | {'created_at': '2026-12-25T21:57:00Z'}]  # the run of windows.yml went on until 21:58
+    assert gate.main(['windows.yml']) == 0
+    github['alone'][0]['created_at'] = '2026-12-25T22:10:00Z'
+    assert gate.main(['windows.yml']) == 1
+
+
+def test_the_package_gets_the_stores_name_only_when_the_widget_tests_passed(github, capsys):
+    mark = ['windows.yml', '--store-package', '7']
+    # A failure: no such name, a warning and the summary say what failed, nobody is asked, and the run stays green.
+    assert gate.main(mark) == 0
+    assert github['output'].read_text() == 'checked=false\n' and github['posted'] == []
+    out = capsys.readouterr().out
+    assert out.startswith('::warning title=') and 'Widgets board did not pass' in out
+    assert 'NOT FOR THE STORE' in github['summary'].read_text() and 'Widgets board did not pass' in github['summary'].read_text()
+    # After the maintainer's yes the job is started again.
+    github['yes'], github['attempt'] = [YES], 2
+    assert gate.main(mark) == 0 and github['output'].read_text().endswith('checked=true\n')
+    assert YES['answer'] in github['summary'].read_text()
+    github['yes'], github['attempt'], github['jobs'] = [], 1, windows_jobs(job(BOARD), job(PALETTE))
+    assert gate.main(mark) == 0 and github['output'].read_text() == 'checked=false\nchecked=true\nchecked=true\n'
+    # Still running as far as GitHub says: not passed.
+    github['jobs'] = windows_jobs(job(BOARD, None), job(PALETTE))
+    assert gate.main(mark) == 0 and github['output'].read_text().endswith('checked=false\n')
+
+
+def test_a_run_with_a_failed_test_that_was_run_again_has_no_package_for_the_store(github):
+    mark = ['windows.yml', '--store-package', '7']
+    github['attempt'] = 2
+    github['yes'] = [YES | {'failed': {t: {'https://github.example/runs/7': 'did not pass'} for t in gate.BESIDE['windows.yml'].values()}}]
+    rest = [job(BOARD), job(PALETTE), job('cli-films'), job('captions')]
+    # The UI tests failed and passed the second time: every job this one waits for says success, and no yes helps.
+    for first in ('failure', 'timed_out', 'cancelled'):
+        github['summary'].unlink(missing_ok=True)
+        github['jobs'] = [job('build', first), job('build', attempt=2), *rest]
+        assert gate.main(mark) == 0 and github['output'].read_text().endswith('checked=false\n'), first
+        said = github['summary'].read_text()
+        assert 'NOT FOR THE STORE. A failed test was run again' in said and 'build ran, did not pass' in said and github['posted'] == []
+    # No machine the first time, or only listed once more: nothing that failed was tried again.
+    for build in ([no_mac('build'), job('build', attempt=2)], [job('build'), job('build', attempt=2, began=1)]):
+        github['jobs'] = [*build, *rest, job('store-package'), job('store-package', None, attempt=2)]
+        assert gate.main(mark) == 0 and github['output'].read_text().endswith('checked=true\n')
+    # The other job that is still going, and has no result yet, is no failure.
+    github['jobs'] = [job('build'), *rest, job('release', None), job('store-package', None)]
+    assert gate.main(mark) == 0 and github['output'].read_text().endswith('checked=true\n')
+
+
 def test_only_what_is_on_master_is_released():
     text = stopped([run(7, TESTED)], {7: [job('ui')]}, on_master=False)
     assert 'is not on master' in text

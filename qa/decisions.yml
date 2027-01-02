@@ -817,9 +817,13 @@ rules:
       must pass: over midnight, a jump of eight hours and a change of the time zone, with the window open
       and closed; a place still on the old day fails, and one that could not be looked at is said, never
       counted. The board and the palette do the same over midnight in windows-widgets.yml, whose jobs may
-      fail. Left so until the maintainer says otherwise (issue #379, question 1, the recommended
-      answer): after Quit the Jump List's Today picture keeps the last day's number until the app runs
-      again; a picture without a number would be a visible change.
+      fail without making master red; a release needs them passed (rule release-needs-passing-tests).
+      When the app ends, by Quit or because Windows signs out, shuts down or asks it to close, the Jump List's
+      Today picture becomes the app's plain icon, without a number, as nothing would turn the number any more
+      (decided 2027-01-02, issue #396, in place of the answer given in #379). It is saved before the process ends,
+      no number is written after it, and it holds the end up for three seconds at most. While the app runs, also with its
+      window closed, the picture has today's number, and has it again after a start. After a crash, or when
+      Windows ends the process without a word, the old number may stay. windows.yml must pass the test of this.
     applies: [windows]
     auto: windows_turns_at_midnight
 
@@ -1478,7 +1482,7 @@ rules:
     auto: ci_runs_what_changed
 
   - id: release-needs-passing-tests
-    since: 2027-01-01
+    since: 2027-01-02
     rule: >-
       A release needs passing tests. Every job that signs with a real key, uploads or publishes
       (Apple, Android, Windows, Garmin, and Linux when it has one) runs only after the app's own test
@@ -1497,7 +1501,21 @@ rules:
       requeue.yml queues such jobs of ios.yml and macos.yml again three times by itself; after
       that a person may queue again only jobs that never ran, or the next change to the app
       starts a new run. No list of exceptions lets a release out on tests that did not run.
+      Windows' Widgets board and Command Palette tests (windows-widgets.yml) use Microsoft's programs, which
+      change, so their failure does not make master red and does not stop daily work. But a Windows
+      release, and a package named as the one for the Store (the artifact windows-store), needs both
+      passed for the same app files, as the gate reads from the jobs' own results, and no other test of that
+      run failed and was started again. When one of the two
+      failed, also when it passed later, or did not run, the release stops, names it and asks the maintainer in an
+      issue with the label question; only the maintainer's yes lets it out (issue #396). The yes is
+      an entry in qa/windows-released-anyway.json on master, for one exact commit, the tests, the runs and
+      the results it was asked about, with a link to the answer, and it counts for no other. It lets out nothing when any
+      other test failed or did not run.
     exceptions: >-
+      The test builds of windows.yml (GitHub pre-releases with a throwaway certificate) are daily work, not a
+      Windows release: they also come out when a widget test failed. Until the widget tests have passed the package for the
+      Store is called windows-store-unchecked, and job store-package, which names it, tests nothing, so
+      the test build does not wait for it.
       The Android build job signs the APKs before the tests, because the tests run the very
       APKs that are released (rule released-build-is-tested); they leave the run only through
       the release and play jobs. ios-submit.yml's prepare job sends the App Store page and
