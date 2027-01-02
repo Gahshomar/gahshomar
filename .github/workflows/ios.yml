@@ -4,7 +4,7 @@
 # `ios-screenshots-*` artifacts). Six jobs run side by side, each building the app: `ui` (phone
 # UI tests), `ui-system` (the phone UI tests that go through iOS's own screens: SYSTEM_TESTS below),
 # `ipad` (iPad UI tests), `layout` (width and text-size sweep that fails on overlapping or clipped
-# controls), `small` (the UI tests on an iPhone SE) and `watch` (Apple Watch app). Three more, `newest`,
+# controls), `small` (the UI tests on an iPhone SE) and `watch` (Apple Watch app, also over midnight). Three more, `newest`,
 # run the phone's and the iPad's tests on the newest iOS. Simulator only: nothing is signed or uploaded
 # to Apple. See TESTING.md.
 name: iOS app
@@ -226,6 +226,18 @@ jobs:
       - name: Events from the iPhone to the Apple Watch (a pair of simulators)
         if: matrix.suite == 'watch' && (success() || failure())
         run: ios/scripts/watch-sync-test.sh ios/DerivedData ios/screenshots/watch
+      # Last, as it sets the Mac's clock and erases the simulators. It needs only the build.
+      - name: Over midnight (Apple Watch app)
+        if: matrix.suite == 'watch' && (success() || failure())
+        timeout-minutes: 27
+        run: |
+          ios/scripts/midnight-test.sh watch "$PWD/ios/screenshots/watch" \
+            -project ios/Gahshomar.xcodeproj -scheme GahshomarWatch -derivedDataPath ios/DerivedData \
+            -resultBundlePath ios/MidnightResults.xcresult
+      - name: The Mac's clock right again (if the watch's midnight did not get to it)
+        if: always() && matrix.suite == 'watch'
+        timeout-minutes: 5
+        run: ios/scripts/midnight-test.sh restore
       - name: Website pictures (phone, widgets)
         if: matrix.suite == 'ui'
         run: |

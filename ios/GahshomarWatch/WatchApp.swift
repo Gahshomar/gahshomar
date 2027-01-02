@@ -1,4 +1,6 @@
+import Combine
 import GahshomarKit
+import OSLog
 import SwiftUI
 import WidgetKit
 
@@ -8,7 +10,6 @@ import WidgetKit
 struct GahshomarWatchApp: App {
     @State private var sync = WatchSync()
     @State private var model = GahshomarWatchApp.makeModel()
-    @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
         WindowGroup {
@@ -18,8 +19,6 @@ struct GahshomarWatchApp: App {
                 // Also at the start: the data may arrive before the first screen does.
                 .onChange(of: sync.revision, initial: true) { _, _ in model.reload() }
         }
-        // A new day after midnight (the app can stay suspended overnight).
-        .onChange(of: phase) { _, p in if p == .active { model.refreshToday() } }
     }
 
     /// Launch arguments are for the UI tests and screenshots, read once at launch.
@@ -33,28 +32,66 @@ struct GahshomarWatchApp: App {
     }
 }
 
+/// The pages, on the day it is. They turn to the new day while they stay open (qa/decisions.yml
+/// apple-watch-turns-at-midnight), and nothing runs in between: the system is told the coming midnights
+/// (TimelineView), and says when the day, the time zone or the clock changes.
 struct WatchRoot: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var phase
+    /// The time zone that the complications were last asked to reload for. Empty at the start, so that
+    /// opening the app puts them right after a change that it did not see.
+    @State private var zone = ""
+
+    /// Some of these are not posted on the main thread.
+    private static let notices = Publishers.MergeMany(
+        [Notification.Name.NSCalendarDayChanged, .NSSystemTimeZoneDidChange, .NSSystemClockDidChange]
+            .map { NotificationCenter.default.publisher(for: $0) })
+        .receive(on: DispatchQueue.main)
 
     var body: some View {
-        let page = UserDefaults.standard.string(forKey: "GahshomarPage") // screenshots
-        Group {
-            switch page {
-            case "coming": NavigationStack { ComingUpPage() }
-            case "convert": NavigationStack { ConvertPage() }
-            case "complications": ComplicationGallery(today: model.today)
-            case "stack": StackGallery(today: model.today)
-            default:
-                TabView {
-                    NavigationStack { TodayPage() }
-                    NavigationStack { ComingUpPage() }
-                    NavigationStack { ConvertPage() }
-                }
-                .tabViewStyle(.verticalPage)
-            }
+        // Read here: a change of either gives new pages, and the midnights of the new time zone.
+        let _ = (model.today, zone)
+        // With the wrist down (Always On) the app is inactive, and watchOS draws only what stands in a
+        // TimelineView, up to five minutes ahead: so the day comes from the moment it is drawn for.
+        TimelineView(.explicit(DayTimeline.days().dropFirst().map(\.date))) { moment in
+            pages(today: day(at: moment.date))
         }
         .environment(\.layoutDirection, model.prefs.lang.isRTL ? .rightToLeft : .leftToRight)
         .environment(\.locale, model.prefs.lang.locale)
+        .onReceive(Self.notices) { _ in lookAtTheClock() }
+        // The app can stay suspended overnight. Also at the start, should it be active already.
+        .onChange(of: phase, initial: true) { _, p in if p == .active { lookAtTheClock() } }
+    }
+
+    @ViewBuilder private func pages(today: String) -> some View {
+        switch UserDefaults.standard.string(forKey: "GahshomarPage") { // screenshots
+        case "coming": NavigationStack { ComingUpPage(today: today) }
+        case "convert": NavigationStack { ConvertPage(today: today) }
+        case "complications": ComplicationGallery(today: today)
+        case "stack": StackGallery(today: today)
+        default:
+            TabView {
+                NavigationStack { TodayPage(today: today) }
+                NavigationStack { ComingUpPage(today: today) }
+                NavigationStack { ConvertPage(today: today) }
+            }
+            .tabViewStyle(.verticalPage)
+        }
+    }
+
+    /// The day at a moment of the timeline, or now if that is later; the tests' fixed day if there is one.
+    private func day(at moment: Date) -> String {
+        UserDefaults.standard.string(forKey: "GahshomarToday") ?? DayTimeline.days(from: max(moment, Date()), ahead: 0)[0].iso
+    }
+
+    private func lookAtTheClock() {
+        let day = model.today, now = TimeZone.current.identifier
+        model.refreshToday()
+        guard model.today != day || now != zone else { return }
+        zone = now
+        // Only the day: for testMidnight (ios/scripts/midnight-test.sh).
+        Logger(subsystem: "org.gahshomar.Gahshomar", category: "midnight").notice("app \(model.today, privacy: .public)")
+        WidgetCenter.shared.reloadAllTimelines()
     }
 }
 
@@ -67,18 +104,19 @@ struct WatchRoot: View {
 // tall letters of گاه‌شمار run into the time.
 
 struct TodayPage: View {
+    let today: String
     @Environment(AppModel.self) private var model
 
     var body: some View {
         let f = model.fmt, t = model.t
         ScrollView {
             VStack(alignment: .leading, spacing: 4) {
-                Text(f.weekday(model.today)).font(.headline).foregroundStyle(.secondary)
-                Text(f.long(model.today, .persian)).font(.title2.weight(.bold)).minimumScaleFactor(0.6).lineLimit(1)
+                Text(f.weekday(today)).font(.headline).foregroundStyle(.secondary)
+                Text(f.long(today, .persian)).font(.title2.weight(.bold)).minimumScaleFactor(0.6).lineLimit(1)
                 Text(model.prefs.lang == .fa ? "پیش رو" : "Coming up").font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary).padding(.top, 10)
-                ForEach(glance(model).upcoming(from: model.today, count: 2)) { WatchRow(item: $0) }
-                if glance(model).upcoming(from: model.today, count: 1).isEmpty { Text(t.noUpcoming).font(.footnote) }
+                ForEach(glance(model).upcoming(from: today, count: 2)) { WatchRow(item: $0) }
+                if glance(model).upcoming(from: today, count: 1).isEmpty { Text(t.noUpcoming).font(.footnote) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             // The system's margin: clear of the rounded corners and the scroll indicator.
@@ -89,12 +127,13 @@ struct TodayPage: View {
 }
 
 struct ComingUpPage: View {
+    let today: String
     @Environment(AppModel.self) private var model
 
     var body: some View {
         List {
             Section(model.prefs.lang == .fa ? "پیش رو" : "Coming up") {
-                ForEach(glance(model).upcoming(from: model.today, count: 12)) { WatchRow(item: $0) }
+                ForEach(glance(model).upcoming(from: today, count: 12)) { WatchRow(item: $0) }
             }
         }
         .accessibilityIdentifier("watchComing")
@@ -122,6 +161,7 @@ struct WatchRow: View {
 /// The converter (the board's "Wheels"): a day on the system's wheels and the same day in the other
 /// calendar under them. The button above swaps the calendars and keeps the day. It opens on today.
 struct ConvertPage: View {
+    let today: String
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var phase
     /// The calendar on the wheels: Persian until the button swaps it, then kept.
@@ -168,10 +208,10 @@ struct ConvertPage: View {
         }
         // Today again when the app is opened the next time, and after midnight.
         .onChange(of: phase) { _, p in if p == .background { date = nil } }
-        .onChange(of: model.today) { _, _ in date = nil }
+        .onChange(of: today) { _, _ in date = nil }
     }
 
-    private var opening: DateConverter { DateConverter(iso: model.today, from: fromGregorian ? .gregorian : .persian) }
+    private var opening: DateConverter { DateConverter(iso: today, from: fromGregorian ? .gregorian : .persian) }
 
     /// Day, month, year. Tap one, then turn the Digital Crown or slide a finger.
     private func wheels(_ f: Fmt, _ c: DateConverter) -> some View {

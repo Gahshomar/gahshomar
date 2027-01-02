@@ -6,14 +6,26 @@
 # Mac's clock back to 23:40 of the day before, and right again at the end.
 # It needs the control and the Lock Screen's line in place: testControlCenter and testLockScreen put them
 # there, on the same simulator.
+# With the word "watch" it is the Apple Watch app instead (testMidnight in ios/GahshomarWatchUITests,
+# qa/decisions.yml apple-watch-turns-at-midnight). It erases the simulators first, or the app would show what
+# the iPhone sent in watch-sync-test.sh: watchOS hands that over again at each launch. That test lives through
+# two midnights, so the clock starts at 23:50 of two days before, and it asks for the second one and for
+# another time zone (`serve_watch`).
 # Usage: midnight-test.sh <simulator.sh's word, "iPhone" for none> <folder for pictures> <xcodebuild's arguments: what was built>
+#        midnight-test.sh watch <folder for pictures> <xcodebuild's arguments: what was built>
 #        midnight-test.sh restore
-# The second is for a step of its own that always runs: GitHub kills a step that is over its time or
+# The last is for a step of its own that always runs: GitHub kills a step that is over its time or
 # cancelled, and then the end of this script may not run. It ends what is left of the first and sets the
 # clock right, and does nothing when that is done already.
 set -euo pipefail
+if [ "${GITHUB_ACTIONS:-}" != true ]; then
+  echo "midnight-test.sh sets the computer's clock: it runs only on GitHub's Macs" >&2
+  exit 2
+fi
 # What the clock is set right from, and what runs: there from before the clock is changed until it is right.
 STATE=${RUNNER_TEMP:-${TMPDIR:-/tmp}}/gahshomar-midnight-clock
+# The Mac's own time zone, there only while another one is set (a link: what /etc/localtime leads to).
+ZONE=$STATE-zone
 # Where the app is watched: `close` is testMidnight's wish to have it closed, `app` what the Mac sees of it.
 APP=$STATE-app
 # The app's own process, not its widgets' (GahshomarWidgets, in Gahshomar.app/PlugIns).
@@ -108,6 +120,25 @@ watch_app() {
   done
 }
 
+# What the watch's testMidnight asks for with a file in $APP: `clock`, two minutes before the next midnight, and
+# `zone`, another time zone. `<name>.done` says that it is so.
+serve_watch() {
+  set +e
+  while sleep 1; do
+    if [ -e "$APP/clock" ] && [ ! -e "$APP/clock.done" ]; then
+      # Forward by a day at most, and still not in the future: the clock started two days back.
+      sudo date "$(date +%m%d2358%Y.00)" && touch "$APP/clock.done"
+      echo "The Mac's clock for the second midnight: $(date)"
+    fi
+    if [ -e "$APP/zone" ] && [ ! -e "$APP/zone.done" ]; then
+      [ -s "$ZONE" ] || readlink /etc/localtime > "$ZONE"
+      [ -s "$ZONE" ] && sudo systemsetup -settimezone Pacific/Honolulu
+      if [ "$(date +%z)" = -1000 ]; then touch "$APP/zone.done"; fi
+      echo "The Mac's time zone: $(date)"
+    fi
+  done
+}
+
 # Each step for itself: one that fails must not keep the next from running.
 # Time servers did not answer on these Macs after the clock had been set (ios-howto.yml run 52911801182), so
 # the right time is worked out from the time at the start and a clock that setting the time does not move.
@@ -121,6 +152,12 @@ print(datetime.datetime.fromtimestamp(t, datetime.timezone.utc).strftime("%m%d%H
     echo "::warning title=MIDNIGHT: the Mac's clock is not right::It could not be set back to the real time"
   fi
   sudo systemsetup -setusingnetworktime on > /dev/null || echo "::warning title=MIDNIGHT: network time is off::It could not be switched on again"
+  if [ -s "$ZONE" ]; then
+    if sudo ln -sfn "$(cat "$ZONE")" /etc/localtime; then rm -f "$ZONE"; else
+      right=0
+      echo "::warning title=MIDNIGHT: the Mac's time zone is not right::It could not be set back"
+    fi
+  fi
   echo "The Mac's clock again: $(date)"
   [ "$right" = 1 ]
 }
@@ -165,9 +202,19 @@ fi
 KIND=$1
 PICTURES=$2
 shift 2
+BACK=1 START=2340 PLATFORM=iOS TEST=GahshomarUITests/GahshomarUITests/testMidnight
+if [ "$KIND" = watch ]; then
+  BACK=2 START=2350 PLATFORM=watchOS TEST=GahshomarWatchUITests/WatchUITests/testMidnight
+  # 10 minutes until midnight and about 6 after it.
+  LIMIT=${MIDNIGHT_LIMIT:-1260}
+fi
 work=$(mktemp -d)
 here=$(cd "$(dirname "$0")" && pwd)
 limited 60 xcrun simctl shutdown all || true
+if [ "$KIND" = watch ] && ! limited 180 xcrun simctl erase all; then
+  echo "::error title=MIDNIGHT: simulators not erased::The app could show events from the iPhone instead of the test's"
+  exit 1
+fi
 
 read -r real steady < <(python3 -c 'import time; print(time.time(), time.clock_gettime(time.CLOCK_MONOTONIC_RAW))')
 note
@@ -176,7 +223,7 @@ trap 'exit 1' INT TERM
 echo "The Mac's clock: $(date)"
 sudo systemsetup -setusingnetworktime off > /dev/null || echo "::warning title=MIDNIGHT: network time::It could not be switched off and may correct the clock during the test"
 # Back and not forward: a time in the future could end the Mac's sign-in at GitHub.
-sudo date "$(date -v-1d +%m%d2340%Y.00)"
+sudo date "$(date -v-${BACK}d +%m%d$START%Y.00)"
 echo "The Mac's clock for this test: $(date)"
 
 # Started only now, so that iOS plans its updates with this clock.
@@ -188,13 +235,13 @@ fi
 SIM=$(cat "$work/sim")
 xcrun simctl status_bar "$SIM" clear || true # the pictures show the real time
 # The widgets' and controls' own lines (category midnight), and what iOS says of them. In the same process
-# group, so that they end together: the look at the app's process.
+# group, so that they end together: the look at the app's process, or what the watch's test asks for.
 rm -rf "$APP"
 mkdir "$APP"
 set -m
 {
   set +m
-  watch_app > "$work/app.log" 2>&1 &
+  if [ "$KIND" = watch ]; then serve_watch > "$work/app.log" 2>&1 & else watch_app > "$work/app.log" 2>&1 & fi
   exec xcrun simctl spawn "$SIM" log stream --style compact --predicate \
     '(subsystem == "org.gahshomar.Gahshomar" AND category == "midnight") OR (process == "chronod" AND eventMessage CONTAINS[c] "gahshomar")' \
     > "$work/ios.log" 2>&1
@@ -205,8 +252,8 @@ note
 
 over_midnight() {
   TEST_RUNNER_MIDNIGHT=1 TEST_RUNNER_MIDNIGHT_APP=$APP TEST_RUNNER_SCREENSHOT_DIR=$PICTURES xcodebuild test-without-building "$@" \
-    -destination "platform=iOS Simulator,id=$SIM" \
-    -only-testing:GahshomarUITests/GahshomarUITests/testMidnight 2>&1 | tee "$work/test.log"
+    -destination "platform=$PLATFORM Simulator,id=$SIM" \
+    "-only-testing:$TEST" 2>&1 | tee "$work/test.log"
 }
 status=0
 touch "$work/test.log"
@@ -221,10 +268,22 @@ echo "== The widgets' and controls' own lines"
 grep "org.gahshomar.Gahshomar:midnight" "$work/ios.log" | tail -n 200 || echo "none"
 echo "== What iOS said of them around and after midnight"
 grep "chronod" "$work/ios.log" | grep -E "^[0-9-]+ (23:59|00:)" | tail -n 200 || echo "none"
-echo "== The app's process, as the Mac saw it once the test wanted it closed"
+if [ "$KIND" = watch ]; then echo "== What the test asked for"; else echo "== The app's process, as the Mac saw it once the test wanted it closed"; fi
 cat "$work/app.log" || true
 echo "== Result"
 grep -E "^(::warning title=)?MIDNIGHT" "$work/test.log" || echo "MIDNIGHT: the test said nothing"
+if [ "$KIND" = watch ]; then
+  echo "MIDNIGHT: not covered: the complications on a watch face, the wrist down (Always On), sleep, a real watch"
+  # A test that was skipped or not found passes for xcodebuild.
+  for said in "MIDNIGHT: open and untouched: the new day was seen" \
+              "MIDNIGHT: (shown again after midnight: the new day was seen|the background is not checked)"; do
+    if [ "$status" = 0 ] && ! grep -qE "^(::warning title=)?$said" "$work/test.log"; then
+      echo "::error title=MIDNIGHT: nothing was tested::The test passed without the line \"$said\""
+      status=1
+    fi
+  done
+  exit "$status"
+fi
 # Fails (1) when the control was not given the new day before Control Center was opened. A log that has a gap
 # there says nothing about the control: that is a warning and does not fail.
 turned=0

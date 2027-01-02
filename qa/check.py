@@ -836,7 +836,7 @@ def control_turns_after_midnight(files):
     if -1 in places or places != sorted(places) or 'TEST_RUNNER_MIDNIGHT_APP=$APP ' not in read(MIDNIGHT_SCRIPT):
         bad.append(f'{MIDNIGHT_TEST}: does not fail when the Mac still has, or has again, a process of the app')
     script = read(MIDNIGHT_SCRIPT)
-    if '\ntrap restore EXIT\n' not in script.partition('sudo date "')[0] or 'sudo date -u' not in script or re.search(r'^[^#\n]*\bsntp\b', script, re.M):
+    if '\ntrap restore EXIT\n' not in script.partition('sudo date "$(date -v-')[0] or 'sudo date -u' not in script or re.search(r'^[^#\n]*\bsntp\b', script, re.M):
         bad.append(f'{MIDNIGHT_SCRIPT}: does not put the Mac\'s clock right at its end, without a time server')
     if '\nsys.exit(failed)\nPY\n' not in script or not script.endswith('\nif [ "$status" = 0 ]; then status=$turned; fi\nexit "$status"\n'):
         bad.append(f'{MIDNIGHT_SCRIPT}: passes when the control turns only once Control Center is opened')
@@ -849,6 +849,44 @@ def control_turns_after_midnight(files):
             bad.append(f'.github/workflows/ios.yml: job {job} does not go over midnight once, after the tests that place the control')
         elif (steps[at[0] + 1:] or [{}])[0].get('run') != MIDNIGHT_SCRIPT + ' restore' or steps[at[0] + 1].get('if') != 'always() && ' + only:
             bad.append(f'.github/workflows/ios.yml: job {job} has no step right after midnight that always runs and puts the Mac\'s clock right')
+    return bad
+
+
+WATCH_APP = 'ios/GahshomarWatch/WatchApp.swift'
+WATCH_WIDGETS = 'ios/GahshomarWatchWidgets/Complications.swift'
+WATCH_MIDNIGHT = 'ios/GahshomarWatchUITests/MidnightTest.swift'
+WATCH_NEW_DAY = {
+    WATCH_APP: [('.NSCalendarDayChanged', 'does not hear of a new day'), ('.NSSystemTimeZoneDidChange', 'does not hear of a new time zone'),
+                ('.NSSystemClockDidChange', 'does not hear of a changed clock'), ('.onReceive(Self.notices) { _ in lookAtTheClock() }', 'does nothing when it hears of a new day'),
+                ('if p == .active { lookAtTheClock() }', 'does not read the day again when it comes to the front'),
+                ('TimelineView(.explicit(DayTimeline.days().dropFirst().map(', 'does not give the coming midnights to watchOS (Always On)'),
+                ('DayTimeline.days(from: max(moment, Date()), ahead: 0)', 'does not draw the day of the moment it is drawn for'),
+                ('.onChange(of: today) { _, _ in date = nil }', 'leaves the converter on the old day'),
+                ('model.refreshToday()\n', 'does not read the day again'), ('WidgetCenter.shared.reloadAllTimelines()', 'does not ask the complications to reload')],
+    WATCH_WIDGETS: [('entries: days.map {', 'the complications do not have the days of DayTimeline'), ('.after(days[1].date)', 'the complications do not ask again at midnight')],
+    WATCH_MIDNIGHT: [('func testMidnight()', 'no testMidnight'), ('after: midnight), app.state == .runningForeground {', 'an app that was put away passes for an open one'),
+                     ('let waited = state == .runningBackground || state == .runningBackgroundSuspended', 'an app that was started anew passes for one in the background'),
+                     ('XCTFail(app.state == .runningForeground ?', 'an open app on the old day does not fail'),
+                     ('XCTFail("shown again after midnight', 'an old day after the background does not fail'), ('XCTFail("the time zone changed', 'an old time zone does not fail')],
+}
+
+
+def apple_watch_turns_at_midnight(files):
+    """What turns the Apple Watch app and its complications to the new day, no timer of its own, and the test that
+    lives through two midnights in job `watch` of ios.yml, last, with a step after it that puts the clock right."""
+    bad = []
+    for path, words in WATCH_NEW_DAY.items():
+        text = read_or_none(path) or ''
+        bad += [f'{path}: {wrong}' for word, wrong in words if word not in text]
+    if re.search(r'\bTimer\b|\.periodic\(|\.everyMinute|Task\.sleep', read_or_none(WATCH_APP) or ''):
+        bad.append(f'{WATCH_APP}: looks at the clock again and again, which costs battery')
+    wf = '.github/workflows/ios.yml'
+    steps = (((yaml.safe_load(read_or_none(wf) or '') or {}).get('jobs') or {}).get('ios') or {}).get('steps') or []
+    at = [i for i, s in enumerate(steps) if f'{MIDNIGHT_SCRIPT} watch ' in str(s.get('run'))]
+    after = steps[at[0] + 1] if len(at) == 1 and at[0] + 1 < len(steps) else {}
+    if after.get('run') != f'{MIDNIGHT_SCRIPT} restore' or after.get('if') != "always() && matrix.suite == 'watch'" \
+            or any('simulator.sh watch' in str(s.get('run')) or 'watch-sync-test.sh' in str(s.get('run')) for s in steps[at[0]:]):
+        bad.append(f'{wf}: job watch does not go over midnight once, after its other tests, with a step right after it that always puts the clock right')
     return bad
 
 
@@ -1888,7 +1926,7 @@ CHECKS = {f.__name__: f for f in [ci_runs_what_changed, release_needs_passing_te
                                   occasion_dates_match_the_core, typed_dates_read_by_the_core, dates_claimed_as_known,
                                   months_of_1290_to_1303_one_table, clear_all_beside_title,
                                   lock_line_between_dates, windows_no_agent_registry,
-                                  web_offline_by_workbox, web_labels_from_strings, widgets_timeline_week_ahead, control_turns_after_midnight,
+                                  web_offline_by_workbox, web_labels_from_strings, widgets_timeline_week_ahead, control_turns_after_midnight, apple_watch_turns_at_midnight,
                                   site_garmin_watch_count, garmin_starts_in_english, garmin_watches_checked_in_ci,
                                   android_long_names_whole, wear_reads_the_day_again, android_language_with_system,
                                   android_cover_screen_widget, wear_os_4_minimum,
