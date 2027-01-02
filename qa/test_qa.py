@@ -1123,7 +1123,7 @@ def test_windows_turns_to_the_new_day(tmp_path, monkeypatch):
     """Rule windows-turns-at-midnight, issue #379."""
     wf, widgets = '.github/workflows/windows.yml', '.github/workflows/windows-widgets.yml'
     drivers = [f'.github/scripts/widgets-board/{f}' for f in check.WINDOWS_DRIVERS.values()]
-    for f in (check.WINDOWS_HOST, check.WINDOWS_APP, check.WINDOWS_MIDNIGHT, check.WINDOWS_CLOCK, wf, widgets, *drivers):
+    for f in (check.WINDOWS_HOST, check.WINDOWS_APP, check.WINDOWS_TRAY, check.WINDOWS_MIDNIGHT, check.WINDOWS_CLOCK, wf, widgets, *drivers):
         (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(os.path.join(ROOT, f), tmp_path / f)
     monkeypatch.setattr(check, 'ROOT', str(tmp_path))
@@ -1142,6 +1142,9 @@ def test_windows_turns_to_the_new_day(tmp_path, monkeypatch):
     for old, new in (('FromSeconds(20)', 'FromMinutes(20)'), ('if (Model.RefreshToday()) Changed?.Invoke();', ''), ('        timer.Start();', '')):
         assert 'every 20 seconds' in broken(check.WINDOWS_HOST, old, new)
     assert 'badge' in broken(check.WINDOWS_APP, 'Glances.WindowShown();', 'Glances.Update();')
+    assert 'keeps the old day' in broken(check.WINDOWS_TRAY, 'icon.TrayIcon.TryRemove();', '')
+    assert 'keeps the old day' in broken(check.WINDOWS_TRAY, 'icon.ToolTipText = "";', 'icon.ToolTipText = tip;')
+    assert 'another day' in broken(check.WINDOWS_MIDNIGHT, ' && OthersIn(s, day) is []', '')
     assert 'own clock' in broken(check.WINDOWS_MIDNIGHT, 'today: null, ', '')
     assert 'own clock' in broken(check.WINDOWS_MIDNIGHT, ', InlineData("fa", true)', '')
     assert 'leaves out' in broken(check.WINDOWS_MIDNIGHT, 'Cross("a jump of 8 hours"', 'Leave("a jump of 8 hours"')

@@ -223,9 +223,10 @@ public class ShellTests
         }
     }
 
+    /// <summary>The icon is added without a tooltip, which can leave a space before its name.</summary>
     internal static AutomationElement? TrayButton(AutomationElement root, string name) =>
         root.FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
-            .FirstOrDefault(b => b.N().StartsWith(name) && System.Text.RegularExpressions.Regex.IsMatch(b.N(), "[0-9۰-۹]{4}"));
+            .FirstOrDefault(b => b.N().TrimStart().StartsWith(name) && System.Text.RegularExpressions.Regex.IsMatch(b.N(), "[0-9۰-۹]{4}"));
 
     static void Zoomed(Rectangle r, int times, string file)
     {

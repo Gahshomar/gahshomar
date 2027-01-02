@@ -8,6 +8,7 @@ using FlaUI.Core.Input;
 using FlaUI.Core.WindowsAPI;
 using Gahshomar.Glance;
 using Gahshomar.Kit;
+using Regex = System.Text.RegularExpressions.Regex;
 
 namespace Gahshomar.UITests;
 
@@ -29,14 +30,20 @@ public class MidnightTests
 
     /// <param name="Says">What the place says now; null when it is not there.</param>
     /// <param name="Of">What it must say on a day, each of these.</param>
-    sealed record Place(string Name, Func<string?> Says, Func<DateTime, string[]> Of)
+    /// <param name="Others">The other days in what it says, where there must be none.</param>
+    sealed record Place(string Name, Func<string?> Says, Func<DateTime, string[]> Of, Func<string, DateTime, string[]>? Others = null)
     {
         public bool IsOn(DateTime day, out string? said)
         {
             // An element may be drawn anew, or its window be gone, while it is read: then it is not there now.
             try { said = Says(); } catch (Exception e) when (e is COMException or FlaUI.Core.Exceptions.FlaUIException or TimeoutException) { said = null; }
-            return said is { } s && Of(day).All(s.Contains);
+            return said is { } s && Of(day).All(s.Contains) && OthersIn(s, day) is [];
         }
+
+        string[] OthersIn(string said, DateTime day) => Others?.Invoke(said, day) ?? [];
+
+        public string Wrong(string? said, DateTime day) => said is null ? $"{Name} is not there"
+            : $"{Name} says “{said}”" + (OthersIn(said, day) is { Length: > 0 } others ? $", with another day in it: {string.Join(", ", others)}" : "");
     }
 
     [Theory, InlineData("en", false), InlineData("fa", true)]
@@ -45,7 +52,8 @@ public class MidnightTests
         if (Report is null) return;
         var t = lang == "fa" ? Strings.Fa : Strings.En;
         var when = hidden ? "window closed" : "window open";
-        void Say(string line) => File.AppendAllText(Report!, $"{lang}, {when}: {line}\n");
+        // The icon's name has two lines, and windows.yml reads the report line by line.
+        void Say(string line) => File.AppendAllText(Report!, $"{lang}, {when}: {line.ReplaceLineEndings(" | ")}\n");
 
         // Always ahead of the clock, which the second of the two runs finds where the first left it: about six days
         // ahead at the end. The app's day is UTC's.
@@ -73,7 +81,9 @@ public class MidnightTests
         var jump = new Place("the Jump List's Today picture", JumpList, d => [$"today-{DayWords.Iso(d)}-"]);
         // Looked at last: it may be under "Show hidden icons", and opening that could bring the app's window to
         // the front, where the app looks at the day at once.
-        var tray = new Place("the notification-area icon's name", () => TrayIcon(app, t.App), d => [DayWords.Persian(lang, d)]);
+        var tray = new Place("the notification-area icon's name", () => TrayIcon(app, t.App), d => [DayWords.Persian(lang, d)],
+            // Windows can keep the day on which the icon appeared and put it before today.
+            (said, d) => [.. Regex.Matches(said, @"[0-9۰-۹]{1,2} \p{L}+ [0-9۰-۹]{4}").Select(x => x.Value).Where(x => x != DayWords.Persian(lang, d)).Distinct()]);
         var badge = new Place("the taskbar button's badge", () => Badge(app, t.App, lang, [first, second, third]), d => [$"day {DayWords.Number(lang, DayWords.PersianOf(d).Day)} "]);
 
         /// <summary>Until each place says this day; what each said last when one does not.</summary>
@@ -88,7 +98,7 @@ public class MidnightTests
                     else left[p] = said;
                 }
                 if (left.Count == 0) return null;
-                if (DateTime.UtcNow > until) return string.Join("; ", left.Select(l => l.Value is null ? $"{l.Key.Name} is not there" : $"{l.Key.Name} says “{l.Value}”"));
+                if (DateTime.UtcNow > until) return string.Join("; ", left.Select(l => l.Key.Wrong(l.Value, day)));
                 RunnerClock.MustGoOn();
                 Thread.Sleep(200);
             }
@@ -99,6 +109,7 @@ public class MidnightTests
         {
             if (wrong is null) return;
             Say($"{message}: {wrong}");
+            Say(Kept(t.App));
             app.Dump($"midnight-{lang}");
             Assert.Fail($"{lang}, {when}: {message}: {wrong}");
         }
@@ -114,6 +125,7 @@ public class MidnightTests
             Assert.False(InFront(app), "the app came to the front by itself: then it looks at the day without its timer, and this shows nothing");
             var end = at + Limit;
             Must(Wait([tray], now, end > DateTime.UtcNow.AddSeconds(10) ? end : DateTime.UtcNow.AddSeconds(10), Turned), $"STALE, {Limit.TotalSeconds:0} s after {what} not on the new day {DayWords.Iso(now)}");
+            Say(Kept(t.App));
             Capture.Screen().ToFile(Path.Combine(App.Shots, $"midnight-{lang}-{what.Replace(' ', '-')}.png"));
         }
 
@@ -129,7 +141,8 @@ public class MidnightTests
         }
 
         Place[] untouched = [window, coming, jump];
-        Must(Wait([.. untouched, tray], first, DateTime.UtcNow.AddSeconds(30)), $"at the start, not on {DayWords.Iso(first)}");
+        Must(Wait([.. untouched, tray], first, DateTime.UtcNow.AddSeconds(30), (p, said) => { if (p == tray) Say($"at the start {p.Name} says “{said}”"); }), $"at the start, not on {DayWords.Iso(first)}");
+        Say(Kept(t.App));
         var withBadge = HasBadge();
         if (hidden)
         {
@@ -224,6 +237,29 @@ public class MidnightTests
         return Find()?.N();
     }
 
+    /// <summary>The first tooltips Windows has written down for the app's icon; only said, as Microsoft describes them
+    /// nowhere. Next to the icon's name they show where an old day in it comes from.</summary>
+    static string Kept(string name)
+    {
+        try
+        {
+            using var all = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Control Panel\NotifyIconSettings");
+            var kept = new List<string>();
+            foreach (var id in all?.GetSubKeyNames() ?? [])
+            {
+                using var one = all!.OpenSubKey(id);
+                var tip = one?.GetValue("InitialTooltip") as string;
+                if ((one?.GetValue("ExecutablePath") as string)?.Contains("Gahshomar", StringComparison.OrdinalIgnoreCase) == true || tip?.StartsWith(name) == true)
+                    kept.Add(tip is null ? "none" : $"“{tip}”");
+            }
+            return $"InitialTooltip of the notification-area icon in the registry: {(kept.Count > 0 ? string.Join(", ", kept) : "no entry for the app")}";
+        }
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException)
+        {
+            return $"InitialTooltip of the notification-area icon could not be read: {e.Message}";
+        }
+    }
+
     /// <summary>Which of these days' badges is on the app's taskbar button: each is drawn as the app draws it and
     /// looked for in a picture of the button. Null when none of them is there.</summary>
     static string? Badge(App app, string name, string lang, DateTime[] days)
@@ -231,7 +267,7 @@ public class MidnightTests
         var button = app.Automation.GetDesktop().FindFirstChild(cf => cf.ByClassName("Shell_TrayWnd"))?
             .FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
             // The notification-area icon has such a name too, with the date in it.
-            .FirstOrDefault(b => (b.N().StartsWith("Gahshomar") || b.N().StartsWith(name)) && !System.Text.RegularExpressions.Regex.IsMatch(b.N(), "[0-9۰-۹]{4}"));
+            .FirstOrDefault(b => (b.N().StartsWith("Gahshomar") || b.N().StartsWith(name)) && !Regex.IsMatch(b.N(), "[0-9۰-۹]{4}"));
         if (button is null) return null;
         using var capture = Capture.Rectangle(button.BoundingRectangle);
         var picture = Pixels(capture.Bitmap);
